@@ -249,6 +249,10 @@ class HistoryDialog(QDialog):
                                          "Mixcloud o SoundCloud junto con el archivo de audio"))
         self.tracklist_btn.clicked.connect(self._copy_tracklist)
         row.addWidget(self.tracklist_btn)
+        share_btn = QPushButton(tr("📤 Compartir…"))
+        share_btn.setToolTip(tr("Publicar en SoundCloud o Mixcloud y compartir en Instagram, Facebook o X"))
+        share_btn.clicked.connect(self._share)
+        row.addWidget(share_btn)
         rename_btn = QPushButton(tr("✏ Renombrar"))
         rename_btn.clicked.connect(self._rename)
         row.addWidget(rename_btn)
@@ -300,6 +304,13 @@ class HistoryDialog(QDialog):
                                       "Pulsa «Iniciar grabación» para grabar una."))
             listen.setEnabled(False)           # sin sesiones no hay nada que escuchar ni subir
             self.upload_btn.setEnabled(False)
+
+    def _share(self) -> None:
+        item = self.list.currentItem()
+        if item is None:
+            return
+        from .share_dialog import ShareDialog
+        ShareDialog(item.data(Qt.UserRole), self.cfg.cloud.url, self).exec()
 
     def _rename(self) -> None:
         item = self.list.currentItem()
