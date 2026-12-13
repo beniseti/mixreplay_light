@@ -49,7 +49,7 @@ Identificadores de código en inglés; textos de la interfaz en español.
 - **Calibración abierta a todos** (sustituye a «solo administradores»): cualquier usuario sin offsets de su versión calibra, en MixReplay y en Mixlight.
 - **Mixlight** (complemento de luces) tendrá web propia en `/mixlight` del mismo servidor, con **otro diseño** que MixReplay y **la misma cuenta**. Requisito para funcionar: posición y fader; sin ellos, acceso limitado con una sesión pregrabada; sin offsets, calibrar es obligatorio.
 - **Tienda de controladores Mixlight**: el cobro **se decide más tarde** (Paddle no vende hardware); carrito y configurador con el pago desactivado.
-- **Otros programas de DJ**: llevar la app a Mixxx (código abierto: sin leer memoria, con un módulo/fork/mapeo), Serato DJ y Virtual DJ (investigar primero).
+- **Otros programas de DJ**: llevar la app a Mixxx (código abierto: sin leer memoria, con un módulo/fork/mapeo), Serato DJ y Virtual DJ (investigar primero). **Investigación hecha** (`docs/otros_programas_dj.md`): Mixxx = mapeo JS propio → puerto MIDI virtual + `mixxxdb.sqlite`; Serato = historial de `master.sqlite` (tema por deck) + MIDI de la controladora compartido (sin posición exacta); VirtualDJ = OSC con suscripciones o plugin C++ del SDK 8 + `database.xml` (memoria descartada por el EULA). Propuesta de arquitectura `dj/` con un backend por programa: **pendiente de que el usuario elija el enfoque; sin código aún**.
 - **Quitar el aire «de IA» de la web**: con el skill /unslop, que el usuario instalará; 3 diseños de landing para elegir.
 
 ## 3. Restricciones (obligatorias)

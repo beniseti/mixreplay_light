@@ -1,0 +1,80 @@
+# Otros programas de DJ: Mixxx, Serato DJ y VirtualDJ (investigación, diciembre 2026)
+
+Encargo del usuario: llevar MixReplay (sesiones, tachado en vivo, grabación y detecciones) a Mixxx,
+Serato DJ y VirtualDJ. **Solo investigación; no hay código hasta que el usuario elija el enfoque.**
+Datos necesarios por deck: tema cargado, BPM, posición, play, fader, EQ HI/MID/LOW, TRIM; global:
+crossfader. Biblioteca: temas (ruta, BPM, tonalidad, duración), playlists, rejilla y forma de onda.
+
+Límite: desde la sesión de investigación no se pudo abrir virtualdj.com, serato.com ni
+manual.mixxx.org (red); lo marcado «sin confirmar» hay que comprobarlo en un PC con el programa.
+
+## Resumen
+
+| | Mixxx 2.5.6 (estable) | Serato DJ Pro 4.x | VirtualDJ 2025/26 |
+|---|---|---|---|
+| Vía en vivo | **Mapeo JS propio → puerto MIDI virtual** (SysEx cada 20 ms) | **Historial en `master.sqlite`** (tema por deck) + **MIDI de la controladora** compartido (fader, EQ, TRIM, crossfader, play) | **OSC nativo con suscripciones** (`/vdj/subscribe/…`); si no basta, **plugin C++ del SDK 8** que envía por UDP |
+| Tema cargado | Al cargar: `duration`+`file_bpm`+`file_key` y se busca en la BD (ambiguo si hay duplicados). Título/artista solo en 2.7 (`engine.getPlayer`) | `history_entry` (deck, ruta, bpm, key) ~1 s tras cargar | `deck N get_filepath` |
+| Posición | `playposition × duration` (exacta) | **No hay**: estimada con play + pitch (sin loops ni hot cues) | `get_position` / `song_pos` (exacta) |
+| Biblioteca | `mixxxdb.sqlite` (library, track_locations, Playlists, crates); rejilla protobuf en `beats`; onda en `analysis/` (zlib + protobuf, 3 bandas) | `master.sqlite` (4.x) o `database V2` + `Subcrates` (3.x); rejilla y onda en etiquetas GEOB | `database.xml` (BPM = 60 / `Scan@Bpm`; rejilla en `Poi type=beatgrid`); playlists `.m3u`; onda en caché no documentada |
+| Latencia | 20-30 ms | controles: muy baja; tema: ~1 s | OSC: al cambiar; plugin: un bloque de audio |
+| Licencia / riesgo | Mixxx GPL-2+: el mapeo .js se publica como GPL, nuestra app no queda afectada (otro proceso). loopMIDI gratis (preguntar a su autor para distribuirlo) o Windows MIDI Services | Sin SDK ni API. Esquema SQLite sin documentar y cambia con versiones. Puerto MIDI compartido: hace falta Windows MIDI Services (Win 11) o un repartidor | EULA prohíbe ingeniería inversa → memoria descartada. Plugins y Network Control: **posible licencia Pro** (sin confirmar); la gratuita no admite controladora |
+| Memoria | No hace falta | Último recurso (EULA probablemente lo prohíbe; sin proyectos previos) | Descartada (EULA) |
+
+Descartados: OSC de Mixxx (no publicado; PR #14388 en borrador), historial de Mixxx para tachar
+(escribe 0-2 s **después de sonar**, no al cargar), Live Playlists de Serato (internet, solo título),
+salida MIDI de Serato (solo LEDs on/off), Serato Remote (protocolo cerrado), Network Control de
+VirtualDJ para sondeo rápido (se satura), historial de VirtualDJ (tras `historyDelay`).
+
+## Mixxx
+- Controles de un mapeo: `[ChannelN]` `play`, `playposition`, `duration`, `bpm`, `file_bpm`,
+  `file_key`, `rate`, `volume`, `pregain`, `track_loaded`, `loop_enabled`, `loop_start_position`,
+  `loop_end_position`; EQ `[EqualizerRack1_[ChannelN]_Effect1]` `parameter1/2/3` (LOW/MID/HIGH);
+  filtro `[QuickEffectRack1_[ChannelN]],super1`; `[Master],crossfader`. `beginTimer` mínimo 20 ms.
+- Salida: el motor JS (QJSEngine) no tiene sockets → `midi.sendSysexMsg` a un puerto virtual.
+  El puerto debe existir antes de abrir Mixxx; Mixxx recibe su propio eco (ignorarlo). Convive con
+  el mapeo de la DDJ-FLX4 (cada dispositivo su mapeo).
+- Ruta del tema: no accesible desde JS en 2.5; en 2.6 beta solo en pantallas QML; en 2.7 (`main`)
+  título/artista/álbum/key sin ruta. Opción limpia: proponer a Mixxx añadir la ruta a `getPlayer`.
+- Fuentes: `controllerscriptinterfacelegacy.h`, `playerinfo.cpp`, `setlogfeature.cpp`,
+  `res/schema.xml`, `src/proto/beats.proto`, `src/proto/waveform.proto` (github.com/mixxxdj/mixxx).
+
+## Serato DJ
+- 4.x (desde agosto 2025): `%APPDATA%\Serato\Library\master.sqlite` (WAL; comprobar ruta):
+  `history_session`, `history_entry` (`deck`, `start_time`, `end_time` 0/-1 mientras está cargado,
+  `bpm`, `key`, `file_name`, `location_id`, `length_ms`). Algunas columnas usan funciones SQLite
+  propias de Serato: leer columnas en bruto, solo lectura, mejor sobre copia.
+- 3.x: `_Serato_\History\Sessions\*.session` (binario, se escribe al cargar/expulsar),
+  `database V2`, `Subcrates\*.crate`, GEOB (Autotags, BeatGrid, Markers2, Overview).
+  Referencias: ben-xo/sslscrobbler (MIT), Holzhaus/serato-tags, serato-tools (MIT, PyPI).
+- Controles: la DDJ-FLX4 envía MIDI; en WinMM solo un programa abre cada puerto → Windows MIDI
+  Services (varios clientes, Windows 11 reciente; sin confirmar) o repartidor. Comprobar si en modo
+  Serato la FLX4 va por MIDI o HID.
+
+## VirtualDJ
+- VDJScript da todo: `deck 1 get_bpm`, `get_position`, `get_filepath`, `play`, `volume`,
+  `eq_high/mid/low`, `gain`, `crossfader`, `get_loop`…
+- OSC: `/vdj/query/<script>` y `/vdj/subscribe/<script>` (envía al cambiar al puerto de vuelta;
+  nombre del ajuste y licencia sin confirmar).
+- Plugin SDK 8 (DLL x64, cabeceras gratis, sin firma): tipo «General»/arranque automático;
+  `GetInfo`/`GetStringInfo` seguras desde el callback de audio (cuelgues desde hilos propios en 8.1).
+- `database.xml` (uno por unidad), `Playlists\*.m3u`, `MyLists\`, `Folders\`.
+
+## Propuesta de arquitectura (pendiente de decisión del usuario)
+- Paquete `rkbx_practice/dj/` con un `DjBackend` por programa: `name`, `detect()` (proceso abierto
+  y versión), `open_library(cfg) -> InMemoryLibrary`, `make_source(cfg) -> DeckSource`,
+  `beat_grid(track)`, `waveform(track)`, `capabilities` (qué datos da: posición exacta, EQ…).
+  Rekordbox = lo que hay hoy (master.db + memoria + offsets + calibración), sin cambios de
+  comportamiento.
+- `rekordbox.*` de config sigue; nuevo `dj.software` (`auto` por defecto: el programa abierto).
+- `DeckState.track_path` deja de ser «ruta ANLZ»: clave del tema propia de cada programa (ANLZ en
+  Rekordbox, ruta del audio en Serato/VirtualDJ, id en Mixxx); el cruce con la biblioteca lo hace
+  el backend. `BeatGridCache` recibe el lector del backend.
+- Calibración, offsets, firmas, `/api/v1/offsets` y «versiones compatibles» solo para Rekordbox.
+- Dependencias nuevas posibles (se preguntarán antes): `mido` + `python-rtmidi` (MIDI para Mixxx y
+  Serato), decodificador protobuf (o uno mínimo propio, sin dependencia) para Mixxx.
+- Textos «Rekordbox» (≈ 90 en la app, 10 en la landing, 2 en términos, 18 en README): los que hablan
+  del programa en uso pasan a `{dj}` (nombre del programa detectado: «Buscando programa de DJ…»,
+  «Mixxx 2.5.6 detectado», «Cargando la biblioteca de Serato…», «analízalo en VirtualDJ»); los de
+  calibración y offsets se quedan como Rekordbox. Web: título y textos «práctica para DJs con
+  Rekordbox, Mixxx, Serato y VirtualDJ» solo cuando cada uno funcione; tabla de compatibilidad por
+  programa; aviso de marcas ampliado (Serato Limited, Atomix Productions; Mixxx es libre).
