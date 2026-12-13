@@ -32,7 +32,7 @@ from pathlib import Path
 from .analysis import TrackAnalysis
 from .commands import LightCommand
 
-FORMAT_VERSION = 11  # 11: golpes sueltos (apagón → destello) · 10: drops con «floor: 0» (oscuridad → luz) · 9: prebuild solo con Up → Up → drop · 8: apagón de 3 beats · 7: subidas encadenadas (prebuild) · 6: minidrops · 2: estructura · 3: apagón + drop en movimiento · 4: siempre en movimiento · 5: paleta por tema e intensidad de drops
+FORMAT_VERSION = 12  # 12: strobe 3 beats + apagón 1, drops que empiezan fuerte (punch), build de trozos y subida suave · 11: golpes sueltos (apagón → destello) · 10: drops con «floor: 0» (oscuridad → luz) · 9: prebuild solo con Up → Up → drop · 8: apagón de 3 beats · 7: subidas encadenadas (prebuild) · 6: minidrops · 2: estructura · 3: apagón + drop en movimiento · 4: siempre en movimiento · 5: paleta por tema e intensidad de drops
 
 
 @dataclass
@@ -112,38 +112,47 @@ DEFAULT_RULES: dict[str, object] = {
     ],
     "breakdown": {"fx": "twinkle", "params": {"color": "$secondary", "color2": "$primary", "density": 0.15,
                                               "bpm": "live"}},
+    # Subida que acaba en drop: trozos que se encienden al azar hasta llenarlo todo (luego el strobe).
     "buildup": {"fx": "build", "params": {"color": "blanco", "dur_ms": "until_next"}},
+    # Subida que NO acaba en drop: la versión ligera (pedido del usuario: «hacer otro build más ligero»).
+    "buildup_light": {"fx": "build_light", "params": {"color": "$secondary", "dur_ms": "until_next"}},
     # Varias subidas seguidas (pedido del usuario: varios «build» seguidos no lucen): las primeras
     # son un solo «prebuild» que va cargando los LEDs a lo largo de las tiras hasta la última,
     # que hace el «build» final.
     "prebuild": {"fx": "prebuild", "params": {"color": "$secondary", "dur_ms": "until_next"}},
-    "pre_drop": {"fx": "strobe", "params": {"dur_ms": "until_next", "hz": 16}},
-    # Subida → drop (Up → Chorus), pedido por el usuario: apagón (`beats` beats antes del drop;
-    # el usuario va a probar 2 o 3) y en el drop se encienden con un efecto en movimiento.
-    # `floor: 0` (pedido del usuario: «el Chorus tiene poca pegada; apagar las luces que lucen poco»):
-    # la parte apagada de los efectos queda a oscuras → oscuridad → luz → oscuridad en cada golpe.
-    "blackout": {"fx": "off", "params": {}, "beats": 3},
+    # Strobe los 3 últimos beats y apagón de 1 beat antes del drop (pedido del usuario, diciembre 2026).
+    "pre_drop": {"fx": "strobe", "params": {"dur_ms": "until_next", "hz": 16}, "beats": 3},
+    "blackout": {"fx": "off", "params": {}, "beats": 1},
     "drop_hit": {"fx": None, "params": {}},
+    # Tras strobe → apagón el drop empieza fuerte y luego se relaja (`punch`: destello del color del
+    # efecto que se apaga en N beats). Sin persecución: «chase después de strobe y off queda soso».
+    # `floor: 0`: la parte apagada de los efectos queda a oscuras (oscuridad → luz → oscuridad).
     "drop_soft": [
-        {"fx": "pulse", "params": {"color": "$primary", "bpm": "live", "floor": 0}},
-        {"fx": "wave", "params": {"color": "$primary", "color2": "$accent", "bpm": "live", "beats": 2, "floor": 0}},
+        {"fx": "pulse", "params": {"color": "$primary", "bpm": "live", "floor": 0, "punch": 1}},
+        {"fx": "wave", "params": {"color": "$primary", "color2": "$accent", "bpm": "live", "beats": 2, "floor": 0,
+                                  "punch": 1}},
     ],
     "drop_medium": [
-        {"fx": "alternate", "params": {"color": "$primary", "color2": "$accent", "bpm": "live", "floor": 0}},
-        {"fx": "chase", "params": {"color": "$primary", "bpm": "live", "beats": 1, "floor": 0}},
+        {"fx": "alternate", "params": {"color": "$primary", "color2": "$accent", "bpm": "live", "floor": 0,
+                                       "punch": 2}},
+        {"fx": "pulse", "params": {"color": "$primary", "bpm": "live", "floor": 0, "punch": 2}},
     ],
     "drop_hard": [
-        {"fx": "chase", "params": {"color": "$accent", "bpm": "live", "beats": 0.5, "floor": 0}},
-        {"fx": "alternate", "params": {"color": "$accent", "color2": "$primary", "bpm": "live", "floor": 0}},
-        {"fx": "wave", "params": {"color": "$accent", "color2": "$primary", "bpm": "live", "beats": 1, "floor": 0}},
+        {"fx": "pulse", "params": {"color": "$accent", "bpm": "live", "floor": 0, "punch": 2}},
+        {"fx": "alternate", "params": {"color": "$accent", "color2": "$primary", "bpm": "live", "floor": 0,
+                                       "punch": 2}},
+        {"fx": "wave", "params": {"color": "$accent", "color2": "$primary", "bpm": "live", "beats": 1, "floor": 0,
+                                  "punch": 2}},
     ],
     # Minidrops (pedido del usuario): apagón durante el hueco sin bombo (como mucho `beats` beats)
-    # y, al volver el bombo, un efecto distinto cada vez (se van alternando las variantes).
+    # y, al volver el bombo, un efecto distinto cada vez, empezando fuerte.
     "mini_blackout": {"fx": "off", "params": {}, "beats": 4},
     "mini_drop": [
-        {"fx": "chase", "params": {"color": "$accent", "bpm": "live", "beats": 0.5, "floor": 0}},
-        {"fx": "alternate", "params": {"color": "$accent", "color2": "$primary", "bpm": "live", "floor": 0}},
-        {"fx": "wave", "params": {"color": "$accent", "color2": "$secondary", "bpm": "live", "beats": 1, "floor": 0}},
+        {"fx": "pulse", "params": {"color": "$accent", "bpm": "live", "floor": 0, "punch": 1}},
+        {"fx": "alternate", "params": {"color": "$accent", "color2": "$primary", "bpm": "live", "floor": 0,
+                                       "punch": 1}},
+        {"fx": "wave", "params": {"color": "$accent", "color2": "$secondary", "bpm": "live", "beats": 1, "floor": 0,
+                                  "punch": 1}},
     ],
     # Golpes sueltos (pedido del usuario): en partes sin bombo, picos aislados de la forma de onda.
     # Apagón el beat antes del primero, destello en cada golpe (con la intensidad de los destellos)
@@ -155,10 +164,11 @@ DEFAULT_RULES: dict[str, object] = {
 
 HIT_GROUP_GAP = 8        # golpes separados por más beats son grupos distintos (otro apagón)
 HIT_RESTORE_MIN = 4      # tras el último golpe, vuelve el efecto si quedan al menos estos beats
-TEMPORAL_FX = ("build", "prebuild", "strobe", "flash", "rainbow")
+TEMPORAL_FX = ("build", "build_light", "prebuild", "strobe", "flash", "rainbow")
 
 
-MIN_BLACKOUT_BEATS = 1   # el usuario prueba 2-3 beats (`lights.rules.blackout.beats`, por defecto 3)
+MIN_BLACKOUT_BEATS = 1   # `lights.rules.blackout.beats` (por defecto 1: strobe 3 beats + apagón 1)
+PRE_DROP_BEATS = 3       # `lights.rules.pre_drop.beats`
 
 
 def _copy_rule(v: dict) -> dict:
@@ -292,7 +302,7 @@ def generate_show(track_id: str, title: str, analysis: TrackAnalysis,
                 gap = max(MIN_BLACKOUT_BEATS, int(black.get("beats", MIN_BLACKOUT_BEATS))) \
                     if black.get("fx") else 0
                 dark = nxt.start - gap
-                pre = dark - 4                   # el compás antes del apagón
+                pre = dark - max(1, int(pick_rule(r, "pre_drop").get("beats", PRE_DROP_BEATS)))
                 chain_start = sections[first].start
                 build_end = pre if pre > sec.start else (dark if dark > sec.start else nxt.start)
                 add(sec.start, sec.name_es, "buildup", build_end)
@@ -303,7 +313,7 @@ def generate_show(track_id: str, title: str, analysis: TrackAnalysis,
                         events.pop(sec.start, None)
                     add(max(dark, chain_start), "Apagón", "blackout", nxt.start)
             else:
-                add(sec.start, sec.name_es, "buildup", until)
+                add(sec.start, sec.name_es, "buildup_light", until)   # no acaba en drop: build ligero
         else:
             add(sec.start, sec.name_es, sec.role, until)
     # Minidrops: apagón en el hueco y cambio de efecto al volver el bombo.

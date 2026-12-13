@@ -51,6 +51,7 @@ void shapeLocal(const StripGeometry& g, float t, float& u, float& v);
 enum class Fx : uint8_t {
   None, Color, Off, Pulse, Breathe, Alternate, Chase, Wave, Twinkle,   // fondos
   Flash, Strobe, Rainbow, Build, Prebuild, Identify, Unknown,         // temporales
+  BuildLight,                                                          // subida suave (temporal)
   Sync,                                                                // re-alinear el beat
   Layout,                                                              // cambiar el montaje
   Brightness                                                           // intensidad máxima
@@ -76,6 +77,7 @@ struct Command {
   float level = -1;     // Fx::Brightness: intensidad máxima 0..100 %
   float flash = -1;     // Fx::Brightness: intensidad de los destellos (flash, strobe) 0..100 %; <0 = no indicada
   float boost = -1;     // flash / strobe: intensidad propia de este destello 0..100 %; <0 = la de los destellos
+  float punch = 0;      // fondos: arranque fuerte (destello del color del efecto que se apaga en `punch` beats)
   // Solo para Fx::Layout
   uint8_t layoutCount = 0;
   StripLayout layout[MAX_STRIPS] = {};

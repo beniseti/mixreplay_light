@@ -116,6 +116,10 @@
         "color": "blanco",
         "dur_ms": 8000
       },
+      "build_light": {
+        "color": "azul",
+        "dur_ms": 8000
+      },
       "flash": {
         "color": "blanco",
         "dur_ms": 200
@@ -233,17 +237,25 @@
           "dur_ms": "until_next"
         }
       },
+      "buildup_light": {
+        "fx": "build_light",
+        "params": {
+          "color": "$secondary",
+          "dur_ms": "until_next"
+        }
+      },
       "pre_drop": {
         "fx": "strobe",
         "params": {
           "dur_ms": "until_next",
           "hz": 16
-        }
+        },
+        "beats": 3
       },
       "blackout": {
         "fx": "off",
         "params": {},
-        "beats": 3
+        "beats": 1
       },
       "drop_hit": {
         "fx": null,
@@ -266,7 +278,8 @@
           "params": {
             "color": "$primary",
             "bpm": "live",
-            "floor": 0
+            "floor": 0,
+            "punch": 1
           }
         },
         {
@@ -276,7 +289,8 @@
             "color2": "$accent",
             "bpm": "live",
             "beats": 2,
-            "floor": 0
+            "floor": 0,
+            "punch": 1
           }
         }
       ],
@@ -287,27 +301,28 @@
             "color": "$primary",
             "color2": "$accent",
             "bpm": "live",
-            "floor": 0
+            "floor": 0,
+            "punch": 2
           }
         },
         {
-          "fx": "chase",
+          "fx": "pulse",
           "params": {
             "color": "$primary",
             "bpm": "live",
-            "beats": 1,
-            "floor": 0
+            "floor": 0,
+            "punch": 2
           }
         }
       ],
       "drop_hard": [
         {
-          "fx": "chase",
+          "fx": "pulse",
           "params": {
             "color": "$accent",
             "bpm": "live",
-            "beats": 0.5,
-            "floor": 0
+            "floor": 0,
+            "punch": 2
           }
         },
         {
@@ -316,7 +331,8 @@
             "color": "$accent",
             "color2": "$primary",
             "bpm": "live",
-            "floor": 0
+            "floor": 0,
+            "punch": 2
           }
         },
         {
@@ -326,7 +342,8 @@
             "color2": "$primary",
             "bpm": "live",
             "beats": 1,
-            "floor": 0
+            "floor": 0,
+            "punch": 2
           }
         }
       ],

@@ -22,7 +22,8 @@ FX_NAMES = {
     "flash": tr("Destello"), "strobe": tr("Estroboscopio"), "color": tr("Color fijo"), "off": tr("Apagón"),
     "pulse": tr("Latido al ritmo"), "breathe": tr("Respiración"), "alternate": tr("Pares / impares"),
     "chase": tr("Persecución"), "wave": tr("Ola"), "twinkle": tr("Destellos sueltos"),
-    "rainbow": tr("Arcoíris"), "build": tr("Subida (tensión)"), "prebuild": tr("Carga de las tiras"),
+    "rainbow": tr("Arcoíris"), "build": tr("Subida (tensión)"), "build_light": tr("Subida suave"),
+    "prebuild": tr("Carga de las tiras"),
 }
 MANUAL_MARK = "✋"
 
