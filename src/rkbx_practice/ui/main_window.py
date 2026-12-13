@@ -472,7 +472,13 @@ class PracticePage(QWidget):
 
         # --- sugerencia y lista ------------------------------------------
         self.suggestion = SuggestionPanel()
-        root.addWidget(self.suggestion)
+        sug_row = QHBoxLayout()
+        sug_row.addWidget(self.suggestion, 1)
+        self.skip_button = QPushButton(tr("⏭ Saltar"))
+        self.skip_button.setToolTip(tr("Salta la canción sugerida (queda en rojo) y sugiere la siguiente"))
+        self.skip_button.clicked.connect(self._skip)
+        sug_row.addWidget(self.skip_button)
+        root.addLayout(sug_row)
         self.table = QTableWidget(0, 4)
         self.table.setHorizontalHeaderLabels(["#", tr("Tema"), tr("BPM"), tr("Camelot")])
         self.table.verticalHeader().setVisible(False)
@@ -624,10 +630,14 @@ class PracticePage(QWidget):
                     item.setTextAlignment(Qt.AlignCenter)
                 if rebuild:
                     self.table.setItem(row, col, item)
-        if sug is not None and rebuild:
+        # Pedido del usuario: la lista se va desplazando sola; la sugerencia queda arriba con
+        # los dos temas anteriores a la vista.
+        if sug is not None and (rebuild or sug.track.id != getattr(self, "_scrolled_to", None)):
+            self._scrolled_to = sug.track.id
             row = next((i for i, (t, _) in enumerate(entries) if t.id == sug.track.id), None)
             if row is not None:
-                self.table.scrollToItem(self.table.item(row, 1), QAbstractItemView.EnsureVisible)
+                self.table.scrollToItem(self.table.item(max(0, row - 2), 1),
+                                        QAbstractItemView.PositionAtTop)
         self._refresh_suggestion()
 
     def _refresh_suggestion(self) -> None:
@@ -648,6 +658,10 @@ class PracticePage(QWidget):
             key += f"  ({sug.from_anchor.key.label_es})"
         self.suggestion.set_color("wildcard" if sug.is_wildcard else "next")
         self.suggestion.show_track(header, t.display, f"{t.bpm:.1f}" if t.bpm else "—", key)
+
+    def _skip(self) -> None:
+        if self.ctl.session is not None and self.ctl.session.skip_suggestion() is not None:
+            self.refresh_session()
 
     def _row_clicked(self, row: int, _col: int) -> None:
         s = self.ctl.session

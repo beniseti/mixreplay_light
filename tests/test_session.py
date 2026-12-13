@@ -222,3 +222,16 @@ def test_generate_starts_from_loaded_track(library):
     s = ctl.generate("11", loaded=loaded, loaded_deck=1)
     assert s.display_order[0].id == loaded.id and s.is_struck(loaded.id)
     assert s.suggestion.track.id == s.display_order[1].id
+
+
+def test_skip_button_and_red_only_when_really_skipped(session_cfg):
+    s, tracks = make_session(session_cfg, follow_list=True)
+    first = s.suggestion.track
+    outside = T(99, 200, "1A")
+    s.track_loaded(outside)                      # tema de fuera: no es saltar
+    assert not s.is_skipped(first.id)
+    skipped = s.skip_suggestion()
+    assert skipped.id == first.id and s.is_skipped(first.id)
+    assert s.suggestion.track.id != first.id
+    s.track_loaded(first)                        # si luego lo pone, pasa a verde
+    assert not s.is_skipped(first.id) and s.is_struck(first.id)
