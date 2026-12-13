@@ -148,7 +148,9 @@ def beat_transients(samples: dict[str, list[float]], grid: BeatGrid,
     columna) dentro del beat (de −15 % a +85 %: también un golpe a contratiempo); cuerpo = media
     de lo que suena justo después del pico (de +25 % a +60 % de beat tras él). Un golpe seco tiene
     pico alto y cuerpo bajo. Relativos al nivel normal del tema (percentil 95 de la media por beat)."""
-    cols = [v for v in samples.values() if v]
+    # Solo medios y agudos (pedido del usuario: «no es un golpe de bombo, es un golpe de medios-altos»);
+    # sin bandas (PWV5), la altura total.
+    cols = [samples[k] for k in ("mid", "high") if samples.get(k)] or [v for v in samples.values() if v]
     if not cols:
         return [], []
     n_cols = min(len(c) for c in cols)

@@ -127,12 +127,13 @@ def test_generate_show_from_structure(tmp_path):
     assert ev[1].fx == "wave" and ev[1].params["color"] == pal["primary"]   # mismos tonos del tema
     assert ev[33].fx in {"pulse", "alternate", "wave", "chase"} and ev[33].params["bpm"] == "live"
     assert ev[97].fx == "twinkle"
-    assert ev[129].fx == "build" and ev[129].params["dur_ms"] == 12500      # 25 beats a 120 BPM
-    assert ev[154].fx == "strobe" and ev[154].params["dur_ms"] == 2000      # compás antes del apagón
-    assert ev[158].fx == "off" and ev[158].label == "Apagón"                # apagón 3 beats antes del drop
+    assert ev[129].fx == "build" and ev[129].params["dur_ms"] == 14000      # 28 beats a 120 BPM
+    assert ev[157].fx == "strobe" and ev[157].params["dur_ms"] == 1500      # strobe los 3 últimos beats
+    assert ev[160].fx == "off" and ev[160].label == "Apagón"                # apagón 1 beat antes del drop
     drop = next(x for x in a.sections if x.role == "drop")
     assert drop.tier == "hard"                                              # vuelve el bombo a tope tras el break
-    assert ev[161].fx == "chase" and ev[161].params["color"] == pal["accent"]   # fuerte: acento en movimiento
+    assert ev[161].fx == "pulse" and ev[161].params["color"] == pal["accent"]   # fuerte: acento en movimiento
+    assert ev[161].params["punch"] == 2                                     # empieza fuerte y se relaja
     assert 162 not in ev
     assert ev[225].fx == "wave"
     store = ShowStore(tmp_path)
@@ -496,13 +497,15 @@ def test_drop_hit_can_be_reenabled():
     rules = {"drop_hit": {"fx": "flash", "params": {"color": "blanco", "dur_ms": 400}},
              "blackout": {"fx": "off", "params": {}, "beats": 2}}
     ev = {e.beat: e for e in generate_show("1", "", a, rules).events}
-    assert ev[159].fx == "off" and ev[161].fx == "flash" and ev[162].fx == "chase"   # apagón de 2 beats
+    assert ev[156].fx == "strobe" and ev[159].fx == "off"                   # apagón de 2 beats
+    assert ev[161].fx == "flash" and ev[162].fx == "pulse"
 
 
 def test_default_backgrounds_always_move():
     """Pedido del usuario: las luces nunca se quedan estáticas (salvo el apagón antes del drop)."""
     from rkbx_lights.show import effective_rules
-    moving = {"wave", "twinkle", "alternate", "chase", "pulse", "build", "prebuild", "strobe", "flash", "rainbow"}
+    moving = {"wave", "twinkle", "alternate", "chase", "pulse", "build", "build_light", "prebuild", "strobe",
+              "flash", "rainbow"}
     r = effective_rules(LightsConfig().rules)
     for key, variants in r.items():
         for rule in variants:
@@ -636,7 +639,8 @@ def test_minidrops_blackout_then_new_effect():
     assert [(m.dip_start, m.returns) for m in a.minidrops] == [(63, 65), (125, 129)]
     ev = {e.beat: e for e in generate_show("1", "", a, {}).events}
     assert ev[63].fx == "off" and ev[125].fx == "off"                     # apagón en el hueco
-    assert ev[65].fx == "chase" and ev[129].fx == "alternate"            # efecto distinto cada vez
+    assert ev[65].fx == "pulse" and ev[129].fx == "alternate"            # efecto distinto cada vez
+    assert ev[65].params["punch"] == 1                                    # vuelve fuerte
     assert "Minidrop" in ev[65].label
 
 
@@ -687,7 +691,7 @@ def test_udp_sender_broadcasts_when_board_not_found():
 
 def test_chained_buildups_use_one_prebuild_then_final_build():
     """Pedido del usuario: varias subidas seguidas → un «prebuild» que carga los LEDs hasta la
-    última subida, que hace el «build»; luego pre-drop y apagón (3 beats por defecto)."""
+    última subida, que hace el «build»; luego strobe (3 beats) y apagón (1 beat)."""
     from rkbx_lights.analysis import build_analysis
     grid = BeatGrid.uniform(120.0, n_beats=160)
     phrases = [Phrase(1, "Intro"), Phrase(17, "Up"), Phrase(49, "Up"), Phrase(81, "Up"), Phrase(113, "Chorus")]
@@ -696,8 +700,8 @@ def test_chained_buildups_use_one_prebuild_then_final_build():
     ev = {e.beat: e for e in generate_show("1", "", a, {}).events}
     assert ev[17].fx == "prebuild" and ev[17].params["dur_ms"] == 32000     # 64 beats hasta la última subida
     assert 49 not in ev                                                     # sin builds repetidos
-    assert ev[81].fx == "build" and ev[81].params["dur_ms"] == 12500        # build final hasta el pre-drop
-    assert ev[106].fx == "strobe" and ev[110].fx == "off"                   # pre-drop y apagón (3 beats)
+    assert ev[81].fx == "build" and ev[81].params["dur_ms"] == 14000        # build final hasta el pre-drop
+    assert ev[109].fx == "strobe" and ev[112].fx == "off"                   # strobe 3 beats y apagón 1
     assert ev[113].fx is not None and ev[113].fx != "off"                   # drop en movimiento
 
 
@@ -709,7 +713,8 @@ def test_up_down_up_is_not_a_prebuild_chain():
     a = build_analysis(grid, phrases, {}, "")
     ev = {e.beat: e for e in generate_show("1", "", a, {}).events}
     assert all(e.fx != "prebuild" for e in ev.values())
-    assert ev[81].fx == "build" and ev[106].fx == "strobe" and ev[110].fx == "off"   # la última, completa
+    assert ev[81].fx == "build" and ev[109].fx == "strobe" and ev[112].fx == "off"   # la última, completa
+    assert ev[17].fx == "build_light"                                   # la que no acaba en drop: build ligero
     # Up → Up sin drop detrás: tampoco es cadena
     phrases = [Phrase(1, "Intro"), Phrase(17, "Up"), Phrase(49, "Up"), Phrase(81, "Down"), Phrase(113, "Outro")]
     ev = {e.beat: e for e in generate_show("1", "", build_analysis(grid, phrases, {}, ""), {}).events}
@@ -1179,10 +1184,10 @@ def test_hits_generate_blackout_flash_and_restore():
     assert ev[132].fx == "off"                                  # apagón el beat antes
     assert all(ev[b].fx == "flash" for b in (133, 135, 136, 139))
     assert ev[140].fx == "build" and 0 < ev[140].params["dur_ms"] < ev[129].params["dur_ms"]  # vuelve la subida
-    # No pisan el pre-drop ni el apagón antes del drop (beats 154-160).
-    late = stab_analysis([156, 159])
+    # No pisan el strobe ni el apagón antes del drop (beats 157-160).
+    late = stab_analysis([158, 159])
     ev2 = {e.beat: e for e in generate_show("1", "", late).events}
-    assert ev2[154].fx == "strobe" and ev2[158].fx == "off" and 156 not in ev2 and 159 not in ev2
+    assert ev2[157].fx == "strobe" and ev2[160].fx == "off" and 158 not in ev2 and 159 not in ev2
 
 
 def test_learn_hit_params_from_manual_points():

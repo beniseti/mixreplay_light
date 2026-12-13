@@ -83,6 +83,7 @@ static bool parseCommand(const char* data, size_t len, rl::Command& c) {
   c.density = doc["density"] | 0.0f;
   if (!doc["floor"].isNull()) c.floor = doc["floor"] | -1.0f;
   if (!doc["boost"].isNull()) c.boost = doc["boost"] | -1.0f;      // flash / strobe: intensidad propia (%)
+  c.punch = doc["punch"] | 0.0f;                                     // fondos: arranque fuerte (beats)
   c.durMs = doc["dur_ms"] | (doc["duration_ms"] | 0u);
   c.periodMs = doc["period_ms"] | 0u;
   if (doc["phase"].is<float>()) c.phase = doc["phase"].as<float>();

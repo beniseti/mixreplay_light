@@ -46,6 +46,7 @@ EN: dict[str, str] = {
     'Arcoíris': 'Rainbow',
     'Subida (tensión)': 'Build-up (tension)',
     'Carga de las tiras': 'Strips filling up',
+    'Subida suave': 'Gentle build-up',
     'a mano': 'by hand',
     '93.2  o  2:31': '93.2  or  2:31',
     'Compás.tiempo como en Rekordbox («93.2» = compás 93, tiempo 2; «93» = inicio del compás) o minuto:segundo («2:31.4»).': 'Bar.beat as in Rekordbox («93.2» = bar 93, beat 2; «93» = start of the bar) or minute:second («2:31.4»).',
