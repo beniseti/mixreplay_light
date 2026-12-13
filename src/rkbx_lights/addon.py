@@ -101,7 +101,18 @@ def attach(ctl) -> None:
     if recorder is not None and hasattr(recorder, "mix_extras"):
         from .analysis import read_track_analysis
         from .replay import LIGHTS_KEY, session_lights_block
-        recorder.mix_extras[LIGHTS_KEY] = lambda tracks: session_lights_block(tracks, read_track_analysis)
+
+        def show_for(track: dict, analysis):
+            # El archivo de efectos del usuario (con sus subescenas); si no, el automático con sus reglas.
+            from .palette import palette_for
+            from .show import ShowStore, generate_show
+            tid = str(track.get("id") or "")
+            show = ShowStore(ctl.cfg.resolve_path(ctl.cfg.lights.events_dir)).load(tid) if tid else None
+            if show is None or show.outdated:
+                show = generate_show(tid, "", analysis, ctl.cfg.lights.rules,
+                                     palette_for(track.get("camelot"), tid or None))
+            return show
+        recorder.mix_extras[LIGHTS_KEY] = lambda tracks: session_lights_block(tracks, read_track_analysis, show_for)
 
 
 def register_cli(sub) -> None:

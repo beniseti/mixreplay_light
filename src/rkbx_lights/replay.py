@@ -32,9 +32,12 @@ LIGHTS_KEY = "lights"
 
 
 # --- grabar: análisis de cada tema dentro de la sesión -------------------------------------
-def session_lights_block(tracks: list[dict], analyze: Callable[[str], TrackAnalysis | None]) -> dict:
+def session_lights_block(tracks: list[dict], analyze: Callable[[str], TrackAnalysis | None],
+                         show_for: Callable[[dict, TrackAnalysis], LightShow | None] | None = None) -> dict:
     """Bloque ``lights`` del `<sesión>.mix.json`: análisis compacto de cada tema cargado
-    (por ruta ANLZ, la misma clave que ``waves``)."""
+    (por ruta ANLZ, la misma clave que ``waves``) y ``timeline``, lo que se disparó con su archivo
+    de efectos (subescenas incluidas): así la web reproduce la sesión con luces sin generar nada.
+    ``show_for(tema, análisis)`` da el espectáculo del usuario; sin él, el automático."""
     out: dict[str, dict] = {}
     for t in tracks:
         p = t.get("anlz_path")
@@ -46,8 +49,19 @@ def session_lights_block(tracks: list[dict], analyze: Callable[[str], TrackAnaly
             log.exception("Luces: no se pudo analizar %s para la sesión", p)
             a = None
         if a is not None:
-            out[p] = {"id": t.get("id"), "title": t.get("title"), "artist": t.get("artist"),
-                      "camelot": t.get("camelot"), "analysis": analysis_to_dict(a)}
+            item = {"id": t.get("id"), "title": t.get("title"), "artist": t.get("artist"),
+                    "camelot": t.get("camelot"), "analysis": analysis_to_dict(a)}
+            try:
+                show = show_for(t, a) if show_for is not None else None
+                if show is None:
+                    from .palette import palette_for
+                    show = generate_show(str(t.get("id") or p), "", a, None,
+                                         palette_for(t.get("camelot"), str(t.get("id") or p)))
+                item["timeline"] = [{"beat": e.beat, "fx": e.fx, "params": e.params}
+                                    for e in show.timeline() if e.fx]
+            except Exception:  # noqa: BLE001
+                log.exception("Luces: no se pudo preparar el espectáculo de %s", p)
+            out[p] = item
     return {"v": 1, "tracks": out} if out else {}
 
 

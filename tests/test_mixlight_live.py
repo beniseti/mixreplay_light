@@ -74,6 +74,7 @@ def test_session_lights_block_and_replay():
     a = techno_analysis()
     session, mix = _session(a)
     assert set(mix["lights"]["tracks"]) == {"/a/ANLZ1.DAT", "/a/ANLZ2.DAT"}
+    assert mix["lights"]["tracks"]["/a/ANLZ1.DAT"]["timeline"]          # lo que se disparó, para la web
     rp = SessionReplay(json.loads(json.dumps(session)), json.loads(json.dumps(mix)))
     assert rp.playable and rp.duration == 30.0
     s = rp.snapshot_at(1.0)
