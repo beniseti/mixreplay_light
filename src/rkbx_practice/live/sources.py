@@ -80,8 +80,11 @@ class MemorySource:
             msg += " Faltan offsets: " + ", ".join(missing)
         if found.notes:
             log.info("Firmas: %s", "; ".join(found.notes))
+        deck_fields = tuple((d, tuple(sorted(table.deck_fields(d))))
+                            for d in range(1, self.cfg.rekordbox.decks + 1))
         return ConnectionStatus(ConnectionMode.FULL, self.version, msg,
-                                offsets_from=found.from_version if found.source == "nearby" else None)
+                                offsets_from=found.from_version if found.source == "nearby" else None,
+                                deck_fields=deck_fields)
 
     def read(self) -> ReadResult:
         if self._proc is None:

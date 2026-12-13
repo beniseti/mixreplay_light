@@ -108,7 +108,8 @@ def account_info(s: Settings, db: Session, user: User) -> dict:
         "profile": user.profile,
         "promo": None if user.promo_until is None or aware(user.promo_until) <= utcnow() else {
             "plan": user.promo_plan, "until": aware(user.promo_until).isoformat()},
-        "can_calibrate": bool(user.is_admin or user.is_calibrator),
+        "can_calibrate": True,                    # abierto a todos (decisión del usuario, 13 dic. 2026)
+        "can_submit_offsets": bool(user.is_admin or user.is_calibrator),
         "email_confirmed": user.email_confirmed_at is not None,
         "support_email": s.support_email,
     }

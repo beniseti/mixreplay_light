@@ -27,7 +27,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 rkbx_practice = ["review/*.html", "review/*.json", "ui/fonts/*.ttf", "ui/fonts/OFL.txt", "ui/assets/*.png"]
-rkbx_lights = ["*.html"]
+rkbx_lights = ["*.html", "web/*.html", "web/*.css", "web/*.js", "web/*.json", "web/*/*.html", "web/fonts/*", "web/vendor/three/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

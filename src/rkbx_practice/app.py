@@ -44,6 +44,7 @@ class PracticeController:
         self.extensions: dict[str, object] = {}
         self.snapshot_hooks: list[Callable] = []     # se llaman con cada lectura en vivo
         self.live_start_hooks: list[Callable] = []   # al empezar la lectura en vivo
+        self.status_hooks: list[Callable] = []       # con cada cambio de estado de la conexión
         from . import addons
         addons.call_all("attach", self)
 
@@ -192,6 +193,11 @@ class PracticeController:
 
         class _Tee:
             def on_status(self, s):
+                for hook in controller.status_hooks:
+                    try:
+                        hook(s)
+                    except Exception:  # noqa: BLE001
+                        log.exception("Error en un complemento")
                 listener.on_status(s)
 
             def on_snapshot(self, s):

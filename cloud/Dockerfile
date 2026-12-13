@@ -6,7 +6,13 @@ COPY cloud/pyproject.toml cloud/pyproject.toml
 COPY cloud/rkbx_cloud cloud/rkbx_cloud
 RUN pip install --no-cache-dir ./cloud
 COPY src/rkbx_practice/review/review.html src/rkbx_practice/review/review.en.json /srv/
-ENV REVIEW_HTML=/srv/review.html OFFSETS_DIR=/srv/offsets PYTHONUNBUFFERED=1
+# Mixlight (/mixlight): páginas, CSS, JS, fuentes y Three.js compartidos con el PC, y los planos DIY
+# (solo los archivos que enlazan; lista en rkbx_cloud/web/mixlight_diy.json)
+COPY src/rkbx_lights/web /srv/mixlight_web
+COPY docs/esquema_luces.png docs/placa_luces.png docs/placa_luces_t2.png /srv/docs/
+COPY docs/pcb/mixreplay_luces_gerbers.zip docs/pcb/pcb_luces_top.png docs/pcb/pcb_luces_bottom.png /srv/docs/pcb/
+ENV REVIEW_HTML=/srv/review.html OFFSETS_DIR=/srv/offsets PYTHONUNBUFFERED=1 \
+    MIXLIGHT_WEB_DIR=/srv/mixlight_web MIXLIGHT_DOCS_DIR=/srv/docs
 RUN useradd --create-home app
 # Punto de partida; luego el servidor los baja solo de GitHub (OFFSETS_SYNC_MINUTES), por eso es del usuario app
 COPY --chown=app:app data/offsets /srv/offsets

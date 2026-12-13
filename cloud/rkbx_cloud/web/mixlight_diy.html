@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mixlight · planos para montar el controlador de luces</title>
+<meta name="description" content="Placa de puntos y PCB para el ESP32 de Mixlight: lista de material, dónde va cada pieza, comprobaciones y Gerbers para encargarla.">
+<link rel="icon" type="image/svg+xml" href="/mixlight/static/mixlight-icon.svg">
+<link rel="stylesheet" href="/mixlight/static/mixlight.css">
+<style>
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
+  header.top { position: sticky; top: 0; z-index: 5; background: rgba(10,7,5,.9); backdrop-filter: blur(8px);
+               border-bottom: 1px solid var(--ml-line-2); }
+  header.top .wrap { display: flex; align-items: center; gap: 20px; height: 60px; }
+  .mark { display: flex; align-items: baseline; gap: 10px; text-decoration: none; color: var(--ml-text); }
+  .mark b { font: 800 26px/1 var(--ml-font-display); letter-spacing: .06em; text-transform: uppercase; }
+  .mark small { font: 500 11px/1 var(--ml-font-mono); color: var(--ml-muted); letter-spacing: .08em; text-transform: uppercase; }
+  .grow { flex: 1; }
+  .kicker { font: 500 12px/1.4 var(--ml-font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ml-amber); }
+  .intro { padding: 56px 0 32px; display: grid; grid-template-columns: 1.3fr 1fr; gap: 40px; align-items: end; }
+  .intro h1 { font: 800 clamp(40px, 6vw, 76px)/.95 var(--ml-font-display); text-transform: uppercase; margin: 8px 0 0; }
+  .intro p { color: var(--ml-muted); line-height: 1.6; margin: 0; }
+  .pick { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 48px; }
+  .pick a { display: block; padding: 22px; border: 1px solid var(--ml-line); border-radius: var(--ml-radius);
+            text-decoration: none; color: var(--ml-text); }
+  .pick a:hover { border-color: var(--ml-amber); background: var(--ml-amber-soft); }
+  .pick b { display: block; font: 700 26px/1.05 var(--ml-font-display); text-transform: uppercase; margin-bottom: 8px; }
+  .pick span { color: var(--ml-muted); font-size: 14px; line-height: 1.5; }
+  .layout { display: grid; grid-template-columns: 220px 1fr; gap: 48px; align-items: start; }
+  .toc { position: sticky; top: 84px; font-size: 14px; }
+  .toc p { margin: 0 0 8px; }
+  .toc a { display: block; padding: 4px 0; color: var(--ml-muted); text-decoration: none; }
+  .toc a:hover { color: var(--ml-text); }
+  .toc .zip { margin-top: 20px; }
+  .toc a.btn { display: inline-flex; padding: 10px 14px; color: var(--ml-bg); }
+  article.doc { padding-bottom: 72px; border-bottom: 1px solid var(--ml-line-2); margin-bottom: 64px; min-width: 0; }
+  article.doc > h2 { font: 800 clamp(32px, 4vw, 48px)/1 var(--ml-font-display); text-transform: uppercase; margin: 0 0 24px; }
+  .doc h3 { font: 700 28px/1.1 var(--ml-font-display); text-transform: uppercase; letter-spacing: .02em; margin: 48px 0 14px;
+            padding-top: 14px; border-top: 1px solid var(--ml-line); }
+  .doc h4 { font: 700 20px/1.2 var(--ml-font-display); text-transform: uppercase; margin: 28px 0 10px; }
+  .doc p, .doc li { line-height: 1.65; max-width: 48em; }
+  .doc strong { color: var(--ml-warm-white); }
+  .doc code { font: 400 .88em/1 var(--ml-font-mono); background: var(--ml-panel); border: 1px solid var(--ml-line-2);
+              padding: 1px 5px; border-radius: 3px; }
+  .doc pre { background: #050302; border: 1px solid var(--ml-line); border-radius: var(--ml-radius); padding: 16px;
+             overflow-x: auto; }
+  .doc pre code { background: none; border: 0; padding: 0; font-size: 13px; line-height: 1.5; color: var(--ml-warm-white); }
+  .doc blockquote { margin: 0 0 20px; padding: 12px 16px; border-left: 3px solid var(--ml-amber); background: var(--ml-amber-soft); }
+  .doc blockquote p { margin: 0; }
+  .doc figure { margin: 24px 0; }
+  .doc figure img { display: block; max-width: 100%; height: auto; border: 1px solid var(--ml-line); border-radius: var(--ml-radius);
+                    background: #fff; }
+  .doc figcaption { margin-top: 8px; font: 500 12px/1.4 var(--ml-font-mono); color: var(--ml-muted); text-transform: uppercase; letter-spacing: .08em; }
+  .doc .table { overflow-x: auto; margin: 16px 0 24px; }
+  .doc table { border-collapse: collapse; min-width: 100%; font-size: 14px; }
+  .doc th { text-align: left; font: 500 11px/1.4 var(--ml-font-mono); letter-spacing: .1em; text-transform: uppercase;
+            color: var(--ml-muted); border-bottom: 1px solid var(--ml-line); padding: 8px 14px 8px 0; }
+  .doc td { border-bottom: 1px solid var(--ml-line-2); padding: 9px 14px 9px 0; vertical-align: top; line-height: 1.5; }
+  footer { border-top: 1px solid var(--ml-line-2); padding: 32px 0 48px; font-size: 13px; color: var(--ml-muted); }
+  footer a { color: var(--ml-muted); margin-right: 18px; }
+  @media (max-width: 900px) {
+    .intro, .layout, .pick { grid-template-columns: 1fr; }
+    .toc { position: static; }
+  }
+  @media (max-width: 560px) { .wrap { padding: 0 16px; } .mark small { display: none; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="mark" href="/mixlight/"><b>Mixlight</b><small>Planos</small></a>
+    <span class="grow"></span>
+    {{LANGS}}
+    <a class="btn" href="/mixlight/">← Volver</a>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="intro">
+    <div><p class="kicker">Hazlo tú</p><h1>El controlador de las luces</h1></div>
+    <p>Un ESP32 y un 74AHCT125 que pasa la señal de datos a 5 V para las tiras. Dos maneras de montarlo: en una placa de puntos con soldador, o en una PCB que se encarga a un fabricante. Es la documentación del montaje que se ha probado, con sus notas.</p>
+  </div>
+  <div class="pick">
+    <a href="#placa"><b>{{DIY_PLACA_TITLE}}</b><span>Con piezas sueltas y una placa de 5 × 7 cm. Lista de material, dónde va cada pieza y comprobaciones con el polímetro.</span></a>
+    <a href="#pcb"><b>{{DIY_PCB_TITLE}}</b><span>90 × 70 mm, 2 caras. Archivo de Gerbers listo para JLCPCB o PCBWay; solo hay que soldar los componentes.</span></a>
+  </div>
+
+  <div class="layout">
+    <aside class="toc" aria-label="Índice">
+      <p class="kicker">Índice</p>
+      <a href="#placa">Placa de puntos</a>
+      <a href="#pcb">PCB para encargar</a>
+      <p class="zip"><a class="btn btn-primary" href="files/pcb/mixreplay_luces_gerbers.zip" download>Descargar Gerbers (.zip)</a></p>
+    </aside>
+    <div>
+      <article class="doc" id="placa">
+        <h2>{{DIY_PLACA_TITLE}}</h2>
+        {{DIY_PLACA}}
+      </article>
+      <article class="doc" id="pcb">
+        <h2>{{DIY_PCB_TITLE}}</h2>
+        {{DIY_PCB}}
+      </article>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a href="/mixlight/">Mixlight</a><a href="/">{{BRAND}}</a><a href="mailto:soporte@mixreplay.com">Soporte</a>
+    <span>Montar electrónica con 12 V tiene sus riesgos: revisa cada conexión con el polímetro antes de alimentar.</span>
+  </div>
+</footer>
+</body>
+</html>
