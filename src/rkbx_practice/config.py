@@ -20,6 +20,7 @@ PROJECT_ROOT = paths.resource_dir()      # raíz del proyecto, o los recursos de
 DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config" / "config.json"
 
 STRICTNESS_LEVELS = ("strict", "moderate", "relaxed")
+DJ_SOFTWARE = ("auto", "rekordbox", "mixxx", "serato", "virtualdj")
 
 
 @dataclass
@@ -35,6 +36,43 @@ class RekordboxConfig:
     disable_field_after: int = 100        # lecturas imposibles seguidas antes de desactivar un dato
     # Set fijo de temas para calibrar (lo elige la ventana de calibración; offset_detect/tracks.py)
     calibration_tracks: list = field(default_factory=list)
+
+
+@dataclass
+class MixxxConfig:
+    db_path: str | None = None            # None = %LOCALAPPDATA%\Mixxx\mixxxdb.sqlite
+    midi_port: str = "MixReplay"          # puerto MIDI virtual (loopMIDI) al que envía el mapeo
+    copy_before_open: bool = True
+
+
+@dataclass
+class SeratoConfig:
+    db_path: str | None = None            # 4.x: master.sqlite (None = %APPDATA%\Serato\Library)
+    library_dir: str | None = None        # 3.x: carpeta _Serato_ (None = Música\_Serato_)
+    controller_port: str | None = "DDJ-FLX4"   # parte del nombre del puerto MIDI de la controladora
+    controller: str = "ddj-flx4"          # perfil de mensajes MIDI (dj/controllers.py)
+    pitch_range_pct: float = 8.0          # recorrido del slider de tempo en Serato (±8 % por defecto)
+    history_poll_ms: int = 250
+    copy_before_open: bool = True
+
+
+@dataclass
+class VirtualDjConfig:
+    db_path: str | None = None            # None = Documentos\VirtualDJ\database.xml
+    osc_host: str = "127.0.0.1"
+    osc_port: int = 9000                  # puerto OSC de VirtualDJ (Opciones; sin confirmar)
+    reply_port: int = 9001                # puerto al que VirtualDJ envía las respuestas
+    scripts: dict = field(default_factory=dict)   # VDJScript por dato, para corregirlos sin código
+
+
+@dataclass
+class DjConfig:
+    # Programa de DJ: auto (el que esté abierto), rekordbox, mixxx, serato o virtualdj
+    software: str = "auto"
+    last_used: str | None = None          # el último detectado (para «auto» sin ninguno abierto)
+    mixxx: MixxxConfig = field(default_factory=MixxxConfig)
+    serato: SeratoConfig = field(default_factory=SeratoConfig)
+    virtualdj: VirtualDjConfig = field(default_factory=VirtualDjConfig)
 
 
 @dataclass
@@ -152,6 +190,7 @@ UI_THEMES = ("neon", "system")
 @dataclass
 class AppConfig:
     rekordbox: RekordboxConfig = field(default_factory=RekordboxConfig)
+    dj: DjConfig = field(default_factory=DjConfig)
     library: LibraryConfig = field(default_factory=LibraryConfig)
     session: SessionConfig = field(default_factory=SessionConfig)
     live: LiveConfig = field(default_factory=LiveConfig)
@@ -175,6 +214,8 @@ class AppConfig:
     def validate(self) -> None:
         if not 2 <= self.rekordbox.decks <= 4:
             raise ValueError("rekordbox.decks debe estar entre 2 y 4")
+        if self.dj.software not in DJ_SOFTWARE:
+            raise ValueError(f"dj.software debe ser uno de {DJ_SOFTWARE}")
         if self.session.camelot_strictness not in STRICTNESS_LEVELS:
             raise ValueError(
                 f"session.camelot_strictness debe ser uno de {STRICTNESS_LEVELS}"
