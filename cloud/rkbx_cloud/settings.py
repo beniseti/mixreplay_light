@@ -135,6 +135,11 @@ class Settings:
     offsets_github_ref: str = "main"
     offsets_github_path: str = "data/offsets"
     offsets_sync_minutes: float = 0
+    # Mixlight (complemento de luces, web en /mixlight): instalador del complemento (sin él:
+    # «Próximamente»), páginas y estáticos compartidos con el PC (`src/rkbx_lights/web`) y planos DIY
+    mixlight_download_url: str | None = None
+    mixlight_web_dir: str = str(REPO_ROOT / "src" / "rkbx_lights" / "web")
+    mixlight_docs_dir: str = str(REPO_ROOT / "docs")
     extra: dict = field(default_factory=dict)
 
     @property
@@ -209,6 +214,9 @@ class Settings:
             offsets_github_ref=_env("OFFSETS_GITHUB_REF", d.offsets_github_ref),
             offsets_github_path=_env("OFFSETS_GITHUB_PATH", d.offsets_github_path),
             offsets_sync_minutes=float(_env("OFFSETS_SYNC_MINUTES", "15")),
+            mixlight_download_url=_env("MIXLIGHT_DOWNLOAD_URL"),
+            mixlight_web_dir=_env("MIXLIGHT_WEB_DIR", d.mixlight_web_dir),
+            mixlight_docs_dir=_env("MIXLIGHT_DOCS_DIR", d.mixlight_docs_dir),
         )
         return s
 

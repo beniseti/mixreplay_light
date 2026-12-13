@@ -1,0 +1,17 @@
+{
+ "Mixlight · planos para montar el controlador de luces": "Mixlight · plans to build the lighting controller",
+ "Placa de puntos y PCB para el ESP32 de Mixlight: lista de material, dónde va cada pieza, comprobaciones y Gerbers para encargarla.": "Stripboard and PCB for the Mixlight ESP32: parts list, where each part goes, checks and Gerbers to order it.",
+ "<small>Planos</small>": "<small>Plans</small>",
+ ">← Volver</a>": ">← Back</a>",
+ "<p class=\"kicker\">Hazlo tú</p><h1>El controlador de las luces</h1>": "<p class=\"kicker\">Build it yourself</p><h1>The lighting controller</h1>",
+ "Un ESP32 y un 74AHCT125 que pasa la señal de datos a 5 V para las tiras. Dos maneras de montarlo: en una placa de puntos con soldador, o en una PCB que se encarga a un fabricante. Es la documentación del montaje que se ha probado, con sus notas.": "An ESP32 and a 74AHCT125 that lifts the data signal to 5 V for the strips. Two ways to build it: on a stripboard with a soldering iron, or on a PCB ordered from a manufacturer. This is the documentation of the build that has been tested, notes included.",
+ "Con piezas sueltas y una placa de 5 × 7 cm. Lista de material, dónde va cada pieza y comprobaciones con el polímetro.": "With loose parts and a 5 × 7 cm board. Parts list, where each part goes and multimeter checks.",
+ "90 × 70 mm, 2 caras. Archivo de Gerbers listo para JLCPCB o PCBWay; solo hay que soldar los componentes.": "90 × 70 mm, 2 layers. Gerber file ready for JLCPCB or PCBWay; you only need to solder the parts.",
+ "aria-label=\"Índice\"": "aria-label=\"Contents\"",
+ "<p class=\"kicker\">Índice</p>": "<p class=\"kicker\">Contents</p>",
+ ">Placa de puntos</a>": ">Stripboard</a>",
+ ">PCB para encargar</a>": ">PCB to order</a>",
+ ">Descargar Gerbers (.zip)</a>": ">Download Gerbers (.zip)</a>",
+ ">Soporte</a>": ">Support</a>",
+ "Montar electrónica con 12 V tiene sus riesgos: revisa cada conexión con el polímetro antes de alimentar.": "Building 12 V electronics has its risks: check every connection with a multimeter before powering up."
+}

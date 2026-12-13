@@ -1436,6 +1436,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
 
     from . import mixlight_shop                 # tienda de Mixlight (pago desactivado)
     mixlight_shop.register(app)
+    from . import mixlight; mixlight.register(app, auth)   # web de Mixlight (/mixlight), CLAUDE.md §19
     app.add_middleware(i18n.LangMiddleware)     # el más externo: fija el idioma de toda la petición
     return app
 

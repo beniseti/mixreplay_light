@@ -209,6 +209,16 @@ class TakedownRequest(Base):
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class MixlightStage(Base):
+    """Montaje de luces de Mixlight guardado en la cuenta (el mismo JSON que `lights.layout`).
+    Tabla nueva: la crea `create_all` (no hace falta tocar `_migrate`); se borra con la cuenta."""
+    __tablename__ = "mixlight_stages"
+    user_id: Mapped[str] = mapped_column(String(32), ForeignKey("users.id", ondelete="CASCADE"),
+                                         primary_key=True)
+    layout: Mapped[str] = mapped_column(Text)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
 def make_engine(url: str):
     kw = {}
     if url.startswith("sqlite"):

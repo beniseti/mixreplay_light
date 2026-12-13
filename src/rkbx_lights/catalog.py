@@ -1,0 +1,267 @@
+"""Catálogo automático de lo que sabe hacer Mixlight (CLAUDE.md §19).
+
+Todo sale de los datos reales del complemento: efectos y parámetros por defecto
+(:class:`~rkbx_lights.config.LightsConfig`), reglas por papel de sección (``show.DEFAULT_RULES``),
+papeles (``structure.ROLES``), formas y límites del montaje (``layout``) y qué efectos son de fondo
+o siguen el beat (``engine.BACKGROUND_FX`` / ``BEAT_FX``). Lo único escrito a mano son las
+descripciones legibles (abajo); un test falla si un efecto, papel, regla o forma no tiene la suya,
+así el catálogo se mantiene solo.
+
+La web del servidor no importa este paquete: lee el JSON que genera
+``python cloud/tools/make_mixlight_catalog.py`` (un test comprueba que coincide).
+"""
+
+from __future__ import annotations
+
+import copy
+
+from . import layout as lay
+from .config import LightsConfig
+from .engine import BACKGROUND_FX, BEAT_FX
+from .show import DEFAULT_RULES, MIN_BLACKOUT_BEATS
+from .structure import ROLE_NAMES_ES, ROLES
+
+CATALOG_VERSION = 1
+
+# ------------------------------------------------------------ descripciones (es / en)
+EFFECTS: dict[str, dict[str, str]] = {
+    "color": {"name_es": "Color fijo", "name_en": "Solid colour",
+              "es": "Todas las zonas de un color. Sirve de base para los demás.",
+              "en": "Every zone in one colour. A base for the others."},
+    "off": {"name_es": "Apagón", "name_en": "Blackout",
+            "es": "Apaga las zonas con un fundido corto. Se usa justo antes de un drop.",
+            "en": "Turns the zones off with a short fade. Used just before a drop."},
+    "pulse": {"name_es": "Latido", "name_en": "Pulse",
+              "es": "Un golpe de luz en cada beat que se apaga hasta el siguiente.",
+              "en": "A hit of light on every beat that fades out before the next one."},
+    "breathe": {"name_es": "Respiración", "name_en": "Breathe",
+                "es": "Sube y baja despacio, sin seguir el beat. Para momentos tranquilos.",
+                "en": "Rises and falls slowly, off the beat. For quiet passages."},
+    "alternate": {"name_es": "Alterno", "name_en": "Alternate",
+                  "es": "Zonas pares e impares se turnan en cada beat, con dos colores.",
+                  "en": "Odd and even zones take turns on every beat, in two colours."},
+    "chase": {"name_es": "Persecución", "name_en": "Chase",
+              "es": "Una luz recorre las zonas de izquierda a derecha de la sala, un paso por beat.",
+              "en": "A light runs through the zones from left to right across the room, one step per beat."},
+    "wave": {"name_es": "Ola", "name_en": "Wave",
+             "es": "Una ola de color cruza la sala; da una vuelta cada pocos beats.",
+             "en": "A wave of colour crosses the room, once every few beats."},
+    "twinkle": {"name_es": "Destellos", "name_en": "Twinkle",
+                "es": "Puntos que se encienden al azar sobre un fondo tenue, cada medio beat.",
+                "en": "Random points light up over a dim background, every half beat."},
+    "flash": {"name_es": "Flash", "name_en": "Flash",
+              "es": "Un destello corto que se apaga solo y deja el efecto de fondo.",
+              "en": "A short flash that fades by itself, back to the background effect."},
+    "strobe": {"name_es": "Estroboscopio", "name_en": "Strobe",
+               "es": "Parpadeo rápido a la frecuencia indicada durante un tiempo.",
+               "en": "Fast flicker at the given rate for a set time."},
+    "rainbow": {"name_es": "Arcoíris", "name_en": "Rainbow",
+                "es": "Recorre todos los colores a lo largo de las tiras.",
+                "en": "Cycles through every colour along the strips."},
+    "build": {"name_es": "Subida", "name_en": "Build-up",
+              "es": "Tensión creciente: se encienden más luces y el parpadeo se acelera hasta el final.",
+              "en": "Rising tension: more lights come on and the flicker speeds up until the end."},
+    "build_light": {"name_es": "Subida suave", "name_en": "Soft build-up",
+                    "es": "Subida más tenue: se encienden trozos al azar que van llenando las tiras hasta más o menos la mitad.",
+                    "en": "A gentler build-up: random pieces light up and fill the strips to about half."},
+    "prebuild": {"name_es": "Carga", "name_en": "Charge",
+                 "es": "Cada tira se va llenando de principio a fin, con el borde brillante. Para varias subidas seguidas.",
+                 "en": "Each strip fills from end to end with a bright edge. For several build-ups in a row."},
+}
+
+PARAMS: dict[str, dict[str, str]] = {
+    "color": {"es": "color", "en": "colour"},
+    "color2": {"es": "segundo color", "en": "second colour"},
+    "bpm": {"es": "tempo", "en": "tempo"},
+    "punch": {"es": "arranque fuerte (beats)", "en": "strong start (beats)"},
+    "beats": {"es": "beats por vuelta", "en": "beats per cycle"},
+    "dur_ms": {"es": "duración (ms)", "en": "duration (ms)"},
+    "hz": {"es": "parpadeos por segundo", "en": "flashes per second"},
+    "period_ms": {"es": "periodo (ms)", "en": "period (ms)"},
+    "density": {"es": "densidad", "en": "density"},
+    "floor": {"es": "brillo mínimo", "en": "minimum brightness"},
+    "speed": {"es": "velocidad", "en": "speed"},
+    "zones": {"es": "zonas", "en": "zones"},
+}
+
+# Valores especiales de los parámetros
+SPECIAL_VALUES: dict[str, dict[str, str]] = {
+    "live": {"es": "el BPM real del deck que suena", "en": "the live BPM of the playing deck"},
+    "until_next": {"es": "hasta la siguiente sección", "en": "until the next section"},
+    "$primary": {"es": "color principal del tema (sale de su tonalidad)",
+                 "en": "the track's main colour (from its key)"},
+    "$secondary": {"es": "segundo color del tema", "en": "the track's second colour"},
+    "$accent": {"es": "color de acento del tema", "en": "the track's accent colour"},
+}
+
+ROLE_INFO: dict[str, dict[str, str]] = {
+    "intro": {"en_name": "Intro", "es": "Principio del tema, sin el bombo a pleno.",
+              "en": "Start of the track, before the kick is at full level."},
+    "groove": {"en_name": "Groove", "es": "El bombo suena al nivel normal del tema.",
+               "en": "The kick plays at the track's normal level."},
+    "peak": {"en_name": "Peak", "es": "Groove con mucha energía (graves y agudos altos, o frase Chorus).",
+             "en": "High-energy groove (strong lows and highs, or a Chorus phrase)."},
+    "breakdown": {"en_name": "Breakdown", "es": "Sin graves o casi, sin una subida clara.",
+                  "en": "No lows or almost none, with no clear rise."},
+    "buildup": {"en_name": "Build-up", "es": "Sin graves pero con medios y agudos subiendo, o frase Up.",
+                "en": "No lows, but mids and highs rising, or an Up phrase."},
+    "drop": {"en_name": "Drop", "es": "Vuelven los graves fuertes tras una subida o un breakdown.",
+             "en": "Strong lows return after a build-up or a breakdown."},
+    "outro": {"en_name": "Outro", "es": "Final del tema, bajando.", "en": "End of the track, winding down."},
+}
+
+# Reglas de cada papel (claves de DEFAULT_RULES) y momentos especiales
+ROLE_RULES: dict[str, list[str]] = {
+    "intro": ["intro"],
+    "groove": ["groove"],
+    "peak": ["peak_soft", "peak_medium", "peak_hard"],
+    "breakdown": ["breakdown"],
+    "buildup": ["buildup", "buildup_light", "prebuild", "pre_drop"],
+    "drop": ["blackout", "drop_hit", "drop_soft", "drop_medium", "drop_hard"],
+    "outro": ["outro"],
+}
+MOMENTS: dict[str, dict] = {
+    "hits": {"rules": ["hit_blackout", "hit"],
+             "name_es": "Golpes", "name_en": "Hits",
+             "es": "Golpes sueltos marcados en el tema: apagón el beat antes, un destello en cada golpe y luego "
+                   "vuelve el efecto que había.",
+             "en": "Single hits marked in the track: blackout the beat before, a flash on each hit, then the "
+                   "previous effect comes back."},
+    "minidrop": {"rules": ["mini_blackout", "mini_drop"],
+                 "name_es": "Minidrop", "name_en": "Mini-drop",
+                 "es": "Dentro de una parte con bombo, el bombo desaparece de 1 a 8 beats y vuelve al empezar un compás: "
+                       "apagón durante el hueco y otro efecto al volver.",
+                 "en": "Within a part with a kick, the kick drops out for 1 to 8 beats and comes back on a bar: "
+                       "blackout during the gap and a different effect when it returns."},
+}
+
+RULES: dict[str, dict[str, str]] = {
+    "intro": {"es": "Intro", "en": "Intro"},
+    "groove": {"es": "Groove", "en": "Groove"},
+    "peak_soft": {"es": "Pico suave", "en": "Soft peak"},
+    "peak_medium": {"es": "Pico medio", "en": "Medium peak"},
+    "peak_hard": {"es": "Pico fuerte", "en": "Hard peak"},
+    "breakdown": {"es": "Breakdown", "en": "Breakdown"},
+    "buildup": {"es": "Subida", "en": "Build-up"},
+    "prebuild": {"es": "Varias subidas seguidas", "en": "Several build-ups in a row"},
+    "pre_drop": {"es": "Último compás antes del apagón", "en": "Last bar before the blackout"},
+    "blackout": {"es": "Apagón antes del drop", "en": "Blackout before the drop"},
+    "drop_hit": {"es": "Golpe al entrar el drop", "en": "Hit as the drop lands"},
+    "drop_soft": {"es": "Drop suave", "en": "Soft drop"},
+    "drop_medium": {"es": "Drop medio", "en": "Medium drop"},
+    "drop_hard": {"es": "Drop fuerte", "en": "Hard drop"},
+    "mini_blackout": {"es": "Hueco sin bombo", "en": "Gap with no kick"},
+    "mini_drop": {"es": "Vuelta del bombo", "en": "Kick returns"},
+    "buildup_light": {"es": "Subida sin drop", "en": "Build-up without a drop"},
+    "hit_blackout": {"es": "Apagón antes de los golpes", "en": "Blackout before the hits"},
+    "hit": {"es": "Golpe", "en": "Hit"},
+    "outro": {"es": "Outro", "en": "Outro"},
+}
+
+SHAPES: dict[str, dict[str, str]] = {
+    "line": {"name_es": "Recta", "name_en": "Straight", "es": "Tira recta.", "en": "A straight strip."},
+    "arc": {"name_es": "Arco", "name_en": "Arc", "es": "Curvada; los grados del arco se eligen.",
+            "en": "Curved; you choose the angle of the arc."},
+    "circle": {"name_es": "Círculo", "name_en": "Circle", "es": "Un anillo cerrado.", "en": "A closed ring."},
+    "corner": {"name_es": "Esquina", "name_en": "Corner", "es": "Dobla en un punto (en L o con otro ángulo).",
+               "en": "Bends at one point (an L or another angle)."},
+    "rect": {"name_es": "Marco", "name_en": "Frame", "es": "Rectángulo cerrado con la proporción que se elija.",
+             "en": "A closed rectangle with the proportions you choose."},
+}
+
+MODULES: list[dict[str, str]] = [
+    {"id": "escenario", "path": "escenario/", "name_es": "Escenario", "name_en": "Stage",
+     "es": "Coloca las tiras en la sala, vista desde arriba, con su forma y su sentido.",
+     "en": "Place the strips in the room, seen from above, with their shape and direction."},
+    {"id": "tiras", "path": "tiras/", "name_es": "Mis tiras", "name_en": "My strips",
+     "es": "Placas, tiras, puntos de luz, partes de cada tira y pin del ESP32.",
+     "en": "Boards, strips, light points, parts of each strip and ESP32 pin."},
+    {"id": "efectos", "path": "efectos/", "name_es": "Efectos", "name_en": "Effects",
+     "es": "Los efectos de cada tema, por compás, sobre su estructura.",
+     "en": "Each track's effects, bar by bar, on top of its structure."},
+    {"id": "vista-previa", "path": "vista-previa/", "name_es": "Vista previa", "name_en": "Preview",
+     "es": "Las luces de tu montaje con una sesión grabada.",
+     "en": "Your setup's lights with a recorded session."},
+]
+
+
+# ------------------------------------------------------------ catálogo
+def _rule_variants(value) -> list[dict]:
+    items = value if isinstance(value, list) else [value]
+    out = []
+    for v in items:
+        d = {"fx": v.get("fx"), "params": copy.deepcopy(v.get("params", {}))}
+        if "beats" in v:
+            d["beats"] = v["beats"]
+        out.append(d)
+    return out
+
+
+def _all_rule_effects() -> set[str]:
+    return {v["fx"] for value in DEFAULT_RULES.values() for v in _rule_variants(value) if v["fx"]}
+
+
+def effect_ids() -> list[str]:
+    """Efectos del catálogo: los de config y los que usan las reglas (sin repetir, en orden)."""
+    cfg = LightsConfig()
+    ids = list(cfg.effects)
+    for extra in (cfg.fallback.get("fx"), cfg.idle.get("fx"), *sorted(_all_rule_effects())):
+        if extra and extra not in ids:
+            ids.append(extra)
+    return ids
+
+
+def build_catalog() -> dict:
+    cfg = LightsConfig()
+    effects = []
+    for fx in effect_ids():
+        info = EFFECTS.get(fx, {})
+        effects.append({
+            "id": fx,
+            "name": {"es": info.get("name_es", fx), "en": info.get("name_en", fx)},
+            "description": {"es": info.get("es", ""), "en": info.get("en", "")},
+            "params": copy.deepcopy(cfg.effects.get(fx, {})),
+            "background": fx in BACKGROUND_FX,
+            "beat": fx in BEAT_FX,
+        })
+    roles = []
+    for role in ROLES:
+        info = ROLE_INFO.get(role, {})
+        roles.append({"id": role, "name": {"es": ROLE_NAMES_ES.get(role, role), "en": info.get("en_name", role)},
+                      "description": {"es": info.get("es", ""), "en": info.get("en", "")},
+                      "rules": list(ROLE_RULES.get(role, []))})
+    moments = [{"id": k, "name": {"es": v["name_es"], "en": v["name_en"]},
+                "description": {"es": v["es"], "en": v["en"]}, "rules": list(v["rules"])}
+               for k, v in MOMENTS.items()]
+    return {
+        "version": CATALOG_VERSION,
+        "effects": effects,
+        "params": {k: dict(v) for k, v in PARAMS.items()},
+        "special_values": {k: dict(v) for k, v in SPECIAL_VALUES.items()},
+        "roles": roles,
+        "moments": moments,
+        "rules": {k: {"name": dict(RULES.get(k, {"es": k, "en": k})), "variants": _rule_variants(v)}
+                  for k, v in DEFAULT_RULES.items()},
+        "fallback": copy.deepcopy(cfg.fallback),
+        "idle": copy.deepcopy(cfg.idle),
+        "min_blackout_beats": MIN_BLACKOUT_BEATS,
+        "shapes": [{"id": s, "name": {"es": SHAPES.get(s, {}).get("name_es", s), "en": SHAPES.get(s, {}).get("name_en", s)},
+                    "description": {"es": SHAPES.get(s, {}).get("es", ""), "en": SHAPES.get(s, {}).get("en", "")},
+                    **({"bend": lay.DEFAULT_BEND[s]} if s in lay.DEFAULT_BEND else {})}
+                   for s in lay.SHAPES],
+        "object_kinds": list(lay.OBJECT_KINDS),
+        "limits": {
+            "boards": lay.MAX_BOARDS,
+            "strips_per_board": lay.MAX_STRIPS,
+            "strips": lay.MAX_TOTAL_STRIPS,
+            "segments_per_strip": lay.MAX_SEGMENTS,
+            "zones": lay.MAX_ZONES,
+            "pixels_per_strip": lay.MAX_LEDS,
+            "objects": 64,
+        },
+        "pins": {"safe": list(lay.SAFE_PINS), "default": list(lay.CHANNEL_PINS)},
+        "default_stage": {"width_m": lay.DEFAULT_STAGE[0], "depth_m": lay.DEFAULT_STAGE[1]},
+        "cm_per_pixel": lay.CM_PER_LED,
+        "default_layout": copy.deepcopy(cfg.layout),
+        "modules": [dict(m) for m in MODULES],
+    }

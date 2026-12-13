@@ -1,0 +1,286 @@
+"""Web de Mixlight en el servidor (/mixlight): catálogo automático, planos DIY, estáticos, editores y
+montaje guardado en la cuenta (CLAUDE.md §19)."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+WEB = ROOT / "cloud" / "rkbx_cloud" / "web"
+
+
+def _tool(name: str):
+    spec = importlib.util.spec_from_file_location(name, ROOT / "cloud" / "tools" / f"{name}.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+# ------------------------------------------------------------ catálogo (sin servidor)
+def test_catalog_json_is_generated_from_the_addon():
+    """`mixlight_catalog.json` coincide con `rkbx_lights.catalog.build_catalog()` (si falla:
+    `python cloud/tools/make_mixlight_catalog.py`)."""
+    from rkbx_lights.catalog import build_catalog
+    saved = json.loads((WEB / "mixlight_catalog.json").read_text(encoding="utf-8"))
+    assert saved == json.loads(json.dumps(build_catalog())), "Regenera: python cloud/tools/make_mixlight_catalog.py"
+    assert _tool("make_mixlight_catalog").render() == (WEB / "mixlight_catalog.json").read_text(encoding="utf-8")
+
+
+def test_everything_in_the_catalog_has_a_description():
+    """Un efecto, papel, regla o forma nuevos sin descripción hacen fallar este test."""
+    from rkbx_lights import catalog as c
+    from rkbx_lights.layout import SHAPES
+    from rkbx_lights.show import DEFAULT_RULES
+    from rkbx_lights.structure import ROLES
+    for fx in c.effect_ids():
+        info = c.EFFECTS.get(fx)
+        assert info and all(info.get(k) for k in ("name_es", "name_en", "es", "en")), f"Falta la descripción de «{fx}»"
+    for role in ROLES:
+        assert role in c.ROLE_INFO and role in c.ROLE_RULES, f"Falta el papel «{role}» en catalog.py"
+    covered = {k for rules in c.ROLE_RULES.values() for k in rules} | {k for m in c.MOMENTS.values() for k in m["rules"]}
+    assert set(DEFAULT_RULES) <= covered, f"Reglas sin papel: {set(DEFAULT_RULES) - covered}"
+    assert set(DEFAULT_RULES) <= set(c.RULES), f"Reglas sin nombre: {set(DEFAULT_RULES) - set(c.RULES)}"
+    for s in SHAPES:
+        assert s in c.SHAPES, f"Falta la forma «{s}»"
+    used = {k for e in c.build_catalog()["effects"] for k in e["params"]}
+    used |= {k for v in DEFAULT_RULES.values() for x in (v if isinstance(v, list) else [v]) for k in x.get("params", {})}
+    assert used <= set(c.PARAMS), f"Parámetros sin nombre: {used - set(c.PARAMS)}"
+
+
+def test_catalog_contents():
+    from rkbx_lights.catalog import build_catalog
+    from rkbx_lights.engine import BACKGROUND_FX, BEAT_FX
+    cat = build_catalog()
+    ids = {e["id"] for e in cat["effects"]}
+    assert {"wave", "chase", "build", "prebuild", "off"} <= ids
+    for e in cat["effects"]:
+        assert e["background"] == (e["id"] in BACKGROUND_FX) and e["beat"] == (e["id"] in BEAT_FX)
+    assert cat["limits"]["zones"] == 64 and cat["limits"]["boards"] == 4
+    assert [r["id"] for r in cat["roles"]][0] == "intro"
+    assert cat["default_layout"]["strips"]
+
+
+# ------------------------------------------------------------ planos DIY
+def test_diy_json_is_generated_from_the_docs():
+    mod = _tool("make_mixlight_diy")
+    assert mod.render() == (WEB / "mixlight_diy.json").read_text(encoding="utf-8"), \
+        "Regenera: python cloud/tools/make_mixlight_diy.py"
+
+
+@pytest.mark.parametrize("name", ["placa_luces", "pcb_luces"])
+def test_diy_english_docs_match_the_spanish_structure(name):
+    """La traducción (docs/<nombre>.en.md) tiene los mismos apartados, tablas e imágenes."""
+    es = (ROOT / "docs" / f"{name}.md").read_text(encoding="utf-8")
+    en = (ROOT / "docs" / f"{name}.en.md").read_text(encoding="utf-8")
+
+    def shape(md):
+        return (len(re.findall(r"^#+ ", md, re.M)), len(re.findall(r"^\|", md, re.M)),
+                sorted(re.findall(r"\]\(([^)]+)\)", md)), md.count("```"))
+    assert shape(es) == shape(en)
+
+
+def test_diy_converter():
+    mod = _tool("make_mixlight_diy")
+    title, html, files = mod.convert("# T\n\nHola **x** `a<b` [z](pcb/a.zip) ![i](b.png)\n\n- uno\n  sigue\n  - dos\n- tres\n\n"
+                                     "| A | B |\n|---|---|\n| 1 | 2 |\n", "d")
+    assert title == "T"
+    assert "<strong>x</strong>" in html and "<code>a&lt;b</code>" in html
+    assert 'href="files/pcb/a.zip" download' in html and 'src="files/b.png"' in html
+    assert "<li>uno sigue\n<ul>\n<li>dos" in html and "<td>2</td>" in html
+    assert sorted(files) == ["b.png", "pcb/a.zip"]
+
+
+def test_dockerfile_copies_mixlight_files():
+    docker = (ROOT / "cloud" / "Dockerfile").read_text(encoding="utf-8")
+    assert "COPY src/rkbx_lights/web" in docker and "MIXLIGHT_WEB_DIR" in docker and "MIXLIGHT_DOCS_DIR" in docker
+    for f in json.loads((WEB / "mixlight_diy.json").read_text(encoding="utf-8"))["files"]:
+        assert f"docs/{f}" in docker, f"El Dockerfile no copia docs/{f}"
+        assert (ROOT / "docs" / f).is_file()
+
+
+def test_fonts_are_included():
+    fonts = ROOT / "src" / "rkbx_lights" / "web" / "fonts"
+    assert (fonts / "OFL.txt").is_file()
+    css = (ROOT / "src" / "rkbx_lights" / "web" / "mixlight.css").read_text(encoding="utf-8")
+    for url in re.findall(r'url\("([^"]+)"\)', css):
+        assert (fonts.parent / url).is_file(), url
+
+
+# ------------------------------------------------------------ servidor
+pytest.importorskip("fastapi")
+pytest.importorskip("sqlalchemy")
+pytest.importorskip("httpx")
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from rkbx_cloud import mixlight  # noqa: E402
+from rkbx_cloud.app import create_app  # noqa: E402
+from rkbx_cloud.settings import Settings  # noqa: E402
+
+CSRF = {"X-Requested-With": "rkbx"}
+
+
+def make_client(tmp_path, **kw):
+    s = Settings(base_url="http://testserver", secret_key="k" * 32,
+                 database_url=f"sqlite:///{tmp_path / 'db.sqlite'}", local_storage_dir=str(tmp_path / "files"),
+                 cleanup_interval_h=0, **kw)
+    return TestClient(create_app(s), follow_redirects=False)
+
+
+@pytest.fixture
+def client(tmp_path):
+    return make_client(tmp_path)
+
+
+def login(c, email="dj@example.com"):
+    r = c.post("/api/v1/auth/register", json={"email": email, "password": "secreto123", "accept_terms": True})
+    assert r.status_code == 201, r.text
+
+
+def test_landing_in_both_languages(client):
+    r = client.get("/mixlight/")
+    assert r.status_code == 200 and '<html lang="es">' in r.text and r.headers["content-language"] == "es"
+    assert "{{" not in r.text and "Próximamente" in r.text
+    assert 'href="/mixlight/static/mixlight.css"' in r.text and 'hreflang="en"' in r.text
+    assert 'class="ml-langs"' in r.text
+    en = client.get("/en/mixlight/")
+    assert en.status_code == 200 and '<html lang="en">' in en.text and "Coming soon" in en.text
+    assert 'href="/en/mixlight/diy/"' in en.text and 'href="/en/login"' in en.text
+    assert client.get("/mixlight").headers["location"] == "/mixlight/"
+    assert client.get("/en/mixlight").headers["location"] == "/en/mixlight/"
+    # quien eligió inglés en el selector va a la versión en inglés
+    client.cookies.set("lang", "en")
+    assert client.get("/mixlight/").headers["location"] == "/en/mixlight/"
+
+
+def test_landing_download_buttons(tmp_path):
+    c = make_client(tmp_path, mixlight_download_url="https://dl.example.com/ml.exe",
+                    download_url="https://dl.example.com/mr.exe")
+    r = c.get("/mixlight/")
+    assert 'href="https://dl.example.com/ml.exe"' in r.text and 'href="https://dl.example.com/mr.exe"' in r.text
+    assert "btn-off" not in r.text
+
+
+def test_mixreplay_landing_links_to_mixlight(client):
+    assert 'href="/mixlight/"' in client.get("/", headers={"accept-language": "es"}).text
+    assert 'href="/en/mixlight/"' in client.get("/en/").text
+
+
+def test_diy_page_and_files(client):
+    r = client.get("/mixlight/diy/")
+    assert r.status_code == 200 and "74AHCT125" in r.text and 'id="placa"' in r.text and 'id="pcb"' in r.text
+    assert 'src="files/esquema_luces.png"' in r.text
+    en = client.get("/en/mixlight/diy/")
+    assert "Parts list" in en.text and "Lista de material" not in en.text
+    z = client.get("/en/mixlight/diy/files/pcb/mixreplay_luces_gerbers.zip")
+    assert z.status_code == 200 and z.headers["content-type"] == "application/zip"
+    assert "attachment" in z.headers["content-disposition"]
+    assert client.get("/mixlight/diy/files/esquema_luces.png").headers["content-type"] == "image/png"
+    for bad in ("placa_luces.md", "esquema_luces.svg", "../CLAUDE.md", "src/placa_luces.py"):
+        assert client.get(f"/mixlight/diy/files/{bad}").status_code == 404, bad
+
+
+def test_static_files_only_allowed(client):
+    assert client.get("/mixlight/static/mixlight.css").headers["content-type"].startswith("text/css")
+    assert client.get("/mixlight/static/fx-preview.js").headers["content-type"].startswith("text/javascript")
+    assert client.get("/mixlight/static/fonts/Archivo-Variable.woff2").headers["content-type"] == "font/woff2"
+    assert client.get("/mixlight/static/vendor/three/three.module.min.js").status_code == 200
+    for bad in ("../catalog.py", "..%2Fcatalog.py", "vendor/three/LICENSE", ".hidden.css", "", "nope.css",
+                "fonts/../../layout.py"):
+        assert client.get(f"/mixlight/static/{bad}").status_code in (404, 405), bad
+
+
+def test_editor_pages(tmp_path):
+    web = tmp_path / "web"
+    (web / "i18n").mkdir(parents=True)
+    (web / "escenario.html").write_text('<!doctype html><html lang="es"><body>{{LANGS}} Escenario '
+                                        '<script src="../static/x.js"></script></body></html>', encoding="utf-8")
+    (web / "i18n" / "escenario.en.json").write_text('{" Escenario ": " Stage "}', encoding="utf-8")
+    c = make_client(tmp_path, mixlight_web_dir=str(web))
+    r = c.get("/mixlight/escenario/")
+    assert r.status_code == 200 and "Escenario" in r.text and 'class="ml-langs"' in r.text
+    en = c.get("/en/mixlight/escenario/")
+    assert "Stage" in en.text and '<html lang="en">' in en.text
+    assert c.get("/mixlight/escenario").headers["location"] == "/mixlight/escenario/"
+    assert c.get("/mixlight/tiras/").status_code == 404
+    assert c.get("/mixlight/api/info").json()["pages"] == ["escenario"]
+
+
+def test_info_catalog_and_demo_api(client):
+    info = client.get("/mixlight/api/info").json()
+    assert info["mode"] == "cloud" and info["logged_in"] is False and info["can_send"] is False and info["lang"] == "es"
+    assert client.get("/en/mixlight/api/info").json()["lang"] == "en"
+    assert client.get("/mixlight/api/catalog").json() == mixlight.catalog()
+    assert client.get("/mixlight/api/tracks").json() == []
+    assert client.get("/mixlight/api/show/1").status_code == 404
+    assert client.get("/mixlight/api/analysis/1").status_code == 404
+    login(client)
+    assert client.get("/mixlight/api/info").json()["logged_in"] is True
+
+
+def test_layout_saved_in_the_account(client):
+    default = client.get("/mixlight/api/layout").json()
+    assert default["saved"] is False and default["layout"] == mixlight.catalog()["default_layout"]
+    layout = {"strips": [{"leds": 30, "segments": 4, "pin": 32, "shape": "arc", "bend": 120, "x": 0.3, "y": 0.4},
+                         {"leds": 14, "segments": 3, "pin": 33, "controller": 1}],
+              "controllers": [{"name": "Placa 1"}, {"name": "Placa 2", "id": "a1b2c3"}],
+              "stage": {"width_m": 6, "depth_m": 4}, "objects": [{"kind": "booth", "x": 0.5, "y": 0.9}]}
+    r = client.put("/mixlight/api/layout", json=layout)
+    assert r.status_code == 401 and "Inicia sesión" in r.json()["error"]
+    login(client)
+    assert client.put("/mixlight/api/layout", json=layout).status_code == 403      # falta la cabecera anti-CSRF
+    r = client.put("/mixlight/api/layout", json=layout, headers=CSRF)
+    assert r.status_code == 200, r.text
+    got = client.get("/mixlight/api/layout").json()
+    assert got["saved"] is True and got["layout"] == layout
+    r = client.put("/mixlight/api/layout", json={"layout": {"strips": [{"leds": 10, "segments": 2}]}}, headers=CSRF)
+    assert r.status_code == 200
+    assert client.get("/mixlight/api/layout").json()["layout"] == {"strips": [{"leds": 10, "segments": 2}]}
+    # otra cuenta no lo ve
+    other = TestClient(client.app, follow_redirects=False)
+    login(other, "otra@example.com")
+    assert other.get("/mixlight/api/layout").json()["saved"] is False
+    # al borrar la cuenta se borra su montaje
+    from rkbx_cloud.db import MixlightStage
+    with client.app.state.sessionmaker() as db:
+        assert db.query(MixlightStage).count() == 1
+    assert client.post("/api/v1/account/delete", json={"password": "secreto123"}, headers=CSRF).status_code == 200
+    with client.app.state.sessionmaker() as db:
+        assert db.query(MixlightStage).count() == 0
+
+
+@pytest.mark.parametrize("bad", [
+    [], {"strips": []}, {"strips": [{"leds": 0}]}, {"strips": [{"leds": 2000}]},
+    {"strips": [{"leds": 10, "segments": 9}]}, {"strips": [{"pin": 6}]}, {"strips": [{"shape": "star"}]},
+    {"strips": [{"controller": 2}], "controllers": [{"name": "A"}]}, {"strips": [{"leds": 10}] * 33},
+    {"strips": [{"leds": 100, "segments": 8}] * 9}, {"strips": [{"x": 3}]}, {"strips": [{}], "objects": [{"kind": "tv"}]},
+    {"strips": [{}], "controllers": [{}] * 5}, {"strips": [{"leds": True}]},
+])
+def test_invalid_layouts_rejected(tmp_path, bad):
+    c = make_client(tmp_path)
+    login(c)
+    r = c.put("/mixlight/api/layout", json=bad, headers=CSRF)
+    assert r.status_code == 400, bad
+    en = c.put("/mixlight/api/layout", json=bad, headers={**CSRF, "X-Lang": "en"})
+    assert en.json()["error"].startswith("Invalid setup")
+
+
+def test_layout_too_large(client):
+    login(client)
+    big = {"strips": [{"leds": 10}], "note": "x" * 70000}
+    assert client.put("/mixlight/api/layout", json=big, headers=CSRF).status_code == 413
+
+
+def test_validator_agrees_with_the_addon():
+    """Lo que acepta el servidor lo entiende el complemento sin recortar tiras."""
+    from rkbx_lights.layout import normalize_layout
+    ok = {"strips": [{"leds": 1000, "segments": 8, "pin": 4, "controller": c} for c in range(4) for _ in range(2)],
+          "controllers": [{"name": f"P{i}"} for i in range(4)]}
+    mixlight.validate_layout(ok)
+    assert len(normalize_layout(ok)) == 8
+    mixlight.validate_layout(mixlight.catalog()["default_layout"])
