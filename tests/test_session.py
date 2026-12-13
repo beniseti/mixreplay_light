@@ -36,6 +36,8 @@ def test_generate_excludes_unanalyzed(library, session_cfg):
 def test_order_prefers_smooth_chain(session_cfg):
     tracks = [T(1, 124, "8A"), T(2, 140, "3B"), T(3, 125, "9A"), T(4, 126, "10A"),
               T(5, 141, "3B"), T(6, 124, "8B")]
+    session_cfg.anchor_bpm_band = False      # comportamiento clásico: entran todos
+    session_cfg.strict_bpm_steps = False
     gen = generate_session(tracks, session_cfg, rng=random.Random(0))
     ids = [t.id for t in gen.tracks]
     assert sorted(ids) == sorted(t.id for t in tracks)
@@ -43,6 +45,27 @@ def test_order_prefers_smooth_chain(session_cfg):
     pos = {tid: i for i, tid in enumerate(ids)}
     assert abs(pos["2"] - pos["5"]) == 1
     assert gen.incompatible_jumps <= 1
+
+
+def test_band_around_first_track_and_no_big_steps(session_cfg):
+    session_cfg.bpm_tolerance_pct = 6.0
+    session_cfg.allow_half_double_tempo = False
+    tracks = [T(1, 150, "8A"), T(2, 145, "9A"), T(3, 155, "8A"), T(4, 170, "8A"), T(5, 141, "8B"),
+              T(6, 158, "9A")]
+    gen = generate_session(tracks, session_cfg, start=tracks[0], rng=random.Random(1))
+    ids = [t.id for t in gen.tracks]
+    assert ids[0] == "1" and "4" not in ids            # 170 está fuera de ±6 % de 150
+    for a, b in zip(gen.tracks, gen.tracks[1:]):
+        assert abs(b.bpm - a.bpm) / a.bpm * 100 <= 6.0 + 1e-9
+    assert len(gen.tracks) + len(gen.excluded) == len(tracks)
+
+
+def test_sessions_are_really_random(session_cfg):
+    tracks = [T(i, 124 + (i % 5) * 0.5, k) for i, k in
+              enumerate(["8A", "9A", "10A", "8B", "9B", "7A", "11A", "12A", "1A", "2A"], start=1)]
+    orders = {tuple(t.id for t in generate_session(tracks, session_cfg, rng=random.Random(s)).tracks)
+              for s in range(8)}
+    assert len(orders) >= 5
 
 
 def test_order_with_start(session_cfg):

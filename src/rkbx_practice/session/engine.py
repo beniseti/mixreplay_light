@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 
 from ..config import SessionConfig
 from ..library.models import Track
-from .compatibility import TransitionInfo, transition
+from .compatibility import TransitionInfo, bpm_match, transition
 
 
 @dataclass(frozen=True)
@@ -65,7 +65,7 @@ class CostMatrix:
         self.c = [[0.0] * n for _ in range(n)]
         # Variedad: ruido aleatorio SOLO en las transiciones compatibles, para que cada
         # sesión generada sea distinta sin empeorar la compatibilidad.
-        noise = max(0.0, cfg.variety) * 1.5 if rng is not None else 0.0
+        noise = max(0.0, cfg.variety) * 3.0 if rng is not None else 0.0
         for i in range(n):
             for j in range(n):
                 if i != j:
@@ -188,6 +188,9 @@ def order_tracks(tracks: list[Track], cfg: SessionConfig, start: Track | None = 
     if start is not None:
         start_idx = next(i for i, t in enumerate(pool) if t.id == start.id)
         starts = [start_idx]
+    elif cfg.variety > 0:
+        # Pedido del usuario: «randomizar de verdad». Inicio al azar entre todos los temas.
+        starts = rng.sample(range(n), min(n, 6))
     else:
         by_bpm = sorted(range(n), key=lambda i: (pool[i].bpm or 0.0, i))
         if n <= 40:
@@ -221,8 +224,35 @@ def build_entries(ordered: list[Track], cfg: SessionConfig, previous: Track | No
     return entries
 
 
+def _bpm_ok(a: Track, b: Track, cfg: SessionConfig) -> bool:
+    return bpm_match(a.bpm, b.bpm, cfg.bpm_tolerance_pct, cfg.allow_half_double_tempo).compatible
+
+
 def generate_session(tracks: list[Track], cfg: SessionConfig, start: Track | None = None,
                      rng: random.Random | None = None) -> GeneratedSession:
+    rng = rng or random.Random(0)
     usable, excluded = split_usable(tracks)
+    if usable and cfg.anchor_bpm_band:
+        # La sesión gira en torno al primer tema: sin él, uno al azar (cada sesión distinta).
+        first = start if (start is not None and start.bpm) else rng.choice(usable)
+        band = []
+        for t in usable:
+            if t.id == first.id or _bpm_ok(first, t, cfg):
+                band.append(t)
+            else:
+                excluded.append((t, f"fuera del rango de BPM (±{cfg.bpm_tolerance_pct:g} % de "
+                                    f"{first.bpm:.1f} BPM, el primer tema)"))
+        usable = band
+        if start is None:
+            start = first
     ordered = order_tracks(usable, cfg, start=start, rng=rng)
+    if cfg.strict_bpm_steps:
+        # Nunca un salto de BPM mayor que la tolerancia: el tema que no encaja se queda fuera.
+        kept: list[Track] = []
+        for t in ordered:
+            if kept and not _bpm_ok(kept[-1], t, cfg):
+                excluded.append((t, f"no encaja sin un salto de BPM mayor del {cfg.bpm_tolerance_pct:g} %"))
+                continue
+            kept.append(t)
+        ordered = kept
     return GeneratedSession(build_entries(ordered, cfg), excluded)
