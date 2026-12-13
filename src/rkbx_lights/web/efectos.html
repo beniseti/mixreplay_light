@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Mixlight · Efectos</title>
+<link rel="stylesheet" href="../static/mixlight.css">
+<script type="importmap">{"imports": {"three": "../static/vendor/three/three.module.min.js"}}</script>
+<style>
+  * { box-sizing: border-box; }
+  body { font-size: 14px; }
+  header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--ml-line); flex-wrap: wrap; }
+  .brand { font-family: var(--ml-font-display); font-size: 22px; letter-spacing: .06em; text-transform: uppercase; color: var(--ml-warm-white); }
+  .brand b { color: var(--ml-amber); font-weight: 700; }
+  .kicker { font-family: var(--ml-font-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--ml-muted); }
+  .grow { flex: 1; }
+  button, select, input { font: inherit; color: var(--ml-text); background: var(--ml-bg-2); border: 1px solid var(--ml-line); border-radius: var(--ml-radius); padding: 6px 10px; }
+  button { cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--ml-amber); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--ml-amber); color: #1a1005; border-color: var(--ml-amber); font-weight: 600; }
+  button.ghost { background: transparent; }
+  button.danger:hover { border-color: var(--ml-red); color: var(--ml-red); }
+  input[type=number] { width: 76px; }
+  label.f { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ml-muted); }
+  main { display: grid; grid-template-columns: 300px 1fr 340px; gap: 12px; padding: 12px; height: calc(100vh - 62px); min-height: 560px; }
+  .panel { background: var(--ml-panel); border: 1px solid var(--ml-line); border-radius: var(--ml-radius); padding: 12px; overflow: auto; min-height: 0; }
+  .panel h2 { font-family: var(--ml-font-display); font-size: 17px; letter-spacing: .05em; text-transform: uppercase; margin: 0 0 10px; color: var(--ml-warm-white); }
+  .panel h3 { font-size: 13px; margin: 14px 0 6px; color: var(--ml-amber); font-weight: 600; }
+  #tracks { list-style: none; margin: 8px 0 0; padding: 0; }
+  #tracks li { padding: 7px 8px; border-radius: 4px; cursor: pointer; display: flex; gap: 8px; align-items: baseline; }
+  #tracks li:hover { background: var(--ml-bg-2); }
+  #tracks li.on { background: rgba(255,176,32,.14); outline: 1px solid var(--ml-amber); }
+  #tracks .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #tracks .m { font-family: var(--ml-font-mono); font-size: 11px; color: var(--ml-muted); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ml-amber); display: inline-block; }
+  .center { display: grid; grid-template-rows: auto minmax(180px, 1fr) auto; gap: 12px; min-height: 0; }
+  #stageBox { position: relative; background: #050302; border: 1px solid var(--ml-line); border-radius: var(--ml-radius); min-height: 180px; overflow: hidden; }
+  #stageBox .hint { position: absolute; left: 10px; bottom: 8px; color: var(--ml-muted); font-size: 12px; pointer-events: none; }
+  #transport { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  #clock { font-family: var(--ml-font-mono); color: var(--ml-amber); min-width: 150px; }
+  #tlWrap { position: relative; background: var(--ml-bg-2); border: 1px solid var(--ml-line); border-radius: var(--ml-radius); }
+  #tl { display: block; width: 100%; height: 230px; cursor: crosshair; }
+  #tlTip { position: absolute; pointer-events: none; background: #000c; border: 1px solid var(--ml-line); padding: 4px 8px; border-radius: 4px; font-size: 12px; display: none; white-space: nowrap; }
+  .row { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; margin: 6px 0; }
+  .params { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .params input, .params select { width: 100%; }
+  .muted { color: var(--ml-muted); font-size: 12px; }
+  .pill { font-family: var(--ml-font-mono); font-size: 11px; border: 1px solid var(--ml-line); border-radius: 999px; padding: 2px 8px; color: var(--ml-muted); }
+  .layer { border: 1px solid var(--ml-line); border-radius: var(--ml-radius); padding: 8px; margin: 8px 0; }
+  .grid { display: grid; gap: 2px; margin-top: 6px; overflow-x: auto; }
+  .cell { height: 22px; min-width: 14px; border-radius: 2px; background: #241a12; cursor: pointer; }
+  .cell.bar { box-shadow: inset 2px 0 0 #5a4430; }
+  .cell.on { background: var(--ml-amber); }
+  .cell.sel { outline: 2px solid var(--ml-warm-white); }
+  .list { list-style: none; padding: 0; margin: 4px 0; }
+  .list li { display: flex; gap: 6px; align-items: center; padding: 4px 0; border-bottom: 1px solid #2a1f15; }
+  .list li span.n { flex: 1; }
+  #status { font-size: 12px; color: var(--ml-muted); }
+  #status.err { color: var(--ml-red); }
+  .tabs { display: flex; gap: 4px; margin-bottom: 10px; }
+  .tabs button.on { border-color: var(--ml-amber); color: var(--ml-amber); }
+  .notice { border: 1px dashed var(--ml-line); padding: 10px; border-radius: var(--ml-radius); color: var(--ml-muted); }
+  @media (max-width: 1100px) { main { grid-template-columns: 1fr; height: auto; } .center { grid-template-rows: auto 300px auto; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><b>Mix</b>light</div>
+  <div class="kicker" data-t>Editor de efectos</div>
+  <div class="grow"></div>
+  <span id="status"></span>
+  <button id="btnRegen" disabled data-t>Rehacer automático</button>
+  <button id="btnSave" class="primary" disabled data-t>Guardar</button>
+</header>
+<main>
+  <section class="panel" id="left">
+    <h2 data-t>Temas</h2>
+    <input id="search" type="search" style="width:100%" data-tp placeholder="Buscar artista o título">
+    <ul id="tracks"></ul>
+    <p id="noTracks" class="notice" hidden></p>
+  </section>
+
+  <section class="center">
+    <div id="transport">
+      <button id="btnPlay" disabled>▶</button>
+      <button id="btnStop" class="ghost" disabled>■</button>
+      <span id="clock">—</span>
+      <span id="trackName" class="muted"></span>
+      <div class="grow"></div>
+      <label class="muted" id="liveWrap" hidden><input type="checkbox" id="toLights"> <span data-t>También en las luces</span></label>
+      <button id="zoomOut" class="ghost" title="Zoom −">−</button>
+      <button id="zoomFit" class="ghost" data-t>Todo</button>
+      <button id="zoomIn" class="ghost" title="Zoom +">+</button>
+    </div>
+    <div id="stageBox"><span class="hint" data-t>Vista previa en tu escenario</span></div>
+    <div id="tlWrap">
+      <canvas id="tl"></canvas>
+      <div id="tlTip"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="right">
+    <div class="tabs">
+      <button id="tabEvent" class="on" data-t>Evento</button>
+      <button id="tabScene" data-t>Subescenas</button>
+    </div>
+    <div id="paneEvent"></div>
+    <div id="paneScene" hidden></div>
+  </section>
+</main>
+<audio id="audio" preload="auto"></audio>
+<script type="module" src="../static/editor.js"></script>
+</body>
+</html>

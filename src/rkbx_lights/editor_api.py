@@ -1,0 +1,170 @@
+"""API del editor de secuencias (web) en el PC: temas, análisis, espectáculo, subescenas y audio.
+
+La usa el servidor local de Mixlight (`webserver.py`) para la página `efectos/` (CLAUDE.md §19):
+
+- ``GET  api/tracks?q=texto``      temas de la biblioteca con análisis (como mucho 200).
+- ``GET  api/analysis/<id>``       rejilla, frases, energía por banda y secciones con su papel.
+- ``GET  api/show/<id>``           archivo de efectos (se genera si no existe, sin guardarlo) +
+                                   ``timeline``: lo que se dispara de verdad (subescenas desplegadas).
+- ``PUT  api/show/<id>``           guarda el archivo (eventos, subescenas, trozos).
+- ``POST api/show/<id>/regenerate`` lo rehace con el análisis y las reglas (sin guardar).
+- ``GET/PUT api/scenes``           biblioteca de subescenas reutilizables.
+- ``GET  api/audio/<id>``          el archivo de audio del tema (devuelve una ``Path``: el
+                                   servidor lo sirve con peticiones por rangos).
+
+`handle` devuelve ``(status, content_type, cuerpo)`` o ``None`` si la ruta no es suya.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import mimetypes
+from pathlib import Path
+
+from .analysis import analysis_to_dict
+from .show import LightShow, Scene, SceneLibrary
+
+log = logging.getLogger(__name__)
+
+MAX_BODY = 4 * 1024 * 1024
+AUDIO_EXT = {".mp3", ".wav", ".flac", ".aiff", ".aif", ".m4a", ".aac", ".ogg", ".opus", ".alac"}
+JSON = "application/json; charset=utf-8"
+
+
+def _json(status: int, data) -> tuple[int, str, bytes]:
+    return status, JSON, json.dumps(data, ensure_ascii=False).encode("utf-8")
+
+
+def _error(status: int, msg: str) -> tuple[int, str, bytes]:
+    return _json(status, {"error": msg})
+
+
+def show_payload(show: LightShow) -> dict:
+    d = show.to_dict()
+    d["timeline"] = [{"beat": e.beat, "label": e.label, "source": e.source, "fx": e.fx, "params": e.params}
+                     for e in show.timeline() if e.fx]
+    return d
+
+
+def analysis_payload(a) -> dict:
+    d = analysis_to_dict(a)
+    d["sections"] = [{"start": s.start, "end": s.end, "role": s.role, "label": s.label, "tier": s.tier,
+                      "name": s.name_es} for s in a.sections]
+    d["changes"] = [{"beat": c.beat, "kind": c.kind} for c in a.changes]
+    d["minidrops"] = [{"start": m.dip_start, "returns": m.returns} for m in a.minidrops]
+    return d
+
+
+def parse_show(track_id: str, body: bytes) -> LightShow:
+    if body is None or len(body) > MAX_BODY:
+        raise ValueError("archivo demasiado grande")
+    data = json.loads(body.decode("utf-8"))
+    if not isinstance(data, dict) or not isinstance(data.get("events", []), list):
+        raise ValueError("formato no válido")
+    data["track_id"] = track_id
+    show = LightShow.from_dict(data)
+    ids = {sc.id for sc in show.scenes}
+    for c in show.clips:
+        if c.scene not in ids:
+            raise ValueError(f"el trozo usa una subescena que no existe: {c.scene}")
+        if c.end <= c.start:
+            raise ValueError("un trozo acaba antes de empezar")
+    return show
+
+
+class EditorApi:
+    def __init__(self, manager, library):
+        self.manager = manager
+        self.library = library
+        self.scenes = SceneLibrary(manager.store.dir)
+        self._analysis: dict[str, object] = {}
+
+    # ------------------------------------------------------------------
+    def _track(self, track_id: str):
+        return self.library.track(track_id) if self.library is not None else None
+
+    def _analyze(self, track):
+        if track.id not in self._analysis:
+            self._analysis[track.id] = self.manager.analyze(track)
+        return self._analysis[track.id]
+
+    def tracks(self, query: str = "") -> list[dict]:
+        q = query.strip().lower()
+        out = []
+        for t in sorted(self.library.all_tracks() if self.library is not None else [],
+                       key=lambda t: (t.artist.lower(), t.title.lower())):
+            if not t.analysis_path:
+                continue
+            if q and q not in f"{t.artist} {t.title}".lower():
+                continue
+            out.append({"id": t.id, "title": t.title, "artist": t.artist, "bpm": t.bpm,
+                        "camelot": t.camelot_str if t.camelot else None, "duration_s": t.duration_s,
+                        "has_show": self.manager.store.path(t.id).exists(), "has_audio": bool(t.path)})
+            if len(out) >= 200:
+                break
+        return out
+
+    # ------------------------------------------------------------------
+    def handle(self, method: str, path: str, query: dict | None = None, body: bytes | None = None):
+        query = query or {}
+        parts = [p for p in path.strip("/").split("/") if p]
+        if parts[:1] == ["api"]:
+            parts = parts[1:]
+        if not parts:
+            return None
+        head, rest = parts[0], parts[1:]
+        try:
+            if head == "tracks" and method == "GET" and not rest:
+                q = query.get("q", "")
+                return _json(200, self.tracks(q[0] if isinstance(q, list) else q))
+            if head == "scenes" and not rest:
+                if method == "GET":
+                    return _json(200, {"scenes": [sc.to_dict() for sc in self.scenes.load()]})
+                if method == "PUT":
+                    data = json.loads((body or b"{}").decode("utf-8"))
+                    scenes = [Scene.from_dict(d) for d in data.get("scenes") or [] if d.get("id")]
+                    self.scenes.save(scenes)
+                    return _json(200, {"ok": True, "count": len(scenes)})
+            if head in ("analysis", "show", "audio") and rest:
+                track = self._track(rest[0])
+                if track is None:
+                    return _error(404, "No existe ese tema")
+                if head == "analysis" and method == "GET" and len(rest) == 1:
+                    a = self._analyze(track)
+                    if a is None:
+                        return _error(404, "El tema no tiene análisis de Rekordbox")
+                    d = analysis_payload(a)
+                    d.update(id=track.id, title=track.title, artist=track.artist, bpm=track.bpm,
+                             duration_s=track.duration_s)
+                    return _json(200, d)
+                if head == "show":
+                    return self._show(method, track, rest[1:], body)
+                if head == "audio" and method == "GET" and len(rest) == 1:
+                    p = Path(track.path) if track.path else None
+                    if p is None or p.suffix.lower() not in AUDIO_EXT or not p.is_file():
+                        return _error(404, "No se encuentra el archivo de audio del tema")
+                    return 200, mimetypes.guess_type(p.name)[0] or "application/octet-stream", p
+        except (ValueError, KeyError, TypeError) as exc:
+            return _error(400, f"Datos no válidos: {exc}")
+        return None
+
+    def _show(self, method: str, track, rest: list[str], body: bytes | None):
+        if method == "GET" and not rest:
+            show = self.manager.store.load(track.id)
+            if show is None or show.outdated:
+                show = self.manager.generate(track, self._analyze(track))
+            if show is None:
+                return _error(404, "No se pudo preparar el espectáculo (sin análisis de Rekordbox)")
+            return _json(200, show_payload(show))
+        if method == "PUT" and not rest:
+            show = parse_show(track.id, body)
+            show.title = show.title or track.display
+            self.manager.save(show)
+            return _json(200, show_payload(show))
+        if method == "POST" and rest == ["regenerate"]:
+            show = self.manager.generate(track, self._analyze(track))
+            if show is None:
+                return _error(404, "No se pudo preparar el espectáculo (sin análisis de Rekordbox)")
+            return _json(200, show_payload(show))
+        return None
