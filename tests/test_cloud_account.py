@@ -107,16 +107,15 @@ def test_remember_and_forget(tmp_path):
     assert c3.token is None and c3.last_check is None and c3.device_id == c.device_id
 
 
-# --- Calibrar Rekordbox: solo administradores ---------------------------------
+# --- Calibrar Rekordbox: cualquier usuario con sesión ---------------------------------
 
 def test_can_calibrate_rules(tmp_path):
     cfg = make_cfg()
     assert account.can_calibrate(make_cfg(None), creds(tmp_path), environ={}) is True       # sin servidor
     assert account.can_calibrate(cfg, creds(tmp_path), environ={"RKBX_NO_LOGIN": "1"}) is True
     c = creds(tmp_path)
-    assert account.can_calibrate(cfg, c, environ={}) is False                               # no admin
-    c.is_admin = True
-    assert account.can_calibrate(cfg, c, environ={}) is True
+    assert c.is_admin is False
+    assert account.can_calibrate(cfg, c, environ={}) is True                                # no admin: también
     c.token = None
     assert account.can_calibrate(cfg, c, environ={}) is False                               # sin token
 
