@@ -233,6 +233,39 @@ class LightsManager:
             log.exception("No se pudo enviar a las luces")
             return False
 
+    # --- sesión pregrabada (acceso limitado, replay.py) ---------------
+    def start_replay(self, replay, on_status=None) -> None:
+        """Las luces siguen una sesión grabada en vez del programa de DJ: el motor de siempre, con
+        el espectáculo y la rejilla que lleva la propia sesión."""
+        from .replay import ReplayPlayer
+        self.stop_replay()
+        eng = self.engine
+        self._live_lookups = (eng.shows, eng.grids, eng.track_bpm, eng.track_palette)
+        from .palette import palette_for
+        eng.shows, eng.grids, eng.track_bpm = replay.show, replay.grid, replay.track_bpm
+        eng.track_palette = lambda tid: palette_for(None, tid) if tid else None
+        eng.enabled = True
+        self.send_layout()
+        self.send_brightness()
+        self.replay_player = ReplayPlayer(replay, eng.update, poll_s=self.cfg.live.poll_interval_ms / 1000.0)
+        self.replay_player.start()
+
+    def stop_replay(self) -> None:
+        player = getattr(self, "replay_player", None)
+        if player is not None:
+            player.stop()
+            self.replay_player = None
+        lookups = getattr(self, "_live_lookups", None)
+        if lookups is not None:
+            eng = self.engine
+            eng.shows, eng.grids, eng.track_bpm, eng.track_palette = lookups
+            self._live_lookups = None
+
+    @property
+    def replaying(self) -> bool:
+        player = getattr(self, "replay_player", None)
+        return player is not None and player.running
+
     def stop_simulator(self) -> None:
         if self.simulator is not None:
             if hasattr(self.sender, "remove_target"):

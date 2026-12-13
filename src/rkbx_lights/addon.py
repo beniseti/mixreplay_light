@@ -31,11 +31,15 @@ class LightsExtension:
     """Lo que el complemento añade al controlador: ``ctl.lights`` (motor y envío) y
     ``ctl.set_lights_enabled``. El gestor (abre un socket UDP) se crea al usarlo."""
 
-    provides = ("lights", "_lights", "set_lights_enabled")
+    provides = ("lights", "_lights", "set_lights_enabled", "lights_requirement",
+                "start_lights_demo", "stop_lights_demo")
 
     def __init__(self, ctl):
         self.ctl = ctl
         self._lights = None
+        from .requirements import check
+        # ¿Hay posición y fader? (CLAUDE.md §19). Se rehace con cada cambio de estado de la conexión.
+        self.lights_requirement = check(None)
 
     @property
     def lights(self):
@@ -50,9 +54,29 @@ class LightsExtension:
             self.lights.send_layout()     # el ESP32 siempre con el montaje de config.json
             self.lights.send_brightness()
 
+    def on_status(self, status) -> None:
+        from .requirements import check
+        poller = getattr(self.ctl, "poller", None)
+        self.lights_requirement = check(status, getattr(poller, "_disabled", ()))
+
+    def start_lights_demo(self) -> None:
+        """Acceso limitado: las luces siguen la sesión de ejemplo de la web (puede tardar: red)."""
+        from .demo_session import load_demo
+        replay = load_demo(self.ctl.cfg)
+        self.lights.start_replay(replay)
+
+    def stop_lights_demo(self) -> None:
+        if self._lights is not None:
+            self._lights.stop_replay()
+
     def on_snapshot(self, snap) -> None:
         lights = self._lights
-        if lights is None or not lights.engine.enabled:
+        if lights is None or not lights.engine.enabled or lights.replaying:
+            return
+        req = self.lights_requirement
+        if not req.live_allowed:
+            # Sin posición o fader (o sin offsets) no se sigue el directo: acceso limitado.
+            lights.engine.status = req.message or "Esperando al programa de DJ…"
             return
         try:
             lights.engine.update(snap)
@@ -71,6 +95,13 @@ def attach(ctl) -> None:
     ctl.extensions[ID] = ext
     ctl.snapshot_hooks.append(ext.on_snapshot)
     ctl.live_start_hooks.append(ext.on_live_start)
+    ctl.status_hooks.append(ext.on_status)
+    # Cada sesión grabada lleva el análisis de sus temas (para la sesión de ejemplo y la vista previa).
+    recorder = getattr(ctl, "recorder", None)
+    if recorder is not None and hasattr(recorder, "mix_extras"):
+        from .analysis import read_track_analysis
+        from .replay import LIGHTS_KEY, session_lights_block
+        recorder.mix_extras[LIGHTS_KEY] = lambda tracks: session_lights_block(tracks, read_track_analysis)
 
 
 def register_cli(sub) -> None:

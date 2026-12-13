@@ -11,6 +11,7 @@ import threading
 from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
+from typing import Callable
 
 from ..config import SessionConfig
 from ..events import (BassSwap, BeatFxEvent, ColorFxEvent, CutBurst, LiveEvent, LoopEvent,
@@ -39,6 +40,8 @@ class SessionRecorder:
         self._data: dict | None = None
         self.stem: str | None = None    # nombre base de los archivos de la sesión en curso
         self.mixer: MixerLog | None = None  # faders y EQ en el tiempo (revisión de mezclas)
+        # Datos que añaden los complementos al `<sesión>.mix.json` al parar: clave → fn(temas cargados)
+        self.mix_extras: dict[str, Callable[[list[dict]], object]] = {}
 
     def _reserve_stem(self, started: datetime) -> str:
         """`session-AAAAMMDD-HHMMSS[-n]` libre (para el .json, el audio y la forma de onda)."""
@@ -108,6 +111,11 @@ class SessionRecorder:
             stem = self._reserve_stem(datetime.fromisoformat(data["started_at"]))
         if mixer is not None:
             mixer.waves = _track_waves(data.get("tracks") or [])
+            for key, fn in list(self.mix_extras.items()):
+                try:
+                    mixer.extras[key] = fn(data.get("tracks") or [])
+                except Exception:  # noqa: BLE001  (un complemento nunca impide guardar la sesión)
+                    log.exception("No se pudieron añadir los datos de %s a la sesión", key)
         data["mixer_file"] = self._save_mixer(mixer, stem)
         return self._save(data, stem)
 

@@ -218,3 +218,37 @@ def build_analysis(grid: BeatGrid, phrases: list[Phrase], samples: dict[str, lis
     a.sections = classify_sections(a)
     a.minidrops = detect_minidrops(a)
     return a
+
+
+# --- Copia compacta del análisis (va dentro de las sesiones grabadas) ---------------------------
+# Para la sesión pregrabada de Mixlight (acceso limitado, CLAUDE.md §19) y la vista previa en la
+# web: quien no tiene los ANLZ de esos temas puede rehacer el espectáculo de luces con las reglas
+# actuales. Rejilla en ms, frases y energía por beat de cada banda (2 decimales).
+def analysis_to_dict(a: TrackAnalysis) -> dict:
+    return {"v": 1, "source": a.source,
+            "beats_ms": [round(t * 1000) for t in a.grid.times],
+            "bars": "".join(str(min(9, max(1, n))) for n in a.grid.beat_numbers),
+            "phrase_beats": list(a.grid.phrase_start_beats),
+            "phrases": [[p.beat, p.label] for p in a.phrases],
+            "bands": {k: [round(x, 2) for x in v] for k, v in a.bands.items()}}
+
+
+def analysis_from_dict(d: dict) -> TrackAnalysis | None:
+    from .structure import classify_sections, detect_minidrops
+    try:
+        times = [float(t) / 1000.0 for t in d["beats_ms"]]
+        numbers = [int(c) for c in str(d.get("bars") or "")] or [(i % 4) + 1 for i in range(len(times))]
+        if len(numbers) != len(times) or not times:
+            return None
+        grid = BeatGrid(times, numbers, [int(b) for b in d.get("phrase_beats") or []])
+        phrases = [Phrase(int(b), str(lbl)) for b, lbl in d.get("phrases") or []]
+        bands = {str(k): [float(x) for x in v] for k, v in (d.get("bands") or {}).items()}
+    except (KeyError, TypeError, ValueError):
+        return None
+    energy = bands.get("low", [])
+    a = TrackAnalysis(grid=grid, phrases=phrases, beat_energy=energy,
+                      changes=detect_changes(grid, energy) if energy else [], bands=bands,
+                      source=str(d.get("source") or ""))
+    a.sections = classify_sections(a)
+    a.minidrops = detect_minidrops(a)
+    return a

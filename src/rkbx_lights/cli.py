@@ -194,6 +194,44 @@ def cmd_lights_debug(cfg, args) -> int:
     return 0
 
 
+def cmd_lights_demo(cfg, args) -> int:
+    """Acceso limitado: las luces siguen la sesión de ejemplo de la web (o una sesión grabada)."""
+    from rkbx_practice.library.anlz import BeatGridCache
+    from rkbx_practice.library.memory_library import InMemoryLibrary
+    from .manager import LightsManager
+    if args.session:
+        from .replay import load_replay
+        replay = load_replay(args.session, rules=cfg.lights.rules)
+        if not replay.playable:
+            _out("Esa sesión no lleva el análisis de los temas para las luces (se grabó sin Mixlight).")
+            return 1
+    else:
+        from .demo_session import load_demo
+        try:
+            replay = load_demo(cfg)
+        except RuntimeError as exc:
+            _out(str(exc))
+            return 1
+    mgr = LightsManager(cfg, InMemoryLibrary([], [], {}), BeatGridCache())
+    if args.simulator:
+        mgr.sender.add_target("127.0.0.1", cfg.lights.simulator_port)
+    mgr.start_replay(replay)
+    _out(f"Reproduciendo la sesión ({replay.duration / 60:.0f} min, {len(replay.analyses)} temas). "
+         "Ctrl+C para salir.")
+    last = None
+    try:
+        while True:
+            time.sleep(0.5)
+            if mgr.engine.status != last:
+                last = mgr.engine.status
+                _out(f"  {last}")
+    except KeyboardInterrupt:
+        pass
+    finally:
+        mgr.stop_replay()
+    return 0
+
+
 def cmd_lights_simulate(cfg, args) -> int:
     import webbrowser
     from .simulator import LightSimulator
@@ -256,6 +294,10 @@ def register(sub) -> None:
     sp = li.add_parser("debug", help="En vivo: muestra por qué se envían o no los efectos")
     sp.add_argument("--simulator", action="store_true", help="Enviar también al simulador local")
     sp.set_defaults(func=cmd_lights_debug)
+    sp = li.add_parser("demo", help="Las luces siguen la sesión de ejemplo de la web (acceso limitado)")
+    sp.add_argument("--session", help="Usar esta sesión grabada (session-….json) en vez de la de la web")
+    sp.add_argument("--simulator", action="store_true", help="Enviar también al simulador local")
+    sp.set_defaults(func=cmd_lights_demo)
     sp = li.add_parser("simulate", help="Simulador de luces en el navegador (hace de ESP32)")
     sp.add_argument("--host", default="127.0.0.1", help="IP en la que escucha UDP (0.0.0.0 = toda la red)")
     sp.add_argument("--udp-port", type=int, help="Puerto UDP (por defecto lights.simulator_port)")
