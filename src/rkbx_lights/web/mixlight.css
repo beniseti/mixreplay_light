@@ -1,0 +1,25 @@
+/* Mixlight — estilo A (decisión del usuario, 13 diciembre 2026): escenario cálido, ámbar y negro,
+   como focos de concierto. Distinto de MixReplay (neón cian/magenta sobre cuadrícula).
+   Fichas de diseño compartidas por TODAS las páginas de Mixlight (web y página local del PC).
+   Las páginas añaden su propio CSS, pero solo con estas variables. */
+:root {
+  --ml-bg: #0A0705;          /* negro cálido, sala a oscuras */
+  --ml-bg-2: #120D09;        /* paneles */
+  --ml-panel: #17110C;
+  --ml-line: #3A2A1C;        /* bordes */
+  --ml-text: #F4E9DC;        /* blanco cálido */
+  --ml-muted: #A8927C;
+  --ml-amber: #FFB020;       /* acento principal: foco ámbar */
+  --ml-amber-2: #FF7A1A;     /* naranja de gelatina */
+  --ml-red: #FF3B30;         /* tally / peligro */
+  --ml-warm-white: #FFE7C2;  /* haz de luz */
+  --ml-ok: #7BD88F;
+  --ml-radius: 6px;          /* cantos más rectos que MixReplay (20 px) */
+  --ml-beam: radial-gradient(ellipse at 50% -10%, rgba(255,176,32,.28), rgba(255,122,26,.08) 40%, transparent 70%);
+  --ml-font-display: "Big Shoulders Display", "Oswald", "Arial Narrow", sans-serif;
+  --ml-font-text: "Archivo", "Segoe UI", system-ui, sans-serif;
+  --ml-font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+html { background: var(--ml-bg); color: var(--ml-text); font-family: var(--ml-font-text); }
+body { margin: 0; background: var(--ml-bg) var(--ml-beam) no-repeat; background-size: 100% 70vh; min-height: 100vh; }
+a { color: var(--ml-amber); }
