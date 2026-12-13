@@ -35,7 +35,7 @@ FORMAT_VERSION = 10  # 10: drops con «floor: 0» (oscuridad → luz) · 9: preb
 
 @dataclass
 class LightEvent:
-    beat: int
+    beat: int                          # beat de la rejilla (1-based); con fracción solo en subescenas
     label: str = ""
     source: str = "manual"
     fx: str | None = None
@@ -45,24 +45,135 @@ class LightEvent:
         return LightCommand(self.fx, dict(self.params)) if self.fx else None
 
 
+# --- Subescenas (pedido del usuario, diciembre 2026: «secuencias más complejas que combinen efectos,
+# que se puedan crear como una subescena para el trozo que elijamos») ---------------------------
+# Una subescena son capas de efectos, cada una en sus zonas (`zones`, como en cualquier comando),
+# con eventos en beats relativos (`at`, 0 = inicio; admite fracciones: 0.5 = medio beat). Dura
+# `length_beats` y se repite. Un «clip» la coloca en un trozo del tema [start, end) en beats de la
+# rejilla (1-based, como los eventos): dentro del trozo sustituye a los eventos automáticos
+# (frases/energía); los añadidos a mano siguen. Al acabar el trozo se reenvía el efecto de fondo
+# que tocaba. Cada zona guarda su efecto en el ESP32, así las capas en zonas distintas se combinan
+# sin cambiar el firmware.
+@dataclass
+class SceneStep:
+    at: float                          # beat dentro de la subescena (0-based)
+    fx: str | None = None
+    params: dict = field(default_factory=dict)
+
+
+@dataclass
+class SceneLayer:
+    name: str = ""
+    zones: str = "all"
+    steps: list[SceneStep] = field(default_factory=list)
+
+
+@dataclass
+class Scene:
+    id: str
+    name: str = ""
+    length_beats: float = 16.0
+    layers: list[SceneLayer] = field(default_factory=list)
+
+    def to_dict(self) -> dict:
+        return {"id": self.id, "name": self.name, "length_beats": self.length_beats,
+                "layers": [{"name": ly.name, "zones": ly.zones,
+                            "steps": [_num_dict(asdict(st), "at") for st in sorted(ly.steps, key=lambda x: x.at)]}
+                           for ly in self.layers]}
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "Scene":
+        layers = [SceneLayer(str(ly.get("name") or ""), str(ly.get("zones") or "all"),
+                             [SceneStep(float(st.get("at", 0)), st.get("fx") or None, dict(st.get("params") or {}))
+                              for st in ly.get("steps") or []])
+                  for ly in d.get("layers") or []]
+        length = float(d.get("length_beats") or 16)
+        return cls(str(d["id"]), str(d.get("name") or d["id"]), max(0.25, min(length, 1024.0)), layers)
+
+
+@dataclass
+class SceneClip:
+    scene: str                         # id de la subescena
+    start: int                         # primer beat (1-based)
+    end: int                           # beat donde acaba (no incluido)
+    label: str = ""
+
+
+def _num_dict(d: dict, key: str) -> dict:
+    v = d.get(key)
+    if isinstance(v, float) and v.is_integer():
+        d[key] = int(v)
+    return d
+
+
 @dataclass
 class LightShow:
     track_id: str
     title: str = ""
     events: list[LightEvent] = field(default_factory=list)
     format_version: int = FORMAT_VERSION
+    scenes: list[Scene] = field(default_factory=list)
+    clips: list[SceneClip] = field(default_factory=list)
 
     @property
     def outdated(self) -> bool:
         """Generado con una versión anterior y sin eventos añadidos a mano: se puede regenerar."""
-        return self.format_version < FORMAT_VERSION and not any(e.source == "manual" for e in self.events)
+        return (self.format_version < FORMAT_VERSION and not self.clips
+                and not any(e.source == "manual" for e in self.events))
 
     def sorted_events(self) -> list[LightEvent]:
         return sorted(self.events, key=lambda e: e.beat)
 
+    def scene(self, scene_id: str) -> Scene | None:
+        return next((sc for sc in self.scenes if sc.id == scene_id), None)
+
+    def timeline(self) -> list[LightEvent]:
+        """Eventos que se disparan de verdad: los del archivo con las subescenas desplegadas
+        (beats con fracción si hace falta), ordenados."""
+        base = self.sorted_events()
+        clips = sorted((c for c in self.clips if c.end > c.start and self.scene(c.scene)), key=lambda c: c.start)
+        if not clips:
+            return base
+
+        def covered(beat: float) -> bool:
+            return any(c.start <= beat < c.end for c in clips)
+        out = [e for e in base if e.source == "manual" or not covered(e.beat)]
+        for c in clips:
+            sc = self.scene(c.scene)
+            k = 0
+            while True:
+                origin = c.start + k * sc.length_beats
+                if origin >= c.end or k > 4096:
+                    break
+                for ly in sc.layers:
+                    for st in ly.steps:
+                        b = origin + st.at
+                        if b >= c.end or not st.fx:
+                            continue
+                        params = dict(st.params)
+                        params.setdefault("zones", ly.zones)
+                        out.append(LightEvent(beat=b, label=c.label or sc.name, source="scene",
+                                              fx=st.fx, params=params))
+                k += 1
+            # Al acabar el trozo: el efecto de fondo automático que tocaba entonces.
+            prev = [e for e in base if e.beat < c.end and e.fx and e.source != "manual"]
+            from .engine import BACKGROUND_FX
+            bg = [e for e in prev if e.fx in BACKGROUND_FX]
+            nxt_auto = any(e.beat == c.end for e in base)
+            if bg and not nxt_auto and not covered(c.end):
+                last = bg[-1]
+                out.append(LightEvent(beat=c.end, label=last.label, source="scene_end", fx=last.fx,
+                                      params=dict(last.params)))
+        return sorted(out, key=lambda e: e.beat)
+
     def to_dict(self) -> dict:
-        return {"format_version": self.format_version, "track_id": self.track_id, "title": self.title,
-                "events": [asdict(e) for e in self.sorted_events()]}
+        d = {"format_version": self.format_version, "track_id": self.track_id, "title": self.title,
+             "events": [asdict(e) for e in self.sorted_events()]}
+        if self.scenes:
+            d["scenes"] = [sc.to_dict() for sc in self.scenes]
+        if self.clips:
+            d["clips"] = [asdict(c) for c in sorted(self.clips, key=lambda c: c.start)]
+        return d
 
     @classmethod
     def from_dict(cls, data: dict) -> "LightShow":
@@ -70,8 +181,32 @@ class LightShow:
                              source=e.get("source", "manual"), fx=e.get("fx") or None,
                              params=dict(e.get("params") or {}))
                   for e in data.get("events", [])]
+        scenes = [Scene.from_dict(sc) for sc in data.get("scenes") or [] if sc.get("id")]
+        clips = [SceneClip(str(c["scene"]), int(c["start"]), int(c["end"]), str(c.get("label") or ""))
+                 for c in data.get("clips") or [] if c.get("scene")]
         return cls(track_id=str(data.get("track_id", "")), title=data.get("title", ""), events=events,
-                   format_version=int(data.get("format_version", 1)))
+                   format_version=int(data.get("format_version", 1)), scenes=scenes, clips=clips)
+
+
+class SceneLibrary:
+    """Subescenas guardadas para reutilizarlas en cualquier tema (`<events_dir>/_scenes.json`)."""
+
+    def __init__(self, directory: str | Path):
+        self.path = Path(directory) / "_scenes.json"
+
+    def load(self) -> list[Scene]:
+        try:
+            data = json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return []
+        return [Scene.from_dict(d) for d in data.get("scenes") or [] if d.get("id")]
+
+    def save(self, scenes: list[Scene]) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps({"scenes": [sc.to_dict() for sc in scenes]}, ensure_ascii=False, indent=2),
+                       encoding="utf-8")
+        tmp.replace(self.path)
 
 
 # Efecto por papel musical (ver structure.py) y momentos especiales.
