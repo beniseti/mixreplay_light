@@ -548,6 +548,9 @@ class PracticePage(QWidget):
         else:
             self.info_label.setStyleSheet("color: #ff9800;")
         root.addWidget(self.info_label)
+        from .upload_card import UploadCard
+        self.upload_card = UploadCard()
+        root.addWidget(self.upload_card)
 
         # --- decks -------------------------------------------------------
         decks_box = QWidget()
@@ -880,14 +883,15 @@ class PracticePage(QWidget):
             return
         if getattr(self, "_uploader", None) is None:
             self._uploader = CloudUploader(self.cfg, self)
-            self._uploader.progress.connect(lambda text, _f: self.status(tr("Nube: {text}", text=text), 5000))
-            self._uploader.done.connect(lambda out: self.status(
-                tr("Sesión subida a la nube: {url}", url=out.get("review_url", "")), 20000))
-            self._uploader.failed.connect(lambda m: self.status(tr("No se pudo subir a la nube: {error}", error=m),
-                                                                30000))
+            self._uploader.progress.connect(self.upload_card.progress)
+            self._uploader.done.connect(lambda out: (self.upload_card.done(out.get("review_url", "")), self.status(
+                tr("Sesión subida a la nube: {url}", url=out.get("review_url", "")), 20000)))
+            self._uploader.failed.connect(lambda m: (self.upload_card.failed(m), self.status(
+                tr("No se pudo subir a la nube: {error}", error=m), 30000)))
         if self._uploader.busy:
             self.status(tr("Ya se está subiendo otra sesión; sube esta desde el Histórico."), 15000)
             return
+        self.upload_card.start()
         self._uploader.start(path)
 
     def set_compact(self, compact: bool) -> None:
