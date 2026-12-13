@@ -80,3 +80,26 @@ def test_scene_library_and_audio(tmp_path):
     status, ctype, path = api.handle("GET", "/api/audio/1")
     assert status == 200 and ctype == "audio/mpeg" and path.name == "tema.mp3"
     assert make(tmp_path, audio=False).handle("GET", "/api/audio/1")[0] == 404
+
+
+def test_sessions_with_lights_for_preview(tmp_path):
+    api = make(tmp_path)
+    hist = tmp_path / "hist"
+    hist.mkdir()
+    api.manager.cfg.history.dir = str(hist)
+    (hist / "session-20261213-200000.json").write_text(json.dumps(
+        {"started_at": "2026-12-13T20:00:00", "source": "Mi sesión", "mixer_file": "session-20261213-200000.mix.json",
+         "audio": {"file": "session-20261213-200000.flac"}}), encoding="utf-8")
+    (hist / "session-20261213-200000.mix.json").write_text(json.dumps(
+        {"decks": 2, "columns": ["t"], "samples": [[0]], "lights": {"v": 1, "tracks": {"/a": {"timeline": []}}}}),
+        encoding="utf-8")
+    (hist / "session-20261213-200000.flac").write_bytes(b"fLaC")
+    (hist / "session-20261212-100000.json").write_text(json.dumps({"started_at": "x"}), encoding="utf-8")  # sin luces
+    lst = body(api.handle("GET", "/api/sessions"))
+    assert [s["id"] for s in lst] == ["session-20261213-200000"] and lst[0]["has_audio"]
+    d = body(api.handle("GET", "/api/session/session-20261213-200000"))
+    assert d["mix"]["lights"] and d["audio_url"] == "../api/session/session-20261213-200000/audio"
+    status, ctype, path = api.handle("GET", "/api/session/session-20261213-200000/audio")
+    assert status == 200 and path.name.endswith(".flac")
+    for bad in ("../secreto", "session-..", "otra", "session-20261212-100000x"):
+        assert api.handle("GET", f"/api/session/{bad}")[0] == 404

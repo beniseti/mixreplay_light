@@ -126,6 +126,10 @@ class EditorApi:
                     scenes = [Scene.from_dict(d) for d in data.get("scenes") or [] if d.get("id")]
                     self.scenes.save(scenes)
                     return _json(200, {"ok": True, "count": len(scenes)})
+            if head == "sessions" and method == "GET" and not rest:
+                return _json(200, self.sessions())
+            if head == "session" and method == "GET" and rest:
+                return self._session(rest[0], rest[1:])
             if head in ("analysis", "show", "audio") and rest:
                 track = self._track(rest[0])
                 if track is None:
@@ -148,6 +152,68 @@ class EditorApi:
         except (ValueError, KeyError, TypeError) as exc:
             return _error(400, f"Datos no válidos: {exc}")
         return None
+
+    # --- sesiones grabadas con luces (vista previa) --------------------------------------------
+    def _history_dir(self) -> Path:
+        cfg = self.manager.cfg
+        return Path(cfg.resolve_path(cfg.history.dir))
+
+    def _session_files(self, sid: str) -> tuple[Path, Path] | None:
+        if sid == "demo":
+            from .demo_session import cache_dir
+            folder = Path(cache_dir(self.manager.cfg))
+            s, m = folder / "session.json", folder / "session.mix.json"
+            return (s, m) if s.is_file() and m.is_file() else None
+        if not sid.startswith("session-") or "/" in sid or "\\" in sid or ".." in sid:
+            return None
+        s = self._history_dir() / f"{sid}.json"
+        if not s.is_file():
+            return None
+        try:
+            data = json.loads(s.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        m = s.with_name(data.get("mixer_file") or f"{sid}.mix.json")
+        return (s, m) if m.is_file() and m.parent == s.parent else None
+
+    def sessions(self) -> list[dict]:
+        """Sesiones que se pueden ver con luces: las grabadas con Mixlight (bloque «lights») y la de
+        ejemplo descargada (acceso limitado)."""
+        from rkbx_practice.history.recorder import list_sessions
+        out = []
+        files = [("demo", self._session_files("demo"))] if self._session_files("demo") else []
+        files += [(p.stem, self._session_files(p.stem)) for p in list_sessions(self._history_dir())[:100]]
+        for sid, pair in files:
+            if pair is None:
+                continue
+            try:
+                mix = json.loads(pair[1].read_text(encoding="utf-8"))
+                data = json.loads(pair[0].read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if not (mix.get("lights") or {}).get("tracks"):
+                continue
+            audio = (data.get("audio") or {}).get("file")
+            out.append({"id": sid, "title": "Sesión de ejemplo" if sid == "demo" else data.get("source") or sid,
+                        "started_at": data.get("started_at"), "has_audio": bool(audio) and sid != "demo"})
+        return out
+
+    def _session(self, sid: str, rest: list[str]):
+        pair = self._session_files(sid)
+        if pair is None:
+            return _error(404, "No existe esa sesión")
+        data = json.loads(pair[0].read_text(encoding="utf-8"))
+        audio = (data.get("audio") or {}).get("file")
+        apath = pair[0].with_name(audio) if audio and sid != "demo" else None
+        if rest == ["audio"]:
+            if apath is None or not apath.is_file() or apath.parent != pair[0].parent:
+                return _error(404, "La sesión no tiene audio")
+            return 200, mimetypes.guess_type(apath.name)[0] or "audio/flac", apath
+        if rest:
+            return None
+        mix = json.loads(pair[1].read_text(encoding="utf-8"))
+        return _json(200, {"session": data, "mix": mix,
+                           "audio_url": f"../api/session/{sid}/audio" if apath is not None and apath.is_file() else None})
 
     def _show(self, method: str, track, rest: list[str], body: bytes | None):
         if method == "GET" and not rest:

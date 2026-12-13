@@ -284,3 +284,25 @@ def test_validator_agrees_with_the_addon():
     mixlight.validate_layout(ok)
     assert len(normalize_layout(ok)) == 8
     mixlight.validate_layout(mixlight.catalog()["default_layout"])
+
+
+def test_preview_serves_the_demo_session_with_lights(tmp_path):
+    from tests.test_cloud import app_token, register, upload, H
+    from rkbx_cloud.db import User
+    c = make_client(tmp_path)
+    app = c.app
+    assert c.get("/mixlight/api/sessions").json() == []
+    assert c.get("/mixlight/api/session/demo").status_code == 404
+    register(c)
+    sid = upload(c, app_token(c)).json()["id"]
+    with app.state.sessionmaker() as db:
+        db.query(User).one().is_admin = True
+        db.commit()
+    assert c.post(f"/api/v1/sessions/{sid}/demo", headers=H).status_code == 200
+    guest = type(c)(app)
+    lst = guest.get("/mixlight/api/sessions").json()
+    assert lst[0]["id"] == "demo" and lst[0]["has_audio"]
+    d = guest.get("/mixlight/api/session/demo").json()
+    assert d["mix"]["decks"] == 2 and d["audio_url"] == f"/demo/audio/{sid}"
+    assert guest.get("/en/mixlight/api/sessions").json()[0]["title"] == "Example session"
+    assert guest.get("/mixlight/api/session/otra").status_code == 404

@@ -61,6 +61,7 @@ TEXTS = {
     "Montaje no válido: {why}": "Invalid setup: {why}",
     "JSON no válido": "Invalid JSON",
     "El montaje es demasiado grande": "The setup is too large",
+    "Sesión de ejemplo": "Example session",
 }
 
 
@@ -336,6 +337,36 @@ def register(app: FastAPI, auth: Callable) -> None:
     @app.get(BASE + "/api/analysis/{track_id}")
     def ml_analysis(track_id: str):
         raise ServiceError(404, "No existe")
+
+    # Vista previa: en la nube, la sesión de la demo (la misma de /demo/), con su bloque «lights»
+    # (lo que se disparó en cada tema), para reproducirla con luces en el escenario 3D.
+    def _demo(db):
+        from . import service
+        return service.demo_session(db)
+
+    @app.get(BASE + "/api/sessions")
+    def ml_sessions():
+        with Session_() as db:
+            cs = _demo(db)
+            if cs is None or "mixer" not in (cs.files or {}):
+                return api_json([])
+            data = json.loads(cs.data or "{}")
+            return api_json([{"id": "demo", "title": tx("Sesión de ejemplo"), "started_at": data.get("started_at"),
+                              "duration_s": cs.duration_s, "has_audio": "audio" in (cs.files or {})}])
+
+    @app.get(BASE + "/api/session/{sid}")
+    def ml_session(sid: str):
+        from . import service
+        if sid != "demo":
+            raise ServiceError(404, "No existe")
+        with Session_() as db:
+            cs = _demo(db)
+            if cs is None or "mixer" not in (cs.files or {}):
+                raise ServiceError(404, "Todavía no hay sesión de demostración")
+            store = app.state.storage
+            mix = json.loads(store.read(cs.files["mixer"]["key"]).decode("utf-8"))
+            return api_json({"session": service.session_json_for_review(cs), "mix": mix,
+                             "audio_url": f"/demo/audio/{cs.id}" if "audio" in (cs.files or {}) else None})
 
     @app.get(BASE + "/api/layout")
     def ml_get_layout(request: Request):
