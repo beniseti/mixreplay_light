@@ -161,7 +161,8 @@ class LightsEngine:
             if ev.fx in BACKGROUND_FX:
                 if self._mode != ("show", key, ev.beat):
                     self._mode = ("show", key, ev.beat)
-                    cmd = self._make(ev.fx, dict(ev.params), bpm, ahead, track_id)
+                    params = {k: v for k, v in ev.params.items() if k != "punch"}   # sin arranque fuerte a destiempo
+                    cmd = self._make(ev.fx, params, bpm, ahead, track_id)
                     self.send(cmd)
                     self.last_sent = (ev, t)
                 return

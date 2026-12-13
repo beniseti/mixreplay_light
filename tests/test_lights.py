@@ -26,7 +26,7 @@ from rkbx_lights.analysis import (Phrase, TrackAnalysis, detect_changes, energy_
                                            phrase_label)
 from rkbx_lights.commands import LightCommand, format_params, parse_params
 from rkbx_lights.engine import LightsEngine
-from rkbx_lights.show import LightEvent, LightShow, ShowStore, generate_show
+from rkbx_lights.show import FORMAT_VERSION, LightEvent, LightShow, ShowStore, generate_show
 from rkbx_lights.udp import UdpSender
 
 from helpers import deck, snap
@@ -127,19 +127,20 @@ def test_generate_show_from_structure(tmp_path):
     assert ev[1].fx == "wave" and ev[1].params["color"] == pal["primary"]   # mismos tonos del tema
     assert ev[33].fx in {"pulse", "alternate", "wave", "chase"} and ev[33].params["bpm"] == "live"
     assert ev[97].fx == "twinkle"
-    assert ev[129].fx == "build" and ev[129].params["dur_ms"] == 12500      # 25 beats a 120 BPM
-    assert ev[154].fx == "strobe" and ev[154].params["dur_ms"] == 2000      # compás antes del apagón
-    assert ev[158].fx == "off" and ev[158].label == "Apagón"                # apagón 3 beats antes del drop
+    assert ev[129].fx == "build" and ev[129].params["dur_ms"] == 14000      # 28 beats a 120 BPM
+    assert ev[157].fx == "strobe" and ev[157].params["dur_ms"] == 1500      # strobe los 3 últimos beats
+    assert ev[160].fx == "off" and ev[160].label == "Apagón"                # apagón 1 beat antes del drop
     drop = next(x for x in a.sections if x.role == "drop")
     assert drop.tier == "hard"                                              # vuelve el bombo a tope tras el break
-    assert ev[161].fx == "chase" and ev[161].params["color"] == pal["accent"]   # fuerte: acento en movimiento
+    assert ev[161].fx == "pulse" and ev[161].params["color"] == pal["accent"]   # fuerte: acento en movimiento
+    assert ev[161].params["punch"] == 2                                     # empieza fuerte y se relaja
     assert 162 not in ev
     assert ev[225].fx == "wave"
     store = ShowStore(tmp_path)
     store.save(show)
     again = store.load("1001")
     assert [(e.beat, e.fx, e.params) for e in again.events] == [(e.beat, e.fx, e.params) for e in show.events]
-    assert json.loads(store.path("1001").read_text())["format_version"] == 10
+    assert json.loads(store.path("1001").read_text())["format_version"] == FORMAT_VERSION
 
 
 def test_drop_intensity_tiers_and_variants():
@@ -414,7 +415,7 @@ def test_engine_status_explains_why_nothing_is_sent():
     assert "próximo: Chorus → strobe" in eng.status
 
 
-def test_old_show_files_are_regenerated_unless_manual(library, tmp_path):
+def test_old_show_files_are_regenerated_keeping_manual(library, tmp_path):
     from rkbx_practice.library.anlz import BeatGridCache
     from rkbx_lights.manager import LightsManager
     cfg = lights_app_config()
@@ -429,11 +430,13 @@ def test_old_show_files_are_regenerated_unless_manual(library, tmp_path):
     (tmp_path / "1001.json").write_text(json.dumps(old))
     mgr = LightsManager(cfg, library, BeatGridCache(), sender=Sender(), analyzer=lambda p: techno_analysis())
     show = mgr.load_or_generate(library.track("1001"))
-    assert show.format_version == 10 and any(e.fx == "build" for e in show.events)
+    assert show.format_version == FORMAT_VERSION and any(e.fx == "build" for e in show.events)
     old["events"].append({"beat": 9, "label": "manual", "source": "manual", "fx": "flash", "params": {}})
     (tmp_path / "1001.json").write_text(json.dumps(old))
+    mgr._shows.clear()
     show = mgr.load_or_generate(library.track("1001"))
-    assert show.format_version == 1                       # con eventos a mano no se toca
+    assert show.format_version == FORMAT_VERSION                      # se regenera…
+    assert [(e.beat, e.fx) for e in show.manual_events] == [(9, "flash")]   # …y lo de a mano se queda
 
 
 def test_expand_zones_3x3():
@@ -460,11 +463,33 @@ def test_cli_regenerate_keeps_manual(library, tmp_path, monkeypatch):
     lib_json = str(Path(__file__).parent / "fixtures" / "library.json")
     assert cli.main(["--config", str(cfg_path), "--library-json", lib_json,
                      "lights", "regenerate", "--playlist", "Favoritos"]) == 0
-    assert store.load("1001").events[0].source == "manual"          # conservado
-    assert store.load("1002").format_version == 10                   # regenerado
+    # Regenerado, pero el evento a mano se conserva (solo se borra a mano, en el editor).
+    s1 = store.load("1001")
+    assert s1.format_version == FORMAT_VERSION and any(e.source != "manual" for e in s1.events)
+    assert [(e.beat, e.label) for e in s1.manual_events] == [(9, "mío")]
+    assert store.load("1002").format_version == FORMAT_VERSION                   # regenerado
     assert cli.main(["--config", str(cfg_path), "--library-json", lib_json,
                      "lights", "regenerate", "--playlist", "Favoritos", "--force"]) == 0
-    assert store.load("1001").events[0].source == "structure"
+    assert [(e.beat, e.label) for e in store.load("1001").manual_events] == [(9, "mío")]   # también con --force
+
+
+def test_regenerate_keeps_manual_events():
+    """Regenerar desde el análisis nunca borra los eventos a mano; en el mismo beat gana el de a mano."""
+    a = techno_analysis()
+    gen = generate_show("1", "", a)
+    taken = gen.sorted_events()[0].beat
+    old = LightShow("1", events=[LightEvent(taken, "mío", "manual", "strobe", {"hz": 8}),
+                                 LightEvent(7, "otro", "manual", "flash", {}),
+                                 LightEvent(taken + 1, "viejo", "phrase", "color", {})])
+    new = generate_show("1", "", a).keep_manual_from(old)
+    by_beat = {}
+    for e in new.events:
+        by_beat.setdefault(e.beat, []).append(e)
+    assert [e.label for e in by_beat[taken]] == ["mío"]                 # el de a mano sustituye al generado
+    assert by_beat[7][0].fx == "flash" and by_beat[7][0].source == "manual"
+    assert not any(e.label == "viejo" for e in new.events)              # lo generado antes sí se rehace
+    old_v = LightShow("1", events=list(old.events), format_version=1)
+    assert old_v.outdated                                                # se regenera aunque tenga a mano
 
 
 def test_drop_hit_can_be_reenabled():
@@ -472,17 +497,19 @@ def test_drop_hit_can_be_reenabled():
     rules = {"drop_hit": {"fx": "flash", "params": {"color": "blanco", "dur_ms": 400}},
              "blackout": {"fx": "off", "params": {}, "beats": 2}}
     ev = {e.beat: e for e in generate_show("1", "", a, rules).events}
-    assert ev[159].fx == "off" and ev[161].fx == "flash" and ev[162].fx == "chase"   # apagón de 2 beats
+    assert ev[156].fx == "strobe" and ev[159].fx == "off"                   # apagón de 2 beats
+    assert ev[161].fx == "flash" and ev[162].fx == "pulse"
 
 
 def test_default_backgrounds_always_move():
     """Pedido del usuario: las luces nunca se quedan estáticas (salvo el apagón antes del drop)."""
     from rkbx_lights.show import effective_rules
-    moving = {"wave", "twinkle", "alternate", "chase", "pulse", "build", "prebuild", "strobe", "flash", "rainbow"}
+    moving = {"wave", "twinkle", "alternate", "chase", "pulse", "build", "build_light", "prebuild", "strobe",
+              "flash", "rainbow"}
     r = effective_rules(LightsConfig().rules)
     for key, variants in r.items():
         for rule in variants:
-            if key in ("blackout", "mini_blackout", "drop_hit") or not rule.get("fx"):
+            if key in ("blackout", "mini_blackout", "hit_blackout", "drop_hit") or not rule.get("fx"):
                 continue
             assert rule["fx"] in moving, key
             assert "zones" not in rule["params"], key      # ninguna zona se queda sin efecto
@@ -612,7 +639,8 @@ def test_minidrops_blackout_then_new_effect():
     assert [(m.dip_start, m.returns) for m in a.minidrops] == [(63, 65), (125, 129)]
     ev = {e.beat: e for e in generate_show("1", "", a, {}).events}
     assert ev[63].fx == "off" and ev[125].fx == "off"                     # apagón en el hueco
-    assert ev[65].fx == "chase" and ev[129].fx == "alternate"            # efecto distinto cada vez
+    assert ev[65].fx == "pulse" and ev[129].fx == "alternate"            # efecto distinto cada vez
+    assert ev[65].params["punch"] == 1                                    # vuelve fuerte
     assert "Minidrop" in ev[65].label
 
 
@@ -663,7 +691,7 @@ def test_udp_sender_broadcasts_when_board_not_found():
 
 def test_chained_buildups_use_one_prebuild_then_final_build():
     """Pedido del usuario: varias subidas seguidas → un «prebuild» que carga los LEDs hasta la
-    última subida, que hace el «build»; luego pre-drop y apagón (3 beats por defecto)."""
+    última subida, que hace el «build»; luego strobe (3 beats) y apagón (1 beat)."""
     from rkbx_lights.analysis import build_analysis
     grid = BeatGrid.uniform(120.0, n_beats=160)
     phrases = [Phrase(1, "Intro"), Phrase(17, "Up"), Phrase(49, "Up"), Phrase(81, "Up"), Phrase(113, "Chorus")]
@@ -672,8 +700,8 @@ def test_chained_buildups_use_one_prebuild_then_final_build():
     ev = {e.beat: e for e in generate_show("1", "", a, {}).events}
     assert ev[17].fx == "prebuild" and ev[17].params["dur_ms"] == 32000     # 64 beats hasta la última subida
     assert 49 not in ev                                                     # sin builds repetidos
-    assert ev[81].fx == "build" and ev[81].params["dur_ms"] == 12500        # build final hasta el pre-drop
-    assert ev[106].fx == "strobe" and ev[110].fx == "off"                   # pre-drop y apagón (3 beats)
+    assert ev[81].fx == "build" and ev[81].params["dur_ms"] == 14000        # build final hasta el pre-drop
+    assert ev[109].fx == "strobe" and ev[112].fx == "off"                   # strobe 3 beats y apagón 1
     assert ev[113].fx is not None and ev[113].fx != "off"                   # drop en movimiento
 
 
@@ -685,7 +713,8 @@ def test_up_down_up_is_not_a_prebuild_chain():
     a = build_analysis(grid, phrases, {}, "")
     ev = {e.beat: e for e in generate_show("1", "", a, {}).events}
     assert all(e.fx != "prebuild" for e in ev.values())
-    assert ev[81].fx == "build" and ev[106].fx == "strobe" and ev[110].fx == "off"   # la última, completa
+    assert ev[81].fx == "build" and ev[109].fx == "strobe" and ev[112].fx == "off"   # la última, completa
+    assert ev[17].fx == "build_light"                                   # la que no acaba en drop: build ligero
     # Up → Up sin drop detrás: tampoco es cadena
     phrases = [Phrase(1, "Intro"), Phrase(17, "Up"), Phrase(49, "Up"), Phrase(81, "Down"), Phrase(113, "Outro")]
     ev = {e.beat: e for e in generate_show("1", "", build_analysis(grid, phrases, {}, ""), {}).events}
@@ -776,10 +805,14 @@ def test_set_brightness_sends_and_saves(library, tmp_path):
     mgr = LightsManager(cfg, library, BeatGridCache(), sender=Sender(), analyzer=lambda p: None)
     assert cfg.lights.brightness == 100
     assert mgr.set_brightness(30) is True
-    assert json.loads(sent[-1].to_json()) == {"fx": "brightness", "level": 30}
+    assert json.loads(sent[-1].to_json()) == {"fx": "brightness", "level": 30, "flash": 100}
     assert load_config(cfg_path).lights.brightness == 30          # guardado en config.local.json
     mgr.set_brightness(250, save=False)
     assert json.loads(sent[-1].to_json())["level"] == 100          # se limita a 0-100
+    # destellos (flash, strobe, golpe del drop): su propia intensidad, en el mismo comando
+    assert mgr.set_flash_brightness(80) is True
+    assert json.loads(sent[-1].to_json()) == {"fx": "brightness", "level": 100, "flash": 80}
+    assert load_config(cfg_path).lights.flash_brightness == 80
 
 
 def test_layout_change_resends_current_effect():
@@ -1086,3 +1119,144 @@ def test_forward_to_boards_skips_the_simulator():
     assert ("127.0.0.1", 4211) in tx.targets
     assert tx.send(LightCommand("off"), group="boards")
     tx.close()
+
+
+def test_parse_position_bar_beat_and_time():
+    """Posiciones como las escribe el usuario: «93», «93.2» (compás.tiempo) o «2:31.4»."""
+    a = techno_analysis()                      # 120 BPM, 4/4, desde 0 s: beat n en (n-1)·0,5 s
+    assert a.parse_position("1") == 1 and a.parse_position("1.1") == 1
+    assert a.parse_position("2") == 5 and a.parse_position("2.3") == 7
+    assert a.parse_position("40.4") == 160 and a.bar_beat(160) == "40.4"
+    assert a.parse_position("0:02") == 5                   # 2 s = beat 5
+    assert a.parse_position("1:00,2") == 121
+    for bad in ("", "abc", "2.5", "2.0", "999", "1.2.3", "-1"):
+        assert a.parse_position(bad) is None, bad
+
+
+def stab_analysis(hit_beats, low_in_up=0.05):
+    """Tema techno con golpes secos (stabs) en la subida (Up, beats 129-160): en esos beats un
+    pico alto al caer el beat que se apaga en seguida, como en la captura del usuario."""
+    from rkbx_lights.analysis import build_analysis
+    cols = techno_samples()
+    for beat in hit_beats:
+        c0 = (beat - 1) * 75                   # 75 columnas por beat
+        for k in range(14):                    # ~90 ms de golpe
+            for band in ("mid", "high"):
+                cols[band][c0 + k] = 1.0
+    grid = BeatGrid.uniform(120.0, n_beats=256)
+    phrases = [Phrase(a, label) for label, a, *_ in TECHNO]
+    return build_analysis(grid, phrases, cols, "PWV7")
+
+
+def test_detect_hits_in_buildup():
+    """Golpes sueltos en una subida sin bombo: se encuentran; sin golpes, ninguno."""
+    assert techno_analysis().hits == []                       # la subida normal no tiene golpes
+    a = stab_analysis([133, 135, 136, 139])
+    assert [h.beat for h in a.hits] == [133, 135, 136, 139]
+    # En una parte con bombo (Chorus) los golpes no cuentan: cada beat ya es un pico.
+    assert stab_analysis([40, 44]).hits == []
+
+
+
+def test_hits_ignore_rhythm_in_buildup():
+    """Visto por el usuario («detecta demasiado»): una caja o charles en cada beat de la subida no
+    son golpes sueltos, aunque cada uno sea un pico seco; tampoco un pico flojo."""
+    from rkbx_lights.analysis import build_analysis
+    cols = techno_samples()
+    for beat in range(129, 161):                 # caja seca en todos los beats de la subida
+        c0 = (beat - 1) * 75
+        for k in range(10):
+            cols["high"][c0 + k] = 0.9
+    a = build_analysis(BeatGrid.uniform(120.0, n_beats=256), [Phrase(x, l) for l, x, *_ in TECHNO], cols, "PWV7")
+    assert a.hits == []
+    weak = stab_analysis([])
+    cols2 = techno_samples()
+    for k in range(14):                          # pico que apenas destaca
+        cols2["high"][(133 - 1) * 75 + k] = 0.55
+    a2 = build_analysis(BeatGrid.uniform(120.0, n_beats=256), [Phrase(x, l) for l, x, *_ in TECHNO], cols2, "PWV7")
+    assert weak.hits == [] and a2.hits == []
+
+
+def test_hits_generate_blackout_flash_and_restore():
+    a = stab_analysis([133, 135, 136, 139])
+    show = generate_show("1", "", a)
+    ev = {e.beat: e for e in show.events}
+    assert ev[132].fx == "off"                                  # apagón el beat antes
+    assert all(ev[b].fx == "flash" for b in (133, 135, 136, 139))
+    assert ev[140].fx == "build" and 0 < ev[140].params["dur_ms"] < ev[129].params["dur_ms"]  # vuelve la subida
+    # No pisan el strobe ni el apagón antes del drop (beats 157-160).
+    late = stab_analysis([158, 159])
+    ev2 = {e.beat: e for e in generate_show("1", "", late).events}
+    assert ev2[157].fx == "strobe" and ev2[160].fx == "off" and 158 not in ev2 and 159 not in ev2
+
+
+def test_learn_hit_params_from_manual_points():
+    """«Ahora no detecto ninguno, hay 4, mira mis puntos manuales»: con golpes más flojos que los
+    umbrales, aprender de los marcados hace que se encuentren (y no todo lo demás)."""
+    from rkbx_lights.analysis import build_analysis
+    from rkbx_lights.structure import detect_hits, learn_hit_params
+    cols = techno_samples()
+    for beat in (130, 132, 135, 137):            # golpes flojos (pico 0,65: por debajo de 0,75)
+        for k in range(14):
+            cols["high"][(beat - 1) * 75 + k] = 0.65
+    a = build_analysis(BeatGrid.uniform(120.0, n_beats=256), [Phrase(x, l) for l, x, *_ in TECHNO], cols, "PWV7")
+    assert a.hits == []
+    learned = learn_hit_params(a, [130, 132, 135, 137])
+    found = [h.beat for h in detect_hits(a, learned)]
+    assert {130, 132, 135, 137} <= set(found) and len(found) <= 6
+
+
+def test_cli_lights_hits_learn(tmp_path, monkeypatch):
+    from rkbx_practice import cli
+    cfg_path = tmp_path / "config" / "config.json"
+    cfg_path.parent.mkdir()
+    cfg_path.write_text(json.dumps({"lights": {"events_dir": str(tmp_path / "lights")}}))
+    store = ShowStore(tmp_path / "lights")
+    store.save(LightShow("1001", events=[LightEvent(b, "golpe", "manual", "flash", {}) for b in (133, 136)]))
+    import rkbx_lights.manager as M
+    lib_json = str(Path(__file__).parent / "fixtures" / "library.json")
+    args = ["--config", str(cfg_path), "--library-json", lib_json, "lights", "hits", "1001", "--learn"]
+    # Puntos sin golpe debajo: no se aprende nada (no se dejan los umbrales por los suelos).
+    monkeypatch.setattr(M.LightsManager, "analyze", lambda self, t: stab_analysis([]))
+    with pytest.raises(SystemExit):
+        cli.main(args)
+    assert not (tmp_path / "config" / "config.local.json").exists()
+    monkeypatch.setattr(M.LightsManager, "analyze", lambda self, t: stab_analysis([133, 136]))
+    assert cli.main(args) == 0
+    saved = json.loads((tmp_path / "config" / "config.local.json").read_text())
+    assert "min_peak" in saved["lights"]["hit_detection"]
+
+
+def test_regenerating_outdated_file_keeps_a_backup(library, tmp_path):
+    """Al regenerar un archivo antiguo se guarda una copia (por si había eventos generados cambiados
+    a mano, que antes no se marcaban como «a mano»)."""
+    from rkbx_practice.library.anlz import BeatGridCache
+    from rkbx_lights.manager import LightsManager
+    cfg = lights_app_config()
+    cfg.lights.events_dir = str(tmp_path)
+    old = {"format_version": 10, "track_id": "1001",
+           "events": [{"beat": 133, "label": "Up", "source": "structure", "fx": "flash", "params": {}}]}
+    (tmp_path / "1001.json").write_text(json.dumps(old))
+
+    class Sender:
+        def send(self, cmd):
+            pass
+
+    mgr = LightsManager(cfg, library, BeatGridCache(), sender=Sender(), analyzer=lambda p: techno_analysis())
+    assert mgr.load_or_generate(library.track("1001")).format_version == FORMAT_VERSION
+    backups = mgr.store.backups("1001")
+    assert len(backups) == 1 and backups[0].events[0].beat == 133
+
+
+def test_cli_lights_hits_dump(tmp_path, monkeypatch, capsys):
+    from rkbx_practice import cli
+    import rkbx_lights.manager as M
+    cfg_path = tmp_path / "config" / "config.json"
+    cfg_path.parent.mkdir()
+    cfg_path.write_text(json.dumps({"lights": {"events_dir": str(tmp_path / "lights")}}))
+    monkeypatch.setattr(M.LightsManager, "analyze", lambda self, t: stab_analysis([133]))
+    lib_json = str(Path(__file__).parent / "fixtures" / "library.json")
+    assert cli.main(["--config", str(cfg_path), "--library-json", lib_json, "lights", "hits", "1001",
+                     "--beats", "34.1", "--dump", "33-34"]) == 0
+    out = capsys.readouterr().out
+    assert "×secc" in out and "✋   34.1" in out and "33.4" in out

@@ -53,6 +53,15 @@ class TrackAnalysis:
     bands: dict[str, list[float]] = field(default_factory=dict)
     sections: list = field(default_factory=list)              # structure.Section
     minidrops: list = field(default_factory=list)             # structure.MiniDrop
+    # Por beat: pico al caer el beat y nivel del resto del beat (forma de onda, todas las bandas),
+    # relativos al nivel normal del tema. Sirven para encontrar golpes sueltos (structure.Hit).
+    beat_peak: list[float] = field(default_factory=list)
+    beat_body: list[float] = field(default_factory=list)
+    # Diagnóstico de golpes (`lights hits --dump`): pico de cada banda por beat (relativo a lo
+    # normal de esa banda) y dónde cae el pico dentro del beat (0 = en el beat, 0,5 = a contratiempo).
+    band_peaks: dict[str, list[float]] = field(default_factory=dict)
+    peak_at: list[float] = field(default_factory=list)
+    hits: list = field(default_factory=list)                  # structure.Hit
     source: str = ""                                          # "PWV7", "PWV5" o ""
 
     def beat_time(self, beat: int) -> float | None:
@@ -66,6 +75,48 @@ class TrackAnalysis:
             return "?"
         bar = sum(1 for n in self.grid.beat_numbers[: i + 1] if n == 1)
         return f"{bar}.{self.grid.beat_numbers[i]}"
+
+    def beat_at_bar(self, bar: int, beat_in_bar: int = 1) -> int | None:
+        """Beat (1-based) del tiempo `beat_in_bar` del compás `bar` (lo contrario de `bar_beat`;
+        el compás 0 es el incompleto del principio, si lo hay)."""
+        count = 0
+        for i, n in enumerate(self.grid.beat_numbers):
+            if n == 1:
+                count += 1
+            if count == bar and n == beat_in_bar:
+                return i + 1
+            if count > bar:
+                break
+        return None
+
+    def beat_at_time(self, seconds: float) -> int | None:
+        nb = self.grid.nearest_beat(seconds)
+        return nb[0] + 1 if nb is not None else None
+
+    def parse_position(self, text: str) -> int | None:
+        """Beat (1-based) de una posición escrita por el usuario:
+        «93» = compás 93 · «93.2» = compás 93, tiempo 2 · «2:31» o «2:31.4» = minuto:segundo
+        (el beat más cercano). None si no se entiende o no existe en el tema."""
+        t = (text or "").strip().replace(",", ".")
+        if not t:
+            return None
+        try:
+            if ":" in t:
+                mm, ss = t.split(":", 1)
+                secs = int(mm) * 60 + float(ss)
+                if secs < 0:
+                    return None
+                return self.beat_at_time(secs)
+            parts = t.split(".")
+            if len(parts) > 2:
+                return None
+            bar = int(parts[0])
+            beat = int(parts[1]) if len(parts) == 2 and parts[1] else 1
+        except ValueError:
+            return None
+        if bar < 0 or not 1 <= beat <= 16:
+            return None
+        return self.beat_at_bar(bar, beat)
 
 
 def phrase_label(mood: int, kind: int) -> str:
@@ -89,6 +140,80 @@ def energy_per_beat(samples: list[float], grid: BeatGrid,
     ref = sorted(out)[int(0.95 * (len(out) - 1))] if out else 0.0
     ref = ref or (max(out) if out else 0.0)
     return [min(1.0, v / ref) for v in out] if ref > 0 else out
+
+
+def beat_transients(samples: dict[str, list[float]], grid: BeatGrid,
+                    rate: float = WAVEFORM_ENTRIES_PER_SECOND) -> tuple[list[float], list[float]]:
+    """Por beat: (pico, cuerpo). Pico = lo más alto de la forma de onda (la banda más alta de cada
+    columna) dentro del beat (de −15 % a +85 %: también un golpe a contratiempo); cuerpo = media
+    de lo que suena justo después del pico (de +25 % a +60 % de beat tras él). Un golpe seco tiene
+    pico alto y cuerpo bajo. Relativos al nivel normal del tema (percentil 95 de la media por beat)."""
+    # Solo medios y agudos (pedido del usuario: «no es un golpe de bombo, es un golpe de medios-altos»);
+    # sin bandas (PWV5), la altura total.
+    cols = [samples[k] for k in ("mid", "high") if samples.get(k)] or [v for v in samples.values() if v]
+    if not cols:
+        return [], []
+    n_cols = min(len(c) for c in cols)
+    loud = [max(c[i] for c in cols) for i in range(n_cols)]
+    times = grid.times
+    peaks, bodies, means = [], [], []
+    for i, t in enumerate(times):
+        p = (times[i + 1] - t) if i + 1 < len(times) else (t - times[i - 1] if i else 0.5)
+        def span(a: float, b: float) -> list[float]:
+            x0, x1 = max(0, int(a * rate)), min(n_cols, max(int(b * rate), int(a * rate) + 1))
+            return loud[x0:x1]
+        x0 = max(0, int((t - 0.15 * p) * rate))
+        head, whole = span(t - 0.15 * p, t + 0.85 * p), span(t, t + p)
+        if head:
+            k = max(range(len(head)), key=head.__getitem__)
+            tp = (x0 + k) / rate                      # momento del pico
+            body = span(tp + 0.25 * p, tp + 0.6 * p)
+            peaks.append(head[k])
+        else:
+            body = []
+            peaks.append(0.0)
+        bodies.append(sum(body) / len(body) if body else 0.0)
+        means.append(sum(whole) / len(whole) if whole else 0.0)
+    ref = sorted(means)[int(0.95 * (len(means) - 1))] if means else 0.0
+    ref = ref or max(means or [0.0]) or 1.0
+    return [v / ref for v in peaks], [v / ref for v in bodies]
+
+
+def band_peaks_per_beat(samples: dict[str, list[float]], grid: BeatGrid,
+                        rate: float = WAVEFORM_ENTRIES_PER_SECOND) -> tuple[dict[str, list[float]], list[float]]:
+    """Pico de cada banda en cada beat (−15 %…+85 %), relativo al nivel normal de esa banda
+    (percentil 95 de su media por beat), y dónde cae el pico más alto (fracción del beat)."""
+    times = grid.times
+    out: dict[str, list[float]] = {}
+    for name, col in samples.items():
+        if not col:
+            continue
+        n_cols = len(col)
+        peaks, means = [], []
+        for i, t in enumerate(times):
+            p = (times[i + 1] - t) if i + 1 < len(times) else (t - times[i - 1] if i else 0.5)
+            a, b = max(0, int((t - 0.15 * p) * rate)), min(n_cols, max(int((t + 0.85 * p) * rate), 1))
+            seg = col[a:b]
+            peaks.append(max(seg) if seg else 0.0)
+            w = col[max(0, int(t * rate)):min(n_cols, int((t + p) * rate))]
+            means.append(sum(w) / len(w) if w else 0.0)
+        ref = sorted(means)[int(0.95 * (len(means) - 1))] if means else 0.0
+        ref = ref or max(means or [0.0]) or 1.0
+        out[name] = [v / ref for v in peaks]
+    cols = [v for v in samples.values() if v]
+    at = []
+    if cols:
+        n_cols = min(len(c) for c in cols)
+        for i, t in enumerate(times):
+            p = (times[i + 1] - t) if i + 1 < len(times) else (t - times[i - 1] if i else 0.5)
+            a, b = max(0, int((t - 0.15 * p) * rate)), min(n_cols, max(int((t + 0.85 * p) * rate), 1))
+            best, k_best = -1.0, a
+            for k in range(a, b):
+                v = max(c[k] for c in cols)
+                if v > best:
+                    best, k_best = v, k
+            at.append(round((k_best / rate - t) / p, 2) if b > a else 0.0)
+    return out, at
 
 
 def detect_changes(grid: BeatGrid, energy: list[float], window_beats: int = 16,
@@ -209,14 +334,17 @@ def read_track_analysis(anlz_path: str | Path, grid: BeatGrid | None = None) -> 
 def build_analysis(grid: BeatGrid, phrases: list[Phrase], samples: dict[str, list[float]],
                    source: str = "") -> TrackAnalysis:
     """Analysis completo a partir de rejilla, frases y columnas de forma de onda por banda."""
-    from .structure import classify_sections, detect_minidrops
+    from .structure import classify_sections, detect_hits, detect_minidrops
     bands = {k: energy_per_beat(v, grid) for k, v in samples.items() if v}
     energy = bands.get("low", [])
     changes = detect_changes(grid, energy) if energy else []
     a = TrackAnalysis(grid=grid, phrases=phrases, beat_energy=energy, changes=changes,
                       bands=bands, source=source)
+    a.beat_peak, a.beat_body = beat_transients(samples, grid)
+    a.band_peaks, a.peak_at = band_peaks_per_beat(samples, grid)
     a.sections = classify_sections(a)
     a.minidrops = detect_minidrops(a)
+    a.hits = detect_hits(a)
     return a
 
 

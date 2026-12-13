@@ -642,9 +642,11 @@ async function regenerate() {
   if (S.dirty && !confirm(t("¿Descartar los cambios sin guardar?"))) return;
   try {
     const res = await api("show/" + encodeURIComponent(S.track.id) + "/regenerate", { method: "POST" });
-    // Se conservan las subescenas y los trozos: solo se rehacen los eventos automáticos.
+    // Se conservan las subescenas, los trozos y los eventos a mano (también los aún sin guardar).
     const keep = { scenes: S.show.scenes, clips: S.show.clips, manual: S.show.events.filter((e) => e.source === "manual") };
-    loadShow(res); S.show.scenes = keep.scenes; S.show.clips = keep.clips; S.show.events.push(...keep.manual);
+    loadShow(res); S.show.scenes = keep.scenes; S.show.clips = keep.clips;
+    const beats = new Set(keep.manual.map((e) => e.beat));
+    S.show.events = S.show.events.filter((e) => e.source !== "manual" && !beats.has(e.beat)).concat(keep.manual);
     S.timeline = expandTimeline(S.show); S.sel = null; setDirty(true); status(t("Rehecho con el análisis y las reglas (sin guardar)"));
     renderEvent(); renderScenes();
   } catch (err) { status(err.message, true); }

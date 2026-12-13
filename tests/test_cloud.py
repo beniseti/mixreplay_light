@@ -126,7 +126,9 @@ def test_pages_render(env):
     s, app, c = env
     home = c.get("/")
     assert "Planes" in home.text and "{{BRAND}}" not in home.text and "MixReplay" in home.text
-    assert "luces" not in home.text.lower()                    # pedido del usuario: nada de luces
+    # Nada de luces como función actual; solo en «Próximamente» (pedido del usuario, diciembre 2026)
+    before_soon = home.text.split('id="proximamente"')[0]
+    assert "luces" not in before_soon.lower() and 'id="proximamente"' in home.text
     assert "Crear cuenta" in c.get("/entrar").text
     assert c.get("/static/demo_sessions.json").json()["playlists"]
     plans = c.get("/api/v1/plans").json()
@@ -746,6 +748,209 @@ def test_legal_pages_not_indexed(env):
     assert "noindex" not in c.get("/").text.split("</head>")[0]
 
 
+# ------------------------------------------------------------------ calibradores
+def test_calibrator_submits_offsets(tmp_path):
+    s = make_settings(tmp_path, offset_submissions_dir=str(tmp_path / "subs"))
+    app = create_app(s)
+    c = TestClient(app)
+    register(c)
+    H = app_token(c)
+    table = {"version": "7.1.4", "module": "rekordbox.exe",
+             "decks": {"1": {"bpm": {"chain": ["0x1", "0x2"], "type": "f32"}}},
+             "global": {"crossfader": {"chain": ["0x3"], "type": "f32"}}}
+    me = c.get("/api/v1/me", headers=H).json()
+    assert me["is_calibrator"] is False and me["can_calibrate"] is True and me["can_submit_offsets"] is False
+    assert c.post("/api/v1/offsets/submit", headers=H, json={"offsets": table}).status_code == 403
+    with app.state.sessionmaker() as db:
+        db.query(User).one().is_calibrator = True
+        db.commit()
+    me = c.get("/api/v1/me", headers=H).json()
+    assert me["is_calibrator"] is True and me["can_calibrate"] is True and me["is_admin"] is False
+    for bad in ({"version": "../x", "decks": {}}, {"version": "signatures", "decks": {}}, {"version": "7.1.4"}, []):
+        assert c.post("/api/v1/offsets/submit", headers=H, json={"offsets": bad}).status_code == 400
+    r = c.post("/api/v1/offsets/submit", headers=H, json={"offsets": table, "note": "DDJ-400"})
+    assert r.status_code == 200, r.text
+    files = list((tmp_path / "subs" / "7.1.4").glob("*.json"))
+    assert len(files) == 1
+    saved = json.loads(files[0].read_text(encoding="utf-8"))
+    assert saved["offsets"] == table and saved["note"] == "DDJ-400" and saved["submitted_by"] == "dj@example.com"
+    assert saved["fields"] == ["bpm:1", "crossfader"]
+    assert not (Path(s.offsets_dir) / "7.1.4.json").exists()        # nunca se publica solo
+
+
+def test_set_calibrator_cli(tmp_path, capsys):
+    from rkbx_cloud.__main__ import main
+    s = make_settings(tmp_path)
+    c = TestClient(create_app(s))
+    register(c)
+    import os
+    os.environ["DATABASE_URL"] = s.database_url
+    try:
+        assert main(["set-calibrator", "dj@example.com"]) == 0
+        assert "calibrador" in capsys.readouterr().out
+        assert c.get("/api/v1/me", headers=app_token(c)).json()["is_calibrator"] is True
+    finally:
+        del os.environ["DATABASE_URL"]
+
+
+# ------------------------------------------------------------------ panel de administración
+def test_admin_panel(tmp_path):
+    s = make_settings(tmp_path, offset_submissions_dir=str(tmp_path / "subs"), offsets_dir=str(tmp_path / "offs"))
+    app = create_app(s)
+    c = TestClient(app)
+    register(c)
+    H = app_token(c)
+    other = TestClient(app)
+    register(other, "otro@example.com")
+    H2 = app_token(other, "otro@example.com")
+    assert c.get("/api/v1/admin/metrics", headers=H).status_code == 403
+    assert c.get("/admin", follow_redirects=False).status_code == 303
+    with app.state.sessionmaker() as db:
+        db.query(User).filter(User.email == "dj@example.com").one().is_admin = True
+        db.commit()
+    m = c.get("/api/v1/admin/metrics", headers=H).json()
+    assert m["users"] == 2 and m["signups_7d"] == 2 and m["by_plan"]["free"] == 2 and len(m["signups_per_day"]) == 30
+    page = c.get("/admin", headers=H)
+    assert page.status_code == 200 and "Panel de administración" in page.text
+    users = c.get("/api/v1/admin/users?q=otro", headers=H).json()
+    assert users["total"] == 1
+    uid = users["users"][0]["id"]
+    r = c.post(f"/api/v1/admin/users/{uid}", headers=H, json={"plan": "pro", "is_calibrator": True})
+    assert r.status_code == 200 and r.json()["plan"] == "pro" and r.json()["is_calibrator"] is True
+    assert c.get("/api/v1/admin/users?role=calibrator", headers=H).json()["total"] == 1
+    m = c.get("/api/v1/admin/metrics", headers=H).json()
+    assert m["by_plan"]["pro"] == 1 and m["mrr_eur"] == 0          # el plan puesto a mano no se cobra
+    assert c.post(f"/api/v1/admin/users/{uid}", headers=H, json={"plan": "gold"}).status_code == 400
+    me_id = c.get("/api/v1/admin/users?q=dj@", headers=H).json()["users"][0]["id"]
+    assert c.post(f"/api/v1/admin/users/{me_id}", headers=H, json={"is_admin": False}).status_code == 400
+    # el calibrador envía y el administrador aprueba
+    table = {"version": "7.1.4", "decks": {"1": {"bpm": {"chain": ["0x1"], "type": "f32"}}}}
+    assert other.post("/api/v1/offsets/submit", headers=H2, json={"offsets": table}).status_code == 200
+    assert c.post("/api/v1/offsets/submit", headers=H, json={"offsets": table, "note": "dup"}).status_code == 200
+    subs = c.get("/api/v1/admin/offsets", headers=H).json()["submissions"]
+    assert len(subs) == 2
+    subs = [x for x in subs if x["submitted_by"] == "otro@example.com"]
+    cmp = c.get("/api/v1/admin/offsets/compare/7.1.4", headers=H).json()
+    assert len(cmp["columns"]) == 2 and cmp["rows"] == [
+        {"field": "deck 1 · bpm", "values": ["f32 0x1", "f32 0x1"], "agree": True, "differ": False}]
+    path = f"/api/v1/admin/offsets/7.1.4/{subs[0]['id']}"
+    assert c.get(path, headers=H).json() == table
+    assert c.get("/api/v1/admin/offsets/..%2f/x", headers=H).status_code == 404
+    assert c.post(path, headers=H, json={"action": "approve"}).status_code == 200
+    published = json.loads((tmp_path / "offs" / "7.1.4.json").read_text(encoding="utf-8"))
+    assert published["decks"] == table["decks"]
+    assert c.get("/api/v1/offsets", headers=H).json()  # la lista pública sigue funcionando
+    assert c.get("/api/v1/admin/offsets", headers=H).json()["submissions"] == []   # el duplicado se cierra
+    # versión ya validada: nadie puede volver a enviarla (ni conseguir otra recompensa por ella)
+    r = other.post("/api/v1/offsets/submit", headers=H2, json={"offsets": table})
+    assert r.status_code == 409 and r.json()["code"] == "already_published"
+    assert c.get("/api/v1/admin/metrics", headers=H2).status_code == 403
+
+
+# ------------------------------------------------------------------ códigos Fundador
+def test_founder_codes(tmp_path):
+    from datetime import datetime, timezone
+    from rkbx_cloud import founder
+    s = make_settings(tmp_path, offset_submissions_dir=str(tmp_path / "subs"), offsets_dir=str(tmp_path / "offs"))
+    app = create_app(s)
+    c = TestClient(app)
+    register(c)
+    H = app_token(c)
+    with app.state.sessionmaker() as db:
+        db.query(User).one().is_admin = True
+        db.commit()
+    assert c.get("/api/v1/founder").json() == {"started": False, "start": None, "end": None, "active": True,
+                                               "months": 6}
+    code = c.post("/api/v1/admin/founder", headers=H, json={"plan": "pro", "months": 3, "max_uses": 1}).json()
+    assert code["code"].startswith("FUND-")
+    promo = c.get("/api/v1/founder").json()
+    assert promo["started"] and promo["active"]
+    start, end = datetime.fromisoformat(promo["start"]), datetime.fromisoformat(promo["end"])
+    assert 181 <= (end - start).days <= 184                                   # 6 meses
+    other = TestClient(app)
+    register(other, "f@example.com")
+    H2 = app_token(other, "f@example.com")
+    r = other.post("/api/v1/founder/redeem", headers=H2, json={"code": code["code"].lower()})
+    assert r.status_code == 200 and r.json()["plan"] == "pro"
+    me = other.get("/api/v1/me", headers=H2).json()
+    assert me["plan"] == "pro" and me["promo"]["plan"] == "pro"
+    assert other.post("/api/v1/founder/redeem", headers=H2, json={"code": code["code"]}).status_code == 409
+    assert other.post("/api/v1/founder/redeem", headers=H2, json={"code": "FUND-NOPE-NOPE"}).status_code == 404
+    assert c.get("/api/v1/admin/metrics", headers=H).json()["mrr_eur"] == 0     # regalado: no se cobra
+    # aprobar una calibración crea un código de recompensa
+    table = {"version": "7.1.4", "decks": {"1": {"bpm": {"chain": ["0x1"], "type": "f32"}}}}
+    with app.state.sessionmaker() as db:
+        db.query(User).filter(User.email == "f@example.com").one().is_calibrator = True
+        db.commit()
+    other.post("/api/v1/offsets/submit", headers=H2, json={"offsets": table})
+    sub = c.get("/api/v1/admin/offsets", headers=H).json()["submissions"][0]
+    res = c.post(f"/api/v1/admin/offsets/7.1.4/{sub['id']}", headers=H, json={"action": "approve"}).json()
+    assert res["reward_code"].startswith("FUND-")
+    codes = c.get("/api/v1/admin/founder", headers=H).json()["codes"]
+    assert {x["reason"] for x in codes} == {"feedback", "calibration"}
+    # pasados los 6 meses: ni se crean ni se canjean
+    with app.state.sessionmaker() as db:
+        later = founder.add_months(datetime.now(timezone.utc), 7)
+        assert founder.promo_status(s, db, later)["active"] is False
+        u = db.query(User).filter(User.email == "dj@example.com").one()
+        import pytest as _p
+        with _p.raises(service.ServiceError):
+            founder.redeem(s, db, u, res["reward_code"], now=later)
+        with _p.raises(service.ServiceError):
+            founder.create_code(s, db, "normal", 1, now=later)
+
+
+def test_profile_saved(env):
+    s, app, c = env
+    register(c)
+    H = app_token(c)
+    assert c.get("/api/v1/me", headers=H).json()["profile"] is None
+    assert c.post("/api/v1/me/profile", headers=H, json={"decks": 5, "level": "pro"}).status_code == 400
+    r = c.post("/api/v1/me/profile", headers=H, json={"decks": 4, "level": "beginner", "controller": "DDJ-FLX4"})
+    assert r.status_code == 200
+    assert c.get("/api/v1/me", headers=H).json()["profile"]["decks"] == 4
+    with app.state.sessionmaker() as db:
+        db.query(User).one().is_admin = True
+        db.commit()
+    m = c.get("/api/v1/admin/metrics", headers=H).json()
+    assert m["levels"] == {"beginner": 1} and m["controllers"] == {"DDJ-FLX4": 1} and m["decks"] == {"4": 1}
+
+
+# ------------------------------------------------------------------ origen de las visitas (UTM)
+def test_utm_sources(tmp_path):
+    s = make_settings(tmp_path, download_url="https://dl.example.com/setup.exe")
+    app = create_app(s)
+    c = TestClient(app)
+    r = c.get("/?utm_source=Reddit&utm_campaign=lanzamiento", headers={"Accept-Language": "es"})
+    assert r.status_code == 200 and c.cookies.get("rkbx_src") == "reddit"
+    c.get("/?utm_source=otro")                                  # el primero se queda
+    assert c.cookies.get("rkbx_src") == "reddit"
+    r = c.get("/descargar", follow_redirects=False)
+    assert r.status_code == 302 and r.headers["location"] == "https://dl.example.com/setup.exe"
+    register(c)
+    plain = TestClient(app)
+    plain.get("/descargar?utm_source=<bad>", follow_redirects=False)
+    register(plain, "otro@example.com")
+    with app.state.sessionmaker() as db:
+        db.query(User).filter(User.email == "dj@example.com").one().is_admin = True
+        db.commit()
+    m = c.get("/api/v1/admin/metrics", headers=app_token(c)).json()
+    rows = {r["source"]: r for r in m["sources"]}
+    assert rows["reddit"]["downloads"] == 1 and rows["reddit"]["signups"] == 1
+    assert rows[""]["downloads"] == 1 and rows[""]["signups"] == 1
+
+
+def test_downloads_dir(tmp_path):
+    d = tmp_path / "dl"
+    d.mkdir()
+    (d / "MixReplay-Setup-1.0.0.exe").write_bytes(b"MZ123")
+    c = TestClient(create_app(make_settings(tmp_path, downloads_dir=str(d))))
+    r = c.get("/descargas/MixReplay-Setup-1.0.0.exe")
+    assert r.status_code == 200 and r.content == b"MZ123" and "attachment" in r.headers["content-disposition"]
+    assert c.get("/descargas/..%2fdb.sqlite").status_code == 404
+    assert c.get("/descargas/nope.exe").status_code == 404
+
+
 def test_session_state_and_sandbox_billing_admin_only(env):
     """`/api/v1/session` nunca da 401; en sandbox los pagos solo se activan para administradores."""
     s, app, c = env
@@ -767,6 +972,7 @@ def test_session_state_and_sandbox_billing_admin_only(env):
     s.paddle_env = "production"
     cfg = TestClient(app).get("/api/v1/billing/config").json()
     assert cfg["enabled"] is True and cfg["test"] is False
+
 
 def test_sync_plan_rereads_subscription(env, monkeypatch, capsys):
     # Visto en real: la suscripción se guardó sin plan (precios que no cuadraban con .env) y la cuenta

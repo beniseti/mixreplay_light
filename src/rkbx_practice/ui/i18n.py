@@ -16,11 +16,62 @@ LANGUAGES = {"es": "Español", "en": "English"}
 _lang = "es"
 
 EN: dict[str, str] = {
+    "Antes de empezar": "Before you start",
+    "Rekordbox {version} está abierto.": "Rekordbox {version} is open.",
+    "Rekordbox está cerrado. Ábrelo y espera a que cargue; esto se actualiza solo.": "Rekordbox is closed. Open it and wait for it to load; this updates by itself.",
+    "Buscando la controladora en los dispositivos del PC…": "Looking for your controller in the PC's devices…",
+    "No se puede comprobar la controladora en este PC: asegúrate de que está conectada por USB y encendida.": "The controller can't be checked on this PC: make sure it's connected by USB and switched on.",
+    "Controladora conectada: {name}.": "Controller connected: {name}.",
+    "No encuentro ninguna controladora. Conéctala por USB (y enciéndela, si tiene interruptor); esto se actualiza solo.": "I can't find a controller. Connect it by USB (and switch it on, if it has a switch); this updates by itself.",
+    "Se calibrarán {n} decks, los que tienes configurados en la app (Ver → Decks).": "{n} decks will be calibrated, the ones set up in the app (View → Decks).",
+    "Cuéntanos un poco de ti": "Tell us a bit about yourself",
+    "Bienvenida": "Welcome",
+    "Tres preguntas rápidas para preparar la app (y conocerte un poco). Puedes cambiar los decks cuando quieras en Ver → Decks.": "Three quick questions to set up the app (and get to know you a little). You can change the decks any time in View → Decks.",
+    "¿Cuántos decks usas?": "How many decks do you use?",
+    "Lo habitual (DDJ-FLX4, DDJ-400…)": "The usual (DDJ-FLX4, DDJ-400…)",
+    "Dos decks y uno de apoyo": "Two decks plus a spare",
+    "Mesas de 4 canales": "4-channel mixers",
+    "¿Qué controladora usas casi siempre?": "Which controller do you use most?",
+    "Otra": "Other",
+    "Elige o escribe el modelo": "Choose or type the model",
+    "Buscando controladoras conectadas al PC…": "Looking for controllers connected to the PC…",
+    "¿Qué nivel de DJ tienes?": "What's your DJ level?",
+    "Principiante": "Beginner",
+    "Profesional": "Professional",
+    "Estoy empezando": "I'm starting out",
+    "Pincho por afición": "I DJ for fun",
+    "Pincho en clubes o eventos": "I play clubs or events",
+    "Ahora no": "Not now",
+    "Guardar y empezar": "Save and start",
+    "Detectada en tu PC: {name}": "Detected on your PC: {name}",
+    "No se pudo buscar en los dispositivos del PC: elígela de la lista.": "Couldn't search the PC's devices: choose it from the list.",
+    "No hay ninguna controladora conectada ahora: elígela de la lista.": "No controller is connected right now: choose it from the list.",
+    "<b>Ayúdanos a que la app funcione con tu versión de Rekordbox.</b> Tardarás unos 20 minutos y no se cambia nada de Rekordbox ni de tu biblioteca.<br><br><b>1.</b> Abre Rekordbox y conecta la controladora.<br><b>2.</b> Pulsa <b>«Empezar»</b> y haz lo que te enseña el dibujo: cargar un tema, mover un fader, girar un knob… Cuando lo hayas hecho, pulsa <b>«Hecho»</b>.<br><b>3.</b> Al terminar, pulsa <b>«Probar»</b>, mueve la controladora y mira que los valores se mueven. Al cerrar la ventana podrás enviárnoslo.":
+        "<b>Help us make the app work with your Rekordbox version.</b> It takes about 20 minutes and nothing in Rekordbox or your library is changed.<br><br><b>1.</b> Open Rekordbox and connect your controller.<br><b>2.</b> Press <b>“Start”</b> and do what the picture shows: load a track, move a fader, turn a knob… Once done, press <b>“Done”</b>.<br><b>3.</b> When it finishes, press <b>“Test”</b>, move the controller and check the values move. When you close the window you can send it to us.",
+    "Modo avanzado (elegir qué calibrar y ver los detalles técnicos)": "Advanced mode (choose what to calibrate and see technical details)",
+    "Ver detalles técnicos": "Show technical details",
+    "Ocultar detalles técnicos": "Hide technical details",
+    "Empezar": "Start",
+    "Calibrador": "Calibrator",
+    "Pulsa «Empezar». Ten Rekordbox abierto y la controladora conectada.": "Press “Start”. Keep Rekordbox open and your controller connected.",
+    "Ayudar a calibrar Rekordbox": "Help calibrate Rekordbox",
+    "No encuentro Rekordbox. Ábrelo (y espera a que cargue) y vuelve a abrir esta ventana.": "I can't find Rekordbox. Open it (and wait for it to load), then reopen this window.",
+    "✓ Tu versión, Rekordbox {version}, ya funciona con la app: no hace falta calibrarla. ¡Gracias!": "✓ Your version, Rekordbox {version}, already works with the app: no need to calibrate it. Thank you!",
+    "Rekordbox {version} detectado. Esta versión todavía no está soportada: con tu ayuda lo estará para todos.": "Rekordbox {version} detected. This version isn't supported yet: with your help it will be, for everyone.",
+    "%v de %m datos": "%v of %m items",
+    "Enviar la calibración": "Submit calibration",
+    "¿Enviar los offsets de Rekordbox {version} para revisarlos? Si están bien, se publicarán para todos los "
+    "usuarios.\n\nNota opcional (controladora, qué datos has calibrado, dudas…):":
+        "Submit the Rekordbox {version} offsets for review? If they're good, they'll be published for "
+        "everyone.\n\nOptional note (controller, which data you calibrated, questions…):",
+    "No se pudo enviar: {error}. El archivo sigue guardado en {path}.":
+        "Couldn't submit: {error}. The file is still saved at {path}.",
+    "¡Gracias! Hemos recibido la calibración de Rekordbox {version}. Te avisaremos cuando esté revisada.":
+        "Thank you! We've received the Rekordbox {version} calibration. We'll let you know once it's reviewed.",
     "Plan lleno": "Plan full",
     "Sesión guardada en el PC. Tu plan de la nube está lleno ({used} de {max} sesiones): mejora el plan para guardar más sesiones en la nube.":
         "Session saved on this PC. Your cloud plan is full ({used} of {max} sessions): upgrade your plan to keep more sessions in the cloud.",
     "Mejorar el plan": "Upgrade plan",
-    "Ahora no": "Not now",
     "Subir a la nube": "Upload to the cloud",
     "¿Subir esta sesión a la nube? Usas {used} de {max} sesiones de tu plan.":
         "Upload this session to the cloud? You are using {used} of {max} sessions on your plan.",
@@ -80,6 +131,17 @@ EN: dict[str, str] = {
         "Green: loaded (click to un-strike) · Yellow: next · Orange: wildcard · Red: you skipped it",
     "Fader de canal": "Channel fader",
     "Nueva sesión": "New session",
+    "⚙ Cambiar sesión": "⚙ Change session",
+    "No se ha guardado la sesión: no se grabó audio": "The session was not saved: no audio was recorded",
+    "🗑 Borrar": "🗑 Delete",
+    "📋 Copiar tracklist": "📋 Copy tracklist",
+    "Copia la lista de temas con sus tiempos, lista para pegar en Mixcloud o SoundCloud junto con el archivo de audio": "Copies the track list with timestamps, ready to paste into Mixcloud or SoundCloud along with the audio file",
+    "Borra de este PC las sesiones elegidas (datos y audio). Ctrl o Mayús + clic para elegir varias": "Deletes the selected sessions from this PC (data and audio). Ctrl or Shift + click to select several",
+    "Esta sesión no tiene temas identificados.": "This session has no identified tracks.",
+    "Tracklist copiada. El audio está en {path}": "Tracklist copied. The audio is in {path}",
+    "¿Borrar {n} sesiones y su audio de este PC? No se puede deshacer.": "Delete {n} sessions and their audio from this PC? This cannot be undone.",
+    "Borrar sesión": "Delete session",
+    "¿Borrar esta sesión y su audio de este PC? No se puede deshacer.\n\n{name}": "Delete this session and its audio from this PC? This cannot be undone.\n\n{name}",
     "Se perderá el tachado de la sesión actual. ¿Continuar?":
         "The struck tracks of the current session will be lost. Continue?",
     "{n} tema(s) sin analizar (sin BPM o tonalidad) excluidos: {names}":
@@ -227,6 +289,9 @@ EN: dict[str, str] = {
         "saving, close and reopen Rekordbox and press here: you will repeat a few actions and only the "
         "addresses that still work will be kept. Repeat it after another restart to be safer.",
     "Probar": "Test",
+    "Mesa": "Mixer",
+    "Tabla": "Table",
+    "(vacío)": "(empty)",
     "Lee los decks unos segundos con lo calibrado: mueve faders y knobs de la controladora y comprueba "
     "que los valores cambian.":
         "Reads the decks for a few seconds with the calibration: move the controller's faders and "

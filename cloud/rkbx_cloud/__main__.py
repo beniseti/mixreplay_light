@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import getpass
 import logging
+import json
 import sys
 
 
@@ -49,6 +50,10 @@ def main(argv: list[str] | None = None) -> int:
     sp = sub.add_parser("set-admin")
     sp.add_argument("email")
     sp.add_argument("--off", action="store_true")
+    sp = sub.add_parser("set-calibrator", help="permite calibrar Rekordbox y enviar los offsets")
+    sp.add_argument("email")
+    sp.add_argument("--off", action="store_true")
+    sub.add_parser("submissions", help="offsets enviados por los calibradores")
     sp = sub.add_parser("paddle", help="configuración de Paddle (pagos)")
     sp.add_argument("action", choices=["check", "setup"])
     sp.add_argument("--write", action="store_true", help="guardar los valores en el --env-file")
@@ -85,6 +90,21 @@ def main(argv: list[str] | None = None) -> int:
             print("ERROR:", pr)
         return 1 if problems else 0
 
+    if args.cmd == "submissions":
+        from pathlib import Path
+        root = Path(s.offset_submissions_dir)
+        files = sorted(root.glob("*/*.json")) if root.is_dir() else []
+        if not files:
+            print("No hay offsets enviados.")
+        for f in files:
+            try:
+                meta = json.loads(f.read_text(encoding="utf-8"))
+            except ValueError:
+                meta = {}
+            print(f"{f.parent.name:10} {meta.get('submitted_at', '')[:19]:19} {meta.get('submitted_by', '?'):30} "
+                  f"{', '.join(meta.get('fields') or [])}\n           {f}")
+        return 0
+
     if args.cmd == "sync-offsets":
         from .offsets_sync import sync
         res = sync(s)
@@ -116,6 +136,11 @@ def main(argv: list[str] | None = None) -> int:
             service.refresh_limit_state(s, db, user)
             db.commit()
             print(f"{user.email}: plan {service.effective_plan(s, user)}")
+            return 0
+        if args.cmd == "set-calibrator":
+            user.is_calibrator = not args.off
+            db.commit()
+            print(f"{user.email}: {'calibrador' if user.is_calibrator else 'sin permiso de calibrador'}")
             return 0
         if args.cmd == "sync-plan":
             return _sync_plan(s, db, user)
@@ -150,8 +175,28 @@ def _sync_plan(s, db, user) -> int:
     if user.plan_override:
         print(f"! Plan puesto a mano (set-plan): {user.plan_override}. Para que mande Paddle: "
               f"set-plan {user.email} auto")
+    if s.paddle_api_key:
+        # suscripciones que están en Paddle pero no aquí (el aviso no llegó): se buscan por el correo
+        try:
+            customers = paddle.list_all(s.paddle_env, s.paddle_api_key, "/customers", {"email": user.email})
+            ids = {c["id"] for c in customers if c.get("id")}
+            if user.paddle_customer_id:
+                ids.add(user.paddle_customer_id)
+            known = {x.id for x in user.subscriptions}
+            for cid in ids:
+                for data in paddle.list_all(s.paddle_env, s.paddle_api_key, "/subscriptions", {"customer_id": cid}):
+                    if data.get("id") in known:
+                        continue
+                    print(f"+ En Paddle y no aquí: {data.get('id')} ({data.get('status')}): se añade")
+                    user.paddle_customer_id = user.paddle_customer_id or cid
+                    data = {**data, "custom_data": {**(data.get("custom_data") or {}), "user_id": user.id}}
+                    print(f"  → {service._apply_subscription(s, db, data, utcnow())}")
+            db.commit()
+            db.refresh(user)
+        except Exception as exc:  # noqa: BLE001
+            print(f"✗ No se pudo buscar en Paddle por el correo: {exc}")
     if not user.subscriptions:
-        print("Sin suscripciones guardadas (no ha llegado ningún aviso de Paddle para esta cuenta).")
+        print("Sin suscripciones: ni han llegado avisos de Paddle ni hay ninguna en Paddle con este correo.")
     ok = True
     for sub in list(user.subscriptions):
         print(f"· {sub.id}: antes {sub.status or '—'}, precios {', '.join(sub.price_ids or []) or '—'}, "

@@ -35,8 +35,8 @@ from fastapi.responses import (HTMLResponse, JSONResponse, RedirectResponse, Res
                                StreamingResponse)
 from sqlalchemy import select
 
-from . import i18n, mail, paddle, service
-from .db import (AuthToken, CloudSession, ShareCode, ShareLink, TakedownRequest, User, make_engine,
+from . import admin, founder, i18n, mail, paddle, service
+from .db import (AuthToken, DownloadClick, CloudSession, ShareCode, ShareLink, TakedownRequest, User, make_engine,
                  make_sessionmaker, utcnow, aware)
 from .plans import FREE, ORDER, check_pricing, plans
 from .security import (MIN_PASSWORD, RateLimiter, check_sign, hash_password, new_token, sign,
@@ -241,13 +241,61 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
         # sesiones (/r/). `?web=1` (enlace «Ver la web» de «Mi cuenta») la muestra igualmente.
         if web is None and request.cookies.get(COOKIE):
             with Session_() as db:
-                if auth(request, db, required=False) is not None:
-                    resp = RedirectResponse(i18n.url("/r/"), status_code=302)
+                user = auth(request, db, required=False)
+                if user is not None:
+                    # Decisión del usuario: un administrador va directo al panel.
+                    resp = RedirectResponse(i18n.url("/admin" if user.is_admin else "/r/"), status_code=302)
                     resp.headers["Vary"] = "Accept-Language, Cookie"
                     resp.headers["Cache-Control"] = "no-store"
                     return resp
         resp = page("landing.html", request, index=True)
         resp.headers["Vary"] = "Accept-Language, Cookie"
+        remember_source(request, resp)
+        return resp
+
+    # Origen de las visitas (plan de lanzamiento: medir qué foro funciona). El primer enlace con
+    # `utm_source` que se abre queda en una cookie de 30 días; se apunta en la cuenta al crearla y
+    # en cada clic de «Descargar». Sin datos personales ni analítica de terceros.
+    SRC_COOKIE = "rkbx_src"
+    SRC_RE = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,39}$")
+
+    def utm_source(request: Request) -> str | None:
+        v = (request.query_params.get("utm_source") or "").strip().lower()
+        return v if SRC_RE.match(v) else None
+
+    def remember_source(request: Request, resp) -> None:
+        src = utm_source(request)
+        if src and not request.cookies.get(SRC_COOKIE):
+            resp.set_cookie(SRC_COOKIE, src, max_age=30 * 86400, httponly=True, samesite="lax",
+                            secure=request.url.scheme == "https")
+
+    def known_source(request: Request) -> str | None:
+        v = (request.cookies.get(SRC_COOKIE) or "").strip().lower()
+        return v if SRC_RE.match(v) else utm_source(request)
+
+    DL_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.(exe|zip|txt)$")
+
+    @app.get("/descargas/{name}")
+    def download_file(name: str):
+        """Instaladores de la carpeta `DOWNLOADS_DIR` (volumen `cloud/downloads` en Docker)."""
+        from fastapi.responses import FileResponse
+        base = Path(s.downloads_dir).resolve()
+        f = (base / name).resolve()
+        if not DL_NAME.match(name) or f.parent != base or not f.is_file():
+            return Response(status_code=404)
+        return FileResponse(f, filename=name, media_type="application/octet-stream")
+
+    @app.get("/descargar")
+    def download(request: Request):
+        """Lleva al instalador (`DOWNLOAD_URL`) y cuenta el clic con su origen."""
+        if not s.download_url:
+            return RedirectResponse(i18n.url("/"), status_code=302)
+        with Session_() as db:
+            db.add(DownloadClick(source=known_source(request)))
+            db.commit()
+        resp = RedirectResponse(s.download_url, status_code=302)
+        resp.headers["Cache-Control"] = "no-store"
+        remember_source(request, resp)
         return resp
 
     @app.get("/entrar", response_class=HTMLResponse)
@@ -260,6 +308,135 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
             if auth(request, db, required=False) is None:
                 return RedirectResponse(i18n.url("/entrar"), status_code=303)
         return page("account.html", request)
+
+    @app.get("/admin", response_class=HTMLResponse)
+    def admin_page(request: Request):
+        """Panel de administración (métricas, usuarios, offsets enviados, retiradas)."""
+        with Session_() as db:
+            user = auth(request, db, required=False)
+            if user is None:
+                return RedirectResponse(i18n.url("/entrar"), status_code=303)
+            if not user.is_admin:
+                return RedirectResponse(i18n.url("/cuenta"), status_code=303)
+        return page("admin.html", request, noindex=True)
+
+    @app.get("/api/v1/admin/metrics")
+    def admin_metrics(request: Request):
+        with Session_() as db:
+            require_admin(request, db)
+            return admin.metrics(s, db)
+
+    @app.get("/api/v1/admin/users")
+    def admin_users(request: Request, q: str = "", role: str = "", page: int = 0):
+        with Session_() as db:
+            require_admin(request, db)
+            return admin.list_users(s, db, q, role, page)
+
+    @app.post("/api/v1/admin/users/{user_id}")
+    async def admin_user_update(request: Request, user_id: str):
+        data = await body_json(request)
+        with Session_() as db:
+            me = require_admin(request, db)
+            return admin.update_user(s, db, me, user_id, data)
+
+    @app.get("/api/v1/admin/offsets")
+    def admin_offsets(request: Request):
+        with Session_() as db:
+            require_admin(request, db)
+        return {"submissions": admin.list_submissions(s)}
+
+    @app.get("/api/v1/admin/offsets/compare/{version}")
+    def admin_offsets_compare(request: Request, version: str):
+        with Session_() as db:
+            require_admin(request, db)
+        return admin.compare_submissions(s, version)
+
+    @app.get("/api/v1/admin/offsets/{version}/{sub_id}")
+    def admin_offset_file(request: Request, version: str, sub_id: str):
+        with Session_() as db:
+            require_admin(request, db)
+        data = admin.submission_file(s, version, sub_id)
+        return Response(json.dumps(data["offsets"], ensure_ascii=False, indent=2), media_type="application/json",
+                        headers={"Content-Disposition": f'attachment; filename="{version}.json"'})
+
+    @app.post("/api/v1/admin/offsets/{version}/{sub_id}")
+    async def admin_offset_review(request: Request, version: str, sub_id: str):
+        data = await body_json(request)
+        with Session_() as db:
+            require_admin(request, db)
+        res = admin.review_submission(s, version, sub_id, str(data.get("action") or ""))
+        if res["submitted_by"]:
+            ok = data.get("action") == "approve"
+            reward = None
+            if ok:
+                with Session_() as db:
+                    reward = founder.calibration_reward(s, db, version, res["submitted_by"])
+                res["reward_code"] = reward
+            thanks = tr("¡Gracias por calibrar Rekordbox {version}! Ya está publicada: todos los usuarios con esa "
+                        "versión la reciben solos.", version=version)
+            if reward:
+                thanks += "\n\n" + tr("Tu recompensa Fundador: {months} meses del plan {plan} gratis. Canjea este "
+                                       "código en «Mi cuenta»: {code}", months=s.founder_calibration_months,
+                                       plan=tr(s.founder_calibration_plan.capitalize()), code=reward)
+            mail.send(s, res["submitted_by"],
+                      tr("Tu calibración de Rekordbox {version}", version=version),
+                      thanks if ok else
+                      tr("Gracias por calibrar Rekordbox {version}. Esta vez no hemos podido usarla; escríbenos a "
+                         "{support} si quieres repetirla con nuestra ayuda.", version=version, support=s.support_email))
+        for email in res.get("superseded", []):
+            mail.send(s, email, tr("Tu calibración de Rekordbox {version}", version=version),
+                      tr("Gracias por calibrar Rekordbox {version}. Otra calibración de esa versión ya se ha validado "
+                         "antes, así que la tuya no se usará. Si tienes otra versión sin calibrar, nos ayudas mucho "
+                         "con ella.", version=version))
+        return res
+
+    @app.post("/api/v1/me/profile")
+    async def me_profile(request: Request):
+        data = await body_json(request)
+        with Session_() as db:
+            user = auth(request, db)
+            return {"profile": service.set_profile(db, user, data)}
+
+    # ------------------------------------------------------------ códigos «Fundador»
+    @app.get("/api/v1/founder")
+    def founder_status(request: Request):
+        with Session_() as db:
+            return founder.promo_status(s, db)
+
+    @app.post("/api/v1/founder/redeem")
+    async def founder_redeem(request: Request):
+        limit(request, "founder", 10, 600)
+        data = await body_json(request)
+        with Session_() as db:
+            user = auth(request, db)
+            require_confirmed(user)
+            return founder.redeem(s, db, user, str(data.get("code") or ""))
+
+    @app.get("/api/v1/admin/founder")
+    def admin_founder(request: Request):
+        with Session_() as db:
+            require_admin(request, db)
+            return {"promo": founder.promo_status(s, db), "codes": founder.list_codes(db)}
+
+    @app.post("/api/v1/admin/founder")
+    async def admin_founder_create(request: Request):
+        data = await body_json(request)
+        with Session_() as db:
+            require_admin(request, db)
+            try:
+                months, uses = int(data.get("months") or 0), int(data.get("max_uses") or 1)
+            except (TypeError, ValueError):
+                raise ServiceError(400, "Meses (1-24) o usos (1-1000) no válidos")
+            code = founder.create_code(s, db, str(data.get("plan") or ""), months, uses,
+                                       str(data.get("reason") or "feedback"), str(data.get("note") or ""))
+            return founder.code_public(code)
+
+    @app.post("/api/v1/admin/founder/{code_id}/revoke")
+    def admin_founder_revoke(request: Request, code_id: str):
+        with Session_() as db:
+            require_admin(request, db)
+            founder.revoke(db, code_id)
+            return {"ok": True}
 
     @app.get("/terminos", response_class=HTMLResponse)
     def terms(request: Request):
@@ -430,14 +607,54 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
         return Response(path.read_bytes(), media_type="application/json",
                         headers={"Cache-Control": "public, max-age=3600"})
 
+    @app.post("/api/v1/offsets/submit")
+    async def offsets_submit(request: Request):
+        """Un calibrador (o administrador) envía la tabla de offsets que ha calibrado en su PC. Se guarda
+        aparte para revisarla; nunca se publica sola en `offsets_dir`."""
+        limit(request, "offsets_submit", 20, 3600)
+        data = await body_json(request)
+        with Session_() as db:
+            user = auth(request, db)
+            require_confirmed(user)
+            if not (user.is_admin or user.is_calibrator):
+                raise ServiceError(403, "Tu cuenta no tiene permiso para enviar offsets de Rekordbox")
+            table = data.get("offsets")
+            version = str((table or {}).get("version") or "") if isinstance(table, dict) else ""
+            if not OFFSET_NAME.match(version + ".json") or version == "signatures" \
+                    or not isinstance(table.get("decks"), dict):
+                raise ServiceError(400, "La tabla de offsets no es válida")
+            if (Path(s.offsets_dir) / f"{version}.json").is_file():
+                # Ya calibrada y validada: no se vuelve a calibrar (ni a dar otra recompensa) por ella.
+                raise ServiceError(409, "Rekordbox {version} ya está calibrada y validada; no hace falta enviarla "
+                                        "otra vez.", params={"version": version}, code="already_published")
+            raw = json.dumps(table, ensure_ascii=False, indent=2)
+            if len(raw) > 512 * 1024:
+                raise ServiceError(413, "La tabla de offsets es demasiado grande")
+            fields = sorted({f"{k}:{d}" for d, flds in table["decks"].items() if isinstance(flds, dict)
+                             for k in flds} | {f"{k}" for k in (table.get("global") or {})})
+            now = utcnow()
+            folder = Path(s.offset_submissions_dir) / version
+            folder.mkdir(parents=True, exist_ok=True)
+            name = f"{now.strftime('%Y%m%d-%H%M%S')}-{user.id[:8]}.json"
+            note = str(data.get("note") or "")[:2000]
+            (folder / name).write_text(json.dumps({
+                "submitted_by": user.email, "user_id": user.id, "submitted_at": now.isoformat(),
+                "app_version": str(data.get("app_version") or "")[:32], "note": note,
+                "fields": fields, "offsets": table}, ensure_ascii=False, indent=2), encoding="utf-8")
+            mail.send(s, s.support_email, f"Offsets de Rekordbox {version} enviados por {user.email}",
+                      f"{user.email} ha enviado offsets para Rekordbox {version}.\n\nDatos: {', '.join(fields)}"
+                      f"\nNota: {note or '-'}\n\nArchivo en el servidor: {folder / name}\n"
+                      "Revísalo y, si vale, súbelo a data/offsets en GitHub.")
+            return {"ok": True, "version": version, "id": name[:-5]}
+
     @app.get("/healthz")
     def healthz():
         return {"ok": True}
 
     @app.get("/robots.txt")
     def robots():
-        return Response("User-agent: *\nDisallow: /s/\nDisallow: /r/\nDisallow: /cuenta\nDisallow: /lang/\n"
-                        "Disallow: /en/s/\nDisallow: /en/r/\nDisallow: /en/account\n",
+        return Response("User-agent: *\nDisallow: /s/\nDisallow: /r/\nDisallow: /cuenta\nDisallow: /admin\nDisallow: /lang/\n"
+                        "Disallow: /en/s/\nDisallow: /en/r/\nDisallow: /en/account\nDisallow: /en/admin\n",
                         media_type="text/plain")
 
     def review_page(request: Request, banner: str, index: bool = False) -> HTMLResponse:
@@ -481,7 +698,8 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
         with Session_() as db:
             if db.scalar(select(User).where(User.email == email)) is not None:
                 raise ServiceError(409, "Ya existe una cuenta con ese correo")
-            user = User(email=email, password_hash=hash_password(password), terms_accepted_at=utcnow())
+            user = User(email=email, password_hash=hash_password(password), terms_accepted_at=utcnow(),
+                        signup_source=known_source(request))
             if not mail.enabled(s):          # sin correo no se puede confirmar: queda confirmada
                 user.email_confirmed_at = utcnow()
             db.add(user)
@@ -864,18 +1082,36 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
             price = plans(s).get(target).paddle_price_id if target in (p for p in ORDER if p != FREE) else None
             if sub is None or not price or not s.paddle_api_key:
                 raise ServiceError(400, "No se puede cambiar de plan así")
-            if target == sub.plan:
+            if target == sub.plan and not sub.scheduled_change and service.effective_plan(s, user) == target:
                 return {"ok": True}
             new_limit = plans(s)[target].max_sessions
             if service.session_count(db, user) > new_limit:
                 raise ServiceError(409, "Tienes más de {n} sesiones: borra algunas antes de bajar de plan",
                                    params={"n": new_limit})
             try:
-                paddle.change_plan(s.paddle_env, s.paddle_api_key, sub.id, price)
-            except Exception:  # noqa: BLE001
+                res = paddle.change_plan(s.paddle_env, s.paddle_api_key, sub.id, price)
+            except paddle.PaddleError as e:
+                if getattr(e, "status", None) == 404 or "not found" in str(e).lower():
+                    # suscripción de otro entorno (sandbox ↔ producción) o borrada: se olvida
+                    log.warning("Suscripción %s no existe en Paddle (%s): se marca como inexistente",
+                                sub.id, s.paddle_env)
+                    sub.status = "missing"
+                    db.commit()
+                    raise ServiceError(409, "Tu suscripción anterior ya no existe en Paddle. Recarga la página y pulsa «Contratar».") from e
+                if "declined" in str(e).lower() or "declined" in (e.code or ""):
+                    log.warning("Cambio de plan: pago rechazado (%s)", sub.id)
+                    raise ServiceError(402, "Tu banco ha rechazado el cobro de la diferencia. Revisa el método de pago en «Gestionar suscripción» y vuelve a intentarlo.") from e
                 log.exception("Cambio de plan en Paddle")
-                raise ServiceError(502, "No se pudo cambiar el plan. Inténtalo más tarde.")
-            return {"ok": True, "pending": True}   # el plan cambia al llegar el webhook
+                raise ServiceError(502, "No se pudo cambiar el plan. Inténtalo más tarde.") from e
+            except Exception as e:  # noqa: BLE001
+                log.exception("Cambio de plan en Paddle")
+                raise ServiceError(502, "No se pudo cambiar el plan. Inténtalo más tarde.") from e
+            data = res.get("data") if isinstance(res, dict) else None
+            if data and data.get("id"):
+                # se aplica ya con la respuesta de Paddle, sin esperar al aviso (webhook)
+                service._apply_subscription(s, db, data, utcnow())
+                db.commit()
+            return {"ok": True, "plan": service.effective_plan(s, user)}
 
     @app.post("/api/paddle/webhook")
     async def paddle_webhook(request: Request):

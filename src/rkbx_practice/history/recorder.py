@@ -5,6 +5,7 @@ La grabación empieza y termina con el botón de la app (no el REC de Rekordbox)
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import logging
 import threading
@@ -117,7 +118,21 @@ class SessionRecorder:
                 except Exception:  # noqa: BLE001  (un complemento nunca impide guardar la sesión)
                     log.exception("No se pudieron añadir los datos de %s a la sesión", key)
         data["mixer_file"] = self._save_mixer(mixer, stem)
+        data["tracklist"] = build_tracklist(data)
+        data["tracklist_file"] = self._save_tracklist(data["tracklist"], stem)
         return self._save(data, stem)
+
+    def _save_tracklist(self, tracklist: list[dict], stem: str) -> str | None:
+        if not tracklist:
+            return None
+        self.dir.mkdir(parents=True, exist_ok=True)
+        path = self.dir / f"{stem}.tracklist.txt"
+        try:
+            path.write_text(tracklist_text(tracklist), encoding="utf-8")
+        except OSError:
+            log.exception("No se pudo guardar la tracklist")
+            return None
+        return path.name
 
     def sample(self, snapshot) -> None:
         """Guarda faders y EQ del momento (se llama con cada lectura en vivo)."""
@@ -165,6 +180,9 @@ class SessionRecorder:
                 except Exception:  # noqa: BLE001
                     log.exception("No se pudo registrar el evento %r", ev)
 
+    def _started_dt(self) -> datetime:
+        return datetime.fromisoformat(self._data["started_at"])
+
     def _handle_one(self, ev: LiveEvent) -> None:
         d = self._data
         assert d is not None
@@ -208,7 +226,12 @@ class SessionRecorder:
                 "from_track_id": ev.from_track_id, "to_track_id": ev.to_track_id,
                 "gap_beats": round(ev.gap_beats, 2), "on_bar": ev.on_bar, "on_phrase": ev.on_phrase,
             })
-        elif isinstance(ev, LoopEvent):
+        if (isinstance(ev, (LoopEvent, BeatFxEvent, ColorFxEvent))
+                and ev.start < self._started_dt() < ev.end):
+            # ya estaba puesto al empezar a grabar (visto en real: Beat FX 15 s antes del inicio)
+            cut = (self._started_dt() - ev.start).total_seconds()
+            ev = dataclasses.replace(ev, start=self._started_dt(), t_start=ev.t_start + cut)
+        if isinstance(ev, LoopEvent):
             d["loops"].append({
                 "start": _iso(ev.start), "end": _iso(ev.end), "duration_s": round(ev.duration_s, 3),
                 "deck": ev.deck, "track_id": ev.track_id, "beats": ev.beats,
@@ -227,6 +250,14 @@ class SessionRecorder:
                 "deck": ev.deck, "track_id": ev.track_id, "fx": ev.fx, "side": ev.side,
                 "depth_max": ev.depth_max,
             })
+
+    def discard(self) -> None:
+        """Abandona la grabación en curso sin guardar nada y borra lo que ya hubiera escrito."""
+        with self._lock:
+            stem, self.stem = self.stem, None
+            self._data, self.mixer = None, None
+        if stem is not None:
+            _delete_stem(self.dir, stem)
 
     def _save(self, data: dict, stem: str | None = None) -> Path:
         self.dir.mkdir(parents=True, exist_ok=True)
@@ -272,6 +303,70 @@ def list_sessions(history_dir: str | Path) -> list[Path]:
     return sorted((p for p in Path(history_dir).glob("session-*.json") if "." not in p.stem), reverse=True)
 
 
+def _fmt_ts(s: float) -> str:
+    s = int(max(0, s))
+    h, rem = divmod(s, 3600)
+    m, sec = divmod(rem, 60)
+    return f"{h}:{m:02d}:{sec:02d}" if h else f"{m:02d}:{sec:02d}"
+
+
+def _name(info: dict) -> str | None:
+    title = info.get("title")
+    if not title:
+        return None
+    return f"{info['artist']} - {title}" if info.get("artist") else title
+
+
+def build_tracklist(data: dict) -> list[dict]:
+    """Tracklist con la hora de cada tema respecto al principio del audio (pedido del usuario:
+    para publicar la mezcla en Mixcloud/SoundCloud). El primer tema empieza en 0:00 y cada
+    transición marca la entrada del siguiente (al empezar la transición)."""
+    audio = data.get("audio") or {}
+    origin = audio.get("started_at") if audio.get("file") else None
+    origin = datetime.fromisoformat(origin or data["started_at"])
+    marks: list[tuple[float, dict]] = []
+    trs = data.get("transitions") or []
+    if trs:
+        marks.append((0.0, trs[0]["out"]))
+        for t in trs:
+            marks.append(((datetime.fromisoformat(t["start"]) - origin).total_seconds(), t["in"]))
+    elif data.get("tracks"):
+        marks.append((0.0, data["tracks"][0]))
+    out: list[dict] = []
+    for sec, info in marks:
+        name = _name(info)
+        if name is None or (out and out[-1]["name"] == name):
+            continue
+        sec = max(0.0, sec)
+        out.append({"t": round(sec, 1), "time": _fmt_ts(sec), "name": name})
+    if out:
+        out[0]["t"], out[0]["time"] = 0.0, _fmt_ts(0)
+    return out
+
+
+def tracklist_text(tracklist: list[dict]) -> str:
+    return "".join(f"{e['time']} {e['name']}\n" for e in tracklist)
+
+
+def _delete_stem(directory: Path, stem: str) -> list[Path]:
+    removed = []
+    if not directory.exists():
+        return removed
+    for p in directory.glob(f"{stem}.*"):
+        try:
+            p.unlink()
+            removed.append(p)
+        except OSError:
+            log.exception("No se pudo borrar %s", p)
+    return removed
+
+
+def delete_session(path: str | Path) -> list[Path]:
+    """Borra una sesión del histórico: su JSON, el audio, la forma de onda y el registro del mezclador."""
+    path = Path(path)
+    return _delete_stem(path.parent, path.stem)
+
+
 def load_session(path: str | Path) -> dict:
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
@@ -292,6 +387,10 @@ def summarize(data: dict) -> str:
                          + (f" · aviso: {audio['error']}" if audio.get("error") else ""))
         else:
             lines.insert(2, f"Audio: no se grabó ({audio.get('error') or 'sin datos'})")
+    tl = data.get("tracklist")
+    if tl:
+        lines.append("Tracklist (para Mixcloud/SoundCloud):")
+        lines.extend("  " + line for line in tracklist_text(tl).splitlines())
     for t in data.get("tracks", []):
         name = f"{t.get('artist') or ''} - {t.get('title') or t.get('id') or t.get('anlz_path')}"
         lines.append(f"  {t['at'][11:19]}  deck {t['deck']}  {name}  "

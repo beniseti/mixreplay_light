@@ -19,6 +19,8 @@ Formato (`data/lights/<track_id>.json`):
   de pitch.
 - `fx: null` = el evento existe (se ve en el editor) pero no envía nada.
 - `source`: `phrase` (frase de Rekordbox), `energy` (cambio de energía) o `manual`.
+- Los eventos `manual` (añadidos o cambiados a mano en el editor) nunca se borran al regenerar
+  desde el análisis (pedido del usuario): solo se quitan a mano.
 """
 
 from __future__ import annotations
@@ -30,7 +32,7 @@ from pathlib import Path
 from .analysis import TrackAnalysis
 from .commands import LightCommand
 
-FORMAT_VERSION = 10  # 10: drops con «floor: 0» (oscuridad → luz) · 9: prebuild solo con Up → Up → drop · 8: apagón de 3 beats · 7: subidas encadenadas (prebuild) · 6: minidrops · 2: estructura · 3: apagón + drop en movimiento · 4: siempre en movimiento · 5: paleta por tema e intensidad de drops
+FORMAT_VERSION = 12  # 12: strobe 3 beats + apagón 1, drops que empiezan fuerte (punch), build de trozos y subida suave · 11: golpes sueltos (apagón → destello) · 10: drops con «floor: 0» (oscuridad → luz) · 9: prebuild solo con Up → Up → drop · 8: apagón de 3 beats · 7: subidas encadenadas (prebuild) · 6: minidrops · 2: estructura · 3: apagón + drop en movimiento · 4: siempre en movimiento · 5: paleta por tema e intensidad de drops
 
 
 @dataclass
@@ -117,9 +119,25 @@ class LightShow:
 
     @property
     def outdated(self) -> bool:
-        """Generado con una versión anterior y sin eventos añadidos a mano: se puede regenerar."""
-        return (self.format_version < FORMAT_VERSION and not self.clips
-                and not any(e.source == "manual" for e in self.events))
+        """Generado con una versión anterior: se regenera (los eventos a mano se conservan)."""
+        return self.format_version < FORMAT_VERSION
+
+    @property
+    def manual_events(self) -> list[LightEvent]:
+        return [e for e in self.events if e.source == "manual"]
+
+    def keep_manual_from(self, old: "LightShow | None") -> "LightShow":
+        """Añade los eventos a mano de `old` (regenerar no los borra nunca). Si uno cae en el mismo
+        beat que uno generado, se queda el de a mano. Las subescenas y sus trozos también se conservan."""
+        if old is not None and (old.scenes or old.clips):
+            self.scenes = list(old.scenes)
+            self.clips = list(old.clips)
+        manual = old.manual_events if old is not None else []
+        if manual:
+            beats = {e.beat for e in manual}
+            self.events = [e for e in self.events if e.beat not in beats] + [
+                LightEvent(e.beat, e.label, "manual", e.fx, dict(e.params)) for e in manual]
+        return self
 
     def sorted_events(self) -> list[LightEvent]:
         return sorted(self.events, key=lambda e: e.beat)
@@ -231,44 +249,63 @@ DEFAULT_RULES: dict[str, object] = {
     ],
     "breakdown": {"fx": "twinkle", "params": {"color": "$secondary", "color2": "$primary", "density": 0.15,
                                               "bpm": "live"}},
+    # Subida que acaba en drop: trozos que se encienden al azar hasta llenarlo todo (luego el strobe).
     "buildup": {"fx": "build", "params": {"color": "blanco", "dur_ms": "until_next"}},
+    # Subida que NO acaba en drop: la versión ligera (pedido del usuario: «hacer otro build más ligero»).
+    "buildup_light": {"fx": "build_light", "params": {"color": "$secondary", "dur_ms": "until_next"}},
     # Varias subidas seguidas (pedido del usuario: varios «build» seguidos no lucen): las primeras
     # son un solo «prebuild» que va cargando los LEDs a lo largo de las tiras hasta la última,
     # que hace el «build» final.
     "prebuild": {"fx": "prebuild", "params": {"color": "$secondary", "dur_ms": "until_next"}},
-    "pre_drop": {"fx": "strobe", "params": {"dur_ms": "until_next", "hz": 16}},
-    # Subida → drop (Up → Chorus), pedido por el usuario: apagón (`beats` beats antes del drop;
-    # el usuario va a probar 2 o 3) y en el drop se encienden con un efecto en movimiento.
-    # `floor: 0` (pedido del usuario: «el Chorus tiene poca pegada; apagar las luces que lucen poco»):
-    # la parte apagada de los efectos queda a oscuras → oscuridad → luz → oscuridad en cada golpe.
-    "blackout": {"fx": "off", "params": {}, "beats": 3},
+    # Strobe los 3 últimos beats y apagón de 1 beat antes del drop (pedido del usuario, diciembre 2026).
+    "pre_drop": {"fx": "strobe", "params": {"dur_ms": "until_next", "hz": 16}, "beats": 3},
+    "blackout": {"fx": "off", "params": {}, "beats": 1},
     "drop_hit": {"fx": None, "params": {}},
+    # Tras strobe → apagón el drop empieza fuerte y luego se relaja (`punch`: destello del color del
+    # efecto que se apaga en N beats). Sin persecución: «chase después de strobe y off queda soso».
+    # `floor: 0`: la parte apagada de los efectos queda a oscuras (oscuridad → luz → oscuridad).
     "drop_soft": [
-        {"fx": "pulse", "params": {"color": "$primary", "bpm": "live", "floor": 0}},
-        {"fx": "wave", "params": {"color": "$primary", "color2": "$accent", "bpm": "live", "beats": 2, "floor": 0}},
+        {"fx": "pulse", "params": {"color": "$primary", "bpm": "live", "floor": 0, "punch": 1}},
+        {"fx": "wave", "params": {"color": "$primary", "color2": "$accent", "bpm": "live", "beats": 2, "floor": 0,
+                                  "punch": 1}},
     ],
     "drop_medium": [
-        {"fx": "alternate", "params": {"color": "$primary", "color2": "$accent", "bpm": "live", "floor": 0}},
-        {"fx": "chase", "params": {"color": "$primary", "bpm": "live", "beats": 1, "floor": 0}},
+        {"fx": "alternate", "params": {"color": "$primary", "color2": "$accent", "bpm": "live", "floor": 0,
+                                       "punch": 2}},
+        {"fx": "pulse", "params": {"color": "$primary", "bpm": "live", "floor": 0, "punch": 2}},
     ],
     "drop_hard": [
-        {"fx": "chase", "params": {"color": "$accent", "bpm": "live", "beats": 0.5, "floor": 0}},
-        {"fx": "alternate", "params": {"color": "$accent", "color2": "$primary", "bpm": "live", "floor": 0}},
-        {"fx": "wave", "params": {"color": "$accent", "color2": "$primary", "bpm": "live", "beats": 1, "floor": 0}},
+        {"fx": "pulse", "params": {"color": "$accent", "bpm": "live", "floor": 0, "punch": 2}},
+        {"fx": "alternate", "params": {"color": "$accent", "color2": "$primary", "bpm": "live", "floor": 0,
+                                       "punch": 2}},
+        {"fx": "wave", "params": {"color": "$accent", "color2": "$primary", "bpm": "live", "beats": 1, "floor": 0,
+                                  "punch": 2}},
     ],
     # Minidrops (pedido del usuario): apagón durante el hueco sin bombo (como mucho `beats` beats)
-    # y, al volver el bombo, un efecto distinto cada vez (se van alternando las variantes).
+    # y, al volver el bombo, un efecto distinto cada vez, empezando fuerte.
     "mini_blackout": {"fx": "off", "params": {}, "beats": 4},
     "mini_drop": [
-        {"fx": "chase", "params": {"color": "$accent", "bpm": "live", "beats": 0.5, "floor": 0}},
-        {"fx": "alternate", "params": {"color": "$accent", "color2": "$primary", "bpm": "live", "floor": 0}},
-        {"fx": "wave", "params": {"color": "$accent", "color2": "$secondary", "bpm": "live", "beats": 1, "floor": 0}},
+        {"fx": "pulse", "params": {"color": "$accent", "bpm": "live", "floor": 0, "punch": 1}},
+        {"fx": "alternate", "params": {"color": "$accent", "color2": "$primary", "bpm": "live", "floor": 0,
+                                       "punch": 1}},
+        {"fx": "wave", "params": {"color": "$accent", "color2": "$secondary", "bpm": "live", "beats": 1, "floor": 0,
+                                  "punch": 1}},
     ],
+    # Golpes sueltos (pedido del usuario): en partes sin bombo, picos aislados de la forma de onda.
+    # Apagón el beat antes del primero, destello en cada golpe (con la intensidad de los destellos)
+    # y, al acabar los golpes, vuelve el efecto que había.
+    "hit_blackout": {"fx": "off", "params": {}},
+    "hit": {"fx": "flash", "params": {"color": "blanco", "dur_ms": 250}},
     "outro": {"fx": "wave", "params": {"color": "$primary", "color2": "$secondary", "bpm": "live", "beats": 8}},
 }
 
+HIT_GROUP_GAP = 8        # golpes separados por más beats son grupos distintos (otro apagón)
+HIT_RESTORE_MIN = 4      # tras el último golpe, vuelve el efecto si quedan al menos estos beats
+TEMPORAL_FX = ("build", "build_light", "prebuild", "strobe", "flash", "rainbow")
 
-MIN_BLACKOUT_BEATS = 1   # el usuario prueba 2-3 beats (`lights.rules.blackout.beats`, por defecto 3)
+
+MIN_BLACKOUT_BEATS = 1   # `lights.rules.blackout.beats` (por defecto 1: strobe 3 beats + apagón 1)
+PRE_DROP_BEATS = 3       # `lights.rules.pre_drop.beats`
 
 
 def _copy_rule(v: dict) -> dict:
@@ -344,6 +381,7 @@ def generate_show(track_id: str, title: str, analysis: TrackAnalysis,
         return None if ta is None or tb is None else max(0.0, (tb - ta) * 1000.0)
 
     events: dict[int, LightEvent] = {}
+    keys: dict[int, str] = {}                   # regla de cada evento (para los golpes)
 
     def add(beat: int, label: str, key: str, until: int | None, source: str = "structure",
             occurrence: int = 0) -> None:
@@ -353,6 +391,7 @@ def generate_show(track_id: str, title: str, analysis: TrackAnalysis,
         ms = ms_between(beat, until) if until else None
         events[beat] = LightEvent(beat, label, source, rule.get("fx"),
                                   _resolve(rule.get("params", {}), ms, palette))
+        keys[beat] = key
 
     sections = analysis.sections
     # Subidas encadenadas (pedido del usuario): solo frases «Up» seguidas que acaban en un drop
@@ -400,7 +439,7 @@ def generate_show(track_id: str, title: str, analysis: TrackAnalysis,
                 gap = max(MIN_BLACKOUT_BEATS, int(black.get("beats", MIN_BLACKOUT_BEATS))) \
                     if black.get("fx") else 0
                 dark = nxt.start - gap
-                pre = dark - 4                   # el compás antes del apagón
+                pre = dark - max(1, int(pick_rule(r, "pre_drop").get("beats", PRE_DROP_BEATS)))
                 chain_start = sections[first].start
                 build_end = pre if pre > sec.start else (dark if dark > sec.start else nxt.start)
                 add(sec.start, sec.name_es, "buildup", build_end)
@@ -411,7 +450,7 @@ def generate_show(track_id: str, title: str, analysis: TrackAnalysis,
                         events.pop(sec.start, None)
                     add(max(dark, chain_start), "Apagón", "blackout", nxt.start)
             else:
-                add(sec.start, sec.name_es, "buildup", until)
+                add(sec.start, sec.name_es, "buildup_light", until)   # no acaba en drop: build ligero
         else:
             add(sec.start, sec.name_es, sec.role, until)
     # Minidrops: apagón en el hueco y cambio de efecto al volver el bombo.
@@ -424,12 +463,66 @@ def generate_show(track_id: str, title: str, analysis: TrackAnalysis,
         sec = next((x for x in sections if x.start <= md.returns < x.end), None)
         add(md.returns, f"Minidrop ({sec.name_es})" if sec else "Minidrop", "mini_drop",
             sec.end if sec else None, occurrence=k)
+    _add_hits(analysis, events, keys, r, palette, ms_between)
     if not sections:
         # Sin estructura (no debería pasar con rejilla): solo cambios de energía.
         for c in analysis.changes:
             key = "drop_hit" if c.kind == "drop" else "breakdown"
             add(c.beat, ROLE_NAMES_ES.get(c.kind, c.kind), key, None, "energy")
     return LightShow(track_id, title, sorted(events.values(), key=lambda e: e.beat))
+
+
+def _add_hits(analysis, events: dict, keys: dict, r: dict, palette, ms_between) -> None:
+    """Golpes sueltos: apagón → destello en cada golpe → vuelve el efecto que había.
+    No pisa los momentos especiales (pre-drop, apagón antes del drop, minidrops) ni otros eventos."""
+    hit_rule = pick_rule(r, "hit")
+    hits = [h.beat for h in getattr(analysis, "hits", []) or []]
+    if not hits or not hit_rule.get("fx"):
+        return
+    special = {"pre_drop", "blackout", "mini_blackout", "mini_drop", "drop_hit"}
+
+    def active(beat: int) -> int | None:
+        return max((b for b in events if b <= beat), default=None)
+
+    usable = []
+    for b in hits:
+        a = active(b)
+        if b in events or (a is not None and keys.get(a) in special):
+            continue
+        usable.append(b)
+    groups: list[list[int]] = []
+    for b in usable:
+        if groups and b - groups[-1][-1] <= HIT_GROUP_GAP and \
+                not any(groups[-1][-1] < e <= b for e in events):     # sin otro evento en medio
+            groups[-1].append(b)
+        else:
+            groups.append([b])
+    black = pick_rule(r, "hit_blackout")
+    for g in groups:
+        prev = active(g[0])
+        before = dict(events)                      # eventos de la estructura (sin los golpes)
+        for b in g:
+            events[b] = LightEvent(b, "Golpe", "structure", hit_rule.get("fx"),
+                                   _resolve(hit_rule.get("params", {}), None, palette))
+            keys[b] = "hit"
+        if black.get("fx") and g[0] - 1 not in events and (prev is None or g[0] - 1 > prev):
+            events[g[0] - 1] = LightEvent(g[0] - 1, "Golpes · apagón", "structure", black.get("fx"),
+                                          _resolve(black.get("params", {}), None, palette))
+            keys[g[0] - 1] = "hit_blackout"
+        # Tras el último golpe vuelve lo que había (si queda sitio antes del siguiente evento).
+        back = g[-1] + 1
+        nxt = min((b for b in before if b > g[-1]), default=None)
+        if prev is None or (nxt is not None and nxt - back < HIT_RESTORE_MIN):
+            continue
+        old = before[prev]
+        params = dict(old.params)
+        if old.fx in TEMPORAL_FX and isinstance(params.get("dur_ms"), (int, float)):
+            left = params["dur_ms"] - (ms_between(prev, back) or 0)
+            if left <= 0:
+                continue
+            params["dur_ms"] = int(round(left))
+        events[back] = LightEvent(back, f"{old.label} (sigue)", "structure", old.fx, params)
+        keys[back] = keys.get(prev, "")
 
 
 class ShowStore:
@@ -447,6 +540,27 @@ class ShowStore:
         if not p.exists():
             return None
         return LightShow.from_dict(json.loads(p.read_text(encoding="utf-8")))
+
+    def backup(self, show: LightShow) -> Path | None:
+        """Copia de un archivo antes de regenerarlo (`<id>.v<formato>.json`, una por formato): así
+        nunca se pierde lo que había, aunque fueran eventos generados cambiados a mano."""
+        p = self.path(show.track_id)
+        dst = p.with_name(f"{p.stem}.v{show.format_version}.json")
+        if dst.exists() or not p.exists():
+            return None
+        self.dir.mkdir(parents=True, exist_ok=True)
+        dst.write_text(json.dumps(show.to_dict(), ensure_ascii=False, indent=2), encoding="utf-8")
+        return dst
+
+    def backups(self, track_id: str) -> list[LightShow]:
+        p = self.path(track_id)
+        out = []
+        for f in sorted(self.dir.glob(f"{p.stem}.v*.json")):
+            try:
+                out.append(LightShow.from_dict(json.loads(f.read_text(encoding="utf-8"))))
+            except (OSError, ValueError):
+                continue
+        return out
 
     def save(self, show: LightShow) -> Path:
         self.dir.mkdir(parents=True, exist_ok=True)

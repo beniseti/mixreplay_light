@@ -107,11 +107,11 @@ def attach(ctl) -> None:
             from .palette import palette_for
             from .show import ShowStore, generate_show
             tid = str(track.get("id") or "")
-            show = ShowStore(ctl.cfg.resolve_path(ctl.cfg.lights.events_dir)).load(tid) if tid else None
-            if show is None or show.outdated:
-                show = generate_show(tid, "", analysis, ctl.cfg.lights.rules,
-                                     palette_for(track.get("camelot"), tid or None))
-            return show
+            old = ShowStore(ctl.cfg.resolve_path(ctl.cfg.lights.events_dir)).load(tid) if tid else None
+            if old is not None and not old.outdated:
+                return old
+            return generate_show(tid, "", analysis, ctl.cfg.lights.rules,
+                                 palette_for(track.get("camelot"), tid or None)).keep_manual_from(old)
         recorder.mix_extras[LIGHTS_KEY] = lambda tracks: session_lights_block(tracks, read_track_analysis, show_for)
 
 

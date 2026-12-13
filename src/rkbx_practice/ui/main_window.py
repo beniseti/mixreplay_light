@@ -217,6 +217,7 @@ class HistoryDialog(QDialog):
         split = QSplitter(Qt.Horizontal)
         split.setHandleWidth(12)
         self.list = QListWidget()
+        self.list.setSelectionMode(QAbstractItemView.ExtendedSelection)   # borrar varias (Ctrl/Mayús)
         self.text = QPlainTextEdit()
         self.text.setReadOnly(True)
         mono = QFont(theme.mono_family() if theme.is_neon() else "Consolas")
@@ -243,6 +244,16 @@ class HistoryDialog(QDialog):
                                       "revisarla en cualquier navegador o compartirla de forma privada"))
         self.upload_btn.clicked.connect(self._upload)
         row.addWidget(self.upload_btn)
+        self.tracklist_btn = QPushButton(tr("📋 Copiar tracklist"))
+        self.tracklist_btn.setToolTip(tr("Copia la lista de temas con sus tiempos, lista para pegar en "
+                                         "Mixcloud o SoundCloud junto con el archivo de audio"))
+        self.tracklist_btn.clicked.connect(self._copy_tracklist)
+        row.addWidget(self.tracklist_btn)
+        self.delete_btn = QPushButton(tr("🗑 Borrar"))
+        self.delete_btn.setToolTip(tr("Borra de este PC las sesiones elegidas (datos y audio). "
+                                      "Ctrl o Mayús + clic para elegir varias"))
+        self.delete_btn.clicked.connect(self._delete)
+        row.addWidget(self.delete_btn)
         row.addStretch(1)
         close = QPushButton(tr("Cerrar"))
         close.clicked.connect(self.accept)
@@ -285,6 +296,42 @@ class HistoryDialog(QDialog):
                                       "Pulsa «Iniciar grabación» para grabar una."))
             listen.setEnabled(False)           # sin sesiones no hay nada que escuchar ni subir
             self.upload_btn.setEnabled(False)
+
+    def _copy_tracklist(self) -> None:
+        item = self.list.currentItem()
+        if item is None:
+            return
+        from ..history.recorder import build_tracklist, tracklist_text
+        try:
+            data = self._load(item.data(Qt.UserRole))
+        except Exception:  # noqa: BLE001
+            return
+        text = tracklist_text(data.get("tracklist") or build_tracklist(data))
+        if not text:
+            self.cloud_label.setText(tr("Esta sesión no tiene temas identificados."))
+            return
+        QApplication.clipboard().setText(text)
+        self.cloud_label.setText(tr("Tracklist copiada. El audio está en {path}",
+                                    path=str(Path(item.data(Qt.UserRole)).parent)))
+
+    def _delete(self) -> None:
+        items = self.list.selectedItems()
+        if not items:
+            return
+        if len(items) == 1:
+            msg = tr("¿Borrar esta sesión y su audio de este PC? No se puede deshacer.\n\n{name}",
+                     name=items[0].text())
+        else:
+            msg = tr("¿Borrar {n} sesiones y su audio de este PC? No se puede deshacer.", n=len(items))
+        if QMessageBox.question(self, tr("Borrar sesión"), msg) != QMessageBox.Yes:
+            return
+        from ..history.recorder import delete_session
+        for item in items:
+            delete_session(item.data(Qt.UserRole))
+            self.list.takeItem(self.list.row(item))
+        if not self.list.count():
+            self.text.setPlainText(tr("Todavía no hay sesiones grabadas.\n\n"
+                                      "Pulsa «Iniciar grabación» para grabar una."))
 
     def _listen(self) -> None:
         import webbrowser
@@ -416,6 +463,11 @@ class PracticePage(QWidget):
             self.rec_button.setStyleSheet("min-height: 24px; border-radius: 20px;")
         self.rec_button.clicked.connect(win.set_recording)
         rec_row.addWidget(self.rec_button, 1)
+        # Tras generar se ocultan los ajustes (pedido del usuario); este botón los vuelve a mostrar.
+        self.show_settings_button = QPushButton(tr("⚙ Cambiar sesión"))
+        self.show_settings_button.clicked.connect(lambda: self._set_settings_visible(True))
+        self.show_settings_button.setVisible(False)
+        rec_row.addWidget(self.show_settings_button)
         root.addLayout(rec_row)
 
         # --- sugerencia y lista ------------------------------------------
@@ -517,6 +569,14 @@ class PracticePage(QWidget):
             self.info_label.setText("")
         self.win.statusBar().clearMessage()   # el aviso anterior («… no está en la sesión») ya no vale
         self.refresh_session()
+        # Pedido del usuario: con la sesión generada, ocultar los ajustes y empezar a grabar.
+        self._set_settings_visible(False)
+        if not self.ctl.recorder.recording:
+            self.win.set_recording(True)
+
+    def _set_settings_visible(self, visible: bool) -> None:
+        self.settings_box.setVisible(visible)
+        self.show_settings_button.setVisible(not visible)
 
     def refresh_session(self) -> None:
         s = self.ctl.session
@@ -698,6 +758,7 @@ class PracticePage(QWidget):
                 self.status(tr("Grabando sesión…"), 3000)
         else:
             self._record_started = None
+            self._set_settings_visible(True)      # pedido del usuario: al parar, ajustes otra vez
             self.rec_button.setText(tr("● Iniciar grabación"))
             self.rec_button.setToolTip("")
 
@@ -710,6 +771,9 @@ class PracticePage(QWidget):
                 self._auto_upload(path)
             else:
                 self._offer_upload(path)
+        elif self.cfg.history.require_audio:
+            self.status((msg + " · " if msg else "")
+                        + tr("No se ha guardado la sesión: no se grabó audio"), 15000)
 
     def _offer_upload(self, path) -> None:
         """Al acabar de grabar (sin subida automática): ventana para subirla a la nube o, si el
@@ -1033,9 +1097,43 @@ class MainWindow(QMainWindow):
         if not can_calibrate(self.cfg):
             return
         from .calibrate_dialog import CalibrateDialog
-        # Al guardar, la lectura en vivo se reconecta y carga los offsets nuevos.
-        CalibrateDialog(self.cfg, self, on_saved=lambda _p: self.ctl.reconnect_live(),
-                        library=getattr(self.ctl, "library", None)).exec()
+        saved: list[Path] = []
+
+        def on_saved(path):
+            # Al guardar, la lectura en vivo se reconecta y carga los offsets nuevos.
+            saved.append(Path(path))
+            self.ctl.reconnect_live()
+
+        CalibrateDialog(self.cfg, self, on_saved=on_saved, library=getattr(self.ctl, "library", None)).exec()
+        if saved:
+            self.offer_offsets_submit(saved[-1])
+
+    def offer_offsets_submit(self, path: Path) -> None:
+        """Calibradores: envía la tabla calibrada al equipo para revisarla y publicarla para todos."""
+        from ..cloud.account import should_submit_offsets
+        if not should_submit_offsets(self.cfg):
+            return
+        from PySide6.QtWidgets import QInputDialog
+        note, ok = QInputDialog.getMultiLineText(
+            self, tr("Enviar la calibración"),
+            tr("¿Enviar los offsets de Rekordbox {version} para revisarlos? Si están bien, se publicarán "
+               "para todos los usuarios.\n\nNota opcional (controladora, qué datos has calibrado, dudas…):",
+               version=path.stem))
+        if not ok:
+            return
+        try:
+            import json
+            from ..cloud.client import client_for
+            table = json.loads(path.read_text(encoding="utf-8"))
+            client_for(self.cfg).submit_offsets(table, note)
+        except Exception as exc:  # noqa: BLE001
+            QMessageBox.warning(self, tr("Enviar la calibración"),
+                                tr("No se pudo enviar: {error}. El archivo sigue guardado en {path}.",
+                                   error=exc, path=path))
+            return
+        QMessageBox.information(self, tr("Enviar la calibración"),
+                                tr("¡Gracias! Hemos recibido la calibración de Rekordbox {version}. "
+                                   "Te avisaremos cuando esté revisada.", version=path.stem))
 
     def show_history(self) -> None:
         HistoryDialog(self.cfg, self, open_review=self.ctl.open_review).exec()
@@ -1237,6 +1335,11 @@ def show_login(cfg: AppConfig, library: InMemoryLibrary, ctl: PracticeController
     lw = LoginWindow(cfg, check_first=check_first, message=message)
 
     def accepted(state) -> None:
+        # Primera vez con la cuenta: decks, controladora y nivel (pedido del usuario)
+        from .profile_dialog import ask_profile, needs_profile
+        if needs_profile(getattr(state, "account", None)):
+            lw.hide()
+            ask_profile(cfg)
         open_main_window(cfg, library, ctl, module, account_state=state)
         lw.close()
         if getattr(app, "_login_window", None) is lw:

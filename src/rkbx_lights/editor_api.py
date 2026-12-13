@@ -151,9 +151,12 @@ class EditorApi:
 
     def _show(self, method: str, track, rest: list[str], body: bytes | None):
         if method == "GET" and not rest:
-            show = self.manager.store.load(track.id)
+            old = self.manager.store.load(track.id)
+            show = old
             if show is None or show.outdated:
                 show = self.manager.generate(track, self._analyze(track))
+                if show is not None:
+                    show.keep_manual_from(old)     # a mano y subescenas se conservan
             if show is None:
                 return _error(404, "No se pudo preparar el espectáculo (sin análisis de Rekordbox)")
             return _json(200, show_payload(show))
@@ -164,6 +167,8 @@ class EditorApi:
             return _json(200, show_payload(show))
         if method == "POST" and rest == ["regenerate"]:
             show = self.manager.generate(track, self._analyze(track))
+            if show is not None:
+                show.keep_manual_from(self.manager.store.load(track.id))
             if show is None:
                 return _error(404, "No se pudo preparar el espectáculo (sin análisis de Rekordbox)")
             return _json(200, show_payload(show))
