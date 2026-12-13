@@ -6,7 +6,6 @@
  ">Gestionar suscripción (pago, facturas, cancelar)<": ">Manage subscription (payment, invoices, cancel)<",
  ">Sesiones en la nube<": ">Sessions in the cloud<",
  "Se suben desde la app: menú Archivo → «Cuenta en la nube…» y, en el Histórico, «☁ Subir a la nube».": "Upload them from the app: menu File → “Cloud account…” and, in History, “☁ Upload to the cloud”.",
- "<th>Fecha</th><th>Origen</th><th>Duración</th><th>Temas</th><th>Transiciones</th>": "<th>Date</th><th>Source</th><th>Duration</th><th>Tracks</th><th>Transitions</th>",
  ">Cargando…<": ">Loading…<",
  ">Equipos con la app conectados<": ">Computers connected with the app<",
  ">Seguridad y datos<": ">Security and data<",
@@ -106,5 +105,8 @@
  " de ${ME.max_sessions} ": " of ${ME.max_sessions} ",
  "`para subir más, mejora el plan o borra alguna sesión.`": "`to upload more, upgrade your plan or delete a session.`",
  ">Mejorar el plan</a>": ">Upgrade plan</a>",
- "Pago de prueba (sandbox, solo administradores)": "Test payment (sandbox, admins only)"
+ "Pago de prueba (sandbox, solo administradores)": "Test payment (sandbox, admins only)",
+ "title=\"Renombrar\">✏</button>": "title=\"Rename\">✏</button>",
+ "\"Nombre de la sesión:\"": "\"Session name:\"",
+ "<th>Fecha</th><th>Nombre</th><th>Duración</th><th>Temas</th><th>Transiciones</th>": "<th>Date</th><th>Name</th><th>Duration</th><th>Tracks</th><th>Transitions</th>"
 }

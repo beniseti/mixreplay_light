@@ -982,6 +982,17 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
             service.delete_session(s, db, store, user, cs)
             return {"ok": True}
 
+    @app.patch("/api/v1/sessions/{cs_id}")
+    async def rename_session(request: Request, cs_id: str):
+        body = await request.json()
+        with Session_() as db:
+            user = auth(request, db)
+            cs = db.get(CloudSession, cs_id)
+            if cs is None or cs.user_id != user.id:
+                raise ServiceError(404, "No existe")
+            service.rename_session(db, cs, str(body.get("name") or ""))
+            return {"ok": True, "name": service._session_name(cs)}
+
     @app.get("/api/v1/sessions/{cs_id}/download/{kind}")
     def download(request: Request, cs_id: str, kind: str):
         """Descarga de los archivos propios (solo el dueño de la sesión)."""

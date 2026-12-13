@@ -18,7 +18,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QActionGroup, QBrush, QColor, QFont, QKeySequence
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog,
+from PySide6.QtWidgets import (QInputDialog, QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog,
                                QDoubleSpinBox, QFrame, QGridLayout, QHBoxLayout, QHeaderView,
                                QLabel, QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
                                QPlainTextEdit, QProgressBar, QPushButton, QSplitter, QTabWidget,
@@ -249,6 +249,9 @@ class HistoryDialog(QDialog):
                                          "Mixcloud o SoundCloud junto con el archivo de audio"))
         self.tracklist_btn.clicked.connect(self._copy_tracklist)
         row.addWidget(self.tracklist_btn)
+        rename_btn = QPushButton(tr("✏ Renombrar"))
+        rename_btn.clicked.connect(self._rename)
+        row.addWidget(rename_btn)
         self.delete_btn = QPushButton(tr("🗑 Borrar"))
         self.delete_btn.setToolTip(tr("Borra de este PC las sesiones elegidas (datos y audio). "
                                       "Ctrl o Mayús + clic para elegir varias"))
@@ -279,7 +282,8 @@ class HistoryDialog(QDialog):
             try:
                 data = load_session(path)
                 label = (f"{data.get('started_at', '')[:16].replace('T', ' ')}  ·  "
-                         f"{data.get('source') or '—'}  ·  {len(data.get('transitions', []))} trans.")
+                         f"{data.get('name') or data.get('source') or '—'}  ·  "
+                         f"{len(data.get('transitions', []))} trans.")
             except Exception:  # noqa: BLE001
                 label = tr("{path} (ilegible)", path=path.name)
             if path.stem in uploaded:
@@ -296,6 +300,25 @@ class HistoryDialog(QDialog):
                                       "Pulsa «Iniciar grabación» para grabar una."))
             listen.setEnabled(False)           # sin sesiones no hay nada que escuchar ni subir
             self.upload_btn.setEnabled(False)
+
+    def _rename(self) -> None:
+        item = self.list.currentItem()
+        if item is None:
+            return
+        from ..history.recorder import rename_session
+        path = item.data(Qt.UserRole)
+        try:
+            cur = self._load(path)
+        except Exception:  # noqa: BLE001
+            return
+        name, ok = QInputDialog.getText(self, tr("Nombre de la sesión"), tr("¿Cómo quieres llamar a esta sesión?"),
+                                        text=cur.get("name") or cur.get("source") or "")
+        if not ok or not name.strip():
+            return
+        rename_session(path, name)
+        item.setText(f"{cur.get('started_at', '')[:16].replace('T', ' ')}  ·  {name.strip()}  ·  "
+                     f"{len(cur.get('transitions', []))} trans.")
+        self._select(item, None)
 
     def _copy_tracklist(self) -> None:
         item = self.list.currentItem()
@@ -776,9 +799,25 @@ class PracticePage(QWidget):
             self.rec_button.setText(tr("● Iniciar grabación"))
             self.rec_button.setToolTip("")
 
+    def _ask_name(self, path) -> None:
+        """Pedido del usuario: poner nombre a la sesión al guardarla."""
+        from ..history.recorder import load_session, rename_session
+        try:
+            default = load_session(path).get("source") or ""
+        except Exception:  # noqa: BLE001
+            return
+        name, ok = QInputDialog.getText(self, tr("Nombre de la sesión"),
+                                        tr("¿Cómo quieres llamar a esta sesión?"), text=default)
+        if ok and name.strip():
+            try:
+                rename_session(path, name)
+            except OSError:
+                pass
+
     def saved(self, path) -> None:
         msg, self._auto_stop_msg = self._auto_stop_msg, None
         if path:
+            self._ask_name(path)
             self.status((msg + " · " if msg else "") + tr("Sesión guardada en {path}", path=path),
                         20000 if msg else 10000)
             if self.cfg.cloud.auto_upload:

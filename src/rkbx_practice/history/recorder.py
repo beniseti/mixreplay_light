@@ -359,6 +359,20 @@ def delete_session(path: str | Path) -> list[Path]:
     return _delete_stem(path.parent, path.stem)
 
 
+def rename_session(path: str | Path, name: str) -> None:
+    """Pone nombre a una sesión guardada (pedido del usuario: nombrarla al guardar)."""
+    path = Path(path)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["name"] = name.strip()[:120] or None
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp.replace(path)
+
+
+def session_title(data: dict) -> str:
+    return data.get("name") or data.get("source") or "—"
+
+
 def load_session(path: str | Path) -> dict:
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
@@ -366,6 +380,7 @@ def load_session(path: str | Path) -> dict:
 def summarize(data: dict) -> str:
     """Resumen legible (en español) de una sesión grabada."""
     lines = [
+        *( [f"Nombre: {data['name']}"] if data.get("name") else [] ),
         f"Sesión: {data.get('started_at')} → {data.get('ended_at')}",
         f"Origen: {data.get('source') or '—'}",
         f"Temas cargados: {len(data.get('tracks', []))}",
