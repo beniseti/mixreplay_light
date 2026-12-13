@@ -17,6 +17,8 @@ dependencies = [
 tools = ["numpy>=1.26"]
 # Grabación del audio de la sesión: captura WASAPI (loopback) y archivos FLAC/WAV/OGG.
 audio = ["soundcard>=0.4.3", "soundfile>=0.12", "numpy>=1.26"]
+# Mixxx (mapeo por un puerto MIDI virtual) y Serato (mandos de la controladora): entrada MIDI.
+midi = ["mido>=1.3", "python-rtmidi>=1.5"]
 dev = ["pytest>=8"]
 
 [project.scripts]
@@ -26,7 +28,7 @@ rkbx-practice = "rkbx_practice.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-rkbx_practice = ["review/*.html", "review/*.json", "ui/fonts/*.ttf", "ui/fonts/OFL.txt", "ui/assets/*.png"]
+rkbx_practice = ["dj/mixxx_mapping/*", "review/*.html", "review/*.json", "ui/fonts/*.ttf", "ui/fonts/OFL.txt", "ui/assets/*.png"]
 rkbx_lights = ["*.html"]
 
 [tool.pytest.ini_options]

@@ -814,7 +814,8 @@ class MainWindow(QMainWindow):
         if neon_on:
             hl.addWidget(neon.brand(20))
             hl.addStretch(1)
-        self.conn_label = QLabel(tr("● Buscando Rekordbox…"))
+        self.conn_label = QLabel(tr("● Buscando {software}…", software=getattr(getattr(self.ctl, "backend", None),
+                                                                   "name", "Rekordbox")))
         self.conn_label.setWordWrap(not neon_on)
         if neon_on:
             self.conn_label.setProperty("role", "pill")
@@ -1162,7 +1163,8 @@ class MainWindow(QMainWindow):
     def on_status(self, status: ConnectionStatus) -> None:
         color = (NEON_MODE_COLORS if theme.is_neon() else MODE_COLORS)[status.mode]
         version = f" {status.version}" if status.version else ""
-        text = tr("Rekordbox{version} — {mode}", version=version, mode=tr(status.mode.label_es))
+        text = tr("{software}{version} — {mode}", software=getattr(status, "software", "Rekordbox"),
+                  version=version, mode=tr(status.mode.label_es))
         if getattr(status, "offsets_from", None):
             # Offsets de otra versión de la misma serie (offset_store, paso 4): que se vea que son de prueba
             text += tr(" · offsets de {other}, de prueba", other=status.offsets_from)
@@ -1273,7 +1275,12 @@ def start_splash(cfg: AppConfig):
     app = ensure_app(cfg)
     if not splash.enabled(cfg):
         return None
-    sp = splash.Splash()
+    try:
+        from ..dj import resolve_backend
+        software = resolve_backend(cfg).name
+    except Exception:  # noqa: BLE001
+        software = "Rekordbox"
+    sp = splash.Splash(software)
     sp.show()
     app.processEvents()
     app._splash = sp

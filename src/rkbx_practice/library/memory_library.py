@@ -97,6 +97,10 @@ class InMemoryLibrary:
         if not key:
             return None
         tid = self._by_file.get(key)
+        if tid is None and key[1:2] == ":":
+            # Ruta con letra de unidad contra una guardada sin ella (Serato)
+            rest = key[2:].lstrip("/")
+            tid = self._by_file.get(rest) or self._by_file.get("/" + rest)
         if tid is None and ":" not in key[:3]:
             # Serato guarda rutas sin la letra de unidad: se compara por el final
             tail = "/" + key.lstrip("/")
