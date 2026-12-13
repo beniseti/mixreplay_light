@@ -45,6 +45,7 @@ class LightsManager:
             self.sender.add_target("127.0.0.1", cfg.lights.simulator_port)
         self.simulator = None
         self.external_simulator = False
+        self.web = None                  # servidor de las páginas de Mixlight (webserver.py)
         from .palette import palette_for
 
         def track_palette(tid):
@@ -232,6 +233,26 @@ class LightsManager:
         except Exception:  # noqa: BLE001
             log.exception("No se pudo enviar a las luces")
             return False
+
+    # --- páginas web de Mixlight en el PC (Escenario, Mis tiras) ---------------
+    def start_web(self, lang: str = "es") -> "LightsWebServer":
+        """Arranca (una vez) el servidor local de las páginas de Mixlight. Devuelve el servidor."""
+        from .webserver import LightsWebServer
+        if self.web is None:
+            web = LightsWebServer(self.cfg, self, lang=lang)
+            web.start()
+            self.web = web
+        self.web.lang = lang if lang in ("es", "en") else "es"
+        return self.web
+
+    def web_url(self, page: str, lang: str = "es") -> str:
+        """Dirección de una página de Mixlight («escenario», «tiras») para abrirla en el navegador."""
+        return self.start_web(lang).url(page)
+
+    def stop_web(self) -> None:
+        if self.web is not None:
+            self.web.stop()
+            self.web = None
 
     def stop_simulator(self) -> None:
         if self.simulator is not None:

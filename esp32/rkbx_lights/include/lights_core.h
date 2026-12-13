@@ -27,7 +27,7 @@ struct StripLayout {
 };
 
 // Forma de la tira vista desde arriba (diseñador de escenario).
-enum class Shape : uint8_t { Line = 0, Arc = 1, Circle = 2, Corner = 3, Rect = 4 };
+enum class Shape : uint8_t { Line = 0, Arc = 1, Circle = 2, Corner = 3, Rect = 4, VLine = 5 };
 
 // Dónde está cada tira en la sala (diseñador de escenario de la app, vista desde arriba).
 // x, y: centro de la tira (0..1 del ancho/fondo de la sala); angle: grados (0 = horizontal);
@@ -35,6 +35,8 @@ enum class Shape : uint8_t { Line = 0, Arc = 1, Circle = 2, Corner = 3, Rect = 4
 // otro extremo. Los efectos que recorren el espacio (ola, persecución) usan la x de la sala.
 // shape: Shape; bend: grados del arco (Arc) o del giro de la esquina (Corner); split: dónde dobla
 // la esquina (0..1 del largo); ratio: ancho/alto del rectángulo (Rect).
+// VLine: tira en vertical (sube desde su altura `z`); vista desde arriba es un punto, así que todas
+// sus luces tienen la misma x en la sala. La altura (`z` del comando) no se usa aquí.
 // Misma geometría que src/rkbx_practice/lights/layout.py (shape_local) y el simulador.
 struct StripGeometry {
   float x, y, angle, len;
@@ -43,14 +45,14 @@ struct StripGeometry {
   float bend, split, ratio;
 };
 
-Shape parseShape(const char* name);       // "line", "arc", "circle", "corner", "rect"
+Shape parseShape(const char* name);       // "line", "arc", "circle", "corner", "rect", "vline"
 // Punto `t` (0..1 desde la entrada de datos) de la tira, relativo a su centro y sin girar,
 // en las mismas unidades que g.len (fracción del ancho de la sala).
 void shapeLocal(const StripGeometry& g, float t, float& u, float& v);
 
 enum class Fx : uint8_t {
   None, Color, Off, Pulse, Breathe, Alternate, Chase, Wave, Twinkle,   // fondos
-  Flash, Strobe, Rainbow, Build, Prebuild, Identify, Unknown,         // temporales
+  Flash, Strobe, Rainbow, Build, Prebuild, Identify, Last, Unknown,   // temporales
   Sync,                                                                // re-alinear el beat
   Layout,                                                              // cambiar el montaje
   Brightness                                                           // intensidad máxima

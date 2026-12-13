@@ -1,0 +1,234 @@
+// Mixlight — montaje de las luces en la web (mismas reglas que src/rkbx_lights/layout.py).
+//
+// El montaje es el JSON de `lights.layout` (config.json): {strips: [...], stage: {width_m, depth_m},
+// controllers: [...], objects: [...]}, en metros y fracciones de la sala. Las páginas editan una
+// copia y la mandan a `api/layout`, que la normaliza de nuevo (límites, pines) en el PC o la nube.
+
+import { shapeLocal, shapeHeight, stageSize, CM_PER_LED, SHAPES } from "./fx.js";
+
+export const MAX_STRIPS = 8, MAX_SEGMENTS = 8, MAX_LEDS = 1000, MAX_ZONES = 64, MAX_BOARDS = 4, MAX_TOTAL_STRIPS = 32;
+export const CHANNEL_PINS = [25, 26, 27, 14, 32, 33, 13, 4];
+export const SAFE_PINS = [4, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33];
+export const OBJECT_SIZE = { booth: [1.6, 0.7], speaker: [0.4, 0.4] };
+export const BOARD_W_M = 0.30, BOARD_H_M = 0.16, ROOM_MARGIN = 0.2;
+export const MAX_HEIGHT_M = 20;
+export const BOARD_COLORS = ["#4dabf7", "#ffa94d", "#69db7c", "#da77f2"];
+export const DEFAULT_BEND = { arc: 180, corner: 90 };
+export { SHAPES };
+
+export const clone = (o) => JSON.parse(JSON.stringify(o));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const r4 = (v) => Math.round(v * 10000) / 10000;
+
+// Valores por defecto (como normalize_layout): posición, largo, placas.
+export function fillDefaults(layout) {
+  const L = layout || {};
+  if (!Array.isArray(L.strips) || !L.strips.length) L.strips = [0, 1, 2].map(() => ({ leds: 14, segments: 3 }));
+  const [w, d] = stageSize(L);
+  L.stage = { width_m: w, depth_m: d };
+  if (!Array.isArray(L.controllers) || !L.controllers.length) L.controllers = [{ name: "Placa 1" }];
+  if (!Array.isArray(L.objects)) L.objects = [];
+  const n = L.strips.length;
+  L.strips.forEach((s, i) => {
+    s.leds = clamp(Math.round(Number(s.leds) || 14), 1, MAX_LEDS);
+    s.segments = clamp(Math.round(Number(s.segments) || 1), 1, Math.min(MAX_SEGMENTS, s.leds));
+    if (s.x === undefined || s.x === null) s.x = 0.5;
+    if (s.y === undefined || s.y === null) s.y = (i + 1) / (n + 1);
+    s.angle = Number(s.angle) || 0;
+    s.reverse = !!s.reverse;
+    if (!(Number(s.length_cm) > 0)) s.length_cm = s.leds * CM_PER_LED;
+    if (!SHAPES.includes(s.shape)) s.shape = "line";
+    s.split = clamp(Number(s.split ?? 0.5), 0.05, 0.95);
+    s.ratio = clamp(Number(s.ratio ?? 2), 0.1, 10);
+    s.z = clamp(Number(s.z) || 0, 0, MAX_HEIGHT_M);
+    s.controller = clamp(Math.round(Number(s.controller) || 0), 0, L.controllers.length - 1);
+  });
+  return L;
+}
+
+export const lengthM = (s) => (Number(s.length_cm) > 0 ? Number(s.length_cm) : (Number(s.leds) || 14) * CM_PER_LED) / 100;
+export const bendDeg = (s) => (s.bend === undefined || s.bend === null) ? (DEFAULT_BEND[s.shape] || 0) : Number(s.bend);
+export function geom(s) {
+  return { len: lengthM(s), rev: !!s.reverse, shape: s.shape || "line", bend: bendDeg(s),
+           split: Number(s.split ?? 0.5), ratio: Number(s.ratio ?? 2), z: Number(s.z) || 0 };
+}
+
+// Punto t (0..1 desde la entrada de datos) de la tira, en metros: [x, y] en planta y altura.
+export function stripPoint(s, t, stage) {
+  const [u, v] = shapeLocal(geom(s), t), a = (Number(s.angle) || 0) * Math.PI / 180;
+  return [s.x * stage[0] + Math.cos(a) * u - Math.sin(a) * v, s.y * stage[1] + Math.sin(a) * u + Math.cos(a) * v];
+}
+export const stripHeight = (s, t) => (Number(s.z) || 0) + shapeHeight(geom(s), t);
+
+export function boardPos(layout, i) {
+  const c = layout.controllers[i] || {}, n = layout.controllers.length;
+  if (c.x !== undefined && c.x !== null && c.y !== undefined && c.y !== null) return [c.x, c.y];
+  return [(i + 1) / (n + 1), 0.92];
+}
+
+export function objectSize(o) {
+  const [dw, dd] = OBJECT_SIZE[o.kind] || [0.5, 0.5];
+  return [Number(o.width_m) || dw, Number(o.depth_m) || dd];
+}
+export function objectCorners(o, stage) {
+  const [w, d] = objectSize(o), a = (Number(o.angle) || 0) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+  const cx = o.x * stage[0], cy = o.y * stage[1];
+  return [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([u, v]) => [cx + ca * u - sa * v, cy + sa * u + ca * v]);
+}
+
+// --- elementos del escenario: ["strip", i] · ["board", i] · ["object", i] ------------------------
+export function items(layout) {
+  return [...layout.strips.map((_, i) => ["strip", i]), ...layout.controllers.map((_, i) => ["board", i]),
+          ...layout.objects.map((_, i) => ["object", i])];
+}
+export function centerOf(layout, kind, i) {
+  const st = stageSize(layout);
+  if (kind === "board") { const [x, y] = boardPos(layout, i); return [x * st[0], y * st[1]]; }
+  const it = kind === "strip" ? layout.strips[i] : layout.objects[i];
+  return [it.x * st[0], it.y * st[1]];
+}
+export function moveTo(layout, kind, i, cx, cy) {
+  const st = stageSize(layout);
+  const it = kind === "board" ? layout.controllers[i] : kind === "strip" ? layout.strips[i] : layout.objects[i];
+  it.x = r4(cx / st[0]); it.y = r4(cy / st[1]);
+}
+export function bbox(layout, kind, i) {
+  const st = stageSize(layout);
+  let pts;
+  if (kind === "board") {
+    const [cx, cy] = centerOf(layout, "board", i);
+    return [cx - BOARD_W_M / 2, cy - BOARD_H_M / 2, cx + BOARD_W_M / 2, cy + BOARD_H_M / 2];
+  }
+  if (kind === "object") pts = objectCorners(layout.objects[i], st);
+  else pts = Array.from({ length: 65 }, (_, k) => stripPoint(layout.strips[i], k / 64, st));
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+}
+
+// Igual que layout.py room_to_fit: [dx, dy, ancho, fondo] o null si todo cabe. La sala solo crece.
+export function roomToFit(boxes, stage, margin = ROOM_MARGIN) {
+  if (!boxes.length) return null;
+  const [w, d] = stage;
+  const l = Math.min(...boxes.map(b => b[0])), t = Math.min(...boxes.map(b => b[1]));
+  const r = Math.max(...boxes.map(b => b[2])), btm = Math.max(...boxes.map(b => b[3]));
+  const dx = l < 0 ? margin - l : 0, dy = t < 0 ? margin - t : 0;
+  const nw = Math.max(w + dx, r > w ? r + dx + margin : 0), nd = Math.max(d + dy, btm > d ? btm + dy + margin : 0);
+  if (dx === 0 && dy === 0 && nw <= w + 1e-6 && nd <= d + 1e-6) return null;
+  return [dx, dy, Math.ceil(nw * 10 - 1e-6) / 10, Math.ceil(nd * 10 - 1e-6) / 10];
+}
+
+// Igual que layout.py align_offsets.
+export function alignOffsets(boxes, mode, stage) {
+  if (!boxes.length) return [];
+  let l, t, r, b;
+  if (boxes.length === 1) [l, t, r, b] = [0, 0, stage[0], stage[1]];
+  else {
+    l = Math.min(...boxes.map(x => x[0])); t = Math.min(...boxes.map(x => x[1]));
+    r = Math.max(...boxes.map(x => x[2])); b = Math.max(...boxes.map(x => x[3]));
+  }
+  return boxes.map(([bl, bt, br, bb]) => {
+    let dx = 0, dy = 0;
+    if (mode === "left") dx = l - bl;
+    else if (mode === "right") dx = r - br;
+    else if (mode === "hcenter") dx = (l + r) / 2 - (bl + br) / 2;
+    else if (mode === "top") dy = t - bt;
+    else if (mode === "bottom") dy = b - bb;
+    else if (mode === "vcenter") dy = (t + b) / 2 - (bt + bb) / 2;
+    return [dx, dy];
+  });
+}
+
+// La sala crece (y se corre) para que quepa todo. Devuelve true si cambió.
+export function growRoom(layout) {
+  const its = items(layout);
+  const fit = roomToFit(its.map(k => bbox(layout, ...k)), stageSize(layout));
+  if (!fit) return false;
+  const [sx, sy, nw, nd] = fit;
+  const centers = its.map(k => [k, centerOf(layout, ...k)]);
+  layout.stage = { width_m: nw, depth_m: nd };
+  centers.forEach(([k, [cx, cy]]) => moveTo(layout, ...k, cx + sx, cy + sy));
+  return true;
+}
+
+// Cambia el tamaño de la sala sin mover nada (cada cosa sigue en sus metros); nunca más pequeña
+// que lo que hay dentro.
+export function setRoom(layout, w, d) {
+  const its = items(layout), centers = its.map(k => [k, centerOf(layout, ...k)]);
+  layout.stage = { width_m: Math.max(0.5, w), depth_m: Math.max(0.5, d) };
+  centers.forEach(([k, [cx, cy]]) => moveTo(layout, ...k, cx, cy));
+  growRoom(layout);
+}
+
+export function align(layout, sel, mode) {
+  if (!sel.length) return;
+  const boxes = sel.map(k => bbox(layout, ...k));
+  alignOffsets(boxes, mode, stageSize(layout)).forEach(([dx, dy], j) => {
+    const [cx, cy] = centerOf(layout, ...sel[j]);
+    moveTo(layout, ...sel[j], cx + dx, cy + dy);
+  });
+  growRoom(layout);
+}
+
+// --- zonas y placas -----------------------------------------------------------------------------
+// Las tiras van ordenadas por placa (así se numeran las zonas). Orden estable.
+export function sortByBoard(layout) {
+  layout.strips = layout.strips.map((s, i) => [s, i]).sort((a, b) => (a[0].controller || 0) - (b[0].controller || 0) || a[1] - b[1]).map(x => x[0]);
+  return layout;
+}
+export function firstZone(layout, index) {
+  return 1 + layout.strips.slice(0, index).reduce((n, s) => n + s.segments, 0);
+}
+export const totalZones = (layout) => layout.strips.reduce((n, s) => n + s.segments, 0);
+export const stripsOnBoard = (layout, b) => layout.strips.filter(s => (s.controller || 0) === b).length;
+
+// Pines que usan las otras tiras de la misma placa.
+export function takenPins(layout, index) {
+  const b = layout.strips[index].controller || 0;
+  return new Set(layout.strips.filter((s, i) => i !== index && (s.controller || 0) === b).map(s => s.pin));
+}
+// Pin libre para una tira nueva de la placa `board` (como _fix_pins).
+export function freePin(layout, board) {
+  const used = new Set(layout.strips.filter(s => (s.controller || 0) === board).map(s => s.pin));
+  const order = [...CHANNEL_PINS, ...SAFE_PINS.filter(p => !CHANNEL_PINS.includes(p))];
+  return order.find(p => !used.has(p));
+}
+
+// Cambiar pines o el nº de tiras de una placa obliga a reiniciarla (layout.py needs_restart).
+export function needsRestart(oldL, newL) {
+  const key = (L) => JSON.stringify(L.strips.map(s => [s.controller || 0, s.pin]));
+  return key(oldL) !== key(newL);
+}
+
+// «Buscar placas»: para cada identificador encontrado, a qué placa va (índice), "new" o null
+// (layout.py suggest_assignment).
+export function suggestAssignment(controllers, ids) {
+  const free = controllers.map((c, i) => [c, i]).filter(([c]) => !c.id).map(([, i]) => i);
+  let room = MAX_BOARDS - controllers.length;
+  return ids.map(bid => {
+    const known = controllers.findIndex(c => c.id === bid);
+    if (known >= 0) return known;
+    if (free.length) return free.shift();
+    if (room > 0) { room--; return "new"; }
+    return null;
+  });
+}
+export function applyAssignment(controllers, pairs, newName) {
+  let out = controllers.map(c => ({ ...c }));
+  pairs.forEach(([bid, target]) => {
+    if (target === null || target === undefined || target === "") return;
+    out = out.map(c => (c.id === bid ? { ...c, id: undefined } : c));
+    if (target === "new") {
+      if (out.length >= MAX_BOARDS) return;
+      out.push({ name: newName(out.length + 1), id: bid });
+    } else if (out[target]) out[target].id = bid;
+  });
+  out.forEach(c => { if (!c.id) delete c.id; });
+  return out;
+}
+
+// Puntos de luz de una tira a partir de su largo y los LEDs por metro. En WS2811 de 12 V cada
+// chip controla 3 LEDs: 3 LEDs = 1 punto de luz.
+export function pointsFromLength(lengthCm, ledsPerM, ledsPerPoint = 3) {
+  const leds = Math.round(Number(lengthCm) / 100 * Number(ledsPerM));
+  return Math.max(1, Math.min(MAX_LEDS, Math.round(leds / Math.max(1, ledsPerPoint))));
+}

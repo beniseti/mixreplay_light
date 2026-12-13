@@ -295,6 +295,32 @@ int main() {
   box.reverse = true;                                            // al revés: empieza por el final
   shapeLocal(box, 1.0f, ub, vb);
   CHECK(fabsf(ub + 0.2f) < 1e-4f && fabsf(vb + 0.1f) < 1e-4f);
+  // tira vertical (vline): vista desde arriba es un punto (mismos puntos que tests/test_lights.py)
+  CHECK(parseShape("vline") == Shape::VLine && parseShape("vertical") == Shape::VLine);
+  StripGeometry col = {0.3f, 0.6f, 30.0f, 0.5f, false, (uint8_t)Shape::VLine, 0.0f, 0.5f, 2.0f};
+  const float vts[3] = {0.0f, 0.5f, 1.0f};
+  for (float t : vts) {
+    shapeLocal(col, t, ua, va);
+    CHECK(fabsf(ua) < 1e-6f && fabsf(va) < 1e-6f);
+  }
+  Engine vl;
+  StripLayout colLay[1] = {{12, 3, 0}};
+  vl.setLayout(colLay, 1);
+  vl.setGeometry(&col, 1);
+  CHECK(vl.geometry()[0].shape == (uint8_t)Shape::VLine);
+  CHECK(fabsf(vl.stageX(0, 0.0f) - 0.3f) < 1e-5f && fabsf(vl.stageX(0, 1.0f) - 0.3f) < 1e-5f);
+  CHECK(fabsf(vl.zoneCenterX(0) - 0.3f) < 1e-3f && fabsf(vl.zoneCenterX(2) - 0.3f) < 1e-3f);
+  // «last»: solo el último punto de cada zona elegida (ayuda para contar los puntos de una tira)
+  {
+    RGB px[12];
+    RGB* outv[1] = {px};
+    Command lc2;
+    lc2.fx = parseFx("last");
+    lc2.zoneMask = (uint64_t)1 << 2;                             // la última parte (3)
+    vl.apply(lc2, 5000);
+    vl.render(5100, outv);
+    CHECK(lc2.fx == Fx::Last && px[11].r == 255 && px[11].g == 255 && px[10].r == 0 && px[8].r == 0);
+  }
   Engine sc;
   StripLayout ring[1] = {{40, 4, 0}};
   sc.setLayout(ring, 1);

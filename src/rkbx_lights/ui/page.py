@@ -93,7 +93,7 @@ class LightsPage(QWidget):
              ui.show_lights_editor),
             ("💡  " + tr("Mis tiras"), tr("Cuántas tiras tienes, sus luces y en cuántas partes se dividen."),
              ui.show_layout),
-            ("🗺  " + tr("Escenario"), tr("Dónde está cada tira en la sala, vista desde arriba."),
+            ("🗺  " + tr("Escenario"), tr("Dónde está cada tira en la sala, en 3D o desde arriba."),
              ui.show_stage),
             ("🖥  " + tr("Simulador"), tr("Ver las luces en el navegador, sin el ESP32."), ui.open_simulator),
             ("⏱  " + tr("Latencia"), tr("Ajustar el retraso para que las luces vayan con el bombo."),
@@ -176,8 +176,8 @@ class LightsUi:
         self.act_lights.setChecked(bool(self.win.ctl._lights and self.win.ctl._lights.engine.enabled))
         m.addSeparator()
         act(m, "&Efectos por tema…", self.show_lights_editor, "Ctrl+E")
-        act(m, "&Mis tiras…", self.show_layout)
-        act(m, "Es&cenario…", self.show_stage)
+        act(m, "&Mis tiras… (navegador)", self.show_layout)
+        act(m, "Es&cenario… (navegador)", self.show_stage)
         act(m, "&Simulador (navegador)", self.open_simulator)
         act(m, "&Latencia…", self.show_latency)
         m.addSeparator()
@@ -201,6 +201,7 @@ class LightsUi:
     def close(self) -> None:
         if self.win.ctl._lights is not None:
             self.win.ctl._lights.stop_simulator()
+            self.win.ctl._lights.stop_web()
 
     # --- acciones ---------------------------------------------------------------
     def set_lights(self, on: bool) -> None:
@@ -211,13 +212,23 @@ class LightsUi:
             self.act_lights.blockSignals(False)
         self.page.set_enabled_state(on)
 
+    # Escenario y Mis tiras son páginas web (decisión del usuario, CLAUDE.md §19): se abren en el
+    # navegador desde el servidor local de Mixlight (127.0.0.1:lights.web_port), que la app arranca.
+    def open_web_page(self, page: str) -> None:
+        import webbrowser
+        try:
+            url = self.win.ctl.lights.web_url(page, getattr(self.win.cfg.ui, "language", "es"))
+        except OSError as exc:
+            QMessageBox.warning(self.win, tr("Luces"), tr("No se pudo abrir la página: {error}", error=exc))
+            return
+        webbrowser.open(url)
+        self.win.statusBar().showMessage(tr("Abierto en el navegador: {url}", url=url.split("?", 1)[0]), 6000)
+
     def show_layout(self) -> None:
-        from .layout_dialog import LayoutDialog
-        LayoutDialog(self.win.ctl, self.win).exec()
+        self.open_web_page("tiras")
 
     def show_stage(self) -> None:
-        from .stage_dialog import StageDialog
-        StageDialog(self.win.ctl, self.win).exec()
+        self.open_web_page("escenario")
 
     def show_latency(self) -> None:
         from .lights_editor import LatencyDialog
