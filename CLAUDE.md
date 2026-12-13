@@ -45,6 +45,13 @@ Rekordbox no tiene API de plugins. La app es un programa independiente con una v
 
 Identificadores de código en inglés; textos de la interfaz en español.
 
+**Decisiones del usuario (13 diciembre 2026, pendientes de implementar):**
+- **Calibración abierta a todos** (sustituye a «solo administradores»): cualquier usuario sin offsets de su versión calibra, en MixReplay y en Mixlight.
+- **Mixlight** (complemento de luces) tendrá web propia en `/mixlight` del mismo servidor, con **otro diseño** que MixReplay y **la misma cuenta**. Requisito para funcionar: posición y fader; sin ellos, acceso limitado con una sesión pregrabada; sin offsets, calibrar es obligatorio.
+- **Tienda de controladores Mixlight**: el cobro **se decide más tarde** (Paddle no vende hardware); carrito y configurador con el pago desactivado.
+- **Otros programas de DJ**: llevar la app a Mixxx (código abierto: sin leer memoria, con un módulo/fork/mapeo), Serato DJ y Virtual DJ (investigar primero).
+- **Quitar el aire «de IA» de la web**: con el skill /unslop, que el usuario instalará; 3 diseños de landing para elegir.
+
 ## 3. Restricciones (obligatorias)
 
 - **Nunca escribir en `master.db`** ni en ningún archivo de Rekordbox. Escribir mientras Rekordbox está abierto puede corromper la biblioteca. Solo lectura.
