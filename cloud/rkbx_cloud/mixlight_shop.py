@@ -1,0 +1,372 @@
+"""Tienda de controladores Mixlight a medida (web y API). El cálculo está en :mod:`.shop_pricing`.
+
+Decisiones del usuario (diciembre 2026): configurador a partir del montaje del Escenario (densidad,
+acabado, fuente); **panel de administrador** para calcular costes, con opciones y costes como valores
+editables (versionados); **el pago queda desactivado** (se decide más tarde: Paddle no vende
+hardware): se puede guardar el pedido como presupuesto, sin cobrar.
+
+Rutas (``/en/…`` delante para inglés, ver :mod:`.i18n`):
+
+- ``GET /mixlight/tienda/``: configurador. Montaje, por orden: ``?from=escenario`` →
+  ``sessionStorage["mixlight.cart_layout"]`` (el editor de escenario guarda ahí el JSON de
+  ``lights.layout`` y abre la tienda); si no, ``GET /mixlight/api/layout`` (montaje de la cuenta);
+  si no, el de ejemplo. También se puede pegar o subir un JSON.
+- ``GET /mixlight/admin/costes``: panel de costes (solo ``is_admin``).
+- API ``/mixlight/api/shop/…``: ``options``, ``example-layout``, ``quote`` (POST), ``quotes``
+  (GET mías / POST guardar presupuesto), ``checkout`` (POST: 503, pago no disponible) y, para
+  administradores, ``admin/settings`` (GET/PUT), ``admin/settings/<versión>/restore``,
+  ``admin/simulate`` y ``admin/quotes``.
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import datetime, timedelta
+from html import escape
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, String, Text, func, select
+from sqlalchemy.orm import Mapped, mapped_column
+
+from . import i18n, shop_pricing
+from .db import AuthToken, Base, User, aware, new_id, utcnow
+from .security import token_hash
+from .service import ServiceError
+
+WEB = Path(__file__).with_name("web")
+MAX_BODY = 256_000          # un montaje de 32 tiras ocupa unos pocos KB
+MAX_QUOTES_PER_USER = 50
+ICON_LINKS = ('<link rel="icon" href="/favicon.ico" sizes="any">'
+              '<link rel="icon" type="image/png" href="/static/icon.png">\n')
+
+
+# ------------------------------------------------------------------ base de datos
+class ShopSettings(Base):
+    """Opciones y costes de la tienda. Cada cambio guarda una versión nueva (historial)."""
+    __tablename__ = "shop_settings"
+    version: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    data: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_by: Mapped[str | None] = mapped_column(String(320))
+    note: Mapped[str | None] = mapped_column(String(200))
+
+
+class ShopQuote(Base):
+    """Presupuesto guardado por un cliente (solicitud: el pago aún no existe)."""
+    __tablename__ = "shop_quotes"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    status: Mapped[str] = mapped_column(String(16), default="requested")
+    settings_version: Mapped[int | None] = mapped_column(Integer)
+    layout: Mapped[dict] = mapped_column(JSON)
+    choices: Mapped[dict] = mapped_column(JSON)
+    result: Mapped[dict] = mapped_column(JSON)          # cálculo completo (con costes) en ese momento
+    total: Mapped[float] = mapped_column(Float, default=0.0)
+    note: Mapped[str | None] = mapped_column(Text)
+
+
+# ------------------------------------------------------------------ traducciones (mensajes del servidor)
+EN = {
+    "El pago de la tienda aún no está disponible": "Shop payment is not available yet",
+    "El montaje no es válido: falta la lista de tiras": "The layout isn't valid: the list of strips is missing",
+    "El montaje no tiene tiras": "The layout has no strips",
+    "El montaje es demasiado grande": "The layout is too large",
+    "Opción no válida: {value}": "Invalid option: {value}",
+    "Has llegado al máximo de {n} presupuestos guardados": "You've reached the maximum of {n} saved quotes",
+    "Esa versión de los ajustes no existe": "That settings version doesn't exist",
+    "Ajustes no válidos: {detail}": "Invalid settings: {detail}",
+    "Los ajustes deben ser un objeto JSON": "Settings must be a JSON object",
+    "Valor no válido en {field}": "Invalid value in {field}",
+    "Artículo no válido: {id}": "Invalid item: {id}",
+    "Falta el artículo en {field}": "Item missing in {field}",
+    "El artículo {id} no existe ({field})": "Item {id} doesn't exist ({field})",
+    "Hace falta al menos un elemento en {field}": "At least one entry is needed in {field}",
+    "Elemento no válido en {field}": "Invalid entry in {field}",
+    "Identificador vacío o repetido en {field}": "Empty or repeated ID in {field}",
+    "El corte mínimo debe ser múltiplo de los LEDs por punto de luz ({field})":
+        "The minimum cut must be a multiple of the LEDs per light point ({field})",
+    # avisos del carrito
+    "Mixlight admite como mucho {max} tiras: se cuentan las {max} primeras":
+        "Mixlight supports up to {max} strips: only the first {max} are counted",
+    "La tira {n} tendría {pixels} puntos de luz: como mucho {max} por tira":
+        "Strip {n} would have {pixels} light points: the maximum is {max} per strip",
+    "La tira {n} tiene más partes ({segments}) que puntos de luz ({pixels})":
+        "Strip {n} has more parts ({segments}) than light points ({pixels})",
+    "Tira {n}: con esta densidad tendrá {pixels} puntos de luz (en tu montaje, {layout}). "
+    "Cámbialo en «Mis tiras» al recibirla.":
+        "Strip {n}: with this density it will have {pixels} light points (your layout says {layout}). "
+        "Change it in “My strips” when it arrives.",
+    "La placa {n} lleva {k} tiras y cada controlador admite {max}: se añaden {extra} más":
+        "Board {n} has {k} strips and each controller takes {max}: {extra} more added",
+    "La placa {n} no tiene tiras": "Board {n} has no strips",
+    "Hacen falta {boards} placas y Mixlight usa como mucho {max} a la vez":
+        "{boards} boards are needed and Mixlight uses up to {max} at once",
+    "Ninguna fuente de {volts} V del catálogo da {watts} W: escríbenos para dividir la alimentación":
+        "No {volts} V power supply in the catalogue gives {watts} W: write to us to split the power",
+    "La fuente elegida es de {psu} V y la tira de {volts} V":
+        "The chosen power supply is {psu} V and the strip is {volts} V",
+    "La fuente elegida ({psu} W) se queda corta: hacen falta {watts} W":
+        "The chosen power supply ({psu} W) is too small: {watts} W are needed",
+    "Sin fuente: necesitas una de {volts} V y al menos {watts} W":
+        "No power supply: you need a {volts} V one of at least {watts} W",
+}
+i18n.EN.update(EN)
+
+
+# ------------------------------------------------------------------ ajustes
+def current_settings(db) -> tuple[int, dict]:
+    """(versión, ajustes válidos). Sin ninguna versión guardada: la 0 = valores iniciales."""
+    row = db.scalar(select(ShopSettings).order_by(ShopSettings.version.desc()).limit(1))
+    if row is not None:
+        try:
+            return row.version, shop_pricing.validate_settings(row.data)
+        except shop_pricing.SettingsError:
+            pass
+    return 0, shop_pricing.validate_settings(shop_pricing.DEFAULT_SETTINGS)
+
+
+def _settings_error(exc: shop_pricing.SettingsError) -> ServiceError:
+    detail = "; ".join(i18n.t(m, **p) for m, p in exc.problems[:8])
+    return ServiceError(400, "Ajustes no válidos: {detail}", params={"detail": detail})
+
+
+def localize(result: dict) -> dict:
+    """Avisos del carrito en el idioma de la petición (``text``)."""
+    for w in result.get("warnings", []):
+        w["text"] = i18n.t(w["message"], **w["params"])
+    return result
+
+
+def run_quote(layout, choices, settings) -> dict:
+    try:
+        return localize(shop_pricing.quote(layout, choices, settings, i18n.current()))
+    except shop_pricing.ShopError as exc:
+        raise ServiceError(400, exc.template, params=exc.params)
+
+
+# ------------------------------------------------------------------ web
+def register(app: FastAPI) -> None:
+    s = app.state.settings
+    Session_ = app.state.sessionmaker
+    Base.metadata.create_all(Session_.kw["bind"], tables=[ShopSettings.__table__, ShopQuote.__table__])
+    from .app import COOKIE, CSRF_HEADER  # import tardío: app.py importa este módulo
+
+    def user_of(request: Request, db, required: bool = True) -> User | None:
+        """Misma autenticación que el resto del servidor (cookie del navegador o Bearer de la app)."""
+        tok, via_cookie = None, False
+        h = request.headers.get("authorization", "")
+        if h.lower().startswith("bearer "):
+            tok = h[7:].strip()
+        elif request.cookies.get(COOKIE):
+            tok, via_cookie = request.cookies[COOKIE], True
+        row = None
+        if tok:
+            row = db.scalar(select(AuthToken).where(AuthToken.token_hash == token_hash(tok)))
+            if row is not None and (row.kind not in ("web", "app") or
+                                    (row.expires_at and aware(row.expires_at) < utcnow())):
+                row = None
+        if row is None:
+            if required:
+                raise ServiceError(401, "Inicia sesión")
+            return None
+        if via_cookie and request.method not in ("GET", "HEAD") and request.headers.get(CSRF_HEADER) != "rkbx":
+            raise ServiceError(403, "Petición no permitida")
+        return row.user
+
+    def require_admin(request: Request, db) -> User:
+        user = user_of(request, db)
+        if not user.is_admin:
+            raise ServiceError(403, "Solo un administrador puede hacer esto")
+        return user
+
+    async def body(request: Request) -> dict:
+        raw = await request.body()
+        if len(raw) > MAX_BODY:
+            raise ServiceError(413, "El montaje es demasiado grande")
+        try:
+            data = json.loads(raw or b"{}")
+        except ValueError:
+            raise ServiceError(400, "JSON no válido")
+        if not isinstance(data, dict):
+            raise ServiceError(400, "JSON no válido")
+        return data
+
+    def api(data, status: int = 200) -> JSONResponse:
+        resp = JSONResponse(data, status_code=status)
+        resp.headers["Cache-Control"] = "no-store"
+        resp.headers["X-Robots-Tag"] = "noindex, nofollow"
+        return resp
+
+    def page(name: str, request: Request, noindex: bool = False) -> HTMLResponse:
+        src = WEB / name
+        html = i18n.translate_html(src.read_text(encoding="utf-8"),
+                                   i18n.load_pairs(WEB / "i18n" / f"{src.stem}.en.json"))
+        html = html.replace("{{LANGS}}", i18n.lang_switch(i18n.prefix() + request.url.path))
+        if noindex:
+            html = html.replace("<head>", '<head>\n<meta name="robots" content="noindex, nofollow">', 1)
+        html = html.replace("</head>", ICON_LINKS + "</head>", 1)
+        resp = HTMLResponse(html.replace("{{BRAND}}", escape(s.brand_name)))
+        resp.headers["Content-Language"] = i18n.current()
+        if noindex:
+            resp.headers["X-Robots-Tag"] = "noindex, nofollow"
+            resp.headers["Cache-Control"] = "no-store"
+        return resp
+
+    # ---------------------------------------------------------- páginas
+    @app.get("/mixlight/tienda", include_in_schema=False)
+    def shop_noslash():
+        return RedirectResponse(i18n.prefix() + "/mixlight/tienda/", status_code=308)
+
+    @app.get("/mixlight/tienda/", response_class=HTMLResponse)
+    def shop_page(request: Request):
+        return page("mixlight_shop.html", request)
+
+    @app.get("/mixlight/tienda/shop.css")
+    def shop_css():
+        return Response((WEB / "mixlight_shop.css").read_text(encoding="utf-8"), media_type="text/css",
+                        headers={"Cache-Control": "public, max-age=3600"})
+
+    @app.get("/mixlight/admin/costes", response_class=HTMLResponse)
+    def costs_page(request: Request):
+        with Session_() as db:
+            user = user_of(request, db, required=False)
+            if user is None:
+                return RedirectResponse(i18n.url("/entrar"), status_code=303)
+            if not user.is_admin:
+                return RedirectResponse(i18n.prefix() + "/mixlight/tienda/", status_code=303)
+        return page("mixlight_costs.html", request, noindex=True)
+
+    # ---------------------------------------------------------- API pública
+    @app.get("/mixlight/api/shop/options")
+    def shop_options(request: Request):
+        with Session_() as db:
+            version, st = current_settings(db)
+            user = user_of(request, db, required=False)
+            return api({**shop_pricing.public_options(st, i18n.current()), "settings_version": version,
+                        "payment_available": False, "logged_in": user is not None,
+                        "is_admin": bool(user and user.is_admin)})
+
+    @app.get("/mixlight/api/shop/example-layout")
+    def shop_example():
+        return api(shop_pricing.EXAMPLE_LAYOUT)
+
+    @app.post("/mixlight/api/shop/quote")
+    async def shop_quote(request: Request):
+        data = await body(request)
+        with Session_() as db:
+            _v, st = current_settings(db)
+        return api(shop_pricing.public_view(run_quote(data.get("layout"), data.get("choices"), st)))
+
+    @app.post("/mixlight/api/shop/checkout")
+    async def shop_checkout():
+        # Decisión del usuario: el cobro se decide más tarde (Paddle no vende hardware).
+        raise ServiceError(503, "El pago de la tienda aún no está disponible", code="payment_unavailable")
+
+    @app.get("/mixlight/api/shop/quotes")
+    def my_quotes(request: Request):
+        with Session_() as db:
+            user = user_of(request, db)
+            rows = db.scalars(select(ShopQuote).where(ShopQuote.user_id == user.id)
+                              .order_by(ShopQuote.created_at.desc()).limit(MAX_QUOTES_PER_USER)).all()
+            return api({"quotes": [quote_json(q, admin=False) for q in rows]})
+
+    @app.post("/mixlight/api/shop/quotes")
+    async def save_quote(request: Request):
+        data = await body(request)
+        with Session_() as db:
+            user = user_of(request, db)
+            if user.email_confirmed_at is None:
+                raise ServiceError(403, "Confirma tu correo antes de seguir: abre el enlace que te hemos enviado "
+                                        "(puedes pedir otro en «Mi cuenta»).", code="email_unconfirmed")
+            n = db.scalar(select(func.count()).select_from(ShopQuote).where(ShopQuote.user_id == user.id))
+            if n >= MAX_QUOTES_PER_USER:
+                raise ServiceError(409, "Has llegado al máximo de {n} presupuestos guardados",
+                                   params={"n": MAX_QUOTES_PER_USER})
+            version, st = current_settings(db)
+            result = run_quote(data.get("layout"), data.get("choices"), st)
+            q = ShopQuote(user_id=user.id, settings_version=version, layout=data["layout"],
+                          choices=result["choices"], result=result, total=result["totals"]["total"],
+                          note=str(data.get("note") or "")[:1000] or None)
+            db.add(q)
+            db.commit()
+            return api(quote_json(q, admin=False), status=201)
+
+    def quote_json(q: ShopQuote, admin: bool, email: str | None = None) -> dict:
+        res = q.result if admin else shop_pricing.public_view(q.result)
+        out = {"id": q.id, "created_at": aware(q.created_at).isoformat(), "status": q.status,
+               "settings_version": q.settings_version, "total": q.total, "note": q.note,
+               "strips": len(res.get("strips", [])), "result": res}
+        if admin:
+            out["email"] = email
+        return out
+
+    # ---------------------------------------------------------- administración
+    @app.get("/mixlight/api/shop/admin/settings")
+    def admin_settings(request: Request):
+        with Session_() as db:
+            require_admin(request, db)
+            version, st = current_settings(db)
+            rows = db.scalars(select(ShopSettings).order_by(ShopSettings.version.desc()).limit(100)).all()
+            return api({"version": version, "settings": st,
+                        "defaults": shop_pricing.validate_settings(shop_pricing.DEFAULT_SETTINGS),
+                        "versions": [{"version": r.version, "created_at": aware(r.created_at).isoformat(),
+                                      "created_by": r.created_by, "note": r.note, "settings": r.data}
+                                     for r in rows]})
+
+    @app.put("/mixlight/api/shop/admin/settings")
+    async def admin_save_settings(request: Request):
+        data = await body(request)
+        with Session_() as db:
+            me = require_admin(request, db)
+            try:
+                clean = shop_pricing.validate_settings(data.get("settings"))
+            except shop_pricing.SettingsError as exc:
+                raise _settings_error(exc)
+            row = ShopSettings(data=clean, created_by=me.email, note=str(data.get("note") or "")[:200] or None)
+            db.add(row)
+            db.commit()
+            return api({"version": row.version, "settings": clean})
+
+    @app.post("/mixlight/api/shop/admin/settings/{version}/restore")
+    def admin_restore(request: Request, version: int):
+        with Session_() as db:
+            me = require_admin(request, db)
+            old = db.get(ShopSettings, version)
+            if old is None:
+                raise ServiceError(404, "Esa versión de los ajustes no existe")
+            try:
+                clean = shop_pricing.validate_settings(old.data)
+            except shop_pricing.SettingsError as exc:
+                raise _settings_error(exc)
+            row = ShopSettings(data=clean, created_by=me.email, note=f"↺ v{version}")
+            db.add(row)
+            db.commit()
+            return api({"version": row.version, "settings": clean})
+
+    @app.post("/mixlight/api/shop/admin/simulate")
+    async def admin_simulate(request: Request):
+        """«¿Cuánto cuesta este montaje?» con los ajustes guardados o con un borrador sin guardar."""
+        data = await body(request)
+        with Session_() as db:
+            require_admin(request, db)
+            _v, st = current_settings(db)
+        if data.get("settings") is not None:
+            try:
+                st = shop_pricing.validate_settings(data["settings"])
+            except shop_pricing.SettingsError as exc:
+                raise _settings_error(exc)
+        return api(run_quote(data.get("layout"), data.get("choices"), st))
+
+    @app.get("/mixlight/api/shop/admin/quotes")
+    def admin_quotes(request: Request, days: int = 365):
+        with Session_() as db:
+            require_admin(request, db)
+            since = utcnow() - timedelta(days=max(1, min(days, 3650)))
+            rows = db.scalars(select(ShopQuote).where(ShopQuote.created_at >= since)
+                              .order_by(ShopQuote.created_at.desc()).limit(200)).all()
+            emails = dict(db.execute(select(User.id, User.email)
+                                     .where(User.id.in_({q.user_id for q in rows}))).all()) if rows else {}
+            return api({"quotes": [quote_json(q, admin=True, email=emails.get(q.user_id)) for q in rows]})

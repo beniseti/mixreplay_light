@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Costes de la tienda · Mixlight</title>
+<link rel="stylesheet" href="/mixlight/static/mixlight.css">
+<link rel="stylesheet" href="/mixlight/tienda/shop.css">
+</head>
+<body>
+<header class="ml-top">
+  <a class="ml-brand" data-pfx href="/mixlight/"><span class="ml-lamp" aria-hidden="true"></span>Mixlight</a>
+  <nav class="ml-nav">
+    <a class="btn" data-pfx href="/mixlight/tienda/">← Tienda</a>
+    <a class="btn" data-pfx href="/admin">Panel de administración</a>
+    {{LANGS}}
+  </nav>
+</header>
+<main>
+  <section class="hero">
+    <span class="kicker">// Administración · tienda</span>
+    <h1>Costes y precios</h1>
+    <p>Opciones, costes y márgenes de la tienda de controladores. Cada vez que guardas se crea una versión nueva; los presupuestos guardados conservan la versión con la que se calcularon.</p>
+  </section>
+
+  <div class="row" style="justify-content:space-between">
+    <nav class="tabs" id="tabs">
+      <button data-tab="settings" class="on" type="button">Ajustes</button>
+      <button data-tab="sim" type="button">Simulador</button>
+      <button data-tab="versions" type="button">Versiones</button>
+      <button data-tab="quotes" type="button">Presupuestos</button>
+    </nav>
+    <span class="tag" id="verTag">…</span>
+  </div>
+
+  <!-- ajustes -->
+  <div id="settings" class="pane" style="display:grid;gap:18px">
+    <section class="panel">
+      <div class="row">
+        <input id="note" placeholder="Nota de esta versión (opcional)" style="flex:1 1 260px;width:auto">
+        <button type="button" id="discard">Descartar cambios</button>
+        <button type="button" id="defaults">Valores iniciales</button>
+        <button class="primary" type="button" id="save">Guardar versión nueva</button>
+      </div>
+      <p class="msg" id="saveMsg"></p>
+    </section>
+    <section class="panel">
+      <h2>General</h2>
+      <div class="grid4" id="general"></div>
+    </section>
+    <section class="panel"><h2>Tipos de tira (densidad)</h2><div class="tablewrap" id="tStrip"></div>
+      <button type="button" data-add="strip_types">＋ Añadir tipo de tira</button></section>
+    <section class="panel"><h2>Acabados</h2><div class="tablewrap" id="tFinish"></div>
+      <button type="button" data-add="finishes">＋ Añadir acabado</button></section>
+    <section class="panel"><h2>Fuentes de alimentación</h2><div class="tablewrap" id="tPsu"></div>
+      <button type="button" data-add="psus">＋ Añadir fuente</button></section>
+    <section class="panel"><h2>Artículos</h2>
+      <p class="muted small">Coste por unidad, metro o pedido. «Margen %» vacío = el general; «PVP fijo» (con IVA) tiene prioridad sobre el margen.</p>
+      <div class="tablewrap" id="tParts"></div>
+      <button type="button" data-add="parts">＋ Añadir artículo</button></section>
+    <section class="panel"><h2>Formas de tira</h2>
+      <p class="muted small">«Curva» usa la pieza curva del acabado; «Esquinas» = piezas de esquina por tira.</p>
+      <div class="tablewrap" id="tShapes"></div></section>
+    <section class="panel"><h2>Gastos por pedido</h2><div class="row" id="orderParts"></div></section>
+    <section class="panel">
+      <details><summary class="kicker" style="cursor:pointer">JSON avanzado</summary>
+        <textarea id="json" rows="18" spellcheck="false" style="margin-top:10px"></textarea>
+        <div class="row" style="margin-top:8px"><button type="button" id="jsonApply">Aplicar el JSON</button></div>
+      </details>
+    </section>
+  </div>
+
+  <!-- simulador -->
+  <div id="sim" class="pane" hidden style="display:grid;gap:18px">
+    <section class="panel">
+      <h2>¿Cuánto cuesta este montaje?</h2>
+      <div class="layout2" style="grid-template-columns:minmax(0,1fr) 320px">
+        <label class="f">Montaje (JSON de lights.layout)<textarea id="simLayout" rows="12" spellcheck="false"></textarea></label>
+        <div style="display:grid;gap:10px;align-content:start">
+          <label class="f">Densidad<select id="simStrip"></select></label>
+          <label class="f">Acabado<select id="simFinish"></select></label>
+          <label class="f">Fuente<select id="simPsu"></select></label>
+          <label class="row small"><input type="checkbox" id="simDraft" checked style="width:auto"> Con los cambios sin guardar</label>
+          <button class="primary" type="button" id="simRun">Calcular</button>
+        </div>
+      </div>
+      <p class="msg" id="simMsg"></p>
+    </section>
+    <section class="panel" id="simOut" hidden>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Artículo</th><th class="num">Cant.</th><th class="num">Coste ud.</th><th class="num">Coste</th><th class="num">Precio (IVA incl.)</th><th class="num">Neto</th><th class="num">Margen</th><th class="num">Margen %</th></tr></thead>
+        <tbody id="simRows"></tbody>
+      </table></div>
+      <div id="simInfo" class="muted small" style="margin-top:10px"></div>
+      <div id="simWarn"></div>
+    </section>
+  </div>
+
+  <!-- versiones -->
+  <section id="versions" class="pane panel" hidden>
+    <h2>Historial de versiones</h2>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Versión</th><th>Fecha</th><th>Por</th><th>Nota</th><th></th></tr></thead>
+      <tbody id="verRows"></tbody>
+    </table></div>
+  </section>
+
+  <!-- presupuestos -->
+  <section id="quotes" class="pane panel" hidden>
+    <h2>Presupuestos guardados</h2>
+    <p class="muted small">Solicitudes de clientes (el pago aún no está activo). Clic en una fila para abrirla en el simulador.</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Fecha</th><th>Cliente</th><th>Tiras</th><th>Densidad</th><th>Acabado</th><th class="num">Total</th><th class="num">Coste</th><th class="num">Margen</th><th>Versión</th></tr></thead>
+      <tbody id="quoteRows"></tbody>
+    </table></div>
+  </section>
+</main>
+
+<script>
+"use strict";
+const LANG = document.documentElement.lang === "en" ? "en" : "es";
+const LOCALE = LANG === "en" ? "en-GB" : "es-ES";
+const PFX = location.pathname.startsWith("/en/") ? "/en" : "";
+const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const money = (v) => Number(v || 0).toLocaleString(LOCALE, {style: "currency", currency: (DRAFT && DRAFT.currency) || "EUR"});
+const clone = (o) => JSON.parse(JSON.stringify(o));
+document.querySelectorAll("a[data-pfx]").forEach((a) => { a.href = PFX + a.getAttribute("href"); });
+
+async function api(method, path, body) {
+  const opt = {method, headers: {"X-Requested-With": "rkbx", "X-Lang": LANG}, credentials: "same-origin"};
+  if (body !== undefined) { opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body); }
+  const r = await fetch(path, opt);
+  let data = null;
+  try { data = await r.json(); } catch (e) { data = null; }
+  if (!r.ok) { const e = new Error((data && data.error) || `Error ${r.status}`); e.status = r.status; throw e; }
+  return data;
+}
+function say(el, text, kind) { el.textContent = text || ""; el.className = "msg" + (kind ? " " + kind : ""); }
+
+let SAVED = null, DRAFT = null, DEFAULTS = null, VERSION = 0;
+
+// ------------------------------------------------------------ pestañas
+document.querySelectorAll("#tabs button").forEach((b) => b.onclick = () => {
+  document.querySelectorAll("#tabs button").forEach((x) => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".pane").forEach((p) => p.hidden = p.id !== b.dataset.tab);
+  if (b.dataset.tab === "sim") fillSimSelects();
+  if (b.dataset.tab === "quotes") loadQuotes();
+});
+
+// ------------------------------------------------------------ editor
+const GENERAL = [
+  ["vat_pct", "IVA %"], ["default_margin_pct", "Margen general %"],
+  ["power.margin_pct", "Margen de potencia %"], ["power.board_watts", "Vatios por placa"],
+  ["board.max_strips", "Tiras por placa (máx. 8)"], ["cables.connectors_per_strip", "Conectores por tira"],
+  ["cables.cable_m_per_strip", "Metros de cable por tira"], ["labour.per_strip", "Preparaciones por tira"],
+];
+const PARTREF = [["board.part", "Artículo de la placa"], ["cables.connector_part", "Artículo del conector"],
+  ["cables.cable_part", "Artículo del cable"], ["labour.part", "Artículo de la preparación"]];
+const getp = (o, path) => path.split(".").reduce((a, k) => a && a[k], o);
+const setp = (o, path, v) => { const ks = path.split("."); const last = ks.pop(); ks.reduce((a, k) => a[k], o)[last] = v; };
+const COLS = {
+  strip_types: [["id", "Id", "text"], ["label", "Nombre", "text"], ["label_en", "Nombre (inglés)", "text"], ["leds_per_m", "LED/m", "num"],
+    ["leds_per_pixel", "LEDs por punto", "num"], ["leds_per_cut", "Corte mínimo (LEDs)", "num"], ["volts", "V", "num"],
+    ["watts_per_m", "W/m", "num"], ["cost_per_m", "Coste/m", "num"], ["margin_pct", "Margen %", "opt"], ["price_per_m", "PVP fijo/m", "opt"], ["default", "Por defecto", "bool"]],
+  finishes: [["id", "Id", "text"], ["label", "Nombre", "text"], ["label_en", "Nombre (inglés)", "text"], ["straight_part", "Pieza recta", "part"],
+    ["curved_part", "Pieza curva", "part"], ["corner_part", "Esquina", "part"], ["end_caps_per_strip", "Tapas por tira", "num"], ["clips_per_m", "Clips por metro", "num"]],
+  psus: [["id", "Id", "text"], ["label", "Nombre", "text"], ["label_en", "Nombre (inglés)", "text"], ["volts", "V", "num"], ["watts", "W", "num"],
+    ["cost", "Coste", "num"], ["margin_pct", "Margen %", "opt"], ["price", "PVP fijo", "opt"]],
+  parts: [["id", "Id", "text"], ["label", "Nombre", "text"], ["label_en", "Nombre (inglés)", "text"], ["unit", "Unidad", "unit"],
+    ["cost", "Coste", "num"], ["margin_pct", "Margen %", "opt"], ["price", "PVP fijo", "opt"]],
+};
+function partsList() { return Object.entries(DRAFT.parts).map(([id, p]) => ({id, ...p})); }
+function setPartsList(rows) { DRAFT.parts = {}; for (const r of rows) { const {id, ...rest} = r; DRAFT.parts[id] = rest; } }
+function partOptions(v, allowEmpty) {
+  return (allowEmpty ? `<option value="">—</option>` : "") + Object.keys(DRAFT.parts).map((k) =>
+    `<option value="${esc(k)}" ${k === v ? "selected" : ""}>${esc(k)}</option>`).join("");
+}
+function cell(type, v) {
+  if (type === "bool") return `<input type="checkbox" ${v ? "checked" : ""}>`;
+  if (type === "part") return `<select>${partOptions(v, true)}</select>`;
+  if (type === "unit") return `<select>${["ud", "m", "pedido"].map((u) => `<option ${u === v ? "selected" : ""}>${u}</option>`).join("")}</select>`;
+  const num = type === "num" || type === "opt";
+  return `<input ${num ? 'type="number" step="any" style="width:90px"' : ""} value="${esc(v ?? "")}">`;
+}
+function readCell(type, el) {
+  if (type === "bool") return el.checked;
+  if (type === "part") return el.value || null;
+  if (type === "num") return el.value === "" ? 0 : Number(el.value);
+  if (type === "opt") return el.value === "" ? null : Number(el.value);
+  return el.value;
+}
+function table(name, host) {
+  const cols = COLS[name];
+  const rows = name === "parts" ? partsList() : DRAFT[name];
+  host.innerHTML = `<table class="edit"><thead><tr>${cols.map((c) => `<th>${esc(c[1])}</th>`).join("")}<th></th></tr></thead><tbody>` +
+    rows.map((r, i) => `<tr data-i="${i}">${cols.map((c) => `<td data-k="${c[0]}">${cell(c[2], r[c[0]])}</td>`).join("")}
+      <td><button type="button" class="danger" data-del="${i}" title="Quitar">✕</button></td></tr>`).join("") + `</tbody></table>`;
+  host.querySelectorAll("tbody tr").forEach((tr) => {
+    tr.querySelectorAll("td[data-k]").forEach((td) => {
+      const col = cols.find((c) => c[0] === td.dataset.k), el = td.firstElementChild;
+      el.onchange = () => {
+        const list = name === "parts" ? partsList() : DRAFT[name];
+        list[+tr.dataset.i][col[0]] = readCell(col[2], el);
+        if (name === "parts") { setPartsList(list); renderEditor(); } else if (col[0] === "default" && el.checked) {
+          list.forEach((r, j) => { if (j !== +tr.dataset.i) r.default = false; }); renderEditor();
+        }
+        dirty();
+      };
+    });
+  });
+  host.querySelectorAll("[data-del]").forEach((b) => b.onclick = () => {
+    const list = name === "parts" ? partsList() : DRAFT[name];
+    list.splice(+b.dataset.del, 1);
+    if (name === "parts") setPartsList(list);
+    renderEditor(); dirty();
+  });
+}
+document.querySelectorAll("[data-add]").forEach((b) => b.onclick = () => {
+  const name = b.dataset.add, n = Date.now().toString(36).slice(-4);
+  if (name === "parts") { const l = partsList(); l.push({id: "nuevo-" + n, label: "Artículo nuevo", label_en: "", unit: "ud", cost: 0, margin_pct: null, price: null}); setPartsList(l); }
+  else if (name === "strip_types") DRAFT.strip_types.push({id: "tira-" + n, label: "Tira nueva", label_en: "", leds_per_m: 60, leds_per_pixel: 3, leds_per_cut: 3, volts: 12, watts_per_m: 14.4, cost_per_m: 0, margin_pct: null, price_per_m: null, default: false});
+  else if (name === "finishes") DRAFT.finishes.push({id: "acabado-" + n, label: "Acabado nuevo", label_en: "", straight_part: null, curved_part: null, corner_part: null, end_caps_per_strip: 0, clips_per_m: 0});
+  else DRAFT.psus.push({id: "fuente-" + n, label: "Fuente nueva", label_en: "", volts: 12, watts: 60, cost: 0, margin_pct: null, price: null});
+  renderEditor(); dirty();
+});
+function renderEditor() {
+  $("general").innerHTML = GENERAL.map(([k, l]) => `<label class="f">${esc(l)}<input type="number" step="any" data-g="${k}" value="${esc(getp(DRAFT, k))}"></label>`).join("") +
+    PARTREF.map(([k, l]) => `<label class="f">${esc(l)}<select data-p="${k}">${partOptions(getp(DRAFT, k), k !== "board.part")}</select></label>`).join("");
+  $("general").querySelectorAll("[data-g]").forEach((el) => el.onchange = () => { setp(DRAFT, el.dataset.g, Number(el.value)); dirty(); });
+  $("general").querySelectorAll("[data-p]").forEach((el) => el.onchange = () => { setp(DRAFT, el.dataset.p, el.value || null); dirty(); });
+  table("strip_types", $("tStrip")); table("finishes", $("tFinish")); table("psus", $("tPsu")); table("parts", $("tParts"));
+  $("tShapes").innerHTML = `<table class="edit"><thead><tr><th>Forma</th><th>Curva</th><th>Esquinas</th></tr></thead><tbody>` +
+    Object.entries(DRAFT.shapes).map(([k, v]) => `<tr><td class="mono">${esc(k)}</td><td><input type="checkbox" data-sc="${k}" ${v.curved ? "checked" : ""}></td>
+      <td><input type="number" min="0" data-sn="${k}" value="${v.corners}" style="width:80px"></td></tr>`).join("") + `</tbody></table>`;
+  $("tShapes").querySelectorAll("[data-sc]").forEach((el) => el.onchange = () => { DRAFT.shapes[el.dataset.sc].curved = el.checked; dirty(); });
+  $("tShapes").querySelectorAll("[data-sn]").forEach((el) => el.onchange = () => { DRAFT.shapes[el.dataset.sn].corners = Number(el.value); dirty(); });
+  $("orderParts").innerHTML = Object.keys(DRAFT.parts).map((k) => `<label class="row small"><input type="checkbox" style="width:auto" data-op="${esc(k)}" ${DRAFT.order_parts.includes(k) ? "checked" : ""}> ${esc(DRAFT.parts[k].label)}</label>`).join("");
+  $("orderParts").querySelectorAll("[data-op]").forEach((el) => el.onchange = () => {
+    DRAFT.order_parts = Object.keys(DRAFT.parts).filter((k) => $("orderParts").querySelector(`[data-op="${CSS.escape(k)}"]`).checked); dirty();
+  });
+  $("json").value = JSON.stringify(DRAFT, null, 2);
+}
+function dirty() {
+  const changed = JSON.stringify(DRAFT) !== JSON.stringify(SAVED);
+  $("verTag").textContent = `v${VERSION}` + (changed ? " · cambios sin guardar" : "");
+  $("verTag").classList.toggle("on", changed);
+  $("json").value = JSON.stringify(DRAFT, null, 2);
+}
+$("jsonApply").onclick = () => {
+  try { DRAFT = JSON.parse($("json").value); renderEditor(); dirty(); say($("saveMsg"), ""); }
+  catch (e) { say($("saveMsg"), "El JSON no es válido: " + e.message, "bad"); }
+};
+$("discard").onclick = () => { DRAFT = clone(SAVED); renderEditor(); dirty(); };
+$("defaults").onclick = () => { DRAFT = clone(DEFAULTS); renderEditor(); dirty(); };
+$("save").onclick = async () => {
+  try {
+    const r = await api("PUT", "../api/shop/admin/settings", {settings: DRAFT, note: $("note").value});
+    say($("saveMsg"), `Guardada la versión ${r.version}.`, "ok");
+    $("note").value = "";
+    await load();
+  } catch (e) { say($("saveMsg"), e.message, "bad"); }
+};
+
+// ------------------------------------------------------------ simulador
+function fillSimSelects() {
+  const keep = (id) => $(id).value;
+  const s = keep("simStrip"), f = keep("simFinish"), p = keep("simPsu");
+  $("simStrip").innerHTML = DRAFT.strip_types.map((t) => `<option value="${esc(t.id)}">${esc(t.label)}</option>`).join("");
+  $("simFinish").innerHTML = DRAFT.finishes.map((t) => `<option value="${esc(t.id)}">${esc(t.label)}</option>`).join("");
+  $("simPsu").innerHTML = `<option value="auto">Automática</option>` + DRAFT.psus.map((t) => `<option value="${esc(t.id)}">${esc(t.label)}</option>`).join("") + `<option value="none">Sin fuente</option>`;
+  if (s) $("simStrip").value = s; else $("simStrip").value = (DRAFT.strip_types.find((t) => t.default) || DRAFT.strip_types[0]).id;
+  if (f) $("simFinish").value = f;
+  if (p) $("simPsu").value = p;
+}
+$("simRun").onclick = runSim;
+async function runSim() {
+  let layout;
+  try { layout = JSON.parse($("simLayout").value); } catch (e) { say($("simMsg"), "El JSON no es válido: " + e.message, "bad"); return; }
+  const body = {layout: layout.layout || layout, choices: {strip_type: $("simStrip").value, finish: $("simFinish").value, psu: $("simPsu").value}};
+  if ($("simDraft").checked) body.settings = DRAFT;
+  try {
+    const r = await api("POST", "../api/shop/admin/simulate", body);
+    say($("simMsg"), "");
+    const pct = (v) => v === null || v === undefined ? "–" : v.toLocaleString(LOCALE) + " %";
+    const row = (l, b) => `<tr class="${l.margin_total < 0 ? "neg" : ""}">${b ? "<td><b>Total</b></td><td></td><td></td>" :
+      `<td>${esc(l.label)}</td><td class="num">${l.qty.toLocaleString(LOCALE)} ${esc(l.unit)}</td><td class="num">${money(l.unit_cost)}</td>`}
+      <td class="num">${money(l.cost_total)}</td><td class="num">${money(l.total)}</td><td class="num">${money(l.net_total)}</td>
+      <td class="num ${l.margin_total < 0 ? "neg" : "pos"}">${money(l.margin_total)}</td><td class="num">${pct(l.margin_pct)}</td></tr>`;
+    $("simRows").innerHTML = r.lines.map((l) => row(l)).join("") + row(r.totals, true);
+    $("simInfo").textContent = `${r.strips.length} tiras · ${r.meters} m · ${r.pixels} puntos de luz · ${r.boards} placas · ${r.power.watts} W (con margen ${r.power.needed_w} W) · IVA ${r.vat_pct} %`;
+    $("simWarn").innerHTML = r.warnings.map((w) => `<div class="warn">${esc(w.text)}</div>`).join("");
+    $("simOut").hidden = false;
+  } catch (e) { say($("simMsg"), e.message, "bad"); }
+}
+
+// ------------------------------------------------------------ versiones y presupuestos
+function renderVersions(list) {
+  $("verRows").innerHTML = list.length ? list.map((v) => `<tr><td class="mono">v${v.version}</td>
+    <td>${new Date(v.created_at).toLocaleString(LOCALE, {dateStyle: "medium", timeStyle: "short"})}</td>
+    <td>${esc(v.created_by || "")}</td><td>${esc(v.note || "")}</td>
+    <td class="row"><button type="button" data-view="${v.version}">Abrir en el editor</button>
+      ${v.version === VERSION ? '<span class="tag on">Actual</span>' : `<button type="button" data-restore="${v.version}">Restaurar</button>`}</td></tr>`).join("")
+    : `<tr><td colspan="5" class="muted">Sin versiones guardadas: se usan los valores iniciales (v0).</td></tr>`;
+  $("verRows").querySelectorAll("[data-view]").forEach((b) => b.onclick = () => {
+    DRAFT = clone(list.find((v) => v.version === +b.dataset.view).settings); renderEditor(); dirty();
+    document.querySelector('#tabs [data-tab="settings"]').click();
+  });
+  $("verRows").querySelectorAll("[data-restore]").forEach((b) => b.onclick = async () => {
+    try { await api("POST", `../api/shop/admin/settings/${b.dataset.restore}/restore`); await load(); }
+    catch (e) { alert(e.message); }
+  });
+}
+async function loadQuotes() {
+  const d = await api("GET", "../api/shop/admin/quotes");
+  $("quoteRows").innerHTML = d.quotes.length ? d.quotes.map((q, i) => `<tr data-q="${i}" style="cursor:pointer">
+    <td>${new Date(q.created_at).toLocaleString(LOCALE, {dateStyle: "medium", timeStyle: "short"})}</td>
+    <td>${esc(q.email || "")}</td><td>${q.strips}</td><td>${esc(q.result.strip_type.label)}</td><td>${esc(q.result.finish.label)}</td>
+    <td class="num">${money(q.total)}</td><td class="num">${money(q.result.totals.cost_total)}</td><td class="num">${money(q.result.totals.margin_total)}</td>
+    <td class="mono">v${q.settings_version}</td></tr>`).join("") : `<tr><td colspan="9" class="muted">Todavía no hay presupuestos.</td></tr>`;
+  $("quoteRows").querySelectorAll("[data-q]").forEach((tr) => tr.onclick = () => {
+    const q = d.quotes[+tr.dataset.q];
+    document.querySelector('#tabs [data-tab="sim"]').click();
+    $("simLayout").value = JSON.stringify(q.layout || {}, null, 2);
+    $("simStrip").value = q.result.choices.strip_type; $("simFinish").value = q.result.choices.finish; $("simPsu").value = q.result.choices.psu;
+    $("simDraft").checked = false;
+    runSim();
+  });
+}
+
+async function load() {
+  const d = await api("GET", "../api/shop/admin/settings");
+  VERSION = d.version; SAVED = d.settings; DRAFT = clone(d.settings); DEFAULTS = d.defaults;
+  renderEditor(); dirty(); renderVersions(d.versions); fillSimSelects();
+}
+(async function init() {
+  try {
+    await load();
+    if (!$("simLayout").value) $("simLayout").value = JSON.stringify(await api("GET", "../api/shop/example-layout"), null, 2);
+  } catch (e) { say($("saveMsg"), e.message, "bad"); }
+})();
+</script>
+</body>
+</html>
