@@ -346,3 +346,11 @@ def test_cable_between_parts_adds_cable_and_connectors():
     a, b = sp.quote(base, {}, st), sp.quote(gap, {}, st)
     assert abs(qty(b, "cable") - qty(a, "cable") - 1.0) < 1e-6          # 2 uniones × 50 cm
     assert qty(b, "connector") - qty(a, "connector") == 4
+
+
+def test_public_quote_is_simple():
+    """Pedido del usuario: el cliente ve controladores (hasta 4 tiras cada uno), tiras y fuente."""
+    lay = {"strips": [{"leds": 14, "segments": 3, "length_cm": 70} for _ in range(6)]}
+    r = sp.public_view(sp.quote(lay, None, settings()))
+    assert r["boards"] == 2 and set(r["groups"]) == {"controller", "strips", "psu"}
+    assert round(sum(r["groups"].values()), 2) == r["totals"]["total"]

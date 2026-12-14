@@ -559,6 +559,13 @@ def public_view(result: dict) -> dict:
     out["lines"] = [{k: line[k] for k in PUBLIC_LINE} for line in result["lines"]]
     t = result["totals"]
     out["totals"] = {"total": t["total"], "net_total": t["net_total"], "vat_total": t["vat_total"]}
+    # Resumen sencillo para el cliente (pedido del usuario: «el desglose es muy técnico»): controladores
+    # (placa montada, cables, conectores, montaje y gastos del pedido), tiras (tira + acabado) y fuente.
+    groups = {"controller": 0.0, "strips": 0.0, "psu": 0.0}
+    for line in result["lines"]:
+        g = {"strip": "strips", "finish": "strips", "psu": "psu"}.get(line["kind"], "controller")
+        groups[g] += line["total"]
+    out["groups"] = {k: _r2(v) for k, v in groups.items()}
     return out
 
 

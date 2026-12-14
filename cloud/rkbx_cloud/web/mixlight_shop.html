@@ -24,7 +24,7 @@
   <section class="hero">
     <span class="kicker">// Tienda · controladores a medida</span>
     <h1>Tu escenario, listo para encender</h1>
-    <p>Calculamos las tiras, el acabado, las placas y la fuente a partir de tu montaje. Elige la densidad de luces y el acabado y verás el presupuesto al momento.</p>
+    <p>Cada controlador maneja hasta 4 tiras. Con el largo de tus tiras y la distancia entre LEDs calculamos el resto: cuántos controladores, las tiras cortadas a medida y la fuente. Elige la distancia entre LEDs y el acabado y verás el precio al momento.</p>
   </section>
 
   <div class="layout2">
@@ -73,7 +73,7 @@
       <section class="panel">
         <h2>Resumen de cada tira</h2>
         <div class="tablewrap"><table>
-          <thead><tr><th>Tira</th><th>Forma</th><th class="num">Pedido</th><th class="num">Cortada</th><th class="num">LEDs</th><th class="num">Puntos de luz</th><th class="num">Placa</th></tr></thead>
+          <thead><tr><th>Tira</th><th class="num">Largo</th><th class="num">Puntos de luz</th><th class="num">Controlador</th></tr></thead>
           <tbody id="stripRows"></tbody>
         </table></div>
       </section>
@@ -82,13 +82,9 @@
     <aside class="panel sticky" id="cart">
       <div class="row" style="justify-content:space-between"><h2>Presupuesto</h2><span class="tag" id="vatTag">IVA incl.</span></div>
       <div class="tablewrap"><table>
-        <thead><tr><th>Artículo</th><th class="num">Cant.</th><th class="num">Importe</th></tr></thead>
+        <thead><tr><th>Qué incluye</th><th class="num">Importe</th></tr></thead>
         <tbody id="lines"></tbody>
       </table></div>
-      <div class="sum" style="margin-top:10px">
-        <span class="muted">Base imponible</span><span id="net">–</span>
-        <span class="muted" id="vatLabel">IVA</span><span id="vat">–</span>
-      </div>
       <div class="total"><span>Total</span><b id="total">–</b></div>
       <div id="warnings" style="margin-top:8px"></div>
       <div class="note" style="margin-top:12px">El pago aún no está disponible: guarda el presupuesto y te escribiremos cuando se pueda encargar.</div>
@@ -240,7 +236,7 @@ function drawStage() {
 function renderOptions() {
   CUR = OPTS.currency || "EUR";
   $("vatTag").textContent = `IVA incl. (${OPTS.vat_pct} %)`;
-  $("vatLabel").textContent = `IVA (${OPTS.vat_pct} %)`;
+  // (IVA incluido en el total)
   const def = OPTS.strip_types.find((t) => t.default) || OPTS.strip_types[0];
   state.strip_type = state.strip_type || def.id;
   state.finish = state.finish || OPTS.finishes[0].id;
@@ -284,18 +280,23 @@ async function recalc() {
 function render() {
   const r = RESULT;
   $("stripRows").innerHTML = r.strips.map((s) => `<tr>
-    <td>${s.index}</td><td>${esc(SHAPES[s.shape] || s.shape)}</td>
-    <td class="num">${s.requested_cm} cm</td><td class="num">${s.length_cm} cm</td>
-    <td class="num">${s.leds}</td><td class="num">${s.pixels}${s.pixels !== s.layout_pixels ? ` <span class="muted">(${s.layout_pixels})</span>` : ""}</td>
-    <td class="num">${s.controller}</td></tr>`).join("") +
-    `<tr><td colspan="3"><b>${r.strips.length} tiras · ${r.boards} ${r.boards === 1 ? "placa" : "placas"}</b></td><td class="num"><b>${r.meters.toLocaleString(LOCALE)} m</b></td><td></td><td class="num"><b>${r.pixels}</b></td><td></td></tr>`;
-  $("lines").innerHTML = r.lines.map((l) => `<tr><td>${esc(l.label)}<div class="muted small mono">${money(l.unit_price)}${l.unit === "m" ? "/m" : ""}</div></td>
-    <td class="num">${qtyFmt(l.qty, l.unit)}</td><td class="num">${money(l.total)}</td></tr>`).join("");
-  $("net").textContent = money(r.totals.net_total);
-  $("vat").textContent = money(r.totals.vat_total);
+    <td>Tira ${s.index} · ${esc(SHAPES[s.shape] || s.shape)}</td><td class="num">${s.length_cm} cm</td>
+    <td class="num">${s.pixels}</td><td class="num">${s.controller}</td></tr>`).join("") +
+    `<tr><td><b>${r.strips.length} ${r.strips.length === 1 ? "tira" : "tiras"}</b></td><td class="num"><b>${r.meters.toLocaleString(LOCALE)} m</b></td><td class="num"><b>${r.pixels}</b></td><td class="num"><b>${r.boards}</b></td></tr>`;
+  // Presupuesto sencillo: controladores, tiras y fuente (el desglose técnico solo lo ve el administrador)
+  const g = r.groups || {};
+  const rows = [
+    [`${r.boards} ${r.boards === 1 ? "controlador Mixlight" : "controladores Mixlight"}`,
+     "Montados y probados, con cables y conectores. Hasta 4 tiras cada uno.", g.controller],
+    [`Tiras LED · ${r.meters.toLocaleString(LOCALE)} m`,
+     `Cortadas a medida, ${esc(r.finish.label.toLowerCase())}. ${r.pixels} puntos de luz.`, g.strips],
+  ];
+  if (r.power.psu) rows.push(["Fuente de alimentación", `${esc(r.power.psu_label)}, suficiente para todo el montaje.`, g.psu]);
+  $("lines").innerHTML = rows.map(([t, d, v]) => `<tr><td><b>${t}</b><div class="muted small">${d}</div></td>
+    <td class="num">${money(v || 0)}</td></tr>`).join("");
   $("total").textContent = money(r.totals.total);
   const p = r.power;
-  $("watts").textContent = `${p.watts} W → ${p.needed_w} W (${p.amps} A a ${p.volts} V)`;
+  $("watts").textContent = `${Math.round(p.needed_w)} W`;
   const psuW = (OPTS.psus.find((x) => x.id === p.psu) || {}).watts;
   $("wattsBar").style.width = psuW ? Math.min(100, p.needed_w / psuW * 100) + "%" : "100%";
   $("psuHint").textContent = p.psu_label ? `Fuente: ${p.psu_label}` : "";
