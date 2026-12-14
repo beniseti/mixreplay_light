@@ -85,3 +85,28 @@ def test_network_error_keeps_files(tmp_path):
         raise OSError("sin red")
     res = offsets_sync.sync(s, fetch=boom)
     assert res["errors"] and (off / "7.2.3.json").exists()
+
+
+def test_downloads_serato_subfolder(tmp_path):
+    """También se bajan las tablas de Serato DJ (data/offsets/serato/<versión>.json)."""
+    s = settings(tmp_path)
+    files = {"7.3.0.json": table("7.3.0"), "serato/5.2.0.646.json": table("5.2.0.646")}
+
+    def fetch(url):
+        if url.startswith(offsets_sync.API):
+            if "/contents/data/offsets/serato?" in url:
+                return json.dumps([{"type": "file", "name": "5.2.0.646.json", "sha": "s1",
+                                    "download_url": RAW + "serato/5.2.0.646.json"}]).encode()
+            return json.dumps([{"type": "file", "name": "7.3.0.json", "sha": "a1", "download_url": RAW + "7.3.0.json"},
+                               {"type": "dir", "name": "serato"}, {"type": "dir", "name": "otra"}]).encode()
+        return json.dumps(files[url[len(RAW):]]).encode()
+
+    res = offsets_sync.sync(s, fetch=fetch)
+    assert sorted(res["updated"]) == ["7.3.0.json", "serato/5.2.0.646.json"] and not res["errors"]
+    assert (Path(s.offsets_dir) / "serato" / "5.2.0.646.json").is_file()
+    files.pop("serato/5.2.0.646.json")
+    def fetch2(url):                                   # se quita de GitHub → se borra
+        if "/contents/data/offsets/serato?" in url:
+            return b"[]"
+        return fetch(url)
+    assert offsets_sync.sync(s, fetch=fetch2)["removed"] == ["serato/5.2.0.646.json"]

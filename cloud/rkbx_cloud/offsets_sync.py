@@ -22,6 +22,7 @@ from typing import Callable
 
 log = logging.getLogger(__name__)
 
+SUBDIRS = ("serato",)           # carpetas de otros programas que también se bajan
 OFFSET_NAME = re.compile(r"^(\d+(?:\.\d+){1,3}|signatures)\.json$")
 MANIFEST = ".github-sync.json"
 MAX_BYTES = 2_000_000
@@ -48,12 +49,14 @@ def listing_url(repo: str, path: str, ref: str) -> str:
 def _valid(name: str, data) -> bool:
     if not isinstance(data, dict):
         return False
+    name = name.rsplit("/", 1)[-1]               # «serato/5.2.0.json» → «5.2.0.json»
     if name == "signatures.json":
         return True
     return str(data.get("version")) == name[:-5] and isinstance(data.get("decks"), dict)
 
 
 def _write(path: Path, raw: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_bytes(raw)
     tmp.replace(path)
@@ -84,8 +87,26 @@ def sync(settings, fetch: Fetch | None = None) -> dict:
     for it in items:
         if isinstance(it, dict) and it.get("type") == "file" and OFFSET_NAME.match(str(it.get("name", ""))):
             remote[it["name"]] = it
+        elif isinstance(it, dict) and it.get("type") == "dir" and it.get("name") in SUBDIRS:
+            # Otros programas calibrados por memoria (data/offsets/serato/<versión>.json)
+            sub = it["name"]
+            try:
+                subitems = json.loads(fetch(listing_url(repo, f"{settings.offsets_github_path.strip('/')}/{sub}",
+                                                        settings.offsets_github_ref)))
+            except (OSError, ValueError, urllib.error.URLError) as exc:
+                out["errors"].append(f"{sub}: {exc}")
+                subitems = None
+            if not isinstance(subitems, list):
+                # sin lista: se conserva lo que ya había de esa carpeta
+                for n in [n for n in manifest if n.startswith(sub + "/")]:
+                    remote[n] = {"sha": manifest[n], "keep": True}
+                continue
+            for si in subitems:
+                n = str(si.get("name", "")) if isinstance(si, dict) else ""
+                if si.get("type") == "file" and OFFSET_NAME.match(n) and n != "signatures.json":
+                    remote[f"{sub}/{n}"] = si
     for name, it in sorted(remote.items()):
-        if manifest.get(name) == it.get("sha") and (d / name).is_file():
+        if it.get("keep") or (manifest.get(name) == it.get("sha") and (d / name).is_file()):
             continue
         url = it.get("download_url") or ""
         if not url.startswith("https://raw.githubusercontent.com/"):

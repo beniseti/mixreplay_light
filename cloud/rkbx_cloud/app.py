@@ -578,8 +578,14 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
         d = Path(s.offsets_dir)
         names = sorted(p.name for p in d.glob("*.json") if OFFSET_NAME.match(p.name)) if d.is_dir() else []
         versions = [n[:-5] for n in names if n != "signatures.json"]
+        # Otros programas que se calibran por memoria (hoy Serato DJ): <OFFSETS_DIR>/<programa>/<versión>.json
+        others = {}
+        for sub in ("serato",):
+            sd = d / sub
+            vs = sorted(p.name[:-5] for p in sd.glob("*.json") if OFFSET_NAME.match(p.name)) if sd.is_dir() else []
+            others[sub] = {"versions": vs, "components": {v: offsets_components(sd / f"{v}.json") for v in vs}}
         return {"versions": versions, "signatures": "signatures.json" in names,
-                "components": {v: offsets_components(d / f"{v}.json") for v in versions}}
+                "components": {v: offsets_components(d / f"{v}.json") for v in versions}, "software": others}
 
     def offsets_components(path: Path) -> dict:
         """Qué datos lee cada versión (para la web): por dato, los decks que lo tienen; y los globales.

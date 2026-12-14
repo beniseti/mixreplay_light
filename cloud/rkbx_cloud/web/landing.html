@@ -132,6 +132,12 @@ ol.tracks li.warnrow .rel { color: var(--warn); }
 .reqs svg { width: 16px; height: 16px; color: var(--t3); flex: none; }
 .compat { margin-top: 64px; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; }
 .compat p { color: var(--t3); font-size: 14px; margin-top: 12px; }
+.swtabs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.swtabs button { width: auto; height: auto; min-width: 0; white-space: nowrap; display: inline-flex; align-items: center; font: 500 14px/1 var(--sans); color: var(--t2); background: transparent; border: 1px solid var(--line);
+             border-radius: 999px; padding: 10px 16px; cursor: pointer; }
+.swtabs button:hover { color: var(--t1); }
+.swtabs button[aria-selected="true"] { background: var(--s1); color: var(--t1); border-color: var(--t3); }
+.swp .swn { margin: 0 0 12px; }
 .vers { display: grid; gap: 12px; }
 .ver { background: var(--s1); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; display: grid; gap: 12px; }
 .ver .vh { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; }
@@ -284,8 +290,34 @@ footer p { max-width: 40em; margin-top: 8px; }
       <span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Cuenta gratis con el correo confirmado</span>
     </div>
     <div class="compat" id="compatibilidad">
-      <div><h3>Programas compatibles</h3><p>Funciona con Rekordbox, Serato DJ, Mixxx y VirtualDJ; la app usa el que tengas abierto. En Rekordbox la detección en vivo depende de la versión: funciona en estas versiones, con lo que lee la app en cada una. En otras de la misma serie (por ejemplo, 7.3.12 si está la 7.3.2) se prueba la más cercana. Si no hay ninguna, la app abre en modo limitado: biblioteca y sesiones, sin detección en vivo. Las versiones nuevas se añaden a medida que salen y la app las recibe sola, sin actualizarla.</p></div>
-      <div class="vers" id="rbVersions"><div class="ver empty">Cargando…</div></div>
+      <div>
+        <h3>Programas compatibles</h3>
+        <p>La app usa el programa de DJ que tengas abierto. Elige uno para ver con qué versiones funciona.</p>
+        <div class="swtabs" role="tablist" aria-label="Programas de DJ">
+          <button type="button" role="tab" data-sw="rekordbox" aria-selected="true">Rekordbox</button>
+          <button type="button" role="tab" data-sw="serato" aria-selected="false">Serato DJ</button>
+          <button type="button" role="tab" data-sw="mixxx" aria-selected="false">Mixxx</button>
+          <button type="button" role="tab" data-sw="virtualdj" aria-selected="false">VirtualDJ</button>
+        </div>
+      </div>
+      <div>
+        <div class="swp" data-swp="rekordbox">
+          <p class="swn">La detección en vivo depende de la versión. En otras de la misma serie (por ejemplo, 7.3.12 si está la 7.3.2) se prueba la más cercana. Si no hay ninguna, la app abre en modo limitado: biblioteca y sesiones, sin detección en vivo. Las versiones nuevas se añaden a medida que salen y la app las recibe sola.</p>
+          <div class="vers" id="rbVersions"><div class="ver empty">Cargando…</div></div>
+        </div>
+        <div class="swp" data-swp="serato" hidden>
+          <p class="swn">El tema de cada deck sale del historial de Serato. La posición exacta y los mandos del mezclador se leen en las versiones de la lista; en las demás, la posición es aproximada.</p>
+          <div class="vers" id="seratoVersions"><div class="ver empty">Cargando…</div></div>
+        </div>
+        <div class="swp" data-swp="mixxx" hidden>
+          <p class="swn">Con el mapeo de {{BRAND}}, que se instala desde la app. Lee el tema, la posición, los faders y el ecualizador de cada deck.</p>
+          <div class="vers"><div class="ver"><div class="vh">Mixxx<span>todas las versiones</span></div></div></div>
+        </div>
+        <div class="swp" data-swp="virtualdj" hidden>
+          <p class="swn">Por OSC, sin instalar nada en VirtualDJ. Lee el tema, la posición, los faders y el ecualizador de cada deck.</p>
+          <div class="vers"><div class="ver"><div class="vh">VirtualDJ<span>todas las versiones</span></div></div></div>
+        </div>
+      </div>
     </div>
   </div>
 </section>
@@ -479,22 +511,35 @@ footer p { max-width: 40em; margin-top: 8px; }
       [["fader"], "Fader de canal"], [["eq_low"], "EQ graves"], [["eq_mid"], "EQ medios"], [["eq_high"], "EQ agudos"],
       [["gain"], "TRIM"], [["color_fx"], "Sound Color FX"]];
     const GLOBAL_PARTS = [[["crossfader"], "Crossfader"], [["beat_fx_on", "beat_fx_type", "beat_fx_level"], "Beat FX"]];
-    const card = (v) => {
-      const c = (d.components || {})[v] || {decks: [], deck: {}, global: []};
+    // Serato: el tema sale de su historial (siempre); sin Sound Color FX ni globales
+    const SERATO = {deck: DECK_PARTS.filter(([k]) => k[0] !== "color_fx"), global: [], always: ["track_path"]};
+    const card = (v, comps = d.components, name = "Rekordbox", opt = {deck: DECK_PARTS, global: GLOBAL_PARTS, always: []}) => {
+      const c = (comps || {})[v] || {decks: [], deck: {}, global: []};
       const all = c.decks || [], per = c.deck || {}, glob = c.global || [];
-      const items = DECK_PARTS.map(([keys, label]) => {
+      const items = opt.deck.map(([keys, label]) => {
+        if (keys.some((k) => opt.always.includes(k))) return `<li>${label}</li>`;
         const has = [...new Set(keys.flatMap((k) => per[k] || []))];
         if (!has.length) return `<li class="off">${label}</li>`;
         const part = all.length > 1 && has.length < all.length ? ` · deck ${has.sort().join(", ")}` : "";
         return `<li>${label}${part}</li>`;
-      }).concat(GLOBAL_PARTS.map(([keys, label]) => keys.some((k) => glob.includes(k))
+      }).concat(opt.global.map(([keys, label]) => keys.some((k) => glob.includes(k))
         ? `<li>${label}</li>` : `<li class="off">${label}</li>`));
       const n = all.length;
-      return `<div class="ver"><div class="vh">Rekordbox ${esc(v)}<span>${n ? n + (n === 1 ? " deck" : " decks") : ""}</span></div>` +
+      return `<div class="ver"><div class="vh">${name} ${esc(v)}<span>${n ? n + (n === 1 ? " deck" : " decks") : ""}</span></div>` +
         `<ul>${items.join("")}</ul></div>`;
     };
-    $("rbVersions").innerHTML = vs.length ? vs.map(card).join("") : "<div class=\"ver empty\">Ninguna todavía</div>";
-  }).catch(() => { $("rbVersions").innerHTML = "<div class=\"ver empty\">No se pudo cargar la lista</div>"; });
+    $("rbVersions").innerHTML = vs.length ? vs.map((v) => card(v)).join("") : "<div class=\"ver empty\">Ninguna todavía</div>";
+    const se = (d.software || {}).serato || {versions: [], components: {}};
+    const sv = (se.versions || []).slice().sort((a, b) => vkey(b).localeCompare(vkey(a)));
+    $("seratoVersions").innerHTML = sv.length
+      ? sv.map((v) => card(v, se.components, "Serato DJ", SERATO)).join("")
+      : "<div class=\"ver empty\">Ninguna todavía: posición aproximada en todas</div>";
+  }).catch(() => { for (const id of ["rbVersions", "seratoVersions"]) $(id).innerHTML = "<div class=\"ver empty\">No se pudo cargar la lista</div>"; });
+  // Pestañas de programas compatibles
+  document.querySelectorAll(".swtabs button").forEach((b) => b.addEventListener("click", () => {
+    document.querySelectorAll(".swtabs button").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
+    document.querySelectorAll(".swp").forEach((p) => { p.hidden = p.dataset.swp !== b.dataset.sw; });
+  }));
   fetch("/api/v1/plans", {headers: {"X-Lang": LANG}}).then((r) => r.json()).then((d) => {
     $("plans").innerHTML = d.plans.map((p) => { const hours = Math.round((p.max_session_s || d.max_session_s) / 360) / 10;
       return `<div class="plan${p.key === "pro" ? " rec" : ""}"><span class="pn">${esc(p.label)}</span>
