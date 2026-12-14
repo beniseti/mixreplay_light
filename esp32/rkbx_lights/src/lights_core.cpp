@@ -681,13 +681,13 @@ RGB Engine::ledColorRaw(const Zone& z, uint32_t now, int zone, int i, int n, flo
       float hue = (float)k / (totalPixels_ > 0 ? totalPixels_ : 1) + t;
       return mix(base, hsv(hue, 1, 1), fade);
     }
-    case Fx::Prebuild: {                                  // carga: la tira se llena hasta el final
-      const float edge = 0.06f;
-      RGB dim = scale(base, 0.2f);
-      if (x > p) return dim;
-      float lvl = 0.35f + 0.65f * p;
-      if (p - x < edge) return mix(scale(o.color, lvl), RGB{255, 255, 255}, 0.6f * (1 - (p - x) / edge));
-      return mix(dim, o.color, lvl);
+    case Fx::Prebuild: {          // carga: las luces se encienden una a una al azar hasta llenarlo todo
+      (void)x;
+      float th = hash01(k, 0x9B1Du) * 0.95f;               // momento en que se enciende esta luz
+      if (p < th) return base;
+      float fade = (p - th) / 0.04f;                       // aparece suave
+      float lvl = (0.35f + 0.65f * p) * (fade > 1 ? 1 : fade);
+      return mix(base, o.color, lvl);
     }
     case Fx::Build: {      // trozos que se encienden al azar y se van sumando hasta llenarlo todo
       uint32_t piece = k / 2;                              // trozos de 2 luces

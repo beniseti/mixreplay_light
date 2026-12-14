@@ -402,13 +402,10 @@ export class LightFx {
       if (i !== n - 1) return [0, 0, 0];
       return Math.floor((now - o.start) / 300) % 2 === 0 ? o.color : scale(o.color, 0.25);
     }
-    if (o.fx === "prebuild") {                       // carga: las tiras se van llenando hasta el final
-      const edge = 0.06;
-      const dim = scale(base, 0.2);
-      if (x > p) return dim;
-      const lvl = 0.35 + 0.65 * p;
-      if (p - x < edge) return mix(scale(o.color, lvl), [255, 255, 255], 0.6 * (1 - (p - x) / edge));
-      return mix(dim, o.color, lvl);
+    if (o.fx === "prebuild") {      // carga: las luces se encienden una a una al azar hasta llenarlo todo
+      const th = hash(k * 5.31 + 97) * 0.95;
+      if (p < th) return base;
+      return mix(base, o.color, (0.35 + 0.65 * p) * Math.min(1, (p - th) / 0.04));
     }
     if (o.fx === "build") {          // trozos que se encienden al azar y se van sumando hasta llenarlo todo
       const piece = Math.floor(k / 2), th = hash(piece * 3.7 + 11) * 0.9;

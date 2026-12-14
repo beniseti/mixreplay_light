@@ -132,11 +132,9 @@
         return mix(base, hsv(px.k / Math.max(1, m.total) + t, 1, 1), Math.min(1, (1 - p) * 6));
       }
       case "prebuild": {
-        const dim = scale(base, 0.2), c = st.color([0, 80, 255]), edge = 0.06;
-        if (px.x > p) return dim;
-        const lvl = 0.35 + 0.65 * p;
-        if (p - px.x < edge) return mix(scale(c, lvl), [255, 255, 255], 0.6 * (1 - (p - px.x) / edge));
-        return mix(dim, c, lvl);
+        const th = hash(px.k * 5.31 + 97) * 0.95;       // luz a luz, al azar
+        if (p < th) return base;
+        return mix(base, st.color([0, 80, 255]), (0.35 + 0.65 * p) * Math.min(1, (p - th) / 0.04));
       }
       case "build": {
         const hz = 1 + 15 * p * p, on = Math.floor((now - st.start) / 1000 * hz * 2) % 2 === 0;

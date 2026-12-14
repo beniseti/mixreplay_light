@@ -189,7 +189,7 @@ int main() {
   CHECK(u0[3].b == 255 && u0[4].b == 0 && u0[8].b == 0 && u0[9].b == 255 && u0[13].b == 255);
   CHECK(u1[0].b == 0 && u1[4].b == 255 && u1[9].b == 0);   // tira 2: zonas 4 (no), 5 (sí), 6 (no)
 
-  // --- prebuild: la tira se va llenando (a mitad de duración, la primera mitad encendida)
+  // --- prebuild: las luces se encienden al azar (a mitad de duración, más o menos la mitad)
   Engine pb;
   pb.begin(3, 3, 30);
   RGB q0[30], q1[30], q2[30];
@@ -206,9 +206,15 @@ int main() {
   pb.apply(pre, 1000);
   pb.render(6000, qout);                     // p = 0,5
   CHECK(pre.fx == Fx::Prebuild);
-  CHECK(q0[3].r > 100 && q0[25].r == 0 && q2[5].r > 100 && q2[29].r == 0);
-  pb.render(10900, qout);                    // casi al final: toda la tira
-  CHECK(q0[28].r > 200);
+  int litHalf = 0;
+  for (RGB* s : qout)
+    for (int i = 0; i < 30; ++i) litHalf += s[i].r > 0;
+  CHECK(litHalf > 25 && litHalf < 70);       // ~la mitad de 90, repartidas al azar
+  pb.render(10900, qout);                    // casi al final: todas
+  int litEnd = 0;
+  for (RGB* s : qout)
+    for (int i = 0; i < 30; ++i) litEnd += s[i].r > 150;
+  CHECK(litEnd == 90);
 
   // --- montaje libre: cada tira con sus píxeles y segmentos (se cambia en marcha con "layout")
   StripLayout lay[4] = {{10, 2, 0}, {20, 4, 0}, {6, 3, 0}, {8, 1, 0}};

@@ -65,8 +65,8 @@ EFFECTS: dict[str, dict[str, str]] = {
                     "es": "Subida más tenue: se encienden trozos al azar que van llenando las tiras hasta más o menos la mitad.",
                     "en": "A gentler build-up: random pieces light up and fill the strips to about half."},
     "prebuild": {"name_es": "Carga", "name_en": "Charge",
-                 "es": "Cada tira se va llenando de principio a fin, con el borde brillante. Para varias subidas seguidas.",
-                 "en": "Each strip fills from end to end with a bright edge. For several build-ups in a row."},
+                 "es": "Las luces se van encendiendo una a una al azar hasta llenarlo todo. Para varias subidas seguidas.",
+                 "en": "Lights switch on one by one at random until everything is lit. For several build-ups in a row."},
 }
 
 PARAMS: dict[str, dict[str, str]] = {
