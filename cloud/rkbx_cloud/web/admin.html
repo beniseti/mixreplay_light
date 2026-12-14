@@ -64,6 +64,7 @@
     <div class="grid" style="margin-top:14px">
       <div><div class="hint">Nivel de los DJs</div><div id="lvl"></div></div>
       <div><div class="hint">Decks que usan</div><div id="dks"></div></div>
+      <div><div class="hint">Programa de DJ</div><div id="sw"></div></div>
       <div><div class="hint">Controladoras más usadas</div><div id="ctl"></div></div>
     </div>
     <div style="margin-top:14px"><div class="hint">Origen de las visitas (utm_source; «directo» = sin enlace con UTM)</div>
@@ -173,6 +174,7 @@ async function loadMetrics() {
   $("lvl").innerHTML = list(m.levels, LV);
   $("dks").innerHTML = list(Object.fromEntries(Object.entries(m.decks).map(([k, v]) => [`${k} decks`, v])));
   $("ctl").innerHTML = list(m.controllers);
+  $("sw").innerHTML = list(m.software || {});
   $("srcRows").innerHTML = (m.sources || []).map((r) => `<tr><td>${esc(r.source || "directo")}</td><td>${r.downloads}</td><td>${r.signups}</td><td>${r.confirmed}</td><td>${r.active}</td></tr>`).join("") || `<tr><td colspan="5" class="muted">—</td></tr>`;
   bars($("chartSignups"), m.signups_per_day);
   bars($("chartUploads"), m.uploads_per_day);
@@ -193,7 +195,7 @@ async function loadUsers() {
     </select></td>
     <td>${u.sessions} · ${esc(fmtBytes(u.storage_bytes))}</td>
     <td>${u.devices}</td>
-    <td class="hint">${u.profile ? `${esc(LV_SHORT[u.profile.level] || u.profile.level)} · ${u.profile.decks} decks<br>${esc(u.profile.controller || "")}` : "—"}</td>
+    <td class="hint">${u.profile ? `${esc(LV_SHORT[u.profile.level] || u.profile.level)} · ${u.profile.decks} decks${u.profile.software ? " · " + esc(SW_SHORT[u.profile.software] || u.profile.software_other || u.profile.software) : ""}<br>${esc(u.profile.controller || "")}` : "—"}</td>
     <td>${esc(fmtDate(u.last_seen))}</td>
     <td class="actions">
       <button data-flag="is_calibrator" data-id="${u.id}" data-val="${u.is_calibrator ? 0 : 1}" class="${u.is_calibrator ? "primary" : ""}">Calibrador</button>
@@ -272,6 +274,7 @@ async function loadTakedowns() {
   };
 }
 
+const SW_SHORT = {rekordbox: "Rekordbox", serato: "Serato DJ", mixxx: "Mixxx", virtualdj: "VirtualDJ", other: "Otro"};
 const LV_SHORT = {beginner: "Principiante", amateur: "Amateur", pro: "Profesional"};
 const REASONS = {feedback: "Opiniones", calibration: "Calibración", other: "Otro"};
 async function loadFounder() {

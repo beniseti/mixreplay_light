@@ -101,6 +101,8 @@
  ">Nivel de los DJs<": ">DJ level<",
  ">Decks que usan<": ">Decks used<",
  ">Controladoras más usadas<": ">Most used controllers<",
+ ">Programa de DJ<": ">DJ software<",
+ "other: \"Otro\"};": "other: \"Other\"};",
  "const LV = {beginner: \"Principiante\", amateur: \"Amateur\", pro: \"Profesional\"};": "const LV = {beginner: \"Beginner\", amateur: \"Amateur\", pro: \"Professional\"};",
  "const LV_SHORT = {beginner: \"Principiante\", amateur: \"Amateur\", pro: \"Profesional\"};": "const LV_SHORT = {beginner: \"Beginner\", amateur: \"Amateur\", pro: \"Professional\"};",
  "Métricas": "Metrics",

@@ -18,12 +18,28 @@ def test_profile_dialog(app):
     import time
     from rkbx_practice.ui.profile_dialog import ProfileDialog, needs_profile
     assert needs_profile({"email": "a"}) and not needs_profile({"profile": {"decks": 2}}) and not needs_profile(None)
-    dlg = ProfileDialog(decks=4, detector=lambda: ["DDJ-FLX4"])
+    dlg = ProfileDialog(decks=4, detector=lambda: ["DDJ-FLX4"],
+                        software_detector=lambda: (["serato"], ["rekordbox"]))
     end = time.monotonic() + 3
-    while not dlg.detected and time.monotonic() < end:
+    while not (dlg.detected and dlg.software_detected) and time.monotonic() < end:
         app.processEvents()
     assert dlg.controller.currentText() == "DDJ-FLX4" and dlg.decks_group.checkedId() == 4
+    assert dlg.software() == "serato"                                  # el que está abierto
     assert not dlg.ok_btn.isEnabled()                                  # falta el nivel
     dlg.level_group.button(1).setChecked(True)
     assert dlg.ok_btn.isEnabled()
-    assert dlg.result_profile() == {"decks": 4, "controller": "DDJ-FLX4", "detected": "DDJ-FLX4", "level": "amateur"}
+    assert dlg.result_profile() == {"decks": 4, "controller": "DDJ-FLX4", "detected": "DDJ-FLX4", "level": "amateur",
+                                    "software": "serato", "software_other": "",
+                                    "software_detected": "serato,rekordbox"}
+    dlg._software_button("other").setChecked(True)
+    dlg.software_other.setText("Traktor")
+    assert dlg.result_profile()["software_other"] == "Traktor"
+
+
+def test_profile_without_software_detection(app):
+    from rkbx_practice.ui.profile_dialog import ProfileDialog
+    dlg = ProfileDialog(decks=2, detector=lambda: [], software_detector=lambda: ([], []))
+    dlg.level_group.button(0).setChecked(True)
+    assert not dlg.ok_btn.isEnabled()                                  # falta el programa
+    dlg._software_button("mixxx").setChecked(True)
+    assert dlg.ok_btn.isEnabled() and dlg.result_profile()["software"] == "mixxx"

@@ -1,5 +1,5 @@
 """Primera vez que se entra con la cuenta (pedido del usuario): cuántos decks usa (elección visual: 2, 3 o 4),
-qué controladora usa (detectada en los dispositivos del PC si se puede) y su nivel de DJ. Los decks se guardan
+con qué programa de DJ pincha (el abierto o instalado en el PC sale marcado), qué controladora usa (detectada en los dispositivos del PC si se puede) y su nivel de DJ. Los decks se guardan
 en ``config.local.json``; el perfil va al servidor para conocer a los usuarios (``POST /api/v1/me/profile``)."""
 from __future__ import annotations
 
@@ -8,8 +8,8 @@ import threading
 
 from PySide6.QtCore import QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
-from PySide6.QtWidgets import (QButtonGroup, QComboBox, QDialog, QGridLayout, QHBoxLayout, QLabel, QPushButton,
-                               QSizePolicy, QToolButton, QVBoxLayout)
+from PySide6.QtWidgets import (QButtonGroup, QComboBox, QDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
+                               QPushButton, QSizePolicy, QToolButton, QVBoxLayout)
 
 from .i18n import tr
 
@@ -18,6 +18,8 @@ log = logging.getLogger(__name__)
 LEVELS = [("beginner", "Principiante", "Estoy empezando"),
           ("amateur", "Amateur", "Pincho por afición"),
           ("pro", "Profesional", "Pincho en clubes o eventos")]
+SOFTWARE = [("rekordbox", "Rekordbox"), ("serato", "Serato DJ"), ("mixxx", "Mixxx"), ("virtualdj", "VirtualDJ"),
+            ("other", "Otro")]
 DECK_HINTS = {2: "Lo habitual (DDJ-FLX4, DDJ-400…)", 3: "Dos decks y uno de apoyo",
               4: "Mesas de 4 canales"}
 
@@ -52,8 +54,9 @@ def decks_pixmap(n: int, size: QSize = QSize(168, 84)) -> QPixmap:
 class ProfileDialog(QDialog):
     """Tres preguntas cortas. ``result_profile()`` → {decks, controller, detected, level} o None."""
     controllers_found = Signal(object)
+    software_found = Signal(object)
 
-    def __init__(self, parent=None, decks: int = 2, detector=None):
+    def __init__(self, parent=None, decks: int = 2, detector=None, software_detector=None):
         super().__init__(parent)
         self.setWindowTitle(tr("Cuéntanos un poco de ti"))
         self.setMinimumWidth(760)
@@ -64,7 +67,7 @@ class ProfileDialog(QDialog):
         if theme.is_neon():
             lay.addWidget(neon.kicker(tr("Bienvenida"), "kickerCyan"))
             lay.addWidget(neon.title(tr("Cuéntanos un poco de ti"), 15))
-        intro = QLabel(tr("Tres preguntas rápidas para preparar la app (y conocerte un poco). Puedes cambiar los "
+        intro = QLabel(tr("Cuatro preguntas rápidas para preparar la app (y conocerte un poco). Puedes cambiar los "
                           "decks cuando quieras en Ver → Decks."))
         intro.setWordWrap(True)
         lay.addWidget(intro)
@@ -92,8 +95,37 @@ class ProfileDialog(QDialog):
         lay.addLayout(row)
         lay.addSpacing(10)
 
+        # --- programa de DJ ---
+        lay.addWidget(QLabel("<b>2. " + tr("¿Con qué programa de DJ pinchas?") + "</b>"))
+        srow = QHBoxLayout()
+        self.software_group = QButtonGroup(self)
+        for i, (key, name) in enumerate(SOFTWARE):
+            b = QToolButton()
+            b.setText(tr(name))
+            b.setCheckable(True)
+            b.setMinimumHeight(44)
+            b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+            b.setStyleSheet("QToolButton { padding: 8px; border-radius: 12px; border: 1px solid #3A3550;"
+                            " background: #14111F; color: #F4F2FF; font-weight: 600; }"
+                            "QToolButton:checked { border: 2px solid #22E5FF; background: #102530; }")
+            b.setProperty("software", key)
+            self.software_group.addButton(b, i)
+            srow.addWidget(b)
+        lay.addLayout(srow)
+        self.software_other = QLineEdit()
+        self.software_other.setPlaceholderText(tr("¿Cuál? (Traktor, Engine DJ, djay…)"))
+        self.software_other.setMaxLength(60)
+        self.software_other.setVisible(False)
+        lay.addWidget(self.software_other)
+        self.software_label = QLabel("… " + tr("Buscando programas de DJ en el PC…"))
+        self.software_label.setProperty("role", "dim")
+        lay.addWidget(self.software_label)
+        self.software_detected: list[str] = []
+        self.software_group.buttonToggled.connect(lambda *_: self._update())
+        lay.addSpacing(6)
+
         # --- controladora ---
-        lay.addWidget(QLabel("<b>2. " + tr("¿Qué controladora usas casi siempre?") + "</b>"))
+        lay.addWidget(QLabel("<b>3. " + tr("¿Qué controladora usas casi siempre?") + "</b>"))
         self.controller = QComboBox()
         self.controller.setEditable(True)
         from ..devices import COMMON_CONTROLLERS
@@ -108,7 +140,7 @@ class ProfileDialog(QDialog):
         self.detected = ""
 
         # --- nivel ---
-        lay.addWidget(QLabel("<b>3. " + tr("¿Qué nivel de DJ tienes?") + "</b>"))
+        lay.addWidget(QLabel("<b>4. " + tr("¿Qué nivel de DJ tienes?") + "</b>"))
         grid = QGridLayout()
         self.level_group = QButtonGroup(self)
         for i, (key, name, hint) in enumerate(LEVELS):
@@ -145,6 +177,41 @@ class ProfileDialog(QDialog):
         det = detector or detect_controllers
         threading.Thread(target=lambda: self.controllers_found.emit(det()), daemon=True,
                          name="detect-controllers").start()
+        self.software_found.connect(self._on_software)
+        if software_detector is not None:
+            def find():
+                try:
+                    self.software_found.emit(software_detector())
+                except Exception:  # noqa: BLE001
+                    self.software_found.emit(None)
+            threading.Thread(target=find, daemon=True, name="detect-dj-software").start()
+        else:
+            self.software_label.setVisible(False)
+
+    def _software_button(self, key: str):
+        for b in self.software_group.buttons():
+            if b.property("software") == key:
+                return b
+        return None
+
+    def _on_software(self, found) -> None:
+        """found = (abiertos, instalados) por id; se marca el abierto o, si no, el único instalado."""
+        if not found:
+            self.software_label.setText(tr("No se pudo saber qué programas de DJ tienes: elígelo tú."))
+            return
+        running, installed = found
+        names = dict(SOFTWARE)
+        self.software_detected = list(running) + list(installed)
+        pick = running[0] if running else (installed[0] if len(installed) == 1 else None)
+        if pick and self.software_group.checkedButton() is None and self._software_button(pick):
+            self._software_button(pick).setChecked(True)
+        parts = []
+        if running:
+            parts.append(tr("Abierto ahora: {name}", name=", ".join(names.get(x, x) for x in running)))
+        if installed:
+            parts.append(tr("Instalado: {name}", name=", ".join(names.get(x, x) for x in installed)))
+        self.software_label.setText(("✅ " + " · ".join(parts)) if parts else
+                                    tr("No hemos encontrado ningún programa de DJ en el PC: elígelo tú."))
 
     def _on_found(self, found) -> None:
         if found:
@@ -160,25 +227,47 @@ class ProfileDialog(QDialog):
         else:
             self.detect_label.setText(tr("No hay ninguna controladora conectada ahora: elígela de la lista."))
 
+    def software(self) -> str:
+        b = self.software_group.checkedButton()
+        return b.property("software") if b is not None else ""
+
     def _update(self) -> None:
+        self.software_other.setVisible(self.software() == "other")
         self.ok_btn.setEnabled(self.decks_group.checkedId() in (2, 3, 4) and self.level_group.checkedButton()
-                               is not None)
+                               is not None and bool(self.software()))
 
     def result_profile(self) -> dict | None:
         b = self.level_group.checkedButton()
-        if b is None or self.decks_group.checkedId() not in (2, 3, 4):
+        if b is None or self.decks_group.checkedId() not in (2, 3, 4) or not self.software():
             return None
         return {"decks": self.decks_group.checkedId(), "controller": self.controller.currentText().strip(),
-                "detected": self.detected, "level": b.property("level")}
+                "detected": self.detected, "level": b.property("level"), "software": self.software(),
+                "software_other": self.software_other.text().strip() if self.software() == "other" else "",
+                "software_detected": ",".join(self.software_detected)}
+
+
+def remember_software(cfg, software: str) -> None:
+    """El programa elegido pasa a ser el «último usado»: es el que se abre si no hay ninguno en marcha
+    (con ``dj.software: auto`` sigue mandando el que esté abierto)."""
+    try:
+        from ..dj import all_backends, remember
+        if software in all_backends():
+            remember(cfg, all_backends()[software])
+    except Exception:  # noqa: BLE001
+        log.warning("No se pudo guardar el programa de DJ", exc_info=True)
 
 
 def needs_profile(account: dict | None) -> bool:
     return isinstance(account, dict) and bool(account) and not account.get("profile")
 
 
-def ask_profile(cfg, parent=None, detector=None) -> dict | None:
+def ask_profile(cfg, parent=None, detector=None, software_detector=None) -> dict | None:
     """Enseña el cuestionario; guarda los decks en local y el perfil en el servidor (sin bloquear si falla)."""
-    dlg = ProfileDialog(parent, decks=cfg.rekordbox.decks, detector=detector)
+    if software_detector is None:
+        def software_detector():
+            from ..dj import detect_for_profile
+            return detect_for_profile(cfg)
+    dlg = ProfileDialog(parent, decks=cfg.rekordbox.decks, detector=detector, software_detector=software_detector)
     if dlg.exec() != QDialog.Accepted:
         return None
     prof = dlg.result_profile()
@@ -191,6 +280,7 @@ def ask_profile(cfg, parent=None, detector=None) -> dict | None:
             save_value(cfg.source_path, ["rekordbox", "decks"], prof["decks"])
         except OSError:
             log.exception("No se pudo guardar el número de decks")
+    remember_software(cfg, prof.get("software", ""))
 
     def send():
         try:

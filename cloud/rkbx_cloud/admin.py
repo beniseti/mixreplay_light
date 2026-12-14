@@ -81,12 +81,26 @@ def metrics(s: Settings, db: Session, now=None) -> dict:
         "founder_users": sum(1 for u in users if u.promo_until is not None and aware(u.promo_until) > now),
         "levels": _count(u.profile.get("level") for u in users if isinstance(u.profile, dict)),
         "decks": _count(str(u.profile.get("decks")) for u in users if isinstance(u.profile, dict)),
+        "software": dict(sorted(_count(_software_label(u.profile) for u in users
+                                       if isinstance(u.profile, dict) and u.profile.get("software")).items(),
+                                key=lambda kv: -kv[1])),
         "controllers": dict(sorted(_count((u.profile.get("controller") or "?") for u in users
                                           if isinstance(u.profile, dict)).items(), key=lambda kv: -kv[1])[:10]),
         "sources": _sources(db, users, sessions),
         "signups_per_day": signups,
         "uploads_per_day": uploads,
     }
+
+
+SOFTWARE_NAMES = {"rekordbox": "Rekordbox", "serato": "Serato DJ", "mixxx": "Mixxx", "virtualdj": "VirtualDJ"}
+
+
+def _software_label(profile: dict) -> str:
+    sw = profile.get("software") or ""
+    if sw == "other":
+        other = (profile.get("software_other") or "").strip()
+        return f"Otro: {other}" if other else "Otro"
+    return SOFTWARE_NAMES.get(sw, sw)
 
 
 def _sources(db: Session, users, sessions) -> list[dict]:

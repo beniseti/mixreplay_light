@@ -48,6 +48,26 @@ def detect_running(lister: Callable[[], set[str]] | None = None) -> list[DjBacke
     return [b for b in all_backends().values() if any(p in names for p in b.process_names)]
 
 
+def detect_installed(cfg: AppConfig) -> list[DjBackend]:
+    """Programas de DJ con biblioteca en este PC (su archivo de biblioteca existe)."""
+    found = []
+    for b in all_backends().values():
+        try:
+            path = b.default_library_path(cfg)
+        except Exception:  # noqa: BLE001
+            path = None
+        if path is not None and path.exists():
+            found.append(b)
+    return found
+
+
+def detect_for_profile(cfg: AppConfig, lister: Callable[[], set[str]] | None = None) -> tuple[list[str], list[str]]:
+    """(abiertos, instalados) por id, para proponer el programa en el perfil del usuario."""
+    running = [b.id for b in detect_running(lister)]
+    installed = [b.id for b in detect_installed(cfg) if b.id not in running]
+    return running, installed
+
+
 def resolve_backend(cfg: AppConfig, lister: Callable[[], set[str]] | None = None) -> DjBackend:
     """El programa de DJ que usa la app con esta configuración."""
     choice = cfg.dj.software

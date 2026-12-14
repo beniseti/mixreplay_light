@@ -440,3 +440,17 @@ def test_controller_uses_library_backend(tmp_path):
         events += pipe.process(enricher.enrich(src.read(), clock.t))
     loads = [e for e in events if isinstance(e, TrackLoaded)]
     assert loads and loads[0].track_id == "1" and loads[0].deck == 1
+
+
+def test_detect_for_profile(tmp_path, monkeypatch):
+    from rkbx_practice.config import load_config
+    from rkbx_practice.dj import detect_for_profile
+    cfg = load_config(None)
+    vdj = tmp_path / "database.xml"
+    vdj.write_text("<VirtualDJ_Database/>")
+    cfg.dj.virtualdj.db_path = str(vdj)
+    cfg.dj.mixxx.db_path = str(tmp_path / "no-existe.sqlite")
+    cfg.dj.serato.db_path = str(tmp_path / "tampoco.sqlite")
+    cfg.library.master_db_path = str(tmp_path / "master.db")
+    running, installed = detect_for_profile(cfg, lambda: {"mixxx.exe"})
+    assert running == ["mixxx"] and installed == ["virtualdj"]

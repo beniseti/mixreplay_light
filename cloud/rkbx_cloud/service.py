@@ -116,6 +116,7 @@ def account_info(s: Settings, db: Session, user: User) -> dict:
 
 
 LEVELS = ("beginner", "amateur", "pro")
+SOFTWARE = ("rekordbox", "serato", "mixxx", "virtualdj", "other")
 
 
 def set_profile(db: Session, user: User, data: dict) -> dict:
@@ -125,10 +126,14 @@ def set_profile(db: Session, user: User, data: dict) -> dict:
     except (TypeError, ValueError):
         decks = 0
     level = str(data.get("level") or "")
-    if decks not in (2, 3, 4) or level not in LEVELS:
+    software = str(data.get("software") or "")
+    if decks not in (2, 3, 4) or level not in LEVELS or (software and software not in SOFTWARE):
         raise ServiceError(400, "Perfil no válido")
     user.profile = {"decks": decks, "controller": str(data.get("controller") or "")[:80].strip(),
                     "detected": str(data.get("detected") or "")[:120].strip(), "level": level,
+                    "software": software,       # vacío = app anterior que no lo preguntaba
+                    "software_other": str(data.get("software_other") or "")[:60].strip() if software == "other" else "",
+                    "software_detected": str(data.get("software_detected") or "")[:80].strip(),
                     "at": utcnow().isoformat()}
     db.commit()
     return user.profile
