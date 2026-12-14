@@ -38,3 +38,15 @@ def test_diffusers_for_every_shape():
         assert any("difusor" in p.name for p in stl.strip_parts(strip, label)), label
     assert not any("difusor" in p.name for p in stl.strip_parts(stl.sample_strips()[0][1], "x",
                                                                  stl.StlOptions(diffuser=False)))
+
+
+def test_pieces_snap_together_and_are_vented():
+    d = dict(stl.sample_strips())
+    recta = {p.name: p for p in stl.strip_parts(d["recta"], "recta")}
+    assert recta["recta_trozo"].count == 3 and recta["recta_trozo_final"].count == 1
+    assert "clip" in recta["recta_trozo"].note and "ranuras" in recta["recta_trozo"].note
+    assert not any("union" in n for n in recta)
+    circ = {p.name: p for p in stl.strip_parts(d["circulo"], "circulo")}
+    assert "circulo_trozo_final" not in circ          # cerrado: todos llevan clip
+    plain = stl.strip_parts(d["recta"], "r", stl.StlOptions(vents=False))
+    assert "0 ranuras" in plain[0].note

@@ -10,8 +10,9 @@ Sin dependencias: geometría y STL binario escritos aquí.
 - `vline`: **columna** con un canal delante para la tira (se imprime tumbada, de espaldas) y una
   **base cónica** con un encaje rectangular para apoyarla en la mesa o en el suelo.
 
-Lo que no cabe en la cama (`bed_mm`) se parte en trozos iguales; para unir dos trozos se imprime
-una **pletina** (pared) o un **manguito** (columna) que se pega por detrás.
+Lo que no cabe en la cama (`bed_mm`) se parte en trozos iguales, **modulares**: cada trozo lleva al
+final un clip que encaja a presión en el siguiente. Detrás de la tira, **ranuras de ventilación**.
+Encima de la tira encaja un **difusor** (plástico transparente).
 Medidas en mm.
 """
 from __future__ import annotations
@@ -33,13 +34,16 @@ class StlOptions:
     hook_every: float = 120.0     # un gancho cada tanto (mm), como poco uno por trozo
     hook_width: float = 12.0      # largo de cada gancho a lo largo de la tira
     bed_mm: float = 220.0         # lado útil de la cama de la impresora
-    joint_len: float = 40.0       # largo de la pletina / manguito de unión
     base_diameter: float = 120.0  # base cónica de la columna
     base_height: float = 28.0
     socket_depth: float = 35.0    # cuánto entra la columna en la base
     clearance: float = 0.3        # holgura de los encajes
     diffuser: bool = True         # difusor que encaja delante de la tira
     diffuser_thick: float = 1.2   # grosor del difusor (más grueso = luz más repartida, menos brillo)
+    clip_len: float = 15.0        # largo del clip que encaja un trozo en el siguiente
+    vents: bool = True            # ranuras de ventilación detrás de la tira
+    vent_len: float = 12.0        # largo de cada ranura
+    vent_rib: float = 6.0         # nervio entre ranuras
 
 
 # ------------------------------------------------------------------ malla y STL
@@ -221,12 +225,6 @@ def column_diffuser_profile(o: StlOptions) -> list[tuple[float, float]]:
             (-a, t + 4.0), (-a - t, t + 4.0)]
 
 
-def strap_profile(o: StlOptions, h: float) -> list[tuple[float, float]]:
-    """Pletina de unión: va pegada a la cara de atrás de la pared."""
-    T = o.wall
-    return [(-T - 1.6, 1.0), (-T, 1.0), (-T, h - 1.0), (-T - 1.6, h - 1.0)]
-
-
 def column_size(o: StlOptions) -> tuple[float, float]:
     return o.strip_width + 2 * 2.4, 8.0
 
@@ -236,13 +234,6 @@ def column_profile(o: StlOptions) -> list[tuple[float, float]]:
     w, d = column_size(o)
     r = (o.strip_width + 0.4) / 2
     return [(-w / 2, 0), (w / 2, 0), (w / 2, d), (r, d), (r, d - 1.2), (-r, d - 1.2), (-r, d), (-w / 2, d)]
-
-
-def sleeve_profile(o: StlOptions) -> list[tuple[float, float]]:
-    """Manguito de unión de la columna: U que abraza espalda y lados (delante queda libre)."""
-    w, d = column_size(o)
-    a, c = w / 2 + o.clearance, w / 2 + o.clearance + 2.0
-    return [(-c, 0), (c, 0), (c, d), (a, d), (a, 2.0), (-a, 2.0), (-a, d), (-c, d)]
 
 
 # ------------------------------------------------------------------ recorridos
@@ -358,7 +349,7 @@ def strip_parts(strip: StripLayout, label: str, o: StlOptions | None = None) -> 
         tot = _cum(pts)[-1]
         pts = _keep_corners(sub_path(pts, off, tot) + sub_path(pts, 0.0, off)[1:])
     side = _front_side(pts)
-    usable = o.bed_mm - 20.0
+    usable = o.bed_mm - 20.0 - o.clip_len
     total = _cum(pts)[-1]
     corners = _cum(pts)[1:-1] if strip.shape in ("corner", "rect") else []
     k = 1
@@ -374,77 +365,158 @@ def strip_parts(strip: StripLayout, label: str, o: StlOptions | None = None) -> 
         k += 1
     prof, h = wall_profile(o)
     hooks = hook_profiles(o, h)
-    parts = []
-    diffusers: list[Part] = []
     dprof = diffuser_profile(o, h)
     same = strip.shape in ("line", "arc", "circle")   # trozos iguales: un archivo, imprimir varios
+    n = len(pieces)
+    parts: list[Part] = []
+    diffusers: list[Part] = []
+    by_kind: dict[str, Part] = {}
     for i, piece in enumerate(pieces):
-        if same and i > 0:
-            parts[0].count += 1
+        clip = n > 1 and (closed or i < n - 1)       # encaja en el trozo siguiente
+        kind = ("clip" if clip else "final") if same else str(i)
+        if kind in by_kind:
+            by_kind[kind].count += 1
             continue
         m = Mesh()
-        m.add(sweep(prof, frames_along(piece, side)))
         plen = _cum(piece)[-1]
+        vents = _wall(m, piece, side, o)
         nh = max(1, round(plen / o.hook_every))
         for j in range(nh):
             c = plen * (j + 0.5) / nh
             hp = sub_path(piece, max(0.0, c - o.hook_width / 2), min(plen, c + o.hook_width / 2))
             for hpro in hooks:
                 m.add(sweep(hpro, frames_along(hp, side)))
-        name = (f"{label}_trozo" if same else f"{label}_trozo{i + 1}de{len(pieces)}") if len(pieces) > 1 else label
-        parts.append(Part(name, m, note=f"{plen:.0f} mm de tira, {nh} gancho(s)"))
-        if o.diffuser:
+        if clip:
+            end = cuts[i + 1]
+            _wall_clip(m, sub_path(pts, end - o.clip_len, end),
+                       sub_path(pts, 0.0, o.clip_len) if closed and i == n - 1 else
+                       sub_path(pts, end, end + o.clip_len), side, o, h)
+        if n == 1:
+            name = label
+        elif same:
+            name = f"{label}_trozo" if clip else f"{label}_trozo_final"
+        else:
+            name = f"{label}_trozo{i + 1}de{n}"
+        note = f"{plen:.0f} mm de tira, {nh} gancho(s), {vents} ranuras"
+        note += ", con clip para el siguiente" if clip else ""
+        part = Part(name, m, note=note)
+        by_kind[kind] = part
+        parts.append(part)
+        if o.diffuser and (not same or not diffusers):
             dm = Mesh()
             dm.add(sweep(dprof, frames_along(piece, side)))
-            diffusers.append(Part(name.replace("_trozo", "_difusor") if "_trozo" in name else f"{label}_difusor",
-                                  dm, note="difusor (transparente): encaja delante de la tira"))
-    if diffusers and same:
-        diffusers[0].count = parts[0].count
-    parts += diffusers
-    joints = len(pieces) if closed and len(pieces) > 1 else len(pieces) - 1
-    if joints > 0:
-        sp = strap_profile(o, h)
-        seen: dict[int, int] = {}
-        for jn in range(joints):
-            c = cuts[jn + 1] if jn + 1 < len(cuts) - 1 else total
-            if closed and jn + 1 == len(cuts) - 1:   # la unión del cierre: final + principio
-                a = sub_path(pts, total - o.joint_len / 2, total)
-                b = sub_path(pts, 0.0, o.joint_len / 2)
-                seg = a[:-1] + b
-            else:
-                seg = sub_path(pts, c - o.joint_len / 2, c + o.joint_len / 2)
-            m = Mesh()
-            m.add(sweep(sp, frames_along(seg, side)))
-            key = 0 if strip.shape in ("line", "arc", "circle") else jn   # en curvas constantes, todas iguales
-            if key in seen:
-                parts[seen[key]].count += 1      # pletinas iguales: una sola, imprimir varias
-                continue
-            seen[key] = len(parts)
-            parts.append(Part(f"{label}_union" if key == 0 else f"{label}_union{jn + 1}", m, note="pletina: se pega por detrás de la unión"))
-    return parts
+            dname = f"{label}_difusor" if same or n == 1 else f"{label}_difusor{i + 1}de{n}"
+            diffusers.append(Part(dname, dm, note="difusor (transparente): encaja delante de la tira"))
+    if same and diffusers:
+        diffusers[0].count = n
+    return parts + diffusers
+
+
+def _vent_spans(length: float, keep: float, o: StlOptions) -> list[tuple[float, float]]:
+    """Tramos macizos (nervios) entre las ranuras de ventilación; los extremos quedan macizos."""
+    if not o.vents or length < 2 * keep + o.vent_len:
+        return [(0.0, length)]
+    inner = length - 2 * keep
+    k = max(1, int((inner + o.vent_rib) // (o.vent_len + o.vent_rib)))
+    rib = (inner - k * o.vent_len) / (k + 1) if k > 0 else inner
+    spans, pos = [(0.0, keep + rib)], keep + rib
+    for _ in range(k):
+        pos += o.vent_len
+        spans.append((pos, min(length, pos + rib)))
+        pos += rib
+    spans[-1] = (spans[-1][0], length)
+    return spans
+
+
+def _wall(m: Mesh, piece, side: float, o: StlOptions) -> int:
+    """Pared con ranuras de ventilación detrás de la tira: barra de abajo y de arriba continuas y
+    nervios entre las ranuras. Devuelve el número de ranuras."""
+    prof, h = wall_profile(o)
+    plen = _cum(piece)[-1]
+    spans = _vent_spans(plen, o.clip_len + 5.0, o)
+    if len(spans) == 1:
+        m.add(sweep(prof, frames_along(piece, side)))
+        return 0
+    T, D, B = o.wall, o.ledge, 1.6
+    zl = B + o.strip_width + 0.6
+    z0, z1 = B + 2.0, zl - 2.0                       # la ranura
+    low = [(-T, 0), (D, 0), (D, B), (0, B), (0, z0), (-T, z0)]
+    high = [(-T, z1), (0, z1), (0, zl), (D, zl + D), (D, h), (-T, h)]
+    fr = frames_along(piece, side)
+    m.add(sweep(low, fr))
+    m.add(sweep(high, fr))
+    rib = [(-T, z0 - 0.2), (0, z0 - 0.2), (0, z1 + 0.2), (-T, z1 + 0.2)]
+    for a, b in spans:
+        m.add(sweep(rib, frames_along(sub_path(piece, a, b), side)))
+    return len(spans) - 1
+
+
+def _wall_clip(m: Mesh, own, nxt, side: float, o: StlOptions, h: float) -> None:
+    """Clip del final de un trozo: pletina pegada a su espalda que sigue por detrás del trozo
+    siguiente y se engancha por encima de su pared (encaja a presión, sin pegamento)."""
+    T, c, t = o.wall, o.clearance, 1.6
+    m.add(sweep([(-T - c - t, 0), (-T, 0), (-T, h), (-T - c - t, h)], frames_along(own, side)))
+    ui = -T + 1.2
+    m.add(sweep([(-T - c - t, 0), (-T - c, 0), (-T - c, h + c), (ui, h + c), (ui, h + c + t),
+                 (-T - c - t, h + c + t)], frames_along(nxt, side)))
 
 
 def _column_parts(length: float, label: str, o: StlOptions) -> list[Part]:
     usable = o.bed_mm - 20.0
     total = length + o.socket_depth
-    k = max(1, math.ceil(total / usable))
+    k = max(1, math.ceil(total / (usable - o.clip_len)))
     plen = total / k
-    prof = column_profile(o)
+    straight = lambda a, b: [(a, 0.0), (b, 0.0)]
     parts = []
-    col = Mesh()
-    col.add(sweep(prof, frames_along([(0.0, 0.0), (plen, 0.0)], 1.0)))
-    parts.append(Part(f"{label}_columna", col, count=k,
-                      note=f"{k} × {plen:.0f} mm (los {o.socket_depth:.0f} mm de abajo entran en la base)"))
-    if k > 1:
-        sl = Mesh()
-        sl.add(sweep(sleeve_profile(o), frames_along([(0.0, 0.0), (o.joint_len, 0.0)], 1.0)))
-        parts.append(Part(f"{label}_manguito", sl, count=k - 1, note="une dos trozos de columna (pegar)"))
+    for clip in ([True, False] if k > 1 else [False]):
+        col = Mesh()
+        vents = _column(col, plen, o)
+        if clip:
+            _column_clip(col, plen, o)
+        name = f"{label}_columna" if k == 1 else (f"{label}_columna" if clip else f"{label}_columna_final")
+        note = f"{plen:.0f} mm, {vents} ranuras" + (", con clip para el siguiente" if clip else "")
+        parts.append(Part(name, col, count=(k - 1) if clip else 1, note=note))
+    parts[0].note += f" (los {o.socket_depth:.0f} mm de abajo del primero entran en la base)"
     if o.diffuser:
         dm = Mesh()
-        dm.add(sweep(column_diffuser_profile(o), frames_along([(0.0, 0.0), (plen, 0.0)], 1.0)))
-        parts.append(Part(f"{label}_difusor", dm, count=k, note="difusor (transparente): encaja en la cara de delante"))
+        dm.add(sweep(column_diffuser_profile(o), frames_along(straight(0.0, plen - o.clip_len - 1.0), 1.0)))
+        parts.append(Part(f"{label}_difusor", dm, count=k,
+                          note="difusor (transparente): encaja en la cara de delante, por encima del clip"))
     parts.append(Part(f"{label}_base", base_mesh(o), note="base cónica con encaje para la columna"))
     return parts
+
+
+def _column(m: Mesh, plen: float, o: StlOptions) -> int:
+    """Columna tumbada con ranuras de ventilación detrás del canal de la tira."""
+    fr = frames_along([(0.0, 0.0), (plen, 0.0)], 1.0)
+    spans = _vent_spans(plen, o.clip_len + 5.0, o)
+    if len(spans) == 1:
+        m.add(sweep(column_profile(o), fr))
+        return 0
+    w, d = column_size(o)
+    r = (o.strip_width + 0.4) / 2
+    e = r - 2.0                                       # media anchura de la ranura
+    m.add(sweep([(-w / 2, 0), (-e, 0), (-e, d - 1.2), (-r, d - 1.2), (-r, d), (-w / 2, d)], fr))
+    m.add(sweep([(e, 0), (w / 2, 0), (w / 2, d), (r, d), (r, d - 1.2), (e, d - 1.2)], fr))
+    for a, b in spans:
+        m.add(sweep([(-e - 0.2, 0), (e + 0.2, 0), (e + 0.2, d - 1.2), (-e - 0.2, d - 1.2)],
+                    frames_along([(a, 0.0), (b, 0.0)], 1.0)))
+    return len(spans) - 1
+
+
+def _column_clip(m: Mesh, plen: float, o: StlOptions) -> None:
+    """Dos alas en el extremo de la columna que abrazan los lados del trozo siguiente y se
+    enganchan en su cara de delante."""
+    w, d = column_size(o)
+    c, t = o.clearance, 1.6
+    a = w / 2 + c
+    own = frames_along([(plen - o.clip_len, 0.0), (plen, 0.0)], 1.0)
+    nxt = frames_along([(plen, 0.0), (plen + o.clip_len, 0.0)], 1.0)
+    for sg in (1.0, -1.0):
+        f = lambda poly: [(sg * u, v) for u, v in poly]
+        m.add(sweep(f([(w / 2, 0), (a + t, 0), (a + t, d), (w / 2, d)]), own))
+        m.add(sweep(f([(a, 0), (a + t, 0), (a + t, d + c + t), (w / 2 - 1.2, d + c + t),
+                       (w / 2 - 1.2, d + c), (a, d + c)]), nxt))
 
 
 def base_mesh(o: StlOptions) -> Mesh:
@@ -494,8 +566,9 @@ def export(strips: list[tuple[str, StripLayout]], out: Path, o: StlOptions | Non
     lines += [
         "Cómo imprimir: PLA o PETG, capa 0,2 mm, 3 perímetros, sin soportes, tal como salen",
         "(la base en la cama). La tira va pegada a la cara de delante, entre el reborde y la pestaña.",
-        "Ganchos: el cable entra por la abertura de atrás. Uniones: pegar la pletina o el manguito",
-        "por detrás (cianoacrilato o epoxi). Columna: imprimir tumbada, de espaldas.",
+        "Ganchos: el cable entra por la abertura de atrás. Modular: cada trozo lleva al final un clip",
+        "que encaja a presión en el siguiente (por detrás y por encima); sin pegamento.",
+        "Ventilación: ranuras detrás de la tira. Columna: imprimir tumbada, de espaldas.",
         "Difusor: en el plástico transparente (PETG mejor que PLA), tal como sale; se encaja a",
         "presión delante de la tira. Si queda flojo o no entra, cambiar --clearance (0,3 mm).",
     ]
