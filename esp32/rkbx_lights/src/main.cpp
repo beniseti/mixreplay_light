@@ -117,7 +117,8 @@ static bool parseCommand(const char* data, size_t len, rl::Command& c) {
       if (!v["x"].isNull()) c.hasGeometry = true;     // posición en la sala (diseñador de escenario)
       c.geometry[c.layoutCount] = rl::StripGeometry{
           v["x"] | 0.5f, v["y"] | 0.5f, v["angle"] | 0.0f, v["len"] | 0.6f, (bool)(v["rev"] | false),
-          (uint8_t)rl::parseShape(v["shape"] | "line"), v["bend"] | 0.0f, v["split"] | 0.5f, v["ratio"] | 2.0f};
+          (uint8_t)rl::parseShape(v["shape"] | "line"), v["bend"] | 0.0f, v["split"] | 0.5f, v["ratio"] | 2.0f,
+          v["gap"] | 0.0f};
       c.layout[c.layoutCount++] = rl::StripLayout{(uint16_t)(px < 0 ? 0 : px), (uint8_t)(seg < 0 ? 0 : seg),
                                                   (uint8_t)(pin < 0 ? 0 : pin)};
     }
@@ -618,29 +619,35 @@ static void loadLayout() {
   engine.setLayout(l, n);
 }
 
-// Posición de las tiras en la sala: NVS «geom3» (n y 9 floats por tira: x, y, ángulo, largo,
-// al revés, forma, curva, dónde dobla, proporción).
-constexpr int GEOM_F = 9;
+// Posición de las tiras en la sala: NVS «geom4» (n y 10 floats por tira: x, y, ángulo, largo,
+// al revés, forma, curva, dónde dobla, proporción, cable entre partes). «geom3» (9, sin cable) se
+// sigue leyendo.
+constexpr int GEOM_F = 10;
 static void saveGeometry(const rl::StripGeometry* g, int n) {
   float buf[rl::MAX_STRIPS * GEOM_F];
   for (int s = 0; s < n; ++s) {
     float* b = buf + s * GEOM_F;
     b[0] = g[s].x, b[1] = g[s].y, b[2] = g[s].angle, b[3] = g[s].len, b[4] = g[s].reverse ? 1.0f : 0.0f;
-    b[5] = g[s].shape, b[6] = g[s].bend, b[7] = g[s].split, b[8] = g[s].ratio;
+    b[5] = g[s].shape, b[6] = g[s].bend, b[7] = g[s].split, b[8] = g[s].ratio, b[9] = g[s].gap;
   }
   prefs.putUChar("geomn", (uint8_t)n);
-  prefs.putBytes("geom3", buf, sizeof(float) * GEOM_F * n);
+  prefs.putBytes("geom4", buf, sizeof(float) * GEOM_F * n);
 }
 
 static void loadGeometry() {
   int n = prefs.getUChar("geomn", 0);
   if (n < 1 || n > rl::MAX_STRIPS) return;
   float buf[rl::MAX_STRIPS * GEOM_F];
-  if (prefs.getBytes("geom3", buf, sizeof(buf)) < sizeof(float) * GEOM_F * n) return;
+  int per = GEOM_F;
+  if (prefs.getBytes("geom4", buf, sizeof(buf)) < sizeof(float) * GEOM_F * n) {
+    per = 9;                                           // versión anterior, sin cable entre partes
+    if (prefs.getBytes("geom3", buf, sizeof(buf)) < sizeof(float) * per * n) return;
+  }
   rl::StripGeometry g[rl::MAX_STRIPS];
   for (int s = 0; s < n; ++s) {
-    const float* b = buf + s * GEOM_F;
-    g[s] = rl::StripGeometry{b[0], b[1], b[2], b[3], b[4] > 0.5f, (uint8_t)b[5], b[6], b[7], b[8]};
+    const float* b = buf + s * per;
+    g[s] = rl::StripGeometry{b[0], b[1], b[2], b[3], b[4] > 0.5f, (uint8_t)b[5], b[6], b[7], b[8],
+                             per > 9 ? b[9] : 0.0f};
   }
   engine.setGeometry(g, n);
 }

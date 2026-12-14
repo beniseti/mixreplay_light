@@ -24,6 +24,10 @@ Formas (`shape`): `line` (recta), `arc` (arco de `bend` grados), `circle` (anill
 (esquina: dobla `bend` grados en `split` del largo), `rect` (marco de proporción `ratio` = ancho/alto)
 y `vline` (tira en vertical, pedido del usuario: sube desde su altura `z` según su largo; vista desde
 arriba es un punto, así que todas sus luces tienen la misma x en la sala).
+Cable entre partes (pedido del usuario: «las tiras que tienen partes van separadas por un cable entre
+ellas, si no sería una tira»): `gap_cm` = largo del cable entre dos partes seguidas (0 = pegadas, por
+defecto). `length_cm` es solo lo que tiene luces; el recorrido completo es `length_cm` + `gap_cm` × (partes − 1)
+y las luces de cada parte se colocan después de los cables anteriores (`led_t`). Al ESP32 va como `gap`.
 Altura: cada tira lleva `z` (metros desde el suelo, por defecto 0). Las formas planas quedan a esa
 altura; la `vline` empieza en ella. Los efectos solo usan la x de la sala (el ESP32 recibe `z` pero
 no lo usa); la altura sirve para la vista 3D del escenario.
@@ -51,6 +55,7 @@ CHANNEL_PINS = (25, 26, 27, 14, 32, 33, 13, 4)          # pin de fábrica de cad
 SAFE_PINS = (4, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33)
 SHAPES = ("line", "arc", "circle", "corner", "rect", "vline")
 MAX_HEIGHT_M = 20.0       # altura máxima de una tira (z), en metros
+MAX_GAP_CM = 1000.0       # cable entre partes: como mucho 10 m
 DEFAULT_BEND = {"arc": 180.0, "corner": 90.0}
 
 
@@ -75,6 +80,7 @@ class StripLayout:
     ratio: float = 2.0          # rectángulo: ancho / alto
     controller: int = 0         # placa ESP32 a la que va (índice en `controllers`)
     z: float = 0.0              # altura desde el suelo (m); la vline sube desde aquí
+    gap_cm: float = 0.0         # cable entre dos partes seguidas (cm); 0 = partes pegadas
 
     @property
     def bend_deg(self) -> float:
@@ -283,7 +289,8 @@ def normalize_layout(raw) -> list[StripLayout]:
                     num("x"), num("y"), num("angle", 0.0) or 0.0, bool(s.get("reverse", False)),
                     num("length_cm"), shape if shape in SHAPES else "line", num("bend"),
                     num("split", 0.5), num("ratio", 2.0), int(num("controller", 0) or 0),
-                    min(MAX_HEIGHT_M, max(0.0, num("z", 0.0) or 0.0))))
+                    min(MAX_HEIGHT_M, max(0.0, num("z", 0.0) or 0.0)),
+                    min(MAX_GAP_CM, max(0.0, num("gap_cm", 0.0) or 0.0))))
     elif isinstance(raw, dict):            # formato antiguo
         n = int(raw.get("strips", 3) or 3)
         seg = int(raw.get("sections_per_strip", 3) or 3)
@@ -366,6 +373,8 @@ def layout_to_config(strips: list[StripLayout], stage: tuple[float, float] | Non
             d["controller"] = s.controller
         if s.z:
             d["z"] = round(s.z, 3)
+        if s.gap_cm:
+            d["gap_cm"] = round(s.gap_cm, 1)
         out["strips"].append(d)
     if stage is not None:
         out["stage"] = {"width_m": round(stage[0], 2), "depth_m": round(stage[1], 2)}
@@ -380,9 +389,39 @@ def length_m(strip: StripLayout) -> float:
     return (strip.length_cm or strip.leds * CM_PER_LED) / 100.0
 
 
+def gap_m(strip: StripLayout) -> float:
+    return (strip.gap_cm or 0.0) / 100.0
+
+
+def path_m(strip: StripLayout) -> float:
+    """Recorrido completo de la tira: luces + cables entre sus partes."""
+    return length_m(strip) + gap_m(strip) * max(0, strip.segments - 1)
+
+
+def segment_bounds(strip: StripLayout, c: int) -> tuple[int, int]:
+    """Primer píxel y el siguiente al último de la parte `c` (mismo reparto que el firmware)."""
+    return c * strip.leds // strip.segments, (c + 1) * strip.leds // strip.segments
+
+
+def led_t(strip: StripLayout, p: float) -> float:
+    """Píxel `p` (0..leds, admite fracción) → t (0..1) del recorrido, contando los cables entre partes
+    (igual que Engine::pixelT del firmware)."""
+    n = max(1, strip.leds)
+    gap = gap_m(strip)
+    if gap <= 0 or strip.segments <= 1:
+        return p / n
+    i = min(n - 1, max(0, int(p)))
+    c = 0
+    while c + 1 < strip.segments and segment_bounds(strip, c + 1)[0] <= i:
+        c += 1
+    total = path_m(strip)
+    return (p / n * length_m(strip) + c * gap) / total if total > 0 else p / n
+
+
 def shape_local(strip: StripLayout, t: float, length: float) -> tuple[float, float]:
     """Punto `t` (0..1 desde la entrada de datos) relativo al centro de la tira, sin girar, en las
-    unidades de `length`. Misma geometría que el firmware (shapeLocal) y el simulador."""
+    unidades de `length` (el recorrido completo, `path_m`, si hay cables entre partes). Misma
+    geometría que el firmware (shapeLocal) y el simulador."""
     if strip.reverse:
         t = 1 - t
     t = min(1.0, max(0.0, t))
@@ -434,13 +473,13 @@ def shape_height(strip: StripLayout, t: float, length: float) -> float:
 
 def strip_height(strip: StripLayout, t: float) -> float:
     """Altura en metros desde el suelo del punto `t` de la tira."""
-    return strip.z + shape_height(strip, t, length_m(strip))
+    return strip.z + shape_height(strip, t, path_m(strip))
 
 
 def strip_point(strip: StripLayout, t: float, stage: tuple[float, float]) -> tuple[float, float]:
     """Punto `t` (0..1 desde la entrada de datos) de la tira en la sala, en metros."""
     w, d = stage
-    u, v = shape_local(strip, t, length_m(strip))
+    u, v = shape_local(strip, t, path_m(strip))
     a = math.radians(strip.angle)
     return (strip.x * w + math.cos(a) * u - math.sin(a) * v,
             strip.y * d + math.sin(a) * u + math.cos(a) * v)
@@ -523,8 +562,8 @@ def zone_centers(strips: list[StripLayout], stage: tuple[float, float]) -> list[
     out = []
     for s in strips:
         for c in range(s.segments):
-            a, b = c * s.leds // s.segments, (c + 1) * s.leds // s.segments
-            x, _ = strip_point(s, (a + b) / 2 / s.leds, stage)
+            a, b = segment_bounds(s, c)
+            x, _ = strip_point(s, led_t(s, (a + b) / 2), stage)
             out.append(int(min(1.0, max(0.0, x / stage[0])) * 1000 + 0.5))
     return out
 
@@ -559,6 +598,8 @@ def _strip_params(s: StripLayout, w: float) -> dict:
         d.update(shape=s.shape, bend=round(s.bend_deg, 1), split=round(s.split, 3), ratio=round(s.ratio, 3))
     if s.z:
         d["z"] = round(s.z / w, 4)          # altura en fracción del ancho, como `len` (el ESP32 no la usa)
+    if s.gap_cm and s.segments > 1:
+        d["gap"] = round(gap_m(s) / w, 4)   # cable entre partes, como `len` (fracción del ancho)
     return d
 
 

@@ -4,7 +4,7 @@
 // controllers: [...], objects: [...]}, en metros y fracciones de la sala. Las páginas editan una
 // copia y la mandan a `api/layout`, que la normaliza de nuevo (límites, pines) en el PC o la nube.
 
-import { shapeLocal, shapeHeight, stageSize, CM_PER_LED, SHAPES } from "./fx.js";
+import { shapeLocal, shapeHeight, stageSize, CM_PER_LED, SHAPES, ledT as ledTg, segBounds } from "./fx.js";
 
 export const MAX_STRIPS = 8, MAX_SEGMENTS = 8, MAX_LEDS = 1000, MAX_ZONES = 64, MAX_BOARDS = 4, MAX_TOTAL_STRIPS = 32;
 export const CHANNEL_PINS = [25, 26, 27, 14, 32, 33, 13, 4];
@@ -12,6 +12,7 @@ export const SAFE_PINS = [4, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32,
 export const OBJECT_SIZE = { booth: [1.6, 0.7], speaker: [0.4, 0.4] };
 export const BOARD_W_M = 0.30, BOARD_H_M = 0.16, ROOM_MARGIN = 0.2;
 export const MAX_HEIGHT_M = 20;
+export const MAX_GAP_CM = 1000;          // cable entre partes: como mucho 10 m (como layout.py)
 export const BOARD_COLORS = ["#4dabf7", "#ffa94d", "#69db7c", "#da77f2"];
 export const DEFAULT_BEND = { arc: 180, corner: 90 };
 export { SHAPES };
@@ -37,6 +38,8 @@ export function fillDefaults(layout) {
     s.angle = Number(s.angle) || 0;
     s.reverse = !!s.reverse;
     if (!(Number(s.length_cm) > 0)) s.length_cm = s.leds * CM_PER_LED;
+    s.gap_cm = clamp(Number(s.gap_cm) || 0, 0, MAX_GAP_CM);
+    if (!s.gap_cm) delete s.gap_cm;
     if (!SHAPES.includes(s.shape)) s.shape = "line";
     s.split = clamp(Number(s.split ?? 0.5), 0.05, 0.95);
     s.ratio = clamp(Number(s.ratio ?? 2), 0.1, 10);
@@ -48,8 +51,10 @@ export function fillDefaults(layout) {
 
 export const lengthM = (s) => (Number(s.length_cm) > 0 ? Number(s.length_cm) : (Number(s.leds) || 14) * CM_PER_LED) / 100;
 export const bendDeg = (s) => (s.bend === undefined || s.bend === null) ? (DEFAULT_BEND[s.shape] || 0) : Number(s.bend);
+export const gapM = (s) => (Number(s.gap_cm) || 0) / 100;
 export function geom(s) {
-  return { len: lengthM(s), rev: !!s.reverse, shape: s.shape || "line", bend: bendDeg(s),
+  return { len: lengthM(s), gap: gapM(s), segments: Math.max(1, Number(s.segments) || 1), leds: Math.max(1, Number(s.leds) || 1),
+           rev: !!s.reverse, shape: s.shape || "line", bend: bendDeg(s),
            split: Number(s.split ?? 0.5), ratio: Number(s.ratio ?? 2), z: Number(s.z) || 0 };
 }
 
@@ -57,6 +62,19 @@ export function geom(s) {
 export function stripPoint(s, t, stage) {
   const [u, v] = shapeLocal(geom(s), t), a = (Number(s.angle) || 0) * Math.PI / 180;
   return [s.x * stage[0] + Math.cos(a) * u - Math.sin(a) * v, s.y * stage[1] + Math.sin(a) * u + Math.cos(a) * v];
+}
+// Píxel p (0..leds) → t del recorrido de la tira (con los cables entre partes).
+export const ledT = (s, p) => ledTg(geom(s), p);
+// Tramos de la tira en t del recorrido: [{kind: "part"|"cable", t0, t1, part}] desde la entrada de datos.
+export function pieces(s) {
+  const g = geom(s), total = g.len + g.gap * (g.segments - 1) || 1, out = [];
+  const at = (p, c) => (p / g.leds * g.len + c * g.gap) / total;
+  for (let c = 0; c < g.segments; c++) {
+    const [a, b] = segBounds(g, c);
+    out.push({ kind: "part", part: c, t0: at(a, c), t1: at(b, c) });
+    if (c + 1 < g.segments && g.gap > 0) out.push({ kind: "cable", part: c, t0: at(b, c), t1: at(b, c + 1) });
+  }
+  return out;
 }
 export const stripHeight = (s, t) => (Number(s.z) || 0) + shapeHeight(geom(s), t);
 

@@ -51,12 +51,26 @@ function hash(x) { x = Math.sin(x * 12.9898) * 43758.5453; return x - Math.floor
 export const SHAPES = ["line", "arc", "circle", "corner", "rect", "vline"];
 
 // --- Geometría (misma que layout.py shape_local / shape_height y el firmware shapeLocal) -------
-// g: tira en formato del comando (len, rev, shape, bend, split, ratio, z). Punto t (0..1 desde la
-// entrada de datos) relativo al centro de la tira, sin girar, en las unidades de g.len.
+// g: tira en formato del comando (len, gap, segments, rev, shape, bend, split, ratio, z). Punto t
+// (0..1 del recorrido desde la entrada de datos, cables entre partes incluidos: ver ledT) relativo
+// al centro de la tira, sin girar, en las unidades de g.len.
+// Cable entre partes (pedido del usuario): g.len = largo con luces; g.gap = cable entre dos partes.
+export const pathLen = (g) => g.len + (Number(g.gap) || 0) * Math.max(0, (Number(g.segments) || 1) - 1);
+export const segBounds = (g, c) => [Math.floor(c * g.leds / g.segments), Math.floor((c + 1) * g.leds / g.segments)];
+// Píxel p (0..leds, admite fracción) → t del recorrido (igual que layout.py led_t y Engine::pixelT).
+export function ledT(g, p) {
+  const n = Math.max(1, Number(g.leds) || 1), segs = Math.max(1, Number(g.segments) || 1), gap = Number(g.gap) || 0;
+  if (gap <= 0 || segs <= 1) return p / n;
+  const i = Math.max(0, Math.min(n - 1, Math.floor(p)));
+  let c = 0;
+  while (c + 1 < segs && Math.floor((c + 1) * n / segs) <= i) c++;
+  const total = pathLen(g);
+  return total > 0 ? (p / n * g.len + c * gap) / total : p / n;
+}
 export function shapeLocal(g, t) {
   if (g.rev) t = 1 - t;
   t = Math.max(0, Math.min(1, t));
-  const L0 = g.len;
+  const L0 = pathLen(g);
   if (g.shape === "vline") return [0, 0];             // vertical: un punto visto desde arriba
   if (g.shape === "arc" || g.shape === "circle") {
     const deg = g.shape === "circle" ? 360 : Math.min(360, Math.abs(g.bend));
@@ -87,7 +101,7 @@ export function shapeLocal(g, t) {
 export function shapeHeight(g, t) {
   if (g.shape !== "vline") return 0;
   if (g.rev) t = 1 - t;
-  return Math.max(0, Math.min(1, t)) * g.len;
+  return Math.max(0, Math.min(1, t)) * pathLen(g);
 }
 
 // Tira del comando «layout» con valores por defecto (igual que el simulador de siempre).
@@ -95,8 +109,9 @@ export function normStrip(s, i, n) {
   const num = (v, d) => (v === undefined || v === null || v === "" || isNaN(Number(v))) ? d : Number(v);
   const leds = Math.max(1, Math.min(1000, Number(s.leds ?? s.pixels) || 14));
   const len = s.len !== undefined ? num(s.len, 0.6) : (s.length_cm ? Number(s.length_cm) / 100 / 4 : 0.6);
+  const gap = Math.max(0, s.gap !== undefined ? num(s.gap, 0) : (s.gap_cm ? Number(s.gap_cm) / 100 / 4 : 0));
   return {
-    leds, segments: Math.max(1, Math.min(8, Number(s.segments) || 1)),
+    leds, segments: Math.max(1, Math.min(8, Number(s.segments) || 1)), gap,
     x: num(s.x, 0.5), y: num(s.y, (i + 1) / (n + 1)), z: Math.max(0, num(s.z, 0)),
     angle: num(s.angle, 0), len, rev: !!(s.rev ?? s.reverse),
     shape: SHAPES.includes(s.shape) ? s.shape : "line",
@@ -124,6 +139,7 @@ export function commandFromConfig(cfg) {
       bend: s.bend ?? (shape === "corner" ? 90 : 180), split: s.split ?? 0.5, ratio: s.ratio ?? 2,
       z: (Number(s.z) || 0) / w,
     };
+    if (Number(s.gap_cm) > 0 && Number(s.segments) > 1) out.gap = Number(s.gap_cm) / 100 / w;
     return out;
   });
   return { strips, aspect: d / w };
@@ -160,7 +176,7 @@ export class LightFx {
       for (let c = 0; c < s.segments; c++) {
         const a = Math.floor(c * s.leds / s.segments), b = Math.floor((c + 1) * s.leds / s.segments);
         this.owner.push({ strip: si, seg: c, a, n: b - a, leds: s.leds, k0: this.total + a,
-                          cx: this.stageX(si, (a + b) / 2 / s.leds) });
+                          cx: this.stageX(si, ledT(s, (a + b) / 2)) });
       }
       this.total += s.leds;
     });

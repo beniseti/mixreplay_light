@@ -336,7 +336,7 @@ void Engine::setLayout(const StripLayout* strips, int n) {
 
 void Engine::defaultGeometry() {
   for (int s = 0; s < MAX_STRIPS; ++s) {
-    geom_[s] = StripGeometry{0.5f, (s + 1.0f) / (strips_ + 1.0f), 0.0f, 0.6f, false, 0, 0.0f, 0.5f, 2.0f};
+    geom_[s] = StripGeometry{0.5f, (s + 1.0f) / (strips_ + 1.0f), 0.0f, 0.6f, false, 0, 0.0f, 0.5f, 2.0f, 0.0f};
     cos_[s] = 1.0f;
     sin_[s] = 0.0f;
   }
@@ -348,6 +348,7 @@ void Engine::setGeometry(const StripGeometry* g, int n) {
   for (int s = 0; s < n; ++s) {
     geom_[s] = g[s];
     if (geom_[s].len < 0) geom_[s].len = 0;
+    if (!(geom_[s].gap > 0)) geom_[s].gap = 0;
     if (geom_[s].shape > (uint8_t)Shape::VLine) geom_[s].shape = 0;
     cos_[s] = cosf(geom_[s].angle * PI_F / 180.0f);
     sin_[s] = sinf(geom_[s].angle * PI_F / 180.0f);
@@ -383,8 +384,29 @@ void Engine::applyLayout(const Command& c) {
   setGlobal(c.globalSegs, c.globalCount, c.zone0, c.cx, c.cxCount);
 }
 
-float Engine::stageX(int strip, float t) const {
+float Engine::pathLen(int strip) const {
   const StripGeometry& g = geom_[strip];
+  int segs = layout_[strip].segments > 1 ? layout_[strip].segments : 1;
+  return g.len + g.gap * (segs - 1);
+}
+
+float Engine::pixelT(int strip, float p) const {
+  const StripLayout& l = layout_[strip];
+  const StripGeometry& g = geom_[strip];
+  int n = l.pixels ? l.pixels : 1;
+  if (g.gap <= 0 || l.segments <= 1) return p / n;
+  int i = (int)p;
+  if (i > n - 1) i = n - 1;
+  if (i < 0) i = 0;
+  int c = 0;
+  while (c + 1 < l.segments && segmentStart(strip, c + 1) <= i) ++c;
+  float total = pathLen(strip);
+  return total > 0 ? (p / n * g.len + c * g.gap) / total : p / n;
+}
+
+float Engine::stageX(int strip, float t) const {
+  StripGeometry g = geom_[strip];
+  g.len = pathLen(strip);
   float u, v;
   shapeLocal(g, t, u, v);
   float sx = g.x + cos_[strip] * u - sin_[strip] * v;
@@ -394,7 +416,7 @@ float Engine::stageX(int strip, float t) const {
 void Engine::computeStrip(int s) {
   const StripLayout& l = layout_[s];
   for (int i = 0; i < l.pixels && i < MAX_PIXELS; ++i)
-    sx_[s][i] = (uint16_t)(stageX(s, (i + 0.5f) / l.pixels) * 65535.0f + 0.5f);
+    sx_[s][i] = (uint16_t)(stageX(s, pixelT(s, i + 0.5f)) * 65535.0f + 0.5f);
 }
 
 void Engine::computeCenters() {
@@ -409,7 +431,7 @@ void Engine::computeCenters() {
     computeStrip(s);
     const StripLayout& l = layout_[s];
     for (int c = 0; c < l.segments; ++c) {
-      float t = (segmentStart(s, c) + segmentStart(s, c + 1)) * 0.5f / (l.pixels ? l.pixels : 1);
+      float t = pixelT(s, (segmentStart(s, c) + segmentStart(s, c + 1)) * 0.5f);
       int z = zone0_ + zoneStart_[s] + c;
       if (z < MAX_ZONES) gCx_[z] = (uint16_t)(stageX(s, t) * 1000.0f + 0.5f);
     }
