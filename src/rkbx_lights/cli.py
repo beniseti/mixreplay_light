@@ -251,6 +251,22 @@ def cmd_lights_send(cfg, args) -> int:
     return 0 if ok else 1
 
 
+def cmd_lights_stl(cfg, args) -> int:
+    """STL de los soportes de cada tira (ganchos para colgar; la vertical, con base cónica)."""
+    from pathlib import Path
+    from .layout import normalize_layout
+    from .stl import StlOptions, export, sample_strips
+    if args.sample:
+        strips = sample_strips()
+    else:
+        strips = [(f"tira{i + 1}", s) for i, s in enumerate(normalize_layout(cfg.lights.layout))]
+    out = Path(args.out)
+    for line in export(strips, out, StlOptions(bed_mm=args.bed, strip_width=args.strip_width)):
+        _out(line)
+    _out(f"\nGuardado en {out.resolve()}")
+    return 0
+
+
 def cmd_lights_find(cfg, args) -> int:
     """Diagnóstico: qué placas responden en la red, adónde enviaría la app y prueba de parpadeo."""
     from .commands import LightCommand
@@ -444,6 +460,12 @@ def register(sub) -> None:
     sp.add_argument("--session", help="Usar esta sesión grabada (session-….json) en vez de la de la web")
     sp.add_argument("--simulator", action="store_true", help="Enviar también al simulador local")
     sp.set_defaults(func=cmd_lights_demo)
+    sp = li.add_parser("stl", help="Soportes imprimibles en 3D (STL) para las tiras del montaje")
+    sp.add_argument("--out", default="stl_luces", help="Carpeta de salida (por defecto stl_luces)")
+    sp.add_argument("--sample", action="store_true", help="Una de cada forma (70 cm) en vez del montaje")
+    sp.add_argument("--bed", type=float, default=220.0, help="Lado útil de la cama de la impresora (mm)")
+    sp.add_argument("--strip-width", type=float, default=12.0, help="Ancho de la tira LED (mm)")
+    sp.set_defaults(func=cmd_lights_stl)
     sp = li.add_parser("simulate", help="Simulador de luces en el navegador (hace de ESP32)")
     sp.add_argument("--host", default="127.0.0.1", help="IP en la que escucha UDP (0.0.0.0 = toda la red)")
     sp.add_argument("--udp-port", type=int, help="Puerto UDP (por defecto lights.simulator_port)")

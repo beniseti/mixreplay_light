@@ -32,3 +32,4 @@ packaging/build/
 packaging/dist/
 packaging/Output/
 .venv-build/
+stl_luces/
