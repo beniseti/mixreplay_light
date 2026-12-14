@@ -38,6 +38,8 @@ class StlOptions:
     base_height: float = 28.0
     socket_depth: float = 35.0    # cuánto entra la columna en la base
     clearance: float = 0.3        # holgura de los encajes
+    diffuser: bool = True         # difusor que encaja delante de la tira
+    diffuser_thick: float = 1.2   # grosor del difusor (más grueso = luz más repartida, menos brillo)
 
 
 # ------------------------------------------------------------------ malla y STL
@@ -187,7 +189,7 @@ def wall_profile(o: StlOptions) -> tuple[list[tuple[float, float]], float]:
 
 def hook_profiles(o: StlOptions, top: float) -> list[list[tuple[float, float]]]:
     """Gancho: pie sobre la pared y anillo abierto hacia atrás (se mete el cable por detrás)."""
-    uc = (o.ledge - o.wall) / 2
+    uc = -o.wall / 2                       # encima de la pared: deja sitio al clip del difusor
     r_in = o.hook_hole / 2
     r_out = r_in + 2.4
     zc = top + 2.0 + r_out
@@ -197,6 +199,26 @@ def hook_profiles(o: StlOptions, top: float) -> list[list[tuple[float, float]]]:
     ring = [(uc + r_out * math.cos(a), zc + r_out * math.sin(a)) for a in angs]
     ring += [(uc + r_in * math.cos(a), zc + r_in * math.sin(a)) for a in reversed(angs)]
     return [stem, ring]
+
+
+def diffuser_profile(o: StlOptions, h: float) -> list[tuple[float, float]]:
+    """Difusor (plástico transparente) delante de la tira: se encaja abrazando el reborde de abajo
+    y la pestaña de arriba. Se imprime con la tapa de abajo en la cama."""
+    D, c, t = o.ledge, o.clearance, o.diffuser_thick
+    u0, u1 = D + c, D + c + t               # placa de delante
+    ui = D - 1.2                             # cuánto abraza (deja holgura con el pie del gancho)
+    zb, zt = -c, h + c
+    return [(ui, zb - t), (u1, zb - t), (u1, zt + t), (ui, zt + t), (ui, zt), (u0, zt),
+            (u0, zb), (ui, zb)]
+
+
+def column_diffuser_profile(o: StlOptions) -> list[tuple[float, float]]:
+    """Difusor de la columna: tapa delante del canal con dos alas que abrazan los lados.
+    Se imprime con la tapa en la cama (alas hacia arriba)."""
+    w, _ = column_size(o)
+    a, t = w / 2 + o.clearance, o.diffuser_thick
+    return [(-a - t, 0), (a + t, 0), (a + t, t + 4.0), (a, t + 4.0), (a, t), (-a, t),
+            (-a, t + 4.0), (-a - t, t + 4.0)]
 
 
 def strap_profile(o: StlOptions, h: float) -> list[tuple[float, float]]:
@@ -353,6 +375,8 @@ def strip_parts(strip: StripLayout, label: str, o: StlOptions | None = None) -> 
     prof, h = wall_profile(o)
     hooks = hook_profiles(o, h)
     parts = []
+    diffusers: list[Part] = []
+    dprof = diffuser_profile(o, h)
     same = strip.shape in ("line", "arc", "circle")   # trozos iguales: un archivo, imprimir varios
     for i, piece in enumerate(pieces):
         if same and i > 0:
@@ -369,6 +393,14 @@ def strip_parts(strip: StripLayout, label: str, o: StlOptions | None = None) -> 
                 m.add(sweep(hpro, frames_along(hp, side)))
         name = (f"{label}_trozo" if same else f"{label}_trozo{i + 1}de{len(pieces)}") if len(pieces) > 1 else label
         parts.append(Part(name, m, note=f"{plen:.0f} mm de tira, {nh} gancho(s)"))
+        if o.diffuser:
+            dm = Mesh()
+            dm.add(sweep(dprof, frames_along(piece, side)))
+            diffusers.append(Part(name.replace("_trozo", "_difusor") if "_trozo" in name else f"{label}_difusor",
+                                  dm, note="difusor (transparente): encaja delante de la tira"))
+    if diffusers and same:
+        diffusers[0].count = parts[0].count
+    parts += diffusers
     joints = len(pieces) if closed and len(pieces) > 1 else len(pieces) - 1
     if joints > 0:
         sp = strap_profile(o, h)
@@ -407,6 +439,10 @@ def _column_parts(length: float, label: str, o: StlOptions) -> list[Part]:
         sl = Mesh()
         sl.add(sweep(sleeve_profile(o), frames_along([(0.0, 0.0), (o.joint_len, 0.0)], 1.0)))
         parts.append(Part(f"{label}_manguito", sl, count=k - 1, note="une dos trozos de columna (pegar)"))
+    if o.diffuser:
+        dm = Mesh()
+        dm.add(sweep(column_diffuser_profile(o), frames_along([(0.0, 0.0), (plen, 0.0)], 1.0)))
+        parts.append(Part(f"{label}_difusor", dm, count=k, note="difusor (transparente): encaja en la cara de delante"))
     parts.append(Part(f"{label}_base", base_mesh(o), note="base cónica con encaje para la columna"))
     return parts
 
@@ -460,6 +496,8 @@ def export(strips: list[tuple[str, StripLayout]], out: Path, o: StlOptions | Non
         "(la base en la cama). La tira va pegada a la cara de delante, entre el reborde y la pestaña.",
         "Ganchos: el cable entra por la abertura de atrás. Uniones: pegar la pletina o el manguito",
         "por detrás (cianoacrilato o epoxi). Columna: imprimir tumbada, de espaldas.",
+        "Difusor: en el plástico transparente (PETG mejor que PLA), tal como sale; se encaja a",
+        "presión delante de la tira. Si queda flojo o no entra, cambiar --clearance (0,3 mm).",
     ]
     (out / "LEEME.txt").write_text("\n".join(lines), encoding="utf-8")
     return lines

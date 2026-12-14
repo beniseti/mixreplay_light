@@ -31,3 +31,10 @@ def test_hanging_shapes_have_hooks_and_vertical_has_base():
     assert all(len(p.mesh.shells) >= 3 for p in arc if "trozo" in p.name)   # pared + pie + anillo
     names = [p.name for p in stl.strip_parts(d["vertical"], "vertical")]
     assert "vertical_base" in names and "vertical_columna" in names
+
+
+def test_diffusers_for_every_shape():
+    for label, strip in stl.sample_strips():
+        assert any("difusor" in p.name for p in stl.strip_parts(strip, label)), label
+    assert not any("difusor" in p.name for p in stl.strip_parts(stl.sample_strips()[0][1], "x",
+                                                                 stl.StlOptions(diffuser=False)))

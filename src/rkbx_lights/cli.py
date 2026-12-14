@@ -261,7 +261,8 @@ def cmd_lights_stl(cfg, args) -> int:
     else:
         strips = [(f"tira{i + 1}", s) for i, s in enumerate(normalize_layout(cfg.lights.layout))]
     out = Path(args.out)
-    for line in export(strips, out, StlOptions(bed_mm=args.bed, strip_width=args.strip_width)):
+    for line in export(strips, out, StlOptions(bed_mm=args.bed, strip_width=args.strip_width,
+                                              diffuser=not args.no_diffuser, clearance=args.clearance)):
         _out(line)
     _out(f"\nGuardado en {out.resolve()}")
     return 0
@@ -465,6 +466,8 @@ def register(sub) -> None:
     sp.add_argument("--sample", action="store_true", help="Una de cada forma (70 cm) en vez del montaje")
     sp.add_argument("--bed", type=float, default=220.0, help="Lado útil de la cama de la impresora (mm)")
     sp.add_argument("--strip-width", type=float, default=12.0, help="Ancho de la tira LED (mm)")
+    sp.add_argument("--no-diffuser", action="store_true", help="Sin difusor")
+    sp.add_argument("--clearance", type=float, default=0.3, help="Holgura de los encajes (mm)")
     sp.set_defaults(func=cmd_lights_stl)
     sp = li.add_parser("simulate", help="Simulador de luces en el navegador (hace de ESP32)")
     sp.add_argument("--host", default="127.0.0.1", help="IP en la que escucha UDP (0.0.0.0 = toda la red)")
