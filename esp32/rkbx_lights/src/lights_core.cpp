@@ -92,6 +92,7 @@ Fx parseFx(const char* n) {
       {"strobe", Fx::Strobe}, {"rainbow", Fx::Rainbow}, {"build", Fx::Build}, {"prebuild", Fx::Prebuild},
       {"build_light", Fx::BuildLight}, {"buildlight", Fx::BuildLight},
       {"identify", Fx::Identify}, {"identificar", Fx::Identify}, {"layout", Fx::Layout},
+      {"last", Fx::Last}, {"ultimo", Fx::Last},
       {"brightness", Fx::Brightness}, {"brillo", Fx::Brightness},
       {"sync", Fx::Sync},
   };
@@ -234,6 +235,7 @@ Shape parseShape(const char* n) {
   if (ieq(n, "circle") || ieq(n, "circulo") || ieq(n, "ring") || ieq(n, "anillo")) return Shape::Circle;
   if (ieq(n, "corner") || ieq(n, "esquina") || ieq(n, "l")) return Shape::Corner;
   if (ieq(n, "rect") || ieq(n, "rectangle") || ieq(n, "marco")) return Shape::Rect;
+  if (ieq(n, "vline") || ieq(n, "vertical")) return Shape::VLine;
   return Shape::Line;
 }
 
@@ -294,6 +296,10 @@ void shapeLocal(const StripGeometry& g, float t, float& u, float& v) {
       }
       return;
     }
+    case Shape::VLine:                                     // vertical: un punto visto desde arriba
+      u = 0;
+      v = 0;
+      return;
     case Shape::Line:
     default:
       return;
@@ -342,7 +348,7 @@ void Engine::setGeometry(const StripGeometry* g, int n) {
   for (int s = 0; s < n; ++s) {
     geom_[s] = g[s];
     if (geom_[s].len < 0) geom_[s].len = 0;
-    if (geom_[s].shape > (uint8_t)Shape::Rect) geom_[s].shape = 0;
+    if (geom_[s].shape > (uint8_t)Shape::VLine) geom_[s].shape = 0;
     cos_[s] = cosf(geom_[s].angle * PI_F / 180.0f);
     sin_[s] = sinf(geom_[s].angle * PI_F / 180.0f);
   }
@@ -531,6 +537,7 @@ void Engine::apply(const Command& c, uint32_t now) {
       case Fx::BuildLight: clearBase(); over(Fx::BuildLight, 8000, RGB{0, 80, 255}); break;
       case Fx::Prebuild: clearBase(); over(Fx::Prebuild, 16000, RGB{0, 80, 255}); break;
       case Fx::Identify: over(Fx::Identify, 6000, RGB{255, 255, 255}); break;
+      case Fx::Last: over(Fx::Last, 15000, RGB{255, 255, 255}); break;
       case Fx::Unknown:
       default: over(Fx::Unknown, 600, RGB{160, 0, 255}); break;
     }
@@ -682,6 +689,11 @@ RGB Engine::ledColorRaw(const Zone& z, uint32_t now, int zone, int i, int n, flo
       static const RGB kParts[8] = {{255, 92, 92},  {255, 169, 77}, {255, 212, 59}, {105, 219, 124},
                                     {56, 217, 169}, {77, 171, 247}, {116, 143, 252}, {218, 119, 242}};
       return on ? kParts[zone % 8] : scale(base, 0.1f);
+    }
+    case Fx::Last: {                                      // solo el último punto de la zona, parpadeando
+      // (ayuda para contar los puntos de luz de una tira: el último de la última parte = el final)
+      if (i != n - 1) return RGB{0, 0, 0};
+      return (el / 300) % 2 == 0 ? o.color : scale(o.color, 0.25f);
     }
     default: return mix(base, o.color, sinf(p * PI_F));
   }

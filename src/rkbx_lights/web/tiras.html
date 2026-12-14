@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Mis tiras · Mixlight</title>
+<link rel="stylesheet" href="../static/mixlight.css">
+<link rel="stylesheet" href="../static/mixlight-ui.css">
+<style>
+  main { padding: 6px 20px 90px; max-width: 1100px; }
+  .boards { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 12px 0 16px; }
+  .chip { display: inline-flex; gap: 6px; align-items: center; }
+  .chip b { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  .card { background: var(--ml-bg-2); border: 1px solid var(--ml-line); border-radius: var(--ml-radius); padding: 12px 14px; margin-bottom: 12px; }
+  .card .top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .card h2 { margin: 0; font-family: var(--ml-font-display); font-size: 22px; text-transform: uppercase; letter-spacing: .04em; }
+  .card h2 small { font-family: var(--ml-font-text); text-transform: none; letter-spacing: 0; color: var(--ml-muted); font-size: 13px; font-weight: 500; }
+  .card .grow { flex: 1; }
+  .stepper { display: inline-flex; align-items: center; gap: 4px; }
+  .stepper > span { color: var(--ml-muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; margin-right: 4px; }
+  .stepper input { width: 70px; text-align: center; font-weight: 700; font-size: 16px; }
+  .stepper .btn { font-size: 16px; font-weight: 700; padding: 4px 10px; }
+  canvas.strip { width: 100%; height: 62px; display: block; margin: 10px 0 6px; cursor: pointer; }
+  .card .bottom { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  .card .bottom label { display: inline-flex; gap: 6px; align-items: center; color: var(--ml-muted); font-size: 13px; }
+  .linkish { background: none; border: 0; color: var(--ml-amber); cursor: pointer; padding: 0; text-decoration: underline; font-size: 13px; }
+  #add { width: 100%; padding: 14px; border: 2px dashed var(--ml-line); background: transparent; color: var(--ml-muted);
+         border-radius: var(--ml-radius); cursor: pointer; font-size: 15px; }
+  #add:hover:not(:disabled) { border-color: var(--ml-amber); color: var(--ml-amber); }
+  #add:disabled { opacity: .5; cursor: default; }
+  #summary { white-space: pre-line; }
+  .found { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--ml-line); }
+  .calc { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+  .result { font-family: var(--ml-font-display); font-size: 26px; color: var(--ml-amber); margin: 8px 0; }
+  fieldset { border: 1px solid var(--ml-line); border-radius: var(--ml-radius); margin: 10px 0; padding: 8px 12px 12px; }
+  legend { font-weight: 700; padding: 0 6px; color: var(--ml-warm-white); }
+  .radio { display: flex; gap: 8px; align-items: flex-start; margin: 4px 0; }
+</style>
+</head>
+<body>
+<nav class="ml-top">
+  <span class="ml-brand"><i></i>Mixlight</span>
+  <span class="ml-nav">
+    <a data-page="escenario" data-i18n>Escenario</a>
+    <a data-page="tiras" aria-current="page" data-i18n>Mis tiras</a>
+  </span>
+  <span class="ml-mode" id="modeInfo"></span>
+</nav>
+<div class="ml-head">
+  <h1 data-i18n>Tus tiras de luz</h1>
+  <p data-i18n>Añade tus tiras (hasta 8 por placa) y dile cuántas luces tiene cada una y en cuántas partes la quieres dividir. Cada parte de color puede tener su propio efecto. Toca una parte para verla encenderse.</p>
+  <p class="only-cloud small dim" data-i18n>Solo diseño: para probar en las luces, abre esta página desde la app en tu PC.</p>
+</div>
+<main>
+  <div class="boards" id="boards"></div>
+  <div id="cards"></div>
+  <button id="add" data-i18n>＋ Añadir tira</button>
+  <p class="dim" id="summary"></p>
+</main>
+<footer class="ml-foot">
+  <button class="btn only-local" id="identify" data-i18n-title="Cada parte se enciende de su color en las luces de verdad" data-i18n>✨ Probar en las luces</button>
+  <span class="grow dim small" id="dirty"></span>
+  <button class="btn" id="cancel" data-i18n>Cancelar</button>
+  <button class="btn primary" id="save" data-i18n>Guardar</button>
+</footer>
+
+<dialog id="boardDlg">
+  <header id="boardTitle"></header>
+  <div class="body">
+    <label class="field"><span data-i18n>Nombre</span><input type="text" id="bName"></label>
+    <label class="field"><span data-i18n>Identificador</span><input type="text" id="bId" data-i18n-ph="(sin enlazar: usa «Buscar placas»)"
+      data-i18n-title="Identificador del chip de la placa (sale en el monitor serie al arrancar y en «Buscar placas»). Con él se encuentra en la red aunque cambie de IP."></label>
+    <label class="field"><span data-i18n>Dirección (opcional)</span><input type="text" id="bAddr"
+      data-i18n-title="Opcional: nombre en la red o IP, por si no responde a la búsqueda. Varias, separadas por comas."></label>
+    <p class="dim small" data-i18n>Todas las placas llevan el mismo programa: cada una se presenta con el identificador de su chip y la app la encuentra sola. Con varias placas, todas tienen que estar en la Wi-Fi de casa.</p>
+  </div>
+  <footer>
+    <button class="btn danger" id="bRemove" data-i18n>Quitar placa</button>
+    <span style="flex:1"></span>
+    <button class="btn" id="bCancel" data-i18n>Cancelar</button>
+    <button class="btn primary" id="bOk" data-i18n>Vale</button>
+  </footer>
+</dialog>
+
+<dialog id="findDlg">
+  <header data-i18n>Buscar placas</header>
+  <div class="body">
+    <p class="dim small" data-i18n>Placas de luces encendidas en tu red. Elige a qué placa de la app va cada una; «💡 Parpadear» la hace destellar para saber cuál es.</p>
+    <div id="foundList"></div>
+  </div>
+  <footer>
+    <button class="btn" id="fAgain" data-i18n>🔍 Buscar otra vez</button>
+    <span style="flex:1"></span>
+    <button class="btn" id="fCancel" data-i18n>Cancelar</button>
+    <button class="btn primary" id="fOk" data-i18n>Vale</button>
+  </footer>
+</dialog>
+
+<dialog id="ledDlg">
+  <header data-i18n>¿Cuántos puntos de luz tiene tu tira?</header>
+  <div class="body">
+    <fieldset>
+      <legend data-i18n>1 · Por el largo</legend>
+      <p class="dim small" data-i18n>Mira en la tira o en el anuncio cuántos LEDs tiene por metro (30, 60, 96 o 144) y mide lo que mide tu trozo.</p>
+      <div class="calc">
+        <label class="field"><span data-i18n>Largo</span><span class="row"><input type="number" id="cLen" min="1" max="10000" step="1"><span class="unit">cm</span></span></label>
+        <label class="field"><span data-i18n>LEDs por metro</span>
+          <select id="cPerM"><option>30</option><option selected>60</option><option>96</option><option>144</option></select></label>
+      </div>
+      <div class="field"><span data-i18n>Tipo de tira</span>
+        <label class="radio"><input type="radio" name="cType" value="3" checked><span data-i18n>12 V (WS2811): cada 3 LEDs son 1 punto de luz</span></label>
+        <label class="radio"><input type="radio" name="cType" value="1"><span data-i18n>5 V (WS2812B): cada LED es 1 punto de luz</span></label>
+      </div>
+      <div class="result" id="cResult"></div>
+      <button class="btn primary" id="cUse"></button>
+    </fieldset>
+    <fieldset class="only-local">
+      <legend data-i18n>2 · Probando en las luces</legend>
+      <p class="dim small" data-i18n>Se enciende solo el último punto según el número que pongas. Si se enciende justo el final de la tira, el número es el bueno. Si se enciende una luz antes del final, súbelo; si no se enciende ninguna, bájalo.</p>
+      <div class="row">
+        <span class="stepper"><button class="btn" id="tMinus" aria-label="−">−</button><input type="number" id="tN" min="1" max="1000"><button class="btn" id="tPlus" aria-label="+">+</button></span>
+        <button class="btn primary" id="tGo" data-i18n>Encender el último punto</button>
+      </div>
+      <p class="note small" id="tMsg" hidden></p>
+    </fieldset>
+  </div>
+  <footer><button class="btn" id="ledClose" data-i18n>Cerrar</button></footer>
+</dialog>
+
+<script type="module">
+import { boot, api, toast, t } from "../static/common.js";
+import { partColor } from "../static/fx.js";
+import * as LY from "../static/layout.js";
+
+const $ = (id) => document.getElementById(id);
+const info = await boot();
+const local = info.mode === "local";
+$("modeInfo").textContent = local ? "PC" : "";
+
+let original;
+try { original = LY.sortByBoard(LY.fillDefaults(await api("layout"))); }
+catch (e) { toast(t("No se pudo cargar el montaje: {error}", { error: e.message }), "bad"); original = LY.fillDefaults({}); }
+let L = LY.clone(original);
+let dirty = false;
+const boardName = (i) => (L.controllers[i] && L.controllers[i].name) || t("Placa {n}", { n: i + 1 });
+
+function changed(send = true) {
+  dirty = true;
+  $("dirty").textContent = t("Hay cambios sin guardar");
+  render();
+  if (local && send) schedulePreview();
+}
+let previewTimer = 0;
+function schedulePreview() { clearTimeout(previewTimer); previewTimer = setTimeout(() => preview(), 300); }
+// Probar sin guardar: con pines o nº de tiras nuevos no se envía (el servidor tampoco lo hace).
+async function preview() {
+  if (!local || LY.needsRestart(original, L)) return { restart: true, sent: false };
+  try { return await api("layout", { method: "PUT", body: L, query: { preview: 1 } }); }
+  catch (e) { toast(t("No se pudo enviar a las luces: {error}", { error: e.message }), "bad"); return null; }
+}
+async function send(cmd) {
+  try { await api("send", { method: "POST", body: cmd }); }
+  catch (e) { toast(t("No se pudo enviar a las luces: {error}", { error: e.message }), "bad"); }
+}
+
+// --- placas --------------------------------------------------------------------------------------
+function renderBoards() {
+  const box = $("boards");
+  box.innerHTML = "";
+  const title = document.createElement("span");
+  title.className = "dim"; title.textContent = t("Placas:");
+  box.appendChild(title);
+  L.controllers.forEach((c, i) => {
+    const b = document.createElement("button");
+    b.className = "btn chip";
+    b.innerHTML = `<b></b><span></span>`;
+    b.querySelector("b").style.background = LY.BOARD_COLORS[i % LY.BOARD_COLORS.length];
+    b.querySelector("span").textContent = `${boardName(i)}${c.id ? " · " + c.id : ""}  ✎`;
+    b.title = `${boardName(i)}: ${c.id || (c.address || []).join(", ") || "—"}. ${t("Clic para cambiar el nombre o la dirección.")}`;
+    b.onclick = () => editBoard(i);
+    box.appendChild(b);
+  });
+  const add = document.createElement("button");
+  add.className = "btn"; add.textContent = t("＋ Añadir placa");
+  add.title = t("Otra placa ESP32 con sus propias tiras (hasta {n})", { n: LY.MAX_BOARDS });
+  add.disabled = L.controllers.length >= LY.MAX_BOARDS;
+  add.onclick = () => { L.controllers.push({ name: t("Placa {n}", { n: L.controllers.length + 1 }) }); changed(false); };
+  box.appendChild(add);
+  if (local) {
+    const find = document.createElement("button");
+    find.className = "btn"; find.textContent = t("🔍 Buscar placas");
+    find.title = t("Encuentra las placas encendidas en la red y las enlaza con las de la app");
+    find.onclick = findBoards;
+    box.appendChild(find);
+  }
+}
+
+let editing = -1;
+function editBoard(i) {
+  editing = i;
+  const c = L.controllers[i];
+  $("boardTitle").textContent = t("Placa {n}", { n: i + 1 });
+  $("bName").value = c.name || ""; $("bId").value = c.id || ""; $("bAddr").value = (c.address || []).join(", ");
+  $("bRemove").hidden = L.controllers.length <= 1;
+  $("boardDlg").showModal();
+}
+$("bCancel").onclick = () => $("boardDlg").close();
+$("bOk").onclick = () => {
+  const c = L.controllers[editing];
+  c.name = $("bName").value.trim() || t("Placa {n}", { n: editing + 1 });
+  const id = $("bId").value.trim().toLowerCase();
+  if (id) c.id = id; else delete c.id;
+  const addr = $("bAddr").value.split(/[,;]/).map(s => s.trim()).filter(Boolean);
+  if (addr.length) c.address = addr; else delete c.address;
+  $("boardDlg").close();
+  changed(false);
+};
+$("bRemove").onclick = () => {
+  // sus tiras pasan a la placa anterior (o a la 1); las de placas posteriores bajan un número
+  const dest = Math.max(0, editing - 1);
+  L.strips.forEach(s => { const c = s.controller || 0; s.controller = c === editing ? dest : c > editing ? c - 1 : c; });
+  L.controllers.splice(editing, 1);
+  LY.sortByBoard(L);
+  $("boardDlg").close();
+  changed();
+};
+
+let found = [];
+async function findBoards() {
+  $("foundList").textContent = t("Buscando…");
+  if (!$("findDlg").open) $("findDlg").showModal();
+  try { found = (await api("boards")).boards || []; } catch (e) { found = []; toast(e.message, "bad"); }
+  const list = $("foundList");
+  list.innerHTML = "";
+  if (!found.length) {
+    const p = document.createElement("p"); p.textContent = t("No ha respondido ninguna placa. ¿Están encendidas y en la misma Wi-Fi que el PC? Las placas con un programa anterior no responden: vuelve a subirlo.");
+    list.appendChild(p);
+    return;
+  }
+  const sug = LY.suggestAssignment(L.controllers, found.map(b => b.id));
+  found.forEach((b, k) => {
+    const row = document.createElement("div");
+    row.className = "found";
+    let text = `🔌 ${b.id} · ${b.ip} · ${t("{n} tiras", { n: b.strips })}`;
+    if (b.net === "master" || (b.ap && !b.net)) text += " · " + t("maestra (crea la Wi-Fi)");
+    else if (b.net === "client") text += " · " + t("unida a la maestra");
+    const span = document.createElement("span"); span.textContent = text;
+    const sel = document.createElement("select");
+    sel.dataset.id = b.id;
+    sel.add(new Option(t("No usar"), ""));
+    L.controllers.forEach((_, i) => sel.add(new Option(boardName(i), String(i))));
+    if (L.controllers.length < LY.MAX_BOARDS) sel.add(new Option(t("Placa nueva"), "new"));
+    sel.value = sug[k] === null ? "" : String(sug[k]);
+    const blink = document.createElement("button");
+    blink.className = "btn"; blink.textContent = t("💡 Parpadear"); blink.title = t("Esta placa destella en blanco unos segundos");
+    blink.onclick = () => api("boards/blink", { method: "POST", body: { ip: b.ip } }).catch(e => toast(e.message, "bad"));
+    row.append(span, sel, blink);
+    list.appendChild(row);
+  });
+}
+$("fAgain").onclick = findBoards;
+$("fCancel").onclick = () => $("findDlg").close();
+$("fOk").onclick = () => {
+  const pairs = [...$("foundList").querySelectorAll("select")].map(s => [s.dataset.id, s.value === "" ? null : s.value === "new" ? "new" : Number(s.value)]);
+  if (pairs.length) { L.controllers = LY.applyAssignment(L.controllers, pairs, (n) => t("Placa {n}", { n })); changed(false); }
+  $("findDlg").close();
+};
+
+// --- tiras ---------------------------------------------------------------------------------------
+function stepper(label, value, lo, hi, tip, onSet) {
+  const w = document.createElement("span");
+  w.className = "stepper"; w.title = tip;
+  const l = document.createElement("span"); l.textContent = label;
+  const minus = document.createElement("button"), plus = document.createElement("button"), inp = document.createElement("input");
+  minus.className = plus.className = "btn"; minus.textContent = "−"; plus.textContent = "+";
+  minus.setAttribute("aria-label", `${label} −`); plus.setAttribute("aria-label", `${label} +`);
+  inp.type = "number"; inp.min = lo; inp.max = hi; inp.value = value; inp.setAttribute("aria-label", label);
+  minus.disabled = value <= lo; plus.disabled = value >= hi;
+  const set = (v) => { v = Math.max(lo, Math.min(hi, Math.round(v) || lo)); if (v !== value) onSet(v); else inp.value = value; };
+  minus.onclick = () => set(value - 1); plus.onclick = () => set(value + 1);
+  inp.onchange = () => set(Number(inp.value));
+  w.append(l, minus, inp, plus);
+  return w;
+}
+
+function drawStrip(cv, s, zone0, scaleLeds) {
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  const g = cv.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const gap = 8, unit = (w - gap * (s.segments - 1) - 4) / Math.max(scaleLeds, 1), dot = Math.max(2, Math.min(7, unit * 0.32));
+  const rects = [];
+  let x = 2;
+  g.font = "700 13px Archivo, 'Segoe UI', sans-serif"; g.textBaseline = "middle"; g.textAlign = "center";
+  for (let c = 0; c < s.segments; c++) {
+    const a = Math.floor(c * s.leds / s.segments), b = Math.floor((c + 1) * s.leds / s.segments), n = b - a, zone = zone0 + c;
+    const col = partColor(zone), rw = Math.max(n * unit, 14);
+    rects.push([x, rw, zone]);
+    g.fillStyle = col + "2a"; g.strokeStyle = col; g.lineWidth = 2;
+    g.beginPath(); g.roundRect(x, 6, rw, h - 12, 6); g.fill(); g.stroke();
+    for (let i = 0; i < n; i++) {
+      const cx = x + (i + 0.5) * rw / n, cy = h / 2;
+      g.fillStyle = col + "55"; g.beginPath(); g.arc(cx, cy, dot * 1.8, 0, Math.PI * 2); g.fill();
+      g.fillStyle = col; g.beginPath(); g.arc(cx, cy, dot, 0, Math.PI * 2); g.fill();
+    }
+    g.fillStyle = "rgba(0,0,0,.7)"; g.beginPath(); g.roundRect(x + 4, 9, 24, 18, 4); g.fill();
+    g.fillStyle = "#fff"; g.fillText(String(zone), x + 16, 18.5);
+    x += rw + gap;
+  }
+  cv.onclick = (ev) => {
+    const r = cv.getBoundingClientRect(), px = ev.clientX - r.left;
+    const hit = rects.find(([rx, rw]) => px >= rx && px <= rx + rw);
+    if (hit) flashPart(hit[2]);
+  };
+}
+
+async function flashPart(zone) {
+  if (!local) return;
+  await preview();
+  send({ fx: "flash", color: partColor(zone), dur_ms: 1200, zones: String(zone) });
+}
+
+function render() {
+  LY.sortByBoard(L);
+  renderBoards();
+  const cards = $("cards");
+  cards.innerHTML = "";
+  const scale = Math.max(...L.strips.map(s => s.leds));
+  const used = LY.totalZones(L);
+  L.strips.forEach((s, i) => {
+    const card = document.createElement("section");
+    card.className = "card";
+    const top = document.createElement("div"); top.className = "top";
+    const h = document.createElement("h2");
+    h.textContent = t("Tira {n}", { n: i + 1 });
+    if (L.controllers.length > 1) { const sm = document.createElement("small"); sm.textContent = "  ·  " + boardName(s.controller || 0); h.appendChild(sm); }
+    const grow = document.createElement("span"); grow.className = "grow";
+    const leds = stepper(t("Puntos de luz"), s.leds, 1, LY.MAX_LEDS,
+      t("Cuántas luces se pueden encender por separado. En tiras de 12 V (WS2811), cuenta cada grupo de 3 LEDs como 1."),
+      (v) => { const auto = Math.abs((s.length_cm || 0) - s.leds * 5) < 0.05; s.leds = v; if (auto) s.length_cm = v * 5; s.segments = Math.min(s.segments, v); changed(); });
+    const room = LY.MAX_ZONES - (used - s.segments);
+    const parts = stepper(t("Partes"), s.segments, 1, Math.min(LY.MAX_SEGMENTS, s.leds, room),
+      t("En cuántos trozos iguales se divide la tira. Cada trozo puede tener su propio efecto."),
+      (v) => { s.segments = v; changed(); });
+    const del = document.createElement("button");
+    del.className = "btn icon danger"; del.textContent = "✕"; del.title = t("Quitar esta tira"); del.setAttribute("aria-label", t("Quitar esta tira"));
+    del.hidden = L.strips.length <= 1;
+    del.onclick = () => { L.strips.splice(i, 1); changed(); };
+    top.append(h, grow, leds, parts, del);
+    const cv = document.createElement("canvas");
+    cv.className = "strip"; cv.title = t("Clic en una parte para encenderla en las luces");
+    const bottom = document.createElement("div"); bottom.className = "bottom";
+    if (L.controllers.length > 1) {
+      const lab = document.createElement("label"); lab.textContent = t("Va en la placa");
+      const sel = document.createElement("select");
+      L.controllers.forEach((_, k) => sel.add(new Option(boardName(k), String(k))));
+      sel.value = String(s.controller || 0);
+      sel.onchange = () => { s.controller = Number(sel.value); s.pin = LY.freePin({ strips: L.strips.filter(x => x !== s) }, s.controller); changed(); };
+      lab.appendChild(sel); bottom.appendChild(lab);
+    }
+    const pinLab = document.createElement("label"); pinLab.textContent = t("Cable de datos en el pin");
+    pinLab.title = t("Pin del ESP32 al que va el cable de datos de esta tira. Se elige una vez al montarla; si lo cambias, las luces se reinician un momento.");
+    const pin = document.createElement("select"), taken = LY.takenPins(L, i);
+    LY.SAFE_PINS.forEach(p => { const o = new Option(`${p}${taken.has(p) ? "  " + t("(otra tira)") : ""}`, String(p)); o.disabled = taken.has(p); pin.add(o); });
+    pin.value = String(s.pin);
+    pin.onchange = () => { s.pin = Number(pin.value); changed(); };
+    pinLab.appendChild(pin);
+    const help = document.createElement("button");
+    help.className = "linkish"; help.textContent = t("¿Cuántos tiene mi tira?");
+    help.onclick = () => openLedHelp(i);
+    bottom.append(pinLab, help);
+    card.append(top, cv, bottom);
+    cards.appendChild(card);
+    requestAnimationFrame(() => drawStrip(cv, s, LY.firstZone(L, i), scale));
+  });
+  const n = L.strips.length;
+  const full = n >= LY.MAX_TOTAL_STRIPS || L.controllers.every((_, b) => LY.stripsOnBoard(L, b) >= LY.MAX_STRIPS);
+  $("add").disabled = full;
+  $("add").textContent = full ? t("Máximo {n} tiras por placa", { n: LY.MAX_STRIPS }) : t("＋ Añadir tira");
+  let text = t(n === 1 ? "{n} tira · {parts} partes con efecto propio" : "{n} tiras · {parts} partes con efecto propio", { n, parts: used });
+  if (L.controllers.length > 1) text += " · " + t("{n} placas", { n: L.controllers.length });
+  if (LY.needsRestart(original, L)) text += "\n" + t("⚠ Pulsa «Guardar» para que las luces usen las tiras o pines nuevos (se reinician un momento). Hasta entonces, probar no las enciende.");
+  $("summary").textContent = text;
+}
+
+$("add").onclick = () => {
+  const last = L.strips[L.strips.length - 1] || { leds: 14, segments: 3, controller: 0 };
+  let board = last.controller || 0;
+  if (LY.stripsOnBoard(L, board) >= LY.MAX_STRIPS) {
+    board = L.controllers.findIndex((_, b) => LY.stripsOnBoard(L, b) < LY.MAX_STRIPS);
+    if (board < 0) return;
+  }
+  const s = { leds: last.leds, segments: Math.min(last.segments, LY.MAX_ZONES - LY.totalZones(L)) || 1, controller: board,
+              pin: LY.freePin(L, board) };
+  L.strips.push(s);
+  LY.fillDefaults(L);
+  L.strips[L.strips.length - 1].y = Math.min(0.95, Math.max(...L.strips.slice(0, -1).map(x => x.y), 0) + 0.12);
+  changed();
+};
+
+// --- ayuda: cuántos puntos de luz ------------------------------------------------------------------
+let helpIdx = -1;
+function calc() {
+  const ppl = Number(document.querySelector("input[name=cType]:checked").value);
+  const n = LY.pointsFromLength(Number($("cLen").value) || 0, Number($("cPerM").value), ppl);
+  $("cResult").textContent = t("≈ {n} puntos de luz", { n });
+  $("cUse").textContent = t("Usar {n}", { n });
+  $("cUse").dataset.n = n;
+}
+function openLedHelp(i) {
+  helpIdx = i;
+  const s = L.strips[i];
+  $("cLen").value = Math.round(s.length_cm || s.leds * 5);
+  $("tN").value = s.leds;
+  $("tMsg").hidden = true;
+  calc();
+  $("ledDlg").showModal();
+}
+["cLen", "cPerM"].forEach(id => $(id).addEventListener("input", calc));
+document.querySelectorAll("input[name=cType]").forEach(r => r.addEventListener("change", calc));
+$("cUse").onclick = () => {
+  const s = L.strips[helpIdx], n = Number($("cUse").dataset.n);
+  s.leds = n; s.length_cm = Math.max(1, Number($("cLen").value) || n * 5); s.segments = Math.min(s.segments, n);
+  $("tN").value = n;
+  changed();
+};
+function stepN(d) { $("tN").value = Math.max(1, Math.min(LY.MAX_LEDS, (Number($("tN").value) || 1) + d)); tryLast(); }
+$("tMinus").onclick = () => stepN(-1);
+$("tPlus").onclick = () => stepN(1);
+async function tryLast() {
+  const s = L.strips[helpIdx], n = Math.max(1, Math.min(LY.MAX_LEDS, Number($("tN").value) || 1));
+  s.leds = n; s.segments = Math.min(s.segments, n);
+  changed(false);
+  const r = await preview();
+  if (!r || r.restart) {
+    $("tMsg").hidden = false;
+    $("tMsg").textContent = t("Esta tira es nueva o has cambiado pines: guarda primero para poder probarla.");
+    return;
+  }
+  $("tMsg").hidden = true;
+  const last = LY.firstZone(L, helpIdx) + s.segments - 1;
+  await send({ fx: "off", zones: `strip:${helpIdx + 1}` });
+  await send({ fx: "last", color: "blanco", dur_ms: 15000, zones: String(last) });
+}
+$("tGo").onclick = tryLast;
+$("ledClose").onclick = () => $("ledDlg").close();
+
+// --- guardar, cancelar, probar -------------------------------------------------------------------
+$("identify").onclick = async () => { await preview(); send({ fx: "identify", dur_ms: 8000 }); };
+$("save").onclick = async () => {
+  try {
+    const r = await api("layout", { method: "PUT", body: L });
+    if (r && r.layout) L = LY.sortByBoard(LY.fillDefaults(r.layout));
+    original = LY.clone(L);
+    dirty = false; $("dirty").textContent = "";
+    render();
+    toast(!local ? t("Guardado en tu cuenta") : r && r.restart ? t("Guardado. Como has cambiado pines o el número de tiras, las luces se reinician un momento para usarlos.")
+          : r && r.sent === false ? t("Guardado. Las luces no han respondido (¿están encendidas y en la misma Wi-Fi?); se les enviará al activar «Luces».") : t("Guardado"));
+  } catch (e) { toast(t("No se pudo guardar: {error}", { error: e.message }), "bad"); }
+};
+$("cancel").onclick = async () => {
+  L = LY.clone(original);
+  dirty = false; $("dirty").textContent = "";
+  render();
+  if (local) { try { await api("layout", { method: "PUT", body: L, query: { preview: 1 } }); } catch (_) { /* nada */ } }
+};
+window.addEventListener("beforeunload", (ev) => { if (dirty) { ev.preventDefault(); ev.returnValue = ""; } });
+window.addEventListener("resize", () => render());
+render();
+</script>
+</body>
+</html>
