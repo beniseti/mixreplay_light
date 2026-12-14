@@ -1,0 +1,135 @@
+{
+  "version": "5.2.0.646",
+  "module": "serato dj pro.exe",
+  "pointer_size": 8,
+  "decks": {
+    "1": {
+      "bpm": {
+        "chain": [
+          "0x3c49f40",
+          "0x30",
+          "0x120"
+        ],
+        "type": "f32"
+      },
+      "position": {
+        "chain": [
+          "0x3d858b0",
+          "0x0",
+          "0x80"
+        ],
+        "type": "f64"
+      },
+      "fader": {
+        "vtable": "0x25EE138",
+        "chain": [
+          "0x54"
+        ],
+        "type": "f32",
+        "map": [
+          0.0,
+          1.0
+        ],
+        "_note": "por objeto (vtable), calibrado"
+      }
+    },
+    "2": {
+      "fader": {
+        "vtable": "0x25EE138",
+        "chain": [
+          "0x88"
+        ],
+        "type": "f32",
+        "map": [
+          0.0,
+          1.0
+        ],
+        "_note": "por objeto (vtable), calibrado"
+      },
+      "bpm": {
+        "chain": [
+          "0x3c49f40",
+          "0x30",
+          "0x108",
+          "0x20"
+        ],
+        "type": "f32"
+      },
+      "position": {
+        "chain": [
+          "0x3d858b0",
+          "0x8",
+          "0x80"
+        ],
+        "type": "f64"
+      }
+    },
+    "3": {
+      "fader": {
+        "vtable": "0x25EE138",
+        "chain": [
+          "0xbc"
+        ],
+        "type": "f32",
+        "map": [
+          0.0,
+          1.0
+        ],
+        "_note": "por objeto (vtable), calibrado"
+      },
+      "bpm": {
+        "chain": [
+          "0x3c440a0",
+          "0xe8",
+          "0x18",
+          "0x40",
+          "0x68"
+        ],
+        "type": "f64"
+      },
+      "position": {
+        "chain": [
+          "0x3d858b0",
+          "0x10",
+          "0x80"
+        ],
+        "type": "f64"
+      }
+    },
+    "4": {
+      "fader": {
+        "chain": [
+          "0x3c440a0",
+          "0x90",
+          "0x50",
+          "0x3a8",
+          "0xcb0",
+          "0x17c"
+        ],
+        "type": "f32",
+        "map": [
+          0.0,
+          1.855482816696167
+        ]
+      },
+      "position": {
+        "chain": [
+          "0x3d858b0",
+          "0x18",
+          "0x80"
+        ],
+        "type": "f64"
+      },
+      "bpm": {
+        "chain": [
+          "0x3c48960",
+          "0x3d0",
+          "0x6a0"
+        ],
+        "type": "f32"
+      }
+    }
+  },
+  "global": {},
+  "_source": "calibrated"
+}
