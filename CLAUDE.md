@@ -465,6 +465,7 @@ Comprobar la licencia de cada repositorio antes de reutilizar código. (Hasta ah
 - Antes de añadir una dependencia nueva, indicar cuál y por qué.
 - Ante cualquier duda de diseño no resuelta aquí, preguntar antes de decidir.
 - Mantener este archivo actualizado cuando se tomen decisiones nuevas.
+- **Ramas (decisión del usuario, 14 diciembre 2026):** cada chat trabaja en su rama y, en cuanto termina sus cambios y pasan los tests (`pytest`), hace **siempre merge a `main`** y lo sube (`git fetch origin main && git merge origin/main`, tests otra vez, `git push origin HEAD:main`). Si hay conflictos que no sepa resolver, pregunta.
 
 ## 16. Estado de la implementación
 
