@@ -84,6 +84,9 @@ class LightsEngine:
         self.enabled = cfg.enabled
         self.status = "Luces sin datos todavía."
         self._mode: tuple | None = None         # situación del último efecto automático enviado
+        from .show import BaseTracker
+        self._base = BaseTracker()              # fondo puesto: no se reenvía uno igual (pedido del usuario)
+        self._sent_at: dict = {}                # firma → instante de envío: dos iguales a la vez, uno
 
     # ------------------------------------------------------------------
     def _load(self, track_id: str | None, track_path: str | None) -> str | None:
@@ -127,7 +130,21 @@ class LightsEngine:
                 p["phase"] = ph
         return LightCommand(fx, p)
 
-    def _dispatch(self, cmd: LightCommand, delay_s: float = 0.0) -> None:
+    def _dispatch(self, cmd: LightCommand, delay_s: float = 0.0, when: float | None = None) -> bool:
+        """Envía (o programa) `cmd`; no envía un fondo igual al que ya está ni dos iguales a la vez."""
+        from .show import signature
+        sig = signature(cmd.fx, cmd.params)
+        if when is not None and sig is not None:
+            if self._sent_at.get(sig) is not None and abs(self._sent_at[sig] - when) < 1e-3:
+                return False
+            self._sent_at = {k: v for k, v in self._sent_at.items() if abs(v - when) < 1.0}
+            self._sent_at[sig] = when
+        if self._base.repeats(cmd.fx, cmd.params):
+            return False
+        self._send_now(cmd, delay_s)
+        return True
+
+    def _send_now(self, cmd: LightCommand, delay_s: float = 0.0) -> None:
         if self.schedule is not None and delay_s > 0.002:
             self.schedule(delay_s, lambda c=cmd: self.send(c))
         else:
@@ -138,6 +155,7 @@ class LightsEngine:
         actual, efecto básico o reposo), p. ej. tras cambiar el montaje o reiniciarse el ESP32."""
         self._last_pos = None
         self._mode = None
+        self._base = type(self._base)()
 
     # --- efectos básicos -------------------------------------------------
     def _send_rule(self, mode: tuple, rule: dict, label: str, t: float, bpm: float | None,
@@ -148,7 +166,8 @@ class LightsEngine:
             return
         self._mode = mode
         cmd = self._make(rule["fx"], dict(rule.get("params", {})), bpm, pos, track_id)
-        self.send(cmd)
+        self._base.sig = None                   # situación nueva: se envía siempre
+        self._dispatch(cmd)
         self.last_sent = (LightEvent(0, label, "auto", cmd.fx, cmd.params), t)
 
     def _catch_up(self, ahead: float, key: tuple, t: float, bpm: float | None,
@@ -163,7 +182,8 @@ class LightsEngine:
                     self._mode = ("show", key, ev.beat)
                     params = {k: v for k, v in ev.params.items() if k != "punch"}   # sin arranque fuerte a destiempo
                     cmd = self._make(ev.fx, params, bpm, ahead, track_id)
-                    self.send(cmd)
+                    self._base.sig = None           # al engancharse se envía siempre
+                    self._dispatch(cmd)
                     self.last_sent = (ev, t)
                 return
         self._send_rule(("fallback", key), self.cfg.fallback, "Efecto básico", t, bpm, ahead, track_id)
@@ -252,8 +272,8 @@ class LightsEngine:
             if self.metronome or not ev.fx:
                 continue
             cmd = self._make(ev.fx, dict(ev.params), d.bpm, t_ev, d.track_id)
-            self._dispatch(cmd, max(0.0, (t_ev - ahead) / rate))
-            self.last_sent = (ev, snap.t)
+            if self._dispatch(cmd, max(0.0, (t_ev - ahead) / rate), when=t_ev):
+                self.last_sent = (ev, snap.t)
             self._mode = ("show", key, ev.beat)
         # Beats de la rejilla: `sync` en cada compás (BPM y fase reales al ESP32) y metrónomo.
         numbers = self._grid.beat_numbers if self._grid is not None else []

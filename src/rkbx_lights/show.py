@@ -469,7 +469,65 @@ def generate_show(track_id: str, title: str, analysis: TrackAnalysis,
         for c in analysis.changes:
             key = "drop_hit" if c.kind == "drop" else "breakdown"
             add(c.beat, ROLE_NAMES_ES.get(c.kind, c.kind), key, None, "energy")
-    return LightShow(track_id, title, sorted(events.values(), key=lambda e: e.beat))
+    return LightShow(track_id, title, simplify(sorted(events.values(), key=lambda e: e.beat)))
+
+
+# --- efectos repetidos (pedido del usuario: «si hay dos efectos iguales, simplifica y no mandes dos a la
+# vez») ------------------------------------------------------------------------------------------------
+# Efectos de fondo (se quedan hasta el siguiente) y los que ponen el fondo en negro al empezar.
+BACKGROUND = {"color", "off", "pulse", "breathe", "alternate", "chase", "wave", "twinkle"}
+CLEARS_BASE = {"strobe", "rainbow", "build", "build_light", "prebuild"}
+_NO_SIG = {"phase"}                       # se calcula al enviar: no hace distinto un efecto
+
+
+def signature(fx: str | None, params: dict | None) -> str | None:
+    """Mismo efecto con los mismos parámetros = misma firma."""
+    if not fx:
+        return None
+    p = {k: v for k, v in (params or {}).items() if k not in _NO_SIG}
+    return json.dumps([fx, p], sort_keys=True, ensure_ascii=False, default=str)
+
+
+def _all_zones(params: dict | None) -> bool:
+    z = (params or {}).get("zones")
+    return z in (None, "", "all", "todas")
+
+
+class BaseTracker:
+    """Qué efecto de fondo está puesto en todas las zonas, para no repetir uno igual."""
+
+    def __init__(self):
+        self.sig: str | None = None
+
+    def repeats(self, fx: str | None, params: dict | None) -> bool:
+        """True si es un fondo igual al que ya está (no hace falta enviarlo). Apunta el cambio."""
+        if not fx:
+            return False
+        if fx in BACKGROUND:
+            sig = signature(fx, params) if _all_zones(params) else None
+            if sig is not None and sig == self.sig and not (params or {}).get("punch"):
+                return True
+            self.sig = sig                # en solo unas zonas: el fondo ya no es uno solo
+        elif fx in CLEARS_BASE or not _all_zones(params):
+            self.sig = None
+        return False
+
+
+def simplify(events: list[LightEvent]) -> list[LightEvent]:
+    """Quita los efectos generados que repiten el fondo que ya está puesto (dos secciones seguidas
+    con el mismo efecto) y los iguales en el mismo beat. Los hechos a mano no se tocan."""
+    out: list[LightEvent] = []
+    base = BaseTracker()
+    seen: set[tuple] = set()
+    for ev in events:
+        key = (ev.beat, signature(ev.fx, ev.params))
+        if ev.fx and key in seen and ev.source != "manual":
+            continue
+        seen.add(key)
+        if base.repeats(ev.fx, ev.params) and ev.source != "manual":
+            continue
+        out.append(ev)
+    return out
 
 
 def _add_hits(analysis, events: dict, keys: dict, r: dict, palette, ms_between) -> None:
