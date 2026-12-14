@@ -1,5 +1,7 @@
 # Placa de puntos para el ESP32 de las luces (5 × 7 cm, ESP32 de 38 pines, 74AHCT125)
 
+> ¿Prefieres una PCB fabricada en vez de placa de puntos? Ver [pcb_luces.md](pcb_luces.md).
+
 Placa sencilla de **5 × 7 cm** con el **ESP32 DevKit de 38 pines** y el chip **74AHCT125** como conversor
 de nivel (3,3 V → 5 V). Las tiras van fuera: **de esta placa solo salen los datos**. Nada va debajo del
 ESP32.
@@ -11,6 +13,8 @@ ESP32.
 ![Esquema eléctrico](esquema_luces.png)
 
 ![Placa de puntos](placa_luces.png)
+
+**Para probar primero con una sola tira** (la 2, pin 33): [`placa_luces_t2.png`](placa_luces_t2.png) (se genera con `PLACA_SOLO=T2 python docs/src/placa_luces.py`).
 
 **Por qué el 74AHCT125 y no el módulo IIC (visto en real):** el módulo IIC (BSS138) está pensado para
 buses lentos. A los 800 kHz de las tiras su salida no llegaba a subir a 5 V (se medían ~2,5 V) y las tiras
@@ -110,7 +114,7 @@ Patas del 74AHCT125 en la placa (con la muesca hacia abajo, la pata 1 queda abaj
 | GND al ESP32 y a la borna | fila N de N5 a N8 (GND del ESP32) · columna 5 de N5 a W5 (borna de 5 V, GND) |
 | +5 V | columna 2 de N2 a X2 · fila X de X2 a X7 · columna 7 de X7 a O7 · S7–S8 (pin 5V del ESP32) |
 
-Las pistas de debajo del chip (columna 4, y J3, M3) se sueldan **antes** de poner el zócalo.
+Las pistas de la zona del chip (columna 4, J3 y M3) van por debajo, así que se pueden hacer antes o después del zócalo. Solo si pasas un hilo por esos agujeros desde arriba, hazlo antes: con el zócalo puesto quedan tapados por arriba.
 
 **Ojo con el estaño en estos agujeros vecinos:**
 - **A7 y B7** (pista de la tira 4) están al lado de **A8 (3V3)** y **B8 (EN)** del ESP32.
@@ -119,7 +123,7 @@ Las pistas de debajo del chip (columna 4, y J3, M3) se sueldan **antes** de pone
 
 ## 6. Orden de soldadura
 
-1. Pistas que quedan debajo del chip (columna 4 de H a N, J3, M3).
+1. Pistas de la zona del chip (columna 4 de H a N, J3, M3), si las haces con hilo pasado desde arriba.
 2. Zócalo del chip (**muesca hacia abajo**) y zócalos hembra del ESP32 (con el ESP32 pinchado).
 3. Resistencias tumbadas y sus pistas hasta la borna de datos.
 4. Pistas de GND y +5 V.

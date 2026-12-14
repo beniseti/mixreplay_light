@@ -19,10 +19,20 @@ from .library.memory_library import InMemoryLibrary
 from .library.models import NodeKind, Track
 from .live import LivePipeline, LivePoller, SnapshotEnricher
 from .live.poller import LiveListener
-from .live.sources import DeckSource, MemorySource
+from .live.sources import DeckSource
 from .session import PracticeSession, generate_session
 
 log = logging.getLogger(__name__)
+
+
+def _backend_for(cfg: AppConfig, library: InMemoryLibrary):
+    """Programa de DJ de esta biblioteca (dj/); una biblioteca JSON usa el de la configuración."""
+    from .dj import get_backend
+    if getattr(library, "dj_backend", None):
+        return get_backend(library.dj_backend)
+    if cfg.dj.software != "auto":
+        return get_backend(cfg.dj.software)
+    return get_backend("rekordbox")
 
 
 class PracticeController:
@@ -30,8 +40,11 @@ class PracticeController:
                  source_factory: Callable[[], DeckSource] | None = None):
         self.cfg = cfg
         self.library = library
-        self.source_factory = source_factory or (lambda: MemorySource(cfg))
-        self.grids = BeatGridCache(library.share_dir)
+        self.backend = _backend_for(cfg, library)
+        self.source_factory = source_factory or (lambda: self.backend.make_source(cfg, library))
+        reader = self.backend.grid_reader(cfg, library)
+        self.grids = (BeatGridCache(reader=reader, raw_keys=True) if reader is not None
+                      else BeatGridCache(library.share_dir))
         self.session: PracticeSession | None = None
         self.source_label: str | None = None
         self.recorder = SessionRecorder(cfg.resolve_path(cfg.history.dir), library,
@@ -215,7 +228,8 @@ class PracticeController:
                 hook()
             except Exception:  # noqa: BLE001
                 log.exception("Error en un complemento")
-        self.poller = LivePoller(self.cfg, self.source_factory, enricher, pipeline, _Tee())
+        self.poller = LivePoller(self.cfg, self.source_factory, enricher, pipeline, _Tee(),
+                                 software=self.backend.name)
         self.poller.start()
         return self.poller
 

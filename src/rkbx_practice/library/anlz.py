@@ -114,13 +114,17 @@ def read_beat_grid(anlz_path: str | Path) -> BeatGrid | None:
 class BeatGridCache:
     """Caché de rejillas por ruta ANLZ (las lecturas de disco son lentas)."""
 
-    def __init__(self, share_dir: Path | None = None, reader=read_beat_grid):
+    def __init__(self, share_dir: Path | None = None, reader=read_beat_grid, raw_keys: bool = False):
         self._share_dir = share_dir
         self._reader = reader
+        # Con otros programas de DJ (dj/) la clave no es una ruta ANLZ: se pasa tal cual al lector
+        self._raw_keys = raw_keys
         self._cache: dict[str, BeatGrid | None] = {}
         self._loading: set[str] = set()
 
-    def _resolve(self, anlz_path: str) -> Path:
+    def _resolve(self, anlz_path: str):
+        if self._raw_keys:
+            return anlz_path
         p = Path(anlz_path.replace("\\", "/"))
         if not p.is_absolute() and self._share_dir is not None:
             p = self._share_dir / str(p).lstrip("/")

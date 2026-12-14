@@ -35,8 +35,9 @@ class LivePoller:
     def __init__(self, cfg: AppConfig, source_factory: Callable[[], DeckSource],
                  enricher: SnapshotEnricher, pipeline: LivePipeline,
                  listener: LiveListener, clock: Callable[[], float] = time.monotonic,
-                 sleep: Callable[[float], None] | None = None):
+                 sleep: Callable[[float], None] | None = None, software: str = "Rekordbox"):
         self.cfg = cfg
+        self.software = software        # nombre del programa de DJ (dj/) para los mensajes
         self.source_factory = source_factory
         self.enricher = enricher
         self.pipeline = pipeline
@@ -46,7 +47,8 @@ class LivePoller:
         self._sleep = sleep or (lambda s: self._stop.wait(s))
         self._thread: threading.Thread | None = None
         self._source: DeckSource | None = None
-        self.status = ConnectionStatus(ConnectionMode.DISCONNECTED, None, "Buscando Rekordbox…")
+        self.status = ConnectionStatus(ConnectionMode.DISCONNECTED, None, f"Buscando {software}…",
+                                       software=software)
         self._lock = threading.Lock()
         self._errors = 0
         self._reconnect = threading.Event()
@@ -90,7 +92,8 @@ class LivePoller:
             except Exception:  # noqa: BLE001
                 pass
         self._source = None
-        self._set_status(ConnectionStatus(ConnectionMode.DISCONNECTED, None, message))
+        self._set_status(ConnectionStatus(ConnectionMode.DISCONNECTED, None, message,
+                                          software=self.software))
 
     def _try_connect(self) -> bool:
         try:
@@ -98,11 +101,12 @@ class LivePoller:
             status = source.connect()
         except SourceError as exc:
             self._set_status(ConnectionStatus(ConnectionMode.DISCONNECTED, None,
-                                              f"{exc}. Reintentando…"))
+                                              f"{exc}. Reintentando…", software=self.software))
             return False
         except Exception as exc:  # noqa: BLE001
             log.exception("Error inesperado conectando")
-            self._set_status(ConnectionStatus(ConnectionMode.DISCONNECTED, None, f"Error: {exc}"))
+            self._set_status(ConnectionStatus(ConnectionMode.DISCONNECTED, None, f"Error: {exc}",
+                                              software=self.software))
             return False
         self._source = source
         with self._lock:
@@ -126,7 +130,7 @@ class LivePoller:
             # Comprobamos si sigue vivo o si han aparecido offsets.
             self._sleep(self.cfg.live.reconnect_interval_s)
             if not self._source.is_alive():
-                self._disconnect("Rekordbox se ha cerrado. Reintentando…")
+                self._disconnect(f"{self.software} se ha cerrado. Reintentando…")
             else:
                 self._source.close()
                 self._source = None  # el siguiente step reconecta y recarga offsets
@@ -150,7 +154,7 @@ class LivePoller:
         if self._errors >= self.cfg.live.max_consecutive_read_errors:
             self._errors = 0
             alive = self._source.is_alive()
-            self._disconnect("Rekordbox se ha cerrado. Reintentando…" if not alive
+            self._disconnect(f"{self.software} se ha cerrado. Reintentando…" if not alive
                              else "Demasiados errores de lectura. Reconectando…")
             return
         if res is None:
