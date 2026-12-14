@@ -1,5 +1,4 @@
-/* Mixlight — estilo A (decisión del usuario, 13 diciembre 2026): escenario cálido, ámbar y negro,
-   como focos de concierto. Distinto de MixReplay (neón cian/magenta sobre cuadrícula).
+/* Mixlight — como MixReplay («Cabina») con el magenta de acento (MixReplay usa el cian).
    Fichas de diseño compartidas por TODAS las páginas de Mixlight (web y página local del PC).
    Las páginas añaden su propio CSS, pero solo con estas variables. */
 /* Fuentes propias (SIL OFL 1.1, ver fonts/OFL.txt): rutas relativas a este archivo, así valen en
@@ -12,25 +11,32 @@
              font-weight: 400; font-display: swap; }
 @font-face { font-family: "IBM Plex Mono"; src: url("fonts/IBMPlexMono-Medium.ttf") format("truetype");
              font-weight: 500 700; font-display: swap; }
+@font-face { font-family: "Geist"; src: url("fonts/Geist-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Geist"; src: url("fonts/Geist-Medium.ttf") format("truetype"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Geist"; src: url("fonts/Geist-SemiBold.ttf") format("truetype"); font-weight: 600 900; font-display: swap; }
+@font-face { font-family: "Geist Mono"; src: url("fonts/GeistMono-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Geist Mono"; src: url("fonts/GeistMono-Medium.ttf") format("truetype"); font-weight: 500 700; font-display: swap; }
 :root {
-  --ml-bg: #0A0705;          /* negro cálido, sala a oscuras */
-  --ml-bg-2: #120D09;        /* paneles */
-  --ml-panel: #17110C;
-  --ml-line: #3A2A1C;        /* bordes */
-  --ml-text: #F4E9DC;        /* blanco cálido */
-  --ml-muted: #A8927C;
-  --ml-amber: #FFB020;       /* acento principal: foco ámbar */
-  --ml-amber-2: #FF7A1A;     /* naranja de gelatina */
-  --ml-red: #FF3B30;         /* tally / peligro */
-  --ml-warm-white: #FFE7C2;  /* haz de luz */
-  --ml-ok: #7BD88F;
-  --ml-amber-soft: rgba(255,176,32,.14);   /* fondos de lo elegido / resaltado */
-  --ml-line-2: #251A11;      /* separadores suaves */
-  --ml-radius: 6px;          /* cantos más rectos que MixReplay (20 px) */
-  --ml-beam: radial-gradient(ellipse at 50% -10%, rgba(255,176,32,.28), rgba(255,122,26,.08) 40%, transparent 70%);
-  --ml-font-display: "Big Shoulders Display", "Oswald", "Arial Narrow", sans-serif;
-  --ml-font-text: "Archivo", "Segoe UI", system-ui, sans-serif;
-  --ml-font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  /* Mismo diseño que MixReplay («Cabina») con su color secundario como acento: magenta
+     (decisión del usuario, 14 diciembre 2026; sustituye al estilo A ámbar). Nombres --ml-amber* conservados. */
+  --ml-bg: #0D0D0F;          /* grafito, como MixReplay */
+  --ml-bg-2: #111114;
+  --ml-panel: #141417;       /* tarjetas */
+  --ml-line: #26262B;        /* borde fino */
+  --ml-text: #EDEDEF;
+  --ml-muted: #8A8A93;
+  --ml-amber: #FF2BD6;       /* acento: magenta (en MixReplay, cian) */
+  --ml-amber-2: #FF7AE6;
+  --ml-red: #E5484D;
+  --ml-warm-white: #F5F5F2;  /* blanco roto del botón principal */
+  --ml-ok: #4CC38A;
+  --ml-amber-soft: rgba(255,43,214,.12);
+  --ml-line-2: #1C1C20;
+  --ml-radius: 8px;
+  --ml-beam: none;           /* sin brillos ni degradados */
+  --ml-font-display: "Geist", "Segoe UI", system-ui, sans-serif;
+  --ml-font-text: "Geist", "Segoe UI", system-ui, sans-serif;
+  --ml-font-mono: "Geist Mono", ui-monospace, Consolas, monospace;
 }
 html { background: var(--ml-bg); color: var(--ml-text); font-family: var(--ml-font-text); }
 body { margin: 0; background: var(--ml-bg) var(--ml-beam) no-repeat; background-size: 100% 70vh; min-height: 100vh; }
@@ -38,15 +44,15 @@ a { color: var(--ml-amber); }
 
 /* Piezas comunes (web y PC): selector de idioma, botones y cabecera. */
 .ml-langs { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--ml-line); border-radius: var(--ml-radius); }
-.ml-langs a { padding: 3px 8px; border-radius: 4px; font: 500 12px/1.4 var(--ml-font-mono); letter-spacing: .08em;
+.ml-langs a { padding: 3px 8px; border-radius: 4px; font: 500 12px/1.4 var(--ml-font-mono); letter-spacing: 0;
               text-decoration: none; color: var(--ml-muted); }
 .ml-langs a[aria-current] { background: var(--ml-amber); color: var(--ml-bg); }
 .btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: var(--ml-radius);
        border: 1px solid var(--ml-line); color: var(--ml-text); background: transparent; text-decoration: none;
        font: 600 15px/1.2 var(--ml-font-text); cursor: pointer; }
 .btn:hover { border-color: var(--ml-amber); }
-.btn-primary { background: var(--ml-amber); border-color: var(--ml-amber); color: var(--ml-bg); }
-.btn-primary:hover { background: var(--ml-warm-white); border-color: var(--ml-warm-white); }
+.btn-primary { background: var(--ml-warm-white); border-color: var(--ml-warm-white); color: var(--ml-bg); }
+.btn-primary:hover { background: #fff; border-color: #fff; }
 .btn-off { color: var(--ml-muted); border-style: dashed; cursor: default; }
 .btn-off:hover { border-color: var(--ml-line); }
 :focus-visible { outline: 2px solid var(--ml-amber); outline-offset: 2px; }

@@ -178,19 +178,19 @@ function draw() {
     const b = i + 1; if (b < b0) continue;
     if ((bar - 1) % (every / 4)) continue;
     const x = bx(b);
-    ctx.fillStyle = "#3a2a1c"; ctx.fillRect(x, ROW.ruler[1], 1, h - ROW.ruler[1]);
-    ctx.fillStyle = "#a8927c"; ctx.fillText(String(bar), x + 3, 12);
+    ctx.fillStyle = "#26262B"; ctx.fillRect(x, ROW.ruler[1], 1, h - ROW.ruler[1]);
+    ctx.fillStyle = "#8A8A93"; ctx.fillText(String(bar), x + 3, 12);
   }
   // secciones
   for (const s of a.sections || []) {
     const x0 = bx(s.start), x1 = bx(s.end); if (x1 < 0 || x0 > w) continue;
     ctx.fillStyle = ROLE_COLORS[s.role] || "#444"; ctx.fillRect(x0, ROW.sec[0], x1 - x0 - 1, ROW.sec[1] - ROW.sec[0]);
-    ctx.fillStyle = "#f4e9dc";
+    ctx.fillStyle = "#EDEDEF";
     if (x1 - x0 > 40) ctx.fillText(t(s.name.split(" (")[0]) + (s.label ? ` · ${s.label}` : ""), Math.max(x0, 0) + 4, ROW.sec[0] + 15);
   }
   // energía por banda
   const bands = a.bands || {}, eh = ROW.energy[1] - ROW.energy[0];
-  for (const [k, col] of [["high", "rgba(255,231,194,.55)"], ["mid", "rgba(255,122,26,.7)"], ["low", "rgba(255,176,32,.95)"]]) {
+  for (const [k, col] of [["high", "rgba(255,231,194,.55)"], ["mid", "rgba(255,122,230,.7)"], ["low", "rgba(255,43,214,.95)"]]) {
     const v = bands[k]; if (!v) continue;
     ctx.beginPath(); ctx.strokeStyle = col; ctx.lineWidth = k === "low" ? 1.6 : 1;
     const step = Math.max(1, Math.floor(1 / S.view.ppb));
@@ -205,11 +205,11 @@ function draw() {
   S.show.clips.forEach((c, i) => {
     const sc = S.show.scenes.find((s) => s.id === c.scene), x0 = bx(c.start), x1 = bx(c.end);
     const on = S.sel && S.sel.type === "clip" && S.sel.i === i;
-    ctx.fillStyle = on ? "rgba(255,176,32,.55)" : "rgba(255,176,32,.25)";
+    ctx.fillStyle = on ? "rgba(255,43,214,.55)" : "rgba(255,43,214,.25)";
     ctx.fillRect(x0, ROW.clips[0], x1 - x0, ROW.clips[1] - ROW.clips[0]);
-    ctx.strokeStyle = "#ffb020"; ctx.strokeRect(x0 + .5, ROW.clips[0] + .5, x1 - x0 - 1, ROW.clips[1] - ROW.clips[0] - 1);
+    ctx.strokeStyle = "#FF2BD6"; ctx.strokeRect(x0 + .5, ROW.clips[0] + .5, x1 - x0 - 1, ROW.clips[1] - ROW.clips[0] - 1);
     // repeticiones
-    if (sc) for (let o = c.start + sc.length_beats; o < c.end; o += sc.length_beats) { ctx.fillStyle = "#ffb02088"; ctx.fillRect(bx(o), ROW.clips[0], 1, 24); }
+    if (sc) for (let o = c.start + sc.length_beats; o < c.end; o += sc.length_beats) { ctx.fillStyle = "#FF2BD688"; ctx.fillRect(bx(o), ROW.clips[0], 1, 24); }
     ctx.fillStyle = "#1a1005";
     if (x1 - x0 > 30) ctx.fillText((sc ? sc.name : c.scene), Math.max(x0, 0) + 4, ROW.clips[0] + 16);
   });
@@ -223,7 +223,7 @@ function draw() {
     ctx.fillStyle = e.fx ? fxColor(e.fx) : "#777";
     ctx.beginPath(); ctx.moveTo(x, ROW.ev[0]); ctx.lineTo(x + 7, ROW.ev[1]); ctx.lineTo(x - 7, ROW.ev[1]); ctx.fill();
     if (e.source === "manual") { ctx.strokeStyle = "#fff"; ctx.stroke(); }
-    if (on) { ctx.strokeStyle = "#ffe7c2"; ctx.lineWidth = 2; ctx.strokeRect(x - 9, ROW.ev[0] - 2, 18, ROW.ev[1] - ROW.ev[0] + 4); ctx.lineWidth = 1; }
+    if (on) { ctx.strokeStyle = "#F5F5F2"; ctx.lineWidth = 2; ctx.strokeRect(x - 9, ROW.ev[0] - 2, 18, ROW.ev[1] - ROW.ev[0] + 4); ctx.lineWidth = 1; }
     ctx.globalAlpha = 1;
   });
   for (const e of S.timeline) {
@@ -235,7 +235,7 @@ function draw() {
   if (S.range) {
     const [r0, r1] = S.range;
     ctx.fillStyle = "rgba(255,231,194,.12)"; ctx.fillRect(bx(r0), ROW.ruler[1], bx(r1) - bx(r0), h);
-    ctx.strokeStyle = "#ffe7c2"; ctx.setLineDash([4, 3]); ctx.strokeRect(bx(r0) + .5, ROW.ruler[1] + .5, bx(r1) - bx(r0), h - ROW.ruler[1] - 1); ctx.setLineDash([]);
+    ctx.strokeStyle = "#F5F5F2"; ctx.setLineDash([4, 3]); ctx.strokeRect(bx(r0) + .5, ROW.ruler[1] + .5, bx(r1) - bx(r0), h - ROW.ruler[1] - 1); ctx.setLineDash([]);
   }
   // cursor
   const pb = curBeat();

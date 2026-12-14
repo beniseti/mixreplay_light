@@ -11,16 +11,16 @@
   * { box-sizing: border-box; }
   body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
   header { display: flex; align-items: center; gap: 14px; padding: 12px 20px; border-bottom: 1px solid var(--ml-line); flex-wrap: wrap; }
-  .brand { font-family: var(--ml-font-display); font-size: 22px; letter-spacing: .06em; text-transform: uppercase; color: var(--ml-warm-white); text-decoration: none; }
+  .brand { font-family: var(--ml-font-display); font-size: 22px; letter-spacing: 0; color: var(--ml-warm-white); text-decoration: none; }
   .brand b { color: var(--ml-amber); }
-  .kicker { font-family: var(--ml-font-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--ml-muted); }
+  .kicker { font-family: var(--ml-font-mono); font-size: 11px; letter-spacing: 0; color: var(--ml-muted); }
   .grow { flex: 1; }
   select, button { font: inherit; color: var(--ml-text); background: var(--ml-bg-2); border: 1px solid var(--ml-line); border-radius: var(--ml-radius); padding: 6px 10px; }
   button { cursor: pointer; } button:hover { border-color: var(--ml-amber); }
   #stage { flex: 1; position: relative; min-height: 260px; background: #050302; }
   #now { position: absolute; left: 16px; top: 14px; display: grid; gap: 4px; pointer-events: none; text-shadow: 0 1px 6px #000; }
-  #now .t { font-family: var(--ml-font-display); font-size: clamp(20px, 3vw, 34px); letter-spacing: .04em; color: var(--ml-warm-white); text-transform: uppercase; }
-  #now .s { font-family: var(--ml-font-mono); font-size: 12px; color: var(--ml-amber); letter-spacing: .1em; text-transform: uppercase; }
+  #now .t { font-family: var(--ml-font-display); font-size: clamp(20px, 3vw, 34px); letter-spacing: .04em; color: var(--ml-warm-white); }
+  #now .s { font-family: var(--ml-font-mono); font-size: 12px; color: var(--ml-amber); letter-spacing: 0; }
   #now .fx { font-size: 13px; color: var(--ml-muted); }
   #empty[hidden] { display: none; }
   #empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ml-muted); text-align: center; padding: 20px; }

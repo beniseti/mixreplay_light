@@ -13,18 +13,18 @@
                border-bottom: 1px solid var(--ml-line-2); }
   header.top .wrap { display: flex; align-items: center; gap: 20px; height: 60px; }
   .mark { display: flex; align-items: baseline; gap: 10px; text-decoration: none; color: var(--ml-text); }
-  .mark b { font: 800 26px/1 var(--ml-font-display); letter-spacing: .06em; text-transform: uppercase; }
-  .mark small { font: 500 11px/1 var(--ml-font-mono); color: var(--ml-muted); letter-spacing: .08em; text-transform: uppercase; }
+  .mark b { font: 600 26px/1 var(--ml-font-display); letter-spacing: 0; }
+  .mark small { font: 500 11px/1 var(--ml-font-mono); color: var(--ml-muted); letter-spacing: 0; }
   .grow { flex: 1; }
-  .kicker { font: 500 12px/1.4 var(--ml-font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ml-amber); }
+  .kicker { font: 500 12px/1.4 var(--ml-font-mono); letter-spacing: 0; color: var(--ml-amber); }
   .intro { padding: 56px 0 32px; display: grid; grid-template-columns: 1.3fr 1fr; gap: 40px; align-items: end; }
-  .intro h1 { font: 800 clamp(40px, 6vw, 76px)/.95 var(--ml-font-display); text-transform: uppercase; margin: 8px 0 0; }
+  .intro h1 { font: 800 clamp(40px, 6vw, 76px)/.95 var(--ml-font-display); margin: 8px 0 0; }
   .intro p { color: var(--ml-muted); line-height: 1.6; margin: 0; }
   .pick { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 48px; }
   .pick a { display: block; padding: 22px; border: 1px solid var(--ml-line); border-radius: var(--ml-radius);
             text-decoration: none; color: var(--ml-text); }
   .pick a:hover { border-color: var(--ml-amber); background: var(--ml-amber-soft); }
-  .pick b { display: block; font: 700 26px/1.05 var(--ml-font-display); text-transform: uppercase; margin-bottom: 8px; }
+  .pick b { display: block; font: 700 26px/1.05 var(--ml-font-display); margin-bottom: 8px; }
   .pick span { color: var(--ml-muted); font-size: 14px; line-height: 1.5; }
   .layout { display: grid; grid-template-columns: 220px 1fr; gap: 48px; align-items: start; }
   .toc { position: sticky; top: 84px; font-size: 14px; }
@@ -34,10 +34,10 @@
   .toc .zip { margin-top: 20px; }
   .toc a.btn { display: inline-flex; padding: 10px 14px; color: var(--ml-bg); }
   article.doc { padding-bottom: 72px; border-bottom: 1px solid var(--ml-line-2); margin-bottom: 64px; min-width: 0; }
-  article.doc > h2 { font: 800 clamp(32px, 4vw, 48px)/1 var(--ml-font-display); text-transform: uppercase; margin: 0 0 24px; }
-  .doc h3 { font: 700 28px/1.1 var(--ml-font-display); text-transform: uppercase; letter-spacing: .02em; margin: 48px 0 14px;
+  article.doc > h2 { font: 800 clamp(32px, 4vw, 48px)/1 var(--ml-font-display); margin: 0 0 24px; }
+  .doc h3 { font: 700 28px/1.1 var(--ml-font-display); letter-spacing: .02em; margin: 48px 0 14px;
             padding-top: 14px; border-top: 1px solid var(--ml-line); }
-  .doc h4 { font: 700 20px/1.2 var(--ml-font-display); text-transform: uppercase; margin: 28px 0 10px; }
+  .doc h4 { font: 700 20px/1.2 var(--ml-font-display); margin: 28px 0 10px; }
   .doc p, .doc li { line-height: 1.65; max-width: 48em; }
   .doc strong { color: var(--ml-warm-white); }
   .doc code { font: 400 .88em/1 var(--ml-font-mono); background: var(--ml-panel); border: 1px solid var(--ml-line-2);
@@ -50,10 +50,10 @@
   .doc figure { margin: 24px 0; }
   .doc figure img { display: block; max-width: 100%; height: auto; border: 1px solid var(--ml-line); border-radius: var(--ml-radius);
                     background: #fff; }
-  .doc figcaption { margin-top: 8px; font: 500 12px/1.4 var(--ml-font-mono); color: var(--ml-muted); text-transform: uppercase; letter-spacing: .08em; }
+  .doc figcaption { margin-top: 8px; font: 500 12px/1.4 var(--ml-font-mono); color: var(--ml-muted); letter-spacing: 0; }
   .doc .table { overflow-x: auto; margin: 16px 0 24px; }
   .doc table { border-collapse: collapse; min-width: 100%; font-size: 14px; }
-  .doc th { text-align: left; font: 500 11px/1.4 var(--ml-font-mono); letter-spacing: .1em; text-transform: uppercase;
+  .doc th { text-align: left; font: 500 11px/1.4 var(--ml-font-mono); letter-spacing: 0;
             color: var(--ml-muted); border-bottom: 1px solid var(--ml-line); padding: 8px 14px 8px 0; }
   .doc td { border-bottom: 1px solid var(--ml-line-2); padding: 9px 14px 9px 0; vertical-align: top; line-height: 1.5; }
   footer { border-top: 1px solid var(--ml-line-2); padding: 32px 0 48px; font-size: 13px; color: var(--ml-muted); }
@@ -77,8 +77,8 @@
 
 <main class="wrap">
   <div class="intro">
-    <div><p class="kicker">Hazlo tú</p><h1>El controlador de las luces</h1></div>
-    <p>Un ESP32 y un 74AHCT125 que pasa la señal de datos a 5 V para las tiras. Dos maneras de montarlo: en una placa de puntos con soldador, o en una PCB que se encarga a un fabricante. Es la documentación del montaje que se ha probado, con sus notas.</p>
+    <div><p class="kicker">Planos para expertos</p><h1>Montar el controlador por tu cuenta</h1></div>
+    <p>Lo normal es usar el <a href="/mixlight/tienda/">controlador Mixlight</a>: llega montado, probado y con el programa cargado. Estos planos son para quien tenga experiencia en electrónica y quiera montarlo él: hay que soldar, trabajar con 12 V, compilar y cargar el programa del ESP32 y medir con el polímetro. Un error de montaje puede estropear la placa, las tiras o la fuente, y lo que montes tú no tiene garantía ni soporte. Es la documentación del montaje que se ha probado, con sus notas.</p>
   </div>
   <div class="pick">
     <a href="#placa"><b>{{DIY_PLACA_TITLE}}</b><span>Con piezas sueltas y una placa de 5 × 7 cm. Lista de material, dónde va cada pieza y comprobaciones con el polímetro.</span></a>

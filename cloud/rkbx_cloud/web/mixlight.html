@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mixlight · luces LED que siguen tu sesión de DJ</title>
-<meta name="description" content="Complemento de {{BRAND}}: tiras LED con un ESP32 que cambian según la sección del tema que suena (intro, subida, drop…), a partir del análisis de Rekordbox.">
+<meta name="description" content="Complemento de {{BRAND}}: tiras LED que cambian según la sección del tema que suena (intro, subida, drop…), a partir del análisis del tema.">
 <link rel="icon" type="image/svg+xml" href="/mixlight/static/mixlight-icon.svg">
 <link rel="stylesheet" href="/mixlight/static/mixlight.css">
 <style>
@@ -13,17 +13,17 @@
                border-bottom: 1px solid var(--ml-line-2); }
   header.top .wrap { display: flex; align-items: center; gap: 24px; height: 60px; }
   .mark { display: flex; align-items: baseline; gap: 10px; text-decoration: none; color: var(--ml-text); }
-  .mark b { font: 800 26px/1 var(--ml-font-display); letter-spacing: .06em; text-transform: uppercase; }
-  .mark small { font: 500 11px/1 var(--ml-font-mono); color: var(--ml-muted); letter-spacing: .08em; text-transform: uppercase; }
+  .mark b { font: 600 26px/1 var(--ml-font-display); letter-spacing: 0; }
+  .mark small { font: 500 11px/1 var(--ml-font-mono); color: var(--ml-muted); letter-spacing: 0; }
   nav.links { display: flex; gap: 20px; margin-left: 12px; }
   nav.links a { color: var(--ml-muted); text-decoration: none; font-size: 14px; }
   nav.links a:hover { color: var(--ml-text); }
   .grow { flex: 1; }
   #navAccount { font-size: 14px; padding: 7px 14px; }
 
-  .kicker { font: 500 12px/1.4 var(--ml-font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ml-amber); }
-  h1, h2, h3 { font-family: var(--ml-font-display); text-transform: uppercase; letter-spacing: .02em; margin: 0; }
-  h1 { font-size: clamp(44px, 7vw, 92px); line-height: .92; font-weight: 800; }
+  .kicker { font: 500 12px/1.4 var(--ml-font-mono); letter-spacing: 0; color: var(--ml-amber); }
+  h1, h2, h3 { font-family: var(--ml-font-display); letter-spacing: .02em; margin: 0; }
+  h1 { font-size: clamp(44px, 7vw, 92px); line-height: .92; font-weight: 600; }
   h2 { font-size: clamp(32px, 4.4vw, 52px); line-height: 1; font-weight: 700; }
   h3 { font-size: 24px; font-weight: 700; letter-spacing: .03em; }
   p { line-height: 1.6; }
@@ -42,11 +42,11 @@
   .rig { background: #050302; border: 1px solid var(--ml-line); border-radius: var(--ml-radius); padding: 18px; }
   .rig canvas { display: block; width: 100%; height: 260px; }
   .rig .now { display: flex; justify-content: space-between; gap: 12px; font: 500 12px/1.4 var(--ml-font-mono);
-              color: var(--ml-muted); text-transform: uppercase; letter-spacing: .08em; margin-top: 10px; }
+              color: var(--ml-muted); letter-spacing: 0; margin-top: 10px; }
   .rig .now b { color: var(--ml-amber); font-weight: 500; }
   .timeline { display: flex; height: 30px; margin-top: 10px; position: relative; border-radius: 3px; overflow: hidden; }
   .timeline span { display: flex; align-items: center; justify-content: center; font: 500 10px/1 var(--ml-font-mono);
-                   color: var(--ml-muted); text-transform: uppercase; letter-spacing: .06em; border-right: 1px solid #050302;
+                   color: var(--ml-muted); letter-spacing: 0; border-right: 1px solid #050302;
                    background: var(--ml-panel); overflow: hidden; white-space: nowrap; }
   .timeline span.on { background: var(--ml-amber-soft); color: var(--ml-warm-white); }
   .timeline i { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ml-amber); }
@@ -55,16 +55,16 @@
   .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border: 1px solid var(--ml-line); border-radius: var(--ml-radius); }
   .steps > div { padding: 28px; border-right: 1px solid var(--ml-line); }
   .steps > div:last-child { border-right: 0; }
-  .steps .n { font: 800 56px/1 var(--ml-font-display); color: var(--ml-line); }
+  .steps .n { font: 600 56px/1 var(--ml-font-display); color: var(--ml-line); }
   .steps h3 { margin: 14px 0 8px; }
   .steps p { margin: 0; color: var(--ml-muted); }
 
   /* Papeles de sección */
   table.roles { width: 100%; border-collapse: collapse; }
-  table.roles th { text-align: left; font: 500 11px/1.4 var(--ml-font-mono); letter-spacing: .12em; text-transform: uppercase;
+  table.roles th { text-align: left; font: 500 11px/1.4 var(--ml-font-mono); letter-spacing: 0;
                    color: var(--ml-muted); padding: 0 16px 12px 0; border-bottom: 1px solid var(--ml-line); }
   table.roles td { padding: 16px 16px 16px 0; border-bottom: 1px solid var(--ml-line-2); vertical-align: top; }
-  table.roles td:first-child { font: 700 22px/1 var(--ml-font-display); text-transform: uppercase; white-space: nowrap; width: 150px; }
+  table.roles td:first-child { font: 700 22px/1 var(--ml-font-display); white-space: nowrap; width: 150px; }
   table.roles td:nth-child(2) { color: var(--ml-muted); width: 42%; }
   .chip { display: inline-block; margin: 0 6px 6px 0; padding: 4px 9px; border: 1px solid var(--ml-line); border-radius: 4px;
           font: 500 12px/1.3 var(--ml-font-mono); color: var(--ml-text); }
@@ -79,7 +79,7 @@
   .fx h3 { margin: 16px 0 4px; font-size: 22px; }
   .fx .id { font: 500 11px/1 var(--ml-font-mono); color: var(--ml-muted); }
   .fx p { margin: 8px 0 10px; font-size: 14px; color: var(--ml-muted); }
-  .tags { display: flex; flex-wrap: wrap; gap: 6px; font: 500 11px/1 var(--ml-font-mono); text-transform: uppercase; letter-spacing: .06em; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; font: 500 11px/1 var(--ml-font-mono); letter-spacing: 0; }
   .tags span { color: var(--ml-amber); }
   .tags span.t2 { color: var(--ml-warm-white); }
   .params { margin-top: 10px; font: 400 12px/1.6 var(--ml-font-mono); color: var(--ml-muted); }
@@ -87,12 +87,12 @@
   /* Montaje */
   .rigspec { display: grid; grid-template-columns: 1.1fr 1fr; gap: 48px; }
   .limits { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px 16px; }
-  .limits div b { display: block; font: 800 64px/1 var(--ml-font-display); color: var(--ml-amber); }
+  .limits div b { display: block; font: 600 64px/1 var(--ml-font-display); color: var(--ml-amber); }
   .limits div span { font-size: 14px; color: var(--ml-muted); }
   .shapes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
   .shapes figure { margin: 0; text-align: center; }
   .shapes canvas { width: 100%; aspect-ratio: 1; background: #050302; border: 1px solid var(--ml-line-2); border-radius: 4px; }
-  .shapes figcaption { margin-top: 6px; font: 600 15px/1.2 var(--ml-font-display); text-transform: uppercase; letter-spacing: .04em; }
+  .shapes figcaption { margin-top: 6px; font: 600 15px/1.2 var(--ml-font-display); letter-spacing: .04em; }
   .pins { margin-top: 24px; font: 400 13px/1.7 var(--ml-font-mono); color: var(--ml-muted); }
 
   /* Editores y requisitos */
@@ -101,7 +101,7 @@
                        text-decoration: none; color: var(--ml-text); min-height: 150px; }
   .mods a:hover { border-color: var(--ml-amber); background: var(--ml-amber-soft); }
   .mods p { margin: 8px 0 12px; font-size: 14px; color: var(--ml-muted); }
-  .mods .st { font: 500 11px/1 var(--ml-font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ml-muted); }
+  .mods .st { font: 500 11px/1 var(--ml-font-mono); letter-spacing: 0; color: var(--ml-muted); }
   .mods a .st { color: var(--ml-amber); }
   .need { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; }
   .need h3 { margin-bottom: 10px; }
@@ -146,7 +146,7 @@
   <div class="wrap">
     <a class="mark" href="/mixlight/"><b>Mixlight</b><small>para {{BRAND}}</small></a>
     <nav class="links" aria-label="Secciones">
-      <a href="#como">Cómo funciona</a><a href="#efectos">Efectos</a><a href="#montaje">Montaje</a><a href="/mixlight/diy/">Planos</a>
+      <a href="#como">Cómo funciona</a><a href="#efectos">Efectos</a><a href="#montaje">Montaje</a><a href="/mixlight/tienda/">Controlador</a>
     </nav>
     <span class="grow"></span>
     {{LANGS}}
@@ -160,9 +160,9 @@
     <div>
       <p class="kicker">Complemento de luces para {{BRAND}}</p>
       <h1>Las luces siguen <em>el tema</em> que pinchas</h1>
-      <p class="lead">Mixlight sabe qué deck suena, en qué beat va y en qué parte del tema está según el análisis de Rekordbox. Con eso cambia las tiras LED: una ola en la intro, tensión en la subida, apagón y golpe en el drop.</p>
-      <div class="cta">{{ML_DOWNLOAD}} <a class="btn" href="/mixlight/diy/">Planos para montarlo</a></div>
-      <p class="needs">Necesita {{BRAND}} instalado (gratis): {{MR_DOWNLOAD}}. Las luces van con un ESP32 y tiras WS2811.</p>
+      <p class="lead">Mixlight sabe qué deck suena, en qué beat va y en qué parte del tema está según su análisis. Con eso cambia las tiras LED: una ola en la intro, tensión en la subida, apagón y golpe en el drop.</p>
+      <div class="cta">{{ML_DOWNLOAD}} <a class="btn" href="/mixlight/tienda/">Configurar el controlador</a></div>
+      <p class="needs">Necesita {{BRAND}} instalado (gratis): {{MR_DOWNLOAD}}. Las luces van con el controlador Mixlight: la placa montada y probada, lista para enchufar.</p>
     </div>
     <div class="rig" aria-label="Demostración: tres tiras de luces recorriendo las partes de un tema">
       <canvas id="stage" width="1040" height="520"></canvas>
@@ -176,11 +176,11 @@
   <div class="wrap">
     <header>
       <div><p class="kicker">Cómo funciona</p><h2>Del deck a la tira</h2></div>
-      <p>No hay que programar cada tema. Las luces salen solas de lo que Rekordbox ya sabe del tema; si quieres, cambias las de un tema concreto en el editor.</p>
+      <p>No hay que programar cada tema. Las luces salen solas de lo que tu programa de DJ ya sabe del tema; si quieres, cambias las de un tema concreto en el editor.</p>
     </header>
     <div class="steps">
-      <div><span class="n">01</span><h3>Qué suena</h3><p>{{BRAND}} lee de Rekordbox el tema de cada deck, su posición y el fader. Manda el deck con el fader más alto; si empatan, el último que entró.</p></div>
-      <div><span class="n">02</span><h3>Dónde está</h3><p>Con la rejilla de beats, las frases y la energía de graves, medios y agudos del análisis de Rekordbox, cada parte del tema recibe un papel: intro, groove, subida, drop…</p></div>
+      <div><span class="n">01</span><h3>Qué suena</h3><p>{{BRAND}} lee de tu programa de DJ el tema de cada deck, su posición y el fader. Manda el deck con el fader más alto; si empatan, el último que entró.</p></div>
+      <div><span class="n">02</span><h3>Dónde está</h3><p>Con la rejilla de beats, las frases y la energía de graves, medios y agudos del análisis del tema, cada parte del tema recibe un papel: intro, groove, subida, drop…</p></div>
       <div><span class="n">03</span><h3>A tiempo</h3><p>Cada efecto sale por Wi-Fi a las placas ESP32 en su beat. Los efectos rítmicos se resincronizan en cada compás, aunque muevas el pitch.</p></div>
     </div>
   </div>
@@ -243,9 +243,9 @@
       <p>Mixlight es un complemento: se instala encima de {{BRAND}} y usa la misma cuenta.</p>
     </header>
     <div class="need">
-      <div><h3>{{BRAND}}</h3><p>La app de práctica para Rekordbox, gratis con cuenta. Mixlight necesita que lea la posición y el fader de los decks en tu versión de Rekordbox.</p><p>Si tu versión no los tiene, Mixlight funciona en modo limitado con una sesión grabada de ejemplo.</p></div>
-      <div><h3>Una placa ESP32</h3><p>Cualquier ESP32 DevKit con el firmware de Mixlight. Hasta 4 placas en la misma red; cada una con sus tiras.</p><p>Se une a la Wi-Fi de casa o, si no la encuentra, crea la suya.</p></div>
-      <div><h3>Tiras LED</h3><p>WS2811 de 12 V (o compatibles), con un conversor de nivel 74AHCT125 entre el ESP32 y las tiras.</p><p><a href="/mixlight/diy/">Planos de la placa y de la PCB</a></p></div>
+      <div><h3>{{BRAND}}</h3><p>La app de práctica para DJs, gratis con cuenta. Mixlight necesita que lea la posición y el fader de los decks en tu programa de DJ.</p><p>Si tu programa no los da, Mixlight funciona en modo limitado con una sesión grabada de ejemplo.</p></div>
+      <div><h3>El controlador Mixlight</h3><p>La placa montada, probada y con el programa cargado. Hasta 4 controladores en la misma red; cada uno con sus tiras.</p><p>Se une a la Wi-Fi de casa o, si no la encuentra, crea la suya.</p></div>
+      <div><h3>Tiras LED</h3><p>Tiras de 12 V cortadas a la medida de tu escenario, con su fuente. En el configurador eliges las tiras, el acabado y ves el precio.</p><p><a href="/mixlight/tienda/">Configurar el controlador</a></p></div>
     </div>
   </div>
 </section>
@@ -261,9 +261,9 @@
 <footer>
   <div class="wrap">
     <div>
-      <a href="/">{{BRAND}}</a><a href="/mixlight/diy/">Planos</a><a href="/privacidad">Privacidad</a><a href="/terminos">Términos</a><a href="mailto:soporte@mixreplay.com">Soporte</a>
+      <a href="/">{{BRAND}}</a><a href="/mixlight/diy/">Planos para expertos</a><a href="/privacidad">Privacidad</a><a href="/terminos">Términos</a><a href="mailto:soporte@mixreplay.com">Soporte</a>
     </div>
-    <span>No está afiliado a AlphaTheta ni a Pioneer DJ. «rekordbox» es una marca de AlphaTheta Corporation.</span>
+    <span>No está afiliado a ningún fabricante de programas de DJ. Los nombres de los programas son marcas de sus dueños.</span>
   </div>
 </footer>
 
@@ -384,7 +384,7 @@
       document.querySelectorAll("#shapes canvas").forEach((cv) => {
         const ctx = fit(cv), w = cv.width, h = cv.height, id = cv.dataset.shape;
         ctx.fillStyle = "#050302"; ctx.fillRect(0, 0, w, h);
-        const st = FX.state("chase", {color: "#ffb020", beats: 0.5}, 0, {bpm: BPM});
+        const st = FX.state("chase", {color: "#FF2BD6", beats: 0.5}, 0, {bpm: BPM});
         shapePoints(id, 20).forEach(([x, y], i) => {
           const c = FX.color(st, shapeModel, shapeModel.pixels[i], now);
           ctx.fillStyle = Math.max(...c) > 12 ? rgb(c) : "#24180e";

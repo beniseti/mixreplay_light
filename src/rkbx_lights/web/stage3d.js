@@ -38,7 +38,7 @@ import { OrbitControls } from "./vendor/three/OrbitControls.js";
 import { LightFx, commandFromConfig, stageSize, partColor } from "./fx.js";
 import { BOARD_COLORS, BOARD_W_M, BOARD_H_M, boardPos, objectSize, stripPoint, stripHeight, ledT, pieces } from "./layout.js";
 
-const AMBER = 0xffb020;
+const AMBER = 0xff2bd6;
 
 function glowTexture() {
   const c = document.createElement("canvas");
@@ -55,7 +55,7 @@ function glowTexture() {
   return t;
 }
 
-function textSprite(text, color = "#F4E9DC", px = 30) {
+function textSprite(text, color = "#EDEDEF", px = 30) {
   const c = document.createElement("canvas"), g = c.getContext("2d");
   g.font = `600 ${px}px Archivo, "Segoe UI", system-ui, sans-serif`;
   const w = Math.ceil(g.measureText(text).width) + 16;
@@ -132,7 +132,7 @@ export function createStage(target, layout, opts = {}) {
   function buildRoom() {
     disposeGroup(roomGroup);
     const [W, D] = stageSize(L);
-    floorMat = new THREE.MeshBasicMaterial({ color: 0x120d09 });
+    floorMat = new THREE.MeshBasicMaterial({ color: 0x111114 });
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), floorMat);
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(W / 2, 0, D / 2);
@@ -214,7 +214,7 @@ export function createStage(target, layout, opts = {}) {
       zone += s.segments;
       if (o.labels) {
         const mid = point3(s, 0.5, st);
-        const lab = textSprite(text.strip(si + 1), chosen ? "#FFB020" : "#F4E9DC");
+        const lab = textSprite(text.strip(si + 1), chosen ? "#FF2BD6" : "#EDEDEF");
         const vert = s.shape === "vline";
         lab.position.set(mid.x, (vert ? stripHeight(s, 1) + 0.22 : mid.y + 0.06), mid.z + (vert ? 0.3 : 0.24));
         stripGroup.add(lab);
@@ -254,7 +254,7 @@ export function createStage(target, layout, opts = {}) {
       grp.rotation.y = -(Number(ob.angle) || 0) * Math.PI / 180;
       grp.userData = { kind: "object", index: i };
       box.userData = { kind: "object", index: i };
-      if (o.labels && booth) { const lab = textSprite(text.booth, "#A8927C"); lab.position.set(0, h + 0.25, 0); grp.add(lab); }
+      if (o.labels && booth) { const lab = textSprite(text.booth, "#8A8A93"); lab.position.set(0, h + 0.25, 0); grp.add(lab); }
       itemGroup.add(grp);
     });
 

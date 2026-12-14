@@ -124,7 +124,7 @@ function step() {
     $("#nowTrack").textContent = `${lead.load.artist ? lead.load.artist + " — " : ""}${lead.load.title || ""}`;
     $("#nowSection").textContent = `${t("deck")} ${lead.n} · ${sec ? sec.label : ""} · ${Math.round(bpm)} BPM`;
   } else {
-    if (P.leadKey !== key && P.stage) P.stage.applyCommand({ fx: "twinkle", color: "#3a2a1c", density: 0.05 });
+    if (P.leadKey !== key && P.stage) P.stage.applyCommand({ fx: "twinkle", color: "#26262B", density: 0.05 });
     P.lastBeat = null;
     $("#nowTrack").textContent = ""; $("#nowSection").textContent = "";
   }
@@ -166,11 +166,11 @@ function drawScrub(tnow) {
   sctx.setTransform(dpr, 0, 0, dpr, 0, 0); sctx.clearRect(0, 0, w, h);
   const D = P.data, X = (s) => (s / (D.duration || 1)) * w;
   D.loads.forEach((l, i) => {
-    sctx.fillStyle = i % 2 ? "#3a2a1c" : "#2a1f15";
+    sctx.fillStyle = i % 2 ? "#26262B" : "#2a1f15";
     const nx = D.loads[i + 1] ? X(D.loads[i + 1].t) : w;
     sctx.fillRect(X(l.t), 0, nx - X(l.t), h);
   });
-  sctx.fillStyle = "rgba(255,176,32,.35)";
+  sctx.fillStyle = "rgba(255,43,214,.35)";
   for (const tr of D.transitions) sctx.fillRect(X(tr.a), 0, Math.max(2, X(tr.b) - X(tr.a)), h);
   sctx.fillStyle = "#ff3b30"; sctx.fillRect(X(tnow) - 1, 0, 2, h);
 }

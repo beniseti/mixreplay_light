@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{BRAND}} — práctica para DJs con Rekordbox</title>
-<meta name="description" content="Genera sesiones de práctica con tu música de Rekordbox, graba tus mezclas y revisa cada transición, fader cut y bass swap.">
+<title>{{BRAND}} — práctica para DJs</title>
+<meta name="description" content="Genera sesiones de práctica con tu música, graba tus mezclas y revisa cada transición, fader cut y bass swap.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
@@ -141,7 +141,7 @@ ol.tracks li.warnrow .rel { color: var(--warn); }
 .ver li.off { color: var(--t3); } .ver li.off::before { content: "–"; color: var(--t3); }
 .ver.empty { color: var(--t3); font-size: 14px; }
 
-.soon { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.soon { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .soon > div { background: var(--s1); border: 1px solid var(--line); border-radius: 16px; padding: 24px; display: grid; gap: 8px; align-content: start; }
 .soon .tag { font-size: 13px; color: var(--t3); }
 .soon p { color: var(--t2); font-size: 15px; }
@@ -191,7 +191,7 @@ footer p { max-width: 40em; margin-top: 8px; }
 <header>
   <div class="wrap">
     <a class="brand" href="#inicio" aria-label="{{BRAND}}, inicio"><span class="logo" aria-hidden="true"><i style="height:40%;background:var(--d1)"></i><i style="height:100%;background:var(--d2)"></i><i style="height:65%;background:var(--d1)"></i><i style="height:85%;background:var(--d2)"></i></span>{{BRAND}}</a>
-    <nav class="links"><a href="#funciones">Funciones</a><a href="#sesiones">Sesiones</a><a href="#como-funciona">Cómo funciona</a><a href="#proximamente">Próximamente</a><a href="#planes">Planes</a></nav>
+    <nav class="links"><a href="#funciones">Funciones</a><a href="#sesiones">Sesiones</a><a href="#como-funciona">Cómo funciona</a><a href="#proximamente">Próximamente</a><a href="#planes">Planes</a><a href="/mixlight/">Mixlight</a></nav>
     <div class="right">{{LANGS}}<a class="enter" href="/entrar" id="navEnter">Entrar</a><a class="btn main" href="#descargar">Descargar</a></div>
   </div>
 </header>
@@ -200,14 +200,14 @@ footer p { max-width: 40em; margin-top: 8px; }
 <div class="hero">
   <div class="wrap">
     <div>
-      <h1>Graba tus mezclas de Rekordbox y revisa cada transición</h1>
-      <p class="lead">App para Windows que funciona junto a Rekordbox 7. Prepara la sesión de práctica con tu música, tacha cada tema que cargas y graba lo que suena por la controladora para que revises cada transición, fader cut y bass swap.</p>
+      <h1>Graba tus mezclas y revisa cada transición</h1>
+      <p class="lead">App para Windows que funciona junto a tu programa de DJ. Prepara la sesión de práctica con tu música, tacha cada tema que cargas y graba lo que suena por la controladora para que revises cada transición, fader cut y bass swap.</p>
       <div class="ctas">
         <a class="btn main" href="#descargar"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>Descargar para Windows</a>
         <a class="btn" href="/demo/" data-demo hidden>Ver una sesión de ejemplo</a>
         <a class="btn" href="#como-funciona" data-nodemo>Cómo funciona</a>
       </div>
-      <p class="meta">Gratis · Windows 10/11 · Rekordbox 7 con tu licencia</p>
+      <p class="meta">Gratis · Windows 10/11 · con tu programa de DJ</p>
     </div>
 
     <div class="app" role="figure" aria-label="Revisión de una sesión grabada">
@@ -224,9 +224,9 @@ footer p { max-width: 40em; margin-top: 8px; }
 
 <section id="funciones">
   <div class="wrap">
-    <div class="head"><h2>Prepara, graba y revisa tu práctica</h2><p>Todo pasa en tu PC junto a Rekordbox. La nube es opcional, para guardar sesiones y compartirlas.</p></div>
+    <div class="head"><h2>Prepara, graba y revisa tu práctica</h2><p>Todo pasa en tu PC junto a tu programa de DJ. La nube es opcional, para guardar sesiones y compartirlas.</p></div>
     <div class="feat">
-      <div><h3>Sesiones con tu música</h3><p>Elige una playlist o carpeta de Rekordbox y la app ordena los temas con saltos de BPM pequeños y tonalidades compatibles en la rueda Camelot. Cada sesión sale distinta.</p></div>
+      <div><h3>Sesiones con tu música</h3><p>Elige una playlist o carpeta de tu biblioteca y la app ordena los temas con saltos de BPM pequeños y tonalidades compatibles en la rueda Camelot. Cada sesión sale distinta.</p></div>
       <div><h3>Tachado automático</h3><p>Detecta en tiempo real qué tema cargas en cada deck, lo tacha de la lista y te sugiere el siguiente.</p></div>
       <div><h3>Graba tus mezclas</h3><p>Un botón y graba lo que suena por tu controladora en FLAC, sin pérdida, junto con los temas que cargas.</p></div>
       <div><h3>Tu técnica, medida</h3><p>Cada transición con su duración y si los temas eran compatibles. Cada fader cut, a tiempo o fuera, con el desfase en milisegundos. Cada bass swap, con si cayó en compás o en frase.</p></div>
@@ -271,20 +271,20 @@ footer p { max-width: 40em; margin-top: 8px; }
 
 <section id="como-funciona">
   <div class="wrap">
-    <div class="head"><h2>Cómo funciona</h2><p>Abre la app junto a Rekordbox y mezcla como siempre.</p></div>
+    <div class="head"><h2>Cómo funciona</h2><p>Abre la app junto a tu programa de DJ y mezcla como siempre.</p></div>
     <div class="steps">
-      <div><span class="k">Paso 1</span><h3>Genera tu sesión</h3><p>Elige una playlist o carpeta y pulsa «Generar sesión». La ventana queda flotando encima de Rekordbox.</p></div>
+      <div><span class="k">Paso 1</span><h3>Genera tu sesión</h3><p>Elige una playlist o carpeta y pulsa «Generar sesión». La ventana queda flotando encima de tu programa de DJ.</p></div>
       <div><span class="k">Paso 2</span><h3>Pincha y graba</h3><p>Mezcla con tu controladora. La app tacha lo que cargas, te sugiere el siguiente tema y, si pulsas grabar, registra el audio y cada mezcla.</p></div>
       <div><span class="k">Paso 3</span><h3>Revisa y mejora</h3><p>Abre la sesión en el navegador: escucha cada transición, mira dónde chocaron los graves o qué corte se fue de tiempo, y vuelve a intentarlo.</p></div>
     </div>
     <div class="reqs">
       <span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Windows 10 / 11</span>
-      <span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/></svg>Rekordbox 7 con tu licencia</span>
+      <span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/></svg>Tu programa de DJ con su licencia</span>
       <span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="8" cy="12" r="2.5"/><circle cx="16" cy="12" r="2.5"/></svg>Tu controladora</span>
       <span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Cuenta gratis con el correo confirmado</span>
     </div>
     <div class="compat" id="compatibilidad">
-      <div><h3>Versiones de Rekordbox compatibles</h3><p>La detección en vivo funciona en estas versiones, con lo que lee la app en cada una. En otras de la misma serie (por ejemplo, 7.3.12 si está la 7.3.2) se prueba la más cercana. Si no hay ninguna, la app abre en modo limitado: biblioteca y sesiones, sin detección en vivo. Las versiones nuevas se añaden a medida que salen y la app las recibe sola, sin actualizarla.</p></div>
+      <div><h3>Programas compatibles</h3><p>Funciona con Rekordbox, Serato DJ, Mixxx y VirtualDJ; la app usa el que tengas abierto. En Rekordbox la detección en vivo depende de la versión: funciona en estas versiones, con lo que lee la app en cada una. En otras de la misma serie (por ejemplo, 7.3.12 si está la 7.3.2) se prueba la más cercana. Si no hay ninguna, la app abre en modo limitado: biblioteca y sesiones, sin detección en vivo. Las versiones nuevas se añaden a medida que salen y la app las recibe sola, sin actualizarla.</p></div>
       <div class="vers" id="rbVersions"><div class="ver empty">Cargando…</div></div>
     </div>
   </div>
@@ -294,9 +294,8 @@ footer p { max-width: 40em; margin-top: 8px; }
   <div class="wrap">
     <div class="head"><h2>Lo que viene</h2><p>Los siguientes pasos en los que estamos trabajando. Todavía no están disponibles.</p></div>
     <div class="soon">
-      <div><span class="tag">Próximamente</span><h3>Mixlight: luces automáticas</h3><p>Luces LED que siguen tu mezcla solas: leen el análisis de Rekordbox (beats, frases, subidas y drops) y cambian de efecto al ritmo del tema que suena. Para DJs que empiezan, un controlador LED Plug &amp; Play listo para enchufar, sin soldar ni configurar nada.</p></div>
-      <div><span class="tag">Próximamente</span><h3>Mixxx y Engine DJ</h3><p>Además de Rekordbox, reconocimiento de Mixxx y Engine DJ: sesiones con tu biblioteca, tachado automático y grabación de tus mezclas, uses el programa que uses.</p></div>
-      <div><span class="tag">Próximamente</span><h3>Controlador LED DIY</h3><p>Si prefieres montarlo tú: los archivos para construir tu propio controlador LED, con el esquema, la lista de piezas, la placa y el programa para la placa ESP32.</p></div>
+      <div><span class="tag">Próximamente</span><h3>Mixlight: luces automáticas</h3><p>Luces LED que siguen tu mezcla solas: leen el análisis del tema (beats, frases, subidas y drops) y cambian de efecto al ritmo del tema que suena. Funciona con el mismo programa de DJ que {{BRAND}}.</p><p><a href="/mixlight/">Ver Mixlight</a></p></div>
+      <div><span class="tag">Próximamente</span><h3>El controlador de luces, listo para enchufar</h3><p>La placa montada y probada, con sus tiras y su fuente a la medida de tu escenario. Lo conectas, eliges la Wi-Fi y las luces empiezan a seguir tu mezcla.</p><p><a href="/mixlight/tienda/">Configurar el controlador</a></p></div>
     </div>
   </div>
 </section>
@@ -325,7 +324,7 @@ footer p { max-width: 40em; margin-top: 8px; }
 
 <footer>
   <div class="wrap">
-    <div><b style="color:var(--t1);font-weight:500">{{BRAND}}</b><p>No está afiliado a AlphaTheta ni a Pioneer DJ. «rekordbox» es una marca de AlphaTheta Corporation. Necesitas tu propia licencia de Rekordbox.</p></div>
+    <div><b style="color:var(--t1);font-weight:500">{{BRAND}}</b><p>No está afiliado a ningún fabricante de programas de DJ. Los nombres de los programas son marcas de sus dueños. Necesitas tu propia licencia del programa que uses.</p></div>
     <div><nav><a href="/privacidad">Privacidad</a><a href="/terminos">Términos</a><a href="https://discord.gg/2ucJTGUGzM" target="_blank" rel="noopener">Comunidad (Discord)</a><a href="mailto:soporte@mixreplay.com">Soporte</a><a href="/retirada">Retirada de contenido</a><a href="/mixlight/">Mixlight</a><a href="/entrar">Entrar</a></nav><p>© 2026 {{BRAND}}</p></div>
   </div>
 </footer>

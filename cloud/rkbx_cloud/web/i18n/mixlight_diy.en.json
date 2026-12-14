@@ -3,8 +3,6 @@
  "Placa de puntos y PCB para el ESP32 de Mixlight: lista de material, dónde va cada pieza, comprobaciones y Gerbers para encargarla.": "Stripboard and PCB for the Mixlight ESP32: parts list, where each part goes, checks and Gerbers to order it.",
  "<small>Planos</small>": "<small>Plans</small>",
  ">← Volver</a>": ">← Back</a>",
- "<p class=\"kicker\">Hazlo tú</p><h1>El controlador de las luces</h1>": "<p class=\"kicker\">Build it yourself</p><h1>The lighting controller</h1>",
- "Un ESP32 y un 74AHCT125 que pasa la señal de datos a 5 V para las tiras. Dos maneras de montarlo: en una placa de puntos con soldador, o en una PCB que se encarga a un fabricante. Es la documentación del montaje que se ha probado, con sus notas.": "An ESP32 and a 74AHCT125 that lifts the data signal to 5 V for the strips. Two ways to build it: on a stripboard with a soldering iron, or on a PCB ordered from a manufacturer. This is the documentation of the build that has been tested, notes included.",
  "Con piezas sueltas y una placa de 5 × 7 cm. Lista de material, dónde va cada pieza y comprobaciones con el polímetro.": "With loose parts and a 5 × 7 cm board. Parts list, where each part goes and multimeter checks.",
  "90 × 70 mm, 2 caras. Archivo de Gerbers listo para JLCPCB o PCBWay; solo hay que soldar los componentes.": "90 × 70 mm, 2 layers. Gerber file ready for JLCPCB or PCBWay; you only need to solder the parts.",
  "aria-label=\"Índice\"": "aria-label=\"Contents\"",
@@ -13,5 +11,7 @@
  ">PCB para encargar</a>": ">PCB to order</a>",
  ">Descargar Gerbers (.zip)</a>": ">Download Gerbers (.zip)</a>",
  ">Soporte</a>": ">Support</a>",
- "Montar electrónica con 12 V tiene sus riesgos: revisa cada conexión con el polímetro antes de alimentar.": "Building 12 V electronics has its risks: check every connection with a multimeter before powering up."
+ "Montar electrónica con 12 V tiene sus riesgos: revisa cada conexión con el polímetro antes de alimentar.": "Building 12 V electronics has its risks: check every connection with a multimeter before powering up.",
+ "<p class=\"kicker\">Planos para expertos</p><h1>Montar el controlador por tu cuenta</h1>": "<p class=\"kicker\">Plans for experts</p><h1>Building the controller yourself</h1>",
+ "<p>Lo normal es usar el <a href=\"/mixlight/tienda/\">controlador Mixlight</a>: llega montado, probado y con el programa cargado. Estos planos son para quien tenga experiencia en electrónica y quiera montarlo él: hay que soldar, trabajar con 12 V, compilar y cargar el programa del ESP32 y medir con el polímetro. Un error de montaje puede estropear la placa, las tiras o la fuente, y lo que montes tú no tiene garantía ni soporte. Es la documentación del montaje que se ha probado, con sus notas.</p>": "<p>Normally you would use the <a href=\"/mixlight/tienda/\">Mixlight controller</a>: it arrives assembled, tested and with the firmware loaded. These plans are for people with electronics experience who want to build it themselves: it involves soldering, working with 12 V, compiling and flashing the ESP32 firmware and measuring with a multimeter. An assembly mistake can damage the board, the strips or the power supply, and anything you build yourself has no warranty or support. This is the documentation of the build that has been tested, with its notes.</p>"
 }

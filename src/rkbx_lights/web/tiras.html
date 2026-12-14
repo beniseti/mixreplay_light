@@ -14,11 +14,11 @@
   .chip b { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
   .card { background: var(--ml-bg-2); border: 1px solid var(--ml-line); border-radius: var(--ml-radius); padding: 12px 14px; margin-bottom: 12px; }
   .card .top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-  .card h2 { margin: 0; font-family: var(--ml-font-display); font-size: 22px; text-transform: uppercase; letter-spacing: .04em; }
+  .card h2 { margin: 0; font-family: var(--ml-font-display); font-size: 22px; letter-spacing: .04em; }
   .card h2 small { font-family: var(--ml-font-text); text-transform: none; letter-spacing: 0; color: var(--ml-muted); font-size: 13px; font-weight: 500; }
   .card .grow { flex: 1; }
   .stepper { display: inline-flex; align-items: center; gap: 4px; }
-  .stepper > span { color: var(--ml-muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; margin-right: 4px; }
+  .stepper > span { color: var(--ml-muted); font-size: 12px; letter-spacing: 0; font-weight: 600; margin-right: 4px; }
   .stepper input { width: 70px; text-align: center; font-weight: 700; font-size: 16px; }
   .stepper .btn { font-size: 16px; font-weight: 700; padding: 4px 10px; }
   canvas.strip { width: 100%; height: 62px; display: block; margin: 10px 0 6px; cursor: pointer; }
@@ -301,7 +301,7 @@ function drawStrip(cv, s, zone0, scaleLeds) {
   const unit = fit(gap), dot = Math.max(2, Math.min(7, unit * 0.32));
   const rects = [];
   let x = 2;
-  g.font = "700 13px Archivo, 'Segoe UI', sans-serif"; g.textBaseline = "middle"; g.textAlign = "center";
+  g.font = "600 13px Geist, 'Segoe UI', sans-serif"; g.textBaseline = "middle"; g.textAlign = "center";
   for (let c = 0; c < s.segments; c++) {
     const a = Math.floor(c * s.leds / s.segments), b = Math.floor((c + 1) * s.leds / s.segments), n = b - a, zone = zone0 + c;
     const col = partColor(zone), rw = Math.max(n * unit, 14);
@@ -321,9 +321,9 @@ function drawStrip(cv, s, zone0, scaleLeds) {
       g.beginPath(); g.moveTo(x0, cy);
       for (let k = 1; k <= 12; k++) g.lineTo(x0 + (x1 - x0) * k / 12, cy + (k === 12 ? 0 : Math.sin(k * Math.PI / 3) * 3));
       g.stroke();
-      g.fillStyle = "#c9b9a6"; g.font = "500 10px 'IBM Plex Mono', monospace";
+      g.fillStyle = "#c9b9a6"; g.font = "500 10px 'Geist Mono', monospace";
       g.fillText(`${Math.round(cableCm)} cm`, (x0 + x1) / 2, cy + 14);
-      g.font = "700 13px Archivo, 'Segoe UI', sans-serif";
+      g.font = "600 13px Geist, 'Segoe UI', sans-serif";
     }
     x += rw + gap;
   }
