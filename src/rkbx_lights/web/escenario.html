@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Escenario · Mixlight</title>
+<link rel="stylesheet" href="../static/mixlight.css">
+<link rel="stylesheet" href="../static/mixlight-ui.css">
+<script type="importmap">{"imports": {"three": "../static/vendor/three/three.module.min.js"}}</script>
+<style>
+  body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+  .bar { display: flex; gap: 6px; align-items: center; padding: 8px 20px; flex-wrap: wrap; }
+  .bar .sep { width: 1px; height: 26px; background: var(--ml-line); margin: 0 6px; }
+  .bar .grow { flex: 1; }
+  #zoomLabel { min-width: 48px; text-align: center; font-family: var(--ml-font-mono); font-size: 12px; color: var(--ml-muted); }
+  .work { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 0; min-height: 0; }
+  #view { position: relative; min-height: 320px; border-top: 1px solid var(--ml-line); }
+  #view canvas { position: absolute; inset: 0; }
+  #roomInfo { position: absolute; left: 12px; bottom: 10px; font-family: var(--ml-font-mono); font-size: 12px;
+              color: var(--ml-muted); pointer-events: none; }
+  aside { border-left: 1px solid var(--ml-line); border-top: 1px solid var(--ml-line); background: var(--ml-bg-2);
+          overflow-y: auto; padding: 12px 14px 16px; }
+  aside h2 { font-family: var(--ml-font-display); font-size: 22px; margin: 0; text-transform: uppercase; letter-spacing: .04em; }
+  aside h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--ml-muted); margin: 18px 0 6px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .grid3 .btn { font-size: 16px; }
+  @media (max-width: 860px) {
+    body { height: auto; overflow: auto; }
+    .work { grid-template-columns: 1fr; }
+    #view { height: 60vh; }
+    aside { border-left: 0; }
+  }
+</style>
+</head>
+<body>
+<nav class="ml-top">
+  <span class="ml-brand"><i></i>Mixlight</span>
+  <span class="ml-nav">
+    <a data-page="escenario" aria-current="page" data-i18n>Escenario</a>
+    <a data-page="tiras" data-i18n>Mis tiras</a>
+  </span>
+  <span class="ml-mode" id="modeInfo"></span>
+</nav>
+<div class="ml-head">
+  <h1 data-i18n>Dónde está cada tira</h1>
+  <p data-i18n>Tu sala en 3D o vista desde arriba. Arrastra cada tira a su sitio, gírala y dile por qué extremo entra el cable (la flecha). Así la ola y la persecución cruzan la sala de izquierda a derecha.</p>
+  <p class="only-cloud small dim" data-i18n>Solo diseño: para probar en las luces, abre esta página desde la app en tu PC.</p>
+</div>
+<div class="bar" role="toolbar">
+  <span class="dim small" data-i18n>Vista</span>
+  <button class="btn" id="v3d" aria-pressed="true" data-i18n>3D</button>
+  <button class="btn" id="vtop" aria-pressed="false" data-i18n>Desde arriba</button>
+  <span class="sep"></span>
+  <span class="dim small" data-i18n>Forma</span>
+  <span id="shapes" class="row"></span>
+  <span class="sep"></span>
+  <button class="btn" id="addBooth" data-i18n-title="Añadir la cabina del DJ (solo de referencia)" data-i18n>＋ Cabina DJ</button>
+  <button class="btn" id="addSpeaker" data-i18n-title="Añadir un altavoz (solo de referencia)" data-i18n>＋ Altavoz</button>
+  <button class="btn icon danger" id="delObj" data-i18n-title="Quitar la cabina o los altavoces elegidos (Supr)" data-i18n-aria="Quitar la cabina o los altavoces elegidos (Supr)">🗑</button>
+  <span class="grow"></span>
+  <button class="btn icon" id="zoomOut" data-i18n-title="Alejar" data-i18n-aria="Alejar">−</button>
+  <span id="zoomLabel">100 %</span>
+  <button class="btn icon" id="zoomIn" data-i18n-title="Acercar" data-i18n-aria="Acercar">+</button>
+  <button class="btn icon" id="zoomFit" data-i18n-title="Ver la sala entera (Ctrl+0)" data-i18n-aria="Ver la sala entera (Ctrl+0)">⤢</button>
+</div>
+<div class="work">
+  <div id="view"><span id="roomInfo"></span></div>
+  <aside>
+    <h2 id="selTitle"></h2>
+    <p class="dim small" id="selHint"></p>
+    <div id="rotBox">
+      <div class="grid2">
+        <button class="btn" data-rot="-15" data-i18n-title="Girar a la izquierda">⟲ 15°</button>
+        <button class="btn" data-rot="15" data-i18n-title="Girar a la derecha">⟳ 15°</button>
+        <button class="btn" data-rot="-90" data-i18n-title="Girar a la izquierda">⟲ 90°</button>
+        <button class="btn" data-rot="90" data-i18n-title="Girar a la derecha">⟳ 90°</button>
+      </div>
+      <p class="dim small" id="angleInfo"></p>
+    </div>
+    <div id="stripBox">
+      <p class="dim small" id="boardInfo" data-i18n-title="Se cambia en «Mis tiras»"></p>
+      <button class="btn" id="flip" data-i18n-title="El cable de datos entra por el otro extremo (la flecha cambia de lado)" data-i18n>⇄ Cambiar el sentido</button>
+      <label class="field" id="bendField"><span id="bendLabel"></span>
+        <span class="row"><input type="number" id="bend" min="10" max="350" step="5"><span class="unit">°</span></span></label>
+      <label class="field" id="splitField"><span data-i18n>Dónde dobla</span>
+        <span class="row"><input type="number" id="split" min="5" max="95" step="5" data-i18n-title="En qué punto del largo de la tira está la esquina (desde la entrada del cable)"><span class="unit">%</span></span></label>
+      <label class="field" id="ratioField"><span data-i18n>Proporción (ancho ÷ alto)</span>
+        <input type="number" id="ratio" min="0.2" max="5" step="0.1"></label>
+      <button class="btn" id="sideFlip" data-i18n-title="La curva o la esquina se dobla hacia el lado contrario" data-i18n>⇅ Hacia el otro lado</button>
+      <label class="field"><span data-i18n>Largo de la tira</span>
+        <span class="row"><input type="number" id="length" min="5" max="2000" step="5"><span class="unit">cm</span></span></label>
+      <label class="field"><span data-i18n>Altura desde el suelo</span>
+        <span class="row"><input type="number" id="height" min="0" max="2000" step="10"><span class="unit">cm</span></span>
+        <small class="dim" data-i18n>Para tiras en la pared o el techo. Una tira vertical sube desde aquí.</small></label>
+    </div>
+    <div id="objBox">
+      <div class="field"><span data-i18n>Tamaño (ancho × fondo)</span>
+        <span class="row"><input type="number" id="objW" min="0.1" max="10" step="0.1"><span class="unit">×</span>
+          <input type="number" id="objD" min="0.1" max="10" step="0.1"><span class="unit">m</span></span></div>
+      <button class="btn danger" id="objDel" data-i18n>🗑 Quitar</button>
+    </div>
+    <h3 data-i18n>Tamaño de la sala</h3>
+    <div class="row">
+      <input type="number" id="roomW" min="0.5" max="50" step="0.5" data-i18n-title="Ancho (izquierda → derecha)"><span class="unit">×</span>
+      <input type="number" id="roomD" min="0.5" max="50" step="0.5" data-i18n-title="Fondo"><span class="unit">m</span>
+    </div>
+    <p class="dim small" data-i18n>La sala crece sola si algo se sale.</p>
+    <h3 data-i18n>Alinear</h3>
+    <div class="grid3" id="aligns">
+      <button class="btn" data-align="top" data-i18n-title="Alinear arriba">⤒</button>
+      <button class="btn" data-align="bottom" data-i18n-title="Alinear abajo">⤓</button>
+      <button class="btn" data-align="vcenter" data-i18n-title="Centrar en horizontal (misma altura)">⇹</button>
+      <button class="btn" data-align="left" data-i18n-title="Alinear a la izquierda">⇤</button>
+      <button class="btn" data-align="right" data-i18n-title="Alinear a la derecha">⇥</button>
+      <button class="btn" data-align="hcenter" data-i18n-title="Centrar en vertical (misma columna)">⇳</button>
+    </div>
+    <p class="dim small" data-i18n>Con varias elegidas (Ctrl+clic), entre ellas; con una sola, contra la pared.</p>
+    <button class="btn" id="selAll" title="Ctrl+A" data-i18n>Elegir todo</button>
+    <p class="dim small" data-i18n>Rueda = zoom · arrastrar el fondo = mover la vista (en 3D, girarla) · Ctrl+rueda = girar lo elegido · Mayús al arrastrar = encajar cada 10 cm · Ctrl+clic = elegir varias.</p>
+  </aside>
+</div>
+<footer class="ml-foot">
+  <button class="btn" id="testWave" data-i18n-title="Una ola recorre la sala de izquierda a derecha" data-i18n>🌊 Probar la ola</button>
+  <button class="btn" id="testChase" data-i18n>➜ Probar la persecución</button>
+  <button class="btn" id="showParts" data-i18n>Ver las partes</button>
+  <span class="grow dim small" id="dirty"></span>
+  <button class="btn" id="cancel" data-i18n>Cancelar</button>
+  <button class="btn primary" id="save" data-i18n>Guardar</button>
+</footer>
+<script type="module">
+import { boot, api, toast, t } from "../static/common.js";
+import { createStage } from "../static/stage3d.js";
+import { stageSize } from "../static/fx.js";
+import * as LY from "../static/layout.js";
+
+const $ = (id) => document.getElementById(id);
+const info = await boot();
+const local = info.mode === "local";
+$("modeInfo").textContent = local ? "PC" : "";
+
+let original;
+try { original = LY.fillDefaults(await api("layout")); }
+catch (e) { toast(t("No se pudo cargar el montaje: {error}", { error: e.message }), "bad"); original = LY.fillDefaults({}); }
+let L = LY.clone(original);
+let dirty = false;
+
+const SHAPES = [["line", "━", "Recta"], ["arc", "◠", "Arco"], ["circle", "◯", "Círculo"], ["corner", "┗", "Esquina en L"],
+                ["rect", "▭", "Rectángulo"], ["vline", "┃", "Vertical"]];
+SHAPES.forEach(([k, icon, name]) => {
+  const b = document.createElement("button");
+  b.className = "btn"; b.dataset.shape = k; b.textContent = `${icon} ${t(name)}`;
+  b.title = t("Cambiar la forma de las tiras elegidas");
+  b.onclick = () => setShape(k);
+  $("shapes").appendChild(b);
+});
+
+const stage = createStage($("view"), L, {
+  editable: true, view: "3d",
+  text: { strip: (n) => t("Tira {n}", { n }), booth: t("Cabina DJ"), speaker: t("Altavoz") },
+  onSelect: () => showPanel(),
+  onChange: (_l, final) => { if (final) commit(); else showPanel(); },
+  onZoom: (z) => { $("zoomLabel").textContent = `${Math.round(z * 100)} %`; },
+});
+stage.partColors();
+window.mixlightStage = stage;            // (para las pruebas automáticas)
+
+// --- cambios ----------------------------------------------------------------------------------
+let previewTimer = 0;
+function commit({ send = true } = {}) {
+  LY.growRoom(L);
+  stage.setLayout(L);
+  dirty = true;
+  $("dirty").textContent = t("Hay cambios sin guardar");
+  showPanel();
+  if (local && send) { clearTimeout(previewTimer); previewTimer = setTimeout(preview, 250); }
+}
+async function preview() {
+  try { await api("layout", { method: "PUT", body: L, query: { preview: 1 } }); }
+  catch (e) { toast(t("No se pudo enviar a las luces: {error}", { error: e.message }), "bad"); }
+}
+function focusStrip() {
+  const [k, i] = stage.focus();
+  return k === "strip" && L.strips[i] ? i : null;
+}
+function targets() {
+  const sel = stage.selection().filter(([k]) => k === "strip").map(([, i]) => i);
+  if (sel.length) return sel;
+  const f = focusStrip();
+  return f === null ? [] : [f];
+}
+function setShape(shape) {
+  targets().forEach(i => { L.strips[i].shape = shape; L.strips[i].bend = null; });
+  commit();
+}
+
+// --- panel lateral ---------------------------------------------------------------------------
+function showPanel() {
+  const sel = stage.selection(), [fk, fi] = stage.focus();
+  const [W, D] = stageSize(L);
+  $("roomW").value = W; $("roomD").value = D;
+  $("roomInfo").textContent = t("{w} m × {d} m", { w: W, d: D });
+  const hasFocus = (fk === "strip" && L.strips[fi]) || (fk === "object" && L.objects[fi]);
+  const isStrip = fk === "strip" && L.strips[fi] && (sel.length === 0 || sel.some(([k, i]) => k === "strip" && i === fi));
+  const isObj = fk === "object" && L.objects[fi] && sel.some(([k, i]) => k === "object" && i === fi);
+  $("stripBox").hidden = !isStrip;
+  $("objBox").hidden = !isObj;
+  $("delObj").disabled = !sel.some(([k]) => k === "object");
+  document.querySelectorAll("#shapes .btn").forEach(b => {
+    b.disabled = !targets().length;
+    b.setAttribute("aria-pressed", isStrip && L.strips[fi].shape === b.dataset.shape ? "true" : "false");
+  });
+  if (!sel.length && !isStrip) {
+    $("selTitle").textContent = t("Nada elegido");
+    $("selHint").textContent = t("Toca una tira, una placa, la cabina o un altavoz.");
+  } else if (sel.length > 1) {
+    $("selTitle").textContent = t("{n} elegidos", { n: sel.length });
+    $("selHint").textContent = "";
+  } else if (sel.length === 1 && sel[0][0] === "board") {
+    $("selTitle").textContent = (L.controllers[sel[0][1]] || {}).name || t("Placa {n}", { n: sel[0][1] + 1 });
+    $("selHint").textContent = t("Se cambia en «Mis tiras»");
+  } else {
+    $("selTitle").textContent = isObj ? (L.objects[fi].kind === "booth" ? t("Cabina DJ") : t("Altavoz")) : t("Tira {n}", { n: fi + 1 });
+    $("selHint").textContent = "";
+  }
+  $("rotBox").hidden = !hasFocus && !sel.length;
+  if (isStrip) {
+    const s = L.strips[fi];
+    $("angleInfo").textContent = t("Girada {deg}°", { deg: Math.round((s.angle || 0) * 10) / 10 });
+    const b = L.controllers[s.controller || 0] || {};
+    $("boardInfo").textContent = t("Conectada a {board} · pin {pin}", { board: b.name || t("Placa {n}", { n: (s.controller || 0) + 1 }), pin: s.pin ?? "?" });
+    const curvy = s.shape === "arc" || s.shape === "corner";
+    $("bendField").hidden = !curvy; $("sideFlip").hidden = !curvy;
+    $("splitField").hidden = s.shape !== "corner";
+    $("ratioField").hidden = s.shape !== "rect";
+    $("bendLabel").textContent = s.shape === "arc" ? t("Curvatura") : t("Giro de la esquina");
+    $("bend").title = s.shape === "arc" ? t("Cuánto se curva: 90° = un cuarto de círculo, 180° = medio círculo") : t("90° = esquina en L");
+    $("bend").max = s.shape === "arc" ? 350 : 170;
+    $("bend").value = Math.round(Math.abs(LY.bendDeg(s)));
+    $("split").value = Math.round((s.split ?? 0.5) * 100);
+    $("ratio").value = s.ratio ?? 2;
+    $("length").value = Math.round(s.length_cm || s.leds * 5);
+    $("height").value = Math.round((s.z || 0) * 100);
+  } else if (isObj) {
+    const o = L.objects[fi], [w, d] = LY.objectSize(o);
+    $("angleInfo").textContent = t("Girada {deg}°", { deg: Math.round((o.angle || 0) * 10) / 10 });
+    $("objW").value = w; $("objD").value = d;
+  } else $("angleInfo").textContent = "";
+}
+
+const num = (el) => Number($(el).value);
+function onStrip(fn) { const i = focusStrip(); if (i !== null) { fn(L.strips[i]); commit(); } }
+$("flip").onclick = () => onStrip(s => { s.reverse = !s.reverse; });
+$("sideFlip").onclick = () => onStrip(s => { s.bend = -LY.bendDeg(s); });
+$("bend").onchange = () => onStrip(s => { const v = Math.max(10, Math.min(350, num("bend") || 90)); s.bend = LY.bendDeg(s) < 0 ? -v : v; });
+$("split").onchange = () => onStrip(s => { s.split = Math.max(5, Math.min(95, num("split") || 50)) / 100; });
+$("ratio").onchange = () => onStrip(s => { s.ratio = Math.max(0.2, Math.min(5, num("ratio") || 2)); });
+$("length").onchange = () => onStrip(s => { s.length_cm = Math.max(5, Math.min(2000, num("length") || 70)); });
+$("height").onchange = () => onStrip(s => { s.z = Math.max(0, Math.min(2000, num("height") || 0)) / 100; });
+function onObjSize() {
+  const [k, i] = stage.focus();
+  if (k !== "object" || !L.objects[i]) return;
+  L.objects[i].width_m = Math.max(0.1, num("objW") || 0.5);
+  L.objects[i].depth_m = Math.max(0.1, num("objD") || 0.5);
+  commit({ send: false });
+}
+$("objW").onchange = onObjSize; $("objD").onchange = onObjSize;
+function removeObjects() {
+  const gone = new Set(stage.selection().filter(([k]) => k === "object").map(([, i]) => i));
+  if (!gone.size) return;
+  L.objects = L.objects.filter((_, i) => !gone.has(i));
+  stage.select([], ["strip", 0]);
+  commit({ send: false });
+}
+$("objDel").onclick = removeObjects;
+$("delObj").onclick = removeObjects;
+function addObject(kind) {
+  L.objects.push({ kind, x: 0.5, y: 0.5, angle: 0 });
+  const i = L.objects.length - 1;
+  stage.select([["object", i]], ["object", i]);
+  commit({ send: false });
+}
+$("addBooth").onclick = () => addObject("booth");
+$("addSpeaker").onclick = () => addObject("speaker");
+document.querySelectorAll("[data-rot]").forEach(b => b.onclick = () => stage.rotateSelection(Number(b.dataset.rot)));
+document.querySelectorAll("[data-align]").forEach(b => b.onclick = () => {
+  let sel = stage.selection();
+  if (!sel.length && focusStrip() !== null) sel = [["strip", focusStrip()]];
+  LY.align(L, sel, b.dataset.align);
+  commit();
+});
+function roomChanged() { LY.setRoom(L, num("roomW") || 4, num("roomD") || 3); commit(); }
+$("roomW").onchange = roomChanged; $("roomD").onchange = roomChanged;
+$("selAll").onclick = () => { stage.selectAll(); showPanel(); };
+
+// --- vista y zoom ------------------------------------------------------------------------------
+function setView(v) {
+  stage.setView(v);
+  $("v3d").setAttribute("aria-pressed", v === "3d" ? "true" : "false");
+  $("vtop").setAttribute("aria-pressed", v === "top" ? "true" : "false");
+}
+$("v3d").onclick = () => setView("3d");
+$("vtop").onclick = () => setView("top");
+$("zoomIn").onclick = () => stage.zoomBy(1.25);
+$("zoomOut").onclick = () => stage.zoomBy(1 / 1.25);
+$("zoomFit").onclick = () => stage.fit();
+document.addEventListener("keydown", (ev) => {
+  if (ev.target.closest("input, select, textarea")) return;
+  const mod = ev.ctrlKey || ev.metaKey;
+  if (mod && ev.key.toLowerCase() === "a") { ev.preventDefault(); stage.selectAll(); showPanel(); }
+  else if (mod && ev.key === "0") { ev.preventDefault(); stage.fit(); }
+  else if (mod && (ev.key === "+" || ev.key === "=")) { ev.preventDefault(); stage.zoomBy(1.25); }
+  else if (mod && ev.key === "-") { ev.preventDefault(); stage.zoomBy(1 / 1.25); }
+  else if (ev.key === "Delete" || ev.key === "Backspace") removeObjects();
+});
+
+// --- probar, guardar, cancelar --------------------------------------------------------------------
+async function test(cmd) {
+  stage.setColors(null);
+  stage.applyCommand({ ...cmd });
+  if (!local) return;
+  try { await api("layout", { method: "PUT", body: L, query: { preview: 1 } }); await api("send", { method: "POST", body: cmd }); }
+  catch (e) { toast(t("No se pudo enviar a las luces: {error}", { error: e.message }), "bad"); }
+}
+$("testWave").onclick = () => test({ fx: "wave", color: "#4dabf7", color2: "#da77f2", bpm: 120, beats: 4, zones: "all" });
+$("testChase").onclick = () => test({ fx: "chase", color: "#ffa94d", bpm: 120, beats: 1, zones: "all" });
+$("showParts").onclick = () => stage.partColors();
+$("save").onclick = async () => {
+  LY.growRoom(L);
+  try {
+    const r = await api("layout", { method: "PUT", body: L });
+    if (r && r.layout) { L = LY.fillDefaults(r.layout); stage.setLayout(L); }
+    original = LY.clone(L);
+    dirty = false; $("dirty").textContent = "";
+    toast(!local ? t("Guardado en tu cuenta") : r && r.restart ? t("Guardado. Como has cambiado pines o el número de tiras, las luces se reinician un momento para usarlos.")
+          : r && r.sent === false ? t("Guardado. Las luces no han respondido (¿están encendidas y en la misma Wi-Fi?); se les enviará al activar «Luces».") : t("Guardado"));
+  } catch (e) { toast(t("No se pudo guardar: {error}", { error: e.message }), "bad"); }
+};
+$("cancel").onclick = async () => {
+  L = LY.clone(original);
+  stage.setLayout(L);
+  stage.select([], ["strip", 0]);
+  dirty = false; $("dirty").textContent = "";
+  showPanel();
+  if (local) await preview();                 // las luces vuelven a donde estaban
+};
+window.addEventListener("beforeunload", (ev) => { if (dirty) { ev.preventDefault(); ev.returnValue = ""; } });
+stage.select([], ["strip", 0]);
+showPanel();
+</script>
+</body>
+</html>

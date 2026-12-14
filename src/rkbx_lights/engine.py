@@ -40,6 +40,18 @@ GridLookup = Callable[[str | None], BeatGrid | None]
 Sender = Callable[[LightCommand], object]
 
 
+def beat_time(grid: BeatGrid, beat: float) -> float:
+    """Segundos de un beat de la rejilla (1-based); con fracción, entre ese beat y el siguiente."""
+    i = int(beat) - 1
+    t = grid.times[i]
+    frac = beat - int(beat)
+    if frac and i + 1 < len(grid.times):
+        t += frac * (grid.times[i + 1] - grid.times[i])
+    elif frac and i > 0:
+        t += frac * (grid.times[i] - grid.times[i - 1])
+    return t
+
+
 class LightsEngine:
     def __init__(self, cfg: LightsConfig, mixer: MixerConfig, detection: DetectionConfig,
                  shows: ShowLookup, grids: GridLookup, send: Sender,
@@ -84,11 +96,11 @@ class LightsEngine:
             return "no_show"
         if grid is None:
             return "no_grid"
-        evs = [e for e in show.sorted_events() if e.fx and 1 <= e.beat <= len(grid.times)]
+        evs = [e for e in show.timeline() if e.fx and 1 <= e.beat <= len(grid.times)]
         if not evs:
             return "no_fx"
         self._events = evs
-        self._times = [grid.times[e.beat - 1] for e in evs]
+        self._times = [beat_time(grid, e.beat) for e in evs]
         return None
 
     def _set_status(self, text: str) -> None:

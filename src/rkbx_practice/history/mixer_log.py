@@ -39,6 +39,7 @@ class MixerLog:
         self._last_row: list | None = None
         self._last_t = -1e9
         self.waves: dict[str, dict] = {}      # ruta ANLZ → onda de 3 bandas (library/waveform.py)
+        self.extras: dict[str, object] = {}   # datos de complementos (p. ej. «lights»: análisis por tema)
         n = len(FIELDS)
         self._pos_idx = {k * n + FIELDS.index("position_s") for k in range(decks)}
         self._play_idx = {k * n + FIELDS.index("playing"): k * n + FIELDS.index("position_s")
@@ -110,4 +111,7 @@ class MixerLog:
                "decks": self.decks, "columns": self.columns, "samples": self.samples}
         if self.waves:
             out["waves"] = self.waves
+        for k, v in self.extras.items():
+            if v and k not in out:
+                out[k] = v
         return out

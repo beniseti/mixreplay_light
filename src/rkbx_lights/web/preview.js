@@ -1,0 +1,224 @@
+// Mixlight — vista previa: una sesión grabada (o la de ejemplo de la web) con sus luces en el
+// escenario 3D (CLAUDE.md §19). Misma idea que replay.py + engine.py, en el navegador:
+// faders, posición y tema de cada deck salen del registro del mezclador (`<sesión>.mix.json`); manda el
+// deck que suena con el fader más alto; los efectos son los que se dispararon de verdad en cada tema
+// (bloque `lights` → `timeline`, con las subescenas del usuario). Con el audio de la sesión si lo hay.
+
+import { createStage } from "./stage3d.js";
+import { fillDefaults } from "./layout.js";
+
+const $ = (s) => document.querySelector(s);
+const EN = {
+  "Vista previa": "Preview", "Vista desde arriba": "Top view", "Vista 3D": "3D view",
+  "No hay sesiones con luces todavía. Graba una sesión con Mixlight instalado y aparecerá aquí.":
+    "No sessions with lights yet. Record a session with Mixlight installed and it will show up here.",
+  "Todavía no hay sesión de ejemplo.": "There is no example session yet.",
+  "Sesión de ejemplo": "Example session", "deck": "deck", "manda": "leads", "parado": "stopped",
+  "sin audio": "no audio", "Cargando…": "Loading…",
+  "Intro": "Intro", "Groove": "Groove", "Pico": "Peak", "Breakdown": "Breakdown", "Subida": "Build-up", "Drop": "Drop", "Outro": "Outro",
+};
+let LANG = "es";
+const t = (s) => (LANG === "en" && EN[s]) || s;
+const BG = new Set(["color", "off", "pulse", "breathe", "alternate", "chase", "wave", "twinkle"]);
+
+async function api(path) {
+  const r = await fetch("../api/" + path, { credentials: "same-origin" });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || d.detail || r.statusText);
+  return d;
+}
+
+// --- datos de la sesión ----------------------------------------------------------------------
+const P = { stage: null, data: null, playing: false, pos0: 0, clock0: 0, audioOff: 0, audioOk: false,
+  lead: null, leadKey: null, lastBeat: null, lastFx: "" };
+
+function prepare(payload) {
+  const { session, mix } = payload;
+  const started = Date.parse(mix.started_at || session.started_at);
+  const col = Object.fromEntries((mix.columns || []).map((c, i) => [c, i]));
+  const rows = [...(mix.samples || [])].sort((a, b) => a[0] - b[0]);
+  const decks = mix.decks || 2;
+  const tracks = {};
+  for (const [path, it] of Object.entries((mix.lights || {}).tracks || {})) {
+    const beats = (it.analysis && it.analysis.beats_ms || []).map((x) => x / 1000);
+    const sections = sectionsOf(it.analysis);
+    tracks[path] = { ...it, beats, sections, timeline: (it.timeline || []).slice().sort((a, b) => a.beat - b.beat) };
+  }
+  const loads = (session.tracks || []).filter((x) => x.anlz_path && x.at)
+    .map((x) => ({ t: (Date.parse(x.at) - started) / 1000, deck: x.deck, path: x.anlz_path, title: x.title, artist: x.artist }))
+    .sort((a, b) => a.t - b.t);
+  const audio = session.audio || {};
+  const audioOff = audio.started_at ? (Date.parse(audio.started_at) - started) / 1000 : 0;
+  const duration = Math.max(rows.length ? rows.at(-1)[0] : 0, audio.duration_s ? audio.duration_s + audioOff : 0);
+  return { rows, ts: rows.map((r) => r[0]), col, decks, tracks, loads, duration, audioOff, audio_url: payload.audio_url,
+    transitions: (session.transitions || []).map((x) => ({ a: (Date.parse(x.start) - started) / 1000, b: (Date.parse(x.end) - started) / 1000 })) };
+}
+// Secciones aproximadas para el rótulo: las frases del análisis (la estructura completa la calcula Python).
+function sectionsOf(an) {
+  if (!an) return [];
+  const ph = an.phrases || [];
+  return ph.map(([b, label], i) => ({ start: b, end: i + 1 < ph.length ? ph[i + 1][0] : 1e9, label }));
+}
+function value(row, name) { const i = P.data.col[name]; return i == null || !row ? null : row[i]; }
+function idx(ts, t) { let lo = 0, hi = ts.length - 1, r = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (ts[m] <= t) { r = m; lo = m + 1; } else hi = m - 1; } return r; }
+function deckAt(n, t) {
+  const D = P.data, k = idx(D.ts, t), row = D.rows[k], nxt = D.rows[k + 1];
+  let load = null; for (const l of D.loads) { if (l.t > t) break; if (l.deck === n) load = l; }
+  if (!row) return { n, load, fader: 0, playing: false, pos: null };
+  const fader = value(row, `d${n}_fader`) || 0, playing = !!value(row, `d${n}_playing`);
+  let pos = value(row, `d${n}_pos`);
+  if (pos != null) {
+    const dt = t - row[0], npos = nxt ? value(nxt, `d${n}_pos`) : null, span = nxt ? nxt[0] - row[0] : 0;
+    if (npos != null && span > 0 && npos - pos >= 0 && npos - pos <= span * 1.2 + 0.05) pos += (npos - pos) * dt / span;
+    else if (playing) pos += dt;
+  }
+  return { n, load, fader, playing, pos };
+}
+function timeBeat(B, sec) {
+  if (!B.length) return 1;
+  let lo = 0, hi = B.length - 1;
+  if (sec <= B[0]) return 1 + (sec - B[0]) / ((B[1] - B[0]) || 0.5);
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (B[m] <= sec) lo = m; else hi = m - 1; }
+  const step = lo + 1 < B.length ? B[lo + 1] - B[lo] : (B[lo] - B[lo - 1]) || 0.5;
+  return lo + 1 + (sec - B[lo]) / step;
+}
+const bpmOf = (B) => (B.length > 1 ? 60 * (B.length - 1) / (B.at(-1) - B[0]) : 120);
+
+// --- reproducción ----------------------------------------------------------------------------
+const audio = $("#audio");
+function now() {
+  if (P.audioOk) return audio.currentTime + P.data.audioOff;
+  return P.playing ? P.pos0 + (performance.now() - P.clock0) / 1000 : P.pos0;
+}
+function fire(e, bpm, label) {
+  const cmd = { fx: e.fx };
+  for (const [k, v] of Object.entries(e.params || {})) cmd[k] = v === "live" ? Math.round(bpm * 10) / 10 : v;
+  if (P.stage) P.stage.applyCommand(cmd);
+  P.lastFx = `${e.fx}${cmd.color ? " · " + cmd.color : ""}${cmd.zones && cmd.zones !== "all" ? " · " + cmd.zones : ""}`;
+  if (label) P.lastFx += ` — ${label}`;
+}
+function step() {
+  if (!P.data) return;
+  const tnow = Math.max(0, Math.min(P.data.duration, now()));
+  const decks = Array.from({ length: P.data.decks }, (_, i) => deckAt(i + 1, tnow));
+  // Manda el deck que suena con el fader más alto (empate: el que ya mandaba).
+  const vol = (d) => (d.playing ? d.fader : 0);
+  let lead = null;
+  for (const d of decks) {
+    if (vol(d) <= 0.05) continue;
+    if (!lead || vol(d) > vol(lead) + 1e-6 || (Math.abs(vol(d) - vol(lead)) <= 1e-6 && d.n === P.lead)) lead = d;
+  }
+  const tr = lead && lead.load ? P.data.tracks[lead.load.path] : null;
+  const key = lead && lead.load ? `${lead.n}|${lead.load.path}` : null;
+  if (tr && lead.pos != null) {
+    const b = timeBeat(tr.beats, lead.pos), bpm = bpmOf(tr.beats);
+    if (key !== P.leadKey || P.lastBeat == null || b < P.lastBeat || b - P.lastBeat > 8) {
+      // Cambio de deck/tema o salto: se engancha con el último efecto de fondo (como engine.py).
+      const bg = tr.timeline.filter((e) => e.beat <= b && BG.has(e.fx)).at(-1);
+      if (bg) fire(bg, bpm);
+    } else if (P.playing) {
+      for (const e of tr.timeline) if (e.beat > P.lastBeat && e.beat <= b) fire(e, bpm);
+    }
+    P.lastBeat = b;
+    const sec = tr.sections.filter((s) => s.start <= b).at(-1);
+    $("#nowTrack").textContent = `${lead.load.artist ? lead.load.artist + " — " : ""}${lead.load.title || ""}`;
+    $("#nowSection").textContent = `${t("deck")} ${lead.n} · ${sec ? sec.label : ""} · ${Math.round(bpm)} BPM`;
+  } else {
+    if (P.leadKey !== key && P.stage) P.stage.applyCommand({ fx: "twinkle", color: "#3a2a1c", density: 0.05 });
+    P.lastBeat = null;
+    $("#nowTrack").textContent = ""; $("#nowSection").textContent = "";
+  }
+  P.lead = lead ? lead.n : null; P.leadKey = key;
+  $("#nowFx").textContent = P.lastFx;
+  $("#clock").textContent = `${Math.floor(tnow / 60)}:${String(Math.floor(tnow % 60)).padStart(2, "0")}`;
+  $("#decks").replaceChildren(...decks.map((d) => {
+    const s = document.createElement("span");
+    if (lead && d.n === lead.n) s.className = "lead";
+    s.innerHTML = `<b>${t("deck")} ${d.n}</b> ${d.load ? (d.load.title || "").replace(/</g, "&lt;") : "—"} · fader ${Math.round(d.fader * 100)} %${d.playing ? "" : " · " + t("parado")}`;
+    return s;
+  }));
+  drawScrub(tnow);
+  if (P.playing && tnow >= P.data.duration) pause();
+}
+function loop() { step(); requestAnimationFrame(loop); }
+function play() {
+  if (!P.data) return;
+  P.playing = true; P.lastBeat = null; P.leadKey = null;
+  if (P.audioOk) audio.play().catch(() => { P.audioOk = false; P.clock0 = performance.now(); });
+  else P.clock0 = performance.now();
+  $("#play").textContent = "❚❚";
+}
+function pause() {
+  if (P.audioOk) audio.pause(); else P.pos0 = now();
+  P.playing = false; $("#play").textContent = "▶";
+}
+function seek(sec) {
+  sec = Math.max(0, Math.min(P.data.duration, sec));
+  if (P.audioOk) audio.currentTime = Math.max(0, sec - P.data.audioOff);
+  P.pos0 = sec; P.clock0 = performance.now(); P.lastBeat = null; P.leadKey = null;
+}
+
+// --- barra de la sesión ------------------------------------------------------------------------
+const sc = $("#scrubCv"), sctx = sc.getContext("2d");
+function drawScrub(tnow) {
+  const dpr = devicePixelRatio || 1, w = sc.clientWidth, h = sc.clientHeight;
+  if (sc.width !== w * dpr) { sc.width = w * dpr; sc.height = h * dpr; }
+  sctx.setTransform(dpr, 0, 0, dpr, 0, 0); sctx.clearRect(0, 0, w, h);
+  const D = P.data, X = (s) => (s / (D.duration || 1)) * w;
+  D.loads.forEach((l, i) => {
+    sctx.fillStyle = i % 2 ? "#3a2a1c" : "#2a1f15";
+    const nx = D.loads[i + 1] ? X(D.loads[i + 1].t) : w;
+    sctx.fillRect(X(l.t), 0, nx - X(l.t), h);
+  });
+  sctx.fillStyle = "rgba(255,176,32,.35)";
+  for (const tr of D.transitions) sctx.fillRect(X(tr.a), 0, Math.max(2, X(tr.b) - X(tr.a)), h);
+  sctx.fillStyle = "#ff3b30"; sctx.fillRect(X(tnow) - 1, 0, 2, h);
+}
+$("#scrub").addEventListener("click", (ev) => { const r = sc.getBoundingClientRect(); seek(((ev.clientX - r.left) / r.width) * P.data.duration); });
+
+// --- arranque ----------------------------------------------------------------------------------
+async function openSession(id) {
+  pause();
+  $("#empty").hidden = false; $("#empty").textContent = t("Cargando…");
+  const payload = await api("session/" + encodeURIComponent(id));
+  P.data = prepare(payload);
+  P.audioOk = false; P.pos0 = 0;
+  if (P.data.audio_url) {
+    audio.src = P.data.audio_url;
+    audio.oncanplay = () => { P.audioOk = true; };
+  } else audio.removeAttribute("src");
+  $("#empty").hidden = true; $("#play").disabled = false;
+  const first = P.data.loads[0]; seek(first ? Math.max(0, first.t) : 0);
+}
+async function init() {
+  let info = {};
+  try { info = await api("info"); } catch { /* sin API: modo nube */ }
+  LANG = info.lang === "en" ? "en" : "es"; document.documentElement.lang = LANG;
+  for (const n of document.querySelectorAll("[data-t]")) n.textContent = t(n.textContent.trim());
+  const layout = await api("layout").catch(() => null);
+  const lay = fillDefaults((layout && layout.layout ? layout.layout : layout) || {});
+  if (lay) P.stage = createStage($("#stage"), lay, { view: "3d", editable: false, showBoards: false, labels: false });
+  let view = "3d";
+  $("#view").addEventListener("click", () => { view = view === "3d" ? "top" : "3d"; P.stage && P.stage.setView(view); $("#view").textContent = t(view === "3d" ? "Vista desde arriba" : "Vista 3D"); });
+  const list = await api("sessions").catch(() => []);
+  const sel = $("#sessions");
+  for (const s of list) {
+    const o = document.createElement("option"); o.value = s.id;
+    o.textContent = s.id === "demo" ? t("Sesión de ejemplo") : `${s.title} · ${(s.started_at || "").slice(0, 16).replace("T", " ")}${s.has_audio ? "" : " · " + t("sin audio")}`;
+    sel.append(o);
+  }
+  sel.addEventListener("change", () => openSession(sel.value));
+  $("#play").addEventListener("click", () => (P.playing ? pause() : play()));
+  window.addEventListener("keydown", (ev) => { if (ev.code === "Space" && P.data) { ev.preventDefault(); P.playing ? pause() : play(); } });
+  if (!list.length) {
+    $("#empty").hidden = false;
+    $("#empty").textContent = info.mode === "local" ? t("No hay sesiones con luces todavía. Graba una sesión con Mixlight instalado y aparecerá aquí.")
+      : t("Todavía no hay sesión de ejemplo.");
+    sel.hidden = true;
+  } else {
+    const want = new URLSearchParams(location.search).get("session");
+    await openSession(list.some((s) => s.id === want) ? want : list[0].id);
+  }
+  requestAnimationFrame(loop);
+}
+init();

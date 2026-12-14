@@ -1445,6 +1445,9 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
                 return err(404, "No existe")
             return ranged_file(request, path, ctype or "application/octet-stream", filename or None)
 
+    from . import mixlight_shop                 # tienda de Mixlight (pago desactivado)
+    mixlight_shop.register(app)
+    from . import mixlight; mixlight.register(app, auth)   # web de Mixlight (/mixlight), CLAUDE.md §19
     app.add_middleware(i18n.LangMiddleware)     # el más externo: fija el idioma de toda la petición
     return app
 

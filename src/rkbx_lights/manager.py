@@ -45,6 +45,7 @@ class LightsManager:
             self.sender.add_target("127.0.0.1", cfg.lights.simulator_port)
         self.simulator = None
         self.external_simulator = False
+        self.web = None                  # servidor de las páginas de Mixlight (webserver.py)
         from .palette import palette_for
 
         def track_palette(tid):
@@ -257,6 +258,59 @@ class LightsManager:
         except Exception:  # noqa: BLE001
             log.exception("No se pudo enviar a las luces")
             return False
+
+    # --- sesión pregrabada (acceso limitado, replay.py) ---------------
+    def start_replay(self, replay, on_status=None) -> None:
+        """Las luces siguen una sesión grabada en vez del programa de DJ: el motor de siempre, con
+        el espectáculo y la rejilla que lleva la propia sesión."""
+        from .replay import ReplayPlayer
+        self.stop_replay()
+        eng = self.engine
+        self._live_lookups = (eng.shows, eng.grids, eng.track_bpm, eng.track_palette)
+        from .palette import palette_for
+        eng.shows, eng.grids, eng.track_bpm = replay.show, replay.grid, replay.track_bpm
+        eng.track_palette = lambda tid: palette_for(None, tid) if tid else None
+        eng.enabled = True
+        self.send_layout()
+        self.send_brightness()
+        self.replay_player = ReplayPlayer(replay, eng.update, poll_s=self.cfg.live.poll_interval_ms / 1000.0)
+        self.replay_player.start()
+
+    def stop_replay(self) -> None:
+        player = getattr(self, "replay_player", None)
+        if player is not None:
+            player.stop()
+            self.replay_player = None
+        lookups = getattr(self, "_live_lookups", None)
+        if lookups is not None:
+            eng = self.engine
+            eng.shows, eng.grids, eng.track_bpm, eng.track_palette = lookups
+            self._live_lookups = None
+
+    @property
+    def replaying(self) -> bool:
+        player = getattr(self, "replay_player", None)
+        return player is not None and player.running
+
+    # --- páginas web de Mixlight en el PC (Escenario, Mis tiras) ---------------
+    def start_web(self, lang: str = "es") -> "LightsWebServer":
+        """Arranca (una vez) el servidor local de las páginas de Mixlight. Devuelve el servidor."""
+        from .webserver import LightsWebServer
+        if self.web is None:
+            web = LightsWebServer(self.cfg, self, lang=lang)
+            web.start()
+            self.web = web
+        self.web.lang = lang if lang in ("es", "en") else "es"
+        return self.web
+
+    def web_url(self, page: str, lang: str = "es") -> str:
+        """Dirección de una página de Mixlight («escenario», «tiras») para abrirla en el navegador."""
+        return self.start_web(lang).url(page)
+
+    def stop_web(self) -> None:
+        if self.web is not None:
+            self.web.stop()
+            self.web = None
 
     def stop_simulator(self) -> None:
         if self.simulator is not None:

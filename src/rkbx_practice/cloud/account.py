@@ -105,12 +105,13 @@ def forget_login(creds: Credentials) -> None:
 
 
 def can_calibrate(cfg, creds: Credentials | None = None, environ=None) -> bool:
-    """«Calibrar Rekordbox» para administradores y calibradores (decisión del usuario, diciembre 2026). Sin cuenta
-    obligatoria (desarrollo, `RKBX_NO_LOGIN`) se ve siempre; sin red vale lo recordado de la última vez."""
+    """«Calibrar Rekordbox» para cualquier usuario con la sesión iniciada (decisión del usuario,
+    13 diciembre 2026; antes solo administradores). Sin cuenta obligatoria (desarrollo, `RKBX_NO_LOGIN`)
+    se ve siempre; sin red vale el token guardado (uso sin conexión de 30 días)."""
     if not login_required(cfg, environ):
         return True
     creds = creds or credentials_for(cfg)
-    return bool(creds.token) and (creds.is_admin or creds.is_calibrator)
+    return bool(creds.token)
 
 
 def should_submit_offsets(cfg, creds: Credentials | None = None, environ=None) -> bool:

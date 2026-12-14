@@ -36,6 +36,16 @@ SLUGS = {"entrar": "login", "cuenta": "account", "terminos": "terms", "privacida
          "retirada": "takedown", "admin": "admin"}
 SLUGS_EN = {v: k for k, v in SLUGS.items()}
 ES_PAGES = {"/", *("/" + k for k in SLUGS)}
+# Mixlight (web propia, /mixlight/…): sus páginas también tienen dirección por idioma (/en/mixlight/…);
+# la API, los estáticos y los archivos de los planos no.
+MIXLIGHT = "/mixlight"
+MIXLIGHT_NO_LANG = ("/mixlight/api/", "/mixlight/static/", "/mixlight/diy/files/")
+
+
+def is_es_page(path: str) -> bool:
+    if path in ES_PAGES:
+        return True
+    return (path == MIXLIGHT or path.startswith(MIXLIGHT + "/")) and not path.startswith(MIXLIGHT_NO_LANG)
 
 
 def current() -> str:
@@ -135,7 +145,7 @@ class LangMiddleware:
                 return await _redirect(send, url("/" + head + sep + tail, "en") + _qs(scope))
             path = "/" + SLUGS_EN.get(head, head) + (sep + tail if sep else "")
             scope = dict(scope, path=path, raw_path=path.encode())
-        elif path in ES_PAGES:
+        elif is_es_page(path):
             # Páginas en español: quien eligió inglés en el selector va a la suya; la primera visita
             # a la portada sigue el idioma del navegador.
             chosen = _cookie(headers, COOKIE)
@@ -189,7 +199,7 @@ def load_pairs(path: Path) -> tuple[tuple[str, str], ...]:
 
 
 # Enlaces internos entre comillas: "/entrar", '/cuenta', `/r/?id=…`, "/" …
-_LINK = re.compile(r'''(?P<q>["'`])(?P<p>/(?:entrar|cuenta|terminos|privacidad|r/|demo/)?)(?=["'`?#])''')
+_LINK = re.compile(r'''(?P<q>["'`])(?P<p>/(?:entrar|cuenta|terminos|privacidad|r/|demo/|mixlight/(?:[a-z-]+/)?)?)(?=["'`?#])''')
 
 
 def translate_html(html: str, pairs, lang: str | None = None) -> str:

@@ -1,0 +1,1035 @@
+{
+ "version": 1,
+ "effects": [
+  {
+   "id": "color",
+   "name": {
+    "es": "Color fijo",
+    "en": "Solid colour"
+   },
+   "description": {
+    "es": "Todas las zonas de un color. Sirve de base para los demás.",
+    "en": "Every zone in one colour. A base for the others."
+   },
+   "params": {
+    "color": "azul"
+   },
+   "background": true,
+   "beat": false
+  },
+  {
+   "id": "pulse",
+   "name": {
+    "es": "Latido",
+    "en": "Pulse"
+   },
+   "description": {
+    "es": "Un golpe de luz en cada beat que se apaga hasta el siguiente.",
+    "en": "A hit of light on every beat that fades out before the next one."
+   },
+   "params": {
+    "color": "morado",
+    "bpm": "live"
+   },
+   "background": true,
+   "beat": true
+  },
+  {
+   "id": "breathe",
+   "name": {
+    "es": "Respiración",
+    "en": "Breathe"
+   },
+   "description": {
+    "es": "Sube y baja despacio, sin seguir el beat. Para momentos tranquilos.",
+    "en": "Rises and falls slowly, off the beat. For quiet passages."
+   },
+   "params": {
+    "color": "azul",
+    "period_ms": 4000
+   },
+   "background": true,
+   "beat": false
+  },
+  {
+   "id": "build",
+   "name": {
+    "es": "Subida",
+    "en": "Build-up"
+   },
+   "description": {
+    "es": "Tensión creciente: se encienden más luces y el parpadeo se acelera hasta el final.",
+    "en": "Rising tension: more lights come on and the flicker speeds up until the end."
+   },
+   "params": {
+    "color": "blanco",
+    "dur_ms": 8000
+   },
+   "background": false,
+   "beat": false
+  },
+  {
+   "id": "build_light",
+   "name": {
+    "es": "Subida suave",
+    "en": "Soft build-up"
+   },
+   "description": {
+    "es": "Subida más tenue: se encienden trozos al azar que van llenando las tiras hasta más o menos la mitad.",
+    "en": "A gentler build-up: random pieces light up and fill the strips to about half."
+   },
+   "params": {
+    "color": "azul",
+    "dur_ms": 8000
+   },
+   "background": false,
+   "beat": false
+  },
+  {
+   "id": "prebuild",
+   "name": {
+    "es": "Carga",
+    "en": "Charge"
+   },
+   "description": {
+    "es": "Cada tira se va llenando de principio a fin, con el borde brillante. Para varias subidas seguidas.",
+    "en": "Each strip fills from end to end with a bright edge. For several build-ups in a row."
+   },
+   "params": {
+    "color": "azul",
+    "dur_ms": 16000
+   },
+   "background": false,
+   "beat": false
+  },
+  {
+   "id": "flash",
+   "name": {
+    "es": "Flash",
+    "en": "Flash"
+   },
+   "description": {
+    "es": "Un destello corto que se apaga solo y deja el efecto de fondo.",
+    "en": "A short flash that fades by itself, back to the background effect."
+   },
+   "params": {
+    "color": "blanco",
+    "dur_ms": 200
+   },
+   "background": false,
+   "beat": false
+  },
+  {
+   "id": "strobe",
+   "name": {
+    "es": "Estroboscopio",
+    "en": "Strobe"
+   },
+   "description": {
+    "es": "Parpadeo rápido a la frecuencia indicada durante un tiempo.",
+    "en": "Fast flicker at the given rate for a set time."
+   },
+   "params": {
+    "dur_ms": 1000,
+    "hz": 12
+   },
+   "background": false,
+   "beat": false
+  },
+  {
+   "id": "rainbow",
+   "name": {
+    "es": "Arcoíris",
+    "en": "Rainbow"
+   },
+   "description": {
+    "es": "Recorre todos los colores a lo largo de las tiras.",
+    "en": "Cycles through every colour along the strips."
+   },
+   "params": {
+    "dur_ms": 4000
+   },
+   "background": false,
+   "beat": false
+  },
+  {
+   "id": "alternate",
+   "name": {
+    "es": "Alterno",
+    "en": "Alternate"
+   },
+   "description": {
+    "es": "Zonas pares e impares se turnan en cada beat, con dos colores.",
+    "en": "Odd and even zones take turns on every beat, in two colours."
+   },
+   "params": {
+    "color": "morado",
+    "color2": "azul",
+    "bpm": "live"
+   },
+   "background": true,
+   "beat": true
+  },
+  {
+   "id": "wave",
+   "name": {
+    "es": "Ola",
+    "en": "Wave"
+   },
+   "description": {
+    "es": "Una ola de color cruza la sala; da una vuelta cada pocos beats.",
+    "en": "A wave of colour crosses the room, once every few beats."
+   },
+   "params": {
+    "color": "azul",
+    "color2": "morado",
+    "bpm": "live",
+    "beats": 4
+   },
+   "background": true,
+   "beat": true
+  },
+  {
+   "id": "twinkle",
+   "name": {
+    "es": "Destellos",
+    "en": "Twinkle"
+   },
+   "description": {
+    "es": "Puntos que se encienden al azar sobre un fondo tenue, cada medio beat.",
+    "en": "Random points light up over a dim background, every half beat."
+   },
+   "params": {
+    "color": "azul",
+    "color2": "morado",
+    "density": 0.15,
+    "bpm": "live"
+   },
+   "background": true,
+   "beat": true
+  },
+  {
+   "id": "chase",
+   "name": {
+    "es": "Persecución",
+    "en": "Chase"
+   },
+   "description": {
+    "es": "Una luz recorre las zonas de izquierda a derecha de la sala, un paso por beat.",
+    "en": "A light runs through the zones from left to right across the room, one step per beat."
+   },
+   "params": {
+    "color": "naranja",
+    "bpm": "live",
+    "beats": 1
+   },
+   "background": true,
+   "beat": true
+  },
+  {
+   "id": "off",
+   "name": {
+    "es": "Apagón",
+    "en": "Blackout"
+   },
+   "description": {
+    "es": "Apaga las zonas con un fundido corto. Se usa justo antes de un drop.",
+    "en": "Turns the zones off with a short fade. Used just before a drop."
+   },
+   "params": {},
+   "background": true,
+   "beat": false
+  }
+ ],
+ "params": {
+  "color": {
+   "es": "color",
+   "en": "colour"
+  },
+  "color2": {
+   "es": "segundo color",
+   "en": "second colour"
+  },
+  "bpm": {
+   "es": "tempo",
+   "en": "tempo"
+  },
+  "punch": {
+   "es": "arranque fuerte (beats)",
+   "en": "strong start (beats)"
+  },
+  "beats": {
+   "es": "beats por vuelta",
+   "en": "beats per cycle"
+  },
+  "dur_ms": {
+   "es": "duración (ms)",
+   "en": "duration (ms)"
+  },
+  "hz": {
+   "es": "parpadeos por segundo",
+   "en": "flashes per second"
+  },
+  "period_ms": {
+   "es": "periodo (ms)",
+   "en": "period (ms)"
+  },
+  "density": {
+   "es": "densidad",
+   "en": "density"
+  },
+  "floor": {
+   "es": "brillo mínimo",
+   "en": "minimum brightness"
+  },
+  "speed": {
+   "es": "velocidad",
+   "en": "speed"
+  },
+  "zones": {
+   "es": "zonas",
+   "en": "zones"
+  }
+ },
+ "special_values": {
+  "live": {
+   "es": "el BPM real del deck que suena",
+   "en": "the live BPM of the playing deck"
+  },
+  "until_next": {
+   "es": "hasta la siguiente sección",
+   "en": "until the next section"
+  },
+  "$primary": {
+   "es": "color principal del tema (sale de su tonalidad)",
+   "en": "the track's main colour (from its key)"
+  },
+  "$secondary": {
+   "es": "segundo color del tema",
+   "en": "the track's second colour"
+  },
+  "$accent": {
+   "es": "color de acento del tema",
+   "en": "the track's accent colour"
+  }
+ },
+ "roles": [
+  {
+   "id": "intro",
+   "name": {
+    "es": "Intro",
+    "en": "Intro"
+   },
+   "description": {
+    "es": "Principio del tema, sin el bombo a pleno.",
+    "en": "Start of the track, before the kick is at full level."
+   },
+   "rules": [
+    "intro"
+   ]
+  },
+  {
+   "id": "groove",
+   "name": {
+    "es": "Groove",
+    "en": "Groove"
+   },
+   "description": {
+    "es": "El bombo suena al nivel normal del tema.",
+    "en": "The kick plays at the track's normal level."
+   },
+   "rules": [
+    "groove"
+   ]
+  },
+  {
+   "id": "peak",
+   "name": {
+    "es": "Pico",
+    "en": "Peak"
+   },
+   "description": {
+    "es": "Groove con mucha energía (graves y agudos altos, o frase Chorus).",
+    "en": "High-energy groove (strong lows and highs, or a Chorus phrase)."
+   },
+   "rules": [
+    "peak_soft",
+    "peak_medium",
+    "peak_hard"
+   ]
+  },
+  {
+   "id": "breakdown",
+   "name": {
+    "es": "Breakdown",
+    "en": "Breakdown"
+   },
+   "description": {
+    "es": "Sin graves o casi, sin una subida clara.",
+    "en": "No lows or almost none, with no clear rise."
+   },
+   "rules": [
+    "breakdown"
+   ]
+  },
+  {
+   "id": "buildup",
+   "name": {
+    "es": "Subida",
+    "en": "Build-up"
+   },
+   "description": {
+    "es": "Sin graves pero con medios y agudos subiendo, o frase Up.",
+    "en": "No lows, but mids and highs rising, or an Up phrase."
+   },
+   "rules": [
+    "buildup",
+    "buildup_light",
+    "prebuild",
+    "pre_drop"
+   ]
+  },
+  {
+   "id": "drop",
+   "name": {
+    "es": "Drop",
+    "en": "Drop"
+   },
+   "description": {
+    "es": "Vuelven los graves fuertes tras una subida o un breakdown.",
+    "en": "Strong lows return after a build-up or a breakdown."
+   },
+   "rules": [
+    "blackout",
+    "drop_hit",
+    "drop_soft",
+    "drop_medium",
+    "drop_hard"
+   ]
+  },
+  {
+   "id": "outro",
+   "name": {
+    "es": "Outro",
+    "en": "Outro"
+   },
+   "description": {
+    "es": "Final del tema, bajando.",
+    "en": "End of the track, winding down."
+   },
+   "rules": [
+    "outro"
+   ]
+  }
+ ],
+ "moments": [
+  {
+   "id": "hits",
+   "name": {
+    "es": "Golpes",
+    "en": "Hits"
+   },
+   "description": {
+    "es": "Golpes sueltos marcados en el tema: apagón el beat antes, un destello en cada golpe y luego vuelve el efecto que había.",
+    "en": "Single hits marked in the track: blackout the beat before, a flash on each hit, then the previous effect comes back."
+   },
+   "rules": [
+    "hit_blackout",
+    "hit"
+   ]
+  },
+  {
+   "id": "minidrop",
+   "name": {
+    "es": "Minidrop",
+    "en": "Mini-drop"
+   },
+   "description": {
+    "es": "Dentro de una parte con bombo, el bombo desaparece de 1 a 8 beats y vuelve al empezar un compás: apagón durante el hueco y otro efecto al volver.",
+    "en": "Within a part with a kick, the kick drops out for 1 to 8 beats and comes back on a bar: blackout during the gap and a different effect when it returns."
+   },
+   "rules": [
+    "mini_blackout",
+    "mini_drop"
+   ]
+  }
+ ],
+ "rules": {
+  "intro": {
+   "name": {
+    "es": "Intro",
+    "en": "Intro"
+   },
+   "variants": [
+    {
+     "fx": "wave",
+     "params": {
+      "color": "$primary",
+      "color2": "$secondary",
+      "bpm": "live",
+      "beats": 4
+     }
+    }
+   ]
+  },
+  "groove": {
+   "name": {
+    "es": "Groove",
+    "en": "Groove"
+   },
+   "variants": [
+    {
+     "fx": "alternate",
+     "params": {
+      "color": "$primary",
+      "color2": "$secondary",
+      "bpm": "live"
+     }
+    }
+   ]
+  },
+  "peak_soft": {
+   "name": {
+    "es": "Pico suave",
+    "en": "Soft peak"
+   },
+   "variants": [
+    {
+     "fx": "pulse",
+     "params": {
+      "color": "$secondary",
+      "bpm": "live"
+     }
+    }
+   ]
+  },
+  "peak_medium": {
+   "name": {
+    "es": "Pico medio",
+    "en": "Medium peak"
+   },
+   "variants": [
+    {
+     "fx": "alternate",
+     "params": {
+      "color": "$secondary",
+      "color2": "$accent",
+      "bpm": "live"
+     }
+    },
+    {
+     "fx": "wave",
+     "params": {
+      "color": "$secondary",
+      "color2": "$primary",
+      "bpm": "live",
+      "beats": 2
+     }
+    }
+   ]
+  },
+  "peak_hard": {
+   "name": {
+    "es": "Pico fuerte",
+    "en": "Hard peak"
+   },
+   "variants": [
+    {
+     "fx": "chase",
+     "params": {
+      "color": "$secondary",
+      "bpm": "live",
+      "beats": 1
+     }
+    },
+    {
+     "fx": "alternate",
+     "params": {
+      "color": "$accent",
+      "color2": "$secondary",
+      "bpm": "live"
+     }
+    }
+   ]
+  },
+  "breakdown": {
+   "name": {
+    "es": "Breakdown",
+    "en": "Breakdown"
+   },
+   "variants": [
+    {
+     "fx": "twinkle",
+     "params": {
+      "color": "$secondary",
+      "color2": "$primary",
+      "density": 0.15,
+      "bpm": "live"
+     }
+    }
+   ]
+  },
+  "buildup": {
+   "name": {
+    "es": "Subida",
+    "en": "Build-up"
+   },
+   "variants": [
+    {
+     "fx": "build",
+     "params": {
+      "color": "blanco",
+      "dur_ms": "until_next"
+     }
+    }
+   ]
+  },
+  "buildup_light": {
+   "name": {
+    "es": "Subida sin drop",
+    "en": "Build-up without a drop"
+   },
+   "variants": [
+    {
+     "fx": "build_light",
+     "params": {
+      "color": "$secondary",
+      "dur_ms": "until_next"
+     }
+    }
+   ]
+  },
+  "prebuild": {
+   "name": {
+    "es": "Varias subidas seguidas",
+    "en": "Several build-ups in a row"
+   },
+   "variants": [
+    {
+     "fx": "prebuild",
+     "params": {
+      "color": "$secondary",
+      "dur_ms": "until_next"
+     }
+    }
+   ]
+  },
+  "pre_drop": {
+   "name": {
+    "es": "Último compás antes del apagón",
+    "en": "Last bar before the blackout"
+   },
+   "variants": [
+    {
+     "fx": "strobe",
+     "params": {
+      "dur_ms": "until_next",
+      "hz": 16
+     },
+     "beats": 3
+    }
+   ]
+  },
+  "blackout": {
+   "name": {
+    "es": "Apagón antes del drop",
+    "en": "Blackout before the drop"
+   },
+   "variants": [
+    {
+     "fx": "off",
+     "params": {},
+     "beats": 1
+    }
+   ]
+  },
+  "drop_hit": {
+   "name": {
+    "es": "Golpe al entrar el drop",
+    "en": "Hit as the drop lands"
+   },
+   "variants": [
+    {
+     "fx": null,
+     "params": {}
+    }
+   ]
+  },
+  "drop_soft": {
+   "name": {
+    "es": "Drop suave",
+    "en": "Soft drop"
+   },
+   "variants": [
+    {
+     "fx": "pulse",
+     "params": {
+      "color": "$primary",
+      "bpm": "live",
+      "floor": 0,
+      "punch": 1
+     }
+    },
+    {
+     "fx": "wave",
+     "params": {
+      "color": "$primary",
+      "color2": "$accent",
+      "bpm": "live",
+      "beats": 2,
+      "floor": 0,
+      "punch": 1
+     }
+    }
+   ]
+  },
+  "drop_medium": {
+   "name": {
+    "es": "Drop medio",
+    "en": "Medium drop"
+   },
+   "variants": [
+    {
+     "fx": "alternate",
+     "params": {
+      "color": "$primary",
+      "color2": "$accent",
+      "bpm": "live",
+      "floor": 0,
+      "punch": 2
+     }
+    },
+    {
+     "fx": "pulse",
+     "params": {
+      "color": "$primary",
+      "bpm": "live",
+      "floor": 0,
+      "punch": 2
+     }
+    }
+   ]
+  },
+  "drop_hard": {
+   "name": {
+    "es": "Drop fuerte",
+    "en": "Hard drop"
+   },
+   "variants": [
+    {
+     "fx": "pulse",
+     "params": {
+      "color": "$accent",
+      "bpm": "live",
+      "floor": 0,
+      "punch": 2
+     }
+    },
+    {
+     "fx": "alternate",
+     "params": {
+      "color": "$accent",
+      "color2": "$primary",
+      "bpm": "live",
+      "floor": 0,
+      "punch": 2
+     }
+    },
+    {
+     "fx": "wave",
+     "params": {
+      "color": "$accent",
+      "color2": "$primary",
+      "bpm": "live",
+      "beats": 1,
+      "floor": 0,
+      "punch": 2
+     }
+    }
+   ]
+  },
+  "mini_blackout": {
+   "name": {
+    "es": "Hueco sin bombo",
+    "en": "Gap with no kick"
+   },
+   "variants": [
+    {
+     "fx": "off",
+     "params": {},
+     "beats": 4
+    }
+   ]
+  },
+  "mini_drop": {
+   "name": {
+    "es": "Vuelta del bombo",
+    "en": "Kick returns"
+   },
+   "variants": [
+    {
+     "fx": "pulse",
+     "params": {
+      "color": "$accent",
+      "bpm": "live",
+      "floor": 0,
+      "punch": 1
+     }
+    },
+    {
+     "fx": "alternate",
+     "params": {
+      "color": "$accent",
+      "color2": "$primary",
+      "bpm": "live",
+      "floor": 0,
+      "punch": 1
+     }
+    },
+    {
+     "fx": "wave",
+     "params": {
+      "color": "$accent",
+      "color2": "$secondary",
+      "bpm": "live",
+      "beats": 1,
+      "floor": 0,
+      "punch": 1
+     }
+    }
+   ]
+  },
+  "hit_blackout": {
+   "name": {
+    "es": "Apagón antes de los golpes",
+    "en": "Blackout before the hits"
+   },
+   "variants": [
+    {
+     "fx": "off",
+     "params": {}
+    }
+   ]
+  },
+  "hit": {
+   "name": {
+    "es": "Golpe",
+    "en": "Hit"
+   },
+   "variants": [
+    {
+     "fx": "flash",
+     "params": {
+      "color": "blanco",
+      "dur_ms": 250
+     }
+    }
+   ]
+  },
+  "outro": {
+   "name": {
+    "es": "Outro",
+    "en": "Outro"
+   },
+   "variants": [
+    {
+     "fx": "wave",
+     "params": {
+      "color": "$primary",
+      "color2": "$secondary",
+      "bpm": "live",
+      "beats": 8
+     }
+    }
+   ]
+  }
+ },
+ "fallback": {
+  "fx": "wave",
+  "params": {
+   "color": "azul",
+   "color2": "morado",
+   "bpm": "live",
+   "beats": 4
+  }
+ },
+ "idle": {
+  "fx": "twinkle",
+  "params": {
+   "color": "blanco",
+   "color2": "azul",
+   "density": 0.06
+  }
+ },
+ "min_blackout_beats": 1,
+ "shapes": [
+  {
+   "id": "line",
+   "name": {
+    "es": "Recta",
+    "en": "Straight"
+   },
+   "description": {
+    "es": "Tira recta.",
+    "en": "A straight strip."
+   }
+  },
+  {
+   "id": "arc",
+   "name": {
+    "es": "Arco",
+    "en": "Arc"
+   },
+   "description": {
+    "es": "Curvada; los grados del arco se eligen.",
+    "en": "Curved; you choose the angle of the arc."
+   },
+   "bend": 180.0
+  },
+  {
+   "id": "circle",
+   "name": {
+    "es": "Círculo",
+    "en": "Circle"
+   },
+   "description": {
+    "es": "Un anillo cerrado.",
+    "en": "A closed ring."
+   }
+  },
+  {
+   "id": "corner",
+   "name": {
+    "es": "Esquina",
+    "en": "Corner"
+   },
+   "description": {
+    "es": "Dobla en un punto (en L o con otro ángulo).",
+    "en": "Bends at one point (an L or another angle)."
+   },
+   "bend": 90.0
+  },
+  {
+   "id": "rect",
+   "name": {
+    "es": "Marco",
+    "en": "Frame"
+   },
+   "description": {
+    "es": "Rectángulo cerrado con la proporción que se elija.",
+    "en": "A closed rectangle with the proportions you choose."
+   }
+  },
+  {
+   "id": "vline",
+   "name": {
+    "es": "Vertical",
+    "en": "Vertical"
+   },
+   "description": {
+    "es": "Tira de pie, en vertical (columna o tótem): sube desde su altura.",
+    "en": "A strip standing upright (a column or totem): it rises from its height."
+   }
+  }
+ ],
+ "object_kinds": [
+  "booth",
+  "speaker"
+ ],
+ "limits": {
+  "boards": 4,
+  "strips_per_board": 8,
+  "strips": 32,
+  "segments_per_strip": 8,
+  "zones": 64,
+  "pixels_per_strip": 1000,
+  "objects": 64
+ },
+ "pins": {
+  "safe": [
+   4,
+   13,
+   14,
+   16,
+   17,
+   18,
+   19,
+   21,
+   22,
+   23,
+   25,
+   26,
+   27,
+   32,
+   33
+  ],
+  "default": [
+   25,
+   26,
+   27,
+   14,
+   32,
+   33,
+   13,
+   4
+  ]
+ },
+ "default_stage": {
+  "width_m": 4.0,
+  "depth_m": 3.0
+ },
+ "cm_per_pixel": 5.0,
+ "default_layout": {
+  "strips": [
+   {
+    "leds": 14,
+    "segments": 3,
+    "pin": 25
+   },
+   {
+    "leds": 14,
+    "segments": 3,
+    "pin": 26
+   },
+   {
+    "leds": 14,
+    "segments": 3,
+    "pin": 27
+   }
+  ]
+ },
+ "modules": [
+  {
+   "id": "escenario",
+   "path": "escenario/",
+   "name_es": "Escenario",
+   "name_en": "Stage",
+   "es": "Coloca las tiras en la sala, vista desde arriba, con su forma y su sentido.",
+   "en": "Place the strips in the room, seen from above, with their shape and direction."
+  },
+  {
+   "id": "tiras",
+   "path": "tiras/",
+   "name_es": "Mis tiras",
+   "name_en": "My strips",
+   "es": "Placas, tiras, puntos de luz, partes de cada tira y pin del ESP32.",
+   "en": "Boards, strips, light points, parts of each strip and ESP32 pin."
+  },
+  {
+   "id": "efectos",
+   "path": "efectos/",
+   "name_es": "Efectos",
+   "name_en": "Effects",
+   "es": "Los efectos de cada tema, por compás, sobre su estructura.",
+   "en": "Each track's effects, bar by bar, on top of its structure."
+  },
+  {
+   "id": "vista-previa",
+   "path": "vista-previa/",
+   "name_es": "Vista previa",
+   "name_en": "Preview",
+   "es": "Las luces de tu montaje con una sesión grabada.",
+   "en": "Your setup's lights with a recorded session."
+  }
+ ]
+}

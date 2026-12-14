@@ -759,7 +759,7 @@ def test_calibrator_submits_offsets(tmp_path):
              "decks": {"1": {"bpm": {"chain": ["0x1", "0x2"], "type": "f32"}}},
              "global": {"crossfader": {"chain": ["0x3"], "type": "f32"}}}
     me = c.get("/api/v1/me", headers=H).json()
-    assert me["is_calibrator"] is False and me["can_calibrate"] is False
+    assert me["is_calibrator"] is False and me["can_calibrate"] is True and me["can_submit_offsets"] is False
     assert c.post("/api/v1/offsets/submit", headers=H, json={"offsets": table}).status_code == 403
     with app.state.sessionmaker() as db:
         db.query(User).one().is_calibrator = True

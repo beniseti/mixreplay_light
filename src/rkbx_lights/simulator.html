@@ -85,345 +85,35 @@
     <ul id="log"></ul>
   </aside>
 </main>
-<script>
-if (new URLSearchParams(location.search).has("embed")) document.body.classList.add("embed");
+<script type="module">
 "use strict";
-// --- Colores (nombres en español e inglés, o #rrggbb / [r,g,b]) -----------------
-const NAMED = {
-  rojo:[255,0,0], red:[255,0,0], verde:[0,255,0], green:[0,255,0], azul:[0,80,255], blue:[0,80,255],
-  blanco:[255,255,255], white:[255,255,255], amarillo:[255,220,0], yellow:[255,220,0],
-  naranja:[255,120,0], orange:[255,120,0], morado:[150,0,255], purple:[150,0,255],
-  violeta:[150,0,255], rosa:[255,60,160], pink:[255,60,160], cian:[0,230,255], cyan:[0,230,255],
-  magenta:[255,0,255], negro:[0,0,0], black:[0,0,0]
-};
-function parseColor(c, dflt) {
-  if (Array.isArray(c) && c.length >= 3) return c.slice(0, 3).map(Number);
-  if (typeof c === "string") {
-    const k = c.trim().toLowerCase();
-    if (NAMED[k]) return NAMED[k];
-    const m = /^#?([0-9a-f]{6})$/i.exec(k);
-    if (m) { const n = parseInt(m[1], 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
-  }
-  return dflt;
-}
-const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
-const scale = (a, k) => a.map(v => v * k);
-function hsv(h, s, v) {
-  const i = Math.floor(h * 6), f = h * 6 - i, p = v * (1 - s), q = v * (1 - f * s), t = v * (1 - (1 - f) * s);
-  const r = [[v,t,p],[q,v,p],[p,v,t],[p,q,v],[t,p,v],[v,p,q]][((i % 6) + 6) % 6];
-  return r.map(x => x * 255);
-}
-
-// --- Montaje: cada tira con sus píxeles y segmentos; zonas numeradas tira a tira ------------
-// (igual que el ESP32: config.json lights.layout, cambia en marcha con el comando "layout")
-const L = { strips: [{ leds: 14, segments: 3 }, { leds: 14, segments: 3 }, { leds: 14, segments: 3 }],
-            owner: [], total: 0, aspect: 0.75, objects: [] };
-const nZones = () => L.owner.length;
-// Escenario (vista desde arriba): x, y = centro de la tira (0..1 del ancho/fondo de la sala),
-// angle en grados, len = largo en fracción del ancho, rev = el cable entra por el otro extremo.
-// Igual que el ESP32: la x de cada luz en la sala ordena la ola y la persecución.
-function setLayout(strips, aspect, objects) {
-  // cabina y altavoces (solo de referencia; llegan con la configuración, no por UDP)
-  if (Array.isArray(objects)) L.objects = objects.filter(o => o && (o.kind === "booth" || o.kind === "speaker"));
-  const raw = (Array.isArray(strips) ? strips : []).slice(0, 32);     // todas las placas
-  const ok = raw.map((s, i) => {
-    const leds = Math.max(1, Math.min(1000, Number(s.leds ?? s.pixels) || 14));
-    const num = (v, d) => (v === undefined || v === null || isNaN(Number(v))) ? d : Number(v);
-    const len = s.len !== undefined ? num(s.len, 0.6)
-              : (s.length_cm ? Number(s.length_cm) / 100 / 4 : 0.6);
-    return { leds, segments: Math.max(1, Math.min(8, Number(s.segments) || 1)),
-             x: num(s.x, 0.5), y: num(s.y, (i + 1) / (raw.length + 1)),
-             angle: num(s.angle, 0), len, rev: !!(s.rev ?? s.reverse),
-             shape: ["arc", "circle", "corner", "rect"].includes(s.shape) ? s.shape : "line",
-             bend: num(s.bend, s.shape === "corner" ? 90 : 180), split: num(s.split, 0.5),
-             ratio: num(s.ratio, 2) };
-  });
-  if (ok.length) L.strips = ok;
-  if (aspect && Number(aspect) > 0) L.aspect = Number(aspect);
-  L.strips.forEach((s, i) => {
-    if (s.x === undefined) Object.assign(s, { x: 0.5, y: (i + 1) / (L.strips.length + 1), angle: 0, len: 0.6, rev: false });
-  });
-  L.owner = []; L.total = 0;
-  L.strips.forEach((s, si) => {
-    for (let c = 0; c < s.segments; c++) {
-      const a = Math.floor(c * s.leds / s.segments), b = Math.floor((c + 1) * s.leds / s.segments);
-      L.owner.push({ strip: si, seg: c, a, n: b - a, leds: s.leds, k0: L.total + a,
-                     cx: stageX(si, (a + b) / 2 / s.leds) });
-    }
-    L.total += s.leds;
-  });
+// La lógica de los efectos (zonas, colores, formas) está en fx.js, compartida con la escena 3D de
+// Mixlight (stage3d.js): aquí solo se dibuja la sala desde arriba, el registro y las pruebas.
+import { LightFx } from "./static/fx.js";
+if (new URLSearchParams(location.search).has("embed")) document.body.classList.add("embed");
+const FX = new LightFx();
+const L = FX;                                   // (montaje: FX.strips, FX.owner, FX.aspect, FX.objects)
+const S = { count: 0 };
+function showLayout() {
   document.getElementById("layoutInfo").textContent =
-    `${L.strips.length} tiras · ${nZones()} zonas (` +
-    L.strips.map((s, i) => `T${i + 1}: ${s.leds} píx/${s.segments} seg`).join(" · ") + ")";
+    `${FX.strips.length} tiras · ${FX.zoneCount} zonas (` +
+    FX.strips.map((s, i) => `T${i + 1}: ${s.leds} píx/${s.segments} seg`).join(" · ") + ")";
 }
-
-// Forma de la tira (vista desde arriba): punto t (0..1 desde la entrada de datos) relativo a su
-// centro, sin girar. Misma geometría que el ESP32 (shapeLocal) y layout.py (shape_local).
-function shapeLocal(g, t) {
-  if (g.rev) t = 1 - t;
-  t = Math.max(0, Math.min(1, t));
-  const L0 = g.len;
-  if (g.shape === "arc" || g.shape === "circle") {
-    const deg = g.shape === "circle" ? 360 : Math.min(360, Math.abs(g.bend));
-    if (deg < 1) return [(t - 0.5) * L0, 0];
-    const th = deg * Math.PI / 180, r = L0 / th, ph = (t - 0.5) * th;
-    const sg = g.shape === "arc" && g.bend < 0 ? -1 : 1;
-    return [r * Math.sin(ph), sg * (r * (1 + Math.cos(th / 2)) / 2 - r * Math.cos(ph))];
-  }
-  if (g.shape === "corner") {
-    const sp = Math.max(0.05, Math.min(0.95, g.split)), be = g.bend * Math.PI / 180;
-    const cb = Math.cos(be), sb = Math.sin(be);
-    const cu = sp * L0 + (1 - sp) * L0 * cb, cv = (1 - sp) * L0 * sb;
-    const mu = (Math.min(0, cu) + Math.max(sp * L0, cu)) / 2, mv = (Math.min(0, cv) + Math.max(0, cv)) / 2;
-    const [u, v] = t <= sp ? [t * L0, 0] : [sp * L0 + (t - sp) * L0 * cb, (t - sp) * L0 * sb];
-    return [u - mu, v - mv];
-  }
-  if (g.shape === "rect") {
-    const k = Math.max(0.1, Math.min(10, g.ratio));
-    const w = L0 * k / (2 * (k + 1)), h = L0 / (2 * (k + 1)), d = t * L0;
-    if (d <= w) return [-w / 2 + d, -h / 2];
-    if (d <= w + h) return [w / 2, -h / 2 + (d - w)];
-    if (d <= 2 * w + h) return [w / 2 - (d - w - h), h / 2];
-    return [-w / 2, h / 2 - (d - 2 * w - h)];
-  }
-  return [(t - 0.5) * L0, 0];
-}
-// Punto de la luz en la sala (x en anchos, y en anchos también: 0..aspect).
-function stagePoint(si, t) {
-  const g = L.strips[si], [u, v] = shapeLocal(g, t), r = g.angle * Math.PI / 180;
-  return [g.x + Math.cos(r) * u - Math.sin(r) * v, g.y * L.aspect + Math.sin(r) * u + Math.cos(r) * v];
-}
-// x de la luz en la sala (0..1, izquierda → derecha).
-function stageX(si, t) { return Math.max(0, Math.min(1, stagePoint(si, t)[0])); }
-
-function expandZones(spec) {
-  const all = Array.from({ length: nZones() }, (_, i) => i + 1);
-  if (spec === undefined || spec === null || spec === "" || spec === "all" || spec === "todas") return all;
-  if (Array.isArray(spec)) return spec.map(Number).filter(z => z >= 1 && z <= nZones());
-  const t = String(spec).trim().toLowerCase();
-  if (t === "odd" || t === "impares") return all.filter(z => z % 2 === 1);
-  if (t === "even" || t === "pares") return all.filter(z => z % 2 === 0);
-  const m = /^(strip|tira|section|seccion|sección|segment|segmento):(\d+)$/.exec(t);
-  if (m) {
-    const n = Number(m[2]);
-    return ["strip", "tira"].includes(m[1]) ? all.filter(z => L.owner[z - 1].strip + 1 === n)
-                                            : all.filter(z => L.owner[z - 1].seg + 1 === n);
-  }
-  return t.split(",").map(Number).filter(z => z >= 1 && z <= nZones());
-}
-
-// --- Estado por zona ------------------------------------------------------------------
-// base: modo de fondo permanente ("solid", "pulse", "breathe", "alternate", "chase").
-// overlay: efecto temporal encima (flash, strobe, rainbow, build…).
-const S = { zones: [], count: 0 };
-function resetZones() {
-  S.zones = Array.from({ length: nZones() }, () => ({ base: { mode: "solid", color: [0,0,0], since: 0 },
-                                                       prevBase: null, baseAt: 0, overlay: null }));
-}
-setLayout(L.strips);
-resetZones();
+showLayout();
+const stagePoint = (si, t) => FX.stagePoint(si, t);
 
 function apply(cmd) {
-  const now0 = performance.now();
   const fx = String(cmd.fx || "?").toLowerCase();
-  if (fx === "sync") { applySync(cmd, now0); return; }
-  if (fx === "layout") { setLayout(cmd.strips, cmd.aspect); resetZones(); return; }
-  if (fx === "brightness" || fx === "brillo") {             // intensidad máxima (misma curva que el ESP32)
-    const curve = (v) => { const p = Math.max(0, Math.min(100, Number(v))) / 100; return p * p; };
-    S.brightness = curve(cmd.level ?? cmd.value ?? 100);
-    if (cmd.flash !== undefined) S.flash = curve(cmd.flash);   // destellos (flash, strobe)
+  const targets = FX.apply(cmd);
+  if (fx === "sync") {
+    document.getElementById("sync").textContent = `sync ${(Number(cmd.bpm) || 128).toFixed(1)} BPM (${FX.syncs})`;
     return;
   }
-  // `phase`: punto del beat (0..1) en el que se aplica; se alinea el reloj de beats del efecto.
-  const beatMsCmd = 60000 / (Number(cmd.bpm) || 128);
-  const now = cmd.phase !== undefined ? now0 - Number(cmd.phase) * beatMsCmd : now0;
-  const dur = Number(cmd.dur_ms ?? cmd.duration_ms ?? 0);
-  const color = (d) => parseColor(cmd.color, d);
-  const targets = expandZones(cmd.zones);
-  // flash / strobe: intensidad propia (%), por encima de la general (como el ESP32)
-  const boost = cmd.boost !== undefined ? Math.pow(Math.max(0, Math.min(100, Number(cmd.boost))) / 100, 2) : null;
-  const bpm = Number(cmd.bpm) || 128;
-  // Orden de la persecución: de izquierda a derecha en la sala (igual que el ESP32).
-  const rank = new Map([...targets].sort((p, q) => (L.owner[p - 1].cx - L.owner[q - 1].cx) || (p - q))
-                                   .map((z, i) => [z, i]));
-  targets.forEach((z) => {
-    const pos = rank.get(z);
-    const st = S.zones[z - 1];
-    // `floor` (0..1): brillo de la parte «apagada» de los efectos rítmicos. 0 = oscuridad total
-    // (los drops: oscuridad → luz → oscuridad, pedido del usuario). Sin indicar: el de siempre.
-    const floor = cmd.floor === undefined || cmd.floor === null || isNaN(Number(cmd.floor)) ? -1
-                  : Math.max(0, Math.min(1, Number(cmd.floor)));
-    const setBase = (b) => { st.prevBase = st.base; st.base = { ...b, floor, since: now }; st.baseAt = now; st.overlay = null; };
-    const over = (o) => { st.overlay = { ...o, start: now, pos, count: targets.length }; };
-    // Strobe, subidas y arcoíris ocupan las luces: se apaga el fondo anterior (como el ESP32).
-    const clearBase = () => setBase({ mode: "solid", color: [0,0,0] });
-    switch (fx) {
-      case "color": setBase({ mode: "solid", color: color([0,80,255]) }); break;
-      case "off": setBase({ mode: "solid", color: [0,0,0] }); break;
-      case "pulse": setBase({ mode: "pulse", color: color([150,0,255]), bpm }); break;
-      case "breathe": setBase({ mode: "breathe", color: color([0,80,255]), period: Number(cmd.period_ms) || 4000 }); break;
-      case "alternate": setBase({ mode: "alternate", color: color([150,0,255]),
-                                  color2: parseColor(cmd.color2, [0,0,0]), bpm, zone: z }); break;
-      case "chase": setBase({ mode: "chase", color: color([255,120,0]), bpm, beats: Number(cmd.beats) || 1,
-                              pos, count: targets.length }); break;
-      case "wave": setBase({ mode: "wave", color: color([0,80,255]), color2: parseColor(cmd.color2, [0,0,0]),
-                             bpm, beats: Number(cmd.beats) || 4 }); break;
-      case "twinkle": setBase({ mode: "twinkle", color: color([0,80,255]), color2: parseColor(cmd.color2, [0,0,0]),
-                                bpm, density: Number(cmd.density) || 0.15 }); break;
-      case "flash": over({ fx, dur: dur || 200, color: color([255,255,255]), boost }); break;
-      case "strobe": clearBase(); over({ fx, dur: dur || 1000, color: color([255,255,255]), hz: Number(cmd.hz || 12), boost }); break;
-      case "rainbow": clearBase(); over({ fx, dur: dur || 4000, speed: Number(cmd.speed || 0.5) }); break;
-      case "build": clearBase(); over({ fx, dur: dur || 8000, color: color([255,255,255]) }); break;
-      case "build_light": case "buildlight": clearBase(); over({ fx: "build_light", dur: dur || 8000, color: color([0,80,255]) }); break;
-      case "prebuild": clearBase(); over({ fx, dur: dur || 16000, color: color([0,80,255]) }); break;
-      case "identify": case "identificar": over({ fx: "identify", dur: dur || 6000, color: [255,255,255] }); break;
-      default: over({ fx: "unknown", dur: dur || 600, color: [160, 0, 255] });
-    }
-    // Arranque fuerte: destello del color del efecto que se apaga en `punch` beats (como el ESP32).
-    const punch = Number(cmd.punch) || 0;
-    if (punch > 0 && ["color", "pulse", "breathe", "alternate", "chase", "wave", "twinkle"].includes(fx)) {
-      const c = st.base.color && st.base.color.some(v => v > 0) ? st.base.color : [255, 255, 255];
-      st.overlay = { fx: "flash", dur: punch * 60000 / bpm, color: c, boost, start: now, pos, count: targets.length };
-    }
-  });
+  if (fx === "layout") { showLayout(); return; }
+  if (!targets) return;
   document.getElementById("nowFx").textContent =
     `${fx}${cmd.zones && cmd.zones !== "all" ? ` → zonas ${targets.join(",")}` : ""}`;
-  document.getElementById("nowBase").textContent = describeBases();
-}
-
-// `sync` (cada compás): BPM y fase reales del deck. Re-alinea los fondos que siguen el beat sin
-// cambiar el efecto ni el color (así no se desfasan aunque cambie el pitch).
-function applySync(cmd, now) {
-  const bpm = Number(cmd.bpm) || 128, beatMs = 60000 / bpm;
-  const anchor = now - (Number(cmd.phase) || 0) * beatMs;
-  S.zones.forEach(st => {
-    const b = st.base;
-    if (["pulse", "alternate", "chase", "wave", "twinkle"].includes(b.mode)) {
-      // Se conserva el n.º de beat (para alternancias y persecuciones) y se corrige la fase.
-      const beats = Math.round((anchor - b.since) / (60000 / (b.bpm || bpm)));
-      b.since = anchor - beats * beatMs;
-      b.bpm = bpm;
-    }
-  });
-  S.syncs = (S.syncs || 0) + 1;
-  document.getElementById("sync").textContent = `sync ${bpm.toFixed(1)} BPM (${S.syncs})`;
-}
-
-function describeBases() {
-  const modes = {};
-  S.zones.forEach(z => { const b = z.base, k = b.color.every(v => v === 0) && b.mode === "solid" ? "apagado" : b.mode;
-                         modes[k] = (modes[k] || 0) + 1; });
-  const names = { solid: "color", pulse: "pulso", breathe: "respiración", alternate: "alterno", chase: "persecución",
-                  wave: "ola", twinkle: "destellos" };
-  return Object.entries(modes).map(([k, n]) => `${names[k] || k} ×${n}`).join(" · ");
-}
-
-// Pseudoaleatorio estable por LED (para los destellos).
-function hash(x) { x = Math.sin(x * 12.9898) * 43758.5453; return x - Math.floor(x); }
-
-// x: posición del LED en su tira (0..1 a lo largo de las 3 secciones); s: tira (0..); k: LED global.
-function baseColor(b, now, x = 0, s = 0, k = 0) {
-  if (!b) return [0,0,0];
-  const beatMs = 60000 / (b.bpm || 128);
-  if (b.mode === "pulse") {                       // golpe en cada beat que decae
-    const ph = ((now - b.since) % beatMs) / beatMs;
-    const lo = b.floor >= 0 ? b.floor : 0.25;
-    return scale(b.color, lo + (1 - lo) * Math.pow(1 - ph, 3));
-  }
-  if (b.mode === "breathe") {
-    const ph = ((now - b.since) % b.period) / b.period;
-    return scale(b.color, 0.15 + 0.85 * (0.5 - 0.5 * Math.cos(ph * 2 * Math.PI)));
-  }
-  if (b.mode === "alternate") {                   // pares e impares se turnan en cada beat
-    const beat = Math.floor((now - b.since) / beatMs);
-    const ph = ((now - b.since) % beatMs) / beatMs;
-    const mine = (b.zone + beat) % 2 === 0;
-    const lo = b.floor >= 0 ? b.floor : 0.35;
-    return mine ? scale(b.color, lo + (1 - lo) * Math.pow(1 - ph, 2)) : scale(b.color2, lo);
-  }
-  if (b.mode === "wave") {                        // ola que recorre las tiras: una vuelta cada `beats` beats
-    const cycle = beatMs * b.beats;
-    const ph = ((now - b.since) % cycle) / cycle;
-    const v = 0.5 + 0.5 * Math.sin(2 * Math.PI * (x * 1.5 - ph));   // x = posición en la sala
-    return mix(scale(b.color2, b.floor >= 0 ? b.floor : 0.25), b.color, Math.pow(v, 2));
-  }
-  if (b.mode === "twinkle") {                     // destellos aleatorios sobre un fondo tenue
-    const slot = Math.floor((now - b.since) / (beatMs / 2));        // nuevo reparto cada medio beat
-    const ph = ((now - b.since) % (beatMs / 2)) / (beatMs / 2);
-    const on = hash(k * 7.13 + slot * 1.37) < b.density;
-    const lo = b.floor >= 0 ? b.floor : 0;          // fondo apagado (pedido del usuario)
-    const bg = scale(b.color2, lo * (0.8 + 0.2 * Math.sin((now - b.since) / 900 + k)));
-    return on ? mix(bg, b.color, 1 - ph) : bg;
-  }
-  if (b.mode === "chase") {                       // la luz recorre las zonas, una por paso
-    const step = Math.floor((now - b.since) / (beatMs * b.beats));
-    const ph = ((now - b.since) % (beatMs * b.beats)) / (beatMs * b.beats);
-    const lo = b.floor >= 0 ? b.floor : 0.4, off = b.floor >= 0 ? b.floor : 0.06;
-    return step % b.count === b.pos ? scale(b.color, lo + (1 - lo) * (1 - ph)) : scale(b.color, off);
-  }
-  return b.color;
-}
-
-function zoneBase(st, now, x, s, k) {
-  const f = Math.min(1, (now - st.baseAt) / 150);   // fundido de 150 ms entre fondos
-  return mix(baseColor(st.prevBase, now, x, s, k), baseColor(st.base, now, x, s, k), f);
-}
-
-// Color de un LED: índice dentro de la zona (i de n), para efectos que recorren la zona.
-function ledColor(st, now, i, z) {
-  const o0 = L.owner[z - 1], n = o0.n, s = o0.strip;
-  const x = (o0.a + i + 0.5) / o0.leds;                    // posición a lo largo de la tira
-  const k = o0.k0 + i;                                     // píxel en el conjunto de tiras
-  const master = S.brightness ?? 1;
-  const base = zoneBase(st, now, stageX(s, x), s, k);
-  const o = st.overlay;
-  if (!o) return scale(base, master);
-  const p = (now - o.start) / o.dur;
-  if (p >= 1) { st.overlay = null; return scale(base, master); }
-  // Destellos con su propia intensidad (nunca por debajo de la general); lo demás, con la general.
-  if (o.fx === "flash" || o.fx === "strobe") {
-    const lvl = Math.max(master, o.boost ?? S.flash ?? 1);
-    const b = scale(base, master), c = scale(o.color, lvl);
-    if (o.fx === "flash") return mix(b, c, Math.pow(1 - p, 1.6));
-    const on = Math.floor((now - o.start) / (1000 / o.hz / 2)) % 2 === 0;
-    return on ? c : scale(b, 0.15);
-  }
-  return scale(ledColorOverlay(now, i, n, z, base, o, p, k, x), master);
-}
-
-function ledColorOverlay(now, i, n, z, base, o, p, k, x) {
-  if (o.fx === "rainbow") {
-    const t = (now - o.start) / 1000 * o.speed;
-    const fade = Math.min(1, (1 - p) * 6);
-    return mix(base, hsv(k / Math.max(1, L.total) + t, 1, 1), fade);
-  }
-  if (o.fx === "identify") {                       // cada zona con su color; el 1.er píxel en blanco
-    if (i === 0) return [255, 255, 255];
-    const parts = [[255,92,92],[255,169,77],[255,212,59],[105,219,124],[56,217,169],[77,171,247],[116,143,252],[218,119,242]];
-    return Math.floor((now - o.start) / 400) % 2 === 0 ? parts[(z - 1) % 8] : scale(base, 0.1);
-  }
-  if (o.fx === "prebuild") {                       // carga: las tiras se van llenando hasta el final
-    const edge = 0.06;
-    const dim = scale(base, 0.2);
-    if (x > p) return dim;
-    const lvl = 0.35 + 0.65 * p;
-    if (p - x < edge) return mix(scale(o.color, lvl), [255, 255, 255], 0.6 * (1 - (p - x) / edge));
-    return mix(dim, o.color, lvl);
-  }
-  if (o.fx === "build") {          // trozos que se encienden al azar y se van sumando hasta llenarlo todo
-    const piece = Math.floor(k / 2), th = hash(piece * 3.7 + 11) * 0.9;
-    if (p < th) return base;
-    const age = p - th;
-    const lvl = Math.min(1, (0.45 + 0.55 * p) * (0.85 + 0.15 * Math.sin((now - o.start) / 60 + piece)));
-    const c = scale(o.color, lvl);
-    return age < 0.05 ? mix(c, [255, 255, 255], 0.7 * (1 - age / 0.05)) : c;   // chispazo al encenderse
-  }
-  if (o.fx === "build_light") {    // subida suave: trozos al azar, más tenues, que solo llenan ~60 %
-    const piece = Math.floor(k / 2), q = 0.6 * p - hash(piece * 3.7 + 11);
-    if (q <= 0) return base;
-    return scale(o.color, (0.15 + 0.3 * p) * Math.min(1, q / 0.05));
-  }
-  return mix(base, o.color, Math.sin(p * Math.PI));
+  document.getElementById("nowBase").textContent = FX.describeBases();
 }
 
 // --- Dibujo: la sala vista desde arriba, cada luz donde está ------------------------
@@ -471,7 +161,7 @@ function draw(now) {
     ctx.fillText(`T${si + 1}`, ox + x0 * scale - (x1 - x0) / dl * off, oy + y0 * scale - (y1 - y0) / dl * off);
   });
   L.owner.forEach((o, zi) => {
-    const z = zi + 1, st = S.zones[zi];
+    const z = zi + 1;
     // número de la zona, hacia fuera de la forma (o encima, si es una recta)
     const tm = (o.a + o.n / 2) / o.leds, [mx, my] = stagePoint(o.strip, tm);
     const g = L.strips[o.strip], gx = g.x, gy = g.y * L.aspect;
@@ -485,8 +175,10 @@ function draw(now) {
     ctx.fillText(String(z), ox + mx * scale + nx * scale / nl * (10 + size * 2),
                  oy + my * scale + ny * scale / nl * (10 + size * 2));
     for (let i = 0; i < o.n; i++) {
-      const col = ledColor(st, now, i, z);
-      const [px, py] = stagePoint(o.strip, (o.a + i + 0.5) / o.leds);
+      const col = FX.ledColor(z, i, now);
+      const [px, py0] = stagePoint(o.strip, (o.a + i + 0.5) / o.leds);
+      // tira vertical: desde arriba es un punto; se dibuja como una columna que sube en pantalla
+      const py = g.shape === "vline" ? py0 - FX.stageHeight(o.strip, (o.a + i + 0.5) / o.leds) + g.z : py0;
       const rgb = `rgb(${col.map(v => Math.round(Math.max(0, Math.min(255, v)))).join(",")})`;
       const lit = Math.max(...col) > 8;
       ctx.shadowBlur = lit ? size * 3 : 0; ctx.shadowColor = rgb;
@@ -550,8 +242,8 @@ function parseParams(text) {
   return out;
 }
 fetch("/config").then(r => r.json()).then(cfg => {
-  setLayout((cfg.layout || {}).strips, (cfg.layout || {}).aspect, (cfg.layout || {}).objects);
-  resetZones();
+  FX.setLayout((cfg.layout || {}).strips, (cfg.layout || {}).aspect, (cfg.layout || {}).objects);
+  showLayout();
   document.getElementById("udp").textContent = `UDP ${cfg.udp}`;
   // ¿Las pruebas llegan también a las luces de verdad? (si no, este simulador se abrió aparte o es antiguo)
   document.getElementById("fwd").textContent = cfg.forward
