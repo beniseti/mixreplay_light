@@ -61,6 +61,7 @@ from .memscan import (Candidates, Memory, approx, changed_scan, find_strings, fi
                       refine, snapshot)
 from .pointerscan import PointerMap, find_chains, find_chains_multi, resolve, to_hex
 from .tracks import CalTrack, TrackSet
+from . import objects
 from ..paths import user_offsets_dir
 
 
@@ -137,16 +138,51 @@ def _summary(c: Candidates) -> str:
     return f"{len(c)} candidatos ({c.dtype})"
 
 
-def _narrow(console: Console, mem: Memory, cands: list[Candidates], steps, max_rounds: int = 4) -> list[Candidates]:
-    """Repite una secuencia de (acción, filtro) hasta dejar pocos candidatos."""
+def _narrow(console: Console, mem: Memory, cands: list[Candidates], steps, max_rounds: int = 4,
+            early=None) -> list[Candidates]:
+    """Repite una secuencia de (acción, filtro) hasta dejar pocos candidatos.
+
+    `early(cands)` (opcional) se prueba tras cada paso: si devuelve candidatos, se para ahí."""
     for _ in range(max_rounds):
         for text, keep, save in steps:
             console.action(text)
             cands = [refine(mem, c, keep, save_as=save) for c in cands]
             console.say("    " + ", ".join(_summary(c) for c in cands))
+            if early is not None and "lo" in cands[0].saved:
+                hit = early(cands)
+                if hit is not None:
+                    return hit
         if sum(len(c) for c in cands) <= 5:
             break
     return cands
+
+
+EARLY_MAX = 5000      # con más candidatos no se mira la forma (habría que leer demasiado)
+
+
+def _shape_filter(console: Console, mem: Memory, shapes: list[dict], deck: int | None):
+    """Parada temprana del rastreo: una dirección con la misma forma que el dato en otra versión
+    (misma posición en su objeto y mismo campo de deck) es casi seguro el dato."""
+    if not shapes:
+        return None
+
+    def early(cands: list[Candidates]):
+        if sum(len(c) for c in cands) > EARLY_MAX:
+            return None
+        for c in cands:
+            if c.dtype != shapes[0].get("type", c.dtype):
+                continue
+            for i, a in enumerate(c.addresses.tolist()):
+                lo, hi = float(c.saved["lo"][i]), float(c.saved["hi"][i])
+                if hi - lo < 0.5 or any(abs(x) > 1.5 for x in (lo, hi)):
+                    continue                              # no es un mando de 0 a 1
+                if any(objects.matches_shape(mem, int(a), sh, deck) for sh in shapes):
+                    console.say("    ✓ misma forma que en otra versión: no hace falta seguir.")
+                    keep = np.zeros(len(c), dtype=bool)
+                    keep[i] = True
+                    return [Candidates(c.dtype, c.addresses[keep], {k: v[keep] for k, v in c.saved.items()})]
+        return None
+    return early
 
 
 def _pick(console: Console, mem: Memory, cands: list[Candidates], label: str) -> tuple[int, str] | None:
@@ -267,7 +303,7 @@ def scan_position(console: Console, mem: Memory, deck: int,
 
 
 def scan_range_control(console: Console, mem: Memory, what: str, low_text: str, high_text: str,
-                       mid_text: str) -> tuple[list[Candidates], dict]:
+                       mid_text: str, early=None) -> tuple[list[Candidates], dict]:
     """Controles continuos (fader, EQ, crossfader) con escala desconocida."""
     console.action(high_text)
     cands = [first_scan(mem, dt, lambda a: finite(a) & (a > 0.05) & (a < 20000), save_as="hi")
@@ -282,7 +318,7 @@ def scan_range_control(console: Console, mem: Memory, what: str, low_text: str, 
         (mid_text, lambda v, s: (v > s["lo"] + (s["hi"] - s["lo"]) * 0.002)
          & (v < s["hi"] - (s["hi"] - s["lo"]) * 0.002), "mid"),
     ]
-    cands = _narrow(console, mem, cands, steps, max_rounds=3)
+    cands = _narrow(console, mem, cands, steps, max_rounds=3, early=early)
     extra = {}
     for c in cands:
         if len(c):
@@ -1359,6 +1395,8 @@ SAME_DECK_EQ_DELTAS = [-0x10, -0x8, 0x8, 0x10, -0x18, 0x18, -0x20, 0x20]
 POSITION_FROM_BPM = -0x68
 POSITION_NEAR_BPM_SPAN = 0x300
 POSITION_TYPES = [{"type": "f64"}, {"type": "f64", "scale": 0.001}, {"type": "f32"}]
+# Mandos que pueden guardarse por objeto (vtable) en vez de por cadena de punteros.
+OBJECT_FIELDS = {"fader", "eq_low", "eq_mid", "eq_high", "gain", "color_fx"}
 DEDUCIBLE = {"track_path", "bpm", "position", "fader", "eq_low", "eq_high", "eq_mid", "gain", "color_fx", "fx_on"}
 # Datos globales que se pueden comprobar con unas pocas acciones si hay una versión cercana.
 NEARBY_GLOBALS = {"crossfader", "beat_fx_level", "beat_fx_on"}
@@ -1369,13 +1407,23 @@ CROSSFADER_TEXTS = ("Lleva el crossfader del todo a la IZQUIERDA (lado A)",
 def deduce_candidates(field: str, deck: int, known: dict) -> list[dict]:
     """Especificaciones candidatas para (dato, deck) a partir de lo ya calibrado en otros decks."""
     out: list[dict] = []
-    seen: set[tuple] = {tuple(spec["chain"]) for (f, _d), spec in known.items() if f == field}
+    seen: set[tuple] = {objects.spec_key(spec) for (f, _d), spec in known.items() if f == field}
 
     def add(spec: dict, chain: list[int]) -> None:
-        h = tuple(hex(x) for x in chain)
-        if min(chain) >= 0 and h not in seen:
-            seen.add(h)
-            out.append(dict(spec, chain=list(h)))
+        cand = dict(spec, chain=[hex(x) for x in chain])
+        if min(chain) >= 0 and objects.spec_key(cand) not in seen:
+            seen.add(objects.spec_key(cand))
+            out.append(cand)
+
+    # Objeto por deck (7.3.0: EQ y TRIM): el mismo dato de otro deck con su número de deck.
+    for (f, b), spec in sorted(known.items(), key=lambda kv: str(kv[0])):
+        if f == field and b is not None and b != deck and spec.get("vtable_match"):
+            cand = dict(spec, vtable_match=dict(spec["vtable_match"], value=deck - 1))
+            cand.pop("_note", None)
+            if objects.spec_key(cand) not in seen:
+                seen.add(objects.spec_key(cand))
+                out.append(cand)
+            break
 
     others = sorted((b for (f, b) in known if f == field and b is not None and b != deck),
                     key=lambda b: (abs(b - deck), b))
@@ -1436,14 +1484,7 @@ def verify_deduced(console: Console, mem: Memory, field: str, deck: int | None, 
     else:
         what = f"{len(cands)} direcciones (la de Rekordbox {nearby[0]} y deducidas de otro deck)"
     console.say(f"    {field}{'' if deck is None else f' (deck {deck})'}: probando {what} (unas pocas acciones)…")
-    readers: dict[str, object] = {}
-
-    def read(spec):
-        t = spec["type"]
-        if t not in readers:
-            readers[t] = _raw_reader(mem, t)
-        return readers[t](spec["chain"])  # type: ignore[operator]
-
+    read = _spec_reader(mem)
     alive = list(cands)
     if field == "track_path" and tracks is not None and tracks.has_paths:
         for _ in range(2):                       # dos temas del set: solo vale la ruta exacta de cada uno
@@ -1640,10 +1681,13 @@ def run(mem: Memory, version: str, decks: list[int], fields: list[str], console:
         """Cadenas del mismo dato en OTROS decks: la misma cadena en dos decks lee el mismo sitio
         (visto en 7.3.0: COLOR del deck 1 y del 2 con la misma cadena)."""
         return {tuple(spec["chain"]) for (f, d), spec in state["known"].items()
-                if f == field and d is not None and d != deck}
+                if f == field and d is not None and d != deck and not spec.get("vtable")}
 
     def commit(items: list[Found]) -> None:
         """Cadenas de punteros de lo encontrado y escritura inmediata en <versión>.json."""
+        if not items:
+            return
+        items = by_object(items)
         if not items:
             return
         # Variables globales del módulo: la dirección ya es estable; no hace falta el mapa de punteros.
@@ -1705,19 +1749,51 @@ def run(mem: Memory, version: str, decks: list[int], fields: list[str], console:
         if on_saved is not None:
             on_saved(out, items)
 
-    def commit_spec(field: str, deck: int | None, spec: dict) -> None:
+    def by_object(items: list[Found]) -> list[Found]:
+        """Mandos dentro de un objeto con vtable: se guardan por objeto (aguanta reinicios, y los
+        demás decks se deducen con el número de deck); devuelve lo que sigue por cadena."""
+        rest: list[Found] = []
+        done: set[tuple] = set()
+        for f in items:
+            key = (f.field, f.deck)
+            if key in done:
+                continue
+            if f.field in OBJECT_FIELDS and not (mod_lo <= f.address < mod_hi):
+                spec = objects.object_spec(mem, f.address, f.dtype, f.extra, f.deck)
+                if spec is not None:
+                    used = {objects.spec_key(s) for (fl, d), s in state["known"].items()
+                            if fl == f.field and d != f.deck}
+                    if objects.spec_key(spec) not in used:
+                        console.say(f"    ✓ {f.field}" + (f" deck {f.deck}" if f.deck else "")
+                                    + f": dentro de un objeto (vtable {spec['vtable']}"
+                                    + (f", deck en +{spec['vtable_match']['at']}" if spec.get("vtable_match") else "")
+                                    + "): se guarda por objeto, aguanta reinicios.")
+                        done.add(key)
+                        commit_spec(f.field, f.deck, dict(spec, _note="por objeto (vtable), calibrado"),
+                                    address=f.address)
+                        continue
+            rest.append(f)
+        return [f for f in rest if (f.field, f.deck) not in done]
+
+    def commit_spec(field: str, deck: int | None, spec: dict, address: int | None = None) -> None:
         """Guarda una cadena ya conocida (deducida o de una versión cercana, y comprobada) sin buscar
         punteros."""
         data = {"version": version, "module": module, "pointer_size": 8,
                 "decks": {str(deck): {field: spec}} if deck is not None else {},
                 "global": {field: spec} if deck is None else {}}
         merge_into_file(out, data)
-        extra = {k: v for k, v in spec.items() if k not in ("chain", "type") and not k.startswith("_")}
+        extra = {k: v for k, v in spec.items()
+                 if k not in ("chain", "type", "vtable", "vtable_match") and not k.startswith("_")}
         save_candidates(cand_path, {cand_key(field, deck): {
             "field": field, "deck": deck, "type": spec["type"], "extra": extra, "chains": [spec["chain"]],
             "chain_meta": {" ".join(spec["chain"]): {"type": spec["type"], "extra": extra}}}})
         state["known"][(field, deck)] = spec
-        addr = resolve(mem, [int(x, 16) for x in spec["chain"]]) or 0
+        if address is not None:
+            addr = address
+        elif spec.get("vtable"):
+            addr = 0
+        else:
+            addr = resolve(mem, [int(x, 16) for x in spec["chain"]]) or 0
         found = Found(field, deck, addr, spec["type"], extra)
         state["found"].append(found)          # el deck master se busca cerca de los demás datos del deck
         console.say(f"    ✓ guardado: {field}" + (f" (deck {deck})" if deck is not None else ""))
@@ -1781,7 +1857,8 @@ def run(mem: Memory, version: str, decks: list[int], fields: list[str], console:
             cands, _extra = scan_range_control(
                 console, mem, "fader", f"Baja el fader de canal del deck {deck} del todo",
                 f"Sube el fader de canal del deck {deck} del todo",
-                f"Pon el fader de canal del deck {deck} más o menos a la mitad")
+                f"Pon el fader de canal del deck {deck} más o menos a la mitad",
+                early=_shape_filter(console, mem, objects.object_shapes(out.parent, version, field, deck), deck))
             items += [Found("fader", deck, a, dt, ex) for a, dt, ex in _range_picks(console, cands, "fader", mem=mem)]
         elif (field in PAIRED_FIELDS and deck is not None and
               (pair := _pair_for(field, deck, plan, done_pairs, state["known"])) is not None):
@@ -1794,8 +1871,9 @@ def run(mem: Memory, version: str, decks: list[int], fields: list[str], console:
                       for a, dt, ex in _range_picks(console, cb, f"{label} deck {pair}", mem=mem)]
         elif field in RANGE_SCANS and deck is not None:
             lo_t, hi_t, mid_t, label = RANGE_SCANS[field]
-            cands, _extra = scan_range_control(console, mem, field, lo_t.format(d=deck), hi_t.format(d=deck),
-                                               mid_t.format(d=deck))
+            cands, _extra = scan_range_control(
+                console, mem, field, lo_t.format(d=deck), hi_t.format(d=deck), mid_t.format(d=deck),
+                early=_shape_filter(console, mem, objects.object_shapes(out.parent, version, field, deck), deck))
             items += [Found(field, deck, a, dt, ex) for a, dt, ex in _range_picks(console, cands, label, mem=mem)]
         elif field == "is_master":
             continue                       # se busca junto, más abajo
@@ -1888,6 +1966,21 @@ def _raw_reader(mem: Memory, ftype: str):
     def read(chain_hex: list[str]):
         try:
             return read_field(acc, FieldSpec.from_dict("x", {"chain": chain_hex, "type": ftype}))
+        except Exception:  # noqa: BLE001
+            return None
+    return read
+
+
+def _spec_reader(mem: Memory):
+    """Lee el valor crudo de una especificación completa (cadena, o objeto por vtable)."""
+    from rkbx_practice.memory.offsets import FieldSpec
+    from rkbx_practice.memory.reader import read_field
+    acc = _Access(mem)            # uno solo: la búsqueda de cada vtable se hace una vez
+
+    def read(spec: dict):
+        keep = {k: spec[k] for k in ("chain", "type", "vtable", "vtable_match", "max_len") if k in spec}
+        try:
+            return read_field(acc, FieldSpec.from_dict("x", keep))
         except Exception:  # noqa: BLE001
             return None
     return read
