@@ -141,6 +141,12 @@ ol.tracks li.warnrow .rel { color: var(--warn); }
 .ver li.off { color: var(--t3); } .ver li.off::before { content: "–"; color: var(--t3); }
 .ver.empty { color: var(--t3); font-size: 14px; }
 
+.soon { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.soon > div { background: var(--s1); border: 1px solid var(--line); border-radius: 16px; padding: 24px; display: grid; gap: 8px; align-content: start; }
+.soon .tag { font-size: 13px; color: var(--t3); }
+.soon p { color: var(--t2); font-size: 15px; }
+.sha { margin-top: 12px; font-size: 13px; color: var(--t3); }
+.sha a { color: var(--t2); }
 .plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .plan { background: var(--s1); border: 1px solid var(--line); border-radius: 16px; padding: 24px; display: grid; gap: 16px; align-content: start; }
 .plan.rec { border-color: var(--line2); background: var(--s2); }
@@ -173,7 +179,7 @@ footer p { max-width: 40em; margin-top: 8px; }
   .hero { padding-block: 32px 64px; } section { padding-block: 64px; }
   .app-body { grid-template-columns: minmax(0, 1fr); } .mixer { display: none; }
   .wv.zm { height: 80px; }
-  .feat, .steps, .plans { grid-template-columns: minmax(0, 1fr); }
+  .feat, .steps, .plans, .soon { grid-template-columns: minmax(0, 1fr); }
   .feat > div:nth-child(even) { padding-left: 0; border-left: 0; }
   .cta { grid-template-columns: minmax(0, 1fr); padding: 24px; }
   footer .wrap { grid-template-columns: minmax(0, 1fr); }
@@ -185,7 +191,7 @@ footer p { max-width: 40em; margin-top: 8px; }
 <header>
   <div class="wrap">
     <a class="brand" href="#inicio" aria-label="{{BRAND}}, inicio"><span class="logo" aria-hidden="true"><i style="height:40%;background:var(--d1)"></i><i style="height:100%;background:var(--d2)"></i><i style="height:65%;background:var(--d1)"></i><i style="height:85%;background:var(--d2)"></i></span>{{BRAND}}</a>
-    <nav class="links"><a href="#funciones">Funciones</a><a href="#sesiones">Sesiones</a><a href="#como-funciona">Cómo funciona</a><a href="#planes">Planes</a></nav>
+    <nav class="links"><a href="#funciones">Funciones</a><a href="#sesiones">Sesiones</a><a href="#como-funciona">Cómo funciona</a><a href="#proximamente">Próximamente</a><a href="#planes">Planes</a></nav>
     <div class="right">{{LANGS}}<a class="enter" href="/entrar" id="navEnter">Entrar</a><a class="btn main" href="#descargar">Descargar</a></div>
   </div>
 </header>
@@ -284,6 +290,17 @@ footer p { max-width: 40em; margin-top: 8px; }
   </div>
 </section>
 
+<section id="proximamente">
+  <div class="wrap">
+    <div class="head"><h2>Lo que viene</h2><p>Los siguientes pasos en los que estamos trabajando. Todavía no están disponibles.</p></div>
+    <div class="soon">
+      <div><span class="tag">Próximamente</span><h3>Mixlight: luces automáticas</h3><p>Luces LED que siguen tu mezcla solas: leen el análisis de Rekordbox (beats, frases, subidas y drops) y cambian de efecto al ritmo del tema que suena. Para DJs que empiezan, un controlador LED Plug &amp; Play listo para enchufar, sin soldar ni configurar nada.</p></div>
+      <div><span class="tag">Próximamente</span><h3>Mixxx y Engine DJ</h3><p>Además de Rekordbox, reconocimiento de Mixxx y Engine DJ: sesiones con tu biblioteca, tachado automático y grabación de tus mezclas, uses el programa que uses.</p></div>
+      <div><span class="tag">Próximamente</span><h3>Controlador LED DIY</h3><p>Si prefieres montarlo tú: los archivos para construir tu propio controlador LED, con el esquema, la lista de piezas, la placa y el programa para la placa ESP32.</p></div>
+    </div>
+  </div>
+</section>
+
 <section id="planes">
   <div class="wrap">
     <div class="head"><h2>La app es gratis. La nube, cuando la quieras</h2><p>Con una cuenta gratis grabas y revisas las sesiones en tu PC. Con un plan de pago guardas más sesiones en la nube para revisarlas desde cualquier sitio y compartirlas de forma privada.</p></div>
@@ -295,7 +312,8 @@ footer p { max-width: 40em; margin-top: 8px; }
 <section id="descargar" style="border-top:0;padding-top:0">
   <div class="wrap">
     <div class="cta">
-      <div><h2>Graba tu próxima sesión</h2><p>Descarga la app, elige una playlist y empieza a practicar con tu propia música.</p></div>
+      <div><h2>Graba tu próxima sesión</h2><p>Descarga la app, elige una playlist y empieza a practicar con tu propia música.</p>
+        <p class="sha" id="shaLine" hidden>Instalador sin firmar: si Windows avisa, pulsa «Más información → Ejecutar de todas formas». Comprueba que es el original con su <a id="shaLink" href="#">suma SHA-256</a>.</p></div>
       <div class="ctas">
         <a class="btn main" id="dlBtn" href="#descargar"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg><span id="dlText">Descargar para Windows</span></a>
         <a class="btn" href="/entrar?registro=1">Crear cuenta gratis</a>
@@ -308,7 +326,7 @@ footer p { max-width: 40em; margin-top: 8px; }
 <footer>
   <div class="wrap">
     <div><b style="color:var(--t1);font-weight:500">{{BRAND}}</b><p>No está afiliado a AlphaTheta ni a Pioneer DJ. «rekordbox» es una marca de AlphaTheta Corporation. Necesitas tu propia licencia de Rekordbox.</p></div>
-    <div><nav><a href="/privacidad">Privacidad</a><a href="/terminos">Términos</a><a href="mailto:soporte@mixreplay.com">Soporte</a><a href="/retirada">Retirada de contenido</a><a href="/entrar">Entrar</a></nav><p>© 2026 {{BRAND}}</p></div>
+    <div><nav><a href="/privacidad">Privacidad</a><a href="/terminos">Términos</a><a href="https://discord.gg/2ucJTGUGzM" target="_blank" rel="noopener">Comunidad (Discord)</a><a href="mailto:soporte@mixreplay.com">Soporte</a><a href="/retirada">Retirada de contenido</a><a href="/entrar">Entrar</a></nav><p>© 2026 {{BRAND}}</p></div>
   </div>
 </footer>
 
@@ -487,7 +505,7 @@ footer p { max-width: 40em; margin-top: 8px; }
       <a class="btn${p.key === "pro" ? " main" : ""}" href="/entrar?registro=1">${p.key === "free" ? "Crear cuenta gratis" : p.available ? "Empezar" : "Próximamente"}</a></div>`; }).join("");
     $("plansNote").textContent = `Precios al mes con IVA incluido. Pago mensual, cancela cuando quieras. ` +
       `Tu cuenta se puede usar en ${d.max_app_devices} PCs con la app.`;
-    if (d.download_url) { $("dlBtn").href = d.download_url; }
+    if (d.download_url) { $("dlBtn").href = "/descargar"; $("shaLink").href = d.download_url + ".sha256.txt"; $("shaLine").hidden = false; }
     else { $("dlBtn").setAttribute("aria-disabled", "true"); $("dlText").textContent = "Windows · Próximamente"; $("dlBtn").removeAttribute("href"); }
   }).catch(() => {});
 

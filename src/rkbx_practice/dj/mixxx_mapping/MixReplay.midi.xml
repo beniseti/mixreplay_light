@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MixxxControllerPreset mixxxVersion="2.4.0+" schemaVersion="1">
+    <info>
+        <name>MixReplay</name>
+        <author>MixReplay</author>
+        <description>Envía a MixReplay (por un puerto MIDI virtual) el estado de los decks: tema, BPM, posición, play, fader, EQ, TRIM, filtro, loops y crossfader. Solo lee: no cambia nada en Mixxx. Úsalo en el puerto MIDI virtual (loopMIDI) «MixReplay», junto al mapeo de tu controladora.</description>
+    </info>
+    <controller id="MixReplay">
+        <scriptfiles>
+            <file filename="MixReplay.js" functionprefix="MixReplay"/>
+        </scriptfiles>
+        <controls/>
+        <outputs/>
+    </controller>
+</MixxxControllerPreset>

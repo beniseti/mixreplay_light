@@ -90,6 +90,7 @@ Fx parseFx(const char* n) {
       {"breathe", Fx::Breathe}, {"alternate", Fx::Alternate}, {"chase", Fx::Chase},
       {"wave", Fx::Wave},     {"twinkle", Fx::Twinkle}, {"flash", Fx::Flash},
       {"strobe", Fx::Strobe}, {"rainbow", Fx::Rainbow}, {"build", Fx::Build}, {"prebuild", Fx::Prebuild},
+      {"build_light", Fx::BuildLight}, {"buildlight", Fx::BuildLight},
       {"identify", Fx::Identify}, {"identificar", Fx::Identify}, {"layout", Fx::Layout},
       {"brightness", Fx::Brightness}, {"brillo", Fx::Brightness},
       {"sync", Fx::Sync},
@@ -472,6 +473,13 @@ void Engine::apply(const Command& c, uint32_t now) {
       z.ov.color = c.hasColor ? c.color : dfltColor;
       z.ov.hz = c.hz > 0 ? c.hz : 12;
       z.ov.speed = c.speed > 0 ? c.speed : 0.5f;
+      z.ov.boost = c.boost >= 0 ? (int16_t)brightnessFromPercent(c.boost) : (int16_t)-1;
+    };
+    auto clearBase = [&]() {
+      Base off;
+      off.mode = Mode::Solid;
+      off.color = RGB{0, 0, 0};
+      setBase(off);
     };
     Base b;
     b.bpm = bpm;
@@ -515,13 +523,27 @@ void Engine::apply(const Command& c, uint32_t now) {
         setBase(b);
         break;
       case Fx::Flash: over(Fx::Flash, 200, RGB{255, 255, 255}); break;
-      case Fx::Strobe: over(Fx::Strobe, 1000, RGB{255, 255, 255}); break;
-      case Fx::Rainbow: over(Fx::Rainbow, 4000, RGB{255, 255, 255}); break;
-      case Fx::Build: over(Fx::Build, 8000, RGB{255, 255, 255}); break;
-      case Fx::Prebuild: over(Fx::Prebuild, 16000, RGB{0, 80, 255}); break;
+      // Strobe, subidas y arcoíris ocupan las luces: el efecto de fondo anterior se apaga (visto por
+      // el usuario: «cuando se hacen algunos efectos el efecto anterior no se apaga»).
+      case Fx::Strobe: clearBase(); over(Fx::Strobe, 1000, RGB{255, 255, 255}); break;
+      case Fx::Rainbow: clearBase(); over(Fx::Rainbow, 4000, RGB{255, 255, 255}); break;
+      case Fx::Build: clearBase(); over(Fx::Build, 8000, RGB{255, 255, 255}); break;
+      case Fx::BuildLight: clearBase(); over(Fx::BuildLight, 8000, RGB{0, 80, 255}); break;
+      case Fx::Prebuild: clearBase(); over(Fx::Prebuild, 16000, RGB{0, 80, 255}); break;
       case Fx::Identify: over(Fx::Identify, 6000, RGB{255, 255, 255}); break;
       case Fx::Unknown:
       default: over(Fx::Unknown, 600, RGB{160, 0, 255}); break;
+    }
+    // Arranque fuerte (pedido del usuario: «después de strobe → off el efecto tiene que comenzar
+    // fuerte y luego ya puede relajar»): destello del color del efecto que se apaga en `punch` beats.
+    bool isBase = c.fx == Fx::Color || c.fx == Fx::Pulse || c.fx == Fx::Breathe || c.fx == Fx::Alternate ||
+                  c.fx == Fx::Chase || c.fx == Fx::Wave || c.fx == Fx::Twinkle;
+    if (c.punch > 0 && isBase) {
+      z.ov.fx = Fx::Flash;
+      z.ov.start = now;
+      z.ov.durMs = (uint32_t)(c.punch * beatMs(bpm));
+      z.ov.color = (b.color.r | b.color.g | b.color.b) ? b.color : RGB{255, 255, 255};
+      z.ov.boost = c.boost >= 0 ? (int16_t)brightnessFromPercent(c.boost) : (int16_t)-1;
     }
   }
 }
@@ -566,7 +588,9 @@ RGB Engine::baseColor(const Base& b, uint32_t now, int zone, float sx, int strip
       float half = bm / 2;
       uint32_t slot = (uint32_t)(el / half);
       float ph = fmodf(el, half) / half;
-      RGB bg = scale(b.color2, 0.12f + 0.08f * sinf(el / 900.0f + k));
+      // Fondo apagado (pedido del usuario: «twinkle tiene demasiada luz de fondo»); `floor` lo enciende.
+      float lo = b.floor >= 0 ? b.floor : 0.0f;
+      RGB bg = scale(b.color2, lo * (0.8f + 0.2f * sinf(el / 900.0f + k)));
       return hash01(k, slot) < b.density ? mix(bg, b.color, 1 - ph) : bg;
     }
     case Mode::Solid:
@@ -582,8 +606,32 @@ RGB Engine::zoneBase(const Zone& z, uint32_t now, int zone, float sx, int strip,
   return mix(baseColor(z.prev, now, zone, sx, strip, k), cur, (float)since / BASE_FADE_MS);
 }
 
+static inline RGB scale8(RGB c, uint8_t b) {
+  return RGB{(uint8_t)((c.r * (b + 1)) >> 8), (uint8_t)((c.g * (b + 1)) >> 8), (uint8_t)((c.b * (b + 1)) >> 8)};
+}
+
+// Color final de una luz con la intensidad máxima aplicada. Flash y strobe usan la suya
+// (pedido del usuario: que los destellos y el golpe del drop luzcan más que el resto).
 RGB Engine::ledColor(const Zone& z, uint32_t now, int zone, int i, int n, float x, float sx, int strip,
                      uint32_t k) const {
+  const Overlay& o = z.ov;
+  uint32_t el = now - o.start;
+  bool hit = (o.fx == Fx::Flash || o.fx == Fx::Strobe) && el < o.durMs;
+  if (!hit) return scale8(ledColorRaw(z, now, zone, i, n, x, sx, strip, k), master_);
+  RGB base = scale8(zoneBase(z, now, zone, sx, strip, k), master_);
+  uint8_t lvl = o.boost >= 0 ? (uint8_t)o.boost : flash_;
+  if (lvl < master_) lvl = master_;
+  RGB c = scale8(o.color, lvl);
+  float p = (float)el / o.durMs;
+  if (o.fx == Fx::Flash) return mix(base, c, powf(1 - p, 1.6f));
+  uint32_t halfMs = (uint32_t)(1000.0f / o.hz / 2);
+  bool on = halfMs == 0 || (el / halfMs) % 2 == 0;
+  return on ? c : scale(base, 0.15f);
+}
+
+RGB Engine::ledColorRaw(const Zone& z, uint32_t now, int zone, int i, int n, float x, float sx, int strip,
+                        uint32_t k) const {
+  (void)n;
   RGB base = zoneBase(z, now, zone, sx, strip, k);
   const Overlay& o = z.ov;
   if (o.fx == Fx::None) return base;
@@ -611,12 +659,21 @@ RGB Engine::ledColor(const Zone& z, uint32_t now, int zone, int i, int n, float 
       if (p - x < edge) return mix(scale(o.color, lvl), RGB{255, 255, 255}, 0.6f * (1 - (p - x) / edge));
       return mix(dim, o.color, lvl);
     }
-    case Fx::Build: {                                     // tensión: más brillo y parpadeo más rápido
-      float hz = 1 + 15 * p * p;
-      bool on = ((uint32_t)(el / 1000.0f * hz * 2)) % 2 == 0;
-      float lit = n * (0.2f + 0.8f * p);
-      RGB dim = scale(base, 0.3f);
-      return fabsf(i - (n - 1) / 2.0f) <= lit / 2 ? mix(dim, o.color, on ? 0.25f + 0.75f * p : 0.1f * p) : dim;
+    case Fx::Build: {      // trozos que se encienden al azar y se van sumando hasta llenarlo todo
+      uint32_t piece = k / 2;                              // trozos de 2 luces
+      float th = hash01(piece, 0xB11Du) * 0.9f;            // momento en que se enciende (0..0,9)
+      if (p < th) return base;
+      float age = p - th;
+      float lvl = (0.45f + 0.55f * p) * (0.85f + 0.15f * sinf(el / 60.0f + piece));
+      RGB c = scale(o.color, lvl > 1 ? 1 : lvl);
+      return age < 0.05f ? mix(c, RGB{255, 255, 255}, 0.7f * (1 - age / 0.05f)) : c;   // chispazo al encenderse
+    }
+    case Fx::BuildLight: { // subida suave: trozos al azar, más tenues, que solo llenan ~60 %
+      uint32_t piece = k / 2;
+      float q = 0.6f * p - hash01(piece, 0xB11Du);
+      if (q <= 0) return base;
+      float fade = q / 0.05f > 1 ? 1 : q / 0.05f;
+      return scale(o.color, (0.15f + 0.3f * p) * fade);
     }
     case Fx::Identify: {                                  // cada zona con su color; 1.er píxel blanco
       if (i == 0) return RGB{255, 255, 255};

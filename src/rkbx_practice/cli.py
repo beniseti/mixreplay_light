@@ -153,7 +153,7 @@ def cmd_live(cfg, args) -> int:
     class Listener:
         def on_status(self, s):
             state["status"] = s
-            _out(f"\n[{s.mode.label_es}] Rekordbox {s.version or '?'} — {s.message}")
+            _out(f"\n[{s.mode.label_es}] {s.software} {s.version or ''} — {s.message}")
 
         def on_snapshot(self, s):
             state["snap"] = s
@@ -173,7 +173,7 @@ def cmd_live(cfg, args) -> int:
                 path = ctl.stop_recording()
                 why = (f"{cfg.audio.auto_stop_silence_s / 60:g} min sin sonido" if reason == "silence"
                        else f"duración máxima de {cfg.audio.max_duration_s / 3600:g} h")
-                _out(f"\nGrabación parada sola ({why}): sesión guardada en {path}")
+                _out(f"\nGrabación parada sola ({why}): " + (f"sesión guardada en {path}" if path else "sin audio, no se guardó"))
                 if cfg.cloud.auto_upload:
                     _cloud_upload_paths(cfg, [path])
             evs, state["events"] = state["events"], []
@@ -205,7 +205,7 @@ def cmd_live(cfg, args) -> int:
     finally:
         if ctl.recorder.recording:
             path = ctl.stop_recording()
-            _out(f"\nSesión guardada en {path}")
+            _out(f"\nSesión guardada en {path}" if path else "\nSin audio: la sesión no se ha guardado")
             if path and cfg.cloud.auto_upload:
                 _cloud_upload_paths(cfg, [path])
         ctl.stop_live()
@@ -507,8 +507,48 @@ def cmd_offsets(cfg, args) -> int:
     return 0
 
 
+def cmd_dj_status(cfg, args) -> int:
+    from .dj import all_backends, detect_running, resolve_backend
+    running = {b.id for b in detect_running()}
+    chosen = resolve_backend(cfg)
+    _out(f"Programa de DJ: {chosen.name} (dj.software = {cfg.dj.software})")
+    for b in all_backends().values():
+        path = b.default_library_path(cfg)
+        state = "abierto" if b.id in running else "cerrado"
+        exists = "✓" if path is not None and path.exists() else "—"
+        _out(f"  {'►' if b is chosen else ' '} {b.name:<10} {state:<8} biblioteca {exists} {path or '?'}")
+    return 0
+
+
+def cmd_dj_midi_ports(cfg, args) -> int:
+    from .dj.midi import MidiUnavailable, input_names
+    try:
+        names = input_names()
+    except MidiUnavailable as exc:
+        _out(str(exc))
+        return 1
+    _out("Puertos MIDI de entrada:" if names else "No hay puertos MIDI de entrada.")
+    for n in names:
+        _out(f"  {n}")
+    return 0
+
+
+def cmd_dj_mixxx_install(cfg, args) -> int:
+    from .dj.mixxx import install_mapping
+    try:
+        files = install_mapping(Path(args.target) if args.target else None)
+    except Exception as exc:  # noqa: BLE001
+        _out(f"No se pudo copiar el mapeo: {exc}")
+        return 1
+    for f in files:
+        _out(f"Copiado: {f}")
+    _out("En Mixxx: Preferencias → Controladores → el puerto MIDI virtual «"
+         f"{cfg.dj.mixxx.midi_port}» → Mapeo «MixReplay» → Activado → Aplicar.")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="rkbx-practice", description="Asistente de práctica para Rekordbox")
+    p = argparse.ArgumentParser(prog="rkbx-practice", description="Asistente de práctica para DJ (Rekordbox, Mixxx, Serato DJ, VirtualDJ)")
     p.add_argument("--config", help="Ruta a config.json")
     p.add_argument("--library-json", help="Usar una biblioteca exportada (JSON) en lugar de master.db")
     p.add_argument("--demo", action="store_true",
@@ -516,7 +556,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-v", "--verbose", action="store_true")
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    lib = sub.add_parser("library", help="Biblioteca de Rekordbox").add_subparsers(dest="sub", required=True)
+    lib = sub.add_parser("library", help="Biblioteca del programa de DJ").add_subparsers(dest="sub", required=True)
     lib.add_parser("list", help="Lista carpetas y playlists").set_defaults(func=cmd_library_list)
     sp = lib.add_parser("show", help="Muestra los temas de una carpeta/playlist")
     sp.add_argument("name", help="Nombre, ruta Carpeta/Playlist o ID")
@@ -587,6 +627,16 @@ def build_parser() -> argparse.ArgumentParser:
     cl.add_parser("open", help="Abrir mi cuenta en el navegador").set_defaults(func=cmd_cloud_open)
 
     sub.add_parser("offsets", help="Versión de Rekordbox y offsets disponibles").set_defaults(func=cmd_offsets)
+
+    dj = sub.add_parser("dj", help="Programa de DJ (Rekordbox, Mixxx, Serato DJ, VirtualDJ)") \
+        .add_subparsers(dest="sub", required=True)
+    dj.add_parser("status", help="Qué programa usa la app y dónde está cada biblioteca") \
+        .set_defaults(func=cmd_dj_status)
+    dj.add_parser("midi-ports", help="Puertos MIDI de entrada (Mixxx, controladora para Serato)") \
+        .set_defaults(func=cmd_dj_midi_ports)
+    sp = dj.add_parser("mixxx-install", help="Copia el mapeo de MixReplay a la carpeta de mapeos de Mixxx")
+    sp.add_argument("--target", help="Carpeta de destino (por defecto %%LOCALAPPDATA%%\\Mixxx\\controllers)")
+    sp.set_defaults(func=cmd_dj_mixxx_install)
 
     # Órdenes de los complementos instalados (p. ej. «lights»)
     from . import addons

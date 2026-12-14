@@ -1,7 +1,7 @@
 # Otros programas de DJ: Mixxx, Serato DJ y VirtualDJ (investigación, diciembre 2026)
 
 Encargo del usuario: llevar MixReplay (sesiones, tachado en vivo, grabación y detecciones) a Mixxx,
-Serato DJ y VirtualDJ. **Solo investigación; no hay código hasta que el usuario elija el enfoque.**
+Serato DJ y VirtualDJ. Decisión del usuario (13 diciembre 2026): **los tres a la vez**; Mixxx con mapeo JS + MIDI virtual, Serato con historial + MIDI de la controladora, VirtualDJ con OSC nativo. Implementado en `src/rkbx_practice/dj/` (ver «Implementación» al final); **sin comprobar en real**.
 Datos necesarios por deck: tema cargado, BPM, posición, play, fader, EQ HI/MID/LOW, TRIM; global:
 crossfader. Biblioteca: temas (ruta, BPM, tonalidad, duración), playlists, rejilla y forma de onda.
 
@@ -78,3 +78,24 @@ VirtualDJ para sondeo rápido (se satura), historial de VirtualDJ (tras `history
   calibración y offsets se quedan como Rekordbox. Web: título y textos «práctica para DJs con
   Rekordbox, Mixxx, Serato y VirtualDJ» solo cuando cada uno funcione; tabla de compatibilidad por
   programa; aviso de marcas ampliado (Serato Limited, Atomix Productions; Mixxx es libre).
+
+## Implementación (diciembre 2026, sin comprobar en real)
+
+- `dj/__init__.py`: registro, `resolve_backend` (`dj.software`; `auto` = el programa abierto, si no
+  `dj.last_used`, si no Rekordbox), `detect_running` (`dj/processes.py`, lista de procesos de Windows
+  con ctypes). `library.load_library` abre la biblioteca del programa elegido y la marca
+  (`InMemoryLibrary.dj_backend`); `PracticeController.backend` crea la fuente en vivo y el lector de
+  rejillas (`BeatGridCache(raw_keys=True)`). `ConnectionStatus.software` lleva el nombre a la ventana.
+- `DeckState.track_path` es ahora la clave del tema de cada programa: ruta ANLZ (Rekordbox),
+  `mixxx:<id>` (Mixxx), ruta del audio (Serato, VirtualDJ). `InMemoryLibrary.track_by_file_path`.
+- Mixxx: `dj/mixxx.py`, `dj/mixxx_protocol.py` (SysEx), `dj/mixxx_mapping/MixReplay.{midi.xml,js}`
+  (probado con Node y un Mixxx simulado). Rejilla del protobuf `beats` sin dependencia.
+- Serato: `dj/serato.py` (historial 4.x, biblioteca 4.x por nombres de columna —esquema sin
+  confirmar—, posición estimada), `dj/serato_files.py` (database V2 y crates de 3.x),
+  `dj/controllers.py` (DDJ-FLX4/DDJ-400, sacado del mapeo de Mixxx). Sin rejilla (GEOB pendiente).
+- VirtualDJ: `dj/virtualdj.py` (database.xml, m3u/vdjfolder, OSC con suscripción y consulta de
+  respaldo a 10 Hz; VDJScript corregible en `dj.virtualdj.scripts`), `dj/osc.py`.
+- MIDI: `dj/midi.py` con `mido` + `python-rtmidi` (extra `midi`).
+- Calibración, offsets y luces siguen siendo solo de Rekordbox (las luces usan el análisis ANLZ).
+- Textos generalizados en la ventana: estado de conexión, «Buscando …», animación de arranque. Web y
+  textos de calibración sin cambiar (pendiente de decidir cuándo anunciar los otros programas).

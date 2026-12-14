@@ -244,6 +244,48 @@ int main() {
   lv.apply(bc, 3000);                       // el motor no cambia ninguna zona
   CHECK(lv.commandsApplied() == before + 1);
 
+  // --- destellos por encima de la intensidad general (flash, strobe, golpe del drop)
+  {
+    Engine fe;
+    StripLayout one[1] = {{4, 1, 0}};
+    fe.setLayout(one, 1);
+    RGB fb[4];
+    RGB* fo[1] = {fb};
+    Command col;
+    col.fx = Fx::Color;
+    col.color = RGB{255, 255, 255};
+    col.hasColor = true;
+    fe.apply(col, 0);
+    fe.setBrightness(brightnessFromPercent(50), brightnessFromPercent(100));
+    fe.render(5000, fo);
+    CHECK(fb[0].r == 64);                                // fondo a la intensidad general
+    Command fl;
+    fl.fx = Fx::Flash;
+    fl.color = RGB{255, 0, 0};
+    fl.hasColor = true;
+    fl.durMs = 1000;
+    fe.apply(fl, 6000);
+    fe.render(6000, fo);
+    CHECK(fb[0].r == 255 && fb[0].g == 0);              // el destello sale al 100 %
+    fl.boost = 70;                                       // intensidad propia de este destello
+    fe.apply(fl, 7000);
+    fe.render(7000, fo);
+    CHECK(fb[0].r == brightnessFromPercent(70));
+    fl.boost = 10;                                       // nunca por debajo de la general
+    fe.apply(fl, 8000);
+    fe.render(8000, fo);
+    CHECK(fb[0].r == 64);
+    Command sb;
+    sb.fx = Fx::Strobe;
+    sb.durMs = 1000;
+    fe.apply(sb, 9000);
+    fe.render(9000, fo);
+    CHECK(fb[0].r == 255 && fb[0].g == 255);            // strobe encendido al 100 %
+    fe.setBrightness(brightnessFromPercent(50), brightnessFromPercent(50));
+    fe.render(9001, fo);
+    CHECK(fb[0].r == 64);                                // destellos = general
+  }
+
   // --- escenario: posición de las tiras en la sala (vista desde arriba)
   Engine st;
   StripLayout two[2] = {{10, 2, 0}, {10, 2, 0}};
@@ -366,6 +408,77 @@ int main() {
   fe.apply(pd, 0);
   fe.render(1990, flo);
   CHECK(fo[0].r >= 60);
+
+  // --- pedidos del usuario (diciembre 2026): twinkle sin fondo, strobe/build apagan el fondo anterior,
+  //     build de trozos al azar que se va llenando, build suave y arranque fuerte («punch»)
+  {
+    Engine e;
+    StripLayout one[1] = {{40, 1, 0}};
+    e.setLayout(one, 1);
+    RGB px[40];
+    RGB* out[1] = {px};
+    auto lit = [&](uint32_t t) {
+      e.render(t, out);
+      int nlit = 0;
+      for (auto& c : px) nlit += (c.r | c.g | c.b) ? 1 : 0;
+      return nlit;
+    };
+    Command tw;
+    tw.fx = Fx::Twinkle;
+    tw.color = RGB{0, 0, 255};
+    tw.hasColor = true;
+    tw.color2 = RGB{255, 0, 255};
+    tw.hasColor2 = true;
+    tw.density = 0.0001f;                     // casi ningún destello: lo que se ve es el fondo
+    e.apply(tw, 0);
+    CHECK(lit(1000) == 0);                    // fondo apagado
+    Command al;
+    al.fx = Fx::Alternate;
+    al.color = RGB{255, 0, 0};
+    al.hasColor = true;
+    al.color2 = RGB{255, 0, 0};
+    al.hasColor2 = true;
+    e.apply(al, 2000);
+    CHECK(lit(2500) == 40);
+    Command st;
+    st.fx = Fx::Strobe;
+    st.durMs = 1000;
+    st.hz = 4;                                // 125 ms encendido / 125 ms apagado
+    e.apply(st, 3000);
+    CHECK(lit(3200) == 0);                    // momento apagado del strobe: el fondo anterior ya no se ve
+    Command bu;
+    bu.fx = Fx::Build;
+    bu.durMs = 10000;
+    e.apply(bu, 5000);
+    int early = lit(5000 + 1500), late = lit(5000 + 8000), end = lit(5000 + 9950);
+    CHECK(early > 0 && early < late && late <= end && end == 40);   // se va completando
+    Command bl;
+    bl.fx = Fx::BuildLight;
+    bl.durMs = 10000;
+    CHECK(parseFx("build_light") == Fx::BuildLight);
+    e.apply(bl, 20000);
+    int light = lit(20000 + 9950);
+    CHECK(light > 0 && light < 40);           // suave: no llena todo
+    e.render(20000 + 9950, out);
+    int maxv = 0;
+    for (auto& c : px) maxv = c.b > maxv ? c.b : maxv;
+    CHECK(maxv <= 130);                       // y más tenue
+    Command pu;
+    pu.fx = Fx::Pulse;
+    pu.color = RGB{0, 255, 0};
+    pu.hasColor = true;
+    pu.bpm = 120;
+    pu.floor = 0;
+    pu.punch = 2;                             // arranque fuerte durante 2 beats (1 s a 120 BPM)
+    e.apply(pu, 40000);
+    e.render(40000 + 400, out);               // final del 1.er beat: el pulso solo ya casi no luce
+    int withPunch = px[0].g;
+    Command np = pu;
+    np.punch = 0;
+    e.apply(np, 50000);
+    e.render(50000 + 400, out);
+    CHECK(withPunch > px[0].g + 60);
+  }
 
   if (failures) {
     printf("%d fallos\n", failures);

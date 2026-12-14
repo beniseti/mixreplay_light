@@ -49,13 +49,13 @@ def _ease_out(x: float) -> float:
 class Splash(NeonBackground):
     W, H = 560, 340
 
-    def __init__(self):
+    def __init__(self, software: str = "Rekordbox"):
         super().__init__(glows=[(0.30, 0.40, 0.55, theme.PINK or "#FF2BD6", 0.20),
                                 (0.75, 0.70, 0.50, theme.CYAN or "#22E5FF", 0.16)])
         self.setWindowFlags(Qt.SplashScreen | Qt.FramelessWindowHint)
         self.setWindowTitle(APP_NAME)
         self.setFixedSize(self.W, self.H)
-        self.status = tr("Cargando la biblioteca de Rekordbox…")
+        self.status = tr("Cargando la biblioteca de {software}…", software=software)
         self._clock = QElapsedTimer()
         self._clock.start()
         self._done_at: float | None = None       # cuando acabó la carga (y pasó el tiempo mínimo)

@@ -18,7 +18,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QActionGroup, QBrush, QColor, QFont, QKeySequence
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog,
+from PySide6.QtWidgets import (QInputDialog, QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog,
                                QDoubleSpinBox, QFrame, QGridLayout, QHBoxLayout, QHeaderView,
                                QLabel, QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
                                QPlainTextEdit, QProgressBar, QPushButton, QSplitter, QTabWidget,
@@ -215,6 +215,7 @@ class HistoryDialog(QDialog):
         split = QSplitter(Qt.Horizontal)
         split.setHandleWidth(12)
         self.list = QListWidget()
+        self.list.setSelectionMode(QAbstractItemView.ExtendedSelection)   # borrar varias (Ctrl/Mayús)
         self.text = QPlainTextEdit()
         self.text.setReadOnly(True)
         mono = QFont(theme.mono_family() if theme.is_neon() else "Consolas")
@@ -241,6 +242,23 @@ class HistoryDialog(QDialog):
                                       "revisarla en cualquier navegador o compartirla de forma privada"))
         self.upload_btn.clicked.connect(self._upload)
         row.addWidget(self.upload_btn)
+        self.tracklist_btn = QPushButton(tr("📋 Copiar tracklist"))
+        self.tracklist_btn.setToolTip(tr("Copia la lista de temas con sus tiempos, lista para pegar en "
+                                         "Mixcloud o SoundCloud junto con el archivo de audio"))
+        self.tracklist_btn.clicked.connect(self._copy_tracklist)
+        row.addWidget(self.tracklist_btn)
+        share_btn = QPushButton(tr("📤 Compartir…"))
+        share_btn.setToolTip(tr("Publicar en SoundCloud o Mixcloud y compartir en Instagram, Facebook o X"))
+        share_btn.clicked.connect(self._share)
+        row.addWidget(share_btn)
+        rename_btn = QPushButton(tr("✏ Renombrar"))
+        rename_btn.clicked.connect(self._rename)
+        row.addWidget(rename_btn)
+        self.delete_btn = QPushButton(tr("🗑 Borrar"))
+        self.delete_btn.setToolTip(tr("Borra de este PC las sesiones elegidas (datos y audio). "
+                                      "Ctrl o Mayús + clic para elegir varias"))
+        self.delete_btn.clicked.connect(self._delete)
+        row.addWidget(self.delete_btn)
         row.addStretch(1)
         close = QPushButton(tr("Cerrar"))
         close.clicked.connect(self.accept)
@@ -266,7 +284,8 @@ class HistoryDialog(QDialog):
             try:
                 data = load_session(path)
                 label = (f"{data.get('started_at', '')[:16].replace('T', ' ')}  ·  "
-                         f"{data.get('source') or '—'}  ·  {len(data.get('transitions', []))} trans.")
+                         f"{data.get('name') or data.get('source') or '—'}  ·  "
+                         f"{len(data.get('transitions', []))} trans.")
             except Exception:  # noqa: BLE001
                 label = tr("{path} (ilegible)", path=path.name)
             if path.stem in uploaded:
@@ -283,6 +302,68 @@ class HistoryDialog(QDialog):
                                       "Pulsa «Iniciar grabación» para grabar una."))
             listen.setEnabled(False)           # sin sesiones no hay nada que escuchar ni subir
             self.upload_btn.setEnabled(False)
+
+    def _share(self) -> None:
+        item = self.list.currentItem()
+        if item is None:
+            return
+        from .share_dialog import ShareDialog
+        ShareDialog(item.data(Qt.UserRole), self.cfg.cloud.url, self).exec()
+
+    def _rename(self) -> None:
+        item = self.list.currentItem()
+        if item is None:
+            return
+        from ..history.recorder import rename_session
+        path = item.data(Qt.UserRole)
+        try:
+            cur = self._load(path)
+        except Exception:  # noqa: BLE001
+            return
+        name, ok = QInputDialog.getText(self, tr("Nombre de la sesión"), tr("¿Cómo quieres llamar a esta sesión?"),
+                                        text=cur.get("name") or cur.get("source") or "")
+        if not ok or not name.strip():
+            return
+        rename_session(path, name)
+        item.setText(f"{cur.get('started_at', '')[:16].replace('T', ' ')}  ·  {name.strip()}  ·  "
+                     f"{len(cur.get('transitions', []))} trans.")
+        self._select(item, None)
+
+    def _copy_tracklist(self) -> None:
+        item = self.list.currentItem()
+        if item is None:
+            return
+        from ..history.recorder import build_tracklist, tracklist_text
+        try:
+            data = self._load(item.data(Qt.UserRole))
+        except Exception:  # noqa: BLE001
+            return
+        text = tracklist_text(data.get("tracklist") or build_tracklist(data))
+        if not text:
+            self.cloud_label.setText(tr("Esta sesión no tiene temas identificados."))
+            return
+        QApplication.clipboard().setText(text)
+        self.cloud_label.setText(tr("Tracklist copiada. El audio está en {path}",
+                                    path=str(Path(item.data(Qt.UserRole)).parent)))
+
+    def _delete(self) -> None:
+        items = self.list.selectedItems()
+        if not items:
+            return
+        if len(items) == 1:
+            msg = tr("¿Borrar esta sesión y su audio de este PC? No se puede deshacer.\n\n{name}",
+                     name=items[0].text())
+        else:
+            msg = tr("¿Borrar {n} sesiones y su audio de este PC? No se puede deshacer.", n=len(items))
+        if QMessageBox.question(self, tr("Borrar sesión"), msg) != QMessageBox.Yes:
+            return
+        from ..history.recorder import delete_session
+        for item in items:
+            delete_session(item.data(Qt.UserRole))
+            self.list.takeItem(self.list.row(item))
+        if not self.list.count():
+            self.text.setPlainText(tr("Todavía no hay sesiones grabadas.\n\n"
+                                      "Pulsa «Iniciar grabación» para grabar una."))
 
     def _listen(self) -> None:
         import webbrowser
@@ -414,11 +495,22 @@ class PracticePage(QWidget):
             self.rec_button.setStyleSheet("min-height: 24px; border-radius: 20px;")
         self.rec_button.clicked.connect(win.set_recording)
         rec_row.addWidget(self.rec_button, 1)
+        # Tras generar se ocultan los ajustes (pedido del usuario); este botón los vuelve a mostrar.
+        self.show_settings_button = QPushButton(tr("⚙ Cambiar sesión"))
+        self.show_settings_button.clicked.connect(lambda: self._set_settings_visible(True))
+        self.show_settings_button.setVisible(False)
+        rec_row.addWidget(self.show_settings_button)
         root.addLayout(rec_row)
 
         # --- sugerencia y lista ------------------------------------------
         self.suggestion = SuggestionPanel()
-        root.addWidget(self.suggestion)
+        sug_row = QHBoxLayout()
+        sug_row.addWidget(self.suggestion, 1)
+        self.skip_button = QPushButton(tr("⏭ Saltar"))
+        self.skip_button.setToolTip(tr("Salta la canción sugerida (queda en rojo) y sugiere la siguiente"))
+        self.skip_button.clicked.connect(self._skip)
+        sug_row.addWidget(self.skip_button)
+        root.addLayout(sug_row)
         self.table = QTableWidget(0, 4)
         self.table.setHorizontalHeaderLabels(["#", tr("Tema"), tr("BPM"), tr("Camelot")])
         self.table.verticalHeader().setVisible(False)
@@ -465,6 +557,9 @@ class PracticePage(QWidget):
         else:
             self.info_label.setStyleSheet("color: #ff9800;")
         root.addWidget(self.info_label)
+        from .upload_card import UploadCard
+        self.upload_card = UploadCard()
+        root.addWidget(self.upload_card)
 
         # --- decks -------------------------------------------------------
         decks_box = QWidget()
@@ -515,6 +610,14 @@ class PracticePage(QWidget):
             self.info_label.setText("")
         self.win.statusBar().clearMessage()   # el aviso anterior («… no está en la sesión») ya no vale
         self.refresh_session()
+        # Pedido del usuario: con la sesión generada, ocultar los ajustes y empezar a grabar.
+        self._set_settings_visible(False)
+        if not self.ctl.recorder.recording:
+            self.win.set_recording(True)
+
+    def _set_settings_visible(self, visible: bool) -> None:
+        self.settings_box.setVisible(visible)
+        self.show_settings_button.setVisible(not visible)
 
     def refresh_session(self) -> None:
         s = self.ctl.session
@@ -562,10 +665,14 @@ class PracticePage(QWidget):
                     item.setTextAlignment(Qt.AlignCenter)
                 if rebuild:
                     self.table.setItem(row, col, item)
-        if sug is not None and rebuild:
+        # Pedido del usuario: la lista se va desplazando sola; la sugerencia queda arriba con
+        # los dos temas anteriores a la vista.
+        if sug is not None and (rebuild or sug.track.id != getattr(self, "_scrolled_to", None)):
+            self._scrolled_to = sug.track.id
             row = next((i for i, (t, _) in enumerate(entries) if t.id == sug.track.id), None)
             if row is not None:
-                self.table.scrollToItem(self.table.item(row, 1), QAbstractItemView.EnsureVisible)
+                self.table.scrollToItem(self.table.item(max(0, row - 2), 1),
+                                        QAbstractItemView.PositionAtTop)
         self._refresh_suggestion()
 
     def _refresh_suggestion(self) -> None:
@@ -586,6 +693,10 @@ class PracticePage(QWidget):
             key += f"  ({sug.from_anchor.key.label_es})"
         self.suggestion.set_color("wildcard" if sug.is_wildcard else "next")
         self.suggestion.show_track(header, t.display, f"{t.bpm:.1f}" if t.bpm else "—", key)
+
+    def _skip(self) -> None:
+        if self.ctl.session is not None and self.ctl.session.skip_suggestion() is not None:
+            self.refresh_session()
 
     def _row_clicked(self, row: int, _col: int) -> None:
         s = self.ctl.session
@@ -696,18 +807,38 @@ class PracticePage(QWidget):
                 self.status(tr("Grabando sesión…"), 3000)
         else:
             self._record_started = None
+            self._set_settings_visible(True)      # pedido del usuario: al parar, ajustes otra vez
             self.rec_button.setText(tr("● Iniciar grabación"))
             self.rec_button.setToolTip("")
+
+    def _ask_name(self, path) -> None:
+        """Pedido del usuario: poner nombre a la sesión al guardarla."""
+        from ..history.recorder import load_session, rename_session
+        try:
+            default = load_session(path).get("source") or ""
+        except Exception:  # noqa: BLE001
+            return
+        name, ok = QInputDialog.getText(self, tr("Nombre de la sesión"),
+                                        tr("¿Cómo quieres llamar a esta sesión?"), text=default)
+        if ok and name.strip():
+            try:
+                rename_session(path, name)
+            except OSError:
+                pass
 
     def saved(self, path) -> None:
         msg, self._auto_stop_msg = self._auto_stop_msg, None
         if path:
+            self._ask_name(path)
             self.status((msg + " · " if msg else "") + tr("Sesión guardada en {path}", path=path),
                         20000 if msg else 10000)
             if self.cfg.cloud.auto_upload:
                 self._auto_upload(path)
             else:
                 self._offer_upload(path)
+        elif self.cfg.history.require_audio:
+            self.status((msg + " · " if msg else "")
+                        + tr("No se ha guardado la sesión: no se grabó audio"), 15000)
 
     def _offer_upload(self, path) -> None:
         """Al acabar de grabar (sin subida automática): ventana para subirla a la nube o, si el
@@ -761,14 +892,15 @@ class PracticePage(QWidget):
             return
         if getattr(self, "_uploader", None) is None:
             self._uploader = CloudUploader(self.cfg, self)
-            self._uploader.progress.connect(lambda text, _f: self.status(tr("Nube: {text}", text=text), 5000))
-            self._uploader.done.connect(lambda out: self.status(
-                tr("Sesión subida a la nube: {url}", url=out.get("review_url", "")), 20000))
-            self._uploader.failed.connect(lambda m: self.status(tr("No se pudo subir a la nube: {error}", error=m),
-                                                                30000))
+            self._uploader.progress.connect(self.upload_card.progress)
+            self._uploader.done.connect(lambda out: (self.upload_card.done(out.get("review_url", "")), self.status(
+                tr("Sesión subida a la nube: {url}", url=out.get("review_url", "")), 20000)))
+            self._uploader.failed.connect(lambda m: (self.upload_card.failed(m), self.status(
+                tr("No se pudo subir a la nube: {error}", error=m), 30000)))
         if self._uploader.busy:
             self.status(tr("Ya se está subiendo otra sesión; sube esta desde el Histórico."), 15000)
             return
+        self.upload_card.start()
         self._uploader.start(path)
 
     def set_compact(self, compact: bool) -> None:
@@ -812,7 +944,8 @@ class MainWindow(QMainWindow):
         if neon_on:
             hl.addWidget(neon.brand(20))
             hl.addStretch(1)
-        self.conn_label = QLabel(tr("● Buscando Rekordbox…"))
+        self.conn_label = QLabel(tr("● Buscando {software}…", software=getattr(getattr(self.ctl, "backend", None),
+                                                                   "name", "Rekordbox")))
         self.conn_label.setWordWrap(not neon_on)
         if neon_on:
             self.conn_label.setProperty("role", "pill")
@@ -1031,9 +1164,43 @@ class MainWindow(QMainWindow):
         if not can_calibrate(self.cfg):
             return
         from .calibrate_dialog import CalibrateDialog
-        # Al guardar, la lectura en vivo se reconecta y carga los offsets nuevos.
-        CalibrateDialog(self.cfg, self, on_saved=lambda _p: self.ctl.reconnect_live(),
-                        library=getattr(self.ctl, "library", None)).exec()
+        saved: list[Path] = []
+
+        def on_saved(path):
+            # Al guardar, la lectura en vivo se reconecta y carga los offsets nuevos.
+            saved.append(Path(path))
+            self.ctl.reconnect_live()
+
+        CalibrateDialog(self.cfg, self, on_saved=on_saved, library=getattr(self.ctl, "library", None)).exec()
+        if saved:
+            self.offer_offsets_submit(saved[-1])
+
+    def offer_offsets_submit(self, path: Path) -> None:
+        """Calibradores: envía la tabla calibrada al equipo para revisarla y publicarla para todos."""
+        from ..cloud.account import should_submit_offsets
+        if not should_submit_offsets(self.cfg):
+            return
+        from PySide6.QtWidgets import QInputDialog
+        note, ok = QInputDialog.getMultiLineText(
+            self, tr("Enviar la calibración"),
+            tr("¿Enviar los offsets de Rekordbox {version} para revisarlos? Si están bien, se publicarán "
+               "para todos los usuarios.\n\nNota opcional (controladora, qué datos has calibrado, dudas…):",
+               version=path.stem))
+        if not ok:
+            return
+        try:
+            import json
+            from ..cloud.client import client_for
+            table = json.loads(path.read_text(encoding="utf-8"))
+            client_for(self.cfg).submit_offsets(table, note)
+        except Exception as exc:  # noqa: BLE001
+            QMessageBox.warning(self, tr("Enviar la calibración"),
+                                tr("No se pudo enviar: {error}. El archivo sigue guardado en {path}.",
+                                   error=exc, path=path))
+            return
+        QMessageBox.information(self, tr("Enviar la calibración"),
+                                tr("¡Gracias! Hemos recibido la calibración de Rekordbox {version}. "
+                                   "Te avisaremos cuando esté revisada.", version=path.stem))
 
     def show_history(self) -> None:
         HistoryDialog(self.cfg, self, open_review=self.ctl.open_review).exec()
@@ -1160,7 +1327,8 @@ class MainWindow(QMainWindow):
     def on_status(self, status: ConnectionStatus) -> None:
         color = (NEON_MODE_COLORS if theme.is_neon() else MODE_COLORS)[status.mode]
         version = f" {status.version}" if status.version else ""
-        text = tr("Rekordbox{version} — {mode}", version=version, mode=tr(status.mode.label_es))
+        text = tr("{software}{version} — {mode}", software=getattr(status, "software", "Rekordbox"),
+                  version=version, mode=tr(status.mode.label_es))
         if getattr(status, "offsets_from", None):
             # Offsets de otra versión de la misma serie (offset_store, paso 4): que se vea que son de prueba
             text += tr(" · offsets de {other}, de prueba", other=status.offsets_from)
@@ -1235,6 +1403,11 @@ def show_login(cfg: AppConfig, library: InMemoryLibrary, ctl: PracticeController
     lw = LoginWindow(cfg, check_first=check_first, message=message)
 
     def accepted(state) -> None:
+        # Primera vez con la cuenta: decks, controladora y nivel (pedido del usuario)
+        from .profile_dialog import ask_profile, needs_profile
+        if needs_profile(getattr(state, "account", None)):
+            lw.hide()
+            ask_profile(cfg)
         open_main_window(cfg, library, ctl, module, account_state=state)
         lw.close()
         if getattr(app, "_login_window", None) is lw:
@@ -1271,7 +1444,12 @@ def start_splash(cfg: AppConfig):
     app = ensure_app(cfg)
     if not splash.enabled(cfg):
         return None
-    sp = splash.Splash()
+    try:
+        from ..dj import resolve_backend
+        software = resolve_backend(cfg).name
+    except Exception:  # noqa: BLE001
+        software = "Rekordbox"
+    sp = splash.Splash(software)
     sp.show()
     app.processEvents()
     app._splash = sp

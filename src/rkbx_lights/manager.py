@@ -72,7 +72,11 @@ class LightsManager:
 
     def analyze(self, track: Track) -> TrackAnalysis | None:
         path = self.anlz_path(track)
-        return self.analyzer(path) if path else None
+        analysis = self.analyzer(path) if path else None
+        if analysis is not None and self.cfg.lights.hit_detection:
+            from .structure import detect_hits
+            analysis.hits = detect_hits(analysis, self.cfg.lights.hit_detection)
+        return analysis
 
     def generate(self, track: Track, analysis: TrackAnalysis | None = None) -> LightShow | None:
         analysis = analysis or self.analyze(track)
@@ -82,13 +86,25 @@ class LightsManager:
         return generate_show(track.id, track.display, analysis, self.cfg.lights.rules,
                              palette_for(track.camelot_str if track.camelot else None, track.id))
 
+    def regenerate(self, track: Track, analysis: TrackAnalysis | None = None,
+                   old: LightShow | None = None) -> LightShow | None:
+        """Vuelve a generar desde el análisis conservando los eventos hechos a mano (de `old` o,
+        si no se da, del archivo guardado). No guarda."""
+        if old is None:
+            old = self.store.load(track.id)
+        show = self.generate(track, analysis)
+        return show.keep_manual_from(old) if show is not None else None
+
     def load_or_generate(self, track: Track, save: bool = True) -> LightShow | None:
         show = self.store.load(track.id)
+        old = None
         if show is not None and show.outdated:
-            log.info("Luces: regenerando %s (archivo de una versión anterior)", track.display)
-            show = None
+            log.info("Luces: regenerando %s (archivo de una versión anterior; se conservan los eventos "
+                     "a mano)", track.display)
+            old, show = show, None
+            self.store.backup(old)                  # por si había eventos generados cambiados a mano
         if show is None:
-            show = self.generate(track)
+            show = self.regenerate(track, old=old) if old is not None else self.generate(track)
             if show is not None and save:
                 self.store.save(show)
             if show is None:
@@ -148,11 +164,12 @@ class LightsManager:
             return False
 
     def send_brightness(self) -> bool:
-        """Envía la intensidad máxima (%) al ESP32 y al simulador."""
+        """Envía la intensidad máxima (%) y la de los destellos al ESP32 y al simulador."""
         from .commands import LightCommand
         level = max(0, min(100, int(self.cfg.lights.brightness)))
+        flash = max(0, min(100, int(self.cfg.lights.flash_brightness)))
         try:
-            return bool(self.sender.send(LightCommand("brightness", {"level": level})))
+            return bool(self.sender.send(LightCommand("brightness", {"level": level, "flash": flash})))
         except Exception:  # noqa: BLE001
             log.exception("No se pudo enviar la intensidad")
             return False
@@ -163,6 +180,14 @@ class LightsManager:
         self.cfg.lights.brightness = max(0, min(100, int(level)))
         if save and self.cfg.source_path is not None:
             save_value(self.cfg.source_path, ["lights", "brightness"], self.cfg.lights.brightness)
+        return self.send_brightness()
+
+    def set_flash_brightness(self, level: int, save: bool = True) -> bool:
+        """Cambia la intensidad de los destellos (flash, strobe, golpe del drop), 0-100 %."""
+        from rkbx_practice.config import save_value
+        self.cfg.lights.flash_brightness = max(0, min(100, int(level)))
+        if save and self.cfg.source_path is not None:
+            save_value(self.cfg.source_path, ["lights", "flash_brightness"], self.cfg.lights.flash_brightness)
         return self.send_brightness()
 
     def set_layout(self, strips, save: bool = True, stage: tuple[float, float] | None = None,

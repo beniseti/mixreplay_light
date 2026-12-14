@@ -6,7 +6,7 @@ import json
 import logging
 import re
 import secrets
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -52,6 +52,9 @@ def effective_plan(s: Settings, user: User) -> str:
     if user.plan_override in ORDER:
         return user.plan_override
     best = FREE
+    if user.promo_plan in ORDER and user.promo_until is not None and \
+            aware(user.promo_until) > datetime.now(timezone.utc):
+        best = user.promo_plan                     # código «Fundador»
     for sub in user.subscriptions:
         if sub.status in paddle.ACTIVE_STATUSES and sub.plan in ORDER:
             if ORDER.index(sub.plan) > ORDER.index(best):
@@ -101,9 +104,33 @@ def account_info(s: Settings, db: Session, user: User) -> dict:
             "current_period_end": aware(sub.current_period_end).isoformat() if sub.current_period_end else None,
             "scheduled_change": sub.scheduled_change},
         "is_admin": user.is_admin,
+        "is_calibrator": bool(user.is_calibrator),
+        "profile": user.profile,
+        "promo": None if user.promo_until is None or aware(user.promo_until) <= utcnow() else {
+            "plan": user.promo_plan, "until": aware(user.promo_until).isoformat()},
+        "can_calibrate": bool(user.is_admin or user.is_calibrator),
         "email_confirmed": user.email_confirmed_at is not None,
         "support_email": s.support_email,
     }
+
+
+LEVELS = ("beginner", "amateur", "pro")
+
+
+def set_profile(db: Session, user: User, data: dict) -> dict:
+    """Perfil del DJ (decks que usa, controladora y nivel), para conocer a los usuarios."""
+    try:
+        decks = int(data.get("decks"))
+    except (TypeError, ValueError):
+        decks = 0
+    level = str(data.get("level") or "")
+    if decks not in (2, 3, 4) or level not in LEVELS:
+        raise ServiceError(400, "Perfil no válido")
+    user.profile = {"decks": decks, "controller": str(data.get("controller") or "")[:80].strip(),
+                    "detected": str(data.get("detected") or "")[:120].strip(), "level": level,
+                    "at": utcnow().isoformat()}
+    db.commit()
+    return user.profile
 
 
 def plans_public(s: Settings) -> list[dict]:
@@ -154,8 +181,23 @@ def _demo_id(db: Session) -> str | None:
     return row.value if row is not None else None
 
 
+def _session_name(cs: CloudSession) -> str | None:
+    try:
+        return json.loads(cs.data or "{}").get("name")
+    except ValueError:
+        return None
+
+
+def rename_session(db: Session, cs: CloudSession, name: str) -> None:
+    """Pedido del usuario: renombrar la sesión en la web (el nombre va en su JSON)."""
+    data = json.loads(cs.data or "{}")
+    data["name"] = (name or "").strip()[:120] or None
+    cs.data = json.dumps(data, ensure_ascii=False)
+    db.commit()
+
+
 def _session_summary(cs: CloudSession) -> dict:
-    return {"id": cs.id, "stem": cs.stem, "status": cs.status, "started_at": cs.started_at,
+    return {"id": cs.id, "stem": cs.stem, "name": _session_name(cs), "status": cs.status, "started_at": cs.started_at,
             "ended_at": cs.ended_at, "source": cs.source, "duration_s": cs.duration_s,
             "tracks": cs.tracks, "transitions": cs.transitions,
             "has_audio": "audio" in (cs.files or {}), "total_bytes": cs.total_bytes,
@@ -322,7 +364,7 @@ def session_json_for_review(cs: CloudSession) -> dict:
 
 def review_list_item(cs: CloudSession) -> dict:
     d = _session_summary(cs)
-    return {k: d[k] for k in ("id", "started_at", "ended_at", "source", "tracks", "transitions",
+    return {k: d[k] for k in ("id", "name", "started_at", "ended_at", "source", "tracks", "transitions",
                               "has_audio", "duration_s")}
 
 

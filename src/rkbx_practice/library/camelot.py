@@ -113,7 +113,9 @@ ALLOWED_RELATIONS: dict[str, frozenset[KeyRelation]] = {
 
 # Coste de cada relación para el orden de la sesión (menor = más suave).
 RELATION_COST: dict[KeyRelation, float] = {
-    KeyRelation.SAME: 0.0,
+    # Misma clave casi como una vecina (pedido del usuario: que no salgan todas las claves
+    # seguidas, 12A 12A 12A…; se puede ir subiendo y bajando por la rueda).
+    KeyRelation.SAME: 0.45,
     KeyRelation.ADJACENT: 0.5,
     KeyRelation.RELATIVE: 0.8,
     KeyRelation.ENERGY_BOOST: 1.5,

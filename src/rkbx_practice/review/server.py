@@ -65,6 +65,7 @@ def session_list(history_dir: Path) -> list[dict]:
             "started_at": data.get("started_at"),
             "ended_at": data.get("ended_at"),
             "source": data.get("source"),
+            "name": data.get("name"),
             "tracks": len(data.get("tracks", [])),
             "transitions": len(data.get("transitions", [])),
             "has_audio": bool(audio.get("file") and (history_dir / audio["file"]).exists()),

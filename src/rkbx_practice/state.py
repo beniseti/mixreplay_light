@@ -72,3 +72,4 @@ class ConnectionStatus:
     version: str | None = None
     message: str = ""
     offsets_from: str | None = None   # offsets de otra versión de la misma serie, de prueba (7.3.2)
+    software: str = "Rekordbox"       # nombre del programa de DJ (dj/: Rekordbox, Mixxx, Serato DJ…)
