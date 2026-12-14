@@ -76,3 +76,4 @@ class ConnectionStatus:
     # sabe (fuentes simuladas, otros programas): se supone que todos. Lo usa Mixlight para saber si
     # tiene posición y fader (CLAUDE.md §19).
     deck_fields: tuple[tuple[int, tuple[str, ...]], ...] | None = None
+    software: str = "Rekordbox"       # nombre del programa de DJ (dj/: Rekordbox, Mixxx, Serato DJ…)

@@ -188,3 +188,11 @@ def test_load_demo_downloads_and_caches(tmp_path, monkeypatch):
     import pytest
     with pytest.raises(RuntimeError):
         demo_session.load_demo(cfg, offline)
+
+
+def test_requirements_follow_dj_software_capabilities():
+    from rkbx_practice.dj.base import Capabilities
+    st = ConnectionStatus(ConnectionMode.FULL, None, "ok", software="Serato DJ")
+    r = req.check(st, capabilities=Capabilities(position=False))
+    assert r.state == req.LIMITED and "Serato DJ" in r.message and r.missing == ("Serato DJ: posición",)
+    assert req.check(st, capabilities=Capabilities()).state == req.OK          # Mixxx, VirtualDJ

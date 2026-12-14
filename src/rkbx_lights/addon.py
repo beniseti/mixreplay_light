@@ -57,7 +57,9 @@ class LightsExtension:
     def on_status(self, status) -> None:
         from .requirements import check
         poller = getattr(self.ctl, "poller", None)
-        self.lights_requirement = check(status, getattr(poller, "_disabled", ()))
+        backend = getattr(self.ctl, "backend", None)
+        self.lights_requirement = check(status, getattr(poller, "_disabled", ()),
+                                        getattr(backend, "capabilities", None))
 
     def start_lights_demo(self) -> None:
         """Acceso limitado: las luces siguen la sesión de ejemplo de la web (puede tardar: red)."""

@@ -47,9 +47,19 @@ def _disabled_fields(disabled) -> set[tuple[int, str]]:
     return out
 
 
-def check(status: ConnectionStatus | None, disabled=()) -> RequirementCheck:
+def check(status: ConnectionStatus | None, disabled=(), capabilities=None) -> RequirementCheck:
+    """``capabilities``: lo que declara el programa de DJ (`dj.base.Capabilities`): si dice que no
+    da la posición exacta (Serato) o el fader, Mixlight va en acceso limitado aunque esté conectado."""
     if status is None or status.mode == ConnectionMode.DISCONNECTED:
         return RequirementCheck(WAITING, message="Esperando al programa de DJ…")
+    software = getattr(status, "software", None) or "el programa de DJ"
+    if capabilities is not None:
+        lacking = [FIELD_NAMES[f] for f in REQUIRED_FIELDS if not getattr(capabilities, f, True)]
+        if lacking:
+            return RequirementCheck(
+                LIMITED, tuple(f"{software}: {x}" for x in lacking),
+                f"Con {software} Mixlight no recibe estos datos exactos de los decks: {', '.join(lacking)}. "
+                "Acceso limitado con la sesión de ejemplo.")
     if status.mode == ConnectionMode.LIMITED:
         return RequirementCheck(
             CALIBRATE,

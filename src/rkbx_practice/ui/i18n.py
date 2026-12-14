@@ -75,7 +75,7 @@ EN: dict[str, str] = {
     "Subir a la nube": "Upload to the cloud",
     "¿Subir esta sesión a la nube? Usas {used} de {max} sesiones de tu plan.":
         "Upload this session to the cloud? You are using {used} of {max} sessions on your plan.",
-    "Cargando la biblioteca de Rekordbox…": "Loading the Rekordbox library…",
+    "Cargando la biblioteca de {software}…": "Loading the {software} library…",
     "&Decks": "&Decks",
     "Decks": "Decks",
     "{n} decks": "{n} decks",
@@ -107,8 +107,8 @@ EN: dict[str, str] = {
     "Acerca de": "About",
     "Asistente de práctica para Rekordbox: sesiones, grabación de mezclas y luces.":
         "Practice assistant for Rekordbox: sessions, mix recording and lights.",
-    "● Buscando Rekordbox…": "● Looking for Rekordbox…",
-    "Rekordbox{version} — {mode}": "Rekordbox{version} — {mode}",
+    "● Buscando {software}…": "● Looking for {software}…",
+    "{software}{version} — {mode}": "{software}{version} — {mode}",
     " · offsets de {other}, de prueba": " · trial offsets from {other}",
     "desconectado": "disconnected",
     "modo limitado": "limited mode",

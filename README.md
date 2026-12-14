@@ -95,6 +95,36 @@ python -m rkbx_practice --library-json data/demo_library.json --demo live --sess
 `--demo` simula dos decks que pinchan las sugerencias (cargas, transiciones de
 8 s con bass swap) para ver la ventana y las detecciones funcionando.
 
+## Otros programas de DJ: Mixxx, Serato DJ y VirtualDJ (sin comprobar en real)
+
+La app elige sola el programa que esté abierto (`dj.software: "auto"` en `config.json`; también
+`rekordbox`, `mixxx`, `serato` o `virtualdj`). Para ver cuál usa y dónde busca cada biblioteca:
+
+```
+python -m rkbx_practice dj status
+```
+
+Para Mixxx y Serato hace falta el soporte MIDI (dependencias nuevas: `mido` y `python-rtmidi`):
+`pip install -e .[midi]`. `python -m rkbx_practice dj midi-ports` lista los puertos MIDI.
+
+- **Mixxx**: la biblioteca sale de `%LOCALAPPDATA%\Mixxx\mixxxdb.sqlite` (se abre una copia).
+  Lo que pasa en los decks lo envía un mapeo propio por un **puerto MIDI virtual**:
+  1. Instala [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html) y crea un puerto
+     llamado `MixReplay` (antes de abrir Mixxx).
+  2. `python -m rkbx_practice dj mixxx-install` copia el mapeo a la carpeta de mapeos de Mixxx.
+  3. En Mixxx: Preferencias → Controladores → `MixReplay` → Mapeo «MixReplay» → Activado → Aplicar.
+     Tu DDJ-FLX4 sigue con su mapeo de siempre.
+  En Mixxx 2.5 el mapeo no sabe el nombre del tema: la app lo reconoce por duración, BPM y
+  tonalidad; si dos temas distintos coinciden, no tacha ninguno.
+- **Serato DJ 4**: el tema cargado sale del historial (`%APPDATA%\Serato\Library\master.sqlite`,
+  ~1 s de retraso) y faders, EQ, TRIM, crossfader, tempo y PLAY de los **mensajes MIDI de la
+  controladora** (`dj.serato.controller_port`, perfil `ddj-flx4`). Para que Serato y la app lean la
+  controladora a la vez hace falta Windows MIDI Services (Windows 11) o un repartidor de MIDI. La
+  posición es **estimada** (no ve loops ni hot cues). Serato 3: biblioteca de `_Serato_\database V2`.
+- **VirtualDJ**: biblioteca de `Documentos\VirtualDJ\database.xml`; en vivo por su **OSC**
+  (activa el OSC en las opciones de VirtualDJ y pon los puertos de `dj.virtualdj.osc_port` y
+  `reply_port`). Puede que VirtualDJ pida la licencia Pro para OSC y controladoras.
+
 ## Audio de las sesiones
 
 Al grabar una sesión, la app graba también **lo que suena por la controladora** (loopback
