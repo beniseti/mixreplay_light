@@ -58,8 +58,8 @@ def _field(label: str, edit: QLineEdit) -> QWidget:
 def _big(button: QPushButton, small: bool = False) -> None:
     """Botón grande en píldora (solo con el tema neón; con los demás, el botón normal)."""
     if theme.is_neon():
-        button.setStyleSheet("min-height: 24px; border-radius: 20px;" if small
-                             else "min-height: 32px; border-radius: 24px; font-size: 12pt;")
+        button.setStyleSheet("min-height: 24px; border-radius: 10px;" if small
+                             else "min-height: 32px; border-radius: 10px; font-size: 12pt;")
     else:
         button.setMinimumHeight(36 if small else 40)
 
@@ -238,7 +238,7 @@ class LoginWindow(QWidget):
         terms.setProperty("role", "soft")
         terms.setTextFormat(Qt.RichText)
         terms.setOpenExternalLinks(True)
-        terms.setStyleSheet(f"a {{ color: {theme.CYAN}; }}")
+        terms.setStyleSheet(f"a {{ color: {theme.TEXT}; }}")
         terms.setMinimumWidth(320)
         row.addWidget(terms, 1)
         lay.addLayout(row)
