@@ -31,6 +31,8 @@ class LightsConfig:
     # Sin forma de onda del programa de DJ (otros programas, ANLZ sin PWV7/PWV5): análisis propio del
     # audio del tema (pedido del usuario, 14 dic. 2026; library/audio_analysis.py). Se guarda en caché.
     audio_fallback: bool = True
+    # Chorus seguidos: un efecto dura como poco esto (beats) antes de que el siguiente Chorus ponga otro
+    chorus_min_beats: int = 128
     # Usar el archivo de efectos del mismo tema hecho con otro programa de DJ (twins.py)
     share_between_programs: bool = True
     events_dir: str = "data/lights"

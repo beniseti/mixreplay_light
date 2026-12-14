@@ -32,7 +32,7 @@ from pathlib import Path
 from .analysis import TrackAnalysis
 from .commands import LightCommand
 
-FORMAT_VERSION = 12  # 12: strobe 3 beats + apagón 1, drops que empiezan fuerte (punch), build de trozos y subida suave · 11: golpes sueltos (apagón → destello) · 10: drops con «floor: 0» (oscuridad → luz) · 9: prebuild solo con Up → Up → drop · 8: apagón de 3 beats · 7: subidas encadenadas (prebuild) · 6: minidrops · 2: estructura · 3: apagón + drop en movimiento · 4: siempre en movimiento · 5: paleta por tema e intensidad de drops
+FORMAT_VERSION = 13  # 13: Chorus seguidos con un solo efecto (mínimo 32 compases) y sin efectos repetidos · 12: strobe 3 beats + apagón 1, drops que empiezan fuerte (punch), build de trozos y subida suave · 11: golpes sueltos (apagón → destello) · 10: drops con «floor: 0» (oscuridad → luz) · 9: prebuild solo con Up → Up → drop · 8: apagón de 3 beats · 7: subidas encadenadas (prebuild) · 6: minidrops · 2: estructura · 3: apagón + drop en movimiento · 4: siempre en movimiento · 5: paleta por tema e intensidad de drops
 
 
 @dataclass
@@ -356,8 +356,18 @@ def _resolve(params: dict, ms_to_next: float | None, palette: dict | None = None
     return out
 
 
+# Chorus seguidos (pedido del usuario: «3 chorus seguidos no pueden tener cada uno su propio efecto»):
+# un efecto de Chorus dura como poco esto antes de que el Chorus siguiente ponga otro.
+CHORUS_MIN_BEATS = 128          # 32 compases
+
+
+def _is_chorus(sec) -> bool:
+    return (getattr(sec, "label", "") or "").strip().lower().startswith("chorus")
+
+
 def generate_show(track_id: str, title: str, analysis: TrackAnalysis,
-                  rules: dict | None = None, palette: dict | None = None) -> LightShow:
+                  rules: dict | None = None, palette: dict | None = None,
+                  chorus_min_beats: int | None = None) -> LightShow:
     """Eventos según la estructura musical (secciones con papel) y las reglas.
 
     - Al inicio de cada sección, el efecto de su papel.
@@ -413,9 +423,17 @@ def generate_show(track_id: str, title: str, analysis: TrackAnalysis,
             for j in range(k, end + 1):
                 chain_first[j] = k
         k = end + 1
+    min_chorus = CHORUS_MIN_BEATS if chorus_min_beats is None else max(0, int(chorus_min_beats))
+    chorus_since: int | None = None             # inicio del efecto de la racha de Chorus actual
     for k, sec in enumerate(sections):
         nxt = sections[k + 1] if k + 1 < len(sections) else None
         until = sec.end
+        # Chorus tras Chorus: sigue el efecto que hay hasta cumplir el tiempo mínimo
+        prev = sections[k - 1] if k > 0 else None
+        if _is_chorus(sec) and prev is not None and _is_chorus(prev) and chorus_since is not None \
+                and sec.start - chorus_since < min_chorus:
+            continue
+        chorus_since = sec.start if _is_chorus(sec) else None
         if sec.role in ("drop", "peak"):
             key = f"{sec.role}_{sec.tier or 'medium'}"
             if sec.role == "drop" and pick_rule(r, "drop_hit").get("fx"):

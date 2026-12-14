@@ -113,7 +113,8 @@ def attach(ctl) -> None:
             if old is not None and not old.outdated:
                 return old
             return generate_show(tid, "", analysis, ctl.cfg.lights.rules,
-                                 palette_for(track.get("camelot"), tid or None)).keep_manual_from(old)
+                                 palette_for(track.get("camelot"), tid or None),
+                                 chorus_min_beats=ctl.cfg.lights.chorus_min_beats).keep_manual_from(old)
         def analyze(path: str):
             a = read_track_analysis(path)
             if (a is None or not a.bands) and ctl.cfg.lights.audio_fallback and ctl.library is not None:

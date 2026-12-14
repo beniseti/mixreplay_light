@@ -178,7 +178,8 @@ class LightsManager:
             return None
         from .palette import palette_for
         return generate_show(track.id, track.display, analysis, self.cfg.lights.rules,
-                             palette_for(track.camelot_str if track.camelot else None, track.id))
+                             palette_for(track.camelot_str if track.camelot else None, track.id),
+                             chorus_min_beats=self.cfg.lights.chorus_min_beats)
 
     def regenerate(self, track: Track, analysis: TrackAnalysis | None = None,
                    old: LightShow | None = None) -> LightShow | None:

@@ -1260,3 +1260,20 @@ def test_cli_lights_hits_dump(tmp_path, monkeypatch, capsys):
                      "--beats", "34.1", "--dump", "33-34"]) == 0
     out = capsys.readouterr().out
     assert "×secc" in out and "✋   34.1" in out and "33.4" in out
+
+
+def test_consecutive_choruses_share_one_effect():
+    """Pedido del usuario: «3 chorus seguidos no pueden tener cada uno su propio efecto»: el efecto de
+    un Chorus dura como poco `chorus_min_beats` antes de que el siguiente Chorus ponga otro."""
+    from rkbx_lights.analysis import build_analysis
+    grid = BeatGrid.uniform(128.0, n_beats=320)
+    phr = [Phrase(1, "Intro"), Phrase(33, "Up"), Phrase(65, "Chorus"), Phrase(97, "Chorus"),
+           Phrase(129, "Chorus"), Phrase(161, "Chorus"), Phrase(193, "Chorus"), Phrase(225, "Outro")]
+    a = build_analysis(grid, phr, {}, "")
+    starts = {s.start for s in a.sections}
+    beats = {e.beat for e in generate_show("1", "", a, {}).events if e.fx}
+    chorus_starts = sorted(b for b in (65, 97, 129, 161, 193) if b in starts)
+    assert chorus_starts[0] == 65
+    # 65 (drop) cambia; 97 y 129 siguen con el mismo; 193 = 65 + 128 → otro; 225 (outro) sí
+    assert not ({97, 129, 161} & beats) and 193 in beats and 225 in beats
+    assert {97, 161} <= {e.beat for e in generate_show("1", "", a, {}, chorus_min_beats=0).events if e.fx}
