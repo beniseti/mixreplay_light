@@ -140,4 +140,11 @@ EN: dict[str, str] = {
     "No se pudo abrir la página: {error}": "Couldn't open the page: {error}",
     "Abierto en el navegador: {url}": "Opened in the browser: {url}",
     "Tira {n}": "Strip {n}",
+    "Las luces siguen la sesión de ejemplo (otra vez para pararla).": "The lights are following the example session (again to stop it).",
+    "Una sesión grabada con sus luces, en tu escenario 3D.": "A recorded session with its lights, on your 3D stage.",
+    "Sesión de ejemplo parada.": "Example session stopped.",
+    "Vista previa": "Preview",
+    "&Efectos por tema… (navegador)": "&Effects per track… (browser)",
+    "&Vista previa de una sesión… (navegador)": "Session &preview… (browser)",
+    "Ver la sesión de &ejemplo en las luces": "Play the &example session on the lights",
 }
