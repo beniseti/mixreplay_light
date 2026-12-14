@@ -144,3 +144,23 @@ def test_field_by_vtable_survives_object_move():
     import rkbx_practice.memory.reader as r
     r.VTABLE_RESCAN_S = 0
     assert read_field(mem, spec) == 0.75
+
+
+def test_field_by_vtable_match_picks_deck_object():
+    """Varios objetos con la misma vtable (7.3.0: un objeto EQ por deck, +0x68 = deck-1)."""
+    import struct
+    from rkbx_practice.memory.offsets import FieldSpec
+    mem = FakeMemory(module_size=0x100000)
+    mem.map(mem.module_base, 0x100000)
+    mem.map(0x5000000, 0x2000)
+    mem.vtable_scan_sync = True
+    vt = 0x3BC7E10 & 0xFFFF0
+    for i, deck in enumerate((2, 0, 3, 1)):          # orden de memoria distinto del de los decks
+        obj = 0x5000100 + i * 0x200
+        mem.write_ptr(obj, mem.module_base + vt)
+        mem.write(obj + 0x68, struct.pack("<i", deck))
+        mem.write_f64(obj + 0x80, deck / 10)
+    for deck in range(4):
+        spec = FieldSpec.from_dict("eq_low", {"vtable": hex(vt), "vtable_match": {"at": "0x68", "value": deck},
+                                              "chain": ["0x80"], "type": "f64"})
+        assert read_field(mem, spec) == deck / 10

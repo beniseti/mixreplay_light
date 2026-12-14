@@ -105,6 +105,9 @@ class FieldSpec:
     index_base: int = 0
     labels: tuple[tuple[str, str], ...] = ()   # valor entero (texto) → nombre (efectos, beats…)
     vtable: int | None = None   # RVA de la vtable del objeto: la cadena sale del objeto, no del módulo
+    # Con varios objetos de esa vtable, el que tiene el i32 ``valor`` en ``+desplazamiento``
+    # (``"vtable_match": {"at": "0x68", "value": 2}``; visto en 7.3.0: un objeto EQ por deck)
+    vtable_match: tuple[int, int] | None = None
 
     @classmethod
     def from_dict(cls, name: str, data: dict) -> "FieldSpec":
@@ -128,6 +131,8 @@ class FieldSpec:
             index_base=int(data.get("index_base", 0)),
             labels=tuple((str(k), str(v)) for k, v in (data.get("labels") or {}).items()),
             vtable=_parse_int(data["vtable"]) if data.get("vtable") is not None else None,
+            vtable_match=((_parse_int(data["vtable_match"]["at"]), int(data["vtable_match"]["value"]))
+                          if data.get("vtable_match") else None),
         )
 
     def label(self, raw) -> str | None:

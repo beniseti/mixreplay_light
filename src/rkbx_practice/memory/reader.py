@@ -98,39 +98,67 @@ class _VtableCache:
         self.busy: set[int] = set()
         self.last_try: dict[int, float] = {}
         self.lock = threading.Lock()
+        self.instances: dict[int, tuple[float, list[int], int]] = {}
+        self.rva_locks: dict[int, threading.Lock] = {}
 
-    def get(self, mem, rva: int) -> int | None:
-        obj = self.found.get(rva)
+    def get(self, mem, rva: int, match: tuple[int, int] | None = None) -> int | None:
+        key = (rva, match)
+        obj = self.found.get(key)
         if obj is not None:
             try:
-                if read_pointer(mem, obj) == mem.module_base + rva:
+                if read_pointer(mem, obj) == mem.module_base + rva and _matches(mem, obj, match):
                     return obj
             except MemoryReadError:
                 pass
-            self.found.pop(rva, None)     # el objeto se liberó: buscarlo otra vez
+            self.found.pop(key, None)     # el objeto se liberó: buscarlo otra vez
         with self.lock:
-            if rva in self.busy or time.monotonic() - self.last_try.get(rva, -1e9) < VTABLE_RESCAN_S:
+            if key in self.busy or time.monotonic() - self.last_try.get(key, -1e9) < VTABLE_RESCAN_S:
                 return None
-            self.busy.add(rva)
-            self.last_try[rva] = time.monotonic()
+            self.busy.add(key)
+            self.last_try[key] = time.monotonic()
         if getattr(mem, "vtable_scan_sync", False):
-            self._scan(mem, rva)
-            return self.found.get(rva)
-        threading.Thread(target=self._scan, args=(mem, rva), daemon=True).start()
+            self._scan(mem, key)
+            return self.found.get(key)
+        threading.Thread(target=self._scan, args=(mem, key), daemon=True).start()
         return None
 
-    def _scan(self, mem, rva: int) -> None:
+    def _instances(self, mem, rva: int, limit: int) -> list[int]:
+        """Instancias de la vtable; una sola búsqueda por vtable aunque la pidan varios campos
+        a la vez (los EQ de 4 decks = 12 campos con la misma vtable)."""
+        with self.lock:
+            rlock = self.rva_locks.setdefault(rva, threading.Lock())
+        with rlock:
+            cached = self.instances.get(rva)
+            if cached is not None and time.monotonic() - cached[0] < VTABLE_RESCAN_S \
+                    and (cached[2] >= limit or len(cached[1]) < cached[2]):
+                return cached[1]
+            hits = find_vtable_instances(mem, rva, limit=limit)
+            self.instances[rva] = (time.monotonic(), hits, limit)
+            return hits
+
+    def _scan(self, mem, key) -> None:
+        rva, match = key
         try:
-            hits = find_vtable_instances(mem, rva, limit=1)
+            hits = [h for h in self._instances(mem, rva, 1 if match is None else 32)
+                    if _matches(mem, h, match)]
             if hits:
-                self.found[rva] = hits[0]
+                self.found[key] = hits[0]
             else:
-                _log.info("vtable módulo+0x%X: no se encontró el objeto (se reintenta)", rva)
+                _log.info("vtable módulo+0x%X %s: no se encontró el objeto (se reintenta)", rva, match or "")
         except Exception:  # noqa: BLE001  (nunca parar la app)
             _log.exception("vtable módulo+0x%X: fallo al buscar el objeto", rva)
         finally:
             with self.lock:
-                self.busy.discard(rva)
+                self.busy.discard(key)
+
+
+def _matches(mem, obj: int, match: tuple[int, int] | None) -> bool:
+    if match is None:
+        return True
+    try:
+        return struct.unpack("<i", mem.read_bytes(obj + match[0], 4))[0] == match[1]
+    except MemoryReadError:
+        return False
 
 
 def _vtable_cache(mem) -> _VtableCache:
@@ -144,13 +172,14 @@ def _vtable_cache(mem) -> _VtableCache:
     return cache
 
 
-def resolve_chain(mem: MemoryAccess, chain: tuple[int, ...], vtable: int | None = None) -> int | None:
+def resolve_chain(mem: MemoryAccess, chain: tuple[int, ...], vtable: int | None = None,
+                  match: tuple[int, int] | None = None) -> int | None:
     """Dirección final de la cadena, o None si algún puntero intermedio es nulo.
 
     Con ``vtable`` la cadena sale del objeto que tiene esa vtable (buscado en memoria),
     no del módulo; mientras se busca devuelve None."""
     if vtable is not None:
-        obj = _vtable_cache(mem).get(mem, vtable)
+        obj = _vtable_cache(mem).get(mem, vtable, match)
         if obj is None:
             return None
         addr = obj + chain[0]
@@ -187,7 +216,7 @@ def _read_string(mem: MemoryAccess, address: int, max_len: int, utf16: bool) -> 
 
 def read_field(mem: MemoryAccess, spec: FieldSpec):
     """Lee y normaliza un campo. Devuelve None si la cadena está vacía (puntero nulo)."""
-    addr = resolve_chain(mem, spec.chain, spec.vtable)
+    addr = resolve_chain(mem, spec.chain, spec.vtable, spec.vtable_match)
     if addr is None:
         return None
     t = spec.type

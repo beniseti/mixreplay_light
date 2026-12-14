@@ -5,14 +5,20 @@
   "decks": {
     "1": {
       "eq_mid": {
+        "vtable": "0x3BC7E10",
+        "vtable_match": {
+          "at": "0x68",
+          "value": 0
+        },
         "chain": [
-          "0x6013460"
+          "0x78"
         ],
         "type": "f64",
         "map": [
           0.0,
           1.0
-        ]
+        ],
+        "_note": "EQ de Rekordbox del deck (objeto EQ por deck; +0x68 = deck-1): sigue a controladora y raton"
       },
       "track_path": {
         "chain": [
@@ -45,43 +51,66 @@
       },
       "fader": {
         "chain": [
-          "0x62176e8"
+          "0x6270ea0",
+          "0xb0",
+          "0x1b0",
+          "0x28",
+          "0x38"
         ],
         "type": "f64",
         "map": [
           0.0,
           1.0
-        ]
+        ],
+        "_note": "fader de Rekordbox del deck (objeto de canal): sigue a controladora y raton"
       },
       "eq_low": {
+        "vtable": "0x3BC7E10",
+        "vtable_match": {
+          "at": "0x68",
+          "value": 0
+        },
         "chain": [
-          "0x6013468"
+          "0x80"
         ],
         "type": "f64",
         "map": [
           0.0,
           1.0
-        ]
+        ],
+        "_note": "EQ de Rekordbox del deck (objeto EQ por deck; +0x68 = deck-1): sigue a controladora y raton"
       },
       "eq_high": {
+        "vtable": "0x3BC7E10",
+        "vtable_match": {
+          "at": "0x68",
+          "value": 0
+        },
         "chain": [
-          "0x6013458"
+          "0x70"
         ],
         "type": "f64",
         "map": [
           0.0,
           1.0
-        ]
+        ],
+        "_note": "EQ de Rekordbox del deck (objeto EQ por deck; +0x68 = deck-1): sigue a controladora y raton"
       },
       "gain": {
+        "vtable": "0x3BC8118",
+        "vtable_match": {
+          "at": "0x58",
+          "value": 0
+        },
         "chain": [
-          "0x62176d0"
+          "0x60"
         ],
         "type": "f64",
         "map": [
           0.0,
           1.0
-        ]
+        ],
+        "_note": "TRIM de Rekordbox del deck (objeto de canal; +0x58 = deck-1)"
       },
       "color_fx": {
         "vtable": "0x3B43338",
@@ -136,53 +165,82 @@
       },
       "fader": {
         "chain": [
-          "0x62176f0"
+          "0x6270ea0",
+          "0xb0",
+          "0x1b0",
+          "0x30",
+          "0x38"
         ],
         "type": "f64",
         "map": [
           0.0,
           1.0
-        ]
+        ],
+        "_note": "fader de Rekordbox del deck (objeto de canal): sigue a controladora y raton"
       },
       "eq_low": {
+        "vtable": "0x3BC7E10",
+        "vtable_match": {
+          "at": "0x68",
+          "value": 1
+        },
         "chain": [
-          "0x6013480"
+          "0x80"
         ],
         "type": "f64",
         "map": [
           0.0,
           1.0
-        ]
+        ],
+        "_note": "EQ de Rekordbox del deck (objeto EQ por deck; +0x68 = deck-1): sigue a controladora y raton"
       },
       "eq_high": {
+        "vtable": "0x3BC7E10",
+        "vtable_match": {
+          "at": "0x68",
+          "value": 1
+        },
         "chain": [
-          "0x6013470"
+          "0x70"
         ],
         "type": "f64",
         "map": [
           0.0,
           1.0
-        ]
+        ],
+        "_note": "EQ de Rekordbox del deck (objeto EQ por deck; +0x68 = deck-1): sigue a controladora y raton"
       },
       "eq_mid": {
+        "vtable": "0x3BC7E10",
+        "vtable_match": {
+          "at": "0x68",
+          "value": 1
+        },
         "chain": [
-          "0x6013478"
+          "0x78"
         ],
         "type": "f64",
         "map": [
           0.0,
           1.0
-        ]
+        ],
+        "_note": "EQ de Rekordbox del deck (objeto EQ por deck; +0x68 = deck-1): sigue a controladora y raton"
       },
       "gain": {
+        "vtable": "0x3BC8118",
+        "vtable_match": {
+          "at": "0x58",
+          "value": 1
+        },
         "chain": [
-          "0x62176d8"
+          "0x60"
         ],
         "type": "f64",
         "map": [
           0.0,
           1.0
-        ]
+        ],
+        "_note": "TRIM de Rekordbox del deck (objeto de canal; +0x58 = deck-1)"
       },
       "color_fx": {
         "vtable": "0x3B43338",
@@ -247,55 +305,84 @@
         "map": [
           0.0,
           1.0
-        ]
+        ],
+        "_note": "fader de Rekordbox del deck (objeto de canal): sigue a controladora y raton"
       },
       "eq_low": {
+        "vtable": "0x3BC7E10",
+        "vtable_match": {
+          "at": "0x68",
+          "value": 2
+        },
         "chain": [
-          "0x6351138",
-          "0x540",
-          "0x338"
+          "0x80"
         ],
-        "type": "f32",
+        "type": "f64",
         "map": [
           0.0,
-          255.0
-        ]
+          1.0
+        ],
+        "_note": "EQ de Rekordbox del deck (objeto EQ por deck; +0x68 = deck-1): sigue a controladora y raton"
       },
       "eq_high": {
+        "vtable": "0x3BC7E10",
+        "vtable_match": {
+          "at": "0x68",
+          "value": 2
+        },
         "chain": [
-          "0x6351138",
-          "0x540",
-          "0x320"
+          "0x70"
         ],
-        "type": "f32",
+        "type": "f64",
         "map": [
           0.0,
-          255.0
-        ]
+          1.0
+        ],
+        "_note": "EQ de Rekordbox del deck (objeto EQ por deck; +0x68 = deck-1): sigue a controladora y raton"
       },
       "eq_mid": {
+        "vtable": "0x3BC7E10",
+        "vtable_match": {
+          "at": "0x68",
+          "value": 2
+        },
         "chain": [
-          "0x6351138",
-          "0x540",
-          "0x32c"
+          "0x78"
         ],
-        "type": "f32",
+        "type": "f64",
         "map": [
           0.0,
-          255.0
-        ]
+          1.0
+        ],
+        "_note": "EQ de Rekordbox del deck (objeto EQ por deck; +0x68 = deck-1): sigue a controladora y raton"
       },
       "gain": {
+        "vtable": "0x3BC8118",
+        "vtable_match": {
+          "at": "0x58",
+          "value": 2
+        },
         "chain": [
-          "0x643b288",
-          "0xfa0",
-          "0x680"
+          "0x60"
+        ],
+        "type": "f64",
+        "map": [
+          0.0,
+          1.0
+        ],
+        "_note": "TRIM de Rekordbox del deck (objeto de canal; +0x58 = deck-1)"
+      },
+      "color_fx": {
+        "vtable": "0x3B43338",
+        "chain": [
+          "0xd8"
         ],
         "type": "f32",
         "map": [
           0.0,
-          255.0
-        ]
+          1.0
+        ],
+        "_note": "COLOR del deck (mismo objeto que decks 1-2)"
       }
     },
     "4": {
@@ -340,51 +427,84 @@
         "map": [
           0.0,
           1.0
-        ]
+        ],
+        "_note": "fader de Rekordbox del deck (objeto de canal): sigue a controladora y raton"
       },
       "eq_low": {
+        "vtable": "0x3BC7E10",
+        "vtable_match": {
+          "at": "0x68",
+          "value": 3
+        },
         "chain": [
-          "0x6351138",
-          "0xab8"
+          "0x80"
         ],
-        "type": "f32",
+        "type": "f64",
         "map": [
           0.0,
-          255.0
-        ]
+          1.0
+        ],
+        "_note": "EQ de Rekordbox del deck (objeto EQ por deck; +0x68 = deck-1): sigue a controladora y raton"
       },
       "eq_high": {
+        "vtable": "0x3BC7E10",
+        "vtable_match": {
+          "at": "0x68",
+          "value": 3
+        },
         "chain": [
-          "0x6351138",
-          "0xaa0"
+          "0x70"
         ],
-        "type": "f32",
+        "type": "f64",
         "map": [
           0.0,
-          255.0
-        ]
+          1.0
+        ],
+        "_note": "EQ de Rekordbox del deck (objeto EQ por deck; +0x68 = deck-1): sigue a controladora y raton"
       },
       "eq_mid": {
+        "vtable": "0x3BC7E10",
+        "vtable_match": {
+          "at": "0x68",
+          "value": 3
+        },
         "chain": [
-          "0x6351138",
-          "0xaac"
+          "0x78"
         ],
-        "type": "f32",
+        "type": "f64",
         "map": [
           0.0,
-          255.0
-        ]
+          1.0
+        ],
+        "_note": "EQ de Rekordbox del deck (objeto EQ por deck; +0x68 = deck-1): sigue a controladora y raton"
       },
       "gain": {
+        "vtable": "0x3BC8118",
+        "vtable_match": {
+          "at": "0x58",
+          "value": 3
+        },
         "chain": [
-          "0x643b288",
-          "0xaa0"
+          "0x60"
+        ],
+        "type": "f64",
+        "map": [
+          0.0,
+          1.0
+        ],
+        "_note": "TRIM de Rekordbox del deck (objeto de canal; +0x58 = deck-1)"
+      },
+      "color_fx": {
+        "vtable": "0x3B43338",
+        "chain": [
+          "0xdc"
         ],
         "type": "f32",
         "map": [
           0.0,
-          255.0
-        ]
+          1.0
+        ],
+        "_note": "COLOR del deck (mismo objeto que decks 1-2)"
       }
     }
   },
