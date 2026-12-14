@@ -97,7 +97,8 @@ def badges(v: StepVisual) -> list[str]:
     texts = {"zero_pitch": tr("tempo a 0 %"), "move_pitch": tr("mueve el tempo"),
              "keep_pitch": tr("no toques el tempo"), "play": tr("▶ play y ⏸"),
              "type_bpm": tr("escribe el BPM"), "type_time": tr("escribe el tiempo"),
-             "hands_off": tr("no toques el otro deck")}
+             "hands_off": tr("no toques el otro deck"), "mouse": tr("con el ratón"),
+             "controller": tr("con la controladora")}
     return [texts[a] for a in v.also if a in texts]
 
 

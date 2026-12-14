@@ -53,3 +53,12 @@ En el JSON de offsets, un campo leído por vtable se escribe así:
 ## 5. Comprobar una tabla
 
 Con Rekordbox abierto, `python -m rkbx_practice live` (o la ventana) muestra cada deck. Para una prueba rápida de los 4 decks a la vez: mover un mando de cada deck, uno detrás de otro, y ver que solo cambia el suyo. Repetirlo tras reiniciar Rekordbox antes de publicar la tabla en `data/offsets/<versión>.json`.
+
+## 6. Lo que ya hace solo el asistente
+
+- Pide **el ratón** en cada paso de fader, EQ, TRIM y COLOR.
+- Si el dato está dentro de un objeto con vtable, lo guarda **por objeto** (con `vtable_match` si hay un objeto por deck) y deduce los demás decks cambiando solo el número de deck.
+- Si otra versión guardó ese dato por objeto, **para el rastreo** en cuanto aparece una dirección con la misma forma.
+- Descarta los valores de pantalla (rangos simétricos) y prefiere los de 0 a 1.
+- Al acabar, **comprueba todos los decks**: un movimiento por deck (el primero con la controladora) y avisa si se mueve otro con él.
+- Solo pide «Comprobar tras reiniciar» para lo que va por cadena de punteros.

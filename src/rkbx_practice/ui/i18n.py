@@ -509,6 +509,8 @@ EN: dict[str, str] = {
     "escribe el BPM": "type the BPM",
     "escribe el tiempo": "type the time",
     "no toques el otro deck": "don't touch the other deck",
+    "con el ratón": "with the mouse",
+    "con la controladora": "with the controller",
     "Fader del deck {n}: {pos}": "Deck {n} fader: {pos}",
     "Crossfader: {pos}": "Crossfader: {pos}",
     "Beat FX LEVEL/DEPTH: {pos}": "Beat FX LEVEL/DEPTH: {pos}",

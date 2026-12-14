@@ -72,3 +72,54 @@ def test_matches_shape_of_other_version(tmp_path):
     assert objects.matches_shape(mem, objs[3] + 0x80, shape, 3)
     assert not objects.matches_shape(mem, objs[3] + 0x78, shape, 3)    # otra posición
     assert not objects.matches_shape(mem, objs[1] + 0x80, shape, 3)    # otro deck
+
+
+def test_with_mouse_only_for_mixer_controls():
+    from rkbx_practice.offset_detect.wizard import MOUSE_HINT, with_mouse
+    assert with_mouse("Gira el TRIM (ganancia) del deck 3 al mínimo").endswith(MOUSE_HINT)
+    assert with_mouse("Sube el fader de canal del deck 1 del todo").endswith(MOUSE_HINT)
+    assert with_mouse("Carga un tema en el deck 1") == "Carga un tema en el deck 1"
+    assert with_mouse("Gira el EQ de graves (LOW) del deck 1 al máximo con la CONTROLADORA").endswith("CONTROLADORA")
+
+
+def test_range_picks_drops_screen_values():
+    import numpy as np
+    from rkbx_practice.offset_detect.memscan import Candidates
+    from rkbx_practice.offset_detect.wizard import _range_picks
+
+    class Quiet:
+        def say(self, _t):
+            pass
+
+    mem, _objs = make_mem()
+    glob = mem.module_base + 0x800                       # tabla de la controladora (en el módulo)
+    addrs = np.array([HEAP + 0x10, glob, HEAP + 0x20], dtype=np.uint64)
+    c = Candidates("f64", addrs, {"lo": np.array([-50.0, 0.0, 0.0]), "hi": np.array([50.0, 1.0, 1.0]),
+                                  "mid": np.array([0.0, 0.5, 0.5])})
+    picks = _range_picks(Quiet(), [c], "EQ", mem=mem, field="eq_low")
+    assert [a for a, _dt, _ex in picks] == [glob, HEAP + 0x20]     # sin el ±50 (la global, delante)
+
+
+def test_cross_check_finds_deck_copying_another():
+    from rkbx_practice.offset_detect.wizard import cross_check
+    mem, objs = make_mem()
+    known = {("eq_low", d): objects.object_spec(mem, objs[d] + 0x80, "f64", {"map": [0.0, 1.0]}, d)
+             for d in (1, 2, 3)}
+    known[("eq_low", 3)] = known[("eq_low", 1)]               # el deck 3 lee lo mismo que el 1 (el fallo de 7.3.0)
+
+    class Hands:
+        def __init__(self):
+            self.texts = []
+
+        def say(self, _t):
+            pass
+
+        def action(self, text):
+            self.texts.append(text)
+            deck = int(text.split("deck ")[1][0])
+            mem.fake.write_f64(objs[deck] + 0x80, 1.0 if "máximo" in text else 0.0)
+
+    hands = Hands()
+    result = cross_check(hands, mem, known)
+    assert result == {("eq_low", 1): False, ("eq_low", 2): True, ("eq_low", 3): False}
+    assert "CONTROLADORA" in hands.texts[0] and "CONTROLADORA" not in hands.texts[1]

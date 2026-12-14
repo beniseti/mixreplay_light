@@ -25,7 +25,8 @@ class StepVisual:
     target: posición pedida (0..1 en faders, knobs y crossfader; en el pitch, la fracción: 0.03 = +3 %).
     label: tema que hay que cargar, opción que hay que elegir…
     also: lo que se hace además en el mismo paso: ``zero_pitch``, ``move_pitch``, ``keep_pitch``,
-    ``play``, ``type_bpm``, ``type_time``, ``hands_off`` (no tocar el otro deck).
+    ``play``, ``type_bpm``, ``type_time``, ``hands_off`` (no tocar el otro deck), ``mouse`` (con el
+    ratón), ``controller`` (con la controladora).
     """
 
     kind: str
@@ -75,6 +76,10 @@ def _also(t: str) -> tuple[str, ...]:
         out.append("type_time")
     if "no toques el deck" in t or "no se toca" in t:
         out.append("hands_off")
+    if "ratón" in t:
+        out.append("mouse")
+    elif "controladora" in t:
+        out.append("controller")
     return tuple(out)
 
 
@@ -87,14 +92,14 @@ def step_visual(text: str) -> StepVisual | None:
     if "crossfader" in t:
         return StepVisual("crossfader", None, "", _level(t))
     if "fader de canal" in t:
-        return StepVisual("fader", deck, "FADER", _level(t))
+        return StepVisual("fader", deck, "FADER", _level(t), also=_also(t))
     for words, control in KNOBS.items():
         if words in t and ("gira" in t or "pon " in t or t.startswith("pon")):
             found = re.findall(r"deck (\d)([^,]*?)(?= y después| y despues|$)", t)
             if control != "LEVEL" and len(found) >= 2:
                 pairs = tuple((int(d), _level(rest)) for d, rest in found[:2])
-                return StepVisual("knob", pairs[0][0], control, pairs[0][1], pairs=pairs)
-            return StepVisual("knob", deck if control != "LEVEL" else None, control, _level(t))
+                return StepVisual("knob", pairs[0][0], control, pairs[0][1], also=_also(t), pairs=pairs)
+            return StepVisual("knob", deck if control != "LEVEL" else None, control, _level(t), also=_also(t))
     if "beat fx" in t and ("enciende" in t or "apaga" in t):
         return StepVisual("button", None, "BEAT FX", 1.0 if "enciende" in t else 0.0)
     if "como master" in t:

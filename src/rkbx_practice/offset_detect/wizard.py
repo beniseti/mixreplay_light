@@ -88,6 +88,21 @@ class Console:
                 print("    Valor no válido, prueba otra vez (ej.: 128.00 o 1:05.3)")
 
 
+# Visto en 7.3.0 (diciembre 2026): las tablas que cambian al mover el mando con la controladora son
+# la posición FÍSICA de sus 2 canales (los decks 3-4 copian el 1-2). El valor de cada deck de
+# Rekordbox sigue también al ratón; calibrando con el ratón solo aparece ese.
+_MIXER_RE = re.compile(r"fader de canal|\bEQ\b|\bTRIM\b|knob COLOR", re.IGNORECASE)
+MOUSE_HINT = " — con el RATÓN, en la pantalla de Rekordbox"
+
+
+def with_mouse(text: str) -> str:
+    """Añade «con el ratón» a los pasos que mueven un mando del mezclador (salvo si ya dice cómo)."""
+    low = text.lower()
+    if _MIXER_RE.search(text) and "ratón" not in low and "controladora" not in low:
+        return text + MOUSE_HINT
+    return text
+
+
 class _Tracked:
     """Consola que cuenta las veces que el usuario hace algo en Rekordbox.
 
@@ -105,7 +120,7 @@ class _Tracked:
 
     def action(self, text: str) -> None:
         self.epoch += 1
-        self.inner.action(text)
+        self.inner.action(with_mouse(text))
 
     def ask(self, text: str) -> str:
         self.epoch += 1
@@ -199,8 +214,13 @@ def _pick(console: Console, mem: Memory, cands: list[Candidates], label: str) ->
 # ---------------------------------------------------------------------------
 # Pasos por campo
 # ---------------------------------------------------------------------------
+def _screen_like(lo: float, hi: float) -> bool:
+    """Rangos simétricos (±50, ±10, ±3,14…): texto o dibujo de la pantalla, no el valor del mando."""
+    return lo < -0.01 and abs(lo + hi) <= 0.02 * abs(hi)
+
+
 def _range_picks(console: Console, cands: list[Candidates], label: str, limit: int = 10,
-                 mem: Memory | None = None):
+                 mem: Memory | None = None, field: str | None = None):
     """Todos los candidatos (hasta `limit`) de un control continuo, con su propio `map`.
 
     Primero los que están DENTRO del módulo (variables globales: estables entre arranques sin
@@ -218,7 +238,21 @@ def _range_picks(console: Console, cands: list[Candidates], label: str, limit: i
             if c.dtype == "f32" and (int(a) - 4) in f64_addrs:
                 continue
             items.append((not is_static(int(a)), c, i, a))
-    items.sort(key=lambda x: x[0])
+    if field in OBJECT_FIELDS:
+        # Un mando del mezclador: fuera los rangos simétricos (la pantalla) y primero los de 0 a 1.
+        # Las globales del módulo siguen delante: calibrando con el RATÓN, la tabla de la controladora
+        # no cambia y no sale; si una global cambia con el ratón, es el valor del deck (7.2.3: fader).
+        def rank(x):
+            not_static, c, i, _a = x
+            lo, hi = float(c.saved["lo"][i]), float(c.saved["hi"][i])
+            return (not_static, not (-0.01 <= lo and hi <= 1.5))
+        good = [x for x in items if not _screen_like(float(x[1].saved["lo"][x[2]]), float(x[1].saved["hi"][x[2]]))]
+        if good and len(good) < len(items):
+            console.say(f"    se descartan {len(items) - len(good)} valores de la pantalla (rango simétrico).")
+            items = good
+        items.sort(key=rank)
+    else:
+        items.sort(key=lambda x: x[0])
     out = []
     for not_static, c, i, a in items:
         lo, hi = float(c.saved["lo"][i]), float(c.saved["hi"][i])
@@ -1859,22 +1893,25 @@ def run(mem: Memory, version: str, decks: list[int], fields: list[str], console:
                 f"Sube el fader de canal del deck {deck} del todo",
                 f"Pon el fader de canal del deck {deck} más o menos a la mitad",
                 early=_shape_filter(console, mem, objects.object_shapes(out.parent, version, field, deck), deck))
-            items += [Found("fader", deck, a, dt, ex) for a, dt, ex in _range_picks(console, cands, "fader", mem=mem)]
+            items += [Found("fader", deck, a, dt, ex)
+                      for a, dt, ex in _range_picks(console, cands, "fader", mem=mem, field="fader")]
         elif (field in PAIRED_FIELDS and deck is not None and
               (pair := _pair_for(field, deck, plan, done_pairs, state["known"])) is not None):
             label = RANGE_SCANS[field][3]
             console.say(f"\n===== {label.upper()}: DECKS {deck} Y {pair} A LA VEZ =====")
             ca, cb = scan_range_pair(console, mem, field, deck, pair)
             done_pairs.add((field, pair))
-            items += [Found(field, deck, a, dt, ex) for a, dt, ex in _range_picks(console, ca, label, mem=mem)]
+            items += [Found(field, deck, a, dt, ex)
+                      for a, dt, ex in _range_picks(console, ca, label, mem=mem, field=field)]
             items += [Found(field, pair, a, dt, ex)
-                      for a, dt, ex in _range_picks(console, cb, f"{label} deck {pair}", mem=mem)]
+                      for a, dt, ex in _range_picks(console, cb, f"{label} deck {pair}", mem=mem, field=field)]
         elif field in RANGE_SCANS and deck is not None:
             lo_t, hi_t, mid_t, label = RANGE_SCANS[field]
             cands, _extra = scan_range_control(
                 console, mem, field, lo_t.format(d=deck), hi_t.format(d=deck), mid_t.format(d=deck),
                 early=_shape_filter(console, mem, objects.object_shapes(out.parent, version, field, deck), deck))
-            items += [Found(field, deck, a, dt, ex) for a, dt, ex in _range_picks(console, cands, label, mem=mem)]
+            items += [Found(field, deck, a, dt, ex)
+                      for a, dt, ex in _range_picks(console, cands, label, mem=mem, field=field)]
         elif field == "is_master":
             continue                       # se busca junto, más abajo
         elif field == "crossfader":
@@ -1928,11 +1965,66 @@ def run(mem: Memory, version: str, decks: list[int], fields: list[str], console:
             items.append(Found("master_deck", None, pick[0], pick[1], {"index_base": 0}))
         commit(items)
 
-    console.say(f"\nTerminado. Lo encontrado está en {out} (y las cadenas candidatas en {cand_path.name}).\n"
-                f"IMPORTANTE: una cadena puede no sobrevivir a un reinicio de {software}. Cierra y abre "
-                f"{software} y ejecuta `{recheck_hint}` para quedarte solo con "
-                "las cadenas estables. Repítelo tras otro reinicio para mayor seguridad.")
+    calibrated = {(f.field, f.deck) for f in state["found"]}
+    cross_check(console, mem, {k: v for k, v in state["known"].items() if k in calibrated})
+    fragile = sorted({f"{f}" + (f" deck {d}" if d else "") for (f, d) in calibrated
+                      if (spec := state["known"].get((f, d))) and not spec.get("vtable")
+                      and len(spec.get("chain") or []) > 1})
+    console.say(f"\nTerminado. Lo encontrado está en {out} (y las cadenas candidatas en {cand_path.name}).")
+    if fragile:
+        console.say(f"IMPORTANTE: estos datos van por cadena de punteros y pueden no sobrevivir a un reinicio "
+                    f"de {software}: {', '.join(fragile)}. Cierra y abre {software} y ejecuta "
+                    f"`{recheck_hint}` para quedarte solo con las cadenas estables.")
+    else:
+        console.say("Todo lo guardado va por objeto o es una variable global: no hace falta comprobarlo tras "
+                    "reiniciar.")
     return out
+
+
+CROSS_FIELDS = {"fader": "el fader de canal", "eq_low": "el EQ de graves (LOW)", "gain": "el TRIM",
+                "color_fx": "el knob COLOR"}
+
+
+def cross_check(console: Console, mem: Memory, known: dict) -> dict[tuple, bool]:
+    """Mueve el mando de cada deck uno a uno y comprueba que solo cambia el suyo.
+
+    Visto en 7.3.0: con la controladora de 2 canales, el deck 3 leía el valor del 1. El deck 1 se
+    mueve con la controladora (así se ve que no se lee su posición física, compartida) y el resto
+    con el ratón. Devuelve (dato, deck) → bien."""
+    read = _spec_reader(mem)
+    result: dict[tuple, bool] = {}
+    for field, label in CROSS_FIELDS.items():
+        decks = sorted(d for (f, d) in known if f == field and d is not None)
+        if len(decks) < 2:
+            continue
+        console.say(f"\n===== COMPROBAR {label.upper()} DE LOS DECKS {', '.join(map(str, decks))} =====")
+        for d in decks:
+            before = {e: _num(read(known[(field, e)])) for e in decks}
+            spans = {e: abs(((known[(field, e)].get("map") or [0, 1])[1]) - ((known[(field, e)].get("map") or [0, 1])[0])) or 1.0
+                     for e in decks}
+            lo, hi = (known[(field, d)].get("map") or [0.0, 1.0])[:2]
+            now = before[d]
+            to_max = now is None or (now - lo) / ((hi - lo) or 1.0) < 0.5
+            how = " con la CONTROLADORA" if d == decks[0] else ""
+            if field == "fader":
+                text = f"{'Sube' if to_max else 'Baja'} del todo el fader de canal del deck {d}{how}"
+            else:
+                text = f"Gira {label} del deck {d} al {'máximo' if to_max else 'mínimo'}{how}"
+            console.action(text)
+            after = {e: _num(read(known[(field, e)])) for e in decks}
+            moved = {e for e in decks if before[e] is not None and after[e] is not None
+                     and abs(after[e] - before[e]) > 0.2 * spans[e]}
+            ok = moved == {d}
+            result[(field, d)] = ok
+            if ok:
+                console.say(f"    ✓ deck {d}: solo cambia el suyo.")
+            elif d not in moved:
+                console.say(f"    ✗ deck {d}: no cambió. Vuelve a calibrarlo (--fields {field} --decks {d}).")
+            else:
+                others = ", ".join(str(e) for e in sorted(moved - {d}))
+                console.say(f"    ✗ deck {d}: también cambió el deck {others}. Esos datos leen lo mismo: vuelve a "
+                            f"calibrarlos con el ratón (--fields {field} --decks {d} {others}).")
+    return result
 
 
 # ---------------------------------------------------------------------------
@@ -2177,10 +2269,14 @@ def recheck(console: Console, mem: Memory, version: str, out_dir: Path,
     found: list[Found] = []
     best: dict[tuple, list[int]] = {}
     ts = TrackSet(tracks) if tracks else None
+    saved = load_known(out_dir / f"{version}.json")
     for key, cand in cands.items():
         if only and cand["field"] not in only:
             continue
         if decks and cand["deck"] is not None and cand["deck"] not in decks:
+            continue
+        if (saved.get((cand["field"], cand["deck"])) or {}).get("vtable"):
+            console.say(f"    ✓ {key}: guardado por objeto (vtable), no hace falta comprobarlo.")
             continue
         survivors = recheck_one(console, mem, cand, ts)
         if not survivors:
