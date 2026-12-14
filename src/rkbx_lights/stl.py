@@ -470,7 +470,7 @@ def _column_parts(length: float, label: str, o: StlOptions) -> list[Part]:
     parts = []
     for clip in ([True, False] if k > 1 else [False]):
         col = Mesh()
-        vents = _column(col, plen, o)
+        vents = _column(col, plen, o, pocket=k > 1)
         if clip:
             _column_clip(col, plen, o)
         name = f"{label}_columna" if k == 1 else (f"{label}_columna" if clip else f"{label}_columna_final")
@@ -479,44 +479,55 @@ def _column_parts(length: float, label: str, o: StlOptions) -> list[Part]:
     parts[0].note += f" (los {o.socket_depth:.0f} mm de abajo del primero entran en la base)"
     if o.diffuser:
         dm = Mesh()
-        dm.add(sweep(column_diffuser_profile(o), frames_along(straight(0.0, plen - o.clip_len - 1.0), 1.0)))
+        dm.add(sweep(column_diffuser_profile(o), frames_along(straight(0.0, plen), 1.0)))
         parts.append(Part(f"{label}_difusor", dm, count=k,
-                          note="difusor (transparente): encaja en la cara de delante, por encima del clip"))
+                          note="difusor (transparente): encaja en la cara de delante"))
     parts.append(Part(f"{label}_base", base_mesh(o), note="base cónica con encaje para la columna"))
     return parts
 
 
-def _column(m: Mesh, plen: float, o: StlOptions) -> int:
-    """Columna tumbada con ranuras de ventilación detrás del canal de la tira."""
-    fr = frames_along([(0.0, 0.0), (plen, 0.0)], 1.0)
-    spans = _vent_spans(plen, o.clip_len + 5.0, o)
+def _column(m: Mesh, plen: float, o: StlOptions, pocket: bool = False) -> int:
+    """Columna tumbada con ranuras de ventilación detrás del canal de la tira. Con `pocket`,
+    los primeros `clip_len` mm llevan el hueco donde entra el macho de la columna anterior."""
+    x0 = o.clip_len if pocket else 0.0
+    fr = frames_along([(x0, 0.0), (plen, 0.0)], 1.0)
+    w, d = column_size(o)
+    r = (o.strip_width + 0.4) / 2
+    if pocket:
+        pw, (p0, p1) = _pocket(o)
+        seg = frames_along([(0.0, 0.0), (x0 + 0.2, 0.0)], 1.0)
+        m.add(sweep([(-w / 2, 0), (w / 2, 0), (w / 2, p0), (-w / 2, p0)], seg))
+        m.add(sweep([(-w / 2, p1), (w / 2, p1), (w / 2, d), (r, d), (r, d - 1.2), (-r, d - 1.2),
+                     (-r, d), (-w / 2, d)], seg))
+        for sg in (1.0, -1.0):
+            m.add(sweep([(sg * pw, p0 - 0.1), (sg * w / 2, p0 - 0.1), (sg * w / 2, p1 + 0.1),
+                         (sg * pw, p1 + 0.1)], seg))
+    spans = _vent_spans(plen - x0, (0.0 if pocket else o.clip_len) + 5.0, o)
     if len(spans) == 1:
         m.add(sweep(column_profile(o), fr))
         return 0
-    w, d = column_size(o)
-    r = (o.strip_width + 0.4) / 2
     e = r - 2.0                                       # media anchura de la ranura
     m.add(sweep([(-w / 2, 0), (-e, 0), (-e, d - 1.2), (-r, d - 1.2), (-r, d), (-w / 2, d)], fr))
     m.add(sweep([(e, 0), (w / 2, 0), (w / 2, d), (r, d), (r, d - 1.2), (e, d - 1.2)], fr))
     for a, b in spans:
         m.add(sweep([(-e - 0.2, 0), (e + 0.2, 0), (e + 0.2, d - 1.2), (-e - 0.2, d - 1.2)],
-                    frames_along([(a, 0.0), (b, 0.0)], 1.0)))
+                    frames_along([(x0 + a, 0.0), (x0 + b, 0.0)], 1.0)))
     return len(spans) - 1
 
 
-def _column_clip(m: Mesh, plen: float, o: StlOptions) -> None:
-    """Dos alas en el extremo de la columna que abrazan los lados del trozo siguiente y se
-    enganchan en su cara de delante."""
+def _pocket(o: StlOptions) -> tuple[float, tuple[float, float]]:
+    """Media anchura y alto (desde, hasta) del hueco del principio de la columna."""
     w, d = column_size(o)
-    c, t = o.clearance, 1.6
-    a = w / 2 + c
-    own = frames_along([(plen - o.clip_len, 0.0), (plen, 0.0)], 1.0)
-    nxt = frames_along([(plen, 0.0), (plen + o.clip_len, 0.0)], 1.0)
-    for sg in (1.0, -1.0):
-        f = lambda poly: [(sg * u, v) for u, v in poly]
-        m.add(sweep(f([(w / 2, 0), (a + t, 0), (a + t, d), (w / 2, d)]), own))
-        m.add(sweep(f([(a, 0), (a + t, 0), (a + t, d + c + t), (w / 2 - 1.2, d + c + t),
-                       (w / 2 - 1.2, d + c), (a, d + c)]), nxt))
+    return w / 2 - 2.0, (1.4, d - 1.2 - 1.4)
+
+
+def _column_clip(m: Mesh, plen: float, o: StlOptions) -> None:
+    """Macho al final de la columna: entra en el hueco del principio de la siguiente, así las
+    dos quedan en línea y con el mismo ancho."""
+    pw, (p0, p1) = _pocket(o)
+    c = o.clearance
+    m.add(sweep([(-pw + c, p0 + c), (pw - c, p0 + c), (pw - c, p1 - c), (-pw + c, p1 - c)],
+                frames_along([(plen - 0.2, 0.0), (plen + o.clip_len - 0.5, 0.0)], 1.0)))
 
 
 def base_mesh(o: StlOptions) -> Mesh:
@@ -590,14 +601,14 @@ def module_parts(o: StlOptions | None = None) -> list[Part]:
             parts.append(Part(f"{name}_difusor", dm, note=f"difusor de la {desc.split(' (')[0]}"))
     for clip in (True, False):
         col = Mesh()
-        vents = _column(col, MODULE_MM, o)
+        vents = _column(col, MODULE_MM, o, pocket=True)
         if clip:
             _column_clip(col, MODULE_MM, o)
         parts.append(Part("vertical" if clip else "vertical_final", col,
                           note=f"columna de 15 cm, {vents} ranuras" + (", con clip" if clip else ", sin clip (la de arriba)")))
     if o.diffuser:
         dm = Mesh()
-        dm.add(sweep(column_diffuser_profile(o), frames_along([(0.0, 0.0), (MODULE_MM - o.clip_len - 1.0, 0.0)], 1.0)))
+        dm.add(sweep(column_diffuser_profile(o), frames_along([(0.0, 0.0), (MODULE_MM, 0.0)], 1.0)))
         parts.append(Part("vertical_difusor", dm, note="difusor de la columna"))
     parts.append(Part("vertical_base", base_mesh(o), note=f"base cónica; la primera columna entra {o.socket_depth:.0f} mm"))
     return parts
