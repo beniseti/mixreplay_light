@@ -291,27 +291,38 @@ int main() {
   StripLayout two[2] = {{10, 2, 0}, {10, 2, 0}};
   st.setLayout(two, 2);
   // tira 1 a la izquierda; tira 2 a la derecha, con el cable entrando por la derecha (reverse)
-  StripGeometry geo[2] = {{0.25f, 0.5f, 0.0f, 0.4f, false, 0, 0.0f, 0.5f, 2.0f},
-                          {0.75f, 0.5f, 0.0f, 0.4f, true, 0, 0.0f, 0.5f, 2.0f}};
+  StripGeometry geo[2] = {{0.25f, 0.5f, 0.0f, 0.4f, false, 0, 0.0f, 0.5f, 2.0f, 0.0f},
+                          {0.75f, 0.5f, 0.0f, 0.4f, true, 0, 0.0f, 0.5f, 2.0f, 0.0f}};
   st.setGeometry(geo, 2);
   CHECK(fabsf(st.stageX(0, 0.0f) - 0.05f) < 1e-4f && fabsf(st.stageX(0, 1.0f) - 0.45f) < 1e-4f);
   CHECK(fabsf(st.stageX(1, 0.0f) - 0.95f) < 1e-4f);              // invertida: empieza a la derecha
   // zonas de izquierda a derecha: 1, 2 (tira 1) y luego 4, 3 (tira 2 invertida)
   CHECK(st.zoneCenterX(0) < st.zoneCenterX(1) && st.zoneCenterX(1) < st.zoneCenterX(3) &&
         st.zoneCenterX(3) < st.zoneCenterX(2));
-  StripGeometry vert[1] = {{0.5f, 0.5f, 90.0f, 0.8f, false, 0, 0.0f, 0.5f, 2.0f}};   // vertical: misma x en toda la tira
+  StripGeometry vert[1] = {{0.5f, 0.5f, 90.0f, 0.8f, false, 0, 0.0f, 0.5f, 2.0f, 0.0f}};   // vertical: misma x en toda la tira
   Engine sv;
   StripLayout one[1] = {{10, 1, 0}};
   sv.setLayout(one, 1);
   sv.setGeometry(vert, 1);
   CHECK(fabsf(sv.stageX(0, 0.0f) - sv.stageX(0, 1.0f)) < 1e-4f);
 
+  // --- cable entre partes (gap): 2 partes de 0,2 con 0,2 de cable → recorrido de 0,2 a 0,8
+  Engine sg;
+  StripLayout gl[1] = {{10, 2, 0}};
+  sg.setLayout(gl, 1);
+  StripGeometry gg[1] = {{0.5f, 0.5f, 0.0f, 0.4f, false, 0, 0.0f, 0.5f, 2.0f, 0.2f}};
+  sg.setGeometry(gg, 1);
+  CHECK(fabsf(sg.pathLen(0) - 0.6f) < 1e-5f);
+  CHECK(fabsf(sg.zoneCenterX(0) - 0.3f) < 2e-3f && fabsf(sg.zoneCenterX(1) - 0.7f) < 2e-3f);
+  CHECK(fabsf(sg.stageX(0, sg.pixelT(0, 5.0f)) - 0.6f) < 1e-4f);   // 1.ª luz de la 2.ª parte, tras el cable
+  CHECK(fabsf(sg.stageX(0, sg.pixelT(0, 10.0f)) - 0.8f) < 1e-4f);
+
   // --- formas: arco, círculo, esquina en L y rectángulo (misma geometría que layout.py)
   CHECK(parseShape("arc") == Shape::Arc && parseShape("anillo") == Shape::Circle &&
         parseShape("corner") == Shape::Corner && parseShape("rect") == Shape::Rect &&
         parseShape("otra") == Shape::Line);
   float cu, cv;
-  StripGeometry circ = {0.5f, 0.5f, 0.0f, 0.6f, false, (uint8_t)Shape::Circle, 0.0f, 0.5f, 2.0f};
+  StripGeometry circ = {0.5f, 0.5f, 0.0f, 0.6f, false, (uint8_t)Shape::Circle, 0.0f, 0.5f, 2.0f, 0.0f};
   float r = 0.6f / (2 * 3.14159265f);
   shapeLocal(circ, 0.0f, cu, cv);                                  // empieza abajo
   CHECK(fabsf(cu) < 1e-4f && fabsf(cv - r) < 1e-4f);
@@ -319,17 +330,17 @@ int main() {
   CHECK(fabsf(cu + r) < 1e-4f && fabsf(cv) < 1e-4f);
   shapeLocal(circ, 0.5f, cu, cv);                                  // mitad: arriba
   CHECK(fabsf(cu) < 1e-4f && fabsf(cv + r) < 1e-4f);
-  StripGeometry arc = {0.5f, 0.5f, 0.0f, 0.6f, false, (uint8_t)Shape::Arc, 180.0f, 0.5f, 2.0f};
+  StripGeometry arc = {0.5f, 0.5f, 0.0f, 0.6f, false, (uint8_t)Shape::Arc, 180.0f, 0.5f, 2.0f, 0.0f};
   float ua, va, ub, vb;
   shapeLocal(arc, 0.0f, ua, va);
   shapeLocal(arc, 0.5f, ub, vb);
   CHECK(ua < 0 && fabsf(ub) < 1e-4f && vb < va);                 // el centro del arco queda arriba
-  StripGeometry ele = {0.5f, 0.5f, 0.0f, 1.0f, false, (uint8_t)Shape::Corner, 90.0f, 0.5f, 2.0f};
+  StripGeometry ele = {0.5f, 0.5f, 0.0f, 1.0f, false, (uint8_t)Shape::Corner, 90.0f, 0.5f, 2.0f, 0.0f};
   shapeLocal(ele, 0.0f, ua, va);
   shapeLocal(ele, 1.0f, ub, vb);
   CHECK(fabsf(ua + 0.25f) < 1e-4f && fabsf(va + 0.25f) < 1e-4f);  // esquina en L centrada
   CHECK(fabsf(ub - 0.25f) < 1e-4f && fabsf(vb - 0.25f) < 1e-4f);
-  StripGeometry box = {0.5f, 0.5f, 0.0f, 1.2f, false, (uint8_t)Shape::Rect, 0.0f, 0.5f, 2.0f};
+  StripGeometry box = {0.5f, 0.5f, 0.0f, 1.2f, false, (uint8_t)Shape::Rect, 0.0f, 0.5f, 2.0f, 0.0f};
   shapeLocal(box, 0.0f, ua, va);                                 // marco 0,4 × 0,2: esquina sup. izq.
   CHECK(fabsf(ua + 0.2f) < 1e-4f && fabsf(va + 0.1f) < 1e-4f);
   shapeLocal(box, 0.5f, ua, va);                                 // mitad: esquina inf. der.
@@ -339,7 +350,7 @@ int main() {
   CHECK(fabsf(ub + 0.2f) < 1e-4f && fabsf(vb + 0.1f) < 1e-4f);
   // tira vertical (vline): vista desde arriba es un punto (mismos puntos que tests/test_lights.py)
   CHECK(parseShape("vline") == Shape::VLine && parseShape("vertical") == Shape::VLine);
-  StripGeometry col = {0.3f, 0.6f, 30.0f, 0.5f, false, (uint8_t)Shape::VLine, 0.0f, 0.5f, 2.0f};
+  StripGeometry col = {0.3f, 0.6f, 30.0f, 0.5f, false, (uint8_t)Shape::VLine, 0.0f, 0.5f, 2.0f, 0.0f};
   const float vts[3] = {0.0f, 0.5f, 1.0f};
   for (float t : vts) {
     shapeLocal(col, t, ua, va);

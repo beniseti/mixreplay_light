@@ -289,7 +289,16 @@ function drawStrip(cv, s, zone0, scaleLeds) {
   cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
   const g = cv.getContext("2d");
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const gap = 8, unit = (w - gap * (s.segments - 1) - 4) / Math.max(scaleLeds, 1), dot = Math.max(2, Math.min(7, unit * 0.32));
+  // Entre partes: el cable (pedido del usuario). Sin cable, una junta de 8 px (es la misma tira).
+  const cableCm = s.segments > 1 ? Number(s.gap_cm) || 0 : 0;
+  const cmPerLed = (Number(s.length_cm) || s.leds * 5) / Math.max(1, s.leds);
+  const fit = (gapPx) => (w - gapPx * (s.segments - 1) - 4) / Math.max(scaleLeds, 1);
+  let gap = 8;
+  if (cableCm > 0) {
+    gap = Math.max(26, Math.min(90, cableCm / cmPerLed * fit(26)));
+    if (fit(gap) * s.leds < s.segments * 14) gap = 26;
+  }
+  const unit = fit(gap), dot = Math.max(2, Math.min(7, unit * 0.32));
   const rects = [];
   let x = 2;
   g.font = "700 13px Archivo, 'Segoe UI', sans-serif"; g.textBaseline = "middle"; g.textAlign = "center";
@@ -306,6 +315,16 @@ function drawStrip(cv, s, zone0, scaleLeds) {
     }
     g.fillStyle = "rgba(0,0,0,.7)"; g.beginPath(); g.roundRect(x + 4, 9, 24, 18, 4); g.fill();
     g.fillStyle = "#fff"; g.fillText(String(zone), x + 16, 18.5);
+    if (cableCm > 0 && c + 1 < s.segments) {          // cable ondulado con su largo
+      const x0 = x + rw, x1 = x0 + gap, cy = h / 2;
+      g.strokeStyle = "#8a7a68"; g.lineWidth = 2.5; g.lineCap = "round";
+      g.beginPath(); g.moveTo(x0, cy);
+      for (let k = 1; k <= 12; k++) g.lineTo(x0 + (x1 - x0) * k / 12, cy + (k === 12 ? 0 : Math.sin(k * Math.PI / 3) * 3));
+      g.stroke();
+      g.fillStyle = "#c9b9a6"; g.font = "500 10px 'IBM Plex Mono', monospace";
+      g.fillText(`${Math.round(cableCm)} cm`, (x0 + x1) / 2, cy + 14);
+      g.font = "700 13px Archivo, 'Segoe UI', sans-serif";
+    }
     x += rw + gap;
   }
   cv.onclick = (ev) => {
@@ -366,6 +385,16 @@ function render() {
     pin.value = String(s.pin);
     pin.onchange = () => { s.pin = Number(pin.value); changed(); };
     pinLab.appendChild(pin);
+    if (s.segments > 1) {
+      const cabLab = document.createElement("label"); cabLab.textContent = t("Cable entre partes");
+      cabLab.title = t("Si las partes van separadas, el largo del cable que une cada parte con la siguiente. 0 = las partes van pegadas (es una tira seguida).");
+      const cab = document.createElement("input");
+      cab.type = "number"; cab.min = "0"; cab.max = String(LY.MAX_GAP_CM); cab.step = "5"; cab.style.width = "76px";
+      cab.value = String(Math.round(Number(s.gap_cm) || 0));
+      cab.onchange = () => { s.gap_cm = Math.max(0, Math.min(LY.MAX_GAP_CM, Number(cab.value) || 0)); if (!s.gap_cm) delete s.gap_cm; changed(); };
+      const unit = document.createElement("span"); unit.className = "unit"; unit.textContent = "cm";
+      cabLab.append(cab, unit); bottom.appendChild(cabLab);
+    }
     const help = document.createElement("button");
     help.className = "linkish"; help.textContent = t("¿Cuántos tiene mi tira?");
     help.onclick = () => openLedHelp(i);

@@ -91,6 +91,9 @@
       <button class="btn" id="sideFlip" data-i18n-title="La curva o la esquina se dobla hacia el lado contrario" data-i18n>⇅ Hacia el otro lado</button>
       <label class="field"><span data-i18n>Largo de la tira</span>
         <span class="row"><input type="number" id="length" min="5" max="2000" step="5"><span class="unit">cm</span></span></label>
+      <label class="field" id="gapField"><span data-i18n>Cable entre partes</span>
+        <span class="row"><input type="number" id="gap" min="0" max="1000" step="5"><span class="unit">cm</span></span>
+        <small class="dim" data-i18n>Lo que mide el cable que une cada parte con la siguiente (0 = pegadas).</small></label>
       <label class="field"><span data-i18n>Altura desde el suelo</span>
         <span class="row"><input type="number" id="height" min="0" max="2000" step="10"><span class="unit">cm</span></span>
         <small class="dim" data-i18n>Para tiras en la pared o el techo. Una tira vertical sube desde aquí.</small></label>
@@ -242,6 +245,8 @@ function showPanel() {
     $("ratio").value = s.ratio ?? 2;
     $("length").value = Math.round(s.length_cm || s.leds * 5);
     $("height").value = Math.round((s.z || 0) * 100);
+    $("gapField").hidden = (s.segments || 1) <= 1;
+    $("gap").value = Math.round(Number(s.gap_cm) || 0);
   } else if (isObj) {
     const o = L.objects[fi], [w, d] = LY.objectSize(o);
     $("angleInfo").textContent = t("Girada {deg}°", { deg: Math.round((o.angle || 0) * 10) / 10 });
@@ -257,6 +262,7 @@ $("bend").onchange = () => onStrip(s => { const v = Math.max(10, Math.min(350, n
 $("split").onchange = () => onStrip(s => { s.split = Math.max(5, Math.min(95, num("split") || 50)) / 100; });
 $("ratio").onchange = () => onStrip(s => { s.ratio = Math.max(0.2, Math.min(5, num("ratio") || 2)); });
 $("length").onchange = () => onStrip(s => { s.length_cm = Math.max(5, Math.min(2000, num("length") || 70)); });
+$("gap").onchange = () => onStrip(s => { s.gap_cm = Math.max(0, Math.min(1000, num("gap") || 0)); if (!s.gap_cm) delete s.gap_cm; });
 $("height").onchange = () => onStrip(s => { s.z = Math.max(0, Math.min(2000, num("height") || 0)) / 100; });
 function onObjSize() {
   const [k, i] = stage.focus();

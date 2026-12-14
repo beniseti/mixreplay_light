@@ -71,6 +71,10 @@ export const EN = {
   "⇅ Hacia el otro lado": "⇅ The other way",
   "La curva o la esquina se dobla hacia el lado contrario": "The curve or corner bends the other way",
   "Largo de la tira": "Strip length",
+  "Cable entre partes": "Cable between parts",
+  "Lo que mide el cable que une cada parte con la siguiente (0 = pegadas).": "Length of the cable joining each part to the next (0 = no gap).",
+  "Si las partes van separadas, el largo del cable que une cada parte con la siguiente. 0 = las partes van pegadas (es una tira seguida).":
+    "If the parts are apart, the length of the cable joining each part to the next. 0 = the parts touch (it's one continuous strip).",
   "Altura desde el suelo": "Height above the floor",
   "Para tiras en la pared o el techo. Una tira vertical sube desde aquí.": "For strips on a wall or the ceiling. A vertical strip goes up from here.",
   "Tamaño (ancho × fondo)": "Size (width × depth)",

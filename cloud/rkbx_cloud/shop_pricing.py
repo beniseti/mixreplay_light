@@ -48,7 +48,9 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "power": {"margin_pct": 25.0, "board_watts": 1.0},
     "board": {"part": "board", "max_strips": 4},       # la PCB de Mixlight tiene 4 salidas
     "cables": {"connector_part": "connector", "connectors_per_strip": 1,
-               "cable_part": "cable", "cable_m_per_strip": 2.0},
+               "cable_part": "cable", "cable_m_per_strip": 2.0,
+               # partes separadas por cable (`gap_cm` de la tira): conectores en cada unión
+               "connectors_per_joint": 2},
     "labour": {"part": "labour_strip", "per_strip": 1},
     "order_parts": ["shipping"],
     "strip_types": [
@@ -285,7 +287,9 @@ def validate_settings(data: Any) -> dict:
     out["cables"] = {"connector_part": part_ref("cables.connector_part", c.get("connector_part")),
                      "connectors_per_strip": number("cables.connectors_per_strip", c.get("connectors_per_strip"), 0, 20),
                      "cable_part": part_ref("cables.cable_part", c.get("cable_part")),
-                     "cable_m_per_strip": number("cables.cable_m_per_strip", c.get("cable_m_per_strip"), 0, 100)}
+                     "cable_m_per_strip": number("cables.cable_m_per_strip", c.get("cable_m_per_strip"), 0, 100),
+                     "connectors_per_joint": number("cables.connectors_per_joint",
+                                                    c.get("connectors_per_joint", 2), 0, 20)}
     lb = out.get("labour") if isinstance(out.get("labour"), dict) else {}
     out["labour"] = {"part": part_ref("labour.part", lb.get("part")),
                      "per_strip": number("labour.per_strip", lb.get("per_strip"), 0, 20)}
@@ -479,8 +483,17 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
     cart.add_part(settings["board"]["part"], boards, "board")
 
     cb = settings["cables"]
-    cart.add_part(cb["connector_part"], cb["connectors_per_strip"] * len(raw), "cable")
-    cart.add_part(cb["cable_part"], cb["cable_m_per_strip"] * len(raw), "cable")
+    # Cable entre partes (gap_cm): metros de cable y conectores en cada unión
+    joints, gap_m = 0, 0.0
+    for s in raw:
+        segs = max(1, int(_float(s.get("segments"), 1)))
+        gap = max(0.0, _float(s.get("gap_cm"), 0.0))
+        if gap > 0 and segs > 1:
+            joints += segs - 1
+            gap_m += gap / 100 * (segs - 1)
+    cart.add_part(cb["connector_part"], cb["connectors_per_strip"] * len(raw)
+                  + cb.get("connectors_per_joint", 2) * joints, "cable")
+    cart.add_part(cb["cable_part"], cb["cable_m_per_strip"] * len(raw) + gap_m, "cable")
     cart.add_part(settings["labour"]["part"], settings["labour"]["per_strip"] * len(raw), "labour")
 
     # fuente

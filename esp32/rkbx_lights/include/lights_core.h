@@ -39,15 +39,17 @@ enum class Shape : uint8_t { Line = 0, Arc = 1, Circle = 2, Corner = 3, Rect = 4
 // sus luces tienen la misma x en la sala. La altura (`z` del comando) no se usa aquí.
 // Misma geometría que src/rkbx_practice/lights/layout.py (shape_local) y el simulador.
 struct StripGeometry {
-  float x, y, angle, len;
+  float x, y, angle, len;   // len: largo con luces (sin los cables entre partes)
   bool reverse;
   uint8_t shape;
   float bend, split, ratio;
+  float gap;                // cable entre dos partes seguidas (mismas unidades que len; 0 = pegadas; si no se indica, 0)
 };
 
 Shape parseShape(const char* name);       // "line", "arc", "circle", "corner", "rect", "vline"
 // Punto `t` (0..1 desde la entrada de datos) de la tira, relativo a su centro y sin girar,
-// en las mismas unidades que g.len (fracción del ancho de la sala).
+// en las mismas unidades que g.len (fracción del ancho de la sala). Aquí g.len es el recorrido
+// completo (luces + cables): Engine::stageX lo calcula con pathLen.
 void shapeLocal(const StripGeometry& g, float t, float& u, float& v);
 
 enum class Fx : uint8_t {
@@ -131,6 +133,9 @@ class Engine {
   const StripGeometry* geometry() const { return geom_; }
   // x en la sala (0..1) del punto `t` (0..1 desde la entrada de datos) de la tira `strip`.
   float stageX(int strip, float t) const;
+  // Píxel `p` (0..pixels, admite fracción) → t del recorrido (luces + cables entre partes).
+  float pixelT(int strip, float p) const;
+  float pathLen(int strip) const;          // largo de luces + cables entre partes
   float zoneCenterX(int zone) const { return gCx_[zone] / 1000.0f; }   // zona global (desde 0)
   void apply(const Command& c, uint32_t nowMs);
   // out[s] = píxeles de la tira s (layout[s].pixels, segmentos seguidos).

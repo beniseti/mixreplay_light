@@ -35,6 +35,25 @@ def test_vline_is_a_point_seen_from_above_like_the_firmware():
     assert normalize_layout({"strips": [{"leds": 5, "segments": 1, "z": -3}]})[0].z == 0.0
 
 
+def test_cable_between_parts_like_the_firmware():
+    """Mismos puntos que test_core.cpp («cable entre partes»): 2 partes de 20 cm con 20 cm de cable,
+    centrada en una sala de 1 m → recorrido de 0,2 a 0,8."""
+    from rkbx_lights.layout import (StripLayout, layout_command, layout_to_config, led_t, normalize_layout,
+                                    path_m, strip_point, zone_centers)
+    s = StripLayout(10, 2, x=0.5, y=0.5, length_cm=40, gap_cm=20)
+    assert abs(path_m(s) - 0.6) < 1e-9
+    assert zone_centers([s], (1.0, 1.0)) == [300, 700]
+    assert abs(strip_point(s, led_t(s, 5), (1.0, 1.0))[0] - 0.6) < 1e-9      # 1.ª luz de la 2.ª parte
+    assert abs(strip_point(s, led_t(s, 10), (1.0, 1.0))[0] - 0.8) < 1e-9
+    lay = normalize_layout({"strips": [{"leds": 10, "segments": 2, "length_cm": 40, "gap_cm": 20}]})
+    assert lay[0].gap_cm == 20 and normalize_layout(layout_to_config(lay)) == lay
+    assert layout_command(lay, (4.0, 3.0)).params["strips"][0]["gap"] == 0.05   # fracción del ancho
+    one = normalize_layout({"strips": [{"leds": 10, "segments": 1, "gap_cm": 20}]})
+    assert "gap" not in layout_command(one, (4.0, 3.0)).params["strips"][0]  # una sola parte: no hay cable
+    assert "gap_cm" not in layout_to_config(normalize_layout({"strips": [{"leds": 10, "segments": 2}]}))["strips"][0]
+    assert normalize_layout({"strips": [{"leds": 10, "segments": 2, "gap_cm": -5}]})[0].gap_cm == 0.0
+
+
 # --- servidor local ---------------------------------------------------------------------------------
 class _Sender:
     def __init__(self):
@@ -326,6 +345,13 @@ def test_tiras_page_in_browser(browser, server):
     saved = json.loads((server.test_dir / "config.local.json").read_text(encoding="utf-8"))
     strips = saved["lights"]["layout"]["strips"]
     assert len(strips) == 4 and strips[0]["leds"] == 20 and strips[0]["length_cm"] == 100
+    cable = page.locator(".card").first.locator("input[type=number]").last     # cable entre partes
+    cable.fill("30")
+    cable.dispatch_event("change")
+    page.click("#save")
+    page.wait_for_timeout(500)
+    saved = json.loads((server.test_dir / "config.local.json").read_text(encoding="utf-8"))
+    assert saved["lights"]["layout"]["strips"][0]["gap_cm"] == 30
     page.locator("text=¿Cuántos tiene mi tira?").first.click()
     page.click("#tGo")                                           # último punto de la tira 1
     page.wait_for_timeout(400)

@@ -332,3 +332,17 @@ def test_page_translations(page, pairs):
     left = [t for t in _visible_text(out)
             if SPANISH.search(re.sub(r"\$\{[^}]*\}", "", t)) and t not in ALLOWED]
     assert not left, left[:10]
+
+
+def test_cable_between_parts_adds_cable_and_connectors():
+    """Partes separadas por cable (gap_cm): más metros de cable y 2 conectores por unión."""
+    from rkbx_cloud import shop_pricing as sp
+    st = sp.DEFAULT_SETTINGS
+    base = {"strips": [{"leds": 14, "segments": 3, "length_cm": 70}], "controllers": [{"name": "Placa 1"}]}
+    gap = {"strips": [{"leds": 14, "segments": 3, "length_cm": 70, "gap_cm": 50}], "controllers": [{"name": "Placa 1"}]}
+
+    def qty(q, part):
+        return sum(l["qty"] for l in q["lines"] if l.get("key") == "part:" + part)
+    a, b = sp.quote(base, {}, st), sp.quote(gap, {}, st)
+    assert abs(qty(b, "cable") - qty(a, "cable") - 1.0) < 1e-6          # 2 uniones × 50 cm
+    assert qty(b, "connector") - qty(a, "connector") == 4

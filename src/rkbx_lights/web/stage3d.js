@@ -36,7 +36,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "./vendor/three/OrbitControls.js";
 import { LightFx, commandFromConfig, stageSize, partColor } from "./fx.js";
-import { BOARD_COLORS, BOARD_W_M, BOARD_H_M, boardPos, objectSize, stripPoint, stripHeight } from "./layout.js";
+import { BOARD_COLORS, BOARD_W_M, BOARD_H_M, boardPos, objectSize, stripPoint, stripHeight, ledT, pieces } from "./layout.js";
 
 const AMBER = 0xffb020;
 
@@ -181,13 +181,20 @@ export function createStage(target, layout, opts = {}) {
     let zone = 1;
     L.strips.forEach((s, si) => {
       const chosen = sel.strip.has(si);
-      const path = stripSamples(s).map(t => point3(s, t, st));
-      // cuerpo de la tira (perfil de aluminio): un tubo fino que sigue la forma
-      const curve = new THREE.CurvePath();
-      for (let k = 0; k + 1 < path.length; k++) if (path[k].distanceTo(path[k + 1]) > 1e-6) curve.add(new THREE.LineCurve3(path[k], path[k + 1]));
-      if (curve.curves.length) {
-        const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(2, path.length * 3), chosen ? 0.03 : 0.018, 6, false),
-                                    new THREE.MeshBasicMaterial({ color: chosen ? AMBER : 0x2b2119, transparent: chosen, opacity: chosen ? 0.55 : 1 }));
+      // cuerpo de la tira (perfil de aluminio): un tubo fino que sigue la forma en cada parte; entre
+      // partes, el cable (pedido del usuario: las partes van separadas por un cable de largo gap_cm)
+      const base = stripSamples(s);
+      for (const pc of pieces(s)) {
+        const ts = [pc.t0, ...base.filter(t => t > pc.t0 + 1e-6 && t < pc.t1 - 1e-6), pc.t1];
+        const path = ts.map(t => point3(s, t, st));
+        const curve = new THREE.CurvePath();
+        for (let k = 0; k + 1 < path.length; k++) if (path[k].distanceTo(path[k + 1]) > 1e-6) curve.add(new THREE.LineCurve3(path[k], path[k + 1]));
+        if (!curve.curves.length) continue;
+        const cable = pc.kind === "cable";
+        const radius = cable ? (chosen ? 0.012 : 0.009) : (chosen ? 0.03 : 0.018);
+        const color = cable ? (chosen ? AMBER : 0x6b5a48) : (chosen ? AMBER : 0x2b2119);
+        const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(2, path.length * 3), radius, 6, false),
+                                    new THREE.MeshBasicMaterial({ color, transparent: chosen, opacity: chosen ? 0.55 : 1 }));
         stripGroup.add(tube);
       }
       // flecha en la entrada del cable de datos
@@ -199,7 +206,7 @@ export function createStage(target, layout, opts = {}) {
         stripGroup.add(cone);
       }
       for (let i = 0; i < s.leds; i++) {
-        const t = (i + 0.5) / s.leds;
+        const t = ledT(s, i + 0.5);
         let z = zone;
         for (let c = 0; c < s.segments; c++) if (i >= Math.floor(c * s.leds / s.segments)) z = zone + c;
         leds.push({ strip: si, led: i, zone: z, pos: point3(s, t, st) });
