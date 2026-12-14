@@ -31,6 +31,8 @@ class LightsConfig:
     # Sin forma de onda del programa de DJ (otros programas, ANLZ sin PWV7/PWV5): análisis propio del
     # audio del tema (pedido del usuario, 14 dic. 2026; library/audio_analysis.py). Se guarda en caché.
     audio_fallback: bool = True
+    # Usar el archivo de efectos del mismo tema hecho con otro programa de DJ (twins.py)
+    share_between_programs: bool = True
     events_dir: str = "data/lights"
     simulator_port: int = 4211        # UDP del simulador (127.0.0.1)
     simulator_http_port: int = 8765   # página http://127.0.0.1:8765/

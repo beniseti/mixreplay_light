@@ -32,6 +32,9 @@ class LightsManager:
         self.analyzer = analyzer
         self._shows: dict[str, LightShow | None] = {}
         self._audio_grids: dict[str, object] = {}   # rejillas estimadas del audio (sin la del programa)
+        # Rejillas del mismo tema en otro programa: un archivo de efectos hecho allí va en sus beats
+        self._twin_grids: dict[str, object] = {}
+        self.twins = None                            # TwinFinder (se crea al primer tema sin archivo)
         self._pending: set[str] = set()
         self.problems: dict[str, str] = {}   # track_id -> por qué no hay archivo de luces
         self._lock = threading.Lock()
@@ -76,6 +79,14 @@ class LightsManager:
     def grid_now(self, key: str | None):
         """Para el bucle en vivo (sin esperar): rejilla del programa o, si no hay, la estimada al
         analizar el audio del tema (`analyze_audio`)."""
+        if key and self._twin_grids:
+            g = self._twin_grids.get(_norm_key(key))
+            if g is None:
+                finder = getattr(self.library, "track_by_file_path", None)
+                t = finder(key) if finder is not None else None
+                g = self._twin_grids.get(_norm_key(t.id)) if t is not None else None
+            if g is not None:
+                return g
         g = self.grids.get_nowait(key)
         if g is None and key and self._audio_grids:
             g = self._audio_grids.get(_norm_key(key))
@@ -178,8 +189,74 @@ class LightsManager:
         show = self.generate(track, analysis)
         return show.keep_manual_from(old) if show is not None else None
 
+    def _twin_finder(self):
+        if self.twins is None:
+            from .twins import TwinFinder
+            self.twins = TwinFinder(self.cfg, getattr(self.library, "dj_backend", None))
+        return self.twins
+
+    def _use_twin_grid(self, track: Track, twin) -> None:
+        """Los eventos del archivo de otro programa van en beats de SU rejilla: se usa esa."""
+        if not twin.anlz:
+            return
+        from rkbx_practice.library.anlz import read_beat_grid
+        try:
+            grid = read_beat_grid(twin.anlz)
+        except Exception:  # noqa: BLE001
+            grid = None
+        if grid is not None:
+            for key in (track.path, track.id, track.analysis_path):
+                if key:
+                    self._twin_grids[_norm_key(key)] = grid
+
+    def from_other_program(self, track: Track, save: bool = True, files_only: bool = False) -> LightShow | None:
+        """Archivo de efectos del mismo tema hecho con otro programa o, si no hay, generado con el
+        análisis de Rekordbox de ese tema (mejor que el propio del audio)."""
+        try:
+            twins = self._twin_finder().find(track)
+        except Exception:  # noqa: BLE001
+            log.exception("Luces: no se pudo buscar %s en otros programas", track.display)
+            return None
+        for tw in twins:
+            show = self.store.load(str(tw.track.id))
+            if show is not None and not show.outdated:
+                log.info("Luces: %s usa el archivo de efectos de %s", track.display, tw.software)
+                self._use_twin_grid(track, tw)
+                return show
+        if files_only:
+            return None
+        for tw in twins:
+            if not tw.anlz:
+                continue
+            analysis = self.analyzer(tw.anlz)
+            if analysis is None or not analysis.bands:
+                continue
+            if self.cfg.lights.hit_detection:
+                from .structure import detect_hits
+                analysis.hits = detect_hits(analysis, self.cfg.lights.hit_detection)
+            show = self.generate(tw.track, analysis)
+            if show is not None:
+                if save:
+                    self.store.save(show)            # con el ID de Rekordbox: lo comparten los dos
+                self._use_twin_grid(track, tw)
+                return show
+        return None
+
     def load_or_generate(self, track: Track, save: bool = True) -> LightShow | None:
         show = self.store.load(track.id)
+        if show is None and self.cfg.lights.share_between_programs:
+            # 1) archivo del mismo tema hecho con otro programa; 2) si este programa no tiene análisis,
+            # el de Rekordbox de ese tema (antes que el propio del audio)
+            show = self.from_other_program(track, save, files_only=True)
+            if show is None:
+                path = self.anlz_path(track)
+                own = self.analyzer(path) if path else None
+                if own is None or not own.bands:
+                    show = self.from_other_program(track, save)
+            if show is not None:
+                with self._lock:
+                    self._shows[track.id] = show
+                return show
         old = None
         if show is not None and show.outdated:
             log.info("Luces: regenerando %s (archivo de una versión anterior; se conservan los eventos "
@@ -192,9 +269,12 @@ class LightsManager:
                 self.store.save(show)
             if show is None:
                 path = self.anlz_path(track)
-                self.problems[track.id] = (
-                    "el tema no tiene ruta de análisis en master.db" if not path else
-                    f"no se pudo leer el análisis de Rekordbox ({path})")
+                rekordbox = (getattr(self.library, "dj_backend", None) or "rekordbox") == "rekordbox"
+                if path:
+                    self.problems[track.id] = f"no se pudo leer el análisis de Rekordbox ({path})"
+                elif track.id not in self.problems:   # el análisis del audio ya dice su motivo
+                    self.problems[track.id] = ("el tema no tiene ruta de análisis en master.db" if rekordbox
+                                               else "el tema no tiene análisis ni se pudo analizar su audio")
                 log.warning("Luces: %s: %s", track.display, self.problems[track.id])
         with self._lock:
             self._shows[track.id] = show
