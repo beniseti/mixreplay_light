@@ -270,7 +270,7 @@ EN: dict[str, str] = {
     "Módulo {name}": "{name} module",
     "Asistente de práctica para Rekordbox: sesiones y grabación de mezclas.":
         "Practice assistant for Rekordbox: sessions and mix recording.",
-    "Neón": "Neon",
+    "Cabina (como la web)": "Booth (like the website)",
     # --- menú Opciones: calibrar Rekordbox (los mensajes del asistente siguen en español) ---
     "&Opciones": "&Options",
     "&Calibrar Rekordbox…": "&Calibrate Rekordbox…",
@@ -416,7 +416,6 @@ EN: dict[str, str] = {
         "You will sign out on this PC and go back to the sign-in screen.",
     "La grabación en curso se parará y se guardará.": "The current recording will be stopped and saved.",
     "Salir de la &cuenta…": "Sign &out…",
-    "DECK {n}": "DECK {n}",
     "⚠ Sin conexión": "⚠ Offline",
     "No se pudo comprobar la cuenta ({error}). Puedes seguir usando la app sin conexión {days} días más.":
         "The account could not be checked ({error}). You can keep using the app offline for {days} more days.",

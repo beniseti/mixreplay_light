@@ -39,8 +39,8 @@ log = logging.getLogger(__name__)
 STRICTNESS_LABELS = {"strict": "Estricto", "moderate": "Moderado", "relaxed": "Relajado"}
 MODE_COLORS = {ConnectionMode.FULL: "#4caf50", ConnectionMode.LIMITED: "#ff9800",
                ConnectionMode.DISCONNECTED: "#e53935"}
-NEON_MODE_COLORS = {ConnectionMode.FULL: "#3DFFA2", ConnectionMode.LIMITED: "#FFC83D",
-                    ConnectionMode.DISCONNECTED: "#FF4D6D"}
+NEON_MODE_COLORS = {ConnectionMode.FULL: "#4CC38A", ConnectionMode.LIMITED: "#E2A336",
+                    ConnectionMode.DISCONNECTED: "#E5484D"}
 BASE_MODULES = ("all", "practice")
 
 
@@ -119,9 +119,8 @@ class SuggestionPanel(QFrame):
         if theme.is_neon():
             mono = QFont(theme.mono_family())
             mono.setPointSizeF(12)
-            mono.setBold(True)
+            mono.setWeight(QFont.Medium)
             self.fields["BPM"].setFont(mono)
-            self.fields["BPM"].setStyleSheet(f"color: {theme.CYAN};")
             self.fields["Clave"].setFont(mono)
         self.set_color("next")
 
@@ -129,10 +128,9 @@ class SuggestionPanel(QFrame):
         """`color` es una clave de theme.ROW_STYLES o un color de fondo."""
         bg, fg = theme.ROW_STYLES.get(color, (color, "#ffffff"))
         if theme.is_neon():
-            # Neón: contorno del color del estado y un velo de ese color, como `.plan.current` de la web.
-            self.setStyleSheet(f"#suggestionPanel {{ background: qlineargradient(x1:0, y1:0, x2:1, y2:0,"
-                               f" stop:0 {bg}, stop:0.55 {theme.PANEL}); border: 1px solid {fg};"
-                               f" border-radius: 20px; }}"
+            # «Cabina»: panel liso con una marca lateral del color del estado (sin degradados ni brillos).
+            self.setStyleSheet(f"#suggestionPanel {{ background: {theme.PANEL}; border: 1px solid {theme.BORDER};"
+                               f" border-left: 3px solid {fg}; border-radius: 14px; }}"
                                f" QLabel {{ color: {theme.TEXT}; }}"
                                f" QLabel#sugHeader {{ color: {fg}; }}")
             return
@@ -165,7 +163,7 @@ class DeckWidget(QFrame):
         else:
             lay.setContentsMargins(8, 6, 8, 6)
         head = QHBoxLayout()
-        num = QLabel((tr("DECK {n}", n=deck)) if theme.is_neon() else str(deck))
+        num = QLabel((tr("Deck {n}", n=deck)) if theme.is_neon() else str(deck))
         num.setProperty("role", "deckNum")
         self.master = QLabel("MASTER")
         self.master.setProperty("role", "master")
@@ -463,7 +461,7 @@ class PracticePage(QWidget):
         self.source_combo = QComboBox()
         for r in library.tree():
             for depth, node in r.walk():
-                prefix = "    " * depth + ("📁 " if node.kind == NodeKind.FOLDER else "")
+                prefix = "    " * depth + ("▸ " if node.kind == NodeKind.FOLDER else "")
                 self.source_combo.addItem(prefix + node.name, node.id)
         self.generate_button = QPushButton(tr("Generar sesión"))
         self.generate_button.setProperty("role", "primary")
@@ -1039,7 +1037,7 @@ class MainWindow(QMainWindow):
         m.addSeparator()
         tm = m.addMenu(tr("&Tema"))
         tgroup = QActionGroup(self)
-        for code, label in (("neon", "Neón"), ("system", "Sistema (Windows)")):
+        for code, label in (("neon", "Cabina (como la web)"), ("system", "Sistema (Windows)")):
             act = QAction(tr(label), self, checkable=True)
             act.setChecked(code == theme.current)
             act.triggered.connect(lambda _c=False, code=code: self.change_theme(code))

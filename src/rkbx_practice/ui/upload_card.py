@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QProgressBar, QPushBu
 
 from .i18n import tr
 
-CYAN, MAGENTA, GREEN, RED = "#22E5FF", "#FF2BD6", "#3DFFA0", "#FF5470"
+CYAN, MAGENTA, GREEN, RED = "#22E5FF", "#22E5FF", "#4CC38A", "#E5484D"   # «Cabina»: un acento, sin degradado de color
 
 
 class CloudIcon(QWidget):

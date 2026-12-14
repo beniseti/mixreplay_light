@@ -221,14 +221,15 @@ def lang_switch(current_path: str) -> str:
     items = []
     for code, target in (("es", es_path), ("en", en_path)):
         on = code == here
-        style = ("padding:3px 9px;border-radius:999px;font:600 12px/1.4 'JetBrains Mono',ui-monospace,monospace;"
-                 "letter-spacing:.06em;text-decoration:none;"
-                 + ("background:#22E5FF;color:#07060B" if on else "color:#A9A6BD"))
+        # Texto discreto (diseño «Cabina»): el idioma actual en blanco roto, el otro apagado
+        style = ("padding:4px 2px;font:500 13px/1.4 Geist,'Segoe UI',system-ui,sans-serif;text-decoration:none;"
+                 + ("color:#F2F2F4" if on else "color:#7C7C84"))
         current_attr = ' aria-current="true"' if on else ""
         items.append(f'<a href="/lang/{code}?next={quote(target, safe="/?=&")}" hreflang="{code}" lang="{code}"'
                      f'{current_attr} style="{style}">{code.upper()}</a>')
-    return ('<nav class="langs" aria-label="Idioma / Language" style="display:inline-flex;gap:2px;padding:2px;'
-            'border:1px solid #2A2638;border-radius:999px;vertical-align:middle">' + "".join(items) + "</nav>")
+    sep = '<span aria-hidden="true" style="color:#7C7C84;font-size:13px">·</span>'
+    return ('<nav class="langs" aria-label="Idioma / Language" style="display:inline-flex;align-items:center;gap:6px;'
+            'vertical-align:middle">' + sep.join(items) + "</nav>")
 
 
 def hreflang_links(base_url: str, es_path: str) -> str:

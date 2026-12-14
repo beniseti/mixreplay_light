@@ -32,7 +32,7 @@ datas = [
     (str(ROOT / "data" / "demo_library.json"), "data"),
     (str(ROOT / "src" / "rkbx_practice" / "review" / "review.html"), "rkbx_practice/review"),
     (str(ROOT / "src" / "rkbx_practice" / "review" / "review.en.json"), "rkbx_practice/review"),
-    # Fuentes de la ventana (Unbounded, Inter, JetBrains Mono; SIL OFL 1.1, con su OFL.txt)
+    # Fuentes de la ventana (Geist y Geist Mono; SIL OFL 1.1, con su OFL.txt)
     (str(ROOT / "src" / "rkbx_practice" / "ui" / "fonts"), "rkbx_practice/ui/fonts"),
     (str(ROOT / "src" / "rkbx_practice" / "ui" / "assets"), "rkbx_practice/ui/assets"),   # cuadrícula del fondo
 ]
