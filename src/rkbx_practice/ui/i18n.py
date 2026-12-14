@@ -282,6 +282,7 @@ EN: dict[str, str] = {
     # --- menú Opciones: calibrar Rekordbox (los mensajes del asistente siguen en español) ---
     "&Opciones": "&Options",
     "&Calibrar Rekordbox…": "&Calibrate Rekordbox…",
+    "Escribe parte del título o del artista y elige el tema": "Type part of the title or artist and pick the track",
     '<b>Ayúdanos a que la app funcione con tu versión de {program}.</b> Tardarás unos 20 minutos y no se cambia nada de {program} ni de tu biblioteca.<br><br><b>1.</b> Abre {program} y conecta la controladora.<br><b>2.</b> Pulsa <b>«Empezar»</b> y haz lo que te enseña el dibujo: cargar un tema, mover un fader, girar un knob… Cuando lo hayas hecho, pulsa <b>«Hecho»</b>.<br><b>3.</b> Al terminar, pulsa <b>«Probar»</b>, mueve la controladora y mira que los valores se mueven. Al cerrar la ventana podrás enviárnoslo.': '<b>Help us make the app work with your {program} version.</b> It takes about 20 minutes and nothing in {program} or your library is changed.<br><br><b>1.</b> Open {program} and connect your controller.<br><b>2.</b> Press <b>“Start”</b> and do what the picture shows: load a track, move a fader, turn a knob… Once done, press <b>“Done”</b>.<br><b>3.</b> When it finishes, press <b>“Test”</b>, move the controller and check the values move. When you close the window you can send it to us.',
     'Ayudar a calibrar {program}': 'Help calibrate {program}',
     'Calibrar {program}': 'Calibrate {program}',

@@ -122,8 +122,12 @@ def step_visual(text: str) -> StepVisual | None:
         return StepVisual("select", None, "BEAT", None, _quoted(text) or "?")
     if "elige el canal" in t or "elige otro canal" in t:
         return StepVisual("select", None, "CH", None, _quoted(text) or "?")
+    if "qué tema has cargado" in t:          # se pregunta cuál es: el deck con el tema
+        return StepVisual("load", deck, "", None, "¿cuál?", ())
     if re.search(r"\bcarga\b", t) or "vuelve a cargar" in t:
-        if "«" in text and re.search(r"carga «", t):
+        if "carga otra vez «" in t:
+            label = "«" + _quoted(text) + "»"
+        elif "«" in text and re.search(r"carga «", t):
             label = "«" + _quoted(text) + "»"
         elif "primer tema" in t:
             label = "PRIMER tema"

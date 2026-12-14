@@ -580,10 +580,21 @@ def cmd_dj_calibrate(cfg, args) -> int:
     console = wizard.Console()
     _out(f"{backend.name} {version}: se busca en su memoria {', '.join(args.fields)} de los decks {args.decks} "
          f"(solo lectura). Se guardará en {out_dir / (version + '.json')}.")
+    tracks = None
+    try:                                   # qué tema hay en cada deck (Serato: su historial)
+        from .offset_detect.tracks import TrackSet, catalog_from_library
+        library = backend.open_library(cfg)
+        if backend.id == "serato":
+            from .dj.serato import calibration_track_set
+            tracks = calibration_track_set(cfg, library)
+        else:
+            tracks = TrackSet(catalog_from_library(library))
+    except Exception as exc:  # noqa: BLE001 - sin biblioteca se escribe el BPM
+        _out(f"(Sin biblioteca de {backend.name}: habrá que escribir el BPM. {exc})")
     if args.recheck:
-        wizard.recheck(console, mem, version, out_dir, args.fields, args.decks)
+        wizard.recheck(console, mem, version, out_dir, args.fields, args.decks, tracks=tracks)
         return 0
-    wizard.run(mem, version, args.decks, args.fields, console, out_dir, find_nearby=True,
+    wizard.run(mem, version, args.decks, args.fields, console, out_dir, find_nearby=True, tracks=tracks,
                software=backend.name, mouse=backend.id not in NO_SCREEN_MIXER,
                recheck_hint=f"python -m rkbx_practice dj calibrate --software {backend.id} --recheck")
     return 0

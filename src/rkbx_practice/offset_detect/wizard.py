@@ -40,9 +40,9 @@ lee el valor y lo añade a `labels`.
 Al final se buscan cadenas de punteros estáticas para cada dirección y se
 validan con una acción más.
 
-Con un **set fijo de temas** (`tracks.py`, elegido en la ventana de calibración) cada paso nombra el
-tema que hay que cargar; el BPM se busca con el valor exacto de cada tema a pitch 0 % y se comprueba
-moviendo el pitch sin escribir nada, y la ruta del tema se reconoce por su ruta ANLZ exacta.
+Con la **biblioteca** (`tracks.py`), cada vez que se carga un tema se pregunta cuál es (en Serato se lee
+del historial); el BPM se busca con el valor exacto de ese tema a pitch 0 % y se comprueba moviendo el
+pitch sin escribir nada, y la ruta del tema se reconoce por su ruta ANLZ exacta.
 """
 
 from __future__ import annotations
@@ -847,8 +847,9 @@ def _scan_track_path_known(console: Console, mem: Memory, deck: int, decks: int,
                            ts: TrackSet) -> list[tuple[int, bool]]:
     """Con el set de temas: la ruta del tema se reconoce por su ruta ANLZ exacta (la del tema
     anterior, la del otro deck o la del tema elegido en el navegador se descartan solas)."""
-    a = ts.next(deck)
-    console.action(ts.load(deck, a))
+    a = ts.put(console, deck)
+    if a is None or not a.anlz:
+        return []
     pmap = PointerMap.build(mem)
     slots: dict[int, bool] = {}
     for addr, (text, utf16) in find_strings(mem, "USBANLZ").items():
@@ -866,15 +867,16 @@ def _scan_track_path_known(console: Console, mem: Memory, deck: int, decks: int,
         slots = {s: u for s, u in slots.items() if s in new and track.path_matches(new[s][0])}
         console.say(f"    {why}: quedan {len(slots)}")
 
-    b = ts.next(deck)
-    console.action(ts.load(deck, b))
+    b = ts.put(console, deck)
+    if b is None or not b.anlz:
+        return []
     keep(b, f"con {b.name}")
     other = 1 if deck != 1 else 2
     if decks > 1 and slots:
-        console.action(ts.load(other, ts.next(other), f" (el deck {deck} no se toca)"))
+        ts.put(console, other, f" (el deck {deck} no se toca)", identify=False)
         keep(b, f"tras cargar un tema en el deck {other}")
     if slots:
-        console.action(ts.load(deck, a, " otra vez"))
+        ts.put(console, deck, again=a)
         keep(a, f"con {a.name} otra vez")
     return list(slots.items())
 
@@ -1017,10 +1019,9 @@ def _txt(value) -> str:
 def _stable_texts(field: str, deck: int, other: int, ts: TrackSet | None = None) -> dict:
     if field == "position" and ts is not None:
         texts = _stable_texts(field, deck, other)
-        texts["reload"] = lambda: ts.load(deck, ts.next(deck), ", reprodúcelo unos segundos, PAUSA y escribe "
-                                                             "el tiempo transcurrido que muestra el deck")
-        texts["other"] = lambda: ts.load(other, ts.next(other), ", dale al play unos segundos y páralo "
-                                                                f"(no toques el deck {deck})")
+        reload, oth = texts["reload"], texts["other"]
+        texts["reload"] = lambda: (ts.forget(deck), reload)[1]        # el tema nuevo no se identifica
+        texts["other"] = lambda: (ts.forget(other), oth)[1]
         return texts
     if field == "bpm":
         reload = (f"Deck {deck}: carga OTRO tema en el deck {deck}, a ser posible con un BPM distinto, "
@@ -1263,20 +1264,22 @@ def _bpm_scan_known(console: Console, mem: Memory, deck: int, ts: TrackSet,
     guardan el BPM original del tema). None = el BPM del tema no aparece."""
     t = None if change_track else ts.current(deck)
     if t is None:
-        t = ts.next(deck)
-        console.action(ts.load(deck, t, ZERO_PITCH))
+        t = ts.put(console, deck, ZERO_PITCH)
+        if t is None:
+            return None
     else:
         console.action(f"Deck {deck}: deja el pitch/tempo en 0 % (tempo original; pulsa en el % para resetearlo)")
     cands = [first_scan(mem, dt, approx(t.bpm, 0.06), save_as="a") for dt in ("f32", "f64")]
     console.say("    " + ", ".join(_summary(c) for c in cands))
     if not any(len(c) for c in cands):
         console.say(f"    ✗ No aparece el BPM de {t.name} ({t.bpm:.2f}): ¿está cargado en el deck {deck} con el "
-                    "pitch/tempo a 0 %? Si el tema tiene BPM variable, elige otro en «Temas de calibración».")
+                    "pitch/tempo a 0 %? Si el tema tiene BPM variable, carga otro la próxima vez.")
         return None
     if change_track:
         n0 = sum(len(c) for c in cands)
-        t = ts.next(deck)
-        console.action(ts.load(deck, t, " (con el pitch/tempo en 0 %)"))
+        t = ts.put(console, deck, " (con el pitch/tempo en 0 %)")
+        if t is None:
+            return None
         cands = [refine(mem, c, lambda v, s, x=t.bpm: np.abs(v.astype(np.float64) - x) <= 0.06) for c in cands]
         n = sum(len(c) for c in cands)
         console.say(f"    {n} direcciones siguen teniendo el BPM con {t.name}"
@@ -1317,18 +1320,19 @@ def _check_chains_known(console: Console, mem: Memory, pool: list, deck: int, ot
     if not pool:
         return pool
     vals = _pool_values(mem, pool)
-    console.action(ts.load(other, ts.next(other), f" y mueve un poco su pitch/tempo (no toques el deck {deck})"))
+    ts.put(console, other, f" y mueve un poco su pitch/tempo (no toques el deck {deck})", identify=False)
     pool, vals = _keep_pool(console, mem, pool, vals, lambda v, b: abs(v - b) <= 0.06, f"tras usar el deck {other}")
     if pool:
         before = ts.current(deck)
-        t = ts.next(deck)
-        console.action(ts.load(deck, t, " (no toques el pitch/tempo)"))
+        t = ts.put(console, deck, " (no toques el pitch/tempo)")
+        if t is None:
+            return pool
         ratio = t.bpm / before.bpm if before is not None else None
         pool, vals = _keep_pool(
             console, mem, pool, vals,
             lambda v, b: abs(v - t.bpm) <= 0.06 or (ratio is not None and abs(v - b * ratio) <= 0.06),
             f"tras cargar {t.name} en el deck {deck}")
-    if pool:
+    if pool and ts.current(deck) is not None:
         x = ts.current(deck).bpm
         console.action(f"Deck {deck}: mueve otra vez el slider de pitch/tempo")
         pool, vals = _keep_pool(console, mem, pool, vals, lambda v, b: abs(v - b) >= 0.05 and abs(v - x) <= 0.5 * x,
@@ -1629,9 +1633,11 @@ def verify_deduced(console: Console, mem: Memory, field: str, deck: int | None, 
     read = _spec_reader(mem)
     alive = list(cands)
     if field == "track_path" and tracks is not None and tracks.has_paths:
-        for _ in range(2):                       # dos temas del set: solo vale la ruta exacta de cada uno
-            t = tracks.next(deck)
-            console.action(tracks.load(deck, t))
+        for _ in range(2):                       # dos temas: solo vale la ruta exacta de cada uno
+            t = tracks.put(console, deck)
+            if t is None:
+                alive = []
+                break
             alive = [c for c in alive if t.path_matches(read(c))]
             if not alive:
                 break
@@ -1639,13 +1645,11 @@ def verify_deduced(console: Console, mem: Memory, field: str, deck: int | None, 
         def same(c, x):
             v = _num(read(c))
             return v is not None and abs(v * float(c.get("scale", 1.0) or 1.0) - x) <= 0.06
-        t = tracks.next(deck)
-        console.action(tracks.load(deck, t, ZERO_PITCH))
-        alive = [c for c in alive if same(c, t.bpm)]
+        t = tracks.put(console, deck, ZERO_PITCH)
+        alive = [c for c in alive if t is not None and same(c, t.bpm)]
         if alive:
-            t = tracks.next(deck)
-            console.action(tracks.load(deck, t, " (con el pitch/tempo en 0 %)"))
-            alive = [c for c in alive if same(c, t.bpm)]
+            t = tracks.put(console, deck, " (con el pitch/tempo en 0 %)")
+            alive = [c for c in alive if t is not None and same(c, t.bpm)]
         if alive:
             console.action(MOVE_PITCH.format(deck=deck))
             alive = [c for c in alive if _num(read(c)) is not None
@@ -1778,7 +1782,7 @@ def run(mem: Memory, version: str, decks: list[int], fields: list[str], console:
         out_dir: Path, plan: list[tuple[str, int | None]] | None = None,
         on_saved: Callable[[Path, list[Found]], None] | None = None,
         nearby: tuple[str, dict] | None = None, find_nearby: bool = True,
-        tracks: list[CalTrack] | None = None, software: str = "Rekordbox",
+        tracks: "list[CalTrack] | TrackSet | None" = None, software: str = "Rekordbox",
         recheck_hint: str = "python -m tools.offset_detect --recheck", mouse: bool = True) -> Path:
     """Busca cada dato del plan y **lo guarda en cuanto termina** (decisión del usuario: no se pierde
     lo hecho si se cancela o falla después). Volver a calibrar un dato lo sustituye.
@@ -1801,9 +1805,10 @@ def run(mem: Memory, version: str, decks: list[int], fields: list[str], console:
     # Otros programas de DJ (Serato…: posición por memoria, sección 20): mismo asistente, su proceso.
     module = getattr(mem, "module_name", None) or "rekordbox.exe"
     console.say(f"{software} {version} · módulo en 0x{mem.module_base:X} · decks {plan_decks or decks}")
-    ts = TrackSet(tracks) if tracks else None
+    ts = _track_set(tracks)
     if ts is not None:
-        console.say(f"Temas de calibración: {ts.describe()}. Tenlos a mano (por ejemplo, en una playlist).")
+        console.say(f"Biblioteca: {ts.describe()}. Cuando cargues un tema te preguntaré cuál es "
+                    "(así no hace falta escribir el BPM).")
     if nearby is None and find_nearby:
         nearby = nearby_from_dir(out_dir, version)
     near_known: dict = {}
@@ -2280,17 +2285,17 @@ def recheck_one(console: Console, mem: Memory, cand: dict, tracks: TrackSet | No
             chains = keep
             console.say(f"    sin seguir al deck {other}: quedan {len(chains)}")
     elif field == "bpm" and tracks is not None:
-        a = tracks.next(d)
-        console.action(tracks.load(d, a, ZERO_PITCH))
-        chains = _filter(chains, read, lambda v: _num(v) is not None and abs(_num(v) - a.bpm) <= 0.06)
-        console.action(MOVE_PITCH.format(deck=d))
-        chains = _filter(chains, read, lambda v: _num(v) is not None and bool(_moved(_num(v), a.bpm)))
-        before = {tuple(c): _num(read(c)) for c in chains}
-        b = tracks.next(d)
-        console.action(tracks.load(d, b, " (no toques el pitch/tempo)"))
-        chains = [c for c in chains if _num(read(c)) is not None
-                  and (abs(_num(read(c)) - b.bpm) <= 0.06
-                       or abs(_num(read(c)) - before[tuple(c)] * b.bpm / a.bpm) <= 0.06)]
+        a = tracks.put(console, d, ZERO_PITCH)
+        if a is not None:
+            chains = _filter(chains, read, lambda v: _num(v) is not None and abs(_num(v) - a.bpm) <= 0.06)
+            console.action(MOVE_PITCH.format(deck=d))
+            chains = _filter(chains, read, lambda v: _num(v) is not None and bool(_moved(_num(v), a.bpm)))
+            before = {tuple(c): _num(read(c)) for c in chains}
+            b = tracks.put(console, d, " (no toques el pitch/tempo)")
+            if b is not None:
+                chains = [c for c in chains if _num(read(c)) is not None
+                          and (abs(_num(read(c)) - b.bpm) <= 0.06
+                               or abs(_num(read(c)) - before[tuple(c)] * b.bpm / a.bpm) <= 0.06)]
         console.say(f"    quedan {len(chains)}")
     elif field == "bpm":
         for i in range(2):
@@ -2306,9 +2311,9 @@ def recheck_one(console: Console, mem: Memory, cand: dict, tracks: TrackSet | No
             console.say(f"    quedan {len(chains)}")
     elif field == "track_path" and tracks is not None and tracks.has_paths:
         for _ in range(2):
-            t = tracks.next(d)
-            console.action(tracks.load(d, t))
-            chains = [c for c in chains if t.path_matches(read(c))]
+            t = tracks.put(console, d)
+            if t is not None:
+                chains = [c for c in chains if t.path_matches(read(c))]
         console.say(f"    quedan {len(chains)}")
     elif field == "track_path":
         if tracks is not None:
@@ -2380,7 +2385,7 @@ def _recheck_enum(console: Console, cand: dict, chains: list[list[str]], read) -
 
 
 def recheck(console: Console, mem: Memory, version: str, out_dir: Path,
-            only: list[str] | None, decks: list[int] | None, tracks: list[CalTrack] | None = None) -> None:
+            only: list[str] | None, decks: list[int] | None, tracks: "list[CalTrack] | TrackSet | None" = None) -> None:
     cpath = candidates_path(out_dir, version)
     cands = load_candidates(cpath)
     if not cands:
@@ -2389,7 +2394,7 @@ def recheck(console: Console, mem: Memory, version: str, out_dir: Path,
     updated: dict[str, dict] = {}
     found: list[Found] = []
     best: dict[tuple, list[int]] = {}
-    ts = TrackSet(tracks) if tracks else None
+    ts = _track_set(tracks)
     saved = load_known(out_dir / f"{version}.json")
     for key, cand in cands.items():
         if only and cand["field"] not in only:
@@ -2656,13 +2661,23 @@ def check_signatures(console: Console, mem: Memory, version: str, out_dir: Path,
     return ok
 
 
-def configured_tracks() -> list[CalTrack]:
-    """Temas de calibración guardados por la app (config.local.json); vacío si no hay."""
+def _track_set(tracks) -> TrackSet | None:
+    """`tracks`: un TrackSet, la lista de temas de la biblioteca (catálogo) o nada."""
+    if isinstance(tracks, TrackSet):
+        return tracks if tracks.catalog or tracks.auto else None
+    return TrackSet(tracks) if tracks else None
+
+
+def library_tracks() -> list[CalTrack]:
+    """Temas analizados de la biblioteca de Rekordbox, para reconocer el tema que se carga."""
     try:
         from ..config import load_config
-        from .tracks import from_config
-        return from_config(load_config().rekordbox.calibration_tracks)
-    except Exception:  # noqa: BLE001 - sin configuración se calibra con temas cualesquiera
+        from ..library import load_library
+        from .tracks import catalog_from_library
+        cfg = load_config()
+        cfg.dj.software = "rekordbox"
+        return catalog_from_library(load_library(cfg), need_anlz=True)
+    except Exception:  # noqa: BLE001 - sin biblioteca se calibra escribiendo el BPM
         return []
 
 
@@ -2712,8 +2727,8 @@ def main(argv: list[str] | None = None) -> int:
                    help="Firmas alternativas por campo (por defecto 3)")
     p.add_argument("--test-signatures", action="store_true",
                    help="Resuelve signatures.json con Rekordbox abierto y lo compara con el archivo de offsets")
-    p.add_argument("--no-fixed-tracks", action="store_true",
-                   help="No usar los temas de calibración elegidos en la app (rekordbox.calibration_tracks)")
+    p.add_argument("--no-library", action="store_true",
+                   help="No preguntar qué tema se carga (se escribe el BPM)")
     p.add_argument("--no-nearby", action="store_true",
                    help="No probar primero las direcciones de una versión cercana de la misma serie")
     args = p.parse_args(argv)
@@ -2764,7 +2779,7 @@ def main(argv: list[str] | None = None) -> int:
                                     args.alternatives) else 1
     if args.test_signatures:
         return 0 if check_signatures(console, mem, version, Path(args.out_dir), args.from_file) else 1
-    tracks = [] if args.no_fixed_tracks else configured_tracks()
+    tracks = [] if args.no_library else library_tracks()
     if args.recheck:
         only = None if args.fields == ALL_FIELDS else fields
         recheck(console, mem, version, Path(args.out_dir), only, args.decks, tracks=tracks)

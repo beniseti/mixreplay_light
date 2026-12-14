@@ -292,7 +292,9 @@ def _serato4_history(path: Path) -> sqlite3.Connection:
     return db
 
 
-def test_serato_history_and_estimated_position(tmp_path):
+def test_serato_history_and_estimated_position(tmp_path, monkeypatch):
+    from rkbx_practice.dj import memory_position as mpmod
+    monkeypatch.setattr(mpmod, "offsets_dir", lambda _sid: tmp_path / "sin_offsets")   # sin la del PC
     path = tmp_path / "master.sqlite"
     db = _serato4_history(path)
     lib = InMemoryLibrary([Track.build(id="s:1", title="Uno", artist="A", bpm=120.0,

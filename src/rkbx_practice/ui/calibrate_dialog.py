@@ -410,22 +410,6 @@ class CalibrateDialog(QDialog):
         row.addWidget(self.detect_btn)
         lay.addLayout(row)
 
-        # --- temas de calibración (set fijo, pedido del usuario) ---
-        tbox = QGroupBox(tr("Temas de calibración"))
-        tl = QHBoxLayout(tbox)
-        self.tracks_label = QLabel()
-        self.tracks_label.setWordWrap(True)
-        tl.addWidget(self.tracks_label, 1)
-        self.tracks_btn = QPushButton(tr("Elegir temas…"))
-        self.tracks_btn.clicked.connect(self.choose_tracks)
-        self.tracks_clear_btn = QPushButton(tr("Quitar"))
-        self.tracks_clear_btn.clicked.connect(lambda: self.set_tracks([]))
-        tl.addWidget(self.tracks_btn)
-        tl.addWidget(self.tracks_clear_btn)
-        lay.addWidget(tbox)
-        self._tracks_box = tbox
-        self._refresh_tracks()
-
         # --- qué calibrar: tabla deck × dato ---
         box = QGroupBox(tr("Qué calibrar"))
         bl = QVBoxLayout(box)
@@ -495,6 +479,14 @@ class CalibrateDialog(QDialog):
         self.answer_edit = QLineEdit()
         self.answer_edit.setPlaceholderText(tr("Escribe aquí (p. ej. 128.00 o 1:05.3)"))
         self.answer_edit.returnPressed.connect(self._accept_answer)
+        # «¿Qué tema has cargado?»: sugiere temas de la biblioteca mientras se escribe
+        from PySide6.QtCore import QStringListModel
+        from PySide6.QtWidgets import QCompleter
+        self._track_model = QStringListModel(self)
+        self.track_completer = QCompleter(self._track_model, self)
+        self.track_completer.setCaseSensitivity(Qt.CaseInsensitive)
+        self.track_completer.setFilterMode(Qt.MatchContains)
+        self.track_completer.setMaxVisibleItems(12)
         arow.addWidget(self.answer_edit, 1)
         self.accept_btn = QPushButton(tr("Aceptar"))
         self.accept_btn.setProperty("role", "primary")
@@ -670,7 +662,6 @@ class CalibrateDialog(QDialog):
         self.simple_intro.setVisible(simple)
         self._precheck.setVisible(simple)
         self.advanced_cb.setVisible(True)
-        self._tracks_box.setVisible(True)
         self.version_label.setVisible(True)
         if simple:
             self._pre_timer.start(3000)
@@ -704,7 +695,7 @@ class CalibrateDialog(QDialog):
         if not self.simple:
             return
         idle = self._mode == "idle"
-        for w in (self.simple_intro, self._precheck, self.advanced_cb, self._tracks_box):
+        for w in (self.simple_intro, self._precheck, self.advanced_cb):
             w.setVisible(idle)
         self.version_label.setVisible(idle and self.unavailable is None)
 
@@ -862,8 +853,6 @@ class CalibrateDialog(QDialog):
         self.grid.setEnabled(not running)
         self.missing_btn.setEnabled(not running)
         self.clear_btn.setEnabled(not running)
-        self.tracks_btn.setEnabled(not running and self.library is not None)
-        self.tracks_clear_btn.setEnabled(not running and bool(self.calibration_tracks()))
         self.done_btn.setEnabled(self._mode == "action")
         self.done_btn.setVisible(self._mode in ("action", "busy"))
         self.answer_edit.setVisible(self._mode == "ask")
@@ -1046,45 +1035,22 @@ class CalibrateDialog(QDialog):
                             key=lambda x: (x[1], order.get(x[0], 99)))
         return deck_items + [x for x in plan if x[1] is None]
 
-    # --- temas de calibración ----------------------------------------------------------
-    def calibration_tracks(self) -> list:
-        from ..offset_detect.tracks import from_config
-        return from_config(self.cfg.rekordbox.calibration_tracks)
-
-    def _refresh_tracks(self) -> None:
-        tracks = self.calibration_tracks()
-        if tracks:
-            self.tracks_label.setText(tr("Se usan {list}. El asistente te dirá cuál cargar en cada paso y no "
-                                         "tendrás que escribir el BPM.",
-                                         list=", ".join(f"{t.name} ({t.bpm:.2f} BPM)" for t in tracks)))
-        else:
-            self.tracks_label.setText(tr("Sin temas fijos: el asistente te pedirá cargar temas cualesquiera y "
-                                         "escribir su BPM. Elige 2 o 3 temas con BPM distintos para no tener "
-                                         "que escribirlo."))
-        if self.library is None:
-            self.tracks_btn.setToolTip(tr("Abre la calibración desde la ventana principal, con la biblioteca "
-                                          "cargada, para elegir los temas."))
-
-    def choose_tracks(self) -> None:
-        if self.library is None:
-            return
-        from .cal_tracks_dialog import CalTracksDialog
-        dlg = CalTracksDialog(self.library, self.calibration_tracks(), self)
-        if dlg.exec() == QDialog.Accepted:
-            self.set_tracks(dlg.result_tracks())
-
-    def set_tracks(self, tracks: list) -> None:
-        """Guarda el set en config.local.json (lista vacía = sin set)."""
-        value = [t.to_dict() for t in tracks]
-        self.cfg.rekordbox.calibration_tracks = value
-        if self.cfg.source_path is not None:
-            from ..config import save_value
+    # --- qué tema se carga (pedido del usuario: sustituye a «Elegir temas») -------------------
+    def track_set(self):
+        """Temas de la biblioteca para reconocer el que se carga en cada paso (Serato: del historial)."""
+        from ..offset_detect.tracks import TrackSet, catalog_from_library
+        if self.software_id == "serato":
+            from ..dj.serato import calibration_track_set
             try:
-                save_value(self.cfg.source_path, ["rekordbox", "calibration_tracks"], value)
-            except OSError:
-                log.exception("No se pudieron guardar los temas de calibración")
-        self._refresh_tracks()
-        self._update_buttons()
+                ts = calibration_track_set(self.cfg, self.library)
+            except Exception:  # noqa: BLE001
+                log.exception("No se pudo leer el historial de Serato")
+                ts = None
+        else:
+            catalog = catalog_from_library(self.library, need_anlz=self.software_id == "rekordbox")
+            ts = TrackSet(catalog) if catalog else None
+        self._track_model.setStringList(sorted({t.label for t in ts.catalog}) if ts is not None else [])
+        return ts
 
     def start(self) -> None:
         if self.simple:
@@ -1101,7 +1067,7 @@ class CalibrateDialog(QDialog):
             self._mark_calibrated()
             self.step_saved.emit(", ".join(sorted({f.field for f in items})))
 
-        tracks = self.calibration_tracks()
+        tracks = self.track_set()
         self._plan = list(plan)
         self._plan_total = len(plan)
         self.progress.setRange(0, len(plan))
@@ -1143,7 +1109,7 @@ class CalibrateDialog(QDialog):
         decks = self.selected_decks() or None
         if fields is not None and "eq_low" in fields:
             fields = fields + ["is_master", "master_deck"]   # también se comprueban si existen
-        tracks = self.calibration_tracks()
+        tracks = self.track_set()
 
         def job(mem, console):
             wizard.recheck(console, mem, self.version, work, fields, decks, tracks=tracks)
@@ -1174,6 +1140,11 @@ class CalibrateDialog(QDialog):
         self.step_shown.emit("action", text)
 
     def _on_ask(self, text: str) -> None:
+        from ..offset_detect.tracks import ASK_PREFIX
+        self.answer_edit.setCompleter(self.track_completer if text.startswith(ASK_PREFIX) else None)
+        self.answer_edit.setPlaceholderText(tr("Escribe parte del título o del artista y elige el tema")
+                                            if text.startswith(ASK_PREFIX)
+                                            else tr("Escribe aquí (p. ej. 128.00 o 1:05.3)"))
         self.picture.show_step(step_visual(text))
         self._scroll.ensureWidgetVisible(self._step_panel, 0, 10)
         self._mode = "ask"

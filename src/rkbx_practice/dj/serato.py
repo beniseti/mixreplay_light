@@ -384,3 +384,31 @@ class SeratoBackend(DjBackend):
 
 
 __all__ = ["SeratoBackend", "SeratoSource", "SeratoHistory", "open_serato4_library", "file_key"]
+
+
+def calibration_track_set(cfg: AppConfig, library=None, history: "SeratoHistory | None" = None):
+    """Para calibrar: el tema de cada deck sale del historial de Serato (no hay que escribirlo)."""
+    from ..offset_detect.tracks import CalTrack, TrackSet, catalog_from_library
+    catalog = catalog_from_library(library)
+    if history is None:
+        path = default_db_path(cfg)
+        if path is None or not Path(path).exists():
+            return TrackSet(catalog) if catalog else None
+        history = SeratoHistory(Path(path))
+    by_name = {(t.title.lower(), t.artist.lower()): t for t in catalog}
+
+    def auto(deck: int):
+        entry = history.loaded().get(deck)
+        if not entry or not entry.get("title"):
+            return None
+        key = (str(entry["title"]).lower(), str(entry.get("artist") or "").lower())
+        if key in by_name:
+            return by_name[key]
+        try:
+            bpm = float(entry.get("bpm") or 0.0)
+        except (TypeError, ValueError):
+            bpm = 0.0
+        if not 20.0 <= bpm <= 400.0:          # sin BPM no sirve: se pregunta
+            return None
+        return CalTrack(str(entry["title"]), str(entry.get("artist") or ""), bpm, "", f"serato:{entry.get('id')}")
+    return TrackSet(catalog, auto=auto)

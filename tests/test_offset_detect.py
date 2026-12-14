@@ -590,8 +590,8 @@ def test_rank_stable_prefers_nearby_offsets():
     assert rank_stable(pool, "bpm", 1, {}, None, hints)[0][0] == [0x5800, 0x18, 0x2b0, 0x1a0]
 
 
-# --- Set fijo de temas para calibrar ------------------------------------------------------------
-from rkbx_practice.offset_detect.tracks import CalTrack, TrackSet, from_config, problem  # noqa: E402
+# --- Qué tema se carga: se pregunta y se busca en la biblioteca ---------------------------------
+from rkbx_practice.offset_detect.tracks import ASK_PREFIX, CalTrack, TrackSet  # noqa: E402
 
 SET = [CalTrack("Alpha", "DJ A", 124.0, "pioneer/usbanlz/p001/0000aaaa", "1"),
        CalTrack("Beta", "DJ B", 128.0, "pioneer/usbanlz/p002/0000bbbb", "2"),
@@ -599,24 +599,23 @@ SET = [CalTrack("Alpha", "DJ A", 124.0, "pioneer/usbanlz/p001/0000aaaa", "1"),
 
 
 class TrackConsole(ScriptedConsole):
-    """El usuario carga el tema del set que se le nombra; el BPM del deck = BPM del tema × pitch."""
+    """El usuario carga un tema de su biblioteca (otro, con BPM distinto) y dice cuál es; el BPM del
+    deck = BPM del tema × pitch."""
 
     def __init__(self, rb, tracks=SET):
         super().__init__(rb)
+        self.tracks = list(tracks)
         self.by_name = {t.name: t for t in tracks}
         self.pitch = {1: 1.0, 2: 1.0}
         self.cur = {}
-        self.asked = []
+        self.asked = []              # BPM o tiempos escritos (ask_float)
+        self.named = []              # preguntas «¿Qué tema has cargado…?»
 
     def _bpm(self, n):
         if n in self.cur:
             self.rb.state[n]["bpm"] = round(self.cur[n].bpm * self.pitch[n], 2)
 
-    def _load_named(self, text):
-        m = re.search(r"Carga («.+?») en el deck (\d)", text)
-        if not m:
-            return None
-        t, n = self.by_name[m.group(1)], int(m.group(2))
+    def _put(self, n, t, text):
         folder = t.anlz.split("usbanlz/")[1].upper()
         self.rb.load(n, text=f"C:/share/PIONEER/USBANLZ/{folder}/ANLZ0000.DAT")
         self.cur[n] = t
@@ -629,6 +628,20 @@ class TrackConsole(ScriptedConsole):
         if "play" in text:
             self.rb.state[n]["pos"] += 4.0
         return n
+
+    def _load_named(self, text):
+        m = re.search(r"Carga otra vez («.+?») en el deck (\d)", text)
+        if m:
+            return self._put(int(m.group(2)), self.by_name[m.group(1)], text)
+        m = re.search(r"Carga (?:un|OTRO) tema en el deck (\d) \(otro tema", text)
+        if not m:
+            return None
+        n = int(m.group(1))
+        here, others = self.cur.get(n), {t for d, t in self.cur.items() if d != n}
+        t = next((x for x in self.tracks if x != here and x not in others
+                  and (here is None or abs(x.bpm - here.bpm) >= 1)), None) or next(
+            x for x in self.tracks if x != here)
+        return self._put(n, t, text)
 
     def action(self, text):
         if self._load_named(text) is not None:
@@ -643,34 +656,56 @@ class TrackConsole(ScriptedConsole):
             self._bpm(n)
             self.rb.flush()
             return
+        if re.search(r"carga (un|otro) tema", t):
+            self.cur.pop(self._deck(t), None)
         super().action(text)
+
+    def ask(self, text):
+        assert text.startswith(ASK_PREFIX), text
+        self.named.append(text)
+        n = int(re.search(r"deck (\d)", text).group(1))
+        return self.cur[n].title.lower()           # escribe parte del nombre
 
     def ask_float(self, text):
         self.asked.append(text)
-        if self._load_named(text) is not None:
-            self.rb.flush()
-            text = text.split(",", 1)[1]            # «…, reprodúcelo unos segundos, PAUSA y escribe el tiempo…»
+        if re.search(r"carga otro tema", text.lower()):
+            self.cur.pop(self._deck(text.lower()), None)
         return super().ask_float(text)
 
 
-def test_track_set_rules():
-    assert problem(SET) is None and problem(SET[:2]) is None
-    assert "entre 2 y 3" in problem(SET[:1])
-    assert "BPM distintos" in problem([SET[0], CalTrack("Otra", "", 124.5)])
-    assert "no tiene BPM" in problem([SET[0], CalTrack("Sin analizar")])
-    assert from_config([t.to_dict() for t in SET]) == SET
-    assert from_config([SET[0].to_dict(), {"title": "x", "bpm": 124.2}]) == []      # no sirve → sin set
-    ts = TrackSet(SET)
-    assert ts.next(1) == SET[0]
-    ts.load(1, SET[0])
-    ts.load(2, SET[1])
-    assert ts.next(1) == SET[2] and ts.next(2) == SET[2]
+def test_track_set_identifies_the_loaded_track():
+    class C:
+        def __init__(self, answers):
+            self.answers, self.log = list(answers), []
+
+        def say(self, t):
+            self.log.append(t)
+
+        def action(self, t):
+            self.log.append(">>> " + t)
+
+        def ask(self, t):
+            return self.answers.pop(0)
+    lib = SET + [CalTrack("Alpha Remix", "DJ C", 140.0, "pioneer/usbanlz/p004/0000dddd", "4")]
+    ts = TrackSet(lib)
+    assert ts.search("beta") == [SET[1]] and ts.search("gamma") == [SET[2]]
+    assert ts.search("Alpha — DJ A") == [SET[0]]                 # texto de la lista de sugerencias
+    assert ts.search("alpha") == [SET[0]]                        # el título exacto gana
+    c = C(["dj", "3"])                                           # varios → elige el número
+    assert ts.put(c, 1) == lib[3]
+    assert any("Hay varios" in line for line in c.log)
+    c = C(["remix", "gamma"])                                    # mismo tema que ya había → otro
+    assert ts.put(c, 1) == SET[2] and any("mismo tema" in line for line in c.log)
+    assert ts.put(C([""]), 2) is None                            # vacío = no lo encuentro
+    assert ts.put(C([]), 1, again=SET[0]) == SET[0]
+    auto = TrackSet(SET, auto=lambda d: SET[1], auto_wait_s=0)   # Serato: del historial, sin preguntar
+    assert auto.put(C([]), 1) == SET[1]
     assert SET[1].path_matches("C:\\x\\PIONEER\\USBANLZ\\P002\\0000BBBB\\ANLZ0000.EXT")
 
 
 def test_fixed_tracks_find_bpm_without_typing(tmp_path):
-    """Pedido del usuario: con el set fijo, el BPM se busca con el valor de cada tema y no se escribe
-    nada; la ruta del tema se reconoce por su ruta de análisis exacta."""
+    """Pedido del usuario: diciendo qué tema se carga, el BPM se busca con el valor de cada tema y no se
+    escribe; la ruta del tema se reconoce por su ruta de análisis exacta."""
     rb = FakeRekordbox(seed=31)
     mem = FakeProcessMemory(rb.m, MOD_SIZE)
     console = TrackConsole(rb)
@@ -679,6 +714,7 @@ def test_fixed_tracks_find_bpm_without_typing(tmp_path):
     assert d1["bpm"]["chain"] == ["0x5000", "0x10", "0x20"]
     assert d1["track_path"]["chain"] == ["0x5000", "0x10", "0x40"]
     assert not any("bpm" in q.lower() for q in console.asked)              # no se escribió ningún BPM
+    assert console.named                                                   # se preguntó qué tema era
     assert any("copias del tema anterior" in line for line in console.log)
     assert any("se descartan" in line and "usar el deck 2" in line for line in console.log)
     rb.load(2)
@@ -728,7 +764,7 @@ def test_fixed_tracks_in_deduction_and_recheck(tmp_path):
     d2 = json.loads((tmp_path / "7.3.8.json").read_text())["decks"]["2"]
     assert d2["bpm"]["chain"] == ["0x5000", "0x20", "0x20"] and d2["track_path"]["chain"] == ["0x5000", "0x20", "0x40"]
     assert sum("encontrada por deducción" in line for line in console.log) == 2
-    assert not console.asked
+    assert not console.asked and console.named
     console = TrackConsole(rb)
     recheck(console, mem, "7.3.8", tmp_path, ["bpm", "track_path"], [1, 2], tracks=SET)
     cands = load_candidates(candidates_path(tmp_path, "7.3.8"))
