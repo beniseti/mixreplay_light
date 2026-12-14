@@ -2,7 +2,8 @@
 
 - Escucha UDP (como el ESP32) en `lights.simulator_port` y reenvía cada comando a la página
   `simulator.html` mediante Server-Sent Events (`/events`).
-- Sirve la página en `http://127.0.0.1:<http_port>/`.
+- Sirve la página en `http://127.0.0.1:<http_port>/` (y `/static/fx.js`: la lógica de los efectos,
+  común con las páginas de Mixlight, `web/fx.js`).
 - `POST /send` (JSON) inyecta un comando como si llegara por UDP (botones de prueba de la página).
   Si hay `forward` (la app lo pone al abrir el simulador), el comando se manda también a las luces
   de verdad (pedido del usuario: «los botones de efecto del simulador no mandan comandos a las luces»).
@@ -129,6 +130,13 @@ class LightSimulator:
                 path = self.path.split("?", 1)[0]       # ?embed=1 (vista lateral de la app)
                 if path in ("/", "/index.html"):
                     self._send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+                elif path.startswith("/static/"):         # fx.js (efectos, común con Mixlight)
+                    from .webserver import static_file
+                    got = static_file(path[len("/static/"):])
+                    if got is None:
+                        self._send(404, b"no encontrado", "text/plain")
+                    else:
+                        self._send(200, *got)
                 elif path == "/config":
                     body = json.dumps({"leds": sim.leds, "effects": sim.effects, "layout": _norm(sim.layout),
                                        "udp": f"{sim.udp_addr[0]}:{sim.udp_addr[1]}",

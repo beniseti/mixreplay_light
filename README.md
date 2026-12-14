@@ -95,6 +95,36 @@ python -m rkbx_practice --library-json data/demo_library.json --demo live --sess
 `--demo` simula dos decks que pinchan las sugerencias (cargas, transiciones de
 8 s con bass swap) para ver la ventana y las detecciones funcionando.
 
+## Otros programas de DJ: Mixxx, Serato DJ y VirtualDJ (sin comprobar en real)
+
+La app elige sola el programa que esté abierto (`dj.software: "auto"` en `config.json`; también
+`rekordbox`, `mixxx`, `serato` o `virtualdj`). Para ver cuál usa y dónde busca cada biblioteca:
+
+```
+python -m rkbx_practice dj status
+```
+
+Para Mixxx y Serato hace falta el soporte MIDI (dependencias nuevas: `mido` y `python-rtmidi`):
+`pip install -e .[midi]`. `python -m rkbx_practice dj midi-ports` lista los puertos MIDI.
+
+- **Mixxx**: la biblioteca sale de `%LOCALAPPDATA%\Mixxx\mixxxdb.sqlite` (se abre una copia).
+  Lo que pasa en los decks lo envía un mapeo propio por un **puerto MIDI virtual**:
+  1. Instala [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html) y crea un puerto
+     llamado `MixReplay` (antes de abrir Mixxx).
+  2. `python -m rkbx_practice dj mixxx-install` copia el mapeo a la carpeta de mapeos de Mixxx.
+  3. En Mixxx: Preferencias → Controladores → `MixReplay` → Mapeo «MixReplay» → Activado → Aplicar.
+     Tu DDJ-FLX4 sigue con su mapeo de siempre.
+  En Mixxx 2.5 el mapeo no sabe el nombre del tema: la app lo reconoce por duración, BPM y
+  tonalidad; si dos temas distintos coinciden, no tacha ninguno.
+- **Serato DJ 4**: el tema cargado sale del historial (`%APPDATA%\Serato\Library\master.sqlite`,
+  ~1 s de retraso) y faders, EQ, TRIM, crossfader, tempo y PLAY de los **mensajes MIDI de la
+  controladora** (`dj.serato.controller_port`, perfil `ddj-flx4`). Para que Serato y la app lean la
+  controladora a la vez hace falta Windows MIDI Services (Windows 11) o un repartidor de MIDI. La
+  posición es **estimada** (no ve loops ni hot cues). Serato 3: biblioteca de `_Serato_\database V2`.
+- **VirtualDJ**: biblioteca de `Documentos\VirtualDJ\database.xml`; en vivo por su **OSC**
+  (activa el OSC en las opciones de VirtualDJ y pon los puertos de `dj.virtualdj.osc_port` y
+  `reply_port`). Puede que VirtualDJ pida la licencia Pro para OSC y controladoras.
+
 ## Audio de las sesiones
 
 Al grabar una sesión, la app graba también **lo que suena por la controladora** (loopback
@@ -161,12 +191,19 @@ en la app instalada, con su propio instalador (ver `packaging/README.md`). Sin e
 app no tiene menú ni pestaña de luces.
 
 
-**Mis tiras…** (en la ventana): cuántas tiras (hasta 8), cuántos píxeles y cuántos segmentos (zonas)
+**Mis tiras** y **Escenario** son páginas web de Mixlight: la app las abre en el navegador desde un
+servidor local (`http://127.0.0.1:8767/tiras/` y `/escenario/`, `lights.web_port`; solo acepta
+peticiones de este PC y de la propia página). Las mismas páginas se servirán en la web en `/mixlight/`.
+
+**Mis tiras** (menú Luces o botón del módulo Luces): cuántas tiras (hasta 8), cuántos píxeles y cuántos segmentos (zonas)
 tiene cada una y en qué pin va cada una. Se guarda en `config/config.local.json` y se envía al ESP32, que lo recuerda; no hace
 falta reprogramarlo. **Probar en las luces** enciende cada zona de un color para ver su número.
+**¿Cuántos tiene mi tira?** calcula los puntos de luz con el largo y los LEDs por metro (en WS2811 de
+12 V, 3 LEDs = 1 punto) y, en el PC, enciende solo el último punto según el número que pongas: si se
+enciende justo el final de la tira, el número es el bueno.
 
-**Escenario…** (menú Luces o botón del módulo Luces): la sala vista desde arriba con una cuadrícula
-de 1 m. Arrastra cada tira a su sitio (Mayús = encajar cada 10 cm), gírala (botones o rueda del
+**Escenario** (menú Luces o botón del módulo Luces): la sala en **3D** (girar con el ratón) o **vista desde arriba**, con una cuadrícula
+de 1 m. Cada tira puede ir a una **altura** (pared, techo) y la forma **Vertical** sube desde ella. Arrastra cada tira a su sitio (Mayús = encajar cada 10 cm), gírala (botones o rueda del
 ratón) y cambia el sentido (la flecha marca por dónde entra el cable de datos). Ancho y fondo de la
 sala y largo de cada tira en cm. La ola y la persecución van de izquierda a derecha de la sala, en
 el simulador y en el ESP32 (hay que volver a subir el firmware). **Forma** de cada tira: recta, arco
@@ -176,7 +213,7 @@ también tiene **＋ Cabina DJ**, **＋ Altavoz** (solo de referencia) y el **zo
 Ctrl+rueda gira; arrastrar el fondo mueve la vista; ⤢ = ver la sala entera). La sala crece sola si
 arrastras algo fuera de ella.
 
-**Varias placas ESP32**: en **Mis tiras…**, «＋ Añadir placa» (hasta 4) y en cada tira «Va en la
+**Varias placas ESP32**: en **Mis tiras**, «＋ Añadir placa» (hasta 4) y en cada tira «Va en la
 placa». Todas las placas llevan el mismo programa (`pio run -t upload --upload-port COMx`); cada una
 se presenta con el identificador de su chip y **🔍 Buscar placas** las encuentra y las enlaza (con
 «💡 Parpadear» para saber cuál es cuál). Si no encuentran la Wi-Fi de casa, la primera placa crea la

@@ -100,6 +100,7 @@
     "send_to_simulator": false,
     "simulator_port": 4211,
     "simulator_http_port": 8765,
+    "web_port": 8767,
     "effects": {
       "color": {
         "color": "azul"

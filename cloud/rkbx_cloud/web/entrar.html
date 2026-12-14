@@ -7,54 +7,50 @@
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
 <style>
-:root { --bg: #07060B; --card: #0E0C16; --deep: #08070D; --line: #1E1B2B; --line2: #2A2638; --line3: #3A3550;
-  --text: #F4F2FF; --soft: #C9C6DA; --dim: #A9A6BD; --cyan: #22E5FF; --pink: #FF2BD6; --red: #FF4D6D; --green: #3DFFA2; }
+/* Diseño «Cabina» (como la landing): grafito neutro, un acento cian, botón principal blanco roto */
+:root { --bg: #0D0D0F; --s1: #141417; --s2: #1A1A1E; --s3: #222227; --line: rgba(240,240,245,.08); --line2: rgba(240,240,245,.14);
+  --t1: #F2F2F4; --t2: #A6A6AE; --t3: #7C7C84; --acc: #22E5FF; --d1: #22E5FF; --d2: #FF2BD6; --bad: #E5484D; --ok: #4CC38A; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); font: 16px/1.6 Inter, system-ui, sans-serif;
-  background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
-  background-size: 56px 56px; display: flex; flex-direction: column; }
-a { color: var(--cyan); } a:hover { color: var(--pink); }
-header { border-bottom: 1px solid var(--line); padding: 20px 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.brand { display: inline-flex; align-items: center; gap: 12px; text-decoration: none; color: var(--text); font: 800 22px Unbounded, sans-serif; letter-spacing: .04em; text-transform: uppercase; }
-.brand:hover { color: var(--text); }
-.logo { display: flex; align-items: center; gap: 3px; height: 28px; }
-.logo i { width: 4px; border-radius: 2px; display: block; }
-main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 48px 16px; position: relative; }
-.blur { position: absolute; filter: blur(120px); border-radius: 50%; pointer-events: none; }
-.card { position: relative; width: min(460px, 100%); background: var(--card); border: 1px solid var(--line2); border-radius: 24px; padding: 32px;
-  box-shadow: 0 30px 80px rgba(0,0,0,.6); display: flex; flex-direction: column; gap: 20px; }
-h1 { margin: 0; font: 700 28px/1.2 Unbounded, sans-serif; }
-.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px; background: var(--deep); border-radius: 14px; }
-.tabs button { min-height: 44px; border-radius: 10px; border: 0; background: transparent; color: var(--soft); font: 600 15px Inter, sans-serif; cursor: pointer; }
-.tabs button[aria-pressed="true"] { background: var(--cyan); color: var(--bg); box-shadow: 0 0 20px rgba(34,229,255,.4); }
-form { display: flex; flex-direction: column; gap: 14px; }
-label { display: flex; flex-direction: column; gap: 6px; font: 500 12px "JetBrains Mono", monospace; letter-spacing: .1em; color: var(--dim); text-transform: uppercase; }
-input[type=email], input[type=password] { background: var(--deep); color: var(--text); border: 1px solid var(--line3); border-radius: 12px; padding: 13px 14px; font: 16px Inter, sans-serif; }
-input:focus { outline: none; border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(34,229,255,.2); }
-.check { flex-direction: row; align-items: flex-start; gap: 10px; text-transform: none; letter-spacing: 0; font: 14px/1.5 Inter, sans-serif; color: var(--soft); }
-.check input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--pink); flex: none; }
-.btn { min-height: 52px; border-radius: 999px; border: 0; font: 600 17px Inter, sans-serif; cursor: pointer; color: var(--bg); background: var(--pink); box-shadow: 0 0 32px rgba(255,43,214,.45); }
-.btn.cyan { background: var(--cyan); box-shadow: 0 0 32px rgba(34,229,255,.45); }
+body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--t1); font: 16px/1.55 Geist, "Segoe UI", system-ui, sans-serif; display: flex; flex-direction: column; }
+a { color: var(--t1); text-decoration-color: var(--t3); text-underline-offset: 3px; } a:hover { text-decoration-color: var(--t1); }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+header { border-bottom: 1px solid var(--line); height: 72px; padding: 0 max(5vw, 16px); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--t1); font-weight: 600; font-size: 17px; letter-spacing: -.01em; }
+.logo { display: flex; align-items: center; gap: 3px; height: 20px; }
+.logo i { width: 3px; border-radius: 1.5px; display: block; }
+main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 48px 16px; }
+.card { width: min(440px, 100%); background: var(--s1); border: 1px solid var(--line2); border-radius: 16px; padding: 32px; display: flex; flex-direction: column; gap: 20px; }
+h1 { margin: 0; font-weight: 500; font-size: 28px; line-height: 1.15; letter-spacing: -.02em; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 3px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+.tabs button { height: 36px; border-radius: 7px; border: 0; background: transparent; color: var(--t2); font: 500 14px Geist, sans-serif; cursor: pointer; }
+.tabs button[aria-pressed="true"] { background: var(--s3); color: var(--t1); box-shadow: inset 0 0 0 1px var(--line2); }
+form { display: flex; flex-direction: column; gap: 16px; }
+label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--t2); }
+input[type=email], input[type=password] { background: var(--bg); color: var(--t1); border: 1px solid var(--line2); border-radius: 10px; height: 44px; padding: 0 12px; font: 16px Geist, sans-serif; }
+input:focus { outline: none; border-color: var(--acc); }
+.check { flex-direction: row; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 1.5; color: var(--t2); }
+.check input { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--acc); flex: none; }
+.btn { height: 44px; border-radius: 10px; border: 1px solid var(--t1); font: 500 15px Geist, sans-serif; cursor: pointer; color: var(--bg); background: var(--t1); }
+.btn:hover { background: #FFFFFF; }
 .btn:disabled { opacity: .6; cursor: default; }
-.link { background: none; border: 0; color: var(--cyan); font: 14px Inter, sans-serif; cursor: pointer; padding: 8px 0; align-self: flex-start; }
+.link { background: none; border: 0; color: var(--t2); font: 14px Geist, sans-serif; cursor: pointer; padding: 4px 0; align-self: flex-start; text-decoration: underline; text-decoration-color: var(--t3); text-underline-offset: 3px; }
+.link:hover { color: var(--t1); }
 .msg { min-height: 22px; font-size: 14px; }
-.msg.err { color: var(--red); } .msg.ok { color: var(--green); }
-.small { font-size: 13px; color: var(--dim); }
-footer.legal { color: var(--dim); font-size: 13px; text-align: center; padding: 16px; position: relative; }
-footer.legal a { color: var(--dim); }
+.msg.err { color: var(--bad); } .msg.ok { color: var(--ok); }
+.small { font-size: 13px; color: var(--t3); }
+footer.legal { color: var(--t3); font-size: 13px; text-align: center; padding: 16px; }
+footer.legal a { color: var(--t2); text-decoration: none; }
 </style>
 </head>
 <body>
 <header>
-  <a class="brand" href="/"><span class="logo" aria-hidden="true"><i style="height:40%;background:var(--cyan)"></i><i style="height:100%;background:var(--pink)"></i><i style="height:65%;background:var(--cyan)"></i><i style="height:85%;background:var(--pink)"></i></span>{{BRAND}}</a>
+  <a class="brand" href="/"><span class="logo" aria-hidden="true"><i style="height:40%;background:var(--d1)"></i><i style="height:100%;background:var(--d2)"></i><i style="height:65%;background:var(--d1)"></i><i style="height:85%;background:var(--d2)"></i></span>{{BRAND}}</a>
   {{LANGS}}
 </header>
 <main>
-  <div class="blur" aria-hidden="true" style="inset:20% 25%;background:var(--pink);opacity:.18"></div>
-  <div class="blur" aria-hidden="true" style="inset:40% 30% 10% 35%;background:var(--cyan);opacity:.15"></div>
   <div class="card">
     <h1 id="title">Entra en tu cuenta</h1>
     <div class="tabs" role="group" aria-label="Entrar o crear cuenta" id="tabs">

@@ -9,8 +9,8 @@
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="/"><span class="logo" aria-hidden="true"><i style="height:40%;background:var(--cyan)"></i><i style="height:100%;background:var(--accent)"></i><i style="height:65%;background:var(--cyan)"></i><i style="height:85%;background:var(--accent)"></i></span>{{BRAND}}</a>
-  <span class="row">{{LANGS}}<a class="btn" id="adminLink" href="/admin" hidden>⚙ Administración</a><span class="muted" id="who"></span><button id="logout">Salir</button></span>
+  <a class="brand" href="/"><span class="logo" aria-hidden="true"><i style="height:40%;background:var(--d1)"></i><i style="height:100%;background:var(--d2)"></i><i style="height:65%;background:var(--d1)"></i><i style="height:85%;background:var(--d2)"></i></span>{{BRAND}}</a>
+  <span class="row">{{LANGS}}<a class="btn" id="adminLink" href="/admin" hidden>Administración</a><span class="muted" id="who"></span><button id="logout">Salir</button></span>
 </header>
 <main>
   <section class="card" id="confirmBox" hidden style="border-color:var(--warn)">
@@ -26,7 +26,7 @@
     <h2>Tu plan</h2>
     <div class="row" style="justify-content:space-between">
       <div><b id="planName">…</b> · <span id="usage"></span></div>
-      <a class="btn" href="/r/">🎧 Revisar mis sesiones</a>
+      <a class="btn" href="/r/">Revisar mis sesiones</a>
     </div>
     <div class="bar" style="margin:10px 0"><i id="usageBar" style="width:0"></i></div>
     <div id="planWarn" class="warn"></div>
@@ -50,7 +50,7 @@
 
   <section class="card">
     <h2>Sesiones en la nube</h2>
-    <p class="hint">Se suben desde la app: menú Archivo → «Cuenta en la nube…» y, en el Histórico, «☁ Subir a la nube».</p>
+    <p class="hint">Se suben desde la app: menú Archivo → «Cuenta en la nube…» y, en el Histórico, «Subir a la nube».</p>
     <div class="table-wrap">
       <table>
         <thead><tr><th>Fecha</th><th>Nombre</th><th>Duración</th><th>Temas</th><th>Transiciones</th><th></th></tr></thead>
@@ -98,7 +98,7 @@
     licencias de las pistas de esta sesión y que la comparto solo para una revisión privada, no para difundirla.</label>
   <div class="row"><button class="primary" id="shCreate">Crear enlace</button><button id="shClose">Cerrar</button></div>
   <div class="msg" id="shMsg"></div>
-  <div id="shNew" class="plan" hidden style="border-color:var(--accent)">
+  <div id="shNew" class="plan" hidden style="border-color:var(--line2)">
     <b>Enlace creado.</b> Envía a cada invitado el enlace y la contraseña (mejor por canales distintos).
     <span class="warn">La contraseña solo se enseña ahora.</span>
     <code class="link" id="shNewUrl"></code>
@@ -239,7 +239,7 @@ async function loadSessions() {
   const tb = $("sessions");
   if (!d.sessions.length) { tb.innerHTML = '<tr><td colspan="6" class="muted">Todavía no has subido ninguna sesión.</td></tr>'; return; }
   tb.innerHTML = d.sessions.map((x) => `<tr>
-    <td>${esc(fmtDate(x.started_at))}${x.is_demo ? ' <span class="warn" title="Se ve en /demo">★ demo pública</span>' : ""}${x.blocked ? ' <span class="warn" title="Hay una solicitud de retirada en revisión: sus enlaces están anulados">⚠ en revisión</span>' : ""}</td><td>${esc(x.name || x.source || "—")} <button class="link" data-ren="${x.id}" data-name="${esc(x.name || x.source || "")}" title="Renombrar">✏</button></td>
+    <td>${esc(fmtDate(x.started_at))}${x.is_demo ? ' <span class="warn" title="Se ve en /demo">Demo pública</span>' : ""}${x.blocked ? ' <span class="warn" title="Hay una solicitud de retirada en revisión: sus enlaces están anulados">En revisión</span>' : ""}</td><td>${esc(x.name || x.source || "—")} <button class="link" data-ren="${x.id}" data-name="${esc(x.name || x.source || "")}" title="Renombrar" aria-label="Renombrar"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></td>
     <td>${fmtDur(x.duration_s)}${x.has_audio ? "" : ' <span class="hint">(sin audio)</span>'}</td>
     <td>${x.tracks} temas</td><td>${x.transitions} trans.</td>
     <td class="actions">
@@ -250,7 +250,7 @@ async function loadSessions() {
                                : `<button data-share="${x.id}">Compartir</button>`}
       ${x.has_audio ? `<a class="btn" href="/api/v1/sessions/${x.id}/download/audio" title="${fmtBytes(x.total_bytes)}">Descargar</a>` : ""}
       ${ME.is_admin && !x.blocked ? (x.is_demo ? '<button data-undemo="1">Quitar de la demo</button>'
-                                 : `<button data-demo="${x.id}" title="La verá cualquiera en /demo, sin enlace ni caducidad">★ Usar como demo</button>`) : ""}
+                                 : `<button data-demo="${x.id}" title="La verá cualquiera en /demo, sin enlace ni caducidad">Usar como demo</button>`) : ""}
       <button class="danger" data-del="${x.id}">Borrar</button>
     </td></tr>`).join("");
   for (const b of tb.querySelectorAll("[data-del]")) b.onclick = () => delSession(b.dataset.del);
@@ -306,7 +306,7 @@ async function renderShares() {
         <button class="danger" data-revoke="${x.id}">Anular</button></div>` : ""}
     </div>`).join("");
   for (const b of $("shList").querySelectorAll("[data-copy]")) b.onclick = async () => {
-    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = "Copiado ✓"; } catch (e) { b.textContent = "Cópialo a mano"; }
+    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = "Copiado"; } catch (e) { b.textContent = "Cópialo a mano"; }
   };
   for (const b of $("shList").querySelectorAll("[data-revoke]")) b.onclick = async () => {
     await api("DELETE", `/api/v1/shares/${b.dataset.revoke}`); renderShares();
@@ -326,7 +326,7 @@ $("shCreate").onclick = async () => {
 };
 $("shCopyBoth").onclick = async () => {
   const b = $("shCopyBoth");
-  try { await navigator.clipboard.writeText($("shNewUrl").textContent + "\n" + $("shNewPw").textContent); b.textContent = "Copiado ✓"; }
+  try { await navigator.clipboard.writeText($("shNewUrl").textContent + "\n" + $("shNewPw").textContent); b.textContent = "Copiado"; }
   catch (e) { b.textContent = "Cópialo a mano"; }
 };
 $("shClose").onclick = () => $("shareDlg").close();

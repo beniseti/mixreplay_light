@@ -55,6 +55,7 @@ class WinProcessMemory:
         import pymem
         import pymem.process
         self.pm = pymem.Pymem(process_name)
+        self.module_name = process_name
         module = pymem.process.module_from_name(self.pm.process_handle, process_name)
         self.module_base = int(module.lpBaseOfDll)
         self.module_size = int(module.SizeOfImage)

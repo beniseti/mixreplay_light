@@ -26,7 +26,15 @@ EN: dict[str, str] = {
     "Se calibrarán {n} decks, los que tienes configurados en la app (Ver → Decks).": "{n} decks will be calibrated, the ones set up in the app (View → Decks).",
     "Cuéntanos un poco de ti": "Tell us a bit about yourself",
     "Bienvenida": "Welcome",
-    "Tres preguntas rápidas para preparar la app (y conocerte un poco). Puedes cambiar los decks cuando quieras en Ver → Decks.": "Three quick questions to set up the app (and get to know you a little). You can change the decks any time in View → Decks.",
+    "Cuatro preguntas rápidas para preparar la app (y conocerte un poco). Puedes cambiar los decks cuando quieras en Ver → Decks.": "Four quick questions to set up the app (and get to know you a little). You can change the decks any time in View → Decks.",
+    "¿Con qué programa de DJ pinchas?": "Which DJ software do you play with?",
+    "Otro": "Other",
+    "¿Cuál? (Traktor, Engine DJ, djay…)": "Which one? (Traktor, Engine DJ, djay…)",
+    "Buscando programas de DJ en el PC…": "Looking for DJ software on your PC…",
+    "No se pudo saber qué programas de DJ tienes: elígelo tú.": "Couldn't tell which DJ software you have: please choose it.",
+    "Abierto ahora: {name}": "Open now: {name}",
+    "Instalado: {name}": "Installed: {name}",
+    "No hemos encontrado ningún programa de DJ en el PC: elígelo tú.": "We didn't find any DJ software on your PC: please choose it.",
     "¿Cuántos decks usas?": "How many decks do you use?",
     "Lo habitual (DDJ-FLX4, DDJ-400…)": "The usual (DDJ-FLX4, DDJ-400…)",
     "Dos decks y uno de apoyo": "Two decks plus a spare",
@@ -75,7 +83,7 @@ EN: dict[str, str] = {
     "Subir a la nube": "Upload to the cloud",
     "¿Subir esta sesión a la nube? Usas {used} de {max} sesiones de tu plan.":
         "Upload this session to the cloud? You are using {used} of {max} sessions on your plan.",
-    "Cargando la biblioteca de Rekordbox…": "Loading the Rekordbox library…",
+    "Cargando la biblioteca de {software}…": "Loading the {software} library…",
     "&Decks": "&Decks",
     "Decks": "Decks",
     "{n} decks": "{n} decks",
@@ -107,8 +115,8 @@ EN: dict[str, str] = {
     "Acerca de": "About",
     "Asistente de práctica para Rekordbox: sesiones, grabación de mezclas y luces.":
         "Practice assistant for Rekordbox: sessions, mix recording and lights.",
-    "● Buscando Rekordbox…": "● Looking for Rekordbox…",
-    "Rekordbox{version} — {mode}": "Rekordbox{version} — {mode}",
+    "● Buscando {software}…": "● Looking for {software}…",
+    "{software}{version} — {mode}": "{software}{version} — {mode}",
     " · offsets de {other}, de prueba": " · trial offsets from {other}",
     "desconectado": "disconnected",
     "modo limitado": "limited mode",
@@ -270,7 +278,7 @@ EN: dict[str, str] = {
     "Módulo {name}": "{name} module",
     "Asistente de práctica para Rekordbox: sesiones y grabación de mezclas.":
         "Practice assistant for Rekordbox: sessions and mix recording.",
-    "Neón": "Neon",
+    "Cabina (como la web)": "Booth (like the website)",
     # --- menú Opciones: calibrar Rekordbox (los mensajes del asistente siguen en español) ---
     "&Opciones": "&Options",
     "&Calibrar Rekordbox…": "&Calibrate Rekordbox…",
@@ -416,7 +424,6 @@ EN: dict[str, str] = {
         "You will sign out on this PC and go back to the sign-in screen.",
     "La grabación en curso se parará y se guardará.": "The current recording will be stopped and saved.",
     "Salir de la &cuenta…": "Sign &out…",
-    "DECK {n}": "DECK {n}",
     "⚠ Sin conexión": "⚠ Offline",
     "No se pudo comprobar la cuenta ({error}). Puedes seguir usando la app sin conexión {days} días más.":
         "The account could not be checked ({error}). You can keep using the app offline for {days} more days.",

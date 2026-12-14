@@ -919,6 +919,17 @@
     "es": "Rectángulo cerrado con la proporción que se elija.",
     "en": "A closed rectangle with the proportions you choose."
    }
+  },
+  {
+   "id": "vline",
+   "name": {
+    "es": "Vertical",
+    "en": "Vertical"
+   },
+   "description": {
+    "es": "Tira de pie, en vertical (columna o tótem): sube desde su altura.",
+    "en": "A strip standing upright (a column or totem): it rises from its height."
+   }
   }
  ],
  "object_kinds": [

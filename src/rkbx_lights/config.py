@@ -28,10 +28,14 @@ class LightsConfig:
     # Umbrales de la detección de golpes sueltos (vacío = los de structure.HIT_DEFAULTS). Los
     # guarda `lights hits <tema> --learn` a partir de los golpes marcados a mano.
     hit_detection: dict = field(default_factory=dict)
+    # Sin forma de onda del programa de DJ (otros programas, ANLZ sin PWV7/PWV5): análisis propio del
+    # audio del tema (pedido del usuario, 14 dic. 2026; library/audio_analysis.py). Se guarda en caché.
+    audio_fallback: bool = True
     events_dir: str = "data/lights"
     simulator_port: int = 4211        # UDP del simulador (127.0.0.1)
     simulator_http_port: int = 8765   # página http://127.0.0.1:8765/
     simulator_leds: int = 60          # (obsoleto: se usa layout)
+    web_port: int = 8767              # páginas de Mixlight en el PC (Escenario, Mis tiras): 127.0.0.1
     # Montaje: 3 tiras con 3 secciones cada una = 9 zonas (tira 1 → zonas 1-3, tira 2 → 4-6…).
     # Montaje (ventana «Mis tiras…»): por tira, sus píxeles, partes (segmentos) y pin del ESP32.
     layout: dict = field(default_factory=lambda: {"strips": [{"leds": 14, "segments": 3, "pin": p}

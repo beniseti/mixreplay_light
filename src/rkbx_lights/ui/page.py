@@ -121,9 +121,10 @@ class LightsPage(QWidget):
              ui.show_lights_editor),
             ("💡  " + tr("Mis tiras"), tr("Cuántas tiras tienes, sus luces y en cuántas partes se dividen."),
              ui.show_layout),
-            ("🗺  " + tr("Escenario"), tr("Dónde está cada tira en la sala, vista desde arriba."),
+            ("🗺  " + tr("Escenario"), tr("Dónde está cada tira en la sala, en 3D o desde arriba."),
              ui.show_stage),
             ("🖥  " + tr("Simulador"), tr("Ver las luces en el navegador, sin el ESP32."), ui.open_simulator),
+            ("🎬  " + tr("Vista previa"), tr("Una sesión grabada con sus luces, en tu escenario 3D."), ui.show_preview),
             ("⏱  " + tr("Latencia"), tr("Ajustar el retraso para que las luces vayan con el bombo."),
              ui.show_latency),
             ("👁  " + tr("Ver luces aquí"), tr("Las luces en un lateral de esta ventana, sin abrir el navegador."),
@@ -210,9 +211,11 @@ class LightsUi:
         self.act_lights = act(m, "&Activar luces", self.set_lights, "Ctrl+L", checkable=True)
         self.act_lights.setChecked(bool(self.win.ctl._lights and self.win.ctl._lights.engine.enabled))
         m.addSeparator()
-        act(m, "&Efectos por tema…", self.show_lights_editor, "Ctrl+E")
-        act(m, "&Mis tiras…", self.show_layout)
-        act(m, "Es&cenario…", self.show_stage)
+        act(m, "&Efectos por tema… (navegador)", self.show_lights_editor, "Ctrl+E")
+        act(m, "&Vista previa de una sesión… (navegador)", self.show_preview)
+        act(m, "Ver la sesión de &ejemplo en las luces", self.show_demo)
+        act(m, "&Mis tiras… (navegador)", self.show_layout)
+        act(m, "Es&cenario… (navegador)", self.show_stage)
         act(m, "&Simulador (navegador)", self.open_simulator)
         act(m, "&Latencia…", self.show_latency)
         m.addSeparator()
@@ -236,6 +239,7 @@ class LightsUi:
     def close(self) -> None:
         if self.win.ctl._lights is not None:
             self.win.ctl._lights.stop_simulator()
+            self.win.ctl._lights.stop_web()
 
     # --- acciones ---------------------------------------------------------------
     def set_lights(self, on: bool) -> None:
@@ -246,13 +250,26 @@ class LightsUi:
             self.act_lights.blockSignals(False)
         self.page.set_enabled_state(on)
 
+    # Escenario y Mis tiras son páginas web (decisión del usuario, CLAUDE.md §19): se abren en el
+    # navegador desde el servidor local de Mixlight (127.0.0.1:lights.web_port), que la app arranca.
+    def open_web_page(self, page: str, query: dict | None = None) -> None:
+        import webbrowser
+        from urllib.parse import urlencode
+        try:
+            url = self.win.ctl.lights.web_url(page, getattr(self.win.cfg.ui, "language", "es"))
+            if query:
+                url += ("&" if "?" in url else "?") + urlencode(query)
+        except OSError as exc:
+            QMessageBox.warning(self.win, tr("Luces"), tr("No se pudo abrir la página: {error}", error=exc))
+            return
+        webbrowser.open(url)
+        self.win.statusBar().showMessage(tr("Abierto en el navegador: {url}", url=url.split("?", 1)[0]), 6000)
+
     def show_layout(self) -> None:
-        from .layout_dialog import LayoutDialog
-        LayoutDialog(self.win.ctl, self.win).exec()
+        self.open_web_page("tiras")
 
     def show_stage(self) -> None:
-        from .stage_dialog import StageDialog
-        StageDialog(self.win.ctl, self.win).exec()
+        self.open_web_page("escenario")
 
     def show_latency(self) -> None:
         from .lights_editor import LatencyDialog
@@ -323,30 +340,30 @@ class LightsUi:
                 save_value(self.win.cfg.source_path, ["ui", "light_view"], on)
 
     def show_lights_editor(self) -> None:
-        from .lights_editor import LightsEditor
-        tracks, seen = [], set()
+        """Editor de efectos y subescenas en el navegador (CLAUDE.md §19), con el tema que suena."""
         snap = self.win._last_snapshot
+        track = None
         if snap is not None:
-            for d in snap.decks:
-                t = self.win.library.track(d.track_id) if d.track_id else None
-                if t is not None and t.id not in seen:
-                    seen.add(t.id)
-                    tracks.append((tr("Deck {deck}", deck=d.deck) + f": {t.display}", t))
-        if self.win.ctl.session is not None:
-            for t, _ in self.win.ctl.session.entries():
-                if t.id not in seen:
-                    seen.add(t.id)
-                    tracks.append((t.display, t))
-        if not tracks:
-            QMessageBox.information(self.win, tr("Luces"), tr("Carga un tema en un deck o genera una sesión primero."))
+            playing = [d for d in snap.decks if d.track_id and d.playing]
+            best = max(playing or [d for d in snap.decks if d.track_id] or [None],
+                       key=lambda d: (d.fader or 0) if d is not None else 0)
+            track = best.track_id if best is not None else None
+        self.open_web_page("efectos", {"track": track} if track else None)
+
+    def show_preview(self) -> None:
+        self.open_web_page("vista-previa")
+
+    def show_demo(self) -> None:
+        """Acceso limitado: las luces siguen la sesión de ejemplo de la web (la misma de /demo/)."""
+        ctl = self.win.ctl
+        if ctl.lights.replaying:
+            ctl.stop_lights_demo()
+            self.win.statusBar().showMessage(tr("Sesión de ejemplo parada."), 4000)
             return
-
-        def positions():
-            snap = self.win._last_snapshot
-            if snap is None:
-                return {}
-            return {d.track_id: d.position_s for d in snap.decks
-                    if d.track_id and d.position_s is not None}
-
-        LightsEditor(self.win.ctl, tracks, self.win, position_provider=positions).exec()
+        try:
+            ctl.start_lights_demo()
+        except RuntimeError as exc:
+            QMessageBox.information(self.win, tr("Luces"), str(exc))
+            return
+        self.win.statusBar().showMessage(tr("Las luces siguen la sesión de ejemplo (otra vez para pararla)."), 6000)
 

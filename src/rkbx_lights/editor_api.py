@@ -94,8 +94,8 @@ class EditorApi:
         out = []
         for t in sorted(self.library.all_tracks() if self.library is not None else [],
                        key=lambda t: (t.artist.lower(), t.title.lower())):
-            if not t.analysis_path:
-                continue
+            if not t.analysis_path and not (t.path and self.manager.cfg.lights.audio_fallback):
+                continue                    # sin análisis del programa ni audio que analizar
             if q and q not in f"{t.artist} {t.title}".lower():
                 continue
             out.append({"id": t.id, "title": t.title, "artist": t.artist, "bpm": t.bpm,

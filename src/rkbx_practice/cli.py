@@ -153,7 +153,7 @@ def cmd_live(cfg, args) -> int:
     class Listener:
         def on_status(self, s):
             state["status"] = s
-            _out(f"\n[{s.mode.label_es}] Rekordbox {s.version or '?'} — {s.message}")
+            _out(f"\n[{s.mode.label_es}] {s.software} {s.version or ''} — {s.message}")
 
         def on_snapshot(self, s):
             state["snap"] = s
@@ -507,8 +507,90 @@ def cmd_offsets(cfg, args) -> int:
     return 0
 
 
+def cmd_dj_status(cfg, args) -> int:
+    from .dj import all_backends, detect_running, resolve_backend
+    running = {b.id for b in detect_running()}
+    chosen = resolve_backend(cfg)
+    _out(f"Programa de DJ: {chosen.name} (dj.software = {cfg.dj.software})")
+    for b in all_backends().values():
+        path = b.default_library_path(cfg)
+        state = "abierto" if b.id in running else "cerrado"
+        exists = "✓" if path is not None and path.exists() else "—"
+        _out(f"  {'►' if b is chosen else ' '} {b.name:<10} {state:<8} biblioteca {exists} {path or '?'}")
+    return 0
+
+
+def cmd_dj_midi_ports(cfg, args) -> int:
+    from .dj.midi import MidiUnavailable, input_names
+    try:
+        names = input_names()
+    except MidiUnavailable as exc:
+        _out(str(exc))
+        return 1
+    _out("Puertos MIDI de entrada:" if names else "No hay puertos MIDI de entrada.")
+    for n in names:
+        _out(f"  {n}")
+    return 0
+
+
+def cmd_dj_mixxx_install(cfg, args) -> int:
+    from .dj.mixxx import install_mapping
+    try:
+        files = install_mapping(Path(args.target) if args.target else None)
+    except Exception as exc:  # noqa: BLE001
+        _out(f"No se pudo copiar el mapeo: {exc}")
+        return 1
+    for f in files:
+        _out(f"Copiado: {f}")
+    _out("En Mixxx: Preferencias → Controladores → el puerto MIDI virtual «"
+         f"{cfg.dj.mixxx.midi_port}» → Mapeo «MixReplay» → Activado → Aplicar.")
+    return 0
+
+
+def cmd_dj_calibrate(cfg, args) -> int:
+    """Calibración por memoria de la posición (y el BPM) para un programa que no la da (Serato)."""
+    from .dj import get_backend
+    from .dj.memory_position import offsets_dir
+    from .memory.offsets import normalize_version
+    backend = get_backend(args.software)
+    if backend.capabilities.position and not args.force:
+        _out(f"{backend.name} ya da la posición exacta: no hace falta calibrar.")
+        return 0
+    if args.software == "rekordbox":
+        _out("Para Rekordbox usa Opciones → Calibrar Rekordbox… o python -m tools.offset_detect.")
+        return 0
+    if sys.platform != "win32":
+        _out("La lectura de memoria solo funciona en Windows.")
+        return 1
+    from .offset_detect.memscan import WinProcessMemory
+    from .offset_detect import wizard
+    mem, errors = None, []
+    for name in backend.process_names:
+        try:
+            mem = WinProcessMemory(name)
+            break
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"{name}: {exc}")
+    if mem is None:
+        _out(f"No encuentro {backend.name} abierto ({'; '.join(errors)}). Ábrelo y vuelve a probar.")
+        return 1
+    version = normalize_version(mem.version()) or "desconocida"
+    out_dir = offsets_dir(backend.id)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    console = wizard.Console()
+    _out(f"{backend.name} {version}: se busca en su memoria la posición de los decks {args.decks} "
+         f"(solo lectura). Se guardará en {out_dir / (version + '.json')}.")
+    if args.recheck:
+        wizard.recheck(console, mem, version, out_dir, args.fields, args.decks)
+        return 0
+    wizard.run(mem, version, args.decks, args.fields, console, out_dir, find_nearby=True,
+               software=backend.name,
+               recheck_hint=f"python -m rkbx_practice dj calibrate --software {backend.id} --recheck")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="rkbx-practice", description="Asistente de práctica para Rekordbox")
+    p = argparse.ArgumentParser(prog="rkbx-practice", description="Asistente de práctica para DJ (Rekordbox, Mixxx, Serato DJ, VirtualDJ)")
     p.add_argument("--config", help="Ruta a config.json")
     p.add_argument("--library-json", help="Usar una biblioteca exportada (JSON) en lugar de master.db")
     p.add_argument("--demo", action="store_true",
@@ -516,7 +598,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-v", "--verbose", action="store_true")
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    lib = sub.add_parser("library", help="Biblioteca de Rekordbox").add_subparsers(dest="sub", required=True)
+    lib = sub.add_parser("library", help="Biblioteca del programa de DJ").add_subparsers(dest="sub", required=True)
     lib.add_parser("list", help="Lista carpetas y playlists").set_defaults(func=cmd_library_list)
     sp = lib.add_parser("show", help="Muestra los temas de una carpeta/playlist")
     sp.add_argument("name", help="Nombre, ruta Carpeta/Playlist o ID")
@@ -587,6 +669,23 @@ def build_parser() -> argparse.ArgumentParser:
     cl.add_parser("open", help="Abrir mi cuenta en el navegador").set_defaults(func=cmd_cloud_open)
 
     sub.add_parser("offsets", help="Versión de Rekordbox y offsets disponibles").set_defaults(func=cmd_offsets)
+
+    dj = sub.add_parser("dj", help="Programa de DJ (Rekordbox, Mixxx, Serato DJ, VirtualDJ)") \
+        .add_subparsers(dest="sub", required=True)
+    dj.add_parser("status", help="Qué programa usa la app y dónde está cada biblioteca") \
+        .set_defaults(func=cmd_dj_status)
+    dj.add_parser("midi-ports", help="Puertos MIDI de entrada (Mixxx, controladora para Serato)") \
+        .set_defaults(func=cmd_dj_midi_ports)
+    sp = dj.add_parser("calibrate", help="Calibra por memoria la posición de los decks (programas que no la dan: Serato)")
+    sp.add_argument("--software", default="serato", choices=["serato", "mixxx", "virtualdj", "rekordbox"])
+    sp.add_argument("--decks", type=int, nargs="+", default=[1, 2])
+    sp.add_argument("--fields", nargs="+", default=["position"], choices=["position", "bpm"])
+    sp.add_argument("--recheck", action="store_true", help="Tras reiniciar el programa: deja solo las cadenas estables")
+    sp.add_argument("--force", action="store_true", help="Calibrar aunque el programa ya dé la posición")
+    sp.set_defaults(func=cmd_dj_calibrate)
+    sp = dj.add_parser("mixxx-install", help="Copia el mapeo de MixReplay a la carpeta de mapeos de Mixxx")
+    sp.add_argument("--target", help="Carpeta de destino (por defecto %%LOCALAPPDATA%%\\Mixxx\\controllers)")
+    sp.set_defaults(func=cmd_dj_mixxx_install)
 
     # Órdenes de los complementos instalados (p. ej. «lights»)
     from . import addons

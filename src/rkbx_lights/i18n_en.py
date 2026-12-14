@@ -4,7 +4,7 @@ EN: dict[str, str] = {
     "&Luces": "&Lights",
     "&Activar luces": "&Enable lights",
     "&Efectos por tema…": "Per-track &effects…",
-    "&Mis tiras…": "&My strips…",
+    "&Mis tiras… (navegador)": "&My strips… (browser)",
     "&Simulador (navegador)": "&Simulator (browser)",
     "&Latencia…": "&Latency…",
     "Luces": "Lights",
@@ -132,140 +132,19 @@ EN: dict[str, str] = {
     "Adelanto:": "Advance:",
     "Guardar en config.json": "Save to config.json",
     "Guardado: {ms} ms en {path}": "Saved: {ms} ms to {path}",
-    "Mis luces": "My lights",
-    "Tus tiras de luz": "Your light strips",
-    "Puntos de luz": "Light points",
-    "Partes": "Parts",
-    "Cuántas luces se pueden encender por separado.\nEn tiras de 12 V (WS2811), cuenta cada grupo de 3 LEDs como 1.":
-        "How many lights can be switched separately.\nOn 12 V strips (WS2811), count each group of 3 LEDs as 1.",
-    "En cuántos trozos iguales se divide la tira.\nCada trozo puede tener su propio efecto.":
-        "How many equal pieces the strip is split into.\nEach piece can have its own effect.",
-    "Quitar esta tira": "Remove this strip",
-    "Cable de datos en el pin": "Data wire on pin",
-    "Pin del ESP32 al que va el cable de datos de esta tira.\nSe elige una vez al montarla; si lo cambias, las luces se reinician un momento.":
-        "ESP32 pin where this strip's data wire goes.\nChosen once when you install it; if you change it, the lights restart for a moment.",
-    "  (otra tira)": "  (another strip)",
-    "Clic en una parte para encenderla en las luces": "Click a part to light it up",
-    "＋  Añadir tira": "＋  Add strip",
-    "Tira {n}": "Strip {n}",
-    "{n} tira · {parts} partes con efecto propio": "{n} strip · {parts} parts with their own effect",
-    "{n} tiras · {parts} partes con efecto propio": "{n} strips · {parts} parts with their own effect",
-    "✨  Probar en las luces": "✨  Test on the lights",
-    "Cada parte se enciende de su color en las luces de verdad (y en el simulador)":
-        "Each part lights up in its colour on the real lights (and in the simulator)",
     "Cancelar": "Cancel",
-    "Pulsa «Guardar» para que las luces usen las tiras o pines nuevos (se reinician un momento). Hasta entonces, probar no las enciende.":
-        "Press «Save» so the lights use the new strips or pins (they restart for a moment). Until then, testing does not light them.",
-    "Guardado. Las luces no han respondido (¿están encendidas y en la misma Wi-Fi?); se les enviará al activar «Luces».":
-        "Saved. The lights did not respond (are they on and on the same Wi-Fi?); it will be sent when «Lights» is enabled.",
-    "Guardado. Como has cambiado pines o el número de tiras, las luces se reinician un momento para usarlos.":
-        "Saved. Since you changed pins or the number of strips, the lights restart for a moment to use them.",
-    "Es&cenario…": "S&tage…",
+    "Es&cenario… (navegador)": "S&tage… (browser)",
     "Escenario": "Stage",
-    "Dónde está cada tira en la sala, vista desde arriba.": "Where each strip is in the room, seen from above.",
-    "{w} m de ancho · izquierda → derecha = sentido de la ola": "{w} m wide · left → right = wave direction",
-    "Dónde está cada tira": "Where each strip is",
-    "Tu sala vista desde arriba. Arrastra cada tira a su sitio, gírala y dile por qué extremo entra el cable (la flecha). Así la ola y la persecución cruzan la sala de izquierda a derecha.":
-        "Your room seen from above. Drag each strip into place, rotate it and tell it which end the data "
-        "cable goes in (the arrow). That way the wave and the chase cross the room from left to right.",
-    "⇄  Cambiar el sentido": "⇄  Reverse direction",
-    "El cable de datos entra por el otro extremo (la flecha cambia de lado)":
-        "The data cable goes in at the other end (the arrow switches sides)",
-    "🌊  Probar la ola": "🌊  Test the wave",
-    "Una ola recorre la sala de izquierda a derecha en las luces (y en el simulador)":
-        "A wave crosses the room from left to right on the lights (and in the simulator)",
-    "➜  Probar la persecución": "➜  Test the chase",
-    "Girada {deg}°": "Rotated {deg}°",
-    "Largo de la tira": "Strip length",
-    "Tamaño de la sala": "Room size",
-    "Ancho (izquierda → derecha)": "Width (left → right)",
-    "Fondo": "Depth",
-    "Girar a la izquierda": "Rotate left",
-    "Girar a la derecha": "Rotate right",
-    "Placa {n}": "Board {n}",
-     "Nombre": "Name",
-     "Va en la placa": "On board",
-    "A qué placa ESP32 va conectado el cable de datos de esta tira":
-        "Which ESP32 board this strip's data cable is connected to",
-    "Añade tus tiras (hasta 8 por placa) y dile cuántas luces tiene cada una y en cuántas partes la quieres dividir. Cada parte de color puede tener su propio efecto. Toca una parte para verla encenderse.":
-        "Add your strips (up to 8 per board) and tell it how many lights each one has and how many "
-        "parts to split it into. Each coloured part can have its own effect. Tap a part to see it light up.",
-    "Placas:": "Boards:",
-    "＋ Añadir placa": "＋ Add board",
-    "Otra placa ESP32 con sus propias tiras (hasta {n})": "Another ESP32 board with its own strips (up to {n})",
-    "Quitar placa": "Remove board",
-    "{name}: {address}. Clic para cambiar el nombre o la dirección.":
-        "{name}: {address}. Click to change the name or the address.",
-    "Máximo {n} tiras por placa": "Maximum {n} strips per board",
-    "{n} placas": "{n} boards",
-    "Curvatura": "Curvature",
-    "Cuánto se curva: 90° = un cuarto de círculo, 180° = medio círculo":
-        "How much it bends: 90° = a quarter circle, 180° = half a circle",
-    "Giro de la esquina": "Corner angle",
-    "90° = esquina en L": "90° = L corner",
-    "Dónde dobla": "Where it bends",
-    "En qué punto del largo de la tira está la esquina (desde la entrada del cable)":
-        "Where along the strip the corner is (from the cable input)",
-    "Proporción (ancho ÷ alto)": "Proportion (width ÷ height)",
-    "⇅  Hacia el otro lado": "⇅  Other way",
-    "La curva o la esquina se dobla hacia el lado contrario": "The curve or corner bends the other way",
-    "pin {pin}": "pin {pin}",
-    "Se cambia en «Mis tiras…»": "Change it in “My strips…”",
-    "Conectada a {board} · pin {pin}": "Connected to {board} · pin {pin}",
-    "Alinear": "Align",
-    "Alinear arriba": "Align top",
-    "Alinear abajo": "Align bottom",
-    "Alinear a la izquierda": "Align left",
-    "Alinear a la derecha": "Align right",
-    "Centrar en horizontal (misma altura)": "Centre horizontally (same height)",
-    "Centrar en vertical (misma columna)": "Centre vertically (same column)",
-    "Con varias elegidas (Ctrl+clic), entre ellas; con una sola, contra la pared.":
-        "With several selected (Ctrl+click), to each other; with only one, to the wall.",
-    "Elegir todo": "Select all",
-    "Acercar (rueda del ratón)": "Zoom in (mouse wheel)",
-    "Alejar (rueda del ratón)": "Zoom out (mouse wheel)",
-    "Ver la sala entera (Ctrl+0)": "Show the whole room (Ctrl+0)",
-    "Altavoz": "Speaker",
-    "Cabina DJ": "DJ booth",
-    "Añadir la cabina del DJ (solo de referencia)": "Add the DJ booth (for reference only)",
-    "Añadir un altavoz (solo de referencia)": "Add a speaker (for reference only)",
-    "Cambiar la forma de la tira elegida": "Change the shape of the selected strip",
-    "Forma de la tira:": "Strip shape:",
-    "Quitar la cabina o los altavoces elegidos (Supr)": "Remove the selected booth or speakers (Del)",
-    "Rueda = zoom · arrastrar el fondo = mover la vista · Ctrl+rueda = girar · Mayús al arrastrar = encajar cada 10 cm · Ctrl+clic = elegir varias.":
-        "Wheel = zoom · drag the background = move the view · Ctrl+wheel = rotate · Shift while dragging = "
-        "snap every 10 cm · Ctrl+click = select several.",
-    "Tamaño (ancho × fondo)": "Size (width × depth)",
-    "También con Ctrl + rueda del ratón (Mayús = de 5 en 5)": "Also with Ctrl + mouse wheel (Shift = 5° steps)",
-    "🗑  Quitar": "🗑  Remove",
-    "(sin enlazar: usa «Buscar placas»)": "(not linked: use “Find boards”)",
-    "Buscar placas": "Find boards",
-    "Dirección (opcional)": "Address (optional)",
-    "Encuentra las placas encendidas en la red y las enlaza con las de la app":
-        "Finds the boards that are switched on in the network and links them to the app's boards",
-    "Esta placa destella en blanco unos segundos": "This board flashes white for a few seconds",
-    "Identificador": "ID",
-    "Identificador del chip de la placa (sale en el monitor serie al arrancar y en «Buscar placas»). Con él se encuentra en la red aunque cambie de IP.":
-        "Chip ID of the board (shown in the serial monitor at start-up and in “Find boards”). With it the "
-        "board is found in the network even if its IP changes.",
-    "No ha respondido ninguna placa. ¿Están encendidas y en la misma Wi-Fi que el PC? Las placas con un programa anterior no responden: vuelve a subirlo.":
-        "No board answered. Are they switched on and on the same Wi-Fi as the PC? Boards with an older "
-        "program don't answer: upload it again.",
-    "No usar": "Don't use",
-    "Opcional: nombre en la red o IP, por si no responde a la búsqueda. Varias, separadas por comas.":
-        "Optional: network name or IP, in case it doesn't answer the search. Several, separated by commas.",
-    "Placa nueva": "New board",
-    "Placas de luces encendidas en tu red. Elige a qué placa de la app va cada una; «💡 Parpadear» la hace destellar para saber cuál es.":
-        "Light boards switched on in your network. Choose which app board each one is; “💡 Blink” makes it "
-        "flash so you know which one it is.",
-    "Todas las placas llevan el mismo programa: cada una se presenta con el identificador de su chip y la app la encuentra sola. Con varias placas, todas tienen que estar en la Wi-Fi de casa.":
-        "All boards run the same program: each one introduces itself with its chip ID and the app finds it "
-        "by itself. With several boards, all of them must be on the home Wi-Fi.",
-    "maestra (crea la Wi-Fi)": "master (creates the Wi-Fi)",
+    "Dónde está cada tira en la sala, en 3D o desde arriba.": "Where each strip is in the room, in 3D or from above.",
     "unida a la maestra": "joined to the master",
-    "sin enlazar": "not linked",
-    "{n} tiras": "{n} strips",
-    "💡 Parpadear": "💡 Blink",
-    "🔍 Buscar otra vez": "🔍 Search again",
-    "🔍 Buscar placas": "🔍 Find boards",
+    "No se pudo abrir la página: {error}": "Couldn't open the page: {error}",
+    "Abierto en el navegador: {url}": "Opened in the browser: {url}",
+    "Tira {n}": "Strip {n}",
+    "Las luces siguen la sesión de ejemplo (otra vez para pararla).": "The lights are following the example session (again to stop it).",
+    "Una sesión grabada con sus luces, en tu escenario 3D.": "A recorded session with its lights, on your 3D stage.",
+    "Sesión de ejemplo parada.": "Example session stopped.",
+    "Vista previa": "Preview",
+    "&Efectos por tema… (navegador)": "&Effects per track… (browser)",
+    "&Vista previa de una sesión… (navegador)": "Session &preview… (browser)",
+    "Ver la sesión de &ejemplo en las luces": "Play the &example session on the lights",
 }

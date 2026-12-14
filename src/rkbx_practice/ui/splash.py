@@ -1,9 +1,9 @@
 """Animación de arranque (pedido del usuario: «una animación cuando se ejecuta el programa, antes de
 pedirte la cuenta»).
 
-Ventana sin marco con el fondo de la web (cuadrícula y brillos): las cuatro barras del logo crecen
+Ventana sin marco con el fondo de la web (grafito liso): las cuatro barras del logo crecen
 una tras otra, se mueven como un ecualizador mientras se carga la biblioteca de Rekordbox, el nombre
-aparece letra a letra y abajo corre una línea cian → magenta. Al terminar la carga (y como pronto
+aparece letra a letra y abajo corre una línea clara. Al terminar la carga (y como pronto
 `MIN_SHOW_S` después de empezar) las barras vuelven a la forma del logo, la ventana se funde y se
 abre la pantalla de inicio (o la ventana principal si no hace falta cuenta).
 
@@ -20,7 +20,7 @@ import time
 from typing import Callable
 
 from PySide6.QtCore import QElapsedTimer, QPointF, QRectF, Qt, QTimer
-from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPen
+from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QApplication
 
 from . import theme
@@ -49,13 +49,13 @@ def _ease_out(x: float) -> float:
 class Splash(NeonBackground):
     W, H = 560, 340
 
-    def __init__(self):
+    def __init__(self, software: str = "Rekordbox"):
         super().__init__(glows=[(0.30, 0.40, 0.55, theme.PINK or "#FF2BD6", 0.20),
                                 (0.75, 0.70, 0.50, theme.CYAN or "#22E5FF", 0.16)])
         self.setWindowFlags(Qt.SplashScreen | Qt.FramelessWindowHint)
         self.setWindowTitle(APP_NAME)
         self.setFixedSize(self.W, self.H)
-        self.status = tr("Cargando la biblioteca de Rekordbox…")
+        self.status = tr("Cargando la biblioteca de {software}…", software=software)
         self._clock = QElapsedTimer()
         self._clock.start()
         self._done_at: float | None = None       # cuando acabó la carga (y pasó el tiempo mínimo)
@@ -127,7 +127,7 @@ class Splash(NeonBackground):
         p.setBrush(Qt.NoBrush)
         p.drawRect(QRectF(0.5, 0.5, w - 1, h - 1))
 
-        # Barras del logo (con halo)
+        # Barras del logo (planas, sin halo: diseño «Cabina»)
         bar_h, bar_w, gap = 78.0, 13.0, 10.0
         total = 4 * bar_w + 3 * gap
         x0, cy = (w - total) / 2, h * 0.36
@@ -138,22 +138,15 @@ class Splash(NeonBackground):
             if bh < bar_w:                      # aún no ha crecido: nada (ni halo plano)
                 continue
             x = x0 + i * (bar_w + gap)
-            for spread, alpha in ((9, 0.10), (5, 0.18)):
-                halo = QColor(c)
-                halo.setAlphaF(alpha)
-                p.setBrush(halo)
-                p.drawRoundedRect(QRectF(x - spread, cy - bh / 2 - spread, bar_w + 2 * spread, bh + 2 * spread),
-                                  (bar_w + 2 * spread) / 2, (bar_w + 2 * spread) / 2)
             p.setBrush(c)
             p.drawRoundedRect(QRectF(x, cy - bh / 2, bar_w, bh), bar_w / 2, bar_w / 2)
 
         # Nombre, letra a letra
         f = QFont(theme.title_family())
         f.setPixelSize(30)
-        f.setWeight(QFont.Bold)
-        f.setLetterSpacing(QFont.PercentageSpacing, 106)
+        f.setWeight(QFont.DemiBold)
         p.setFont(f)
-        name = APP_NAME.upper()
+        name = APP_NAME
         fm = p.fontMetrics()
         x = (w - fm.horizontalAdvance(name)) / 2
         base = cy + bar_h / 2 + 52
@@ -168,16 +161,15 @@ class Splash(NeonBackground):
 
         # Estado y versión (mono, en gris)
         fm_font = QFont(theme.mono_family())
-        fm_font.setPixelSize(11)
-        fm_font.setLetterSpacing(QFont.PercentageSpacing, 108)
+        fm_font.setPixelSize(12)
         p.setFont(fm_font)
         c = QColor(dim)
         c.setAlphaF(_ease_out((t - 0.9) / 0.4))
         p.setPen(c)
-        p.drawText(QRectF(0, base + 22, w, 20), Qt.AlignHCenter | Qt.AlignVCenter, self.status.upper())
+        p.drawText(QRectF(0, base + 22, w, 20), Qt.AlignHCenter | Qt.AlignVCenter, self.status)
         p.drawText(QRectF(16, h - 30, w - 32, 18), Qt.AlignRight | Qt.AlignVCenter, f"v{APP_VERSION}")
 
-        # Línea de carga: un trazo cian → magenta que recorre el ancho
+        # Línea de carga: un trazo claro que recorre el ancho
         track_y, track_w = h - 46, w * 0.42
         tx = (w - track_w) / 2
         p.setPen(Qt.NoPen)
@@ -189,12 +181,9 @@ class Splash(NeonBackground):
             phase = (t * 0.75) % 1.0
             seg_w = track_w * 0.35
             seg_x = tx - seg_w + phase * (track_w + seg_w)
-        grad = QLinearGradient(seg_x, 0, seg_x + seg_w, 0)
-        grad.setColorAt(0, cyan)
-        grad.setColorAt(1, pink)
         p.save()
         p.setClipRect(QRectF(tx, track_y - 2, track_w, 7))
-        p.setBrush(grad)
+        p.setBrush(QColor(theme.TEXT or "#F2F2F4"))
         p.drawRoundedRect(QRectF(seg_x, track_y, seg_w, 3), 1.5, 1.5)
         p.restore()
         p.end()

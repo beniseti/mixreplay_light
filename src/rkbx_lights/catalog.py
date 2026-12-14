@@ -167,6 +167,8 @@ SHAPES: dict[str, dict[str, str]] = {
                "en": "Bends at one point (an L or another angle)."},
     "rect": {"name_es": "Marco", "name_en": "Frame", "es": "Rectángulo cerrado con la proporción que se elija.",
              "en": "A closed rectangle with the proportions you choose."},
+    "vline": {"name_es": "Vertical", "name_en": "Vertical", "es": "Tira de pie, en vertical (columna o tótem): sube desde su altura.",
+              "en": "A strip standing upright (a column or totem): it rises from its height."},
 }
 
 MODULES: list[dict[str, str]] = [

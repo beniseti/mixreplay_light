@@ -8,29 +8,29 @@
 <style>
   main { max-width: 1180px; }
   .tiles { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
-  .tile { background: var(--panel2); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; }
-  .tile b { display: block; font: 800 24px Unbounded, system-ui, sans-serif; color: var(--cyan); }
-  .tile span { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; font-family: "JetBrains Mono", monospace; }
+  .tile { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .tile b { display: block; font-size: 24px; font-weight: 500; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--text); }
+  .tile span { color: var(--muted); font-size: 13px; }
   .tile.alert b { color: var(--warn); }
   .chart { display: flex; align-items: flex-end; gap: 3px; height: 90px; padding-top: 6px; }
-  .chart i { flex: 1; background: linear-gradient(180deg, var(--accent), var(--violet)); border-radius: 3px 3px 0 0; min-height: 2px; }
-  .chart.cy i { background: linear-gradient(180deg, var(--cyan), var(--violet)); }
+  .chart i { flex: 1; background: var(--accent); border-radius: 3px 3px 0 0; min-height: 2px; }
+  .chart.cy i { background: var(--muted); }
   .nav { display: flex; flex-wrap: wrap; gap: 6px; }
-  .pill { font: 12px "JetBrains Mono", monospace; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); }
-  .pill.on { border-color: var(--cyan); color: var(--cyan); }
+  .pill { font-size: 12px; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--line); }
+  .pill.on { border-color: var(--line2); color: var(--text); background: var(--s3); }
   td select { width: auto; padding: 4px 8px; }
   #cmpDlg { width: min(1100px, calc(100vw - 32px)); }
-  #cmpTable td { font: 12px "JetBrains Mono", monospace; }
+  #cmpTable td { font: 12px "Geist Mono", ui-monospace, monospace; }
   #cmpTable tr.agree td { color: var(--ok); }
   #cmpTable tr.differ td { color: var(--warn); }
   .ok-t { color: var(--ok); }
   .admin { display: grid; grid-template-columns: 230px 1fr; gap: 16px; align-items: start; }
   .side { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 4px; }
   .side h2 { font-size: 15px; margin: 0 0 8px; }
-  .side a { display: flex; justify-content: space-between; align-items: center; padding: 9px 12px; border-radius: 12px; color: var(--text); text-decoration: none; border: 1px solid transparent; }
+  .side a { display: flex; justify-content: space-between; align-items: center; padding: 9px 12px; border-radius: 8px; color: var(--muted); text-decoration: none; border: 1px solid transparent; }
   .side a:hover { background: var(--panel2); }
-  .side a.on { border-color: var(--cyan); color: var(--cyan); background: var(--panel2); }
-  .badge { font: 700 11px "JetBrains Mono", monospace; font-style: normal; background: var(--accent); color: #fff; border-radius: 999px; padding: 1px 7px; }
+  .side a.on { border-color: var(--line2); color: var(--text); background: var(--s3); }
+  .badge { font: 500 11px Geist, system-ui, sans-serif; font-style: normal; background: var(--s3); color: var(--text); border-radius: 6px; padding: 1px 7px; }
   .badge:empty { display: none; }
   .panes > section { display: none; }
   .panes > section.on { display: block; }
@@ -40,22 +40,22 @@
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="/"><span class="logo" aria-hidden="true"><i style="height:40%;background:var(--cyan)"></i><i style="height:100%;background:var(--accent)"></i><i style="height:65%;background:var(--cyan)"></i><i style="height:85%;background:var(--accent)"></i></span>{{BRAND}}</a>
+  <a class="brand" href="/"><span class="logo" aria-hidden="true"><i style="height:40%;background:var(--d1)"></i><i style="height:100%;background:var(--d2)"></i><i style="height:65%;background:var(--d1)"></i><i style="height:85%;background:var(--d2)"></i></span>{{BRAND}}</a>
   <span class="row">{{LANGS}}<a class="btn" href="/cuenta">← Mi cuenta</a></span>
 </header>
 <main>
   <div class="admin">
   <nav class="side card" id="side">
     <h2>Panel de administración</h2>
-    <a href="#metrics" data-tab="metrics">📊 Métricas</a>
-    <a href="#users" data-tab="users">👤 Usuarios</a>
-    <a href="#founder" data-tab="founder">★ Fundador</a>
-    <a href="#offsets" data-tab="offsets">🎛 Offsets enviados <i class="badge" id="bOffsets"></i></a>
-    <a href="#takedowns" data-tab="takedowns">⚠ Retiradas <i class="badge" id="bTakedowns"></i></a>
+    <a href="#metrics" data-tab="metrics">Métricas</a>
+    <a href="#users" data-tab="users">Usuarios</a>
+    <a href="#founder" data-tab="founder">Fundador</a>
+    <a href="#offsets" data-tab="offsets">Offsets enviados <i class="badge" id="bOffsets"></i></a>
+    <a href="#takedowns" data-tab="takedowns">Retiradas <i class="badge" id="bTakedowns"></i></a>
   </nav>
   <div class="panes">
   <section class="card" id="metrics">
-    <div class="row" style="justify-content:space-between"><h2>Métricas</h2><button id="reload">↻ Actualizar</button></div>
+    <div class="row" style="justify-content:space-between"><h2>Métricas</h2><button id="reload">Actualizar</button></div>
     <div class="tiles" id="tiles">…</div>
     <div class="grid" style="margin-top:14px">
       <div><div class="hint">Altas por día (últimos 30 días)</div><div class="chart" id="chartSignups"></div></div>
@@ -64,6 +64,7 @@
     <div class="grid" style="margin-top:14px">
       <div><div class="hint">Nivel de los DJs</div><div id="lvl"></div></div>
       <div><div class="hint">Decks que usan</div><div id="dks"></div></div>
+      <div><div class="hint">Programa de DJ</div><div id="sw"></div></div>
       <div><div class="hint">Controladoras más usadas</div><div id="ctl"></div></div>
     </div>
     <div style="margin-top:14px"><div class="hint">Origen de las visitas (utm_source; «directo» = sin enlace con UTM)</div>
@@ -173,6 +174,7 @@ async function loadMetrics() {
   $("lvl").innerHTML = list(m.levels, LV);
   $("dks").innerHTML = list(Object.fromEntries(Object.entries(m.decks).map(([k, v]) => [`${k} decks`, v])));
   $("ctl").innerHTML = list(m.controllers);
+  $("sw").innerHTML = list(m.software || {});
   $("srcRows").innerHTML = (m.sources || []).map((r) => `<tr><td>${esc(r.source || "directo")}</td><td>${r.downloads}</td><td>${r.signups}</td><td>${r.confirmed}</td><td>${r.active}</td></tr>`).join("") || `<tr><td colspan="5" class="muted">—</td></tr>`;
   bars($("chartSignups"), m.signups_per_day);
   bars($("chartUploads"), m.uploads_per_day);
@@ -193,7 +195,7 @@ async function loadUsers() {
     </select></td>
     <td>${u.sessions} · ${esc(fmtBytes(u.storage_bytes))}</td>
     <td>${u.devices}</td>
-    <td class="hint">${u.profile ? `${esc(LV_SHORT[u.profile.level] || u.profile.level)} · ${u.profile.decks} decks<br>${esc(u.profile.controller || "")}` : "—"}</td>
+    <td class="hint">${u.profile ? `${esc(LV_SHORT[u.profile.level] || u.profile.level)} · ${u.profile.decks} decks${u.profile.software ? " · " + esc(SW_SHORT[u.profile.software] || u.profile.software_other || u.profile.software) : ""}<br>${esc(u.profile.controller || "")}` : "—"}</td>
     <td>${esc(fmtDate(u.last_seen))}</td>
     <td class="actions">
       <button data-flag="is_calibrator" data-id="${u.id}" data-val="${u.is_calibrator ? 0 : 1}" class="${u.is_calibrator ? "primary" : ""}">Calibrador</button>
@@ -272,6 +274,7 @@ async function loadTakedowns() {
   };
 }
 
+const SW_SHORT = {rekordbox: "Rekordbox", serato: "Serato DJ", mixxx: "Mixxx", virtualdj: "VirtualDJ", other: "Otro"};
 const LV_SHORT = {beginner: "Principiante", amateur: "Amateur", pro: "Profesional"};
 const REASONS = {feedback: "Opiniones", calibration: "Calibración", other: "Otro"};
 async function loadFounder() {

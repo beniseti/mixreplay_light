@@ -12,6 +12,20 @@ from .anlz_path import normalize_anlz_key
 from .models import NodeKind, PlaylistNode, Track
 
 
+def file_key(path: str | None) -> str | None:
+    """Ruta de un archivo de audio normalizada para comparar (barras, mayúsculas, file://)."""
+    if not path:
+        return None
+    p = str(path).strip()
+    if p.lower().startswith("file://"):
+        from urllib.parse import unquote
+        p = unquote(p[7:]).lstrip("/") if p[7:].lstrip("/")[1:2] == ":" else unquote(p[7:])
+    p = p.replace("\\", "/").lower()
+    while "//" in p:
+        p = p.replace("//", "/")
+    return p
+
+
 class InMemoryLibrary:
     def __init__(self, tracks: list[Track], nodes: list[PlaylistNode],
                  playlist_tracks: dict[str, list[str]]):
@@ -20,6 +34,8 @@ class InMemoryLibrary:
         self._playlist_tracks = playlist_tracks
         # Carpeta `share` de Rekordbox (para resolver rutas ANLZ relativas).
         self.share_dir: Path | None = None
+        # Programa de DJ del que sale (dj/: "rekordbox", "mixxx"…; None = JSON / demo)
+        self.dj_backend: str | None = None
         self._roots: list[PlaylistNode] = []
         for n in nodes:
             n.children = []
@@ -28,10 +44,14 @@ class InMemoryLibrary:
             parent = self._nodes.get(n.parent_id) if n.parent_id else None
             (parent.children if parent else self._roots).append(n)
         self._by_anlz: dict[str, str] = {}
+        self._by_file: dict[str, str] = {}
         for t in tracks:
             key = normalize_anlz_key(t.analysis_path)
             if key:
                 self._by_anlz[key] = t.id
+            fkey = file_key(t.path)
+            if fkey:
+                self._by_file.setdefault(fkey, t.id)
 
     # --- LibrarySource -------------------------------------------------
     def tree(self) -> list[PlaylistNode]:
@@ -69,6 +89,25 @@ class InMemoryLibrary:
         if not key:
             return None
         tid = self._by_anlz.get(key)
+        return self._tracks.get(tid) if tid else None
+
+    def track_by_file_path(self, path: str | None) -> Track | None:
+        """Tema por la ruta de su archivo de audio (Serato, VirtualDJ, Mixxx)."""
+        key = file_key(path)
+        if not key:
+            return None
+        tid = self._by_file.get(key)
+        if tid is None and key[1:2] == ":":
+            # Ruta con letra de unidad contra una guardada sin ella (Serato)
+            rest = key[2:].lstrip("/")
+            tid = self._by_file.get(rest) or self._by_file.get("/" + rest)
+        if tid is None and ":" not in key[:3]:
+            # Serato guarda rutas sin la letra de unidad: se compara por el final
+            tail = "/" + key.lstrip("/")
+            for k, v in self._by_file.items():
+                if k.endswith(tail):
+                    tid = v
+                    break
         return self._tracks.get(tid) if tid else None
 
     # --- Serialización (exportar/importar snapshot) --------------------

@@ -16,8 +16,13 @@ __all__ = [
 
 
 def load_library(cfg: AppConfig, json_path: str | Path | None = None) -> InMemoryLibrary:
-    """Carga la biblioteca desde un JSON exportado o desde master.db."""
+    """Carga la biblioteca desde un JSON exportado o desde el programa de DJ (dj/: master.db de
+    Rekordbox, mixxxdb.sqlite, Serato, database.xml de VirtualDJ)."""
     if json_path:
         return InMemoryLibrary.load_json(json_path)
-    from .rekordbox_db import open_rekordbox_library
-    return open_rekordbox_library(cfg.library)
+    from ..dj import remember, resolve_backend
+    backend = resolve_backend(cfg)
+    lib = backend.open_library(cfg)
+    lib.dj_backend = backend.id
+    remember(cfg, backend)
+    return lib

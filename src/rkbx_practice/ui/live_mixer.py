@@ -65,7 +65,7 @@ class LiveMixer(QWidget):
 
     # --- ayudas de dibujo ------------------------------------------------------
     def _font(self, size: float, bold: bool = False, mono: bool = False) -> QFont:
-        f = QFont("JetBrains Mono" if mono else "Inter")
+        f = QFont(theme.mono_family() if mono else theme.ui_family())
         f.setPointSizeF(size)
         f.setBold(bold)
         return f

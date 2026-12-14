@@ -1187,8 +1187,9 @@ def _find_stable_bpm_known(console: Console, mem: Memory, deck: int, get_pmap: C
     return ranked
 
 
-def build_offsets(version: str, found: list[Found], chains: dict[tuple, list[int]]) -> dict:
-    out: dict = {"version": version, "module": "rekordbox.exe", "pointer_size": 8,
+def build_offsets(version: str, found: list[Found], chains: dict[tuple, list[int]],
+                  module: str = "rekordbox.exe") -> dict:
+    out: dict = {"version": version, "module": module, "pointer_size": 8,
                  "decks": {}, "global": {}}
     done = set()
     for f in found:
@@ -1594,7 +1595,8 @@ def run(mem: Memory, version: str, decks: list[int], fields: list[str], console:
         out_dir: Path, plan: list[tuple[str, int | None]] | None = None,
         on_saved: Callable[[Path, list[Found]], None] | None = None,
         nearby: tuple[str, dict] | None = None, find_nearby: bool = True,
-        tracks: list[CalTrack] | None = None) -> Path:
+        tracks: list[CalTrack] | None = None, software: str = "Rekordbox",
+        recheck_hint: str = "python -m tools.offset_detect --recheck") -> Path:
     """Busca cada dato del plan y **lo guarda en cuanto termina** (decisión del usuario: no se pierde
     lo hecho si se cancela o falla después). Volver a calibrar un dato lo sustituye.
 
@@ -1611,7 +1613,9 @@ def run(mem: Memory, version: str, decks: list[int], fields: list[str], console:
     plan_decks = sorted({d for _f, d in plan if d is not None})
     max_deck = max(plan_decks or decks or [2])
     state: dict = {"pmap": None, "pmap_epoch": -1, "found": [], "known": load_known(out)}
-    console.say(f"Rekordbox {version} · módulo en 0x{mem.module_base:X} · decks {plan_decks or decks}")
+    # Otros programas de DJ (Serato…: posición por memoria, sección 20): mismo asistente, su proceso.
+    module = getattr(mem, "module_name", None) or "rekordbox.exe"
+    console.say(f"{software} {version} · módulo en 0x{mem.module_base:X} · decks {plan_decks or decks}")
     ts = TrackSet(tracks) if tracks else None
     if ts is not None:
         console.say(f"Temas de calibración: {ts.describe()}. Tenlos a mano (por ejemplo, en una playlist).")
@@ -1620,7 +1624,7 @@ def run(mem: Memory, version: str, decks: list[int], fields: list[str], console:
     near_known: dict = {}
     if nearby is not None and nearby[0] != version:
         near_known = known_from_data(nearby[1])
-        console.say(f"Hay offsets de Rekordbox {nearby[0]} (misma serie): cada dato prueba primero su dirección.")
+        console.say(f"Hay offsets de {software} {nearby[0]} (misma serie): cada dato prueba primero su dirección.")
     mod_lo, mod_hi = mem.module_base, mem.module_base + mem.module_size
 
     def get_pmap() -> PointerMap:
@@ -1686,7 +1690,7 @@ def run(mem: Memory, version: str, decks: list[int], fields: list[str], console:
                     entry["chains"].append(h)
                     # Cada dirección candidata tiene su propio tipo y rango.
                     entry["chain_meta"][" ".join(h)] = {"type": f.dtype, "extra": f.extra}
-        data = build_offsets(version, items, chains)
+        data = build_offsets(version, items, chains, module)
         if not data["decks"] and not data["global"]:
             console.say("    ✗ no se encontró ninguna cadena de punteros estable: no se guarda nada de esto.")
             return
@@ -1704,7 +1708,7 @@ def run(mem: Memory, version: str, decks: list[int], fields: list[str], console:
     def commit_spec(field: str, deck: int | None, spec: dict) -> None:
         """Guarda una cadena ya conocida (deducida o de una versión cercana, y comprobada) sin buscar
         punteros."""
-        data = {"version": version, "module": "rekordbox.exe", "pointer_size": 8,
+        data = {"version": version, "module": module, "pointer_size": 8,
                 "decks": {str(deck): {field: spec}} if deck is not None else {},
                 "global": {field: spec} if deck is None else {}}
         merge_into_file(out, data)
@@ -1728,7 +1732,7 @@ def run(mem: Memory, version: str, decks: list[int], fields: list[str], console:
             return
         best, dtype, extra = ranked[0]
         spec = {"chain": to_hex(best), "type": dtype, **extra}
-        merge_into_file(out, {"version": version, "module": "rekordbox.exe", "pointer_size": 8,
+        merge_into_file(out, {"version": version, "module": module, "pointer_size": 8,
                               "decks": {str(deck): {field: spec}}, "global": {}})
         kept = ranked[:MAX_SAVED_CHAINS]
         save_candidates(cand_path, {cand_key(field, deck): {
@@ -1847,8 +1851,8 @@ def run(mem: Memory, version: str, decks: list[int], fields: list[str], console:
         commit(items)
 
     console.say(f"\nTerminado. Lo encontrado está en {out} (y las cadenas candidatas en {cand_path.name}).\n"
-                "IMPORTANTE: una cadena puede no sobrevivir a un reinicio de Rekordbox. Cierra y abre "
-                "Rekordbox y ejecuta `python -m tools.offset_detect --recheck` para quedarte solo con "
+                f"IMPORTANTE: una cadena puede no sobrevivir a un reinicio de {software}. Cierra y abre "
+                f"{software} y ejecuta `{recheck_hint}` para quedarte solo con "
                 "las cadenas estables. Repítelo tras otro reinicio para mayor seguridad.")
     return out
 

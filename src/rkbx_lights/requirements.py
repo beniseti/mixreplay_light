@@ -47,9 +47,22 @@ def _disabled_fields(disabled) -> set[tuple[int, str]]:
     return out
 
 
-def check(status: ConnectionStatus | None, disabled=()) -> RequirementCheck:
+def check(status: ConnectionStatus | None, disabled=(), capabilities=None) -> RequirementCheck:
+    """``capabilities``: lo que declara el programa de DJ (`dj.base.Capabilities`): si dice que no
+    da la posición exacta (Serato) o el fader, Mixlight va en acceso limitado aunque esté conectado."""
     if status is None or status.mode == ConnectionMode.DISCONNECTED:
         return RequirementCheck(WAITING, message="Esperando al programa de DJ…")
+    software = getattr(status, "software", None) or "el programa de DJ"
+    # Lo que declara la fuente en esta conexión (p. ej. Serato con la posición calibrada por memoria)
+    # manda sobre lo que el programa da en general (`capabilities`).
+    if capabilities is not None and status.deck_fields is None:
+        lacking = [FIELD_NAMES[f] for f in REQUIRED_FIELDS if not getattr(capabilities, f, True)]
+        if lacking:
+            return RequirementCheck(
+                LIMITED, tuple(f"{software}: {x}" for x in lacking),
+                f"Con {software} Mixlight no recibe estos datos exactos de los decks: {', '.join(lacking)}. "
+                "Calibra la posición por memoria (python -m rkbx_practice dj calibrate); mientras, "
+                "acceso limitado con la sesión de ejemplo.")
     if status.mode == ConnectionMode.LIMITED:
         return RequirementCheck(
             CALIBRATE,
@@ -72,5 +85,6 @@ def check(status: ConnectionStatus | None, disabled=()) -> RequirementCheck:
     return RequirementCheck(
         LIMITED, tuple(missing),
         "Mixlight necesita la posición y el fader de los decks (faltan: " + ", ".join(missing) +
-        "). Calibra esos datos (Opciones → Calibrar Rekordbox…); mientras, acceso limitado con la "
-        "sesión de ejemplo.")
+        "). " + ("Calibra esos datos (Opciones → Calibrar Rekordbox…)" if software in ("Rekordbox", "el programa de DJ")
+                 else "Calibra la posición por memoria (python -m rkbx_practice dj calibrate)") +
+        "; mientras, acceso limitado con la sesión de ejemplo.")

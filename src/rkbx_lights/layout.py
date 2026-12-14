@@ -21,7 +21,12 @@ Escenario (diseñador de escenario, vista desde arriba): cada tira puede llevar 
 por el otro extremo) y `length_cm` (largo real); la sala va en `"stage": {"width_m", "depth_m"}`.
 Los efectos que recorren el espacio (ola, persecución) van de izquierda a derecha de la sala.
 Formas (`shape`): `line` (recta), `arc` (arco de `bend` grados), `circle` (anillo), `corner`
-(esquina: dobla `bend` grados en `split` del largo) y `rect` (marco de proporción `ratio` = ancho/alto).
+(esquina: dobla `bend` grados en `split` del largo), `rect` (marco de proporción `ratio` = ancho/alto)
+y `vline` (tira en vertical, pedido del usuario: sube desde su altura `z` según su largo; vista desde
+arriba es un punto, así que todas sus luces tienen la misma x en la sala).
+Altura: cada tira lleva `z` (metros desde el suelo, por defecto 0). Las formas planas quedan a esa
+altura; la `vline` empieza en ella. Los efectos solo usan la x de la sala (el ESP32 recibe `z` pero
+no lo usa); la altura sirve para la vista 3D del escenario.
 
 Varias placas ESP32 (pedido del usuario): `"controllers": [{"name": "Placa 1", "address": [...]}, …]`
 y cada tira lleva `controller` (índice). Las zonas se numeran placa a placa (primero todas las de la
@@ -44,7 +49,8 @@ MAX_TOTAL_STRIPS = 32    # tiras de todas las placas (MAX_GLOBAL_STRIPS del firm
 CHANNEL_PINS = (25, 26, 27, 14, 32, 33, 13, 4)          # pin de fábrica de cada tira
 # Pines que se pueden elegir (seguros como salida en un ESP32-WROOM-32D; igual que main.cpp).
 SAFE_PINS = (4, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33)
-SHAPES = ("line", "arc", "circle", "corner", "rect")
+SHAPES = ("line", "arc", "circle", "corner", "rect", "vline")
+MAX_HEIGHT_M = 20.0       # altura máxima de una tira (z), en metros
 DEFAULT_BEND = {"arc": 180.0, "corner": 90.0}
 
 
@@ -68,6 +74,7 @@ class StripLayout:
     split: float = 0.5          # esquina: dónde dobla (0..1 del largo)
     ratio: float = 2.0          # rectángulo: ancho / alto
     controller: int = 0         # placa ESP32 a la que va (índice en `controllers`)
+    z: float = 0.0              # altura desde el suelo (m); la vline sube desde aquí
 
     @property
     def bend_deg(self) -> float:
@@ -275,7 +282,8 @@ def normalize_layout(raw) -> list[StripLayout]:
                     int(pin) if pin is not None else None,
                     num("x"), num("y"), num("angle", 0.0) or 0.0, bool(s.get("reverse", False)),
                     num("length_cm"), shape if shape in SHAPES else "line", num("bend"),
-                    num("split", 0.5), num("ratio", 2.0), int(num("controller", 0) or 0)))
+                    num("split", 0.5), num("ratio", 2.0), int(num("controller", 0) or 0),
+                    min(MAX_HEIGHT_M, max(0.0, num("z", 0.0) or 0.0))))
     elif isinstance(raw, dict):            # formato antiguo
         n = int(raw.get("strips", 3) or 3)
         seg = int(raw.get("sections_per_strip", 3) or 3)
@@ -356,6 +364,8 @@ def layout_to_config(strips: list[StripLayout], stage: tuple[float, float] | Non
             d.update(shape=s.shape, bend=s.bend, split=s.split, ratio=s.ratio)
         if s.controller:
             d["controller"] = s.controller
+        if s.z:
+            d["z"] = round(s.z, 3)
         out["strips"].append(d)
     if stage is not None:
         out["stage"] = {"width_m": round(stage[0], 2), "depth_m": round(stage[1], 2)}
@@ -377,6 +387,8 @@ def shape_local(strip: StripLayout, t: float, length: float) -> tuple[float, flo
         t = 1 - t
     t = min(1.0, max(0.0, t))
     L = length
+    if strip.shape == "vline":           # vertical: vista desde arriba es un punto
+        return 0.0, 0.0
     if strip.shape in ("arc", "circle"):
         deg = 360.0 if strip.shape == "circle" else min(360.0, abs(strip.bend_deg))
         if deg < 1:
@@ -410,6 +422,21 @@ def shape_local(strip: StripLayout, t: float, length: float) -> tuple[float, flo
     return (t - 0.5) * L, 0.0
 
 
+def shape_height(strip: StripLayout, t: float, length: float) -> float:
+    """Altura (en las unidades de `length`, sin contar `z`) del punto `t` (0..1 desde la entrada de
+    datos): solo la `vline` sube; si va al revés, el cable entra por arriba."""
+    if strip.shape != "vline":
+        return 0.0
+    if strip.reverse:
+        t = 1 - t
+    return min(1.0, max(0.0, t)) * length
+
+
+def strip_height(strip: StripLayout, t: float) -> float:
+    """Altura en metros desde el suelo del punto `t` de la tira."""
+    return strip.z + shape_height(strip, t, length_m(strip))
+
+
 def strip_point(strip: StripLayout, t: float, stage: tuple[float, float]) -> tuple[float, float]:
     """Punto `t` (0..1 desde la entrada de datos) de la tira en la sala, en metros."""
     w, d = stage
@@ -421,7 +448,7 @@ def strip_point(strip: StripLayout, t: float, stage: tuple[float, float]) -> tup
 
 def strip_path(strip: StripLayout, stage: tuple[float, float], n: int | None = None) -> list[tuple[float, float]]:
     """Puntos para dibujar la tira (desde la entrada de datos)."""
-    n = n or (2 if strip.shape == "line" else 3 if strip.shape == "corner" else 64)
+    n = n or (2 if strip.shape in ("line", "vline") else 3 if strip.shape == "corner" else 64)
     if strip.shape == "corner":
         sp = min(0.95, max(0.05, strip.split))
         ts = [0.0, 1 - sp, 1.0] if strip.reverse else [0.0, sp, 1.0]
@@ -526,8 +553,12 @@ def _strip_params(s: StripLayout, w: float) -> dict:
     d = {"leds": s.leds, "segments": s.segments, "pin": s.pin,
          "x": round(s.x, 4), "y": round(s.y, 4), "angle": round(s.angle, 1),
          "len": round(length_m(s) / w, 4), "rev": bool(s.reverse)}
-    if s.shape != "line":
+    if s.shape == "vline":
+        d["shape"] = "vline"
+    elif s.shape != "line":
         d.update(shape=s.shape, bend=round(s.bend_deg, 1), split=round(s.split, 3), ratio=round(s.ratio, 3))
+    if s.z:
+        d["z"] = round(s.z / w, 4)          # altura en fracción del ancho, como `len` (el ESP32 no la usa)
     return d
 
 
