@@ -108,7 +108,9 @@ class EditorApi:
     # ------------------------------------------------------------------
     def handle(self, method: str, path: str, query: dict | None = None, body: bytes | None = None):
         query = query or {}
-        parts = [p for p in path.strip("/").split("/") if p]
+        from urllib.parse import unquote
+        # Cada trozo decodificado: los ids de Serato llevan «:» (llega como %3A)
+        parts = [unquote(p) for p in path.strip("/").split("/") if p]
         if parts[:1] == ["api"]:
             parts = parts[1:]
         if not parts:
@@ -218,6 +220,11 @@ class EditorApi:
     def _show(self, method: str, track, rest: list[str], body: bytes | None):
         if method == "GET" and not rest:
             old = self.manager.store.load(track.id)
+            if old is None and getattr(self.manager.cfg.lights, "share_between_programs", False):
+                try:                            # el del mismo tema hecho en otro programa (Rekordbox…)
+                    old = self.manager.from_other_program(track, save=False, files_only=True)
+                except Exception:  # noqa: BLE001
+                    old = None
             show = old
             if show is None or show.outdated:
                 show = self.manager.generate(track, self._analyze(track))

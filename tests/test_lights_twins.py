@@ -95,3 +95,13 @@ def test_engine_does_not_send_the_same_effect_twice():
     assert eng._dispatch(LightCommand("flash", {"dur_ms": 80}), when=20.0)
     assert eng._dispatch(LightCommand("flash", {"dur_ms": 80}), when=21.0)        # destellos: cada uno
     assert [c.fx for c in sent] == ["wave", "flash", "flash"]
+
+
+def test_editor_api_decodes_track_ids_with_colon():
+    """Visto en real: los ids de Serato («s4:91») llegan como s4%3A91 y daban 404."""
+    from rkbx_lights.editor_api import EditorApi
+    api = EditorApi.__new__(EditorApi)
+    seen = []
+    api._track = lambda tid: seen.append(tid)
+    api.handle("GET", "/api/show/s4%3A91")
+    assert seen == ["s4:91"]
