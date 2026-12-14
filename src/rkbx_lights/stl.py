@@ -635,7 +635,8 @@ _HOW = [
     "curvas y esquinas para hacer la forma (8 curvas de 45° = un círculo).",
     "Cómo imprimir: PLA o PETG, capa 0,2 mm, 3 perímetros, sin soportes, tal como salen.",
     "Difusor: plástico transparente (mejor PETG). Si los encajes van flojos o duros: --clearance.",
-    "Columna: tumbada, de espaldas; la base con la parte ancha en la cama.",
+    "Columna: tumbada, de espaldas; el macho del final entra en el hueco del principio de la",
+    "siguiente. La base, con la parte ancha en la cama.",
 ]
 
 
