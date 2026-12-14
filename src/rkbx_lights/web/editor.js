@@ -12,6 +12,7 @@
 // analysis/<id>, show/<id> (GET/PUT, POST …/regenerate), scenes (GET/PUT), audio/<id>, send.
 
 import { createStage } from "./stage3d.js";
+import { fillDefaults } from "./layout.js";
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, attrs = {}, ...kids) => {
@@ -70,9 +71,17 @@ const S = {
 const ROLE_COLORS = { intro: "#5b4a2e", groove: "#7a4f17", peak: "#c98612", breakdown: "#33405c",
   buildup: "#b8561a", drop: "#c22a22", outro: "#4d3f2f" };
 
+// En el PC la app abre la página con ?t=<token> (como common.js): se envía en X-Mixlight-Token. En la
+// nube, X-Requested-With: rkbx (lo pide el servidor en los PUT/POST con cookie).
+function token() {
+  const q = new URLSearchParams(location.search).get("t");
+  try { if (q) sessionStorage.setItem("mixlight-token", q); return q || sessionStorage.getItem("mixlight-token") || ""; }
+  catch { return q || ""; }
+}
 async function api(path, opts = {}) {
-  const r = await fetch("../api/" + path, { credentials: "same-origin", ...opts,
-    headers: { "Content-Type": "application/json", ...(opts.headers || {}) } });
+  const headers = { "Content-Type": "application/json", "X-Requested-With": "rkbx", ...(opts.headers || {}) };
+  const tk = token(); if (tk) headers["X-Mixlight-Token"] = tk;
+  const r = await fetch("../api/" + path, { credentials: "same-origin", ...opts, headers });
   const txt = await r.text();
   let data = null;
   try { data = txt ? JSON.parse(txt) : null; } catch { data = { error: txt }; }
@@ -666,7 +675,7 @@ async function init() {
   S.fx = effs.map((f) => ({ id: f.id, name: (f.name && (f.name[LANG] || f.name.es)) || f.id, params: f.params || {}, background: f.background }));
   S.bg = new Set(effs.filter((f) => f.background).map((f) => f.id));
   if (!S.bg.size) ["color", "off", "pulse", "breathe", "alternate", "chase", "wave", "twinkle"].forEach((x) => S.bg.add(x));
-  S.layout = layout && layout.layout ? layout.layout : layout;
+  S.layout = fillDefaults((layout && layout.layout ? layout.layout : layout) || {});
   try { if (S.layout) S.stage = createStage($("#stageBox"), S.layout, { view: "3d", editable: false, showBoards: false, labels: false }); }
   catch (err) { console.error(err); }
   if (S.info.can_send) { $("#liveWrap").hidden = false; $("#toLights").addEventListener("change", (e) => { S.toLights = e.target.checked; }); }

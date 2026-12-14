@@ -55,8 +55,10 @@
   .cell.on { background: var(--ml-amber); }
   .cell.sel { outline: 2px solid var(--ml-warm-white); }
   .list { list-style: none; padding: 0; margin: 4px 0; }
-  .list li { display: flex; gap: 6px; align-items: center; padding: 4px 0; border-bottom: 1px solid #2a1f15; }
-  .list li span.n { flex: 1; }
+  .list li { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 0; border-bottom: 1px solid #2a1f15; }
+  .list li span.n { flex: 1 1 100%; }
+  .list li input[type=number] { width: 70px; }
+  [hidden] { display: none !important; }
   #status { font-size: 12px; color: var(--ml-muted); }
   #status.err { color: var(--ml-red); }
   .tabs { display: flex; gap: 4px; margin-bottom: 10px; }

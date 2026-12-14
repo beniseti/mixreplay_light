@@ -352,3 +352,16 @@ def test_simulator_page_in_browser(browser):
         assert not errors, errors
     finally:
         sim.stop()
+
+
+def test_efectos_and_preview_pages_in_browser(browser, server, tmp_path):
+    """Editor de efectos y vista previa: cargan con el escenario 3D sin errores de consola."""
+    page, errors = _open(browser, server.url("efectos"))
+    page.wait_for_selector("#tracks")
+    page.wait_for_timeout(800)
+    assert page.locator("#stageBox canvas").count() == 1
+    assert not errors, errors
+    page, errors = _open(browser, server.url("vista-previa"))
+    page.wait_for_timeout(800)
+    assert page.locator("#stage canvas").count() == 1
+    assert not errors, errors

@@ -5,6 +5,7 @@
 // (bloque `lights` → `timeline`, con las subescenas del usuario). Con el audio de la sesión si lo hay.
 
 import { createStage } from "./stage3d.js";
+import { fillDefaults } from "./layout.js";
 
 const $ = (s) => document.querySelector(s);
 const EN = {
@@ -195,7 +196,7 @@ async function init() {
   LANG = info.lang === "en" ? "en" : "es"; document.documentElement.lang = LANG;
   for (const n of document.querySelectorAll("[data-t]")) n.textContent = t(n.textContent.trim());
   const layout = await api("layout").catch(() => null);
-  const lay = layout && layout.layout ? layout.layout : layout;
+  const lay = fillDefaults((layout && layout.layout ? layout.layout : layout) || {});
   if (lay) P.stage = createStage($("#stage"), lay, { view: "3d", editable: false, showBoards: false, labels: false });
   let view = "3d";
   $("#view").addEventListener("click", () => { view = view === "3d" ? "top" : "3d"; P.stage && P.stage.setView(view); $("#view").textContent = t(view === "3d" ? "Vista desde arriba" : "Vista 3D"); });
