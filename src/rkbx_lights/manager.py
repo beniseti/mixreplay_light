@@ -31,6 +31,7 @@ class LightsManager:
         self.store = ShowStore(cfg.resolve_path(cfg.lights.events_dir))
         self.analyzer = analyzer
         self._shows: dict[str, LightShow | None] = {}
+        self._audio_grids: dict[str, object] = {}   # rejillas estimadas del audio (sin la del programa)
         self._pending: set[str] = set()
         self.problems: dict[str, str] = {}   # track_id -> por qué no hay archivo de luces
         self._lock = threading.Lock()
@@ -59,7 +60,7 @@ class LightsManager:
 
         self.engine = LightsEngine(
             cfg.lights, cfg.mixer, cfg.detection, shows=self.cached_show,
-            grids=grids.get_nowait, send=self.sender.send,
+            grids=self.grid_now, send=self.sender.send,
             track_bpm=lambda tid: (library.track(tid).bpm if tid and library.track(tid) else None),
             track_palette=track_palette, schedule=schedule,
             poll_s=cfg.live.poll_interval_ms / 1000.0)
@@ -71,9 +72,90 @@ class LightsManager:
         share = self.library.share_dir
         return str(share / track.analysis_path.lstrip("/\\")) if share else track.analysis_path
 
+    # --- rejillas: las del programa de DJ y, si no tiene, las estimadas del audio -------
+    def grid_now(self, key: str | None):
+        """Para el bucle en vivo (sin esperar): rejilla del programa o, si no hay, la estimada al
+        analizar el audio del tema (`analyze_audio`)."""
+        g = self.grids.get_nowait(key)
+        if g is None and key and self._audio_grids:
+            g = self._audio_grids.get(_norm_key(key))
+            if g is None:                     # rutas de Serato sin letra de unidad, file://…
+                finder = getattr(self.library, "track_by_file_path", None)
+                t = finder(key) if finder is not None else None
+                g = self._audio_grids.get(_norm_key(t.id)) if t is not None else None
+        return g
+
+    def _backend(self):
+        from rkbx_practice.dj import get_backend
+        name = getattr(self.library, "dj_backend", None)
+        try:
+            return get_backend(name) if name else None
+        except Exception:  # noqa: BLE001
+            return None
+
+    def _backend_grid(self, track: Track):
+        backend = self._backend()
+        key = backend.grid_key(track) if backend is not None else None
+        if not key:
+            return None
+        try:
+            return self.grids.get(key)
+        except Exception:  # noqa: BLE001
+            log.exception("No se pudo leer la rejilla de %s", track.display)
+            return None
+
+    def audio_analysis(self, track: Track, base: TrackAnalysis | None = None) -> TrackAnalysis | None:
+        """Análisis propio del audio (caché en `<events_dir>/_audio/<id>.json`)."""
+        import json
+        from .analysis import analysis_from_dict, analysis_to_dict, analyze_audio
+        if not track.path:
+            return None
+        cache = self.store.dir / "_audio" / (self.store.path(track.id).name)
+        try:
+            st = Path(track.path).stat()
+            stamp = [st.st_size, int(st.st_mtime)]
+        except OSError:
+            stamp = None
+        try:
+            data = json.loads(cache.read_text(encoding="utf-8"))
+            if data.get("stamp") == stamp:
+                a = analysis_from_dict(data["analysis"])
+                if a is not None:
+                    self._remember_audio_grid(track, a.grid, base)
+                    return a
+        except (OSError, ValueError, KeyError):
+            pass
+        grid = base.grid if base is not None else self._backend_grid(track)
+        try:
+            a = analyze_audio(track.path, track.bpm, grid, base.phrases if base is not None else None)
+        except Exception as exc:  # noqa: BLE001  (formato no admitido, sin ffmpeg…)
+            log.warning("Luces: no se pudo analizar el audio de %s: %s", track.display, exc)
+            self.problems[track.id] = f"no se pudo analizar el audio ({exc})"
+            return None
+        if a is None:
+            return None
+        try:
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            cache.write_text(json.dumps({"stamp": stamp, "analysis": analysis_to_dict(a)}), encoding="utf-8")
+        except OSError:
+            pass
+        self._remember_audio_grid(track, a.grid, base)
+        return a
+
+    def _remember_audio_grid(self, track: Track, grid, base) -> None:
+        if base is not None:
+            return                                   # ya hay rejilla del programa
+        for key in (track.path, track.id):
+            if key:
+                self._audio_grids[_norm_key(key)] = grid
+
     def analyze(self, track: Track) -> TrackAnalysis | None:
         path = self.anlz_path(track)
         analysis = self.analyzer(path) if path else None
+        if (analysis is None or not analysis.bands) and self.cfg.lights.audio_fallback:
+            # Sin forma de onda (otro programa de DJ, o ANLZ sin PWV7/PWV5): la sacamos del audio.
+            own = self.audio_analysis(track, analysis)
+            analysis = own or analysis
         if analysis is not None and self.cfg.lights.hit_detection:
             from .structure import detect_hits
             analysis.hits = detect_hits(analysis, self.cfg.lights.hit_detection)
@@ -345,3 +427,11 @@ class LightsManager:
 
         threading.Thread(target=work, name="lights-show", daemon=True).start()
         return None
+
+
+def _norm_key(key: str) -> str:
+    """Rutas iguales aunque cambien las barras o las mayúsculas (Windows)."""
+    k = str(key).strip()
+    if k.lower().startswith("file://"):
+        k = k[7:]
+    return k.replace("\\", "/").lower()

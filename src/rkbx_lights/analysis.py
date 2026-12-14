@@ -380,3 +380,15 @@ def analysis_from_dict(d: dict) -> TrackAnalysis | None:
     a.sections = classify_sections(a)
     a.minidrops = detect_minidrops(a)
     return a
+
+
+def analyze_audio(audio_path: str, bpm: float | None = None, grid: BeatGrid | None = None,
+                  phrases: list[Phrase] | None = None) -> TrackAnalysis | None:
+    """Análisis para las luces sacado del propio audio (último recurso: sin forma de onda del
+    programa de DJ). Usa la rejilla del programa si la hay; si no, la estima (tempo fijo)."""
+    from rkbx_practice.library.audio_analysis import analyze_file
+    cols, est = analyze_file(audio_path, bpm)
+    grid = grid or est
+    if grid is None or not cols.get("low"):
+        return None
+    return build_analysis(grid, sorted(phrases or [], key=lambda p: p.beat), cols, "audio")

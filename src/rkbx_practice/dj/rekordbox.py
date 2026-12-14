@@ -13,6 +13,9 @@ class RekordboxBackend(DjBackend):
     id = "rekordbox"
     name = "Rekordbox"
     process_names = ("rekordbox.exe",)
+
+    def grid_key(self, track):
+        return track.analysis_path or None
     capabilities = Capabilities(calibration=True)
 
     def default_library_path(self, cfg: AppConfig) -> Path | None:

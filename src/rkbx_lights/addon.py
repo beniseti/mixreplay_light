@@ -114,7 +114,15 @@ def attach(ctl) -> None:
                 return old
             return generate_show(tid, "", analysis, ctl.cfg.lights.rules,
                                  palette_for(track.get("camelot"), tid or None)).keep_manual_from(old)
-        recorder.mix_extras[LIGHTS_KEY] = lambda tracks: session_lights_block(tracks, read_track_analysis, show_for)
+        def analyze(path: str):
+            a = read_track_analysis(path)
+            if (a is None or not a.bands) and ctl.cfg.lights.audio_fallback and ctl.library is not None:
+                t = ctl.library.track_by_file_path(path) if hasattr(ctl.library, "track_by_file_path") else None
+                t = t or next((x for x in ctl.library.all_tracks() if x.analysis_path and x.analysis_path in path), None)
+                if t is not None:
+                    a = ctl.lights.audio_analysis(t, a) or a     # análisis propio del audio
+            return a
+        recorder.mix_extras[LIGHTS_KEY] = lambda tracks: session_lights_block(tracks, analyze, show_for)
 
 
 def register_cli(sub) -> None:

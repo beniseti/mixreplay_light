@@ -353,6 +353,9 @@ class MixxxBackend(DjBackend):
     def make_source(self, cfg: AppConfig, library: InMemoryLibrary | None):
         return MixxxSource(cfg, library)
 
+    def grid_key(self, track):
+        return f"{TRACK_PREFIX}{track.id}"
+
     def grid_reader(self, cfg: AppConfig, library: InMemoryLibrary):
         db = getattr(library, "db_path", None) or self.default_library_path(cfg)
 
