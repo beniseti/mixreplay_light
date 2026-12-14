@@ -1,4 +1,9 @@
-"""Calibrar Rekordbox desde la ventana (menú Opciones → «Calibrar Rekordbox…»).
+"""Calibrar el programa de DJ desde la ventana (menú Opciones → «Calibrar programa de DJ…»).
+
+Pedido del usuario (14 diciembre 2026): la ventana elige sola qué programa calibra (el que está abierto;
+si hay varios, un desplegable). Rekordbox calibra todo; Serato DJ, posición, BPM, fader, EQ y TRIM
+(el tema sale de su historial) moviendo la controladora (no tiene mezclador en pantalla) y se guarda en
+``offsets/serato/<versión>.json``; Mixxx y VirtualDJ no lo necesitan.
 
 Pedido del usuario: que quien tenga una versión de Rekordbox sin offsets pueda calibrarla él
 mismo, **probar** el resultado y **guardarlo**, sin consola. Es el mismo asistente que
@@ -166,10 +171,27 @@ class _Runner(QObject):
 # ---------------------------------------------------------------------------
 # Acceso a Rekordbox (inyectable para los tests)
 # ---------------------------------------------------------------------------
-def default_memory_factory(cfg: AppConfig):
+def _process_names(cfg: AppConfig, software_id: str) -> tuple[str, ...]:
+    if software_id == "rekordbox":
+        return (cfg.rekordbox.process_name,)
+    from ..dj import get_backend
+    return tuple(get_backend(software_id).process_names)
+
+
+def _program_name(software_id: str) -> str:
+    from ..dj import get_backend
+    try:
+        return get_backend(software_id).name
+    except ValueError:
+        return software_id
+
+
+def default_memory_factory(cfg: AppConfig, software_id: str = "rekordbox"):
     """Memoria del proceso para el escáner (``memscan.Memory``) o CalibrationUnavailable."""
+    program = _program_name(software_id)
     if sys.platform != "win32":
-        raise CalibrationUnavailable(tr("La calibración solo funciona en Windows, con Rekordbox abierto."))
+        raise CalibrationUnavailable(tr("La calibración solo funciona en Windows, con {program} abierto.",
+                                        program=program))
     try:
         import numpy  # noqa: F401
         import pymem  # noqa: F401
@@ -177,16 +199,36 @@ def default_memory_factory(cfg: AppConfig):
         raise CalibrationUnavailable(tr("Falta una dependencia para calibrar ({name}). Instálala con: "
                                         "pip install numpy pymem", name=exc.name or "numpy")) from exc
     from ..offset_detect.memscan import WinProcessMemory
+    last = None
+    for name in _process_names(cfg, software_id):
+        try:
+            return WinProcessMemory(name)
+        except Exception as exc:  # noqa: BLE001
+            last = exc
+    raise CalibrationUnavailable(tr("{program} no está abierto (o no se puede leer su memoria). "
+                                    "Ábrelo y pulsa «Buscar de nuevo».", program=program)) from last
+
+
+def default_access_factory(cfg: AppConfig, software_id: str = "rekordbox"):
+    from ..memory.process import ProcessNotFound, attach
+    last = None
+    for name in _process_names(cfg, software_id):
+        try:
+            return attach(name)
+        except ProcessNotFound as exc:
+            last = exc
+    raise last or ProcessNotFound(software_id)
+
+
+def detect_software(lister=None) -> tuple[list[str], list[str]]:
+    """(calibrables abiertos, otros programas de DJ abiertos que no lo necesitan), por id."""
+    from ..dj import detect_running
+    from ..dj.memory_position import CALIBRATABLE
     try:
-        return WinProcessMemory(cfg.rekordbox.process_name)
-    except Exception as exc:  # noqa: BLE001
-        raise CalibrationUnavailable(tr("Rekordbox no está abierto (o no se puede leer su memoria). "
-                                        "Ábrelo y pulsa «Buscar de nuevo».")) from exc
-
-
-def default_access_factory(cfg: AppConfig):
-    from ..memory.process import attach
-    return attach(cfg.rekordbox.process_name)
+        running = [b.id for b in detect_running(lister)]
+    except Exception:  # noqa: BLE001  (no se puede listar procesos: se supone Rekordbox)
+        return [], []
+    return [s for s in CALIBRATABLE if s in running], [s for s in running if s not in CALIBRATABLE]
 
 
 def _close(obj) -> None:
@@ -245,12 +287,22 @@ class CalibrateDialog(QDialog):
 
     def __init__(self, cfg: AppConfig, parent=None, memory_factory=None, access_factory=None,
                  on_saved: Callable[[Path], None] | None = None, probe_seconds: float = 30.0,
-                 library=None, simple: bool | None = None, controller_detector=None):
+                 library=None, simple: bool | None = None, controller_detector=None,
+                 software: str | None = None, software_detector=None):
         super().__init__(parent)
         self.cfg = cfg
         self.library = library             # para elegir los temas de calibración
-        self.memory_factory = memory_factory or (lambda: default_memory_factory(cfg))
-        self.access_factory = access_factory or (lambda: default_access_factory(cfg))
+        # Programa que se calibra (pedido del usuario): el que está abierto; si hay varios, desplegable.
+        self.software_detector = software_detector or detect_software
+        self.open_programs: list[str] = []
+        self.other_programs: list[str] = []
+        # Con una memoria inyectada (tests) y sin programa: Rekordbox, sin mirar los procesos del PC.
+        if software is None and memory_factory is not None and software_detector is None:
+            software = "rekordbox"
+        self.software_id = software or "rekordbox"
+        self._software_fixed = software is not None
+        self.memory_factory = memory_factory or (lambda: default_memory_factory(cfg, self.software_id))
+        self.access_factory = access_factory or (lambda: default_access_factory(cfg, self.software_id))
         self.on_saved = on_saved
         self.probe_seconds = probe_seconds
         # Modo sencillo (pedido del usuario: «más friendly para un usuario normal»): para los calibradores,
@@ -283,7 +335,7 @@ class CalibrateDialog(QDialog):
         self._probe_left = 0.0
         self._mem = None
 
-        self.setWindowTitle(tr("Calibrar Rekordbox"))
+        self.setWindowTitle(tr("Calibrar {program}", program=self.program))
         self.resize(860, 820)
         # Todo menos los botones va en una zona con desplazamiento: así los botones se ven siempre,
         # también en pantallas bajas (visto por el usuario: la ventana no cabía y no se veían).
@@ -307,26 +359,16 @@ class CalibrateDialog(QDialog):
             root.setContentsMargins(20, 18, 20, 16)
             lay.setSpacing(10)
             self._kicker = neon.kicker(tr("Opciones"), "kickerCyan")
-            self._title = neon.title(tr("Calibrar Rekordbox"), 15)
+            self._title = neon.title(tr("Calibrar {program}", program=self.program), 15)
             lay.addWidget(self._kicker)
             lay.addWidget(self._title)
 
-        intro = QLabel(tr("Si tu versión de Rekordbox no tiene offsets, la app no puede ver qué pasa en los "
-                          "decks. Este asistente los busca: te pedirá acciones (cargar un tema, mover un "
-                          "fader…) y leerá la memoria de Rekordbox para encontrarlos. Solo lee: nunca "
-                          "cambia nada de Rekordbox."))
+        intro = QLabel()
         intro.setWordWrap(True)
         lay.addWidget(intro)
         self._intro = intro
         # Modo sencillo: tres pasos en lenguaje llano en lugar del texto técnico
-        self.simple_intro = QLabel(tr(
-            "<b>Ayúdanos a que la app funcione con tu versión de Rekordbox.</b> Tardarás unos 20 minutos y "
-            "no se cambia nada de Rekordbox ni de tu biblioteca.<br><br>"
-            "<b>1.</b> Abre Rekordbox y conecta la controladora.<br>"
-            "<b>2.</b> Pulsa <b>«Empezar»</b> y haz lo que te enseña el dibujo: cargar un tema, mover un fader, "
-            "girar un knob… Cuando lo hayas hecho, pulsa <b>«Hecho»</b>.<br>"
-            "<b>3.</b> Al terminar, pulsa <b>«Probar»</b>, mueve la controladora y mira que los valores se "
-            "mueven. Al cerrar la ventana podrás enviárnoslo."))
+        self.simple_intro = QLabel()
         self.simple_intro.setWordWrap(True)
         self.simple_intro.setTextFormat(Qt.RichText)
         lay.addWidget(self.simple_intro)
@@ -355,6 +397,11 @@ class CalibrateDialog(QDialog):
 
         # --- versión ---
         row = QHBoxLayout()
+        from PySide6.QtWidgets import QComboBox
+        self.program_combo = QComboBox()
+        self.program_combo.setToolTip(tr("Programa de DJ que se calibra"))
+        self.program_combo.currentIndexChanged.connect(self._on_program_chosen)
+        row.addWidget(self.program_combo)
         self.version_label = QLabel()
         self.version_label.setWordWrap(True)
         row.addWidget(self.version_label, 1)
@@ -508,12 +555,7 @@ class CalibrateDialog(QDialog):
         self.start_btn = QPushButton(tr("Empezar calibración"))
         self.start_btn.setProperty("role", "primary")
         self.start_btn.clicked.connect(self.start)
-        self.recheck_btn = QPushButton(tr("Comprobar tras reiniciar Rekordbox"))
-        self.recheck_btn.setToolTip(tr(
-            "Una dirección encontrada puede dejar de valer cuando Rekordbox se cierra y se vuelve a abrir. "
-            "Tras guardar, cierra y abre Rekordbox y pulsa aquí: repetirás unas pocas acciones y solo se "
-            "conservarán las direcciones que siguen funcionando. Repítelo tras otro reinicio para más "
-            "seguridad."))
+        self.recheck_btn = QPushButton()
         self.recheck_btn.clicked.connect(self.start_recheck)
         self.probe_btn = QPushButton(tr("Probar"))
         self.probe_btn.setToolTip(tr("Lee los decks unos segundos con lo calibrado: mueve faders y knobs "
@@ -532,9 +574,92 @@ class CalibrateDialog(QDialog):
 
         self.unavailable: str | None = None
         self.published = False
+        self._fill_programs()
+        self._apply_program_texts()
         self.detect()
         self.mark_missing(all_fields=False)
         self.set_simple(self.simple)
+
+    # --- programa de DJ -------------------------------------------------------------
+    @property
+    def program(self) -> str:
+        return _program_name(self.software_id)
+
+    @property
+    def allowed_fields(self) -> set[str] | None:
+        from ..dj.memory_position import calibration_fields
+        return calibration_fields(self.software_id)
+
+    def _fill_programs(self) -> None:
+        """Busca los programas abiertos y rellena el desplegable (solo se ve si hay que elegir)."""
+        if self._software_fixed:
+            self.open_programs, self.other_programs = [self.software_id], []
+        else:
+            self.open_programs, self.other_programs = self.software_detector()
+        choices = list(self.open_programs)
+        if self.software_id not in choices and (not choices or self._software_fixed):
+            choices.insert(0, self.software_id)
+        if self.software_id not in choices:
+            self._set_program(choices[0])
+        combo = self.program_combo
+        if [combo.itemData(i) for i in range(combo.count())] != choices:
+            combo.blockSignals(True)
+            combo.clear()
+            for s in choices:
+                combo.addItem(_program_name(s), s)
+            combo.blockSignals(False)
+        combo.setCurrentIndex(max(0, choices.index(self.software_id)))
+        combo.setVisible(len(choices) > 1)
+
+    def _on_program_chosen(self, index: int) -> None:
+        sid = self.program_combo.itemData(index)
+        if sid and sid != self.software_id and self._mode == "idle":
+            self._set_program(sid)
+            self.detect()
+            self.mark_missing(all_fields=self.simple)
+
+    def _set_program(self, software_id: str) -> None:
+        self.software_id = software_id
+        self.version = None
+        self._apply_program_texts()
+
+    def _apply_program_texts(self) -> None:
+        p = self.program
+        allowed = self.allowed_fields
+        for r, (f, _l) in enumerate(CAL_DECK_ROWS):
+            self.grid.setRowHidden(r, allowed is not None and f not in allowed)
+        for i, (f, _l) in enumerate(CAL_GLOBAL_ROWS):
+            self.grid.setRowHidden(len(CAL_DECK_ROWS) + i, allowed is not None and f not in allowed)
+        controller = allowed is not None        # sin mezclador en pantalla: con la controladora
+        self._intro.setText(tr("Si tu versión de {program} no tiene offsets, la app no puede ver qué pasa en los "
+                               "decks. Este asistente los busca: te pedirá acciones (cargar un tema, mover un "
+                               "fader…) y leerá la memoria de {program} para encontrarlos. Solo lee: nunca "
+                               "cambia nada de {program}.", program=p))
+        self.simple_intro.setText(tr(
+            "<b>Ayúdanos a que la app funcione con tu versión de {program}.</b> Tardarás unos 20 minutos y "
+            "no se cambia nada de {program} ni de tu biblioteca.<br><br>"
+            "<b>1.</b> Abre {program} y conecta la controladora.<br>"
+            "<b>2.</b> Pulsa <b>«Empezar»</b> y haz lo que te enseña el dibujo: cargar un tema, mover un fader, "
+            "girar un knob… Cuando lo hayas hecho, pulsa <b>«Hecho»</b>.<br>"
+            "<b>3.</b> Al terminar, pulsa <b>«Probar»</b>, mueve la controladora y mira que los valores se "
+            "mueven. Al cerrar la ventana podrás enviárnoslo.", program=p)
+            + ("<br><br>" + tr("En {program} los faders y knobs se mueven <b>en la controladora</b>: no salen en "
+                               "pantalla.", program=p) if controller else ""))
+        self.recheck_btn.setText(tr("Comprobar tras reiniciar {program}", program=p))
+        self.recheck_btn.setToolTip(tr(
+            "Una dirección encontrada puede dejar de valer cuando {program} se cierra y se vuelve a abrir. "
+            "Tras guardar, cierra y abre {program} y pulsa aquí: repetirás unas pocas acciones y solo se "
+            "conservarán las direcciones que siguen funcionando. Repítelo tras otro reinicio para más "
+            "seguridad.", program=p))
+        if hasattr(self, "rb_check"):
+            self.set_simple_texts()
+
+    def set_simple_texts(self) -> None:
+        title = (tr("Ayudar a calibrar {program}", program=self.program) if self.simple
+                 else tr("Calibrar {program}", program=self.program))
+        self.setWindowTitle(title)
+        if getattr(self, "_title", None) is not None:
+            self._title.setText(title)
 
     # --- modo sencillo -----------------------------------------------------------
     def set_simple(self, simple: bool) -> None:
@@ -556,14 +681,16 @@ class CalibrateDialog(QDialog):
         self.details_btn.setVisible(simple)
         self.log_view.setVisible(not simple or self.details_btn.isChecked())
         self.start_btn.setText(tr("Empezar") if simple else tr("Empezar calibración"))
-        self.setWindowTitle(tr("Ayudar a calibrar Rekordbox") if simple else tr("Calibrar Rekordbox"))
+        self.setWindowTitle(tr("Ayudar a calibrar {program}", program=self.program) if simple
+                            else tr("Calibrar {program}", program=self.program))
         if getattr(self, "_title", None) is not None:
             self._title.setText(self.windowTitle())
             self._kicker.setText((tr("Calibrador") if simple else tr("Opciones")).upper())
         if self._mode == "idle":
-            self.step_label.setText(tr("Pulsa «Empezar». Ten Rekordbox abierto y la controladora conectada.")
-                                    if simple else tr("Pulsa «Empezar calibración». Ten Rekordbox abierto y la "
-                                                      "controladora conectada."))
+            self.step_label.setText(tr("Pulsa «Empezar». Ten {program} abierto y la controladora conectada.",
+                                       program=self.program)
+                                    if simple else tr("Pulsa «Empezar calibración». Ten {program} abierto y la "
+                                                      "controladora conectada.", program=self.program))
         if simple:
             self.mark_missing(all_fields=True)
         self.detect()
@@ -613,10 +740,11 @@ class CalibrateDialog(QDialog):
 
     def _refresh_precheck(self) -> None:
         ok, bad = "✅ ", "❌ "
-        self.rb_check.setText((ok + tr("Rekordbox {version} está abierto.", version=self.version))
+        self.rb_check.setText((ok + tr("{program} {version} está abierto.", program=self.program,
+                                       version=self.version))
                               if self.unavailable is None else
-                              (bad + tr("Rekordbox está cerrado. Ábrelo y espera a que cargue; esto se actualiza "
-                                        "solo.")))
+                              (bad + tr("{program} está cerrado. Ábrelo y espera a que cargue; esto se actualiza "
+                                        "solo.", program=self.program)))
         if not self._ctl_checked:
             self.ctl_check.setText("… " + tr("Buscando la controladora en los dispositivos del PC…"))
         elif self.controllers is None:
@@ -645,6 +773,9 @@ class CalibrateDialog(QDialog):
     def _offsets_dirs(self) -> list[Path]:
         """Carpetas con offsets: primero la configurada y luego la del usuario (esta manda)."""
         from ..paths import user_offsets_dir
+        if self.software_id != "rekordbox":
+            from ..dj.memory_position import offsets_dir
+            return [offsets_dir(self.software_id)]
         out: list[Path] = []
         for d in (self.cfg.resolve_path(self.cfg.rekordbox.offsets_dir), user_offsets_dir()):
             if d not in out:
@@ -661,8 +792,10 @@ class CalibrateDialog(QDialog):
         return None
 
     def detect(self) -> None:  # noqa: C901
-        """Comprueba que se puede calibrar y lee la versión de Rekordbox."""
+        """Comprueba que se puede calibrar y lee la versión del programa."""
         self.unavailable = None
+        if not self._software_fixed and self._mode == "idle":
+            self._fill_programs()
         try:
             import numpy  # noqa: F401
         except ImportError:
@@ -675,29 +808,34 @@ class CalibrateDialog(QDialog):
             except CalibrationUnavailable as exc:
                 self.unavailable = str(exc)
             except Exception as exc:  # noqa: BLE001
-                self.unavailable = tr("No se pudo abrir Rekordbox: {error}", error=exc)
+                self.unavailable = tr("No se pudo abrir {program}: {error}", program=self.program, error=exc)
         if mem is not None:
             self.version = _version_of(mem) or self.version
             _close(mem)
             if not self.version:
-                self.unavailable = tr("No se pudo leer la versión de Rekordbox.")
+                self.unavailable = tr("No se pudo leer la versión de {program}.", program=self.program)
         self.published = bool(self.version) and self._is_published()
-        if self.unavailable:
+        if self.unavailable and not self.open_programs and self.other_programs:
+            others = ", ".join(_program_name(s) for s in self.other_programs)
+            self.version_label.setText("ℹ️ " + tr("No hace falta calibrar {program}: ya da a la app todo lo que "
+                                                 "necesita.", program=others))
+        elif self.unavailable:
             if self.simple:
-                self.version_label.setText("⚠ " + tr("No encuentro Rekordbox. Ábrelo (y espera a que cargue) y "
-                                                     "vuelve a abrir esta ventana.") + "\n" + self.unavailable)
+                self.version_label.setText("⚠ " + tr("No encuentro {program}. Ábrelo (y espera a que cargue) y "
+                                                     "vuelve a abrir esta ventana.", program=self.program)
+                                           + "\n" + self.unavailable)
             else:
                 self.version_label.setText("⚠ " + self.unavailable)
         elif self.simple:
             self.version_label.setText(
-                tr("✓ Tu versión, Rekordbox {version}, ya funciona con la app: no hace falta calibrarla. ¡Gracias!",
-                   version=self.version) if self.published else
-                tr("Rekordbox {version} detectado. Esta versión todavía no está soportada: con tu ayuda lo estará "
-                   "para todos.", version=self.version))
+                tr("✓ Tu versión, {program} {version}, ya funciona con la app: no hace falta calibrarla. ¡Gracias!",
+                   program=self.program, version=self.version) if self.published else
+                tr("{program} {version} detectado. Esta versión todavía no está soportada: con tu ayuda lo estará "
+                   "para todos.", program=self.program, version=self.version))
         else:
             existing = self.saved_file()
             self.version_label.setText(
-                tr("Rekordbox {version} detectado.", version=self.version) + " "
+                tr("{program} {version} detectado.", program=self.program, version=self.version) + " "
                 + (tr("Ya hay offsets para esta versión: lo que calibres se añadirá o sustituirá.")
                    if existing else tr("Aún no hay offsets para esta versión.")))
         self.refresh_grid()
@@ -720,6 +858,7 @@ class CalibrateDialog(QDialog):
         self.probe_btn.setEnabled(not running and self.saved_file() is not None and self.version is not None)
         self.cancel_btn.setEnabled(running)
         self.detect_btn.setEnabled(not running)
+        self.program_combo.setEnabled(not running)
         self.grid.setEnabled(not running)
         self.missing_btn.setEnabled(not running)
         self.clear_btn.setEnabled(not running)
@@ -739,7 +878,10 @@ class CalibrateDialog(QDialog):
     # --- selección (tabla deck × dato) -----------------------------------------------
     @property
     def work_dir(self) -> Path:
-        """Donde escribe el asistente: directamente la carpeta de offsets del usuario."""
+        """Donde escribe el asistente: directamente la carpeta de offsets del usuario (la del programa)."""
+        if self.software_id != "rekordbox":
+            from ..dj.memory_position import offsets_dir
+            return offsets_dir(self.software_id)
         from ..paths import user_offsets_dir
         return user_offsets_dir()
 
@@ -767,10 +909,15 @@ class CalibrateDialog(QDialog):
         return None
 
     def _cells(self):
+        allowed = self.allowed_fields
         for f, _l in CAL_DECK_ROWS:
+            if allowed is not None and f not in allowed:
+                continue
             for d in range(1, self.n_decks + 1):
                 yield f, d, self._cell(f, d)
         for f, _l in CAL_GLOBAL_ROWS:
+            if allowed is not None and f not in allowed:
+                continue
             yield f, None, self._cell(f, None)
 
     def refresh_grid(self) -> None:
@@ -802,9 +949,12 @@ class CalibrateDialog(QDialog):
         """(dato, deck) marcados, deck a deck y luego los globales (orden del asistente)."""
         from ..offset_detect.wizard import DECK_FIELDS
         rows = sorted((f for f, _l in CAL_DECK_ROWS), key=lambda f: DECK_FIELDS.index(f) if f in DECK_FIELDS else 99)
+        allowed = self.allowed_fields
+        rows = [f for f in rows if allowed is None or f in allowed]
         plan = [(f, d) for d in range(1, self.n_decks + 1) for f in rows
                 if self._cell(f, d).checkState() == Qt.Checked]
-        plan += [(f, None) for f, _l in CAL_GLOBAL_ROWS if self._cell(f, None).checkState() == Qt.Checked]
+        plan += [(f, None) for f, _l in CAL_GLOBAL_ROWS if (allowed is None or f in allowed)
+                 and self._cell(f, None).checkState() == Qt.Checked]
         return plan
 
     def selected_fields(self) -> list[str]:
@@ -941,7 +1091,7 @@ class CalibrateDialog(QDialog):
             self.mark_missing(all_fields=True)
         plan = self.plan_with_other_decks()
         if not plan:
-            QMessageBox.information(self, tr("Calibrar Rekordbox"),
+            QMessageBox.information(self, tr("Calibrar {program}", program=self.program),
                                     tr("Marca en la tabla al menos un dato que calibrar."))
             return
         from ..offset_detect import wizard
@@ -963,14 +1113,19 @@ class CalibrateDialog(QDialog):
             # Decisión del usuario: cada dato prueba primero la dirección de una versión cercana de la
             # misma serie (7.3.2 para 7.3.12), propia o descargada, con unas pocas acciones.
             near = None
-            try:
-                from ..memory import offset_store
-                found = offset_store.nearby_offsets(self.cfg, self.version)
-                near = (found[0], found[1]) if found else None
-            except Exception:  # noqa: BLE001 - sin versión cercana se calibra como siempre
-                log.exception("No se pudo buscar una versión cercana")
+            rekordbox = self.software_id == "rekordbox"
+            if rekordbox:
+                try:
+                    from ..memory import offset_store
+                    found = offset_store.nearby_offsets(self.cfg, self.version)
+                    near = (found[0], found[1]) if found else None
+                except Exception:  # noqa: BLE001 - sin versión cercana se calibra como siempre
+                    log.exception("No se pudo buscar una versión cercana")
+            from ..dj.memory_position import NO_SCREEN_MIXER
             return wizard.run(mem, self.version, self.selected_decks(), self.selected_fields(), console, work,
-                              plan=plan, on_saved=on_saved, nearby=near, find_nearby=False, tracks=tracks)
+                              plan=plan, on_saved=on_saved, nearby=near, find_nearby=not rekordbox,
+                              tracks=tracks, software=self.program,
+                              mouse=self.software_id not in NO_SCREEN_MIXER)
         self._launch(job, tr("Calibración"))
 
     def _on_step_saved(self, what: str) -> None:
@@ -1104,7 +1259,7 @@ class CalibrateDialog(QDialog):
         try:
             handle = self.access_factory()
         except Exception as exc:  # noqa: BLE001
-            self.status_label.setText(tr("No se pudo abrir Rekordbox: {error}", error=exc))
+            self.status_label.setText(tr("No se pudo abrir {program}: {error}", program=self.program, error=exc))
             return
         access = getattr(handle, "access", handle)
         decks = max(table.supported_decks() or [2])
@@ -1194,7 +1349,7 @@ class CalibrateDialog(QDialog):
     def done(self, r: int) -> None:  # noqa: D401  (QDialog.done: Cerrar, Esc o la X de la ventana)
         self._pre_timer.stop()
         if self._mode != "idle" and self.console is not None:
-            ans = QMessageBox.question(self, tr("Calibrar Rekordbox"),
+            ans = QMessageBox.question(self, tr("Calibrar {program}", program=self.program),
                                        tr("La calibración está en curso. ¿Cancelarla y cerrar?"))
             if ans != QMessageBox.Yes:
                 return

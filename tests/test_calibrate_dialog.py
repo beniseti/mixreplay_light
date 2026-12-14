@@ -189,7 +189,7 @@ def test_main_window_has_options_menu(env, library):
     assert "&Opciones" in titles
     assert titles.index("&Ver") < titles.index("&Opciones") < titles.index("&Idioma")
     menu = next(a.menu() for a in win.menuBar().actions() if a.text() == "&Opciones")
-    assert [a.text() for a in menu.actions()] == ["&Calibrar Rekordbox…"]
+    assert [a.text() for a in menu.actions()] == ["&Calibrar programa de DJ…"]
     win._handover = True
     win.close()
 
@@ -363,3 +363,39 @@ def test_simple_mode_for_calibrators(env):
     dlg = _dialog(cfg, rb, mem, simple=True, controller_detector=lambda: None)
     assert dlg.published and not dlg.start_btn.isEnabled() and "ya funciona" in dlg.version_label.text()
     dlg.close()
+
+
+def test_dialog_picks_the_open_program(env, tmp_path, monkeypatch):
+    """Pedido del usuario: la ventana elige qué programa calibra (Serato: sus datos, su carpeta,
+    con la controladora); con varios abiertos, desplegable; Mixxx no necesita calibrarse."""
+    from rkbx_practice.dj import memory_position as mpmod
+    from rkbx_practice.ui.calibrate_dialog import CalibrateDialog
+    cfg, rb, mem, user_dir, _ = env
+    serato_dir = tmp_path / "serato"
+    monkeypatch.setattr(mpmod, "offsets_dir", lambda sid: serato_dir)
+    dlg = CalibrateDialog(cfg, memory_factory=lambda: mem, access_factory=lambda: rb.m,
+                          software_detector=lambda: (["serato"], ["mixxx"]))
+    assert dlg.software_id == "serato" and "Serato" in dlg.windowTitle()
+    assert dlg.work_dir == serato_dir and not dlg.program_combo.isVisible()
+    dlg.mark_missing(all_fields=True)
+    fields = set(dlg.selected_fields())
+    assert {"fader", "eq_low", "position"} <= fields
+    assert not fields & {"track_path", "color_fx", "crossfader"}
+    assert "Serato" in dlg.recheck_btn.text()
+    # Dos programas abiertos: se puede elegir
+    dlg2 = CalibrateDialog(cfg, memory_factory=lambda: mem, access_factory=lambda: rb.m,
+                           software_detector=lambda: (["rekordbox", "serato"], []))
+    assert dlg2.software_id == "rekordbox" and dlg2.program_combo.count() == 2
+    dlg2.program_combo.setCurrentIndex(1)
+    assert dlg2.software_id == "serato" and dlg2.work_dir == serato_dir
+
+    # Solo Mixxx abierto: no hace falta calibrar
+    def closed():
+        from rkbx_practice.ui.calibrate_dialog import CalibrationUnavailable
+        raise CalibrationUnavailable("cerrado")
+    dlg3 = CalibrateDialog(cfg, memory_factory=closed, access_factory=lambda: rb.m,
+                           software_detector=lambda: ([], ["mixxx"]))
+    assert "No hace falta calibrar Mixxx" in dlg3.version_label.text()
+    assert not dlg3.start_btn.isEnabled()
+    for d in (dlg, dlg2, dlg3):
+        d.close()

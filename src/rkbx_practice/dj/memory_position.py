@@ -25,9 +25,22 @@ from ..memory.offsets import OffsetTable, load_offsets_dir, normalize_version
 
 log = logging.getLogger(__name__)
 
-# Datos que se usan de la tabla (los demás los da el propio programa: historial, MIDI…)
-FIELDS = ("position", "bpm")
+# Datos que se usan de la tabla (los demás los da el propio programa: historial…). Los mandos del
+# mezclador también: en Windows 10 un puerto MIDI es de un solo programa y Serato no deja abrir el de
+# la controladora (visto en real, 14 diciembre 2026, Serato DJ Pro 5.2 con DDJ-FLX6).
+FIELDS = ("position", "bpm", "fader", "eq_low", "eq_mid", "eq_high", "gain")
+_STATE = {"position": "position_s", "bpm": "bpm", "fader": "fader", "eq_low": "eq_low", "eq_mid": "eq_mid",
+          "eq_high": "eq_high", "gain": "gain"}
 RETRY_S = 10.0
+# Programas que se calibran por memoria (además de Rekordbox) y sin mezclador en pantalla
+# (los mandos se calibran moviendo la controladora).
+CALIBRATABLE = ("rekordbox", "serato")
+NO_SCREEN_MIXER = {"serato"}
+
+
+def calibration_fields(software_id: str) -> set[str] | None:
+    """Datos que se calibran en ese programa (None = todos los del asistente, Rekordbox)."""
+    return None if software_id == "rekordbox" else set(FIELDS)
 
 
 def offsets_dir(software_id: str) -> Path:
@@ -50,7 +63,7 @@ def find_table(directory: Path, version: str | None) -> tuple[OffsetTable, str] 
 
 
 class MemoryPosition:
-    """Lee la posición (y el BPM, si está calibrado) de cada deck de la memoria de otro programa."""
+    """Lee la posición, el BPM y los mandos calibrados de cada deck de la memoria de otro programa."""
 
     def __init__(self, software_id: str, process_names: tuple[str, ...], decks: int,
                  directory: Path | None = None, attach: Callable | None = None,
@@ -101,12 +114,12 @@ class MemoryPosition:
         self.from_version = from_version if from_version != self.version else None
         self._reader = DeckReader(proc.access, table, self.decks)
         self.fields = {d: tuple(f for f in FIELDS if f in table.deck_fields(d)) for d in range(1, self.decks + 1)}
-        self.message = ("posición por memoria" +
+        self.message = ("por memoria: " + ", ".join(sorted({f for fs in self.fields.values() for f in fs})) +
                         (f" (offsets de {from_version}, de prueba)" if self.from_version else ""))
         return True
 
     def read(self) -> dict[int, dict]:
-        """{deck: {"position": s, "bpm": …}} con lo que se ha podido leer (vacío si no hay tabla)."""
+        """{deck: {"position": s, "bpm": …, "fader": …}} con lo que se ha podido leer (vacío si no hay tabla)."""
         if self._reader is None:
             if self._clock() >= self._next_try:
                 self.connect()
@@ -120,7 +133,7 @@ class MemoryPosition:
             return {}
         out: dict[int, dict] = {}
         for d in res.decks:
-            vals = {"position": d.position_s, "bpm": d.bpm}
+            vals = {f: getattr(d, attr, None) for f, attr in _STATE.items()}
             vals = {k: v for k, v in vals.items() if v is not None}
             if vals:
                 out[d.deck] = vals

@@ -103,6 +103,17 @@ def with_mouse(text: str) -> str:
     return text
 
 
+CONTROLLER_HINT = " — en la CONTROLADORA (este programa no muestra el mezclador en pantalla)"
+
+
+def with_controller(text: str) -> str:
+    """Programas sin mezclador en pantalla (Serato DJ): los mandos se mueven en la controladora."""
+    low = text.lower()
+    if _MIXER_RE.search(text) and "controladora" not in low:
+        return text + CONTROLLER_HINT
+    return text
+
+
 class _Tracked:
     """Consola que cuenta las veces que el usuario hace algo en Rekordbox.
 
@@ -111,16 +122,17 @@ class _Tracked:
     al dato (p. ej. `[0x6100, 0x110]` hacia el objeto del tema anterior).
     """
 
-    def __init__(self, inner):
+    def __init__(self, inner, mouse: bool = True):
         self.inner = inner
         self.epoch = 0
+        self.mouse = mouse
 
     def say(self, text: str) -> None:
         self.inner.say(text)
 
     def action(self, text: str) -> None:
         self.epoch += 1
-        self.inner.action(with_mouse(text))
+        self.inner.action(with_mouse(text) if self.mouse else with_controller(text))
 
     def ask(self, text: str) -> str:
         self.epoch += 1
@@ -1767,7 +1779,7 @@ def run(mem: Memory, version: str, decks: list[int], fields: list[str], console:
         on_saved: Callable[[Path, list[Found]], None] | None = None,
         nearby: tuple[str, dict] | None = None, find_nearby: bool = True,
         tracks: list[CalTrack] | None = None, software: str = "Rekordbox",
-        recheck_hint: str = "python -m tools.offset_detect --recheck") -> Path:
+        recheck_hint: str = "python -m tools.offset_detect --recheck", mouse: bool = True) -> Path:
     """Busca cada dato del plan y **lo guarda en cuanto termina** (decisión del usuario: no se pierde
     lo hecho si se cancela o falla después). Volver a calibrar un dato lo sustituye.
 
@@ -1778,7 +1790,9 @@ def run(mem: Memory, version: str, decks: list[int], fields: list[str], console:
     `tracks` = set fijo de temas (`tracks.py`): cada paso nombra el tema que hay que cargar y el BPM
     no se escribe."""
     plan = list(plan) if plan is not None else make_plan(decks, fields)
-    console = _Tracked(console)
+    # `mouse=False`: el programa no tiene el mezclador en pantalla (Serato DJ) y lo que guarda en memoria
+    # es lo que manda la controladora: los mandos se calibran con la controladora.
+    console = _Tracked(console, mouse=mouse)
     out = out_dir / f"{version}.json"
     cand_path = candidates_path(out_dir, version)
     plan_decks = sorted({d for _f, d in plan if d is not None})

@@ -1054,7 +1054,7 @@ class MainWindow(QMainWindow):
 
         # Solo administradores (decisión del usuario): para el resto el menú no aparece.
         self.options_menu = mb.addMenu(tr("&Opciones"))
-        self.calibrate_act = self._action(self.options_menu, "&Calibrar Rekordbox…", self.show_calibrate,
+        self.calibrate_act = self._action(self.options_menu, "&Calibrar programa de DJ…", self.show_calibrate,
                                           tip="Busca los offsets de tu versión de Rekordbox, pruébalos y guárdalos")
         self._update_admin_menu()
 
@@ -1178,6 +1178,9 @@ class MainWindow(QMainWindow):
     def offer_offsets_submit(self, path: Path) -> None:
         """Calibradores: envía la tabla calibrada al equipo para revisarla y publicarla para todos."""
         from ..cloud.account import should_submit_offsets
+        from ..dj.memory_position import CALIBRATABLE
+        if Path(path).parent.name in CALIBRATABLE:      # offsets/serato/…: solo Rekordbox se envía
+            return
         if not should_submit_offsets(self.cfg):
             return
         from PySide6.QtWidgets import QInputDialog

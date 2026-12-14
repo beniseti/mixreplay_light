@@ -103,3 +103,65 @@ def test_serato_uses_calibrated_position_and_unlocks_mixlight(tmp_path, monkeypa
     src2 = SeratoSource(cfg, lib, history=SeratoHistory(tmp_path / "master.sqlite"), midi_factory=FakeMidi, clock=clock)
     st2 = src2.connect()
     assert "estimada" in st2.message and req.check(st2).state == req.LIMITED
+
+
+def test_serato_mixer_from_memory_when_midi_is_busy(tmp_path, monkeypatch):
+    """Visto en real (Serato DJ Pro 5.2 + DDJ-FLX6, Windows 10): Serato tiene el puerto MIDI de la
+    controladora y nadie más puede abrirlo. Fader y EQ calibrados en la memoria lo sustituyen."""
+    from rkbx_practice.dj import memory_position as mpmod
+    from rkbx_practice.dj.midi import MidiUnavailable
+    from rkbx_practice.dj.serato import SeratoHistory, SeratoSource
+    from rkbx_practice.library.memory_library import InMemoryLibrary
+    from rkbx_lights import requirements as req
+    from tests.test_dj import _serato4_history
+
+    data = table("5.2.0")
+    for d, base in (("1", 0x2000), ("2", 0x2100)):
+        data["decks"][d].update({
+            "fader": {"chain": [hex(base)], "type": "f64", "map": [0.0, 1.0]},
+            "eq_low": {"chain": [hex(base + 8)], "type": "f64", "map": [0.0, 1.0]}})
+    off = tmp_path / "offsets"
+    off.mkdir()
+    (off / "5.2.0.json").write_text(json.dumps(data))
+    mem = make_mem()
+    mem.write_f64(BASE + 0x2000, 0.8)
+    mem.write_f64(BASE + 0x2008, 0.25)
+    monkeypatch.setattr(mpmod, "offsets_dir", lambda _sid: off)
+    monkeypatch.setattr(proc_mod, "attach", fake_attach(mem, "5.2.0"))
+    _serato4_history(tmp_path / "master.sqlite").commit()
+
+    class BusyMidi:
+        def __init__(self, _cb):
+            pass
+
+        def open(self):
+            raise MidiUnavailable("error creating Windows MM MIDI input port")
+
+        def close(self):
+            pass
+
+    cfg = AppConfig()
+    cfg.dj.serato.history_poll_ms = 0
+    src = SeratoSource(cfg, InMemoryLibrary([], [], {}), history=SeratoHistory(tmp_path / "master.sqlite"),
+                       midi_factory=BusyMidi)
+    st = src.connect()
+    assert "fader y EQ por la memoria" in st.message
+    assert {"fader", "position"} <= set(dict(st.deck_fields)[1])
+    assert req.check(st).state == req.OK
+    d1 = src.read().decks[0]
+    assert d1.fader == pytest.approx(0.8) and d1.eq_low == pytest.approx(0.25)
+
+
+def test_controller_hint_instead_of_mouse():
+    from rkbx_practice.offset_detect.wizard import CONTROLLER_HINT, _Tracked
+
+    class Rec:
+        texts = []
+
+        def action(self, t):
+            Rec.texts.append(t)
+    c = _Tracked(Rec(), mouse=False)
+    c.action("Gira el EQ de graves (LOW) del deck 1 al máximo")
+    c.action("Carga un tema en el deck 1")
+    assert Rec.texts == ["Gira el EQ de graves (LOW) del deck 1 al máximo" + CONTROLLER_HINT,
+                         "Carga un tema en el deck 1"]

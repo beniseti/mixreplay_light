@@ -57,7 +57,7 @@ class MemorySource:
                 ConnectionMode.LIMITED, self.version,
                 f"No hay offsets para Rekordbox {self.version or '(versión desconocida)'} (ni descargados "
                 "ni con firmas). Biblioteca y sesiones disponibles; sin detección en vivo. Puedes "
-                "calibrarlo en Opciones → Calibrar Rekordbox…")
+                "calibrarlo en Opciones → Calibrar programa de DJ…")
         table = found.table
         if table.pointer_size != self._proc.access.pointer_size:
             self._reader = None

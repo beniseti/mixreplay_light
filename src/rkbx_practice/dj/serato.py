@@ -241,8 +241,11 @@ class SeratoSource:
                 self._mempos = MemoryPosition("serato", SeratoBackend.process_names, self.decks)
             exact = self._mempos.connect()
             notes.append(f"Posición: {self._mempos.message}.")
-        msg = ("Serato: tema por el historial; fader y EQ por la controladora; posición " +
-               ("leída de la memoria." if exact else "estimada (sin loops ni hot cues)."))
+        mem_fields = {f for fs in self._mempos.fields.values() for f in fs} if exact else set()
+        mixer = ("por la memoria" if "fader" in mem_fields else "por la controladora" if self._midi is not None
+                 else "sin leer")
+        msg = (f"Serato: tema por el historial; fader y EQ {mixer}; posición " +
+               ("leída de la memoria." if "position" in mem_fields else "estimada (sin loops ni hot cues)."))
         # Qué da cada deck (Mixlight necesita posición exacta y fader, sección 19)
         deck_fields = tuple(
             (n, tuple(sorted({"track_path", "bpm"} | ({"fader", "eq_low", "eq_mid", "eq_high", "gain"}
@@ -288,15 +291,17 @@ class SeratoSource:
         for n in range(1, self.decks + 1):
             c = self._clocks[n]
             entry = self._loaded.get(n)
+            m = mem.get(n, {})
+
+            def ctl(name, m=m, n=n):
+                """Mando del mezclador: de la memoria si está calibrado; si no, del MIDI."""
+                return m[name] if name in m else self.controls.get(n, name)
             tempo = self.controls.get(n, "tempo")
             factor = 1.0 + (tempo or 0.0) * range_pct / 100.0
             if entry is None:
                 c.entry_id, c.last_t = None, None
-                decks.append(DeckState(deck=n, fader=self.controls.get(n, "fader"),
-                                       eq_low=self.controls.get(n, "eq_low"),
-                                       eq_mid=self.controls.get(n, "eq_mid"),
-                                       eq_high=self.controls.get(n, "eq_high"),
-                                       gain=self.controls.get(n, "gain")))
+                decks.append(DeckState(deck=n, fader=ctl("fader"), eq_low=ctl("eq_low"), eq_mid=ctl("eq_mid"),
+                                       eq_high=ctl("eq_high"), gain=ctl("gain")))
                 continue
             presses = self.controls.presses(n)
             if c.entry_id != entry["id"]:
@@ -308,7 +313,6 @@ class SeratoSource:
             c.last_t = now
             track = self._track(entry)
             base_bpm = (track.bpm if track and track.bpm else None) or entry.get("bpm")
-            m = mem.get(n, {})
             if "position" in m:                    # exacta (memoria): también vale para saber si suena
                 if c.mem_pos is not None and abs(m["position"] - c.mem_pos) > 1e-3:
                     playing = True
@@ -323,9 +327,8 @@ class SeratoSource:
                 track_id=track.id if track else None,
                 bpm=bpm,
                 position_s=c.position if (self._midi is not None or "position" in m) else None,
-                fader=self.controls.get(n, "fader"), eq_low=self.controls.get(n, "eq_low"),
-                eq_mid=self.controls.get(n, "eq_mid"), eq_high=self.controls.get(n, "eq_high"),
-                gain=self.controls.get(n, "gain"), playing=playing))
+                fader=ctl("fader"), eq_low=ctl("eq_low"), eq_mid=ctl("eq_mid"), eq_high=ctl("eq_high"),
+                gain=ctl("gain"), playing=playing))
         xf = self.controls.get(0, "crossfader") if self.cfg.mixer.crossfader_enabled else None
         return ReadResult(tuple(decks), MixerState(crossfader=xf), errors, len(self._loaded))
 

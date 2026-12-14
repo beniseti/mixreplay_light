@@ -550,14 +550,14 @@ def cmd_dj_mixxx_install(cfg, args) -> int:
 def cmd_dj_calibrate(cfg, args) -> int:
     """Calibración por memoria de la posición (y el BPM) para un programa que no la da (Serato)."""
     from .dj import get_backend
-    from .dj.memory_position import offsets_dir
+    from .dj.memory_position import NO_SCREEN_MIXER, offsets_dir
     from .memory.offsets import normalize_version
     backend = get_backend(args.software)
     if backend.capabilities.position and not args.force:
         _out(f"{backend.name} ya da la posición exacta: no hace falta calibrar.")
         return 0
     if args.software == "rekordbox":
-        _out("Para Rekordbox usa Opciones → Calibrar Rekordbox… o python -m tools.offset_detect.")
+        _out("Para Rekordbox usa Opciones → Calibrar programa de DJ… o python -m tools.offset_detect.")
         return 0
     if sys.platform != "win32":
         _out("La lectura de memoria solo funciona en Windows.")
@@ -578,15 +578,18 @@ def cmd_dj_calibrate(cfg, args) -> int:
     out_dir = offsets_dir(backend.id)
     out_dir.mkdir(parents=True, exist_ok=True)
     console = wizard.Console()
-    _out(f"{backend.name} {version}: se busca en su memoria la posición de los decks {args.decks} "
+    _out(f"{backend.name} {version}: se busca en su memoria {', '.join(args.fields)} de los decks {args.decks} "
          f"(solo lectura). Se guardará en {out_dir / (version + '.json')}.")
     if args.recheck:
         wizard.recheck(console, mem, version, out_dir, args.fields, args.decks)
         return 0
     wizard.run(mem, version, args.decks, args.fields, console, out_dir, find_nearby=True,
-               software=backend.name,
+               software=backend.name, mouse=backend.id not in NO_SCREEN_MIXER,
                recheck_hint=f"python -m rkbx_practice dj calibrate --software {backend.id} --recheck")
     return 0
+
+
+DJ_CAL_FIELDS = ("position", "bpm", "fader", "eq_low", "eq_mid", "eq_high", "gain")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -679,7 +682,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp = dj.add_parser("calibrate", help="Calibra por memoria la posición de los decks (programas que no la dan: Serato)")
     sp.add_argument("--software", default="serato", choices=["serato", "mixxx", "virtualdj", "rekordbox"])
     sp.add_argument("--decks", type=int, nargs="+", default=[1, 2])
-    sp.add_argument("--fields", nargs="+", default=["position"], choices=["position", "bpm"])
+    sp.add_argument("--fields", nargs="+", default=list(DJ_CAL_FIELDS), choices=list(DJ_CAL_FIELDS),
+                    help="Por defecto, todo: posición, BPM, fader, EQ y TRIM")
     sp.add_argument("--recheck", action="store_true", help="Tras reiniciar el programa: deja solo las cadenas estables")
     sp.add_argument("--force", action="store_true", help="Calibrar aunque el programa ya dé la posición")
     sp.set_defaults(func=cmd_dj_calibrate)
