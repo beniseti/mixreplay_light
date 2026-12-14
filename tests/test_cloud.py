@@ -999,3 +999,13 @@ def test_sync_plan_rereads_subscription(env, monkeypatch, capsys):
     assert "plan normal" in capsys.readouterr().out
     me = c.get("/api/v1/me").json()
     assert me["plan"] == "normal" and me["subscription"]["scheduled_change"] == "cancel"
+
+
+def test_rename_session(env):
+    s, app, c = env
+    register(c)
+    auth = app_token(c)
+    sid = upload(c, auth).json()["id"]
+    r = c.patch(f"/api/v1/sessions/{sid}", headers=auth, json={"name": "Warm-up del viernes"})
+    assert r.status_code == 200 and r.json()["name"] == "Warm-up del viernes"
+    assert c.get("/api/v1/sessions", headers=auth).json()["sessions"][0]["name"] == "Warm-up del viernes"

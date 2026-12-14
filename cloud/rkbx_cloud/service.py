@@ -182,8 +182,23 @@ def _demo_id(db: Session) -> str | None:
     return row.value if row is not None else None
 
 
+def _session_name(cs: CloudSession) -> str | None:
+    try:
+        return json.loads(cs.data or "{}").get("name")
+    except ValueError:
+        return None
+
+
+def rename_session(db: Session, cs: CloudSession, name: str) -> None:
+    """Pedido del usuario: renombrar la sesión en la web (el nombre va en su JSON)."""
+    data = json.loads(cs.data or "{}")
+    data["name"] = (name or "").strip()[:120] or None
+    cs.data = json.dumps(data, ensure_ascii=False)
+    db.commit()
+
+
 def _session_summary(cs: CloudSession) -> dict:
-    return {"id": cs.id, "stem": cs.stem, "status": cs.status, "started_at": cs.started_at,
+    return {"id": cs.id, "stem": cs.stem, "name": _session_name(cs), "status": cs.status, "started_at": cs.started_at,
             "ended_at": cs.ended_at, "source": cs.source, "duration_s": cs.duration_s,
             "tracks": cs.tracks, "transitions": cs.transitions,
             "has_audio": "audio" in (cs.files or {}), "total_bytes": cs.total_bytes,
@@ -350,7 +365,7 @@ def session_json_for_review(cs: CloudSession) -> dict:
 
 def review_list_item(cs: CloudSession) -> dict:
     d = _session_summary(cs)
-    return {k: d[k] for k in ("id", "started_at", "ended_at", "source", "tracks", "transitions",
+    return {k: d[k] for k in ("id", "name", "started_at", "ended_at", "source", "tracks", "transitions",
                               "has_audio", "duration_s")}
 
 

@@ -54,6 +54,10 @@ class SessionConfig:
     optimize_time_budget_s: float = 1.0
     follow_list: bool = True  # la sugerencia sigue el orden de la lista generada (sin recálculo)
     variety: float = 0.5   # 0 = siempre la misma sesión; más alto = sesiones más distintas
+    # Pedido del usuario tras probar: la sesión gira en torno al primer tema (todos los temas a
+    # ±bpm_tolerance_pct de su BPM) y nunca hay un salto de BPM mayor que la tolerancia.
+    anchor_bpm_band: bool = True
+    strict_bpm_steps: bool = True
 
 
 @dataclass

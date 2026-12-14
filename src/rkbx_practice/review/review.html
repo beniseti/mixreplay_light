@@ -328,7 +328,7 @@ async function loadList() {
     const o = document.createElement("option");
     o.value = s.id;
     const d = (s.started_at || "").slice(0, 16).replace("T", " ");
-    o.textContent = `${d} · ${s.source || "—"} · ${s.transitions} trans.` +
+    o.textContent = `${d} · ${s.name || s.source || "—"} · ${s.transitions} trans.` +
       (s.has_audio ? ` · ${fmt(s.duration_s)}` : " · sin audio");
     sel.appendChild(o);
   }

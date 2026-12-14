@@ -125,7 +125,12 @@ class PracticeSession:
             in_session = track.id in self._by_id
             sug = self._suggestion
             followed_plan = (sug is not None and not sug.is_wildcard and sug.track.id == track.id)
-            if sug is not None and sug.track.id != track.id and sug.track.id not in self.struck:
+            # Rojo solo si de verdad se lo saltó: cargó OTRO tema de la lista (nuevo) en vez
+            # de la sugerencia. Recargar uno ya tachado, un tema de fuera o no seguir un
+            # comodín no cuenta (visto en real: se ponían en rojo temas no saltados).
+            if (sug is not None and not sug.is_wildcard and sug.track.id != track.id
+                    and sug.track.id not in self.struck and in_session
+                    and track.id not in self.struck):
                 self.skipped.add(sug.track.id)
             self.skipped.discard(track.id)
             if in_session and track.id not in self.struck:
@@ -158,6 +163,23 @@ class PracticeSession:
                 self._replan_from(self.anchor)
             self._recompute_suggestion()
             return True
+
+    def skip_suggestion(self) -> Track | None:
+        """Botón «Saltar»: la sugerencia actual se marca como saltada y se pasa a la siguiente."""
+        with self._lock:
+            sug = self._suggestion
+            if sug is None:
+                return None
+            if not sug.is_wildcard:
+                self.skipped.add(sug.track.id)
+                self.anchor = sug.track        # la posición avanza sin tacharlo
+            saved = self.settings.wildcard_probability
+            self.settings.wildcard_probability = 0.0
+            try:
+                self._recompute_suggestion()
+            finally:
+                self.settings.wildcard_probability = saved
+            return sug.track
 
     def reroll(self) -> None:
         """Vuelve a calcular la sugerencia (puede salir otro comodín)."""

@@ -18,7 +18,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QActionGroup, QBrush, QColor, QFont, QKeySequence
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog,
+from PySide6.QtWidgets import (QInputDialog, QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog,
                                QDoubleSpinBox, QFrame, QGridLayout, QHBoxLayout, QHeaderView,
                                QLabel, QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
                                QPlainTextEdit, QProgressBar, QPushButton, QSplitter, QTabWidget,
@@ -249,6 +249,13 @@ class HistoryDialog(QDialog):
                                          "Mixcloud o SoundCloud junto con el archivo de audio"))
         self.tracklist_btn.clicked.connect(self._copy_tracklist)
         row.addWidget(self.tracklist_btn)
+        share_btn = QPushButton(tr("📤 Compartir…"))
+        share_btn.setToolTip(tr("Publicar en SoundCloud o Mixcloud y compartir en Instagram, Facebook o X"))
+        share_btn.clicked.connect(self._share)
+        row.addWidget(share_btn)
+        rename_btn = QPushButton(tr("✏ Renombrar"))
+        rename_btn.clicked.connect(self._rename)
+        row.addWidget(rename_btn)
         self.delete_btn = QPushButton(tr("🗑 Borrar"))
         self.delete_btn.setToolTip(tr("Borra de este PC las sesiones elegidas (datos y audio). "
                                       "Ctrl o Mayús + clic para elegir varias"))
@@ -279,7 +286,8 @@ class HistoryDialog(QDialog):
             try:
                 data = load_session(path)
                 label = (f"{data.get('started_at', '')[:16].replace('T', ' ')}  ·  "
-                         f"{data.get('source') or '—'}  ·  {len(data.get('transitions', []))} trans.")
+                         f"{data.get('name') or data.get('source') or '—'}  ·  "
+                         f"{len(data.get('transitions', []))} trans.")
             except Exception:  # noqa: BLE001
                 label = tr("{path} (ilegible)", path=path.name)
             if path.stem in uploaded:
@@ -296,6 +304,32 @@ class HistoryDialog(QDialog):
                                       "Pulsa «Iniciar grabación» para grabar una."))
             listen.setEnabled(False)           # sin sesiones no hay nada que escuchar ni subir
             self.upload_btn.setEnabled(False)
+
+    def _share(self) -> None:
+        item = self.list.currentItem()
+        if item is None:
+            return
+        from .share_dialog import ShareDialog
+        ShareDialog(item.data(Qt.UserRole), self.cfg.cloud.url, self).exec()
+
+    def _rename(self) -> None:
+        item = self.list.currentItem()
+        if item is None:
+            return
+        from ..history.recorder import rename_session
+        path = item.data(Qt.UserRole)
+        try:
+            cur = self._load(path)
+        except Exception:  # noqa: BLE001
+            return
+        name, ok = QInputDialog.getText(self, tr("Nombre de la sesión"), tr("¿Cómo quieres llamar a esta sesión?"),
+                                        text=cur.get("name") or cur.get("source") or "")
+        if not ok or not name.strip():
+            return
+        rename_session(path, name)
+        item.setText(f"{cur.get('started_at', '')[:16].replace('T', ' ')}  ·  {name.strip()}  ·  "
+                     f"{len(cur.get('transitions', []))} trans.")
+        self._select(item, None)
 
     def _copy_tracklist(self) -> None:
         item = self.list.currentItem()
@@ -472,7 +506,13 @@ class PracticePage(QWidget):
 
         # --- sugerencia y lista ------------------------------------------
         self.suggestion = SuggestionPanel()
-        root.addWidget(self.suggestion)
+        sug_row = QHBoxLayout()
+        sug_row.addWidget(self.suggestion, 1)
+        self.skip_button = QPushButton(tr("⏭ Saltar"))
+        self.skip_button.setToolTip(tr("Salta la canción sugerida (queda en rojo) y sugiere la siguiente"))
+        self.skip_button.clicked.connect(self._skip)
+        sug_row.addWidget(self.skip_button)
+        root.addLayout(sug_row)
         self.table = QTableWidget(0, 4)
         self.table.setHorizontalHeaderLabels(["#", tr("Tema"), tr("BPM"), tr("Camelot")])
         self.table.verticalHeader().setVisible(False)
@@ -519,6 +559,9 @@ class PracticePage(QWidget):
         else:
             self.info_label.setStyleSheet("color: #ff9800;")
         root.addWidget(self.info_label)
+        from .upload_card import UploadCard
+        self.upload_card = UploadCard()
+        root.addWidget(self.upload_card)
 
         # --- decks -------------------------------------------------------
         decks_box = QWidget()
@@ -624,10 +667,14 @@ class PracticePage(QWidget):
                     item.setTextAlignment(Qt.AlignCenter)
                 if rebuild:
                     self.table.setItem(row, col, item)
-        if sug is not None and rebuild:
+        # Pedido del usuario: la lista se va desplazando sola; la sugerencia queda arriba con
+        # los dos temas anteriores a la vista.
+        if sug is not None and (rebuild or sug.track.id != getattr(self, "_scrolled_to", None)):
+            self._scrolled_to = sug.track.id
             row = next((i for i, (t, _) in enumerate(entries) if t.id == sug.track.id), None)
             if row is not None:
-                self.table.scrollToItem(self.table.item(row, 1), QAbstractItemView.EnsureVisible)
+                self.table.scrollToItem(self.table.item(max(0, row - 2), 1),
+                                        QAbstractItemView.PositionAtTop)
         self._refresh_suggestion()
 
     def _refresh_suggestion(self) -> None:
@@ -648,6 +695,10 @@ class PracticePage(QWidget):
             key += f"  ({sug.from_anchor.key.label_es})"
         self.suggestion.set_color("wildcard" if sug.is_wildcard else "next")
         self.suggestion.show_track(header, t.display, f"{t.bpm:.1f}" if t.bpm else "—", key)
+
+    def _skip(self) -> None:
+        if self.ctl.session is not None and self.ctl.session.skip_suggestion() is not None:
+            self.refresh_session()
 
     def _row_clicked(self, row: int, _col: int) -> None:
         s = self.ctl.session
@@ -762,9 +813,25 @@ class PracticePage(QWidget):
             self.rec_button.setText(tr("● Iniciar grabación"))
             self.rec_button.setToolTip("")
 
+    def _ask_name(self, path) -> None:
+        """Pedido del usuario: poner nombre a la sesión al guardarla."""
+        from ..history.recorder import load_session, rename_session
+        try:
+            default = load_session(path).get("source") or ""
+        except Exception:  # noqa: BLE001
+            return
+        name, ok = QInputDialog.getText(self, tr("Nombre de la sesión"),
+                                        tr("¿Cómo quieres llamar a esta sesión?"), text=default)
+        if ok and name.strip():
+            try:
+                rename_session(path, name)
+            except OSError:
+                pass
+
     def saved(self, path) -> None:
         msg, self._auto_stop_msg = self._auto_stop_msg, None
         if path:
+            self._ask_name(path)
             self.status((msg + " · " if msg else "") + tr("Sesión guardada en {path}", path=path),
                         20000 if msg else 10000)
             if self.cfg.cloud.auto_upload:
@@ -827,14 +894,15 @@ class PracticePage(QWidget):
             return
         if getattr(self, "_uploader", None) is None:
             self._uploader = CloudUploader(self.cfg, self)
-            self._uploader.progress.connect(lambda text, _f: self.status(tr("Nube: {text}", text=text), 5000))
-            self._uploader.done.connect(lambda out: self.status(
-                tr("Sesión subida a la nube: {url}", url=out.get("review_url", "")), 20000))
-            self._uploader.failed.connect(lambda m: self.status(tr("No se pudo subir a la nube: {error}", error=m),
-                                                                30000))
+            self._uploader.progress.connect(self.upload_card.progress)
+            self._uploader.done.connect(lambda out: (self.upload_card.done(out.get("review_url", "")), self.status(
+                tr("Sesión subida a la nube: {url}", url=out.get("review_url", "")), 20000)))
+            self._uploader.failed.connect(lambda m: (self.upload_card.failed(m), self.status(
+                tr("No se pudo subir a la nube: {error}", error=m), 30000)))
         if self._uploader.busy:
             self.status(tr("Ya se está subiendo otra sesión; sube esta desde el Histórico."), 15000)
             return
+        self.upload_card.start()
         self._uploader.start(path)
 
     def set_compact(self, compact: bool) -> None:
