@@ -55,11 +55,17 @@ def caption(v: StepVisual | None) -> str:
     if v is None:
         return ""
     n = v.deck or 1
+    if v.kind == "shuffle":
+        return tr("Todos los knobs y faders: posiciones al azar")
     if v.kind in ("fader", "knob", "crossfader"):
         pos = {"fader": {1.0: tr("arriba del todo"), 0.0: tr("abajo del todo"), 0.5: tr("a la mitad")},
                "knob": {1.0: tr("al máximo"), 0.0: tr("al mínimo"), 0.5: tr("en el centro")},
                "crossfader": {1.0: tr("a la derecha (B)"), 0.0: tr("a la izquierda (A)"),
                               0.5: tr("en el centro")}}[v.kind].get(v.target if v.target is not None else -1, "")
+        if v.kind == "fader" and v.pairs:
+            names = {1.0: tr("arriba del todo"), 0.0: tr("abajo del todo"), 0.5: tr("a la mitad")}
+            return " · ".join(tr("Fader del deck {n}: {pos}", n=d, pos=names.get(tg if tg is not None else -1, ""))
+                              for d, tg in v.pairs)
         if v.kind == "fader":
             return tr("Fader del deck {n}: {pos}", n=n, pos=pos)
         if v.kind == "crossfader":
@@ -242,18 +248,22 @@ class StepPicture(QWidget):
 
     # --- escenas ----------------------------------------------------------------------------
     def _draw_mixer(self, p: QPainter, area: QRectF, v: StepVisual) -> None:
-        decks = {d: tg for d, tg in v.pairs} if v.pairs else {v.deck: v.target}
+        decks = ({d: None for d in (1, 2, 3, 4)} if v.kind == "shuffle"
+                 else {d: tg for d, tg in v.pairs} if v.pairs else {v.deck: v.target})
         n = 4 if max(d or 1 for d in decks) > 2 else 2
         order = list(decks)
 
-        def anim(d):
-            # Con dos decks se mueve primero uno y después el otro (mitad del tiempo cada uno).
+        shuffle = v.kind == "shuffle"
+
+        def anim(d, j=0):
+            if shuffle:                       # posiciones al azar (fijas por deck y mando)
+                return ((d * 7 + j * 5) % 11) / 10
+            # Con varios decks se mueven uno detrás de otro, en el orden del paso.
             if len(order) < 2:
                 return self._anim(decks[d])
             tg = 0.5 if decks[d] is None else decks[d]
             s0 = _start(tg)
-            pr = self._progress()
-            k = min(1.0, pr * 2) if order.index(d) == 0 else max(0.0, pr * 2 - 1)
+            k = min(1.0, max(0.0, self._progress() * len(order) - order.index(d)))
             return s0 + (tg - s0) * k
         gap = 8.0
         legend = 40.0 if n > 2 else 0.0              # con 4 decks no caben los nombres en cada canal
@@ -276,7 +286,7 @@ class StepPicture(QWidget):
             p.drawText(QRectF(strip.left(), strip.top() + 3, sw, 14), Qt.AlignCenter, f"DECK {d}")
             for j, name in enumerate(MIXER_KNOBS):
                 cy = strip.top() + head + step * (j + 0.5)
-                active = here and v.kind == "knob" and v.control == name
+                active = here and (shuffle or (v.kind == "knob" and v.control == name))
                 p.setPen(_c("TEXT") if active else _c("TEXT_DIM"))
                 p.setFont(self._font(7 if active else 6.5, bold=active))
                 if legend:
@@ -290,14 +300,14 @@ class StepPicture(QWidget):
                     p.drawText(QRectF(strip.left() + 3, cy - 7, cx - rad * 1.3 - strip.left() - 8, 14),
                                Qt.AlignVCenter | Qt.AlignRight, name)
                 # El knob que hay que tocar, más grande.
-                self._knob(p, QPointF(cx, cy), rad * 1.3 if active else rad,
-                           anim(d) if active else 0.5, active)
-            active = here and v.kind == "fader"
+                self._knob(p, QPointF(cx, cy), rad * 1.3 if active and not shuffle else rad,
+                           anim(d, j) if active else 0.5, active)
+            active = here and v.kind in ("fader", "shuffle")
             slot = QRectF(strip.center().x() - 2.5, strip.top() + head + knob_zone + 4, 5, fader_h - 14)
             p.setPen(Qt.NoPen)
             p.setBrush(_c("BG"))
             p.drawRoundedRect(slot, 2, 2)
-            val = anim(d) if active else 0.7
+            val = anim(d, 9) if active else 0.7
             cy = slot.bottom() - val * slot.height()
             cap = QRectF(strip.center().x() - sw * 0.27, cy - 6, sw * 0.54, 12)
             if active:
@@ -308,6 +318,7 @@ class StepPicture(QWidget):
             p.drawRoundedRect(cap, 3, 3)
 
     _draw_fader = _draw_mixer
+    _draw_shuffle = _draw_mixer
 
     def _draw_knob(self, p: QPainter, area: QRectF, v: StepVisual) -> None:
         if v.control == "LEVEL":

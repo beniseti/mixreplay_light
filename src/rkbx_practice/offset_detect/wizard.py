@@ -423,6 +423,102 @@ def scan_range_pair(console: Console, mem: Memory, field: str, a: int, b: int
     return ca, cb
 
 
+# ---------------------------------------------------------------------------
+# Varios decks a la vez (decisión del usuario, 14 diciembre 2026: «calibrar los faders de los decks
+# seleccionados todos de golpe»; y antes, mandos en posiciones al azar)
+# ---------------------------------------------------------------------------
+MULTI_FIELDS = {"fader", "eq_low", "eq_mid", "eq_high", "gain", "color_fx"}
+SHUFFLE_TEXT = ("Antes de empezar: pon los knobs (TRIM, EQ, COLOR) y los faders de canal de todos los decks en "
+                "posiciones al azar, distintas entre sí (que no estén todos en el centro ni todos iguales)")
+# Tras «todos arriba» y «todos abajo», cada deck sigue su propio patrón (1 = arriba/máximo, 0 = abajo/
+# mínimo): distinto en cada deck y con algún 1. Lo que siga el de un deck es de ese deck; la tabla de la
+# controladora (no cambia con el ratón) y lo que copia otro deck no siguen ninguno.
+MULTI_CODES = {2: {1: (1, 0), 2: (0, 1)},
+               3: {1: (1, 0, 0), 2: (0, 1, 0), 3: (0, 0, 1)},
+               4: {1: (1, 0, 0), 2: (0, 1, 0), 3: (0, 0, 1), 4: (1, 1, 0)}}
+
+
+def _multi_text(field: str, targets: list[tuple[int, float]]) -> str:
+    """Un paso con varios decks: «Gira el TRIM: primero el del deck 3 al máximo, después el del deck 1…».
+    El orden cambia en cada paso: así un valor «último mando tocado» no sigue el patrón de ningún deck."""
+    if field == "fader":
+        name, words = "los faders de canal", {1.0: "arriba del todo", 0.0: "abajo del todo", 0.5: "a la mitad"}
+        verb = "Pon"
+    else:
+        name = {"eq_low": "el EQ de graves (LOW)", "eq_mid": "el EQ de medios (MID)",
+                "eq_high": "el EQ de agudos (HI)", "gain": "el TRIM", "color_fx": "el knob COLOR"}[field]
+        words, verb = {1.0: "al máximo", 0.0: "al mínimo", 0.5: "en el centro"}, "Gira"
+    parts = [f"el del deck {d} {words[t]}" for d, t in targets]
+    if len(parts) == 1:
+        return f"{verb} {name}: {parts[0]}"
+    return f"{verb} {name}: primero " + ", después ".join(parts[:-1]) + f" y después {parts[-1]}"
+
+
+def scan_range_multi(console: Console, mem: Memory, field: str, decks: list[int]) -> dict[int, list[Candidates]]:
+    """Un mando de 2-4 decks con el mismo rastreo: unos 5-6 pasos para todos (antes, 4-6 por deck)."""
+    decks = sorted(decks)
+    codes = MULTI_CODES[len(decks)]
+    by_index = {d: codes[i + 1] for i, d in enumerate(decks)}
+    order = list(decks)
+    prev: dict[int, float | None] = {d: None for d in decks}
+    pending = set(decks)       # decks que un valor «último mando tocado / movido» aún podría imitar
+
+    def step(levels: dict[int, float]) -> None:
+        """Los que no cambian, primero; el último en moverse es uno que cambia y queda distinto que
+        los decks de `pending`: el «último mando movido» deja de imitarlos (y salen de `pending`)."""
+        nonlocal order
+        order = order[1:] + order[:1]
+        changing = [d for d in order if prev[d] != levels[d]]
+        still = [d for d in order if d not in changing]
+        last = max(changing, key=lambda d: sum(levels[e] != levels[d] for e in pending), default=None)
+        seq = still + [d for d in changing if d != last] + ([last] if last is not None else [])
+        if last is not None:
+            pending.difference_update({e for e in pending if levels[e] != levels[last]})
+        prev.update(levels)
+        console.action(_multi_text(field, [(d, levels[d]) for d in seq]))
+
+    big = lambda x: finite(x) & (x > 0.05) & (x < 20000)
+    step({d: 1.0 for d in decks})
+    shared = [first_scan(mem, dt, big, save_as="hi") for dt in ("f32", "f64")]
+    step({d: 0.0 for d in decks})
+    half = lambda v, s: v.astype(np.float64) < s["hi"].astype(np.float64) * 0.5 - 1e-6
+    shared = [refine(mem, c, half, save_as="lo") for c in shared]
+    console.say("    todos: " + ", ".join(_summary(c) for c in shared))
+
+    def near(key):
+        return lambda v, s: np.abs(v.astype(np.float64) - s[key]) <= 1e-3 + np.abs(s[key]) * 0.01
+
+    per = {d: [Candidates(c.dtype, c.addresses.copy(), {k: v.copy() for k, v in c.saved.items()}) for c in shared]
+           for d in decks}
+    n_steps = len(next(iter(codes.values())))
+    for _round in range(2):
+        for k in range(n_steps):
+            step({d: float(by_index[d][k]) for d in decks})
+            for d in decks:
+                per[d] = [refine(mem, c, near("hi" if by_index[d][k] else "lo")) for c in per[d]]
+            console.say("    " + " · ".join(f"deck {d}: " + ", ".join(_summary(c) for c in per[d]) for d in decks))
+        if all(sum(len(c) for c in per[d]) <= 5 for d in decks):
+            break
+    step({d: 0.5 for d in decks})
+    between = (lambda v, s: (v > np.minimum(s["lo"], s["hi"]) + np.abs(s["hi"] - s["lo"]) * 0.002)
+               & (v < np.maximum(s["lo"], s["hi"]) - np.abs(s["hi"] - s["lo"]) * 0.002))
+    for d in decks:
+        per[d] = [refine(mem, c, between, save_as="mid") for c in per[d]]
+    console.say("    " + " · ".join(f"deck {d}: " + ", ".join(_summary(c) for c in per[d]) for d in decks))
+    return per
+
+
+def _multi_decks(field: str, deck: int, plan: list, done: set, known: dict) -> list[int]:
+    """Decks del plan que se calibran de golpe con `deck` (ninguno de ellos conocido aún)."""
+    if field not in MULTI_FIELDS:
+        return []
+    decks = sorted({d for f, d in plan if f == field and d is not None and (f, d) not in done
+                    and (f, d) not in known})
+    if deck not in decks or len(decks) < 2 or any(f == field and d is not None for f, d in known):
+        return []
+    return decks[:4]
+
+
 def _pair_for(field: str, deck: int, plan: list, done: set, known: dict) -> int | None:
     """Otro deck del plan con el mismo dato pendiente (primero el siguiente) para calibrarlos juntos."""
     pending = {d for f, d in plan if f == field and d is not None and d != deck and (f, d) not in done}
@@ -1887,6 +1983,17 @@ def run(mem: Memory, version: str, decks: list[int], fields: list[str], console:
             commit_ranked(field, deck, find_stable(console, mem, field, deck, get_pmap, state["known"], previous,
                                                    hints, tracks=ts))
             continue
+        elif deck is not None and (group := _multi_decks(field, deck, plan, done_pairs, state["known"])):
+            label = "fader de canal" if field == "fader" else RANGE_SCANS[field][3]
+            console.say(f"\n===== {label.upper()}: DECKS {', '.join(map(str, group))} A LA VEZ =====")
+            if not state.get("shuffled"):          # una vez, justo antes del primer mando de varios decks
+                console.action(SHUFFLE_TEXT)
+                state["shuffled"] = True
+            per = scan_range_multi(console, mem, field, group)
+            for d in group:
+                done_pairs.add((field, d))
+                items += [Found(field, d, a, dt, ex) for a, dt, ex in
+                          _range_picks(console, per[d], f"{label} deck {d}", mem=mem, field=field)]
         elif field == "fader":
             cands, _extra = scan_range_control(
                 console, mem, "fader", f"Baja el fader de canal del deck {deck} del todo",

@@ -511,6 +511,7 @@ EN: dict[str, str] = {
     "no toques el otro deck": "don't touch the other deck",
     "con el ratón": "with the mouse",
     "con la controladora": "with the controller",
+    "Todos los knobs y faders: posiciones al azar": "All knobs and faders: random positions",
     "Fader del deck {n}: {pos}": "Deck {n} fader: {pos}",
     "Crossfader: {pos}": "Crossfader: {pos}",
     "Beat FX LEVEL/DEPTH: {pos}": "Beat FX LEVEL/DEPTH: {pos}",

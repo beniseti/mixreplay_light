@@ -121,8 +121,35 @@ class ScriptedConsole:
         m = re.search(r"deck (\d)", text)
         return int(m.group(1)) if m else 1
 
+    def set_control(self, t, deck, pos):
+        """Un mando de un deck en un paso de varios decks a la vez."""
+        s = self.rb.state[deck]
+        if "fader" in t:
+            s["fader"] = 0.47 if pos == 0.5 else pos
+        elif "eq de graves" in t:
+            s["eq"] = pos
+
+    def multi_action(self, t) -> bool:
+        """Pasos de calibración de varios decks a la vez y el de posiciones al azar."""
+        rb = self.rb
+        if "posiciones al azar" in t:
+            for st in rb.state.values():
+                st["fader"] = round(rb.rng.uniform(0.1, 0.9), 3)
+                st["eq"] = round(rb.rng.uniform(0.1, 0.9), 3)
+            rb.flush()
+            return True
+        if "primero el del deck" not in t:
+            return False
+        for d, where in re.findall(r"deck (\d) ([^,]+?)(?=,| y después|$)", t):
+            pos = 1.0 if ("arriba" in where or "máximo" in where) else 0.0 if ("abajo" in where or "mínimo" in where) else 0.5
+            self.set_control(t, int(d), pos)
+            rb.flush()
+        return True
+
     def action(self, text):
         rb, t = self.rb, text.lower()
+        if self.multi_action(t):
+            return
         n = self._deck(t)
         s = rb.state[n]
         if "primer tema" in t:

@@ -57,6 +57,7 @@ Con Rekordbox abierto, `python -m rkbx_practice live` (o la ventana) muestra cad
 ## 6. Lo que ya hace solo el asistente
 
 - Pide **el ratón** en cada paso de fader, EQ, TRIM y COLOR.
+- Calibra **todos los decks a la vez** (fader, EQ, TRIM, COLOR): primero pide poner todos los mandos en posiciones al azar; después todos arriba, todos abajo, 2-3 pasos en los que cada deck tiene su propio patrón y todos al centro. Unos 6 pasos para 4 decks.
 - Si el dato está dentro de un objeto con vtable, lo guarda **por objeto** (con `vtable_match` si hay un objeto por deck) y deduce los demás decks cambiando solo el número de deck.
 - Si otra versión guardó ese dato por objeto, **para el rastreo** en cuanto aparece una dirección con la misma forma.
 - Descarta los valores de pantalla (rangos simétricos) y prefiere los de 0 a 1.

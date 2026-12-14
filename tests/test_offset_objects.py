@@ -123,3 +123,36 @@ def test_cross_check_finds_deck_copying_another():
     result = cross_check(hands, mem, known)
     assert result == {("eq_low", 1): False, ("eq_low", 2): True, ("eq_low", 3): False}
     assert "CONTROLADORA" in hands.texts[0] and "CONTROLADORA" not in hands.texts[1]
+
+
+def test_multi_scan_four_decks_at_once():
+    """4 decks de golpe: cada uno sale con su dirección; la tabla de la controladora (no sigue al
+    ratón) y un «último mando tocado» no salen en ningún deck."""
+    import re
+    from rkbx_practice.offset_detect.wizard import scan_range_multi
+    mem, objs = make_mem()
+    glob = mem.module_base + 0x800            # controladora: no cambia con el ratón
+    last = HEAP + 0x3000                      # último mando tocado
+    mem.fake.write_f64(glob, 0.7)
+    vals = {d: 0.4 for d in objs}
+
+    class Hands:
+        n = 0
+
+        def say(self, _t):
+            pass
+
+        def action(self, text):
+            Hands.n += 1
+            for d, where in re.findall(r"deck (\d) ([^,]+?)(?=,| y después|$)", text):
+                v = 1.0 if "máximo" in where else 0.0 if "mínimo" in where else 0.5
+                vals[int(d)] = v
+                mem.fake.write_f64(objs[int(d)] + 0x80, v)
+                mem.fake.write_f64(last, v)
+
+    per = scan_range_multi(Hands(), mem, "eq_low", [1, 2, 3, 4])
+    for d in (1, 2, 3, 4):
+        addrs = [int(a) for c in per[d] for a in c.addresses.tolist()]
+        assert objs[d] + 0x80 in addrs, d
+        assert glob not in addrs and last not in addrs
+    assert Hands.n <= 6                       # todos arriba, todos abajo, 3 patrones y el centro

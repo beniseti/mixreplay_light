@@ -247,7 +247,13 @@ def test_step_picture_follows_the_wizard(env):
     assert {(v.kind, v.target) for v in pictures} >= {("fader", 1.0), ("fader", 0.0), ("fader", 0.5)}
     assert dlg.picture.visual is None             # al terminar, dibujo en reposo
     from rkbx_practice.ui.step_picture import caption
-    assert caption(pictures[0]).startswith("Fader del deck 1")
+    assert pictures[0].kind == "shuffle"          # antes, mandos en posiciones al azar
+    faders = [v for v in pictures if v.kind == "fader"]
+    assert caption(faders[0]).startswith("Fader del deck")      # varios decks a la vez: «Fader del deck 2 · …»
+    assert any(len(v.pairs) == 2 for v in faders)
+    for v in (pictures[0], faders[0]):
+        dlg.picture.show_step(v)
+        dlg.picture.grab()                        # se pinta sin errores
     dlg.picture.show_step(pictures[0])
     dlg.picture.grab()                            # se pinta sin errores
     dlg.done(0)

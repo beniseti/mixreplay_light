@@ -21,7 +21,7 @@ class StepVisual:
     """Un paso dibujable.
 
     kind: ``fader``, ``knob``, ``crossfader``, ``pitch``, ``load``, ``play``, ``master``, ``button``,
-    ``select`` o ``type``.
+    ``select``, ``type`` o ``shuffle`` (todos los mandos a posiciones al azar).
     target: posición pedida (0..1 en faders, knobs y crossfader; en el pitch, la fracción: 0.03 = +3 %).
     label: tema que hay que cargar, opción que hay que elegir…
     also: lo que se hace además en el mismo paso: ``zero_pitch``, ``move_pitch``, ``keep_pitch``,
@@ -53,9 +53,9 @@ def _quoted(text: str) -> str:
 def _level(t: str) -> float | None:
     if "centro" in t or "mitad" in t:
         return 0.5
-    if any(w in t for w in ("mínimo", "izquierda", "baja ")) or t.startswith("baja"):
+    if any(w in t for w in ("mínimo", "izquierda", "baja ", "abajo")) or t.startswith("baja"):
         return 0.0
-    if any(w in t for w in ("máximo", "derecha", "sube ")) or t.startswith("sube"):
+    if any(w in t for w in ("máximo", "derecha", "sube ", "arriba")) or t.startswith("sube"):
         return 1.0
     return None
 
@@ -89,6 +89,16 @@ def step_visual(text: str) -> StepVisual | None:
         return None
     t = text.lower()
     deck = _deck(t)
+    if "posiciones al azar" in t:
+        return StepVisual("shuffle")
+    if "primero el del deck" in t:
+        found = re.findall(r"deck (\d) ([^,]+?)(?=,| y después|$)", t)
+        pairs = tuple((int(d), _level(rest)) for d, rest in found)
+        if "fader" in t:
+            return StepVisual("fader", pairs[0][0], "FADER", pairs[0][1], also=_also(t), pairs=pairs)
+        for words, control in KNOBS.items():
+            if words in t:
+                return StepVisual("knob", pairs[0][0], control, pairs[0][1], also=_also(t), pairs=pairs)
     if "crossfader" in t:
         return StepVisual("crossfader", None, "", _level(t))
     if "fader de canal" in t:

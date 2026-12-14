@@ -51,8 +51,27 @@ class FxConsole(ScriptedConsole):
         self.typed = iter(["FILTER", "ECHO", "PITCH"])
         self.asked = []
 
+    def set_control(self, t, deck, pos):
+        fx = self.rb.fx
+        if "trim" in t:
+            fx["gain"][deck] = pos
+        elif "knob color" in t:
+            if pos != fx["color"][deck]:
+                fx["moved_color"] = pos
+            fx["color"][deck] = pos
+            fx["last_color"] = pos
+        else:
+            super().set_control(t, deck, pos)
+
     def action(self, text):
         rb, t = self.rb, text.lower()
+        if "posiciones al azar" in t:
+            for d in list(rb.fx["gain"]):
+                rb.fx["gain"][d] = round(rb.rng.uniform(0.1, 0.9), 3)
+            for d in list(rb.fx["color"]):
+                rb.fx["color"][d] = round(rb.rng.uniform(0.1, 0.9), 3)
+        if self.multi_action(t):
+            return
         fx = rb.fx
         pos = 0.0 if ("mínimo" in t or "izquierda" in t) else 1.0 if ("máximo" in t or "derecha" in t) else 0.5
         name = re.search(r"«(.+?)»", text)
