@@ -325,8 +325,9 @@ export class LightFx {
       const beat = Math.floor((now - b.since) / beatMs);
       const ph = ((now - b.since) % beatMs) / beatMs;
       const mine = (b.zone + beat) % 2 === 0;
-      const lo = b.floor >= 0 ? b.floor : 0.35;
-      return mine ? scale(b.color, lo + (1 - lo) * Math.pow(1 - ph, 2)) : scale(b.color2, lo);
+      // Sin `floor`: la parte que no toca, apagada (pedido del usuario); la que toca baja hasta 35 %
+      const lo = b.floor >= 0 ? b.floor : 0.35, off = b.floor >= 0 ? b.floor : 0;
+      return mine ? scale(b.color, lo + (1 - lo) * Math.pow(1 - ph, 2)) : scale(b.color2, off);
     }
     if (b.mode === "wave") {                        // ola que recorre la sala: una vuelta cada `beats` beats
       const cycle = beatMs * b.beats;
@@ -345,7 +346,7 @@ export class LightFx {
     if (b.mode === "chase") {                       // la luz recorre las zonas, una por paso
       const step = Math.floor((now - b.since) / (beatMs * b.beats));
       const ph = ((now - b.since) % (beatMs * b.beats)) / (beatMs * b.beats);
-      const lo = b.floor >= 0 ? b.floor : 0.4, off = b.floor >= 0 ? b.floor : 0.06;
+      const lo = b.floor >= 0 ? b.floor : 0.4, off = b.floor >= 0 ? b.floor : 0;     // resto apagado
       return step % b.count === b.pos ? scale(b.color, lo + (1 - lo) * (1 - ph)) : scale(b.color, off);
     }
     return b.color;

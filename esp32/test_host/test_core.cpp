@@ -108,6 +108,10 @@ int main() {
     if (lum(px) > 200) ++litZones;
   }
   CHECK(litZones == 1);
+  int darkZones = 0;                        // sin `floor`, las demás zonas quedan apagadas del todo
+  for (int z = 0; z < 9; ++z)
+    if (lum(all[z / 3][(z % 3) * 10]) == 0) ++darkZones;
+  CHECK(darkZones == 8);
 
   // alternate: pares e impares opuestos
   Command al;
@@ -117,10 +121,14 @@ int main() {
   al.bpm = 120;
   al.phase = 0;
   e.apply(al, 40000);
-  e.render(40200, out);                     // primer beat: zonas pares con el color, impares con color2
-  CHECK(s0[10].r > 100 && s0[0].b > 50 && s0[0].r == 0);
+  e.render(40200, out);                     // primer beat: zonas pares encendidas, impares apagadas
+  CHECK(s0[10].r > 100 && lum(s0[0]) == 0);
   e.render(40700, out);                     // siguiente beat: se intercambian
-  CHECK(s0[0].r > 100 && s0[10].b > 50 && s0[10].r == 0);
+  CHECK(s0[0].r > 100 && lum(s0[10]) == 0);
+  al.floor = 0.3f;                          // con `floor`, la parte que no toca se ve con color2
+  e.apply(al, 41000);
+  e.render(41200, out);
+  CHECK(s0[0].b > 20 || s0[10].b > 20);
 
   // wave y twinkle: se mueven (dos instantes distintos dan colores distintos)
   Command wv;

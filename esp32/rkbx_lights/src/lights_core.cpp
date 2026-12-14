@@ -596,14 +596,15 @@ RGB Engine::baseColor(const Base& b, uint32_t now, int zone, float sx, int strip
       uint32_t beat = (uint32_t)(el / bm);
       float ph = fmodf(el, bm) / bm;
       bool mine = ((uint32_t)(zone + 1) + beat) % 2 == 0;
-      float lo = b.floor >= 0 ? b.floor : 0.35f;
-      return mine ? scale(b.color, lo + (1 - lo) * (1 - ph) * (1 - ph)) : scale(b.color2, lo);
+      // Sin `floor`: la parte que no toca, apagada (pedido del usuario); la que toca baja hasta 35 %
+      float lo = b.floor >= 0 ? b.floor : 0.35f, off = b.floor >= 0 ? b.floor : 0.0f;
+      return mine ? scale(b.color, lo + (1 - lo) * (1 - ph) * (1 - ph)) : scale(b.color2, off);
     }
     case Mode::Chase: {                                   // la luz recorre las zonas
       float stepMs = bm * b.beats;
       uint32_t step = (uint32_t)(el / stepMs);
       float ph = fmodf(el, stepMs) / stepMs;
-      float lo = b.floor >= 0 ? b.floor : 0.4f, off = b.floor >= 0 ? b.floor : 0.06f;
+      float lo = b.floor >= 0 ? b.floor : 0.4f, off = b.floor >= 0 ? b.floor : 0.0f;   // resto apagado
       return (step % b.count) == b.pos ? scale(b.color, lo + (1 - lo) * (1 - ph)) : scale(b.color, off);
     }
     case Mode::Wave: {                                    // ola que cruza la sala de izquierda a derecha

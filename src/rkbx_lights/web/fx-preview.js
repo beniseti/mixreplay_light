@@ -93,7 +93,7 @@
       case "alternate": {
         const beat = Math.floor(t / beatMs), ph = (t % beatMs) / beatMs, lo = st.floor >= 0 ? st.floor : 0.35;
         return (px.z + beat) % 2 === 0 ? scale(st.color([150, 0, 255]), lo + (1 - lo) * Math.pow(1 - ph, 2))
-                                       : scale(st.color2([0, 0, 0]), lo);
+                                       : scale(st.color2([0, 0, 0]), st.floor >= 0 ? st.floor : 0);
       }
       case "wave": {
         const cycle = beatMs * (st.beats || 4), ph = (t % cycle) / cycle;
@@ -107,7 +107,7 @@
       }
       case "chase": {
         const stepMs = beatMs * (st.beats || 1), step = Math.floor(t / stepMs), ph = (t % stepMs) / stepMs;
-        const lo = st.floor >= 0 ? st.floor : 0.4, off = st.floor >= 0 ? st.floor : 0.06;
+        const lo = st.floor >= 0 ? st.floor : 0.4, off = st.floor >= 0 ? st.floor : 0;
         return step % m.zones.length === zone.rank ? scale(st.color([255, 120, 0]), lo + (1 - lo) * (1 - ph))
                                                     : scale(st.color([255, 120, 0]), off);
       }
