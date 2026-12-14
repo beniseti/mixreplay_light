@@ -50,3 +50,15 @@ def test_pieces_snap_together_and_are_vented():
     assert "circulo_trozo_final" not in circ          # cerrado: todos llevan clip
     plain = stl.strip_parts(d["recta"], "r", stl.StlOptions(vents=False))
     assert "0 ranuras" in plain[0].note
+
+
+def test_generic_15cm_modules(tmp_path):
+    parts = {p.name: p for p in stl.module_parts()}
+    for n in ("recta", "recta_final", "curva45", "esquina90", "vertical", "vertical_base", "recta_difusor"):
+        assert n in parts
+    for p in parts.values():
+        assert all(_closed(s) for s in p.mesh.shells), p.name
+    lo, hi = parts["recta_final"].mesh.bounds()
+    assert abs((hi[0] - lo[0]) - 150) < 1
+    stl.export_modules(tmp_path)
+    assert (tmp_path / "curva45.stl").exists()

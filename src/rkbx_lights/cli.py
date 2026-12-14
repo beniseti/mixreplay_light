@@ -255,14 +255,20 @@ def cmd_lights_stl(cfg, args) -> int:
     """STL de los soportes de cada tira (ganchos para colgar; la vertical, con base cónica)."""
     from pathlib import Path
     from .layout import normalize_layout
-    from .stl import StlOptions, export, sample_strips
+    from .stl import StlOptions, export, export_modules, sample_strips
+    o = StlOptions(bed_mm=args.bed, strip_width=args.strip_width, diffuser=not args.no_diffuser,
+                   clearance=args.clearance)
+    out = Path(args.out)
+    if not args.layout and not args.sample:
+        for line in export_modules(out, o):
+            _out(line)
+        _out(f"\nGuardado en {out.resolve()}")
+        return 0
     if args.sample:
         strips = sample_strips()
     else:
         strips = [(f"tira{i + 1}", s) for i, s in enumerate(normalize_layout(cfg.lights.layout))]
-    out = Path(args.out)
-    for line in export(strips, out, StlOptions(bed_mm=args.bed, strip_width=args.strip_width,
-                                              diffuser=not args.no_diffuser, clearance=args.clearance)):
+    for line in export(strips, out, o):
         _out(line)
     _out(f"\nGuardado en {out.resolve()}")
     return 0
@@ -461,9 +467,11 @@ def register(sub) -> None:
     sp.add_argument("--session", help="Usar esta sesión grabada (session-….json) en vez de la de la web")
     sp.add_argument("--simulator", action="store_true", help="Enviar también al simulador local")
     sp.set_defaults(func=cmd_lights_demo)
-    sp = li.add_parser("stl", help="Soportes imprimibles en 3D (STL) para las tiras del montaje")
+    sp = li.add_parser("stl", help="Soportes imprimibles en 3D (STL) para las tiras: módulos de 15 cm")
     sp.add_argument("--out", default="stl_luces", help="Carpeta de salida (por defecto stl_luces)")
-    sp.add_argument("--sample", action="store_true", help="Una de cada forma (70 cm) en vez del montaje")
+    sp.add_argument("--layout", action="store_true",
+                    help="Piezas a medida de cada tira del montaje (por defecto: módulos genéricos de 15 cm)")
+    sp.add_argument("--sample", action="store_true", help="Piezas a medida, una de cada forma (70 cm)")
     sp.add_argument("--bed", type=float, default=220.0, help="Lado útil de la cama de la impresora (mm)")
     sp.add_argument("--strip-width", type=float, default=12.0, help="Ancho de la tira LED (mm)")
     sp.add_argument("--no-diffuser", action="store_true", help="Sin difusor")

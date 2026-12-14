@@ -536,6 +536,98 @@ def base_mesh(o: StlOptions) -> Mesh:
     return m
 
 
+# ------------------------------------------------------------------ módulos genéricos
+
+MODULE_MM = 150.0
+
+# nombre → (forma, grados, descripción). Todos miden 15 cm de tira y encajan con el clip.
+MODULES = {
+    "recta": ("line", 0.0, "recta de 15 cm"),
+    "curva45": ("arc", 45.0, "curva de 45° (8 = un círculo de ~38 cm de diámetro)"),
+    "curva22": ("arc", 22.5, "curva suave de 22,5° (16 = un círculo de ~76 cm)"),
+    "esquina90": ("corner", 90.0, "esquina de 90° (7,5 + 7,5 cm), la tira por fuera"),
+}
+
+
+def _module_paths(shape: str, deg: float, o: StlOptions):
+    """Recorrido del módulo (15 cm) y su continuación (donde va el clip, misma curvatura)."""
+    L = MODULE_MM + o.clip_len
+    if shape == "corner":
+        st = StripLayout(leds=1, segments=1, shape="corner", bend=deg, split=(MODULE_MM / 2) / L)
+        pts = _keep_corners([shape_local(st, i / 400, L) for i in range(401)])
+    elif shape == "arc":
+        st = StripLayout(leds=1, segments=1, shape="arc", bend=deg * L / MODULE_MM)
+        pts = [shape_local(st, i / 60, L) for i in range(61)]
+    else:
+        pts = [(0.0, 0.0), (L, 0.0)]
+    return sub_path(pts, 0.0, MODULE_MM), sub_path(pts, MODULE_MM, L), _front_side(sub_path(pts, 0.0, MODULE_MM))
+
+
+def module_parts(o: StlOptions | None = None) -> list[Part]:
+    """Juego de módulos genéricos de 15 cm: cada forma con clip (encaja en el siguiente) y su
+    versión «final» sin clip, su difusor, y la columna vertical con su base cónica."""
+    o = o or StlOptions()
+    prof, h = wall_profile(o)
+    hooks = hook_profiles(o, h)
+    parts: list[Part] = []
+    for name, (shape, deg, desc) in MODULES.items():
+        piece, nxt, side = _module_paths(shape, deg, o)
+        for clip in (True, False):
+            m = Mesh()
+            vents = _wall(m, piece, side, o)
+            hp = sub_path(piece, MODULE_MM / 2 - o.hook_width / 2, MODULE_MM / 2 + o.hook_width / 2)
+            if shape == "corner":   # el gancho no puede ir en el vértice
+                hp = sub_path(piece, MODULE_MM / 4 - o.hook_width / 2, MODULE_MM / 4 + o.hook_width / 2)
+            for hpro in hooks:
+                m.add(sweep(hpro, frames_along(hp, side)))
+            if clip:
+                _wall_clip(m, sub_path(piece, MODULE_MM - o.clip_len, MODULE_MM), nxt, side, o, h)
+            parts.append(Part(f"{name}" if clip else f"{name}_final", m,
+                              note=f"{desc}, {vents} ranuras" + (", con clip" if clip else ", sin clip (el último)")))
+        if o.diffuser:
+            dm = Mesh()
+            dm.add(sweep(diffuser_profile(o, h), frames_along(piece, side)))
+            parts.append(Part(f"{name}_difusor", dm, note=f"difusor de la {desc.split(' (')[0]}"))
+    for clip in (True, False):
+        col = Mesh()
+        vents = _column(col, MODULE_MM, o)
+        if clip:
+            _column_clip(col, MODULE_MM, o)
+        parts.append(Part("vertical" if clip else "vertical_final", col,
+                          note=f"columna de 15 cm, {vents} ranuras" + (", con clip" if clip else ", sin clip (la de arriba)")))
+    if o.diffuser:
+        dm = Mesh()
+        dm.add(sweep(column_diffuser_profile(o), frames_along([(0.0, 0.0), (MODULE_MM - o.clip_len - 1.0, 0.0)], 1.0)))
+        parts.append(Part("vertical_difusor", dm, note="difusor de la columna"))
+    parts.append(Part("vertical_base", base_mesh(o), note=f"base cónica; la primera columna entra {o.socket_depth:.0f} mm"))
+    return parts
+
+
+def export_modules(out: Path, o: StlOptions | None = None) -> list[str]:
+    o = o or StlOptions()
+    out.mkdir(parents=True, exist_ok=True)
+    lines = [f"Módulos de 15 cm para las tiras LED (tira de {o.strip_width:.0f} mm de ancho)", ""]
+    for p in module_parts(o):
+        p.mesh.write(out / f"{p.name}.stl", p.name)
+        lo, hi = p.mesh.bounds()
+        size = " × ".join(f"{hi[i] - lo[i]:.0f}" for i in range(3))
+        lines.append(f"  {p.name}.stl  ({size} mm)  {p.note}")
+    lines += ["", *_HOW]
+    (out / "LEEME.txt").write_text("\n".join(lines), encoding="utf-8")
+    return lines
+
+
+_HOW = [
+    "Cómo montar: cada módulo cubre 15 cm de tira; se encadenan con el clip del final (encaja a",
+    "presión por detrás y por encima del siguiente). Imprime tantos como haga falta para el largo",
+    "de tu tira y, para el último de cada tira, la versión «_final» (sin clip). Mezcla rectas,",
+    "curvas y esquinas para hacer la forma (8 curvas de 45° = un círculo).",
+    "Cómo imprimir: PLA o PETG, capa 0,2 mm, 3 perímetros, sin soportes, tal como salen.",
+    "Difusor: plástico transparente (mejor PETG). Si los encajes van flojos o duros: --clearance.",
+    "Columna: tumbada, de espaldas; la base con la parte ancha en la cama.",
+]
+
+
 SAMPLE = {
     "recta": dict(shape="line"),
     "arco": dict(shape="arc"),
