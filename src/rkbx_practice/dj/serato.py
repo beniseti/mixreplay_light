@@ -191,6 +191,8 @@ class _DeckClock:
         self.position = 0.0
         self.presses_at_load = 0
         self.last_t: float | None = None
+        self.mem_pos: float | None = None   # última posición leída de la memoria
+        self.mem_t: float | None = None     # cuándo cambió por última vez
 
 
 class SeratoSource:
@@ -212,6 +214,7 @@ class SeratoSource:
         self._clocks = {n: _DeckClock() for n in range(1, self.decks + 1)}
         self._connected = False
         self.version = None
+        self._mempos = None          # posición por memoria (si se ha calibrado; memory_position.py)
 
     def connect(self) -> ConnectionStatus:
         from ..live.sources import SourceError
@@ -231,10 +234,25 @@ class SeratoSource:
                 self._midi = None
                 notes.append(f"Sin mandos de la controladora: {exc}")
         self._connected = True
-        msg = ("Serato: tema por el historial; fader y EQ por la controladora; posición estimada "
-               "(sin loops ni hot cues).")
+        exact = False
+        if self.scfg.memory_position:
+            from .memory_position import MemoryPosition
+            if self._mempos is None:
+                self._mempos = MemoryPosition("serato", SeratoBackend.process_names, self.decks)
+            exact = self._mempos.connect()
+            notes.append(f"Posición: {self._mempos.message}.")
+        msg = ("Serato: tema por el historial; fader y EQ por la controladora; posición " +
+               ("leída de la memoria." if exact else "estimada (sin loops ni hot cues)."))
+        # Qué da cada deck (Mixlight necesita posición exacta y fader, sección 19)
+        deck_fields = tuple(
+            (n, tuple(sorted({"track_path", "bpm"} | ({"fader", "eq_low", "eq_mid", "eq_high", "gain"}
+                                                     if self._midi is not None else set())
+                             | (set(self._mempos.fields.get(n, ())) if exact else set()))))
+            for n in range(1, self.decks + 1))
         # Sin controladora sigue viendo qué tema se carga (tachado): no es el modo limitado
-        return ConnectionStatus(ConnectionMode.FULL, None, " ".join([msg] + notes), software="Serato DJ")
+        return ConnectionStatus(ConnectionMode.FULL, self._mempos.version if exact else None,
+                                " ".join([msg] + notes), software="Serato DJ", deck_fields=deck_fields,
+                                offsets_from=self._mempos.from_version if exact else None)
 
     def _poll_history(self, now: float, errors: list[str]) -> None:
         if now - self._last_poll < self.scfg.history_poll_ms / 1000.0:
@@ -264,6 +282,7 @@ class SeratoSource:
         now = self._clock()
         errors: list[str] = []
         self._poll_history(now, errors)
+        mem = self._mempos.read() if self._mempos is not None and self.scfg.memory_position else {}
         decks = []
         range_pct = self.scfg.pitch_range_pct
         for n in range(1, self.decks + 1):
@@ -282,17 +301,28 @@ class SeratoSource:
             presses = self.controls.presses(n)
             if c.entry_id != entry["id"]:
                 c.entry_id, c.position, c.presses_at_load, c.last_t = entry["id"], 0.0, presses, now
+                c.mem_pos = c.mem_t = None
             playing = (presses - c.presses_at_load) % 2 == 1 if self._midi is not None else None
             if playing and c.last_t is not None:
                 c.position += (now - c.last_t) * factor
             c.last_t = now
             track = self._track(entry)
             base_bpm = (track.bpm if track and track.bpm else None) or entry.get("bpm")
+            m = mem.get(n, {})
+            if "position" in m:                    # exacta (memoria): también vale para saber si suena
+                if c.mem_pos is not None and abs(m["position"] - c.mem_pos) > 1e-3:
+                    playing = True
+                elif c.mem_pos is not None and c.mem_t is not None and now - c.mem_t > 0.3:
+                    playing = False
+                if c.mem_pos is None or abs(m["position"] - c.mem_pos) > 1e-3:
+                    c.mem_pos, c.mem_t = m["position"], now
+                c.position = m["position"]
+            bpm = m.get("bpm") or (round(base_bpm * factor, 2) if base_bpm else None)
             decks.append(DeckState(
                 deck=n, track_path=entry["path"] or f"serato:{entry['id']}",
                 track_id=track.id if track else None,
-                bpm=round(base_bpm * factor, 2) if base_bpm else None,
-                position_s=c.position if self._midi is not None else None,
+                bpm=bpm,
+                position_s=c.position if (self._midi is not None or "position" in m) else None,
                 fader=self.controls.get(n, "fader"), eq_low=self.controls.get(n, "eq_low"),
                 eq_mid=self.controls.get(n, "eq_mid"), eq_high=self.controls.get(n, "eq_high"),
                 gain=self.controls.get(n, "gain"), playing=playing))
@@ -308,6 +338,8 @@ class SeratoSource:
         if self._history is not None:
             self._history.close()
         self._midi = None
+        if self._mempos is not None:
+            self._mempos.close()
         self._connected = False
 
 

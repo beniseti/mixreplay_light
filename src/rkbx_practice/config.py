@@ -54,6 +54,8 @@ class SeratoConfig:
     pitch_range_pct: float = 8.0          # recorrido del slider de tempo en Serato (±8 % por defecto)
     history_poll_ms: int = 250
     copy_before_open: bool = True
+    # Posición por memoria si se ha calibrado (dj/memory_position.py; sin tabla no se lee nada).
+    memory_position: bool = True
 
 
 @dataclass
