@@ -250,6 +250,14 @@ class LightsWebServer:
                         self._send(302, b"", "text/plain", {"Location": "/escenario/" + (f"?{q}" if q else "")})
                         return
                     name = path.strip("/")
+                    if name == "simulador":           # el menú común lleva aquí: se arranca y se abre
+                        try:
+                            url = srv.lights.start_simulator()
+                        except Exception:  # noqa: BLE001
+                            url = None
+                        if url:
+                            self._send(302, b"", "text/plain", {"Location": url})
+                            return
                     if name in PAGES:
                         if not path.endswith("/"):
                             q = urlsplit(self.path).query
