@@ -561,7 +561,7 @@ footer p { max-width: 40em; margin-top: 8px; }
   }).catch(() => {});
 
   // Ya ha entrado: «Entrar» lleva a su cuenta
-  fetch("/api/v1/session", {credentials: "same-origin", headers: {"X-Lang": LANG}}).then((r) => r.json()).then((d) => { if (d.logged_in) { $("navEnter").textContent = "Mi cuenta"; $("navEnter").href = "/cuenta"; } }).catch(() => {});
+  fetch("/api/v1/session", {credentials: "same-origin", headers: {"X-Lang": LANG}}).then((r) => r.json()).then((d) => { if (d.logged_in) { $("navEnter").textContent = d.is_admin ? "Administración" : "Mi cuenta"; $("navEnter").href = d.is_admin ? "/admin" : "/cuenta"; } }).catch(() => {});
 })();
 </script>
 </body>

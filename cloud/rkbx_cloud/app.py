@@ -476,7 +476,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
             mail.send(s, s.support_email, f"[{s.brand_name}] Solicitud de retirada {ref}",
                       f"Referencia: {ref}\nNombre: {req.name}\nCorreo: {req.email}\nDirección: {req.url}\n"
                       f"Sesión: {cs.id + ' (bloqueada)' if cs else 'no encontrada'}\n\nObra:\n{req.work}\n\n"
-                      f"Detalles:\n{req.details or '—'}\n\nRevísala en {s.base_url}/cuenta")
+                      f"Detalles:\n{req.details or '—'}\n\nRevísala en {s.base_url}/admin#takedowns")
             if cs is not None:
                 owner = cs.user
                 mail.send(s, owner.email, tr("Solicitud de retirada sobre una de tus sesiones"),
@@ -1161,9 +1161,11 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
     @app.get("/r/", response_class=HTMLResponse)
     def review_mine(request: Request):
         with Session_() as db:
-            if auth(request, db, required=False) is None:
+            user = auth(request, db, required=False)
+            if user is None:
                 return RedirectResponse(i18n.url("/entrar"), status_code=303)
-        return review_page(request, f'<a href="{i18n.url("/cuenta")}" style="color:#22E5FF">{tr("← Mi cuenta")}</a>')
+            back, label = ("/admin", "← Administración") if user.is_admin else ("/cuenta", "← Mi cuenta")
+        return review_page(request, f'<a href="{i18n.url(back)}" style="color:#22E5FF">{tr(label)}</a>')
 
     @app.get("/r/api/sessions")
     def review_list(request: Request):

@@ -152,7 +152,7 @@
     </nav>
     <span class="grow"></span>
     {{LANGS}}
-    <a class="btn" id="navAdmin" href="/mixlight/admin/costes" hidden>Administración</a>
+    <a class="btn" id="navAdmin" href="/mixlight/admin/costes" hidden>Costes</a>
     <a class="btn" id="navAccount" href="/entrar">Entrar</a>
   </div>
 </header>
@@ -289,7 +289,7 @@
   };
 
   fetch("/api/v1/session", {credentials: "same-origin", headers: {"X-Lang": LANG}}).then((r) => r.json()).then((d) => {
-    if (d.logged_in) { $("navAccount").textContent = "Mi cuenta"; $("navAccount").href = "/cuenta"; }
+    if (d.logged_in) { $("navAccount").textContent = d.is_admin ? "Administración" : "Mi cuenta"; $("navAccount").href = d.is_admin ? "/admin" : "/cuenta"; }
     $("navAdmin").hidden = !d.is_admin;
   }).catch(() => {});
 

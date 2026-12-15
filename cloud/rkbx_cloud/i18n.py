@@ -199,7 +199,7 @@ def load_pairs(path: Path) -> tuple[tuple[str, str], ...]:
 
 
 # Enlaces internos entre comillas: "/entrar", '/cuenta', `/r/?id=…`, "/" …
-_LINK = re.compile(r'''(?P<q>["'`])(?P<p>/(?:entrar|cuenta|terminos|privacidad|r/|demo/|mixlight/admin/costes|mixlight/(?:[a-z-]+/)?)?)(?=["'`?#])''')
+_LINK = re.compile(r'''(?P<q>["'`])(?P<p>/(?:entrar|cuenta|admin|terminos|privacidad|r/|demo/|mixlight/admin/costes|mixlight/(?:[a-z-]+/)?)?)(?=["'`?#])''')
 
 
 def translate_html(html: str, pairs, lang: str | None = None) -> str:
@@ -307,6 +307,7 @@ EN: dict[str, str] = {
     "Gratis": "Free",
     # páginas generadas en el servidor
     "← Mi cuenta": "← My account",
+    "← Administración": "← Administration",
     "Sesión de ejemplo grabada con la app, con música sin copyright. Pulsa ▶ Play y mira cómo se mueven los knobs y faders.":
         "Example session recorded with the app, with copyright-free music. Press ▶ Play and watch the knobs and faders move.",
     "Crear cuenta gratis": "Create a free account",

@@ -104,7 +104,7 @@ $("loginForm").onsubmit = async (e) => {
   try {
     await api("POST", "/api/v1/auth/login", {email: $("lEmail").value, password: $("lPass").value});
     const me = await api("GET", "/api/v1/me");
-    location.href = me.email_confirmed === false ? "/cuenta" : me.is_admin ? "/admin" : "/r/";
+    location.href = me.is_admin ? "/admin" : me.email_confirmed === false ? "/cuenta" : "/r/";
   } catch (err) { say($("lMsg"), err.message, "err"); }
 };
 $("registerForm").onsubmit = async (e) => {
@@ -139,7 +139,8 @@ $("resetForm").onsubmit = async (e) => {
     history.replaceState(null, "", "/entrar");
     try {
       await api("POST", "/api/v1/auth/confirm", {token: params.get("confirm")});
-      if ((await api("GET", "/api/v1/session")).logged_in) { location.replace("/cuenta"); return; }
+      const ses = await api("GET", "/api/v1/session");
+      if (ses.logged_in) { location.replace(ses.is_admin ? "/admin" : "/cuenta"); return; }
       say($("lMsg"), "Correo confirmado. Ya puedes entrar.", "ok");
     } catch (err) {
       say($("lMsg"), err.message + " Entra y pide otro enlace en «Mi cuenta».", "err");

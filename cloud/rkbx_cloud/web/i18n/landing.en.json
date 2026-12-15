@@ -62,7 +62,7 @@
  "`Precios al mes con IVA incluido. Pago mensual, cancela cuando quieras. `": "`Monthly prices, VAT included. Billed monthly, cancel anytime. `",
  "`Tu cuenta se puede usar en ${d.max_app_devices} PCs con la app.`": "`Your account can be used on ${d.max_app_devices} PCs with the app.`",
  "\"Windows · Próximamente\"": "\"Windows · Coming soon\"",
- "textContent = \"Mi cuenta\"": "textContent = \"My account\"",
+ "textContent = d.is_admin ? \"Administración\" : \"Mi cuenta\"": "textContent = d.is_admin ? \"Administration\" : \"My account\"",
  "\"Tema cargado\"": "\"Loaded track\"",
  "\"Posición\"": "\"Position\"",
  "\"Fader de canal\"": "\"Channel fader\"",

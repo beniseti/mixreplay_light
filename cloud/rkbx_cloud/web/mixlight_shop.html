@@ -336,6 +336,7 @@ $("exampleBtn").onclick = async () => setLayout(await api("GET", "../api/shop/ex
   $("loginLink").hidden = OPTS.logged_in;
   $("accountLink").hidden = !OPTS.logged_in;
   $("adminLink").hidden = !OPTS.is_admin;
+  if (OPTS.is_admin) { $("accountLink").textContent = "Administración"; $("accountLink").href = "/admin"; }
   $("saveBtn").hidden = !OPTS.logged_in;
   $("loginSave").hidden = OPTS.logged_in;
   renderOptions();

@@ -239,6 +239,16 @@ def test_admin_reaches_costs_from_menus(env):
     assert 'href="/en/mixlight/admin/costes"' in c.get("/en/mixlight/").text
 
 
+def test_admin_goes_to_admin_not_account(env):
+    """A un administrador la revisión le devuelve al panel; al resto, a «Mi cuenta»."""
+    app, c = env
+    login(app, c)
+    assert 'href="/cuenta"' in c.get("/r/").text
+    login(app, c, email="jefe@example.com", admin=True)
+    assert 'href="/admin"' in c.get("/r/").text and 'href="/cuenta"' not in c.get("/r/").text
+    assert 'href="/en/admin"' in c.get("/en/r/").text
+
+
 def test_public_api_and_checkout_disabled(env):
     app, c = env
     o = c.get("/mixlight/api/shop/options").json()
