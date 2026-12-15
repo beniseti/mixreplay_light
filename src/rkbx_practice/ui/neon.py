@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (QButtonGroup, QFrame, QHBoxLayout, QLabel,
                                QPushButton, QSizePolicy, QWidget)
 
 from . import theme
-from ..branding import APP_NAME
+from ..branding import APP_NAME, is_mixlight
 
 GRID_PX = 56
 
@@ -36,6 +36,15 @@ class NeonBackground(QWidget):
         p.fillRect(r, QColor(theme.BG or "#0D0D0F"))   # «Cabina»: liso (los brillos `glows` se ignoran)
 
 
+MIXLIGHT_LIGHT = "#FF8AEB"     # segundo tono del logo de Mixlight (todo magenta)
+
+
+def logo_colors() -> tuple[str, str]:
+    """Colores de las barras «cyan» y «pink» del logo: cian/magenta en MixReplay, dos magentas en Mixlight."""
+    pink = theme.PINK or "#FF2BD6"
+    return (MIXLIGHT_LIGHT, pink) if is_mixlight() else (theme.CYAN or "#22E5FF", pink)
+
+
 class LogoMark(QWidget):
     """Logo de la web: cuatro barras redondeadas cian / magenta de distinta altura."""
 
@@ -54,7 +63,8 @@ class LogoMark(QWidget):
         p.setRenderHint(QPainter.Antialiasing, True)
         p.setPen(Qt.NoPen)
         for i, (frac, which) in enumerate(self.BARS):
-            color = QColor(theme.CYAN if which == "cyan" else theme.PINK)
+            first, second = logo_colors()
+            color = QColor(first if which == "cyan" else second)
             bh = self._h * frac
             x = i * (self._bar + self._gap)
             p.setBrush(color)

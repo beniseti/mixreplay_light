@@ -247,7 +247,13 @@ def cmd_ui(cfg, args) -> int:
         ctl.use_demo_source()
     module = {"practica": "practice", "práctica": "practice", "luces": "lights", "todo": "all"}.get(
         (args.module or "").lower(), args.module)
-    if module:
+    from .branding import is_mixlight
+    if is_mixlight():                       # edición «solo Mixlight»: siempre el módulo de luces
+        from .ui.main_window import available_modules
+        if "lights" not in available_modules():
+            raise SystemExit("No se pudo cargar Mixlight (falta el paquete rkbx_lights).")
+        module = "lights"
+    elif module:
         from .ui.main_window import available_modules
         if module not in available_modules():
             raise SystemExit(f"Módulo no disponible: {args.module} (¿falta instalar el complemento?)")

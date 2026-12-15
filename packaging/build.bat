@@ -1,5 +1,5 @@
 @echo off
-rem Genera el instalador de la app y el del complemento de luces (en packaging\Output).
+rem Genera los tres instaladores en packaging\Output: Completo (MixReplay + Mixlight), Solo MixReplay y Solo Mixlight.
 rem Necesita: Python 3.11+ (https://www.python.org) e Inno Setup 7 o 6 (https://jrsoftware.org/isinfo.php).
 setlocal
 cd /d "%~dp0\.."
@@ -9,10 +9,17 @@ if not exist .venv-build (
 )
 call .venv-build\Scripts\activate.bat || goto :error
 python -m pip install --upgrade pip || goto :error
-python -m pip install -e ".[audio]" pyinstaller || goto :error
+python -m pip install -e ".[audio,midi]" pyinstaller || goto :error
 
-python packaging\write_iss_defines.py || goto :error
-pyinstaller --noconfirm --clean packaging\rkbx_practice.spec --distpath packaging\dist --workpath packaging\build\pyi || goto :error
+rem Un empaquetado por edicion (cada uno con lo suyo: ver rkbx_practice.spec)
+for %%E in (full mixreplay mixlight) do (
+  echo.
+  echo === Empaquetando la edicion %%E ===
+  python packaging\write_iss_defines.py %%E || goto :error
+  set "RKBX_EDITION=%%E"
+  pyinstaller --noconfirm --clean packaging\rkbx_practice.spec --distpath packaging\dist --workpath packaging\build\pyi-%%E || goto :error
+)
+set "RKBX_EDITION="
 
 rem Inno Setup 7 o 6, en Archivos de programa (64 o 32 bits) o en el PATH
 set "ISCC="
@@ -25,8 +32,9 @@ if not defined ISCC (
   goto :error
 )
 echo Usando "%ISCC%"
-"%ISCC%" packaging\installer.iss || goto :error
-"%ISCC%" packaging\lights_addon.iss || goto :error
+for %%E in (full mixreplay mixlight) do (
+  "%ISCC%" /DEdition=%%E packaging\installer.iss || goto :error
+)
 python packaging\write_checksums.py || goto :error
 
 echo.

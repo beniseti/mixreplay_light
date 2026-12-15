@@ -16,6 +16,9 @@ LANGUAGES = {"es": "Español", "en": "English"}
 _lang = "es"
 
 EN: dict[str, str] = {
+    "Necesitas una cuenta gratis para usar {app}.": "You need a free account to use {app}.",
+    "Te enviaremos un correo para confirmar la cuenta.": "We'll send you an email to confirm your account.",
+    "Luces automáticas para tu programa de DJ.": "Automatic lights for your DJ software.",
     "Antes de empezar": "Before you start",
     "Rekordbox {version} está abierto.": "Rekordbox {version} is open.",
     "Rekordbox está cerrado. Ábrelo y espera a que cargue; esto se actualiza solo.": "Rekordbox is closed. Open it and wait for it to load; this updates by itself.",

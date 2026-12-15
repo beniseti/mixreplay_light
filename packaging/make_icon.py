@@ -4,6 +4,7 @@
 
 Escribe `packaging/app.ico` (16-256 px; lo usan PyInstaller y los instaladores de Inno Setup),
 `src/rkbx_practice/ui/assets/app_icon.png` (icono de las ventanas) y el de la web:
+`packaging/app_mixlight.ico` + `ui/assets/app_icon_mixlight.png` (Mixlight, en magenta),
 `cloud/rkbx_cloud/web/favicon.ico` (16-48 px), `icon.png` (256 px) y `apple-touch-icon.png` (180 px). Necesita Pillow solo para
 generarlos: los archivos van en el repositorio y la app no depende de Pillow.
 """
@@ -20,10 +21,12 @@ BORDER = (42, 38, 56, 255)      # #2A2638
 CYAN = (34, 229, 255)
 PINK = (255, 43, 214)
 BARS = ((0.40, CYAN), (1.0, PINK), (0.65, CYAN), (0.85, PINK))   # como neon.LogoMark
+PINK_LIGHT = (255, 138, 235)
+MIXLIGHT_BARS = ((0.40, PINK_LIGHT), (1.0, PINK), (0.65, PINK_LIGHT), (0.85, PINK))   # Mixlight: todo magenta
 SIZES = (16, 20, 24, 32, 40, 48, 64, 128, 256)
 
 
-def draw(size: int) -> Image.Image:
+def draw(size: int, bars_spec=BARS) -> Image.Image:
     s = 4                                   # supermuestreo para bordes suaves
     n = size * s
     img = Image.new("RGBA", (n, n), (0, 0, 0, 0))
@@ -41,7 +44,7 @@ def draw(size: int) -> Image.Image:
     gd = ImageDraw.Draw(glow)
     bars = Image.new("RGBA", (n, n), (0, 0, 0, 0))
     bd = ImageDraw.Draw(bars)
-    for i, (frac, color) in enumerate(BARS):
+    for i, (frac, color) in enumerate(bars_spec):
         h = max_h * frac
         x = x0 + i * (bar + gap)
         y = (n - h) / 2
@@ -58,6 +61,16 @@ def draw(size: int) -> Image.Image:
     ImageDraw.Draw(mask).rounded_rectangle((0, 0, n - 1, n - 1), radius=radius, fill=255)
     img.putalpha(Image.composite(img.getchannel("A"), Image.new("L", (n, n), 0), mask))
     return img.resize((size, size), Image.LANCZOS)
+
+
+def mixlight() -> None:
+    """Icono de Mixlight (edición «solo Mixlight»): mismas barras en dos tonos de magenta."""
+    frames = [draw(s, MIXLIGHT_BARS) for s in SIZES]
+    ico = ROOT / "packaging" / "app_mixlight.ico"
+    frames[-1].save(ico, format="ICO", sizes=[(s, s) for s in SIZES], append_images=frames[:-1])
+    png = ROOT / "src" / "rkbx_practice" / "ui" / "assets" / "app_icon_mixlight.png"
+    frames[-1].save(png)
+    print(f"Escritos {ico} y {png}")
 
 
 def main() -> None:
@@ -77,6 +90,7 @@ def main() -> None:
     touch.alpha_composite(draw(180))
     touch.convert("RGB").save(web / "apple-touch-icon.png")
     print(f"Escritos {ico}, {png} y los iconos de la web")
+    mixlight()
 
 
 if __name__ == "__main__":

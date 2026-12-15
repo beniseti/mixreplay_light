@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (QInputDialog, QAbstractItemView, QApplication, QC
 
 from . import neon, theme
 from .i18n import LANGUAGES, language, set_language, tr
-from ..branding import APP_NAME, APP_VERSION
+from ..branding import APP_NAME, APP_VERSION, ICON_FILE, is_mixlight
 from ..app import PracticeController
 from ..config import STRICTNESS_LEVELS, AppConfig
 from ..events import BassSwap, CutBurst, TrackLoaded, TransitionEvent
@@ -918,12 +918,14 @@ class MainWindow(QMainWindow):
         self.ctl = controller
         modules = available_modules()
         self.module = module if module in modules else (cfg.ui.module if cfg.ui.module in modules else "all")
+        if is_mixlight():                  # edición «solo Mixlight»: la ventana es solo el módulo de luces
+            self.module = "lights"
         self._last_snapshot: LiveSnapshot | None = None
         self._compact = False
 
         from .. import addons
         solo = addons.get(self.module) if self.module not in BASE_MODULES else None
-        self.setWindowTitle(APP_NAME if solo is None else f"{APP_NAME} — " + tr(solo.NAME))
+        self.setWindowTitle(APP_NAME if solo is None or is_mixlight() else f"{APP_NAME} — " + tr(solo.NAME))
         if cfg.ui.always_on_top:
             self.setWindowFlag(Qt.WindowStaysOnTopHint, True)
         self.resize(500, 800)
@@ -953,7 +955,7 @@ class MainWindow(QMainWindow):
         self.account_btn = QPushButton("")
         self.account_btn.setProperty("role", "chip")
         self.account_btn.setCursor(Qt.PointingHandCursor)
-        self.account_btn.clicked.connect(self.show_cloud)
+        self.account_btn.clicked.connect(self.logout_to_login if is_mixlight() else self.show_cloud)
         self.account_btn.hide()
         hl.addWidget(self.account_btn)
         root.addWidget(self.header)
@@ -1003,7 +1005,8 @@ class MainWindow(QMainWindow):
     def _build_menu(self) -> None:
         mb = self.menuBar()
         m = mb.addMenu(tr("&Archivo"))
-        self._action(m, "Cuenta en la &nube…", self.show_cloud)
+        if not is_mixlight():              # la nube (planes, subidas) es de MixReplay
+            self._action(m, "Cuenta en la &nube…", self.show_cloud)
         if self._login_required():
             self._action(m, "Salir de la &cuenta…", self.logout_to_login)
         m.addSeparator()
@@ -1128,7 +1131,8 @@ class MainWindow(QMainWindow):
                                          10000)
         else:
             self.account_btn.setText("● " + email if email else tr("Cuenta"))
-            self.account_btn.setToolTip(tr("Cuenta en la nube: plan, subida automática y salir de la cuenta"))
+            self.account_btn.setToolTip(tr("Salir de la cuenta") if is_mixlight() else
+                                        tr("Cuenta en la nube: plan, subida automática y salir de la cuenta"))
         self.account_btn.setProperty("offline", "true" if offline else "false")
         self.account_btn.style().unpolish(self.account_btn)
         self.account_btn.style().polish(self.account_btn)
@@ -1310,8 +1314,9 @@ class MainWindow(QMainWindow):
                                 tr("Guardado: {n} decks. Cierra y vuelve a abrir la app para usarlos.").format(n=n))
 
     def about(self) -> None:
-        QMessageBox.about(self, tr("Acerca de"), f"{APP_NAME} {APP_VERSION}\n\n" +
-                          tr("Asistente de práctica para Rekordbox: sesiones y grabación de mezclas."))
+        text = (tr("Luces automáticas para tu programa de DJ.") if is_mixlight() else
+                tr("Asistente de práctica para Rekordbox: sesiones y grabación de mezclas."))
+        QMessageBox.about(self, tr("Acerca de"), f"{APP_NAME} {APP_VERSION}\n\n" + text)
 
     # --- en vivo -----------------------------------------------------------------
     def currently_loaded(self):
@@ -1433,7 +1438,7 @@ def ensure_app(cfg: AppConfig) -> QApplication:
         app.setStyle("Fusion")
         app.setApplicationName(APP_NAME)
         theme.install(app, cfg.ui.theme)
-        icon = Path(__file__).resolve().parent / "assets" / "app_icon.png"
+        icon = Path(__file__).resolve().parent / "assets" / ICON_FILE
         if icon.is_file():                  # icono de todas las ventanas y de la barra de tareas
             from PySide6.QtGui import QIcon
             app.setWindowIcon(QIcon(str(icon)))

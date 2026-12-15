@@ -119,7 +119,8 @@ class Splash(NeonBackground):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing, True)
         w, h = self.width(), self.height()
-        cyan, pink = QColor(theme.CYAN or "#22E5FF"), QColor(theme.PINK or "#FF2BD6")
+        from .neon import logo_colors
+        cyan, pink = (QColor(c) for c in logo_colors())
         dim = QColor(theme.TEXT_DIM or "#8A86A0")
 
         # Borde fino, como las tarjetas de la web

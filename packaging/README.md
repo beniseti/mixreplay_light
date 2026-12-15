@@ -1,40 +1,50 @@
-# Instalador para Windows
+# Instaladores para Windows
 
-Genera dos instaladores en `packaging\Output`:
+Genera **tres** instaladores en `packaging\Output` (decisión del usuario, 15 diciembre 2026; antes
+eran la app y un complemento de luces aparte):
 
 | Archivo | Qué instala |
 |---|---|
-| `<APP_ID>-Setup-<versión>.exe` | La app de práctica en `Archivos de programa\<APP_NAME>` (menú Inicio, desinstalador). |
-| `<APP_ID>-Luces-<versión>.exe` | El **complemento de luces** (opcional; decisión del usuario: módulo aparte). Necesita la app instalada; la añade en `<app>\addons\lights` y al abrir la app aparece el módulo Luces. |
+| `MixReplay-Completo-Setup-<versión>.exe` | **MixReplay + Mixlight** en `Archivos de programa\MixReplay`: práctica, grabación, nube y luces (con el navegador integrado de Qt). |
+| `MixReplay-Setup-<versión>.exe` | **Solo MixReplay**: sin `rkbx_lights` ni QtWebEngine (~150 MB menos). |
+| `Mixlight-Setup-<versión>.exe` | **Solo Mixlight** en `Archivos de programa\Mixlight`: lectura en vivo del programa de DJ, motor de luces, servidor local y páginas web, calibración. Al arrancar es Mixlight (nombre, icono magenta, animación y ventana); sin práctica ni grabación ni la nube de MixReplay. Pide la **misma cuenta** (pantalla de inicio sin nombrar MixReplay). |
 
-Nombre y versión: `src/rkbx_practice/branding.py` (**MixReplay**, decisión del usuario).
+**Convivencia** (decisión del usuario): Completo y Solo MixReplay son el mismo programa para Windows
+(mismo `AppId`): instalar uno sustituye al otro. Mixlight tiene su propio `AppId`, carpeta y ajustes
+(`%APPDATA%\Mixlight`), y puede estar instalado a la vez (pide entrar otra vez en la cuenta).
+
+La **edición** la elige la variable `RKBX_EDITION` (`full`, `mixreplay`, `mixlight`):
+`src/rkbx_practice/branding.py` cambia con ella nombre, icono y carpetas. Para probar Mixlight desde
+el código: `$env:RKBX_EDITION="mixlight"; python -m rkbx_practice ui`.
 
 ## Cómo generarlo (en Windows)
 
 1. Instala **Python 3.11 o más nuevo** (marca «Add python.exe to PATH») e
    **Inno Setup 7** (o 6) (<https://jrsoftware.org/isinfo.php>, gratis).
 2. Doble clic en `packaging\build.bat` (o ejecútalo desde una consola en la carpeta del proyecto).
-   Crea un entorno `.venv-build`, instala las dependencias y PyInstaller, empaqueta la app y
-   compila los dos instaladores.
+   Crea un entorno `.venv-build`, instala las dependencias y PyInstaller, empaqueta las tres
+   ediciones (`packaging\\dist\\<nombre>-<edición>`) y compila los tres instaladores.
 3. Prueba el instalador en un PC (o una máquina virtual) sin Python.
 
 ## Qué hace cada pieza
 
 - `launcher.py`: arranque del programa. Sin argumentos abre la ventana; sin consola, los
   mensajes van a `%APPDATA%\<APP_ID>\logs\app.log` y un error de arranque sale en una ventana.
-- `rkbx_practice.spec` (PyInstaller): la app en una **carpeta** (no un único .exe: la licencia
-  LGPL de Qt/PySide6 exige poder sustituir sus bibliotecas). Lleva `config.json`, los offsets,
-  la biblioteca de ejemplo y la página de revisión. No lleva el complemento de luces ni el
-  navegador integrado de Qt (QtWebEngine, ~150 MB): con el complemento instalado, «Ver luces aquí»
-  abre el simulador en el navegador normal.
-- `installer.iss` / `lights_addon.iss` (Inno Setup): instaladores de la app y del complemento.
-  El identificador `MainGuid` **no debe cambiar** entre versiones.
+- `rkbx_practice.spec` (PyInstaller): el programa en una **carpeta** (no un único .exe: la licencia
+  LGPL de Qt/PySide6 exige poder sustituir sus bibliotecas). Se ejecuta una vez por edición
+  (`RKBX_EDITION`) y graba la edición con un *runtime hook*. Cada una lleva solo lo suyo: Solo
+  MixReplay sin `rkbx_lights` ni QtWebEngine; Solo Mixlight sin la página de revisión, la biblioteca
+  de ejemplo, `soundcard` ni el icono de MixReplay; todas sin módulos de Qt que no se usan.
+- `installer.iss` (Inno Setup): un solo archivo; `ISCC /DEdition=<edición>` da cada instalador.
+  Los `Guid` **no deben cambiar** entre versiones. Al instalar se borra `addons\lights` (el antiguo
+  complemento de luces, que taparía al Mixlight incluido).
+- `make_icon.py`: iconos (`app.ico` de MixReplay, `app_mixlight.ico` en magenta).
 
 ## Dónde guarda las cosas la app instalada
 
 | Qué | Dónde |
 |---|---|
-| Ajustes propios (`config.local.json`), token de la nube, efectos de luces | `%APPDATA%\<APP_ID>` |
+| Ajustes propios (`config.local.json`), token de la nube, efectos de luces | `%APPDATA%\<APP_ID>` (`MixReplay` o `Mixlight`) |
 | Grabaciones de sesiones (audio y datos) | `Música\<APP_NAME>` (si no hay carpeta Música: `Documentos\<APP_NAME>`) |
 | Registro de errores | `%APPDATA%\<APP_ID>\logs\app.log` |
 
@@ -51,6 +61,5 @@ signtool sign /fd sha256 /tr http://timestamp.digicert.com /td sha256 /a packagi
 
 ## Pendiente de comprobar en real
 
-El empaquetado se ha probado en Linux (mismo archivo .spec: la app arranca, guarda en las
-carpetas de usuario y carga el complemento de luces desde `addons\`). Falta generar y probar
-los instaladores en Windows.
+El .spec de la edición Mixlight se ha empaquetado con PyInstaller en Windows (sin Inno Setup aquí).
+Falta compilar los tres instaladores con Inno Setup y probarlos en un PC sin Python.

@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (QCheckBox, QFrame, QHBoxLayout, QLabel, QLineEdit
 
 from . import neon, theme
 from .i18n import LANGUAGES, language, set_language, tr
-from ..branding import APP_NAME
+from ..branding import APP_NAME, is_mixlight
 from ..cloud import account as acc
 from ..cloud.client import CloudClient, CloudError, credentials_for
 
@@ -159,7 +159,8 @@ class LoginWindow(QWidget):
         root.addStretch(1)
         root.addLayout(mid)
         root.addStretch(1)
-        foot = QLabel(tr("Necesitas una cuenta gratis para usar {app}. Tus sesiones se graban y se revisan "
+        foot = QLabel(tr("Necesitas una cuenta gratis para usar {app}.", app=APP_NAME) if is_mixlight() else
+                      tr("Necesitas una cuenta gratis para usar {app}. Tus sesiones se graban y se revisan "
                          "en tu PC; la nube es opcional.", app=APP_NAME))
         foot.setProperty("role", "dim")
         foot.setAlignment(Qt.AlignCenter)
@@ -249,7 +250,8 @@ class LoginWindow(QWidget):
         self.r_btn.clicked.connect(self._register)
         neon.glow(self.r_btn, theme.PINK)
         lay.addWidget(self.r_btn)
-        small = QLabel(tr("El plan gratis incluye 1 sesión en la nube. Te enviaremos un correo para confirmar "
+        small = QLabel(tr("Te enviaremos un correo para confirmar la cuenta.") if is_mixlight() else
+                       tr("El plan gratis incluye 1 sesión en la nube. Te enviaremos un correo para confirmar "
                           "la cuenta."))
         small.setWordWrap(True)
         small.setProperty("role", "dim")
