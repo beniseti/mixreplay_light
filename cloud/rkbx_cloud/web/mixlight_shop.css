@@ -101,7 +101,7 @@ dialog::backdrop { background: rgba(0,0,0,.7); }
 
 /* panel de costes */
 .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
-.tabs button.on { border-color: var(--ml-amber, #F0632F); color: var(--ml-amber, #F0632F); }
+.tabs button.on, #drawTools button.on { border-color: var(--ml-amber, #F0632F); color: var(--ml-amber, #F0632F); }
 .grid4 { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
 table.edit { min-width: 980px; }
 table.edit td { padding: 3px 4px; }

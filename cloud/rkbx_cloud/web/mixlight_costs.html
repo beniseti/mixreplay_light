@@ -83,6 +83,7 @@
       <button type="button" data-add="filaments">＋ Añadir filamento</button></section>
     <section class="panel"><h2>Coste de cada pieza</h2>
       <p class="muted small">Escribe los gramos que indica el laminador para una pieza, con soportes y purga si los lleva. Coste = gramos × precio por kilo. Solo cuenta el filamento: ni luz ni horas de impresora. No cambia los precios de la tienda.</p>
+      <p class="muted small">Los gramos iniciales son una estimación sacada de los STL (3 perímetros, 15 % de relleno). Si dejas uno vacío y guardas, vuelve la estimación.</p>
       <div class="tablewrap" id="tPrint"></div>
       <button type="button" data-add="printed_parts">＋ Añadir pieza</button></section>
   </div>
@@ -92,7 +93,28 @@
     <section class="panel">
       <h2>¿Cuánto cuesta este montaje?</h2>
       <div class="layout2" style="grid-template-columns:minmax(0,1fr) 320px">
-        <label class="f">Montaje (JSON de lights.layout)<textarea id="simLayout" rows="12" spellcheck="false"></textarea></label>
+        <div style="display:grid;gap:10px;min-width:0">
+          <div class="row" id="drawTools">
+            <button type="button" data-tool="line">Recta</button>
+            <button type="button" data-tool="arc">Arco</button>
+            <button type="button" data-tool="circle">Círculo</button>
+            <button type="button" data-tool="corner">Esquina</button>
+            <button type="button" data-tool="rect">Marco</button>
+            <button type="button" data-tool="vline">Vertical</button>
+            <button type="button" data-tool="path">Personalizada</button>
+          </div>
+          <p class="muted small" id="drawHelp" style="margin:0"></p>
+          <svg class="stage" id="draw" style="max-height:520px;touch-action:none;cursor:crosshair" role="img" aria-label="Dibujo del montaje visto desde arriba"></svg>
+          <div class="row">
+            <label class="row small"><input type="checkbox" id="drawSnap" checked style="width:auto"> Ajustar a piezas de 15 cm</label>
+            <label class="row small">Alto de la vertical (cm)<input type="number" id="drawHeight" min="15" max="400" step="15" value="75" style="width:80px"></label>
+            <button type="button" id="drawEnd" hidden>Terminar figura</button>
+            <button type="button" id="drawUndo">Deshacer</button>
+            <button type="button" id="drawClear">Empezar de cero</button>
+          </div>
+          <details><summary class="small muted">Montaje (JSON de lights.layout)</summary>
+            <textarea id="simLayout" rows="12" spellcheck="false" aria-label="JSON"></textarea></details>
+        </div>
         <div style="display:grid;gap:10px;align-content:start">
           <label class="f">Densidad<select id="simStrip"></select></label>
           <label class="f">Acabado<select id="simFinish"></select></label>
@@ -110,6 +132,16 @@
       </table></div>
       <div id="simInfo" class="muted small" style="margin-top:10px"></div>
       <div id="simWarn"></div>
+    </section>
+    <section class="panel" id="printOut" hidden>
+      <h2>Impresión 3D de los soportes</h2>
+      <p class="muted small">Las formas normales suman piezas de 15 cm; las personalizadas se calculan a medida, tramo a tramo. Es un coste interno: no cambia el precio del cliente.</p>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Figura</th><th class="num">Largo</th><th>Piezas</th><th class="num">Filamento</th><th class="num">Coste</th><th></th></tr></thead>
+        <tbody id="printRows"></tbody>
+      </table></div>
+      <div id="printInfo" class="small" style="margin-top:10px"></div>
+      <div id="printWarn"></div>
     </section>
   </div>
 
@@ -317,11 +349,15 @@ function fillSimSelects() {
 $("simRun").onclick = runSim;
 async function runSim() {
   let layout;
+  drawStage();
   try { layout = JSON.parse($("simLayout").value); } catch (e) { say($("simMsg"), "El JSON no es válido: " + e.message, "bad"); return; }
+  const run = ++SIM_RUN, drawn = simLayout();
+  if (drawn && !drawn.strips.length) { $("simOut").hidden = $("printOut").hidden = true; say($("simMsg"), ""); return; }
   const body = {layout: layout.layout || layout, choices: {strip_type: $("simStrip").value, finish: $("simFinish").value, psu: $("simPsu").value}};
   if ($("simDraft").checked) body.settings = DRAFT;
   try {
     const r = await api("POST", "../api/shop/admin/simulate", body);
+    if (run !== SIM_RUN) return;      // ya se ha pedido otro cálculo más nuevo
     say($("simMsg"), "");
     const pct = (v) => v === null || v === undefined ? "–" : v.toLocaleString(LOCALE) + " %";
     const row = (l, b) => `<tr class="${l.margin_total < 0 ? "neg" : ""}">${b ? "<td><b>Total</b></td><td></td><td></td>" :
@@ -332,8 +368,148 @@ async function runSim() {
     $("simInfo").textContent = `${r.strips.length} tiras · ${r.meters} m · ${r.pixels} puntos de luz · ${r.boards} placas · ${r.power.watts} W (con margen ${r.power.needed_w} W) · IVA ${r.vat_pct} %`;
     $("simWarn").innerHTML = r.warnings.map((w) => `<div class="warn">${esc(w.text)}</div>`).join("");
     $("simOut").hidden = false;
-  } catch (e) { say($("simMsg"), e.message, "bad"); }
+    showPrinting(r.printing);
+  } catch (e) { if (run === SIM_RUN) { $("simOut").hidden = $("printOut").hidden = true; say($("simMsg"), e.message, "bad"); } }
 }
+const SHAPE_NAMES = {line: "Recta", arc: "Arco", circle: "Círculo", corner: "Esquina", rect: "Marco", vline: "Vertical", path: "Personalizada"};
+const num = (v) => Number(v).toLocaleString(LOCALE);
+function showPrinting(p) {
+  $("printRows").innerHTML = p.strips.map((s) => `<tr><td>${s.index} · ${esc(SHAPE_NAMES[s.shape] || s.shape)}</td><td class="num">${num(s.length_cm)} cm</td>
+    <td class="small">${s.method === "modules" ? s.pieces.map((x) => `${x.qty} × ${esc(x.label)} (${money(x.cost)})`).join("<br>")
+      : "<b>A medida</b><br>" + s.segments.map((x, i) => `Tramo ${i + 1}: ${num(x.length_cm)} cm, ${x.pieces} pz., ${num(x.grams)} g (${money(x.cost)})`).join("<br>")}</td>
+    <td class="num">${num(s.grams)} g</td><td class="num">${money(s.cost)}</td>
+    <td><button type="button" class="danger" data-del="${s.index - 1}" title="Quitar">✕</button></td></tr>`).join("")
+    + `<tr><td><b>Total</b></td><td></td><td></td><td class="num"><b>${num(p.grams)} g</b></td><td class="num"><b>${money(p.cost)}</b></td><td></td></tr>`;
+  $("printInfo").textContent = `Coste del pedido con la impresión: ${money(p.cost_with)} · Margen con la impresión: ${money(p.margin_with)}`;
+  $("printWarn").innerHTML = p.missing.length ? `<div class="warn">Faltan los gramos o el precio por kilo de: ${esc(p.missing.join(", "))}</div>` : "";
+  $("printRows").querySelectorAll("[data-del]").forEach((b) => b.onclick = () => editStrips((l) => l.splice(+b.dataset.del, 1)));
+  $("printOut").hidden = false;
+}
+
+// ------------------------------------------------------------ dibujo de figuras (vista desde arriba)
+let FX = null, TOOL = "line", POINTS = [], FROM = null, TO = null, SIM_RUN = 0;
+const MOD = .15;                                  // largo de un módulo (m)
+const HELP = {
+  line: "Arrastra de un extremo al otro.", arc: "Arrastra de un extremo al otro: sale medio círculo.",
+  circle: "Arrastra desde el centro hacia fuera.", corner: "Arrastra de un extremo al otro: dobla 90°.",
+  rect: "Arrastra de una esquina a la opuesta.", vline: "Haz clic donde va la columna.",
+  path: "Haz clic en cada vértice. Para acabar, doble clic o «Terminar figura»; para cerrarla, clic en el primer punto.",
+};
+function simLayout() {
+  try { const l = JSON.parse($("simLayout").value), x = l.layout || l; return x && Array.isArray(x.strips) ? x : null; } catch (e) { return null; }
+}
+function roomOf(l) { const s = (l && l.stage) || {}; return [Math.max(.5, Number(s.width_m) || 4), Math.max(.5, Number(s.depth_m) || 3)]; }
+function editStrips(change) {
+  const l = simLayout() || {strips: [], stage: {width_m: 4, depth_m: 3}, controllers: [{name: "Placa 1"}]};
+  change(l.strips);
+  $("simLayout").value = JSON.stringify(l, null, 2);
+  runSim();
+}
+// Recorrido de una tira en metros de la sala
+function trace(s, W, D) {
+  if (s.shape === "path") {
+    const p = (Array.isArray(s.points) ? s.points : []).map((q) => [+q[0], +q[1]]);
+    return s.closed && p.length > 2 ? [...p, p[0]] : p;
+  }
+  const shape = s.shape || "line", a = (s.angle || 0) * Math.PI / 180, segs = Math.max(1, s.segments || 1);
+  const g = {shape, len: (Number(s.length_cm) || (Number(s.leds) || 14) * 5) / 100, bend: s.bend ?? (shape === "corner" ? 90 : 180),
+    split: s.split ?? .5, ratio: s.ratio ?? 2, rev: !!s.reverse, segs, gap: (Number(s.gap_cm) || 0) / 100};
+  const n = shape === "line" || shape === "vline" ? 1 : 96, cx = (s.x ?? .5) * W, cy = (s.y ?? .5) * D;
+  return Array.from({length: n + 1}, (_, i) => {
+    const [u, v] = FX.shapeLocal(g, i / n);
+    return [cx + Math.cos(a) * u - Math.sin(a) * v, cy + Math.sin(a) * u + Math.cos(a) * v];
+  });
+}
+// Figura que se está dibujando entre FROM y TO; null si es demasiado pequeña
+function figure(W, D) {
+  if (!FROM || !TO) return null;
+  const [ax, ay] = FROM, dx = TO[0] - ax, dy = TO[1] - ay, d = Math.hypot(dx, dy), on = $("drawSnap").checked;
+  const snap = (v, off = 0, min = 1) => on ? Math.max(min, Math.round((v - off) / MOD)) * MOD + off : v;
+  const at = (cx, cy, more) => ({x: cx / W, y: cy / D, ...more});
+  const cm = (m) => Math.round(m * 1000) / 10, deg = Math.atan2(dy, dx) * 180 / Math.PI;
+  if (TOOL === "vline") return at(ax, ay, {shape: "vline", length_cm: Math.min(400, Math.max(15, +$("drawHeight").value || 75))});
+  if (d < .05) return null;
+  const ux = dx / d, uy = dy / d;
+  if (TOOL === "line") { const L = snap(d); return at(ax + ux * L / 2, ay + uy * L / 2, {shape: "line", angle: deg, length_cm: cm(L)}); }
+  if (TOOL === "arc") {                           // medio círculo: la cuerda pasa a r/2 del centro de la figura
+    const L = snap(d / 2 * Math.PI, 0, 4), r = L / Math.PI;
+    return at(ax + ux * r + uy * r / 2, ay + uy * r - ux * r / 2, {shape: "arc", bend: 180, angle: deg, length_cm: cm(L)});
+  }
+  if (TOOL === "circle") return at(ax, ay, {shape: "circle", length_cm: cm(snap(2 * Math.PI * d, 0, 8))});
+  const w = Math.abs(dx), h = Math.abs(dy), sx = dx < 0 ? -1 : 1, sy = dy < 0 ? -1 : 1;
+  if (w < .05 || h < .05) return null;
+  const off = TOOL === "corner" ? MOD / 2 : 0, min = TOOL === "corner" ? 0 : 1, a = snap(w, off, min), b = snap(h, off, min);
+  const mid = [ax + sx * a / 2, ay + sy * b / 2];
+  return TOOL === "corner" ? at(...mid, {shape: "corner", angle: sx < 0 ? 180 : 0, bend: 90 * sx * sy, split: a / (a + b), length_cm: cm(a + b)})
+    : at(...mid, {shape: "rect", ratio: a / b, length_cm: cm(2 * (a + b))});
+}
+function drawStage() {
+  const l = simLayout(), [W, D] = roomOf(l);
+  if (!FX) return;
+  $("draw").setAttribute("viewBox", `0 0 ${W} ${D}`);
+  const px = W / 600, path = (p) => p.map((q, i) => (i ? "L" : "M") + q[0].toFixed(3) + " " + q[1].toFixed(3)).join("");
+  let out = "";
+  for (let x = 0; x <= W; x += .5) out += `<line x1="${x}" y1="0" x2="${x}" y2="${D}" stroke="#26262B" stroke-width="${px * (x % 1 ? .5 : 1.2)}"/>`;
+  for (let y = 0; y <= D; y += .5) out += `<line x1="0" y1="${y}" x2="${W}" y2="${y}" stroke="#26262B" stroke-width="${px * (y % 1 ? .5 : 1.2)}"/>`;
+  const text = (q, t) => `<text x="${q[0] + px * 8}" y="${q[1] - px * 8}" fill="#EDEDEF" font-size="${px * 13}">${t}</text>`;
+  const strip = (s, label, color) => {
+    const p = trace(s, W, D);
+    if (!p.length) return "";
+    return (s.shape === "vline" ? `<circle cx="${p[0][0]}" cy="${p[0][1]}" r=".06" fill="none" stroke="${color}" stroke-width="${px * 4}"/>`
+      : `<path d="${path(p)}" fill="none" stroke="${color}" stroke-width="${px * 4}" stroke-linecap="round" stroke-linejoin="round"/>`) + text(p[0], label);
+  };
+  ((l && l.strips) || []).forEach((s, i) => { out += strip(s, i + 1, "#F0632F"); });
+  const f = figure(W, D);
+  if (f) out += strip(f, `${num(f.length_cm)} cm`, "#FF9A6C");
+  if (POINTS.length) {
+    const a = POINTS[POINTS.length - 1];
+    out += `<path d="${path(TO ? [...POINTS, TO] : POINTS)}" fill="none" stroke="#FF9A6C" stroke-width="${px * 4}" stroke-linejoin="round"/>`
+      + POINTS.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="${px * (i ? 4 : 7)}" fill="${i ? "#FF9A6C" : "#F5F5F2"}"/>`).join("");
+    if (TO) out += text(TO, `${num(Math.round(Math.hypot(TO[0] - a[0], TO[1] - a[1]) * 100))} cm`);
+  }
+  $("draw").innerHTML = out;
+  $("drawEnd").hidden = POINTS.length < 2;
+}
+function pointAt(e) {                             // metros de la sala, ajustado cada 5 cm
+  const q = new DOMPoint(e.clientX, e.clientY).matrixTransform($("draw").getScreenCTM().inverse()), [W, D] = roomOf(simLayout());
+  return [[q.x, W], [q.y, D]].map(([v, max]) => Math.round(Math.max(0, Math.min(max, v)) * 20) / 20);
+}
+function endPath(closed) {
+  const points = POINTS; POINTS = []; TO = null;
+  if (points.length > 1) editStrips((l) => l.push({shape: "path", points, ...(closed ? {closed: true} : {})}));
+  else drawStage();
+}
+function setTool(t) {
+  TOOL = t; POINTS = []; FROM = TO = null;
+  $("drawTools").querySelectorAll("button").forEach((b) => { b.classList.toggle("on", b.dataset.tool === t); b.setAttribute("aria-pressed", b.dataset.tool === t); });
+  $("drawHelp").textContent = HELP[t]; drawStage();
+}
+$("drawTools").onclick = (e) => { const b = e.target.closest("[data-tool]"); if (b) setTool(b.dataset.tool); };
+$("draw").onpointerdown = (e) => {
+  if (e.button) return;
+  e.preventDefault();
+  const p = pointAt(e);
+  if (TOOL !== "path") { FROM = TO = p; $("draw").setPointerCapture(e.pointerId); drawStage(); return; }
+  const near = (q, d) => q && Math.hypot(q[0] - p[0], q[1] - p[1]) <= d;
+  if (POINTS.length > 2 && near(POINTS[0], .08)) { endPath(true); return; }
+  // Otra vez en el último punto = doble clic (el evento dblclick no llega: el dibujo se rehace en cada clic)
+  if (near(POINTS[POINTS.length - 1], .001)) { if (POINTS.length > 1) endPath(false); return; }
+  POINTS.push(p);
+  TO = p; drawStage();
+};
+$("draw").onpointermove = (e) => { if (FROM || POINTS.length) { TO = pointAt(e); drawStage(); } };
+$("draw").onpointerup = () => {
+  if (!FROM) return;
+  const f = figure(...roomOf(simLayout())); FROM = TO = null;
+  if (f) editStrips((l) => l.push(f)); else drawStage();
+};
+$("draw").onpointercancel = () => { FROM = TO = null; drawStage(); };
+$("drawEnd").onclick = () => endPath(false);
+$("drawUndo").onclick = () => { if (POINTS.length) { POINTS.pop(); TO = null; drawStage(); } else editStrips((l) => l.pop()); };
+$("drawClear").onclick = () => { POINTS = []; editStrips((l) => l.splice(0)); };
+$("simLayout").onchange = runSim;
+["simStrip", "simFinish", "simPsu", "simDraft"].forEach((id) => $(id).onchange = runSim);
+import("../static/fx.js").then((m) => { FX = m; setTool("line"); }, () => say($("simMsg"), "No se ha podido cargar el dibujo", "bad"));
 
 // ------------------------------------------------------------ versiones y presupuestos
 function renderVersions(list) {
@@ -378,6 +554,7 @@ async function load() {
   try {
     await load();
     if (!$("simLayout").value) $("simLayout").value = JSON.stringify(await api("GET", "../api/shop/example-layout"), null, 2);
+    runSim();
   } catch (e) { say($("saveMsg"), e.message, "bad"); }
 })();
 </script>

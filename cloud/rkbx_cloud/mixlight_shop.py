@@ -82,6 +82,7 @@ EN = {
     "Artículo no válido: {id}": "Invalid item: {id}",
     "Falta el artículo en {field}": "Item missing in {field}",
     "El artículo {id} no existe ({field})": "Item {id} doesn't exist ({field})",
+    "La figura dibujada necesita al menos dos puntos": "The drawn figure needs at least two points",
     "El filamento {id} no existe ({field})": "Filament {id} doesn't exist ({field})",
     "Hace falta al menos un elemento en {field}": "At least one entry is needed in {field}",
     "Elemento no válido en {field}": "Invalid entry in {field}",

@@ -175,24 +175,70 @@ def test_validate_settings_reports_problems():
 
 
 def test_printed_parts():
-    """Piezas 3D: las mismas que genera ``lights stl``, sin datos inventados y sin tocar los presupuestos."""
+    """Piezas 3D: las mismas que genera ``lights stl``, con gramos estimados y sin tocar lo que paga el cliente."""
     stl = pytest.importorskip("rkbx_lights.stl")
     st = settings()
     assert [p["id"] for p in st["printed_parts"]] == [p.name for p in stl.module_parts()]
     for p in st["printed_parts"]:
-        assert p["grams"] is None and p["filament"] == ("diffuser" if "difusor" in p["id"] else "body")
+        assert p["grams"] > 0 and p["filament"] == ("diffuser" if "difusor" in p["id"] else "body")
     old = copy.deepcopy(sp.DEFAULT_SETTINGS)                  # versión guardada antes de existir las piezas
     del old["filaments"], old["printed_parts"]
     assert sp.validate_settings(old)["printed_parts"] == st["printed_parts"]
-    before = sp.quote(user_layout(), None, st)
+    before = sp.public_view(sp.quote(user_layout(), None, st))
+    assert "printing" not in before
+    empty = copy.deepcopy(st)                                 # vacío = vuelve la estimación
+    empty["printed_parts"][0]["grams"] = empty["filaments"][0]["cost_per_kg"] = None
+    assert sp.validate_settings(empty) == st
     st["filaments"][0]["cost_per_kg"], st["printed_parts"][0]["grams"] = 20, 35.5
     st = sp.validate_settings(st)
-    assert st["printed_parts"][0]["grams"] == 35.5 and sp.quote(user_layout(), None, st) == before
+    assert st["printed_parts"][0]["grams"] == 35.5
+    assert sp.public_view(sp.quote(user_layout(), None, st)) == before
     assert "filament" not in json.dumps(sp.public_options(st, "es"))
     st["printed_parts"][0]["filament"], st["printed_parts"][1]["grams"] = "nope", -1
     with pytest.raises(sp.SettingsError) as exc:
         sp.validate_settings(st)
     assert len(exc.value.problems) == 2
+
+
+def _print(strip):
+    return sp.quote({"strips": [strip]}, None, settings())["printing"]["strips"][0]
+
+
+@pytest.mark.parametrize("strip,pieces", [
+    ({"length_cm": 70}, {"recta": 4, "recta_final": 1, "recta_difusor": 5}),
+    ({"length_cm": 60, "segments": 2, "gap_cm": 20}, {"recta": 2, "recta_final": 2, "recta_difusor": 4}),
+    ({"shape": "circle", "length_cm": 120}, {"curva45": 8, "curva45_difusor": 8}),
+    ({"shape": "circle", "length_cm": 240}, {"curva22": 16, "curva22_difusor": 16}),
+    ({"shape": "arc", "bend": 90, "length_cm": 60}, {"curva22": 3, "curva22_final": 1, "curva22_difusor": 4}),
+    ({"shape": "corner", "length_cm": 45}, {"recta": 1, "esquina90": 1, "recta_final": 1, "recta_difusor": 2,
+                                            "esquina90_difusor_a": 1, "esquina90_difusor_b": 1}),
+    ({"shape": "rect", "ratio": 2, "length_cm": 90}, {"esquina90": 4, "recta": 2, "recta_difusor": 2,
+                                                      "esquina90_difusor_a": 4, "esquina90_difusor_b": 4}),
+    ({"shape": "vline", "length_cm": 75}, {"vertical": 4, "vertical_final": 1, "vertical_difusor": 5,
+                                           "vertical_base": 1}),
+])
+def test_printing_generic_shapes_add_modules(strip, pieces):
+    r = _print(strip)
+    assert r["method"] == "modules" and {p["id"]: p["qty"] for p in r["pieces"]} == pieces
+    grams = {p["id"]: p["grams"] for p in settings()["printed_parts"]}
+    assert r["grams"] == pytest.approx(sum(grams[k] * n for k, n in pieces.items()), abs=0.1)
+
+
+def test_printing_custom_figure_by_segments():
+    """Figura dibujada: se calcula a medida, tramo a tramo; y lo que no sale con módulos, también."""
+    path = {"shape": "path", "points": [[0, 0], [0.7, 0], [0.7, 0.3]]}
+    r = _print(path)
+    assert r["method"] == "custom" and [s["length_cm"] for s in r["segments"]] == [70, 30]
+    assert r["cost"] == pytest.approx(sum(s["cost"] for s in r["segments"]), abs=0.02)
+    assert len(_print({**path, "closed": True})["segments"]) == 3
+    assert _print({"shape": "circle", "length_cm": 60})["method"] == "custom"       # demasiado cerrado
+    q = sp.quote({"strips": [path]}, None, settings())
+    assert q["strips"][0]["requested_cm"] == 100
+    assert q["printing"]["cost_with"] == round(q["totals"]["cost_total"] + q["printing"]["cost"], 2)
+    assert q["printing"]["margin_with"] == round(q["totals"]["margin_total"] - q["printing"]["cost"], 2)
+    for pts in (None, [], [[0, 0]], [["x", 1], [None, 2]]):
+        with pytest.raises(sp.ShopError):
+            sp.quote({"strips": [{"shape": "path", "points": pts}]}, None, settings())
 
 
 def test_public_view_hides_costs():

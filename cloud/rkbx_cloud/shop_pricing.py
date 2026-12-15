@@ -126,47 +126,49 @@ DEFAULT_SETTINGS: dict[str, Any] = {
          "volts": 12, "watts": 360, "cost": 42.0, "margin_pct": None, "price": None},
     ],
     # Piezas impresas en 3D (los módulos de `rkbx_lights/stl.py`): coste = gramos × €/kg del filamento.
-    # Vacío (None) = sin dato todavía; lo rellena el administrador. No entra en el precio de la tienda.
+    # Gramos estimados con `cloud/tools/estimate_print_grams.py` (15 % de relleno) y precios por kilo
+    # orientativos: el administrador los corrige; si deja uno vacío vuelve la estimación. Es un coste
+    # interno (`printing_cost`): no cambia lo que paga el cliente.
     "filaments": [
-        {"id": "body", "label": "Filamento de las piezas", "label_en": "Filament for the parts", "cost_per_kg": None},
+        {"id": "body", "label": "Filamento de las piezas", "label_en": "Filament for the parts", "cost_per_kg": 20.0},
         {"id": "diffuser", "label": "Filamento transparente (difusores)",
-         "label_en": "Clear filament (diffusers)", "cost_per_kg": None},
+         "label_en": "Clear filament (diffusers)", "cost_per_kg": 22.0},
     ],
     "printed_parts": [
         {"id": "recta", "label": "Recta de 15 cm", "label_en": "Straight, 15 cm",
-         "filament": "body", "grams": None},
+         "filament": "body", "grams": 23.7},
         {"id": "recta_final", "label": "Recta de 15 cm, final", "label_en": "Straight, 15 cm, end piece",
-         "filament": "body", "grams": None},
+         "filament": "body", "grams": 22.4},
         {"id": "recta_difusor", "label": "Difusor de la recta", "label_en": "Straight diffuser",
-         "filament": "diffuser", "grams": None},
+         "filament": "diffuser", "grams": 7.1},
         {"id": "curva45", "label": "Curva de 45°", "label_en": "45° curve",
-         "filament": "body", "grams": None},
+         "filament": "body", "grams": 23.6},
         {"id": "curva45_final", "label": "Curva de 45°, final", "label_en": "45° curve, end piece",
-         "filament": "body", "grams": None},
+         "filament": "body", "grams": 22.2},
         {"id": "curva45_difusor", "label": "Difusor de la curva de 45°", "label_en": "45° curve diffuser",
-         "filament": "diffuser", "grams": None},
+         "filament": "diffuser", "grams": 7.5},
         {"id": "curva22", "label": "Curva de 22,5°", "label_en": "22.5° curve",
-         "filament": "body", "grams": None},
+         "filament": "body", "grams": 23.7},
         {"id": "curva22_final", "label": "Curva de 22,5°, final", "label_en": "22.5° curve, end piece",
-         "filament": "body", "grams": None},
+         "filament": "body", "grams": 22.2},
         {"id": "curva22_difusor", "label": "Difusor de la curva de 22,5°", "label_en": "22.5° curve diffuser",
-         "filament": "diffuser", "grams": None},
+         "filament": "diffuser", "grams": 7.4},
         {"id": "esquina90", "label": "Esquina de 90°", "label_en": "90° corner",
-         "filament": "body", "grams": None},
+         "filament": "body", "grams": 24.3},
         {"id": "esquina90_final", "label": "Esquina de 90°, final", "label_en": "90° corner, end piece",
-         "filament": "body", "grams": None},
+         "filament": "body", "grams": 22.8},
         {"id": "esquina90_difusor_a", "label": "Difusor de la esquina (1 de 2)", "label_en": "Corner diffuser (1 of 2)",
-         "filament": "diffuser", "grams": None},
+         "filament": "diffuser", "grams": 3.5},
         {"id": "esquina90_difusor_b", "label": "Difusor de la esquina (2 de 2)", "label_en": "Corner diffuser (2 of 2)",
-         "filament": "diffuser", "grams": None},
+         "filament": "diffuser", "grams": 3.5},
         {"id": "vertical", "label": "Columna de 15 cm", "label_en": "Column, 15 cm",
-         "filament": "body", "grams": None},
+         "filament": "body", "grams": 25.2},
         {"id": "vertical_final", "label": "Columna de 15 cm, final", "label_en": "Column, 15 cm, end piece",
-         "filament": "body", "grams": None},
+         "filament": "body", "grams": 24.8},
         {"id": "vertical_difusor", "label": "Difusor de la columna", "label_en": "Column diffuser",
-         "filament": "diffuser", "grams": None},
+         "filament": "diffuser", "grams": 4.2},
         {"id": "vertical_base", "label": "Base cónica de la columna", "label_en": "Conical column base",
-         "filament": "body", "grams": None},
+         "filament": "body", "grams": 60.0},
     ],
 }
 
@@ -329,6 +331,12 @@ def validate_settings(data: Any) -> dict:
 
     out["printed_parts"] = items("printed_parts", {"filament": filament_ref, "grams": n(0, 1e5, True)})
 
+    for name, f in (("filaments", "cost_per_kg"), ("printed_parts", "grams")):   # vacío = la estimación
+        estimate = {r["id"]: r[f] for r in DEFAULT_SETTINGS[name]}
+        for r in out[name]:
+            if r[f] is None:
+                r[f] = estimate.get(r["id"])
+
     shapes = out.get("shapes") if isinstance(out.get("shapes"), dict) else {}
     out["shapes"] = {}
     for sh in SHAPES:
@@ -451,6 +459,140 @@ def pick(settings: dict, choices: dict | None) -> tuple[dict, dict, str]:
     return st, fin, psu
 
 
+# ------------------------------------------------------------------ impresión 3D (coste interno)
+MODULE_CM = 15.0              # los módulos genéricos de `lights stl` (stl.MODULE_MM)
+CUSTOM_PIECE_CM = 18.5        # trozo más largo a medida que cabe en una cama de 22 cm
+MAX_POINTS = 500
+
+
+def path_points(strip: dict) -> list[tuple[float, float]]:
+    """Vértices (m) de una figura dibujada (`shape: "path"`); cerrada = el último repite el primero."""
+    raw = strip.get("points")
+    pts: list[tuple[float, float]] = []
+    for p in (raw if isinstance(raw, list) else [])[:MAX_POINTS]:
+        if not isinstance(p, (list, tuple)) or len(p) != 2:
+            continue
+        x, y = _float(p[0], math.nan), _float(p[1], math.nan)
+        if math.isnan(x) or math.isnan(y) or max(abs(x), abs(y)) > 1000:
+            continue
+        if not pts or math.dist(pts[-1], (x, y)) > 1e-6:
+            pts.append((x, y))
+    if strip.get("closed") and len(pts) > 2 and math.dist(pts[0], pts[-1]) > 1e-6:
+        pts.append(pts[0])
+    if len(pts) < 2:
+        raise ShopError("La figura dibujada necesita al menos dos puntos")
+    return pts
+
+
+def _module_count(cm: float) -> int:
+    return max(0, math.ceil(cm / MODULE_CM - 0.02))
+
+
+def print_modules(shape: str, cm: float, strip: dict) -> dict[str, int] | None:
+    """Módulos genéricos que forman la figura, o ``None`` si no se puede hacer con ellos."""
+    names: list[str] = []
+    closed, groups = shape in ("circle", "rect"), 1
+    if shape == "vline":
+        n = max(1, _module_count(cm))
+        out = {"vertical": n - 1, "vertical_final": 1, "vertical_difusor": n, "vertical_base": 1}
+        return {k: v for k, v in out.items() if v}
+    if shape == "line":
+        if _float(strip.get("gap_cm"), 0.0) > 0:                  # partes sueltas, unidas por cable
+            groups = max(1, int(_float(strip.get("segments"), 1)))
+        names = ["recta"] * max(1, _module_count(cm / groups))
+    elif shape in ("arc", "circle"):
+        bend = 360.0 if closed else min(360.0, abs(_float(strip.get("bend"), 180.0)))
+        n, units = max(1, round(cm / MODULE_CM)), round(bend / 22.5)
+        if units > 2 * n:                                         # más cerrada que la curva de 45°
+            return None
+        turns = [units * (i + 1) // n - units * i // n for i in range(n)]     # repartidas por igual
+        names = [("recta", "curva22", "curva45")[t] for t in turns]
+    elif shape == "corner":
+        if abs(abs(_float(strip.get("bend"), 90.0)) - 90.0) > 5:
+            return None
+        sp = min(0.95, max(0.05, _float(strip.get("split"), 0.5)))
+        legs = (sp * cm, (1 - sp) * cm)
+        if min(legs) < MODULE_CM / 2 - 0.5:
+            return None
+        a, b = (_module_count(leg - MODULE_CM / 2) for leg in legs)
+        names = ["recta"] * a + ["esquina90"] + ["recta"] * b
+    elif shape == "rect":
+        k = min(10.0, max(0.1, _float(strip.get("ratio"), 2.0)))
+        sides = (cm * k / (2 * (k + 1)), cm / (2 * (k + 1)))
+        if min(sides) < MODULE_CM - 0.5:
+            return None
+        names = ["esquina90"] * 4 + ["recta"] * (2 * sum(_module_count(x - MODULE_CM) for x in sides))
+    else:
+        return None
+    out: dict[str, int] = {}
+    for i, name in enumerate(names):
+        body = name if closed or i < len(names) - 1 else name + "_final"      # el último, sin clip
+        diffusers = ["esquina90_difusor_a", "esquina90_difusor_b"] if name == "esquina90" else [name + "_difusor"]
+        for key in [body, *diffusers]:
+            out[key] = out.get(key, 0) + groups
+    return out
+
+
+def printing_cost(strips: list[dict], settings: dict, lang: str = "es") -> dict:
+    """Coste de filamento de los soportes de cada figura. Las formas normales suman módulos de 15 cm;
+    las dibujadas (y las que no salen con módulos) se calculan a medida, tramo a tramo."""
+    parts = {p["id"]: p for p in settings["printed_parts"]}
+    per_kg = {f["id"]: f["cost_per_kg"] for f in settings["filaments"]}
+    missing: set[str] = set()
+    used: dict[str, int] = {}
+
+    def piece(key: str) -> tuple[float, float]:
+        """(gramos, coste) de una pieza; 0 y apuntada en ``missing`` si faltan datos."""
+        p = parts.get(key)
+        price = per_kg.get(p["filament"]) if p else None
+        if p is None or p["grams"] is None or price is None:
+            missing.add(key)
+            return 0.0, 0.0
+        return p["grams"], p["grams"] / 1000 * price
+
+    def label(key: str) -> str:
+        return _label(parts[key], lang) if key in parts else key
+
+    rows, custom_pieces = [], 0
+    for s in strips:
+        shape, cm = s["shape"], s["cm"]
+        mods = None if shape == "path" else print_modules(shape, cm, s["raw"])
+        row: dict[str, Any] = {"index": s["index"], "shape": shape, "length_cm": round(cm, 1),
+                               "method": "modules" if mods else "custom", "pieces": [], "segments": []}
+        g = c = 0.0
+        if mods:
+            for key, n in mods.items():
+                pg, pc = piece(key)
+                used[key] = used.get(key, 0) + n
+                row["pieces"].append({"id": key, "label": label(key), "qty": n,
+                                      "grams": round(pg * n, 1), "cost": _r2(pc * n)})
+                g, c = g + pg * n, c + pc * n
+        else:
+            # Por centímetro: la recta sin clip y su difusor; cada unión añade lo que pesa el clip
+            (fg, fc), (wg, wc), (dg, dc) = piece("recta_final"), piece("recta"), piece("recta_difusor")
+            if shape == "path":
+                pts = path_points(s["raw"])
+                lens = [math.dist(a, b) * 100 for a, b in zip(pts, pts[1:])]
+                closed = len(pts) > 3 and math.dist(pts[0], pts[-1]) < 1e-6
+            else:
+                lens, closed = [cm], shape in ("circle", "rect")
+            for i, length in enumerate(lens):
+                n = max(1, math.ceil(length / CUSTOM_PIECE_CM - 1e-6))
+                clips = n if closed or i < len(lens) - 1 else n - 1
+                sg = (fg + dg) / MODULE_CM * length + max(0.0, wg - fg) * clips
+                sc = (fc + dc) / MODULE_CM * length + max(0.0, wc - fc) * clips
+                row["segments"].append({"length_cm": round(length, 1), "pieces": n,
+                                        "grams": round(sg, 1), "cost": _r2(sc)})
+                custom_pieces += n
+                g, c = g + sg, c + sc
+        row["grams"], row["cost"] = round(g, 1), _r2(c)
+        rows.append(row)
+    return {"strips": rows, "custom_pieces": custom_pieces,
+            "pieces": [{"id": k, "label": label(k), "qty": n} for k, n in used.items()],
+            "grams": round(sum(r["grams"] for r in rows), 1), "cost": _r2(sum(r["cost"] for r in rows)),
+            "missing": sorted(missing)}
+
+
 def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -> dict:
     """Carrito de un montaje: líneas (con coste, neto, IVA y margen), resumen por tira, placas,
     potencia, totales y avisos (``{"code", "message", "params"}``, mensaje en español)."""
@@ -469,15 +611,23 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
     cart = _Cart(settings, lang)
     per_m, ppx, cut = st["leds_per_m"], st["leds_per_pixel"], st["leds_per_cut"]
     cut_m = cut / per_m
+    to_print: list[dict] = []
     strips_out, total_m, curved_m, straight_m, corners = [], 0.0, 0.0, 0.0, 0
     per_board: dict[int, int] = {}
     for i, s in enumerate(raw):
         shape = str(s.get("shape") or "line")
-        shape = shape if shape in settings["shapes"] else "line"
+        shape = shape if shape in settings["shapes"] or shape == "path" else "line"
         leds_layout = max(1, int(_float(s.get("leds", s.get("pixels", 14)), 14)))
         want_cm = _float(s.get("length_cm"), 0.0)
         if want_cm <= 0:
             want_cm = leds_layout * CM_PER_LED
+        if shape == "path":                  # figura dibujada: manda el dibujo
+            pts = path_points(s)
+            want_cm = sum(math.dist(a, b) for a, b in zip(pts, pts[1:])) * 100
+            rule = {"curved": False, "corners": len(pts) - 2}
+        else:
+            rule = settings["shapes"][shape]
+        to_print.append({"index": i + 1, "shape": shape, "cm": want_cm, "raw": s})
         want_m = want_cm / 100
         n_cuts = max(1, math.ceil(want_m / cut_m - 1e-6))
         leds = n_cuts * cut
@@ -486,7 +636,6 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
         ctrl = int(_float(s.get("controller"), 0))
         ctrl = ctrl if 0 <= ctrl < n_ctrl else 0
         per_board[ctrl] = per_board.get(ctrl, 0) + 1
-        rule = settings["shapes"][shape]
         total_m += real_m
         if rule["curved"]:
             curved_m += real_m
@@ -586,6 +735,9 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
     tot = {k: _r2(sum(line[k] for line in lines))
            for k in ("total", "cost_total", "net_total", "vat_total", "margin_total")}
     tot["margin_pct"] = round(tot["margin_total"] / tot["cost_total"] * 100, 1) if tot["cost_total"] else None
+    printing = printing_cost(to_print, settings, lang)
+    printing["cost_with"] = _r2(tot["cost_total"] + printing["cost"])
+    printing["margin_with"] = _r2(tot["margin_total"] - printing["cost"])
     return {
         "currency": settings["currency"], "vat_pct": settings["vat_pct"],
         "choices": {"strip_type": st["id"], "finish": fin["id"], "psu": psu_choice},
@@ -598,7 +750,7 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
                   "volts": volts, "auto_psu": auto["id"] if auto else None,
                   "psu": chosen["id"] if chosen else None,
                   "psu_label": _label(chosen, lang) if chosen else None},
-        "lines": lines, "totals": tot, "warnings": warnings,
+        "lines": lines, "totals": tot, "warnings": warnings, "printing": printing,
     }
 
 
@@ -611,7 +763,7 @@ PUBLIC_LINE = ("key", "kind", "label", "unit", "qty", "unit_price", "total")
 
 def public_view(result: dict) -> dict:
     """Lo que ve el cliente: sin costes ni márgenes."""
-    out = {k: v for k, v in result.items() if k not in ("lines", "totals")}
+    out = {k: v for k, v in result.items() if k not in ("lines", "totals", "printing")}
     out["lines"] = [{k: line[k] for k in PUBLIC_LINE} for line in result["lines"]]
     t = result["totals"]
     out["totals"] = {"total": t["total"], "net_total": t["net_total"], "vat_total": t["vat_total"]}
