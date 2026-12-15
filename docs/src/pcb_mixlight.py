@@ -1017,7 +1017,8 @@ COMMENT = {"330R 1%": "330R 1% 0805", "5.1k 1%": "5.1k 1% 0805", "10k": "10k 1% 
 # Giro extra para que el modelo 3D de JLCPCB quede como la huella (sus modelos no parten de la misma
 # orientación que KiCad). Visto en la vista previa del usuario (16 diciembre 2026): ESP32 con la antena
 # a la derecha, conector DC con la boca a la izquierda, C1 y AMS1117 al revés. Grados, antihorario.
-JLC_ROT_FIX = {"U5": -90, "J1": -90, "C1": 180, "U3": 180}
+JLC_ROT_FIX = {"U5": -90, "J1": -90, "C1": 180, "U3": 180,
+               "U2": -90, "U4": 90, "Q1": 180, "Q2": 180}   # 2.ª vista previa
 
 
 def bom_comment(val, mpn):
