@@ -162,7 +162,8 @@ def test_landing_download_buttons(tmp_path):
     c = make_client(tmp_path, mixlight_download_url="https://dl.example.com/ml.exe",
                     download_url="https://dl.example.com/mr.exe")
     r = c.get("/mixlight/")
-    assert 'href="https://dl.example.com/ml.exe"' in r.text and 'href="https://dl.example.com/mr.exe"' in r.text
+    assert 'href="https://dl.example.com/ml.exe"' in r.text
+    assert "https://dl.example.com/mr.exe" not in r.text      # Mixlight es independiente: no pide instalar MixReplay
     assert "btn-off" not in r.text
 
 

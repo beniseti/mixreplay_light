@@ -85,6 +85,8 @@ def test_installed_paths(tmp_path, monkeypatch):
     home = tmp_path / "home"
     (home / "Music").mkdir(parents=True)
     monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))               # Path.home() en Windows
+    monkeypatch.setattr(paths, "_known_folder", lambda guid: None)   # no la carpeta Música real del PC
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
     monkeypatch.setenv("APPDATA", str(tmp_path / "data"))
     monkeypatch.setenv("RKBX_INSTALLED", "1")
