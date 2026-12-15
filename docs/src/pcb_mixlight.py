@@ -1014,6 +1014,12 @@ COMMENT = {"330R 1%": "330R 1% 0805", "5.1k 1%": "5.1k 1% 0805", "10k": "10k 1% 
            "100uF 25V electrolítico SMD": "100uF 25V 6.3x7.7", "10uF": "10uF", "100nF": "100nF", "1uF": "1uF"}
 
 
+# Giro extra para que el modelo 3D de JLCPCB quede como la huella (sus modelos no parten de la misma
+# orientación que KiCad). Visto en la vista previa del usuario (16 diciembre 2026): ESP32 con la antena
+# a la derecha, conector DC con la boca a la izquierda, C1 y AMS1117 al revés. Grados, antihorario.
+JLC_ROT_FIX = {"U5": -90, "J1": -90, "C1": 180, "U3": 180}
+
+
 def bom_comment(val, mpn):
     c = mpn or COMMENT.get(val, val)
     assert c.isascii(), c
@@ -1025,7 +1031,8 @@ def write_assembly():
         w = csv.writer(f)
         w.writerow(["Designator", "Mid X", "Mid Y", "Layer", "Rotation"])
         for ref, pt in PARTS.items():
-            w.writerow([ref, f"{pt['x']:.3f}mm", f"{H - pt['y']:.3f}mm", "Top", pt["rot"] % 360])
+            w.writerow([ref, f"{pt['x']:.3f}mm", f"{H - pt['y']:.3f}mm", "Top",
+                        (pt["rot"] + JLC_ROT_FIX.get(ref, 0)) % 360])
     groups = {}
     for ref, pt in PARTS.items():
         groups.setdefault((pt["value"], pt["footprint"], pt["mpn"]), []).append(ref)
