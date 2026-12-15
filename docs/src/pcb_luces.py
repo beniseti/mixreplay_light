@@ -70,7 +70,16 @@ def terminal(ref, xs, nets, labels, title):
     stext((xs[0] + xs[-1]) / 2, 0.9, title, 0.9)
 
 
-terminal("J1", [7.0, 12.08], ["12V_IN", "GND"], ["+12V", "GND"], "12V IN")
+# Entrada de 12 V: conector DC redondo 5,5 × 2,1 mm, centro positivo (decisión del usuario, 16 diciembre
+# 2026: el jack también en esta placa, sin borna), boca hacia el borde de arriba. Patillas del DC-005 como
+# la huella BarrelJack_Horizontal de KiCad, pero con agujeros redondos de 3,1 mm (este script no hace
+# ranuras; la patilla plana del DC-005 entra igual y se rellena de estaño).
+JX, JY = 8.0, 13.8
+pad("J1", 1, JX, JY, "12V_IN", d=4.0, drill=3.1, shape="rect")
+pad("J1", 2, JX, JY - 6.0, "GND", d=4.0, drill=3.1, solid=True)
+pad("J1", 3, JX - 4.7, JY - 3.0, "GND", d=4.0, drill=3.1, solid=True)
+srect(JX - 4.6, 0.2, JX + 4.6, JY + 2.2)
+stext(JX, 17.4, "12V DC + CENTRO", 0.7)
 STRIPS = [  # (ref, x0, tira, gpio)
     ("J2", 22.0, 4, 14), ("J3", 39.5, 3, 27), ("J4", 57.0, 2, 33), ("J5", 74.5, 1, 32)]
 for ref, x0, tira, gpio in STRIPS:
@@ -78,10 +87,10 @@ for ref, x0, tira, gpio in STRIPS:
     terminal(ref, xs, ["12V", f"T{tira}", "GND"], ["+12", "DAT", "GND"], f"TIRA {tira} (GPIO {gpio})")
 
 # --- Fusible PTC (radial, paso 5,08) ------------------------------------------------------
-pad("F1", 1, 7.0, 13.5, "12V_IN", d=2.0, drill=1.0)
-pad("F1", 2, 12.08, 13.5, "12V", d=2.0, drill=1.0)
-srect(3.4, 12.0, 15.7, 15.1)
-stext(9.54, 17.0, "F1 PTC 5A", 0.9)
+pad("F1", 1, 15.5, 15.0, "12V_IN", d=2.0, drill=1.0)
+pad("F1", 2, 15.5, 9.92, "12V", d=2.0, drill=1.0)
+srect(14.0, 8.5, 17.0, 16.4)
+stext(15.5, 7.4, "F1", 0.8)
 
 # --- Regulador R-78E5.0-1.0 (SIP-3, paso 2,54): 1 Vin, 2 GND, 3 Vout --------------------------
 pad("U1", 1, 6.0, 22.0, "12V", d=1.8, drill=1.0, shape="rect")
@@ -228,12 +237,12 @@ stext(16.0, 64.2, "V1  2026", 0.9)
 # --------------------------------------------------------------------------- pistas
 P12, P12B, P5, PS = 2.5, 1.5, 1.0, 0.3
 # 12 V
-track("top", "12V_IN", P12, (7.0, TY), (7.0, 13.5))
-track("top", "12V", P12, (12.08, 13.5), (12.08, 10.5), (74.5, 10.5))
+track("top", "12V_IN", P12, (JX, JY), (15.5, 15.0))
+track("top", "12V", P12, (15.5, 9.92), (15.5, 10.5), (74.5, 10.5))
 for ref, x0, tira, gpio in STRIPS:
     track("top", "12V", 2.0, (x0, TY), (x0, 10.5))
-track("top", "12V", P12B, (12.08, 13.5), (12.08, 17.0), (6.0, 17.0), (6.0, 22.0))
-track("top", "12V", P12B, (12.08, 17.0), (18.0, 17.0), (18.0, 19.0))
+track("top", "12V", P12B, (18.0, 10.5), (18.0, 18.6), (6.0, 18.6), (6.0, 22.0))
+track("top", "12V", P12B, (18.0, 18.6), (18.0, 19.0))
 # 5 V
 track("top", "5V", P5, (11.08, 22.0), (11.08, 30.0), (56.52, 30.0), (56.52, YT))
 track("top", "5V", P5, (41.28, 30.0), (41.28, ROW_T))
@@ -680,12 +689,12 @@ def preview(side):
 # El ESP32 DevKit no lo monta JLCPCB: va enchufado en las dos tiras hembra (se compra aparte), y el
 # 74AHCT125N va en su zócalo (también aparte).
 PARTS = {  # ref: (comentario, huella, rotación, LCSC)
-    "J1": ("KF128-5.08-2P", "TerminalBlock_P5.08mm_1x02", 0, "C474952"),
+    "J1": ("DC-005-5A-2.0", "BarrelJack_Horizontal", 90, "C381116"),
     "J2": ("KF128-5.08-3P", "TerminalBlock_P5.08mm_1x03", 0, ""),
     "J3": ("KF128-5.08-3P", "TerminalBlock_P5.08mm_1x03", 0, ""),
     "J4": ("KF128-5.08-3P", "TerminalBlock_P5.08mm_1x03", 0, ""),
     "J5": ("KF128-5.08-3P", "TerminalBlock_P5.08mm_1x03", 0, ""),
-    "F1": ("MF-R500", "Fuse_Radial_P5.08mm", 0, "C208489"),
+    "F1": ("MF-R500", "Fuse_Radial_P5.08mm", 90, "C208489"),
     # mismo patillaje que el R-78E5.0-1.0 (1 Vin, 2 GND, 3 Vout) y unas 3 veces más barato
     "U1": ("K7805M-1000R3", "SIP-3_P2.54mm", 0, "C5378003"),
     "C1": ("100uF 25V radial 8mm", "CP_Radial_D8.0mm_P2.54mm", 0, ""),

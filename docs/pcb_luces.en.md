@@ -13,13 +13,13 @@ of **90 × 70 mm**, 2 layers, to order from JLCPCB, PCBWay or similar. You only 
 
 | | Stripboard | PCB |
 |---|---|---|
-| 12 V | Off the board (Wago junctions and a separate fuse) | **Comes into the board** through the «12V IN» terminal, goes through a resettable fuse and is shared out to the 4 strips |
+| 12 V | Off the board (Wago junctions and a separate fuse) | **Comes into the board** through a round 5.5 × 2.1 mm DC jack (centre positive), goes through a resettable fuse and is shared out to the 4 strips |
 | Strips | Only the data wire left the board | **One 3-screw terminal per strip: +12 · DAT · GND**. The mating half of each strip's JST-SM connector is screwed in there (red wire +12, green/white data, white/black GND: check this on your strip) |
 | 5 V | Regulator off the board, 5 V terminal | **R-78E5.0-1.0** regulator **soldered on the board** (fed from the same 12 V) |
 | GND | Wires | The whole bottom side is GND (ground plane) |
 
 Strip pins **the same as in the app** (Lights → My strips): strip 1 = GPIO 32, strip 2 = 33, strip 3 = 27, strip 4 = 14.
-On the board the terminals run, left to right: 12V IN · STRIP 4 · STRIP 3 · STRIP 2 · STRIP 1 (so no tracks cross).
+On the board the terminals run, left to right: 12 V DC jack · STRIP 4 · STRIP 3 · STRIP 2 · STRIP 1 (so no tracks cross).
 
 The silkscreen has a **QR code to https://mixreplay.com** (bottom left, 22 × 22 mm with its white margin). It has been
 checked to scan from the silkscreen file itself. It looks best with a green, black, blue or red mask (the ink is white):
@@ -42,10 +42,11 @@ With normal effects (colours, blackouts, maximum brightness below 100 %) it uses
   supply can deliver much more.
 - If you buy one: **12 V, 5 A (60 W)** at least, from a known brand (Mean Well or another with CE and short-circuit protection).
   - **The easiest and safest: a closed desktop power adapter** (like a laptop's), e.g. **Mean Well GST60A12**
-    (12 V, 5 A) or similar. You don't touch the mains: it plugs into the wall and its 12 V lead is screwed into the
-    «12V IN» terminal (cut off the barrel plug, or use a female jack adapter with terminals). Check with the multimeter which wire is + .
+    (12 V, 5 A) or similar. You don't touch the mains: it plugs into the wall and its round plug (5.5 × 2.1 mm, centre positive)
+    goes straight into the board's DC jack.
   - If you prefer a metal-case unit (like yours): **Mean Well LRS-75-12** (6 A) or **LRS-100-12** (8.5 A). These have the
-    mains on exposed terminals: they must be enclosed in a box and earthed.
+    mains on exposed terminals: they must be enclosed in a box and earthed. To bring their 12 V to the board,
+    use a lead with a 5.5 × 2.1 mm male plug (centre +).
 - If one day you add more or longer strips: allow **1.2 A per metre of strip** and leave a 20-30 % margin. Above 5 A
   the fuse F1 must be changed (and the board is designed for about 5 A at most).
 

@@ -13,13 +13,13 @@ de **90 × 70 mm**, 2 caras, para encargarla a JLCPCB, PCBWay o similar. Solo ha
 
 | | Placa de puntos | PCB |
 |---|---|---|
-| 12 V | Fuera (empalmes Wago y fusible aparte) | **Entran en la placa** por la borna «12V IN», pasan por un fusible rearmable y se reparten a las 4 tiras |
+| 12 V | Fuera (empalmes Wago y fusible aparte) | **Entran en la placa** por un conector DC redondo de 5,5 × 2,1 mm (centro positivo), pasan por un fusible rearmable y se reparten a las 4 tiras |
 | Tiras | Solo salía el cable de datos | **Una borna de 3 tornillos por tira: +12 · DAT · GND**. Ahí se atornilla la pareja del JST-SM de cada tira (cable rojo +12, verde/blanco datos, blanco/negro GND: compruébalo en tu tira) |
 | 5 V | Regulador fuera, borna de 5 V | Regulador **R-78E5.0-1.0 soldado en la placa** (sale de los mismos 12 V) |
 | GND | Cables | Toda la cara de abajo es GND (plano de masa) |
 
 Pines de las tiras **igual que en la app** (Luces → Mis tiras): tira 1 = GPIO 32, tira 2 = 33, tira 3 = 27, tira 4 = 14.
-En la placa las bornas van, de izquierda a derecha: 12V IN · TIRA 4 · TIRA 3 · TIRA 2 · TIRA 1 (así ninguna pista se cruza).
+En la placa las bornas van, de izquierda a derecha: conector DC de 12 V · TIRA 4 · TIRA 3 · TIRA 2 · TIRA 1 (así ninguna pista se cruza).
 
 En la serigrafía hay un **código QR a https://mixreplay.com** (abajo a la izquierda, 22 × 22 mm con su margen blanco). Se ha
 comprobado que se lee desde el propio archivo de serigrafía. Se ve mejor con máscara verde, negra, azul o roja (la tinta es blanca):
@@ -42,10 +42,11 @@ Con los efectos normales (colores, apagones, intensidad máxima por debajo del 1
   fuente pueda dar mucho más.
 - Si compras una: **12 V, 5 A (60 W)** como mínimo, de marca conocida (Mean Well u otra con CE y protección contra cortos).
   - **Lo más cómodo y seguro: un alimentador de sobremesa cerrado** (como el de un portátil), p. ej. **Mean Well GST60A12**
-    (12 V, 5 A) o similar. No hay que tocar los 230 V: se enchufa a la pared y su cable de 12 V se atornilla en la borna
-    «12V IN» (corta el conector redondo, o usa un adaptador de jack hembra con bornas). Comprueba con el polímetro qué cable es + .
+    (12 V, 5 A) o similar. No hay que tocar los 230 V: se enchufa a la pared y su clavija redonda (5,5 × 2,1 mm, centro positivo)
+    entra directamente en el conector DC de la placa.
   - Si prefieres una de caja metálica (como la tuya): **Mean Well LRS-75-12** (6 A) o **LRS-100-12** (8,5 A). Estas llevan los
-    230 V en bornas a la vista: tienen que ir cerradas en una caja y con toma de tierra.
+    230 V en bornas a la vista: tienen que ir cerradas en una caja y con toma de tierra. Para llevar sus 12 V a la placa,
+    usa un cable con clavija macho de 5,5 × 2,1 mm (centro +).
 - Si un día pones más tiras o más largas: calcula **1,2 A por metro de tira** y deja un 20-30 % de margen. Por encima de 5 A
   hay que cambiar el fusible F1 (y la placa está pensada para unos 5 A como mucho).
 
