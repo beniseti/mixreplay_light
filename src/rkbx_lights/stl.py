@@ -277,13 +277,51 @@ def _diffuser_parts(piece, side, o: StlOptions, name: str, note: str, count: int
             for i, m in enumerate(ms)]
 
 
-def column_diffuser_profile(o: StlOptions) -> list[tuple[float, float]]:
-    """Difusor de la columna: tapa delante del canal con dos alas que abrazan los lados.
-    Se imprime con la tapa en la cama (alas hacia arriba)."""
-    w, _ = column_size(o)
-    a, t = w / 2 + o.clearance, o.diffuser_thick
-    return [(-a - t, 0), (a + t, 0), (a + t, t + 4.0), (a, t + 4.0), (a, t), (-a, t),
-            (-a, t + 4.0), (-a - t, t + 4.0)]
+def _col_dims(o: StlOptions) -> dict:
+    """Columna con raíles: paredes a los lados que suben por delante y sujetan el difusor a
+    `diffuser_gap` mm de la tira (misma idea que la pared de las demás formas)."""
+    wb, d = column_size(o)
+    c, t, S = o.clearance, o.diffuser_thick, o.diffuser_gap
+    r = (o.strip_width + 0.4) / 2
+    ui = r + 0.5                       # cara de dentro de las paredes
+    pw = ui + 1.5                      # media anchura del difusor (entra 1,5 mm en cada raíl)
+    vp = d + S                         # cara de dentro del difusor
+    vg0, vg1 = vp - c, vp + t + c
+    vch = vg1 + (pw + c - ui)          # techo del raíl con chaflán de 45° (sin soportes)
+    uo = pw + c + 1.6
+    return dict(wb=wb, d=d, c=c, t=t, ui=ui, pw=pw, vp=vp, vg0=vg0, vg1=vg1, vch=vch,
+                vtop=vch + 0.8, uo=uo)
+
+
+def column_rail(o: StlOptions, sign: float) -> list[tuple[float, float]]:
+    """Pared lateral de la columna con su raíl (sign = 1 derecha, −1 izquierda)."""
+    k = _col_dims(o)
+    pts = [(k["wb"] / 2 - 0.2, 0), (k["uo"], 0), (k["uo"], k["vtop"]), (k["ui"], k["vtop"]),
+           (k["ui"], k["vch"]), (k["pw"] + k["c"], k["vg1"]), (k["pw"] + k["c"], k["vg0"]),
+           (k["ui"], k["vg0"]), (k["ui"], k["d"] - 0.2), (k["wb"] / 2 - 0.2, k["d"] - 0.2)]
+    return [(sign * u, v) for u, v in pts]
+
+
+def column_outer(o: StlOptions) -> tuple[float, float]:
+    """Ancho y fondo totales de la columna con los raíles (para el encaje de la base)."""
+    k = _col_dims(o)
+    return 2 * k["uo"], k["vtop"]
+
+
+def column_diffuser_mesh(o: StlOptions, length: float) -> Mesh:
+    """Difusor de la columna: placa plana que entra por los raíles, con nervios por dentro."""
+    k = _col_dims(o)
+    m = Mesh()
+    m.add(sweep([(-k["pw"], k["vp"]), (k["pw"], k["vp"]), (k["pw"], k["vp"] + k["t"]),
+                 (-k["pw"], k["vp"] + k["t"])], frames_along([(0.0, 0.0), (length, 0.0)], 1.0)))
+    if o.diffuser_rib_pitch > 0:
+        rib = [(-k["ui"] + 0.3, k["vp"] - o.diffuser_rib_depth), (k["ui"] - 0.3, k["vp"] - o.diffuser_rib_depth),
+               (k["ui"] - 0.3, k["vp"] + 0.1), (-k["ui"] + 0.3, k["vp"] + 0.1)]
+        x, hw = o.diffuser_rib_pitch / 2, o.diffuser_rib_width / 2
+        while x + hw < length:
+            m.add(sweep(rib, frames_along([(x - hw, 0.0), (x + hw, 0.0)], 1.0)))
+            x += o.diffuser_rib_pitch
+    return m
 
 
 def column_size(o: StlOptions) -> tuple[float, float]:
@@ -538,10 +576,8 @@ def _column_parts(length: float, label: str, o: StlOptions) -> list[Part]:
         parts.append(Part(name, col, count=(k - 1) if clip else 1, note=note))
     parts[0].note += f" (los {o.socket_depth:.0f} mm de abajo del primero entran en la base)"
     if o.diffuser:
-        dm = Mesh()
-        dm.add(sweep(column_diffuser_profile(o), frames_along(straight(0.0, plen), 1.0)))
-        parts.append(Part(f"{label}_difusor", dm, count=k,
-                          note="difusor (transparente): encaja en la cara de delante"))
+        parts.append(Part(f"{label}_difusor", column_diffuser_mesh(o, plen), count=k,
+                          note="difusor (transparente): entra por los raíles"))
     parts.append(Part(f"{label}_base", base_mesh(o), note="base cónica con encaje para la columna"))
     return parts
 
@@ -551,6 +587,9 @@ def _column(m: Mesh, plen: float, o: StlOptions, pocket: bool = False) -> int:
     los primeros `clip_len` mm llevan el hueco donde entra el macho de la columna anterior."""
     x0 = o.clip_len if pocket else 0.0
     fr = frames_along([(x0, 0.0), (plen, 0.0)], 1.0)
+    whole = frames_along([(0.0, 0.0), (plen, 0.0)], 1.0)
+    for sg in (1.0, -1.0):                            # paredes con los raíles del difusor
+        m.add(sweep(column_rail(o, sg), whole))
     w, d = column_size(o)
     r = (o.strip_width + 0.4) / 2
     if pocket:
@@ -591,7 +630,7 @@ def _column_clip(m: Mesh, plen: float, o: StlOptions) -> None:
 
 
 def base_mesh(o: StlOptions) -> Mesh:
-    w, d = column_size(o)
+    w, d = column_outer(o)
     iw, idp, t = w + 2 * o.clearance, d + 2 * o.clearance, 2.4
     ow, od = iw + 2 * t, idp + 2 * t
     r_top = math.hypot(ow / 2, od / 2) + 1.5
@@ -666,9 +705,8 @@ def module_parts(o: StlOptions | None = None) -> list[Part]:
         parts.append(Part("vertical" if clip else "vertical_final", col,
                           note=f"columna de 15 cm, {vents} ranuras" + (", con clip" if clip else ", sin clip (la de arriba)")))
     if o.diffuser:
-        dm = Mesh()
-        dm.add(sweep(column_diffuser_profile(o), frames_along([(0.0, 0.0), (MODULE_MM, 0.0)], 1.0)))
-        parts.append(Part("vertical_difusor", dm, note="difusor de la columna"))
+        parts.append(Part("vertical_difusor", column_diffuser_mesh(o, MODULE_MM),
+                          note="difusor de la columna, entra por los raíles"))
     parts.append(Part("vertical_base", base_mesh(o), note=f"base cónica; la primera columna entra {o.socket_depth:.0f} mm"))
     return parts
 
