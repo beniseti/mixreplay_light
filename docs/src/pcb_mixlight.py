@@ -126,7 +126,7 @@ for pin, net, lx, ly, w, h, slot_along in ((1, "12V_IN", 0, 0, 3.5, 3.5, "x"), (
     tht("J1", pin, net, x, y, 0, 1.0, shape="rect", solid=(net == "GND"), w=w, h=h, slot=3.0)
 srect(JX - 4.6, 0.2, JX + 4.6, JY + 0.9)
 stext(JX, 16.0, "12V DC  + CENTRO", 0.7)
-part("J1", JX, JY, 90, "Conector DC 5,5 x 2,1 mm 5 A", "BarrelJack_Horizontal", "DC-005 5.5x2.1mm", smd=False)
+part("J1", JX, JY, 90, "Conector DC 5,5 x 2,1 mm 5 A", "BarrelJack_Horizontal", "DC-005-5A-2.0", smd=False)
 STRIPS = [("J2", 22.0, 4, 14), ("J3", 39.5, 3, 27), ("J4", 57.0, 2, 33), ("J5", 74.5, 1, 32)]
 for ref, x0, tira, gpio in STRIPS:
     terminal(ref, [x0, x0 + 5.08, x0 + 10.16], ["12V", f"T{tira}", "GND"], ["+12", "DAT", "GND"],
@@ -1008,7 +1008,7 @@ LCSC = {"10uF": "C15850", "100nF": "C49678", "1uF": "C28323", "10k": "C17414",
         # elegidos en el pedido del usuario del 16 diciembre 2026
         "100uF 25V electrolítico SMD": "C2836443", "SS14": "C2480", "MF-R500": "C208489",
         "TYPE-C-31-M-12": "C165948", "74AHCT125D": "C155176", "CH340C": "C7464026",
-        "R-78E5.0-1.0": "C22371890"}
+        "R-78E5.0-1.0": "C22371890", "DC-005-5A-2.0": "C381116"}
 COMMENT = {"330R 1%": "330R 1% 0805", "5.1k 1%": "5.1k 1% 0805", "10k": "10k 1% 0805",
            "100uF 25V electrolítico SMD": "100uF 25V 6.3x7.7", "10uF": "10uF", "100nF": "100nF", "1uF": "1uF"}
 

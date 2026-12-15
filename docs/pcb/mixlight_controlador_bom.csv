@@ -1,5 +1,5 @@
 Comment,Designator,Footprint,LCSC Part #
-DC-005 5.5x2.1mm,J1,BarrelJack_Horizontal,
+DC-005-5A-2.0,J1,BarrelJack_Horizontal,C381116
 KF128-5.08-3P,"J2,J3,J4,J5",TerminalBlock_P5.08mm_1x03,
 MF-R500,F1,Fuse_Radial_P5.08mm,C208489
 R-78E5.0-1.0,U1,SIP-3_P2.54mm,C22371890
