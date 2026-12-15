@@ -1,7 +1,7 @@
 """PCB del controlador Mixlight (versión para fabricar y montar en JLCPCB).
 
 Uso:  python docs/src/pcb_mixlight.py
-Salida: docs/pcb/  (gerbers/*, mixlight_controlador_gerbers.zip, *_bom.csv, *_cpl.csv, vistas SVG)
+Salida: docs/pcb/historico/  (gerbers/*, mixlight_controlador_gerbers.zip, *_bom.csv, *_cpl.csv, vistas SVG)
 
 Decisión del usuario (15 diciembre 2026): módulo ESP32-WROOM-32E soldado (sin DevKit), USB-C con
 conversor CH340C y reinicio automático (se programa enchufándolo al PC, como un DevKit), regulador
@@ -27,7 +27,7 @@ from pathlib import Path
 import numpy as np
 from scipy import ndimage
 
-OUT = Path(__file__).resolve().parents[1] / "pcb"
+OUT = Path(__file__).resolve().parents[1] / "pcb" / "historico"
 NAME = "mixlight_controlador"
 W, H = 90.0, 70.0
 CLR = 0.2              # separación mínima entre cobre de redes distintas

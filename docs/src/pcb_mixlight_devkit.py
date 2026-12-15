@@ -1,7 +1,7 @@
 """PCB del controlador Mixlight con ESP32 DevKit (versión para fabricar y montar en JLCPCB).
 
 Uso:  python docs/src/pcb_mixlight_devkit.py
-Salida: docs/pcb/  (gerbers_devkit/*, mixlight_devkit_gerbers.zip, *_bom.csv, *_cpl.csv, vistas SVG)
+Salida: docs/pcb/historico/  (gerbers_devkit/*, mixlight_devkit_gerbers.zip, *_bom.csv, *_cpl.csv, vistas SVG)
 
 Pedido del usuario (16 diciembre 2026): la misma placa que `pcb_mixlight.py`, pero con un ESP32 DevKit
 de 38 pines enchufado en dos tiras hembra (lo pone el usuario) en lugar del módulo soldado, y sin todo
@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 from scipy import ndimage
 
-OUT = Path(__file__).resolve().parents[1] / "pcb"
+OUT = Path(__file__).resolve().parents[1] / "pcb" / "historico"
 NAME = "mixlight_devkit"
 W, H = 90.0, 70.0
 CLR = 0.2              # separación mínima entre cobre de redes distintas

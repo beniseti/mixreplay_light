@@ -4,10 +4,10 @@ Versión de producto de la placa de luces: el **ESP32 va soldado** (módulo ESP3
 **enchufándola por USB-C al PC**, igual que un DevKit (lleva el conversor CH340C y el reinicio automático).
 Todo lo pequeño es SMD para que lo monte la fábrica. La versión para hacer en casa sigue en [pcb_luces.md](pcb_luces.md).
 
-- Fabricación: [`pcb/mixlight_controlador_gerbers.zip`](pcb/mixlight_controlador_gerbers.zip) (90 × 70 mm, 2 caras)
-- Montaje: [`pcb/mixlight_controlador_bom.csv`](pcb/mixlight_controlador_bom.csv) (piezas) y
-  [`pcb/mixlight_controlador_cpl.csv`](pcb/mixlight_controlador_cpl.csv) (posiciones)
-- Vistas: [`cara de arriba`](pcb/mixlight_controlador_top.svg) · [`cara de abajo`](pcb/mixlight_controlador_bottom.svg)
+- Fabricación: [`pcb/historico/mixlight_controlador_gerbers.zip`](pcb/historico/mixlight_controlador_gerbers.zip) (90 × 70 mm, 2 caras)
+- Montaje: [`pcb/historico/mixlight_controlador_bom.csv`](pcb/historico/mixlight_controlador_bom.csv) (piezas) y
+  [`pcb/historico/mixlight_controlador_cpl.csv`](pcb/historico/mixlight_controlador_cpl.csv) (posiciones)
+- Vistas: [`cara de arriba`](pcb/historico/mixlight_controlador_top.svg) · [`cara de abajo`](pcb/historico/mixlight_controlador_bottom.svg)
 - Se genera con `python docs/src/pcb_mixlight.py`: coloca las piezas (huellas de la librería oficial de KiCad), traza las
   pistas con un enrutador propio y comprueba separaciones (0,2 mm), que cada red quede unida y que el plano de GND no se parta.
 
@@ -48,9 +48,9 @@ La misma placa, pero con **dos tiras hembra para un ESP32 DevKit de 38 pines** q
 izquierda, antena fuera de la placa por la derecha). Sin USB-C, CH340C, AMS1117 ni reinicio automático:
 el DevKit ya lo lleva, y se programa por su propio USB. El K7805 alimenta el pin 5V del DevKit.
 
-- Fabricación: [`pcb/mixlight_devkit_gerbers.zip`](pcb/mixlight_devkit_gerbers.zip)
-- Montaje: [`pcb/mixlight_devkit_bom.csv`](pcb/mixlight_devkit_bom.csv) y [`pcb/mixlight_devkit_cpl.csv`](pcb/mixlight_devkit_cpl.csv)
-- Vistas: [`cara de arriba`](pcb/mixlight_devkit_top.svg) · [`cara de abajo`](pcb/mixlight_devkit_bottom.svg)
+- Fabricación: [`pcb/historico/mixlight_devkit_gerbers.zip`](pcb/historico/mixlight_devkit_gerbers.zip)
+- Montaje: [`pcb/historico/mixlight_devkit_bom.csv`](pcb/historico/mixlight_devkit_bom.csv) y [`pcb/historico/mixlight_devkit_cpl.csv`](pcb/historico/mixlight_devkit_cpl.csv)
+- Vistas: [`cara de arriba`](pcb/historico/mixlight_devkit_top.svg) · [`cara de abajo`](pcb/historico/mixlight_devkit_bottom.svg)
 - Se genera con `python docs/src/pcb_mixlight_devkit.py`.
 
 Ojo: hay DevKit de 38 pines con las filas a 25,4 mm (el más común) y otros más anchos; mide el tuyo.
