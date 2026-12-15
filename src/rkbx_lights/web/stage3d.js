@@ -88,7 +88,7 @@ export function createStage(target, layout, opts = {}) {
   // --- renderizador, escena, cámaras ------------------------------------------------------------
   const renderer = new THREE.WebGLRenderer({ antialias: true, canvas: target instanceof HTMLCanvasElement ? target : undefined });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-  renderer.setClearColor(0x0a0705, 1);
+  renderer.setClearColor(0x050407, 1);
   const canvas = renderer.domElement;
   if (!(target instanceof HTMLCanvasElement)) container.appendChild(canvas);
   canvas.style.display = "block";
@@ -96,7 +96,7 @@ export function createStage(target, layout, opts = {}) {
   canvas.style.height = "100%";
   canvas.style.touchAction = "none";
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0x0a0705, 30, 80);
+  scene.fog = new THREE.Fog(0x050407, 12, 45);   // humo de club: lo lejano se pierde
   const persp = new THREE.PerspectiveCamera(45, 1, 0.05, 200);
   const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, -50, 100);
   let camera = persp;
@@ -114,6 +114,11 @@ export function createStage(target, layout, opts = {}) {
   const haloMat = new THREE.PointsMaterial({ size: 0.75, map: glow, vertexColors: true, transparent: true,
                                              depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.9 });
   let floorMat = null;
+  let reflPts = null;                      // reflejo de los LEDs en el suelo brillante
+  const reflMat = new THREE.PointsMaterial({ size: 0.9, map: glow, vertexColors: true, transparent: true,
+                                             depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.22 });
+  const spillMats = [];                    // suelo y paredes que se tiñen con la luz de las tiras
+  const spill = new THREE.Color();
 
   function disposeGroup(g) {
     g.traverse(obj => {
@@ -121,7 +126,7 @@ export function createStage(target, layout, opts = {}) {
       if (obj.material) {
         (Array.isArray(obj.material) ? obj.material : [obj.material]).forEach(m => {
           if (m.map && m.map !== glow) m.map.dispose();
-          if (m !== coreMat && m !== haloMat) m.dispose();
+          if (m !== coreMat && m !== haloMat && m !== reflMat) m.dispose();
         });
       }
     });
@@ -129,33 +134,87 @@ export function createStage(target, layout, opts = {}) {
   }
 
   // --- construcción ------------------------------------------------------------------------------
+  // Aspecto de club (pedido del usuario): sala a oscuras con paredes negras, suelo brillante que
+  // refleja las luces, la luz de las tiras tiñendo suelo y paredes, y un truss de focos arriba.
+  function floorTexture() {
+    const c = document.createElement("canvas"); c.width = c.height = 256;
+    const g = c.getContext("2d");
+    g.fillStyle = "#0b0a0d"; g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {          // baldosas negras pulidas
+      g.fillStyle = (i + j) % 2 ? "#0e0d11" : "#0a090c"; g.fillRect(i * 64 + 1, j * 64 + 1, 62, 62);
+    }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+  function wallTexture() {
+    const c = document.createElement("canvas"); c.width = 256; c.height = 128;
+    const g = c.getContext("2d");
+    g.fillStyle = "#08070a"; g.fillRect(0, 0, 256, 128);
+    for (let i = 0; i < 8; i++) {                                     // paneles acústicos
+      g.fillStyle = i % 2 ? "#0c0b0f" : "#0a090d"; g.fillRect(i * 32 + 2, 4, 28, 120);
+    }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
   function buildRoom() {
     disposeGroup(roomGroup);
+    spillMats.length = 0;
     const [W, D] = stageSize(L);
-    floorMat = new THREE.MeshBasicMaterial({ color: 0x111114 });
+    const ft = floorTexture(); ft.repeat.set(W / 1.2, D / 1.2);
+    floorMat = new THREE.MeshBasicMaterial({ color: 0xffffff, map: ft });
+    spillMats.push(floorMat);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), floorMat);
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(W / 2, 0, D / 2);
     roomGroup.add(floor);
+    const edge = new THREE.BufferGeometry().setFromPoints([0, 0, W, 0, W, D, 0, D, 0, 0].reduce((a, v, i, arr) =>
+      (i % 2 ? a : a.concat(new THREE.Vector3(arr[i], 0.002, arr[i + 1]))), []));
+    const edgeLine = new THREE.Line(edge, new THREE.LineBasicMaterial({ color: 0x2a2a30 }));
+    edgeLine.name = "edge";
+    roomGroup.add(edgeLine);
+    // paredes negras (fondo y laterales) con paneles; la de delante queda abierta para la cámara
+    const wallH = 3.2, walls = new THREE.Group();
+    walls.name = "walls";
+    const wallPlane = (w, x, z, ry) => {
+      const t = wallTexture(); t.repeat.set(w / 2, 1);
+      const m = new THREE.MeshBasicMaterial({ color: 0xffffff, map: t, side: THREE.DoubleSide });
+      spillMats.push(m);
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, wallH), m);
+      mesh.position.set(x, wallH / 2, z); mesh.rotation.y = ry; walls.add(mesh);
+    };
+    wallPlane(W, W / 2, 0, 0);
+    wallPlane(D, 0, D / 2, Math.PI / 2);
+    wallPlane(D, W, D / 2, -Math.PI / 2);
+    // truss de focos colgado del techo, a lo ancho, con unos focos PAR apagados
+    const trussMat = new THREE.MeshBasicMaterial({ color: 0x3a3a42 });
+    const parMat = new THREE.MeshBasicMaterial({ color: 0x15151a });
+    const lensMat = new THREE.MeshBasicMaterial({ color: 0x2a2620 });
+    for (const z of [D * 0.3, D * 0.7]) {
+      for (const dy of [0, 0.25]) {
+        const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, W * 0.9, 6), trussMat);
+        bar.rotation.z = Math.PI / 2; bar.position.set(W / 2, wallH - 0.2 - dy, z); walls.add(bar);
+      }
+      const n = Math.max(2, Math.round(W / 1.2));
+      for (let k = 0; k < n; k++) {
+        const x = W * 0.05 + (W * 0.9) * (k + 0.5) / n;
+        const can = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.25, 12), parMat);
+        can.position.set(x, wallH - 0.62, z); can.rotation.x = 0.5; walls.add(can);
+        const lens = new THREE.Mesh(new THREE.CircleGeometry(0.085, 16), lensMat);
+        lens.position.set(x, wallH - 0.73, z + 0.07); lens.rotation.x = Math.PI / 2 + 0.5; walls.add(lens);
+      }
+    }
+    walls.visible = o.view !== "top";
+    roomGroup.add(walls);
+    // cuadrícula de 1 m solo en la vista desde arriba (para colocar las cosas)
     const pts = [];
     for (let x = 1; x < W; x++) pts.push(x, 0.001, 0, x, 0.001, D);
     for (let z = 1; z < D; z++) pts.push(0, 0.001, z, W, 0.001, z);
     const grid = new THREE.BufferGeometry();
     grid.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
-    roomGroup.add(new THREE.LineSegments(grid, new THREE.LineBasicMaterial({ color: 0x3a2a1c, transparent: true, opacity: 0.8 })));
-    const edge = new THREE.BufferGeometry().setFromPoints([0, 0, W, 0, W, D, 0, D, 0, 0].reduce((a, v, i, arr) =>
-      (i % 2 ? a : a.concat(new THREE.Vector3(arr[i], 0.002, arr[i + 1]))), []));
-    roomGroup.add(new THREE.Line(edge, new THREE.LineBasicMaterial({ color: 0xa8927c })));
-    // paredes del fondo y laterales, muy tenues (dan profundidad en 3D)
-    const wallH = 2.6;
-    const wall = new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, wallH, 0), new THREE.Vector3(0, wallH, 0), new THREE.Vector3(W, wallH, 0),
-      new THREE.Vector3(W, wallH, 0), new THREE.Vector3(W, 0, 0), new THREE.Vector3(0, wallH, 0), new THREE.Vector3(0, wallH, D),
-      new THREE.Vector3(0, wallH, D), new THREE.Vector3(0, 0, D), new THREE.Vector3(W, wallH, 0), new THREE.Vector3(W, wallH, D),
-      new THREE.Vector3(W, wallH, D), new THREE.Vector3(W, 0, D)]);
-    const wallLines = new THREE.LineSegments(wall, new THREE.LineBasicMaterial({ color: 0x3a2a1c, transparent: true, opacity: 0.45 }));
-    wallLines.name = "walls";
-    roomGroup.add(wallLines);
+    const gridLines = new THREE.LineSegments(grid, new THREE.LineBasicMaterial({ color: 0x26262b, transparent: true, opacity: 0.8 }));
+    gridLines.name = "grid";
+    gridLines.visible = o.view === "top";
+    roomGroup.add(gridLines);
   }
 
   function stripSamples(s) {
@@ -231,25 +290,52 @@ export function createStage(target, layout, opts = {}) {
     corePts = new THREE.Points(g1, coreMat);
     haloPts = new THREE.Points(g2, haloMat);
     corePts.renderOrder = 2; haloPts.renderOrder = 1;
-    stripGroup.add(haloPts, corePts);
+    const g3 = new THREE.BufferGeometry();
+    const rpos = pos.slice();
+    for (let k = 0; k < n; k++) rpos[k * 3 + 1] = -rpos[k * 3 + 1];   // simétrico bajo el suelo
+    g3.setAttribute("position", new THREE.BufferAttribute(rpos, 3));
+    g3.setAttribute("color", g2.attributes.color);
+    reflPts = new THREE.Points(g3, reflMat);
+    reflPts.renderOrder = 0;
+    stripGroup.add(reflPts, haloPts, corePts);
 
     // cabina DJ y altavoces (referencia)
     L.objects.forEach((ob, i) => {
-      const [w, d] = objectSize(ob), booth = ob.kind === "booth", h = booth ? 1.0 : 1.1;
+      const [w, d] = objectSize(ob), booth = ob.kind === "booth", h = booth ? 1.05 : 1.6;
       const grp = new THREE.Group();
       const chosen = sel.object.has(i);
-      const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: booth ? 0x1d1712 : 0x17120e }));
+      const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: booth ? 0x121216 : 0x0e0e11 }));
       box.position.y = h / 2;
       grp.add(box);
-      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(box.geometry), new THREE.LineBasicMaterial({ color: chosen ? AMBER : 0x6b5644 }));
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(box.geometry), new THREE.LineBasicMaterial({ color: chosen ? AMBER : 0x34343c }));
       edges.position.y = h / 2;
       grp.add(edges);
-      const ring = (r, x, z) => {
-        const m = new THREE.Mesh(new THREE.RingGeometry(r * 0.82, r, 32), new THREE.MeshBasicMaterial({ color: 0x8a735e, side: THREE.DoubleSide }));
-        m.rotation.x = -Math.PI / 2; m.position.set(x, h + 0.003, z); grp.add(m);
-      };
-      if (booth) { const r = Math.min(w * 0.18, d * 0.38); ring(r, -w * 0.3, 0); ring(r, w * 0.3, 0); }
-      else { const r = Math.min(w, d) * 0.32; ring(r, 0, d * 0.08); ring(r * 0.3, 0, -d * 0.32); }
+      const top = (geo, color, x, y, z) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color })); m.position.set(x, y, z); grp.add(m); return m; };
+      if (booth) {
+        // frontal con una línea de luz, dos reproductores y el mezclador encima, y un portátil
+        top(new THREE.BoxGeometry(w * 0.98, 0.02, 0.01), AMBER, 0, h * 0.82, d / 2 + 0.006);
+        const pw = Math.min(0.32, w * 0.24), pd = Math.min(0.4, d * 0.6);
+        for (const sx of [-1, 1]) {
+          top(new THREE.BoxGeometry(pw, 0.08, pd), 0x1f1f25, sx * w * 0.28, h + 0.04, 0);
+          const jog = top(new THREE.CylinderGeometry(pw * 0.32, pw * 0.32, 0.012, 24), 0x3a3a44, sx * w * 0.28, h + 0.085, pd * 0.12);
+          jog.userData.jog = sx;
+          top(new THREE.BoxGeometry(pw * 0.6, 0.004, pd * 0.18), 0x22404a, sx * w * 0.28, h + 0.082, -pd * 0.3);
+        }
+        top(new THREE.BoxGeometry(Math.min(0.26, w * 0.16), 0.07, pd * 0.9), 0x1a1a20, 0, h + 0.035, 0);
+        const lap = top(new THREE.BoxGeometry(0.3, 0.2, 0.01), 0x1b2a33, w * 0.42, h + 0.14, -d * 0.2);
+        lap.rotation.x = -0.25;
+      } else {
+        // caja alta con dos conos de graves, el agudo arriba y la rejilla
+        const ring = (r, y) => {
+          const m = new THREE.Mesh(new THREE.RingGeometry(r * 0.25, r, 32), new THREE.MeshBasicMaterial({ color: 0x24242b, side: THREE.DoubleSide }));
+          m.position.set(0, y, d / 2 + 0.004); grp.add(m);
+          const c = new THREE.Mesh(new THREE.CircleGeometry(r * 0.25, 16), new THREE.MeshBasicMaterial({ color: 0x3a3a44 }));
+          c.position.set(0, y, d / 2 + 0.005); grp.add(c);
+        };
+        const r = Math.min(w, h) * 0.38;
+        ring(r, h * 0.22); ring(r, h * 0.5); ring(r * 0.45, h * 0.82);
+      }
+      void top;
       grp.position.set(ob.x * st[0], 0, ob.y * st[1]);
       grp.rotation.y = -(Number(ob.angle) || 0) * Math.PI / 180;
       grp.userData = { kind: "object", index: i };
@@ -340,6 +426,9 @@ export function createStage(target, layout, opts = {}) {
     camera = o.view === "top" ? ortho : persp;
     const walls = roomGroup.getObjectByName("walls");
     if (walls) walls.visible = o.view !== "top";
+    if (reflPts) reflPts.visible = o.view !== "top";
+    const grid = roomGroup.getObjectByName("grid");
+    if (grid) grid.visible = o.view === "top";
     fit();
   }
   function fit() {
@@ -529,6 +618,12 @@ export function createStage(target, layout, opts = {}) {
       else { cc.setXYZ(k, Math.min(1, tmp.r * 1.4 + 0.15), Math.min(1, tmp.g * 1.4 + 0.15), Math.min(1, tmp.b * 1.4 + 0.15)); hc.setXYZ(k, tmp.r, tmp.g, tmp.b); }
     }
     cc.needsUpdate = true; hc.needsUpdate = true;
+    // la luz de las tiras tiñe un poco el suelo y las paredes (en un club no hay otra luz)
+    let r = 0, g = 0, b = 0;
+    for (let k = 0; k < leds.length; k++) { r += hc.getX(k); g += hc.getY(k); b += hc.getZ(k); }
+    const nn = Math.max(1, leds.length), k2 = 1.8 / nn;
+    spill.setRGB(0.85 + Math.min(1.6, r * k2), 0.85 + Math.min(1.6, g * k2), 0.85 + Math.min(1.6, b * k2));
+    spillMats.forEach(m => m.color.copy(spill));
   }
   function frame(now) {
     if (disposed) return;
@@ -539,9 +634,11 @@ export function createStage(target, layout, opts = {}) {
       const pxPerM = size()[1] / (2 * orthoBase / ortho.zoom) * renderer.getPixelRatio();
       coreMat.sizeAttenuation = false; haloMat.sizeAttenuation = false;
       coreMat.size = Math.max(2, 0.07 * pxPerM); haloMat.size = Math.max(8, 0.55 * pxPerM);
+      if (reflPts) reflPts.visible = false;
     } else {
       coreMat.sizeAttenuation = true; haloMat.sizeAttenuation = true;
       coreMat.size = 0.1; haloMat.size = 0.75;
+      if (reflPts) reflPts.visible = true;
     }
     paint(now);
     renderer.render(scene, camera);
