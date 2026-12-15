@@ -1,6 +1,6 @@
 Comment,Designator,Footprint,LCSC Part #
-KF128-5.08,J1,TerminalBlock_P5.08mm_1x02,
-KF128-5.08,"J2,J3,J4,J5",TerminalBlock_P5.08mm_1x03,
+KF128-5.08-2P,J1,TerminalBlock_P5.08mm_1x02,
+KF128-5.08-3P,"J2,J3,J4,J5",TerminalBlock_P5.08mm_1x03,
 MF-R500,F1,Fuse_Radial_P5.08mm,
 R-78E5.0-1.0,U1,SIP-3_P2.54mm,
 100uF 25V 6.3x7.7,C1,CP_Elec_6.3x7.7,

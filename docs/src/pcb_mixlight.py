@@ -114,7 +114,7 @@ def terminal(ref, xs, nets, labels, title):
         stext(x, 8.2, lab, 0.8)
     stext((xs[0] + xs[-1]) / 2, 0.9, title, 0.8)
     part(ref, sum(xs) / len(xs), TY, 0, f"Borna {len(xs)} polos paso 5,08 mm",
-         f"TerminalBlock_P5.08mm_1x0{len(xs)}", "KF128-5.08", smd=False)
+         f"TerminalBlock_P5.08mm_1x0{len(xs)}", f"KF128-5.08-{len(xs)}P", smd=False)
 
 
 terminal("J1", [7.0, 12.08], ["12V_IN", "GND"], ["+12V", "GND"], "12V IN")
