@@ -256,7 +256,7 @@ def cmd_ui(cfg, args) -> int:
     elif module:
         from .ui.main_window import available_modules
         if module not in available_modules():
-            raise SystemExit(f"Módulo no disponible: {args.module} (¿falta instalar el complemento?)")
+            raise SystemExit(f"Módulo no disponible: {args.module} (no está en esta instalación)")
     return run_ui(cfg, lib, ctl, module=module)
 
 

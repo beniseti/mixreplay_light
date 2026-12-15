@@ -35,7 +35,7 @@ Rekordbox no tiene API de plugins. La app es un programa independiente con una v
 | Crossfader | Desactivado por defecto; activable en JSON |
 | Quién manda en las luces | El deck con el fader más alto; si hay empate, el último que entró |
 | Luces | UDP al ESP32 con los efectos preprogramados. Se une a la Wi-Fi de casa (predeterminada) y, si no conecta, crea su propia Wi-Fi |
-| Luces | **Complemento opcional aparte** (decisión del usuario): paquete `src/rkbx_lights`, con su propio instalador; sin él la app no tiene nada de luces. Ver sección 18 |
+| Luces | **Mixlight, programa independiente** (decisión del usuario, 15 diciembre 2026; antes «complemento de MixReplay»): paquete `src/rkbx_lights`; se instala solo o en el instalador completo. En textos para el usuario (web, app) **nunca se presenta como complemento de MixReplay** ni pide tenerlo instalado; por dentro sigue cargándose con `addons.py`. Ver sección 18 |
 | Nombre del producto | **MixReplay** (decisión del usuario, diciembre 2026; «Pulso» ya existía). Requisito: dominio **.com** libre — `mixreplay.com` no estaba registrado al elegirlo (consulta RDAP de Verisign; falta comprarlo y buscar marcas parecidas). En `src/rkbx_practice/branding.py` (un solo sitio); la web usa `BRAND_NAME` |
 | Idiomas de la web | **Español e inglés (británico) como mínimo** (decisión del usuario): direcciones `/en/…` + selector ES/EN; se traduce todo (landing, cuenta, revisión, errores del servidor y textos legales). Ver sección 17 |
 | Grabaciones (app instalada) | En `Música\<nombre>`; si no hay carpeta Música, en `Documentos\<nombre>` (decisión del usuario) |

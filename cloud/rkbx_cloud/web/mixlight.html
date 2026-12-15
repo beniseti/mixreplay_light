@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mixlight · luces LED que siguen tu sesión de DJ</title>
-<meta name="description" content="Complemento de {{BRAND}}: tiras LED que cambian según la sección del tema que suena (intro, subida, drop…), a partir del análisis del tema.">
+<meta name="description" content="Mixlight: tiras LED que cambian según la sección del tema que suena (intro, subida, drop…), a partir del análisis del tema.">
 <link rel="icon" type="image/svg+xml" href="/mixlight/static/mixlight-icon.svg">
 <link rel="stylesheet" href="/mixlight/static/mixlight.css">
 <style>
@@ -144,7 +144,7 @@
 <body>
 <header class="top">
   <div class="wrap">
-    <a class="mark" href="/mixlight/"><b>Mixlight</b><small>para {{BRAND}}</small></a>
+    <a class="mark" href="/mixlight/"><b>Mixlight</b><small>luces para DJs</small></a>
     <nav class="links" aria-label="Secciones">
       <a href="#como">Cómo funciona</a><a href="#efectos">Efectos</a><a href="#montaje">Montaje</a><a href="/mixlight/tienda/">Controlador</a>
     </nav>
@@ -158,11 +158,11 @@
 <section class="hero">
   <div class="wrap">
     <div>
-      <p class="kicker">Complemento de luces para {{BRAND}}</p>
+      <p class="kicker">Luces automáticas para DJs</p>
       <h1>Las luces siguen <em>el tema</em> que pinchas</h1>
       <p class="lead">Mixlight sabe qué deck suena, en qué beat va y en qué parte del tema está según su análisis. Con eso cambia las tiras LED: una ola en la intro, tensión en la subida, apagón y golpe en el drop.</p>
       <div class="cta">{{ML_DOWNLOAD}} <a class="btn" href="/mixlight/tienda/">Configurar el controlador</a></div>
-      <p class="needs">Necesita {{BRAND}} instalado (gratis): {{MR_DOWNLOAD}}. Las luces van con el controlador Mixlight: la placa montada y probada, lista para enchufar.</p>
+      <p class="needs">Funciona solo, sin otros programas, con una cuenta gratis. Las luces van con el controlador Mixlight: la placa montada y probada, lista para enchufar.</p>
     </div>
     <div class="rig" aria-label="Demostración: tres tiras de luces recorriendo las partes de un tema">
       <canvas id="stage" width="1040" height="520"></canvas>
@@ -179,7 +179,7 @@
       <p>No hay que programar cada tema. Las luces salen solas de lo que tu programa de DJ ya sabe del tema; si quieres, cambias las de un tema concreto en el editor.</p>
     </header>
     <div class="steps">
-      <div><span class="n">01</span><h3>Qué suena</h3><p>{{BRAND}} lee de tu programa de DJ el tema de cada deck, su posición y el fader. Manda el deck con el fader más alto; si empatan, el último que entró.</p></div>
+      <div><span class="n">01</span><h3>Qué suena</h3><p>Mixlight lee de tu programa de DJ el tema de cada deck, su posición y el fader. Manda el deck con el fader más alto; si empatan, el último que entró.</p></div>
       <div><span class="n">02</span><h3>Dónde está</h3><p>Con la rejilla de beats, las frases y la energía de graves, medios y agudos del análisis del tema, cada parte del tema recibe un papel: intro, groove, subida, drop…</p></div>
       <div><span class="n">03</span><h3>A tiempo</h3><p>Cada efecto sale por Wi-Fi a las placas ESP32 en su beat. Los efectos rítmicos se resincronizan en cada compás, aunque muevas el pitch.</p></div>
     </div>
@@ -230,7 +230,7 @@
   <div class="wrap">
     <header>
       <div><p class="kicker">En el navegador</p><h2>Editores</h2></div>
-      <p>El montaje se guarda en tu cuenta de {{BRAND}}. En el PC, con la app abierta, los mismos editores mandan los cambios a las placas.</p>
+      <p>El montaje se guarda en tu cuenta. En el PC, con la app abierta, los mismos editores mandan los cambios a las placas.</p>
     </header>
     <div class="mods" id="mods"></div>
   </div>
@@ -240,10 +240,10 @@
   <div class="wrap">
     <header>
       <div><p class="kicker">Qué necesitas</p><h2>Antes de empezar</h2></div>
-      <p>Mixlight es un complemento: se instala encima de {{BRAND}} y usa la misma cuenta.</p>
+      <p>Mixlight es un programa independiente: no necesita nada más que tu programa de DJ y una cuenta gratis.</p>
     </header>
     <div class="need">
-      <div><h3>{{BRAND}}</h3><p>La app de práctica para DJs, gratis con cuenta. Mixlight necesita que lea la posición y el fader de los decks en tu programa de DJ.</p><p>Si tu programa no los da, Mixlight funciona en modo limitado con una sesión grabada de ejemplo.</p></div>
+      <div><h3>Tu programa de DJ</h3><p>Rekordbox, Serato DJ, Mixxx o VirtualDJ. Mixlight necesita leer la posición y el fader de los decks.</p><p>Si tu programa no los da, Mixlight funciona en modo limitado con una sesión grabada de ejemplo.</p></div>
       <div><h3>El controlador Mixlight</h3><p>La placa montada, probada y con el programa cargado. Hasta 4 controladores en la misma red; cada uno con sus tiras.</p><p>Se une a la Wi-Fi de casa o, si no la encuentra, crea la suya.</p></div>
       <div><h3>Tiras LED</h3><p>Tiras de 12 V cortadas a la medida de tu escenario, con su fuente. En el configurador eliges las tiras, el acabado y ves el precio.</p><p><a href="/mixlight/tienda/">Configurar el controlador</a></p></div>
     </div>
@@ -252,7 +252,7 @@
 
 <section class="download">
   <div class="wrap">
-    <div><p class="kicker">Para Windows</p><h2>Descargar Mixlight</h2><p class="muted">Primero instala {{BRAND}}: {{MR_DOWNLOAD}}.</p></div>
+    <div><p class="kicker">Para Windows</p><h2>Descargar Mixlight</h2><p class="muted">Gratis, con cuenta. Funciona solo.</p></div>
     <div class="cta">{{ML_DOWNLOAD}}</div>
   </div>
 </section>
