@@ -29,7 +29,6 @@ from .layout import StripLayout, path_m, shape_local
 class StlOptions:
     strip_width: float = 12.0     # ancho de la tira LED (10 mm la mayoría de 12 V; 12 deja margen)
     wall: float = 2.0             # grosor de la pared
-    ledge: float = 3.0            # cuánto sobresalen el reborde y la pestaña (tira + difusor fino)
     hook_hole: float = 7.0        # diámetro del agujero del gancho (cable de hasta ~6 mm)
     hook_every: float = 120.0     # un gancho cada tanto (mm), como poco uno por trozo
     hook_width: float = 12.0      # largo de cada gancho a lo largo de la tira
@@ -40,6 +39,10 @@ class StlOptions:
     clearance: float = 0.3        # holgura de los encajes
     diffuser: bool = True         # difusor que encaja delante de la tira
     diffuser_thick: float = 1.2   # grosor del difusor (más grueso = luz más repartida, menos brillo)
+    diffuser_gap: float = 8.0     # distancia de la tira al difusor (más = luz más difuminada)
+    diffuser_rib_pitch: float = 2.5   # nervios verticales por dentro del difusor (0 = lisa)
+    diffuser_rib_width: float = 1.0
+    diffuser_rib_depth: float = 0.8
     clip_len: float = 15.0        # largo del clip que encaja un trozo en el siguiente
     vents: bool = True            # ranuras de ventilación detrás de la tira
     vent_len: float = 12.0        # largo de cada ranura
@@ -183,12 +186,24 @@ def frustum(r0: float, r1: float, h: float, z0: float = 0.0, seg: int = 96) -> l
 
 # ------------------------------------------------------------------ perfiles
 
+def _wall_dims(o: StlOptions) -> dict:
+    """Medidas del perfil de pared con raíles para el difusor (mm)."""
+    T, B, D, c, t, S = o.wall, 1.6, 3.0, o.clearance, o.diffuser_thick, o.diffuser_gap
+    z1 = B + D + o.strip_width + 0.6            # fin del hueco de la tira (arriba)
+    zs = z1 + (S - c)                           # boca del raíl de arriba (chaflán de 45°)
+    uf = S + t + c + 1.6                        # cara de delante de los raíles
+    return dict(T=T, B=B, D=D, c=c, t=t, S=S, z0=B + D, z1=z1, zs=zs, uf=uf, h=zs + D + 1.6)
+
+
 def wall_profile(o: StlOptions) -> tuple[list[tuple[float, float]], float]:
-    """Perfil de pared en (u = hacia delante, v = altura) y su altura total."""
-    T, D, B = o.wall, o.ledge, 1.6
-    zl = B + o.strip_width + 0.6           # hueco para la tira
-    h = zl + D + 1.2                        # pestaña de arriba con chaflán a 45° (sin soportes)
-    return [(-T, 0), (D, 0), (D, B), (0, B), (0, zl), (D, zl + D), (D, h), (-T, h)], h
+    """Perfil de pared en (u = hacia delante, v = altura) y su altura total. Abajo y arriba lleva un
+    raíl (ranura de 3 mm) a `diffuser_gap` mm de la tira por donde entra el difusor deslizándolo
+    desde un extremo. El de arriba se abre hacia abajo con chaflanes de 45°: sin soportes."""
+    d = _wall_dims(o)
+    T, B, D, c, t, S, z1, zs, uf, h = (d[k] for k in ("T", "B", "D", "c", "t", "S", "z1", "zs", "uf", "h"))
+    return [(-T, 0), (uf, 0), (uf, B + D), (S + t + c, B + D), (S + t + c, B), (S - c, B),
+            (S - c, B + D), (0, B + D), (0, z1), (S - c, zs), (S - c, zs + D), (S + t + c, zs + D),
+            (S + t + c, zs), (uf, zs + 1.6), (uf, h), (-T, h)], h
 
 
 def hook_profiles(o: StlOptions, top: float) -> list[list[tuple[float, float]]]:
@@ -205,15 +220,53 @@ def hook_profiles(o: StlOptions, top: float) -> list[list[tuple[float, float]]]:
     return [stem, ring]
 
 
-def diffuser_profile(o: StlOptions, h: float) -> list[tuple[float, float]]:
-    """Difusor (plástico transparente) delante de la tira: se encaja abrazando el reborde de abajo
-    y la pestaña de arriba. Se imprime con la tapa de abajo en la cama."""
-    D, c, t = o.ledge, o.clearance, o.diffuser_thick
-    u0, u1 = D + c, D + c + t               # placa de delante
-    ui = D - 1.2                             # cuánto abraza (deja holgura con el pie del gancho)
-    zb, zt = -c, h + c
-    return [(ui, zb - t), (u1, zb - t), (u1, zt + t), (ui, zt + t), (ui, zt), (u0, zt),
-            (u0, zb), (ui, zb)]
+def diffuser_profile(o: StlOptions, h: float = 0.0) -> list[tuple[float, float]]:
+    """Placa del difusor (plástico transparente): entra por los raíles de la pared."""
+    d = _wall_dims(o)
+    return [(d["S"], d["B"] + d["c"]), (d["S"] + d["t"], d["B"] + d["c"]),
+            (d["S"] + d["t"], d["zs"] + d["D"] - d["c"]), (d["S"], d["zs"] + d["D"] - d["c"])]
+
+
+def diffuser_meshes(piece, side: float, o: StlOptions) -> list[Mesh]:
+    """Difusor de un trozo: placa + nervios verticales por dentro (reparten la luz de cada LED a lo
+    largo de la tira). En las esquinas vivas se parte (no podría entrar deslizando)."""
+    d = _wall_dims(o)
+    S = d["S"]
+    rib = [(S - o.diffuser_rib_depth, d["z0"] + 0.4), (S + 0.1, d["z0"] + 0.4),
+           (S + 0.1, d["z1"] + S - 1.6), (S - o.diffuser_rib_depth, d["z1"] + S - 1.6)]
+    dist = _cum(piece)
+    cuts = [0.0]
+    for i in range(1, len(piece) - 1):
+        a = (piece[i][0] - piece[i - 1][0], piece[i][1] - piece[i - 1][1])
+        b = (piece[i + 1][0] - piece[i][0], piece[i + 1][1] - piece[i][1])
+        ang = abs(math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]))
+        if ang > math.radians(20):
+            cuts.append(dist[i])
+    cuts.append(dist[-1])
+    out = []
+    for k, (s0, s1) in enumerate(zip(cuts, cuts[1:])):
+        s0 += 0.0 if k == 0 else 0.5
+        s1 -= 0.0 if k == len(cuts) - 2 else 0.5
+        seg = sub_path(piece, s0, s1)
+        m = Mesh()
+        m.add(sweep(diffuser_profile(o), frames_along(seg, side)))
+        L = _cum(seg)[-1]
+        if o.diffuser_rib_pitch > 0:
+            x = o.diffuser_rib_pitch / 2
+            while x + o.diffuser_rib_width / 2 < L:
+                m.add(sweep(rib, frames_along(sub_path(seg, x - o.diffuser_rib_width / 2,
+                                                       x + o.diffuser_rib_width / 2), side)))
+                x += o.diffuser_rib_pitch
+        out.append(m)
+    return out
+
+
+def _diffuser_parts(piece, side, o: StlOptions, name: str, note: str, count: int = 1) -> list["Part"]:
+    ms = diffuser_meshes(piece, side, o)
+    if len(ms) == 1:
+        return [Part(name, ms[0], count=count, note=note)]
+    return [Part(f"{name}_{chr(97 + i)}", m, count=count, note=note + f" (parte {i + 1} de {len(ms)})")
+            for i, m in enumerate(ms)]
 
 
 def column_diffuser_profile(o: StlOptions) -> list[tuple[float, float]]:
@@ -365,7 +418,6 @@ def strip_parts(strip: StripLayout, label: str, o: StlOptions | None = None) -> 
         k += 1
     prof, h = wall_profile(o)
     hooks = hook_profiles(o, h)
-    dprof = diffuser_profile(o, h)
     same = strip.shape in ("line", "arc", "circle")   # trozos iguales: un archivo, imprimir varios
     n = len(pieces)
     parts: list[Part] = []
@@ -403,10 +455,8 @@ def strip_parts(strip: StripLayout, label: str, o: StlOptions | None = None) -> 
         by_kind[kind] = part
         parts.append(part)
         if o.diffuser and (not same or not diffusers):
-            dm = Mesh()
-            dm.add(sweep(dprof, frames_along(piece, side)))
             dname = f"{label}_difusor" if same or n == 1 else f"{label}_difusor{i + 1}de{n}"
-            diffusers.append(Part(dname, dm, note="difusor (transparente): encaja delante de la tira"))
+            diffusers += _diffuser_parts(piece, side, o, dname, "difusor (transparente): entra por los raíles")
     if same and diffusers:
         diffusers[0].count = n
     return parts + diffusers
@@ -437,11 +487,13 @@ def _wall(m: Mesh, piece, side: float, o: StlOptions) -> int:
     if len(spans) == 1:
         m.add(sweep(prof, frames_along(piece, side)))
         return 0
-    T, D, B = o.wall, o.ledge, 1.6
-    zl = B + o.strip_width + 0.6
-    z0, z1 = B + 2.0, zl - 2.0                       # la ranura
-    low = [(-T, 0), (D, 0), (D, B), (0, B), (0, z0), (-T, z0)]
-    high = [(-T, z1), (0, z1), (0, zl), (D, zl + D), (D, h), (-T, h)]
+    d = _wall_dims(o)
+    T = d["T"]
+    z0, z1 = d["z0"] + 2.0, d["z1"] - 2.0           # la ranura de ventilación
+    full = prof
+    k = full.index((0, d["z0"]))
+    low = full[:k + 1] + [(0, z0), (-T, z0)]
+    high = [(-T, z1), (0, z1)] + full[k + 2:]
     fr = frames_along(piece, side)
     m.add(sweep(low, fr))
     m.add(sweep(high, fr))
@@ -596,9 +648,8 @@ def module_parts(o: StlOptions | None = None) -> list[Part]:
             parts.append(Part(f"{name}" if clip else f"{name}_final", m,
                               note=f"{desc}, {vents} ranuras" + (", con clip" if clip else ", sin clip (el último)")))
         if o.diffuser:
-            dm = Mesh()
-            dm.add(sweep(diffuser_profile(o, h), frames_along(piece, side)))
-            parts.append(Part(f"{name}_difusor", dm, note=f"difusor de la {desc.split(' (')[0]}"))
+            parts += _diffuser_parts(piece, side, o, f"{name}_difusor",
+                                     f"difusor de la {desc.split(' (')[0]}, entra por los raíles")
     for clip in (True, False):
         col = Mesh()
         vents = _column(col, MODULE_MM, o, pocket=True)
@@ -634,7 +685,9 @@ _HOW = [
     "de tu tira y, para el último de cada tira, la versión «_final» (sin clip). Mezcla rectas,",
     "curvas y esquinas para hacer la forma (8 curvas de 45° = un círculo).",
     "Cómo imprimir: PLA o PETG, capa 0,2 mm, 3 perímetros, sin soportes, tal como salen.",
-    "Difusor: plástico transparente (mejor PETG). Si los encajes van flojos o duros: --clearance.",
+    "Difusor: plástico transparente (mejor PETG), nervios hacia dentro; entra por los raíles",
+    "deslizándolo desde un extremo, antes de encajar el módulo siguiente. En la esquina, dos",
+    "piezas (_a y _b), una por cada lado. Encajes duros o flojos: --clearance.",
     "Columna: tumbada, de espaldas; el macho del final entra en el hueco del principio de la",
     "siguiente. La base, con la parte ancha en la cama.",
 ]
@@ -673,8 +726,9 @@ def export(strips: list[tuple[str, StripLayout]], out: Path, o: StlOptions | Non
         "Ganchos: el cable entra por la abertura de atrás. Modular: cada trozo lleva al final un clip",
         "que encaja a presión en el siguiente (por detrás y por encima); sin pegamento.",
         "Ventilación: ranuras detrás de la tira. Columna: imprimir tumbada, de espaldas.",
-        "Difusor: en el plástico transparente (PETG mejor que PLA), tal como sale; se encaja a",
-        "presión delante de la tira. Si queda flojo o no entra, cambiar --clearance (0,3 mm).",
+        "Difusor: en el plástico transparente (PETG mejor que PLA), tal como sale, con los nervios",
+        "hacia dentro; entra deslizándolo por los raíles desde un extremo (antes de encajar el",
+        "siguiente trozo). Si va duro o flojo: --clearance (0,3 mm).",
     ]
     (out / "LEEME.txt").write_text("\n".join(lines), encoding="utf-8")
     return lines
