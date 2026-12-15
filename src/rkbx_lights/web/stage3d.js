@@ -40,7 +40,7 @@ import * as THREE from "three";
 import { OrbitControls } from "./vendor/three/OrbitControls.js";
 import { LightFx, commandFromConfig, stageSize, partColor } from "./fx.js";
 import { BOARD_COLORS, BOARD_W_M, BOARD_H_M, boardPos, objectSize, stripPoint, stripHeight, ledT, pieces } from "./layout.js";
-import { grassTexture, isFixed, isScenery, outdoorGroup, sceneryGroup } from "./scenery.js";
+import { contactShadow, grassTexture, isFixed, isScenery, outdoorGroup, sceneryGroup } from "./scenery.js";
 
 const AMBER = 0xf0632f;
 
@@ -112,6 +112,30 @@ export function createStage(target, layout, opts = {}) {
   const roomGroup = new THREE.Group(), stripGroup = new THREE.Group(), itemGroup = new THREE.Group();
   scene.add(roomGroup, stripGroup, itemGroup);
 
+  // Sombras: una luz fija y suave (la luna al aire libre, un foco alto en la sala) que proyecta la
+  // cabina, los altavoces y el decorado. Las tiras solo tiñen. El mapa de sombras se calcula al
+  // construir la escena, no en cada fotograma. Lambert divide por π: de ahí el factor.
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  const ambient = new THREE.AmbientLight(0xffffff, 1), key = new THREE.DirectionalLight(0xffffff, 1);
+  key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.bias = -0.001; key.shadow.normalBias = 0.08;
+  scene.add(ambient, key, key.target);
+  function placeLight() {
+    const [W, D] = stageSize(L), out = outdoor(), R = Math.hypot(W, D) / 2 + 2, c = key.shadow.camera;
+    ambient.intensity = (out ? 0.62 : 0.5) * Math.PI;
+    key.intensity = (out ? 0.95 : 1.9) * Math.PI;
+    key.color.set(out ? 0xcfdcff : 0xffffff);
+    const dir = out ? new THREE.Vector3(-0.42, 0.75, -0.5) : new THREE.Vector3(-0.38, 1, 0.42);
+    key.target.position.set(W / 2, 0, D / 2);
+    key.position.copy(dir.normalize().multiplyScalar(R + 12)).add(key.target.position);
+    c.left = c.bottom = -R; c.right = c.top = R; c.near = 0.5; c.far = 2 * R + 24;
+    c.updateProjectionMatrix();
+    renderer.shadowMap.needsUpdate = true;
+  }
+
   // LEDs: núcleo pequeño + halo grande aditivo (se ve bien a oscuras).
   let leds = [];            // {strip, led, pos: Vector3}
   let corePts = null, haloPts = null;
@@ -135,7 +159,7 @@ export function createStage(target, layout, opts = {}) {
       if (obj.geometry) obj.geometry.dispose();
       if (obj.material) {
         (Array.isArray(obj.material) ? obj.material : [obj.material]).forEach(m => {
-          if (m.map && m.map !== glow) m.map.dispose();
+          if (m.map && m.map !== glow && !m.map.userData.shared) m.map.dispose();
           if (m !== coreMat && m !== haloMat && m !== reflMat) m.dispose();
         });
       }
@@ -173,10 +197,10 @@ export function createStage(target, layout, opts = {}) {
     const out = outdoor(), far = Math.max(1, Math.max(W, D) / 14);
     scene.fog.near = 12 * far; scene.fog.far = 45 * far;
     const ft = out ? grassTexture() : floorTexture(); ft.repeat.set(W / (out ? 3 : 1.2), D / (out ? 3 : 1.2));
-    floorMat = new THREE.MeshBasicMaterial({ color: 0xffffff, map: ft });
+    floorMat = new THREE.MeshLambertMaterial({ color: 0xffffff, map: ft });
     spillMats.push(floorMat);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), floorMat);
-    floor.rotation.x = -Math.PI / 2;
+    floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
     floor.position.set(W / 2, 0, D / 2);
     floorMat.stencilWrite = true; floorMat.stencilRef = 1; floorMat.stencilZPass = THREE.ReplaceStencilOp;
     floor.renderOrder = 5;                            // después de lo opaco: marca solo el suelo que se ve
@@ -191,9 +215,10 @@ export function createStage(target, layout, opts = {}) {
     walls.name = "walls";
     const wallPlane = (w, x, z, ry, parent = walls) => {
       const t = wallTexture(); t.repeat.set(w / 2, Math.max(1, Math.round(wallH / 3.2)));
-      const m = new THREE.MeshBasicMaterial({ color: 0xffffff, map: t, side: THREE.DoubleSide });
+      const m = new THREE.MeshLambertMaterial({ color: 0xffffff, map: t, side: THREE.DoubleSide });
       spillMats.push(m);
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, wallH), m);
+      mesh.receiveShadow = true;
       mesh.position.set(x, wallH / 2, z); mesh.rotation.y = ry; parent.add(mesh);
     };
     const front = new THREE.Group();                 // la de delante solo se ve desde dentro de la sala
@@ -201,9 +226,10 @@ export function createStage(target, layout, opts = {}) {
     roomGroup.add(front);
     if (out) {
       const gt = grassTexture(); gt.repeat.set(80, 80);
-      const gm = new THREE.MeshBasicMaterial({ color: 0xffffff, map: gt });
+      const gm = new THREE.MeshLambertMaterial({ color: 0xffffff, map: gt });
       spillMats.push(gm);
       const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), gm);
+      ground.receiveShadow = true;
       ground.rotation.x = -Math.PI / 2; ground.position.set(W / 2, -0.02, D / 2);
       walls.add(ground, outdoorGroup(W, D, (m) => spillMats.push(m)));
     } else {
@@ -340,13 +366,13 @@ export function createStage(target, layout, opts = {}) {
       const [w, d] = objectSize(ob), booth = ob.kind === "booth", h = Number(ob.height_m) || (booth ? 1.05 : 1.6);
       const grp = new THREE.Group();
       const chosen = sel.object.has(i);
-      const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: booth ? 0x121216 : 0x0e0e11 }));
+      const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: booth ? 0x121216 : 0x0e0e11 }));
       box.position.y = h / 2;
       grp.add(box);
       const edges = new THREE.LineSegments(new THREE.EdgesGeometry(box.geometry), new THREE.LineBasicMaterial({ color: chosen ? AMBER : 0x34343c }));
       edges.position.y = h / 2;
       grp.add(edges);
-      const top = (geo, color, x, y, z) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color })); m.position.set(x, y, z); grp.add(m); return m; };
+      const top = (geo, color, x, y, z) => { const m = new THREE.Mesh(geo, color === AMBER ? new THREE.MeshBasicMaterial({ color }) : new THREE.MeshLambertMaterial({ color })); m.position.set(x, y, z); grp.add(m); return m; };
       if (booth) {
         // frontal con una línea de luz, dos reproductores y el mezclador encima, y un portátil
         top(new THREE.BoxGeometry(w * 0.98, 0.02, 0.01), AMBER, 0, h * 0.82, d / 2 + 0.006);
@@ -372,6 +398,8 @@ export function createStage(target, layout, opts = {}) {
         ring(r, h * 0.22); ring(r, h * 0.5); ring(r * 0.45, h * 0.82);
       }
       void top;
+      grp.traverse((m) => { if (m.isMesh) m.castShadow = m.receiveShadow = true; });
+      grp.add(contactShadow(w, d));
       grp.position.set(ob.x * st[0], Number(ob.z) || 0, ob.y * st[1]);
       grp.rotation.y = -(Number(ob.angle) || 0) * Math.PI / 180;
       grp.userData = { kind: "object", index: i };
@@ -403,6 +431,7 @@ export function createStage(target, layout, opts = {}) {
       });
     }
     hideExtras();
+    placeLight();
   }
 
   // Desde los ojos de alguien solo se ve la sala: fuera rótulos, placas y cables.

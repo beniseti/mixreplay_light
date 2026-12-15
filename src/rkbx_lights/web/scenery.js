@@ -178,6 +178,21 @@ function truss(w, h) {
   return s;
 }
 
+// Sombra de contacto: mancha oscura de borde suave en el suelo, justo debajo del objeto.
+let blobTex = null;
+export function contactShadow(w, d, opacity = 0.75) {
+  if (!blobTex) {
+    const n = 64, data = new Uint8Array(n * n * 4), edge = (v) => { const t = Math.min(1, Math.max(0, (1 - Math.abs(v)) / 0.5)); return t * t * (3 - 2 * t); };
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) data[(y * n + x) * 4 + 3] = 255 * edge((x + 0.5) / n * 2 - 1) * edge((y + 0.5) / n * 2 - 1);
+    blobTex = new THREE.DataTexture(data, n, n); blobTex.magFilter = blobTex.minFilter = THREE.LinearFilter;
+    blobTex.needsUpdate = true; blobTex.userData.shared = true;
+  }
+  const pad = 0.35 + Math.min(w, d) * 0.15;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w + pad * 2, d + pad * 2), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, opacity, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.006; m.renderOrder = -1; m.raycast = () => {};
+  return m;
+}
+
 const cache = new Map();                               // arrastrar redibuja todo: la vegetación no se recalcula
 function cached(key, make) {
   if (!cache.has(key)) { if (cache.size > 200) cache.clear(); cache.set(key, make()); }
@@ -188,8 +203,9 @@ function cached(key, make) {
 export function sceneryGroup(o, index, objects, st, chosen, spill) {
   const [w, d] = objectSize(o), h = sceneryHeight(o), grp = new THREE.Group();
   const mesh = (geo) => {
-    const m = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
-    spill(m); grp.add(new THREE.Mesh(geo, m));
+    const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: true });
+    const q = new THREE.Mesh(geo, m); q.castShadow = q.receiveShadow = true;
+    spill(m); grp.add(q);
   };
   if (o.kind === "platform") {
     const [s, glass] = platform(o, w, d, h, objects, st);
@@ -203,6 +219,9 @@ export function sceneryGroup(o, index, objects, st, chosen, spill) {
     const make = { tree: treeGeometry, pine: pineGeometry, plant: plantGeometry }[o.kind];
     mesh(cached(`${o.kind}|${w}|${h}|${index}`, () => make(w, h, index)));
   }
+  if (o.kind === "truss") for (const sx of [-1, 1]) { const c = contactShadow(0.7, 0.7); c.position.x = sx * w / 2; grp.add(c); }
+  else if (o.kind === "tree" || o.kind === "pine") grp.add(contactShadow(w * 0.55, w * 0.55, 0.6));
+  else grp.add(contactShadow(w, d, o.kind === "platform" && h > 1.5 ? 0.45 : 0.75));
   if (chosen && o.kind !== "platform") {
     const r = Math.max(w, d) / 2 + 0.1, ring = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.06, 40), new THREE.MeshBasicMaterial({ color: AMBER, side: THREE.DoubleSide }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; grp.add(ring);
@@ -252,7 +271,7 @@ export function outdoorGroup(W, D, spill) {
     for (let j = 0; j < q.count; j++) { wood.pos.push(q.getX(j) + ux * k, q.getY(j), q.getZ(j) + uz * k); wood.col.push(c.getX(j) * dim, c.getY(j) * dim, c.getZ(j) * dim); }
     g.dispose();
   }
-  const m = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: true });
   spill(m); grp.add(new THREE.Mesh(wood.geometry(), m));
   return grp;
 }
