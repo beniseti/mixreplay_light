@@ -33,7 +33,7 @@ Pines como en la app: tira 1 = GPIO 32, tira 2 = 33, tira 3 = 27, tira 4 = 14. E
    El nº de LCSC va vacío a propósito: elige el que tenga stock.
 4. En la vista previa del montaje **mira el giro de cada pieza** (sobre todo el ESP32, el USB-C, los SOIC y los diodos:
    la raya del diodo va hacia el lado del 5 V). Si alguna sale girada, gírala ahí.
-5. Las piezas de inserción (bornas, conector DC, fusible y R-78E) se pueden pedir montadas (cuesta más) o soldarlas tú.
+5. Las piezas de inserción (bornas J1-J5, conector DC, fusible F1 y regulador U1) se pueden pedir montadas (cuesta más) o soldarlas tú: para eso sube `mixlight_controlador_smd_bom.csv` y `_smd_cpl.csv`, que no las llevan.
 
 ## Primera vez
 

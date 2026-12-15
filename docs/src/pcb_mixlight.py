@@ -1028,20 +1028,25 @@ def bom_comment(val, mpn):
 
 
 def write_assembly():
-    with open(OUT / f"{NAME}_cpl.csv", "w", newline="", encoding="utf-8") as f:
-        w = csv.writer(f)
-        w.writerow(["Designator", "Mid X", "Mid Y", "Layer", "Rotation"])
-        for ref, pt in PARTS.items():
-            w.writerow([ref, f"{pt['x']:.3f}mm", f"{H - pt['y']:.3f}mm", "Top",
-                        (pt["rot"] + JLC_ROT_FIX.get(ref, 0)) % 360])
-    groups = {}
-    for ref, pt in PARTS.items():
-        groups.setdefault((pt["value"], pt["footprint"], pt["mpn"]), []).append(ref)
-    with open(OUT / f"{NAME}_bom.csv", "w", newline="", encoding="utf-8") as f:
-        w = csv.writer(f)
-        w.writerow(["Comment", "Designator", "Footprint", "LCSC Part #"])
-        for (val, fp, mpn), refs in groups.items():
-            w.writerow([bom_comment(val, mpn), ",".join(refs), fp, LCSC.get(mpn or val, LCSC.get(val, ""))])
+    """BOM y CPL completos y otra pareja «_smd» sin las piezas de inserción (bornas, conector DC,
+    fusible, regulador), para pedir montado solo lo SMD y soldar el resto a mano (la web de JLCPCB
+    no siempre deja desmarcar piezas: visto por el usuario, 16 diciembre 2026)."""
+    for suffix, keep in (("", lambda pt: True), ("_smd", lambda pt: pt["smd"])):
+        parts = {ref: pt for ref, pt in PARTS.items() if keep(pt)}
+        with open(OUT / f"{NAME}{suffix}_cpl.csv", "w", newline="", encoding="utf-8") as f:
+            w = csv.writer(f)
+            w.writerow(["Designator", "Mid X", "Mid Y", "Layer", "Rotation"])
+            for ref, pt in parts.items():
+                w.writerow([ref, f"{pt['x']:.3f}mm", f"{H - pt['y']:.3f}mm", "Top",
+                            (pt["rot"] + JLC_ROT_FIX.get(ref, 0)) % 360])
+        groups = {}
+        for ref, pt in parts.items():
+            groups.setdefault((pt["value"], pt["footprint"], pt["mpn"]), []).append(ref)
+        with open(OUT / f"{NAME}{suffix}_bom.csv", "w", newline="", encoding="utf-8") as f:
+            w = csv.writer(f)
+            w.writerow(["Comment", "Designator", "Footprint", "LCSC Part #"])
+            for (val, fp, mpn), refs in groups.items():
+                w.writerow([bom_comment(val, mpn), ",".join(refs), fp, LCSC.get(mpn or val, LCSC.get(val, ""))])
 
 
 # ============================================================================ vista previa (SVG)
