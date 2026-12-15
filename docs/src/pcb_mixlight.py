@@ -117,17 +117,26 @@ def terminal(ref, xs, nets, labels, title):
          f"TerminalBlock_P5.08mm_1x0{len(xs)}", f"KF128-5.08-{len(xs)}P", smd=False)
 
 
-terminal("J1", [7.0, 12.08], ["12V_IN", "GND"], ["+12V", "GND"], "12V IN")
+# Entrada de 12 V: conector DC redondo 5,5 × 2,1 mm, centro positivo (decisión del usuario, 16 diciembre 2026:
+# solo el jack, sin borna). Huella BarrelJack_Horizontal de KiCad, boca hacia el borde de arriba.
+JX, JY = 8.0, 13.8
+for pin, net, lx, ly, w, h, slot_along in ((1, "12V_IN", 0, 0, 3.5, 3.5, "x"), (2, "GND", -6.0, 0, 3.5, 3.0, "x"),
+                                           (3, "GND", -3.0, 4.7, 3.4, 3.5, "y")):
+    x, y = tf(JX, JY, 90, lx, ly)
+    tht("J1", pin, net, x, y, 0, 1.0, shape="rect", solid=(net == "GND"), w=w, h=h, slot=3.0)
+srect(JX - 4.6, 0.2, JX + 4.6, JY + 0.9)
+stext(JX, 16.0, "12V DC  + CENTRO", 0.7)
+part("J1", JX, JY, 90, "Conector DC 5,5 x 2,1 mm 5 A", "BarrelJack_Horizontal", "DC-005 5.5x2.1mm", smd=False)
 STRIPS = [("J2", 22.0, 4, 14), ("J3", 39.5, 3, 27), ("J4", 57.0, 2, 33), ("J5", 74.5, 1, 32)]
 for ref, x0, tira, gpio in STRIPS:
     terminal(ref, [x0, x0 + 5.08, x0 + 10.16], ["12V", f"T{tira}", "GND"], ["+12", "DAT", "GND"],
              f"TIRA {tira} GPIO{gpio}")
 
-tht("F1", 1, "12V_IN", 7.0, 13.5, 2.0, 1.0)
-tht("F1", 2, "12V", 12.08, 13.5, 2.0, 1.0)
-srect(3.4, 12.0, 15.7, 15.1)
-stext(9.54, 16.6, "F1 PTC 5A", 0.8)
-part("F1", 9.54, 13.5, 0, "Fusible PTC 5 A 16 V radial", "Fuse_Radial_P5.08mm", "MF-R500", smd=False)
+tht("F1", 1, "12V_IN", 15.5, 15.0, 2.0, 1.0)
+tht("F1", 2, "12V", 15.5, 9.92, 2.0, 1.0)
+srect(14.0, 8.5, 17.0, 16.4)
+stext(15.5, 7.4, "F1", 0.8)
+part("F1", 15.5, 12.46, 90, "Fusible PTC 5 A 16 V radial", "Fuse_Radial_P5.08mm", "MF-R500", smd=False)
 
 tht("U1", 1, "12V", 6.0, 22.0, 1.8, 1.0, shape="rect")
 tht("U1", 2, "GND", 8.54, 22.0, 1.8, 1.0)
@@ -290,12 +299,12 @@ for x, y in ((3.5, 66.5), (86.5, 66.5), (86.5, 21.0), (3.5, 29.0)):
 
 # ============================================================================ pistas fijas
 P12 = 2.5
-track("top", "12V_IN", P12, (7.0, TY), (7.0, 13.5))
-track("top", "12V", P12, (12.08, 13.5), (12.08, 10.5), (74.5, 10.5))
+track("top", "12V_IN", P12, (JX, JY), (15.5, 15.0))
+track("top", "12V", P12, (15.5, 9.92), (15.5, 10.5), (74.5, 10.5))
 for ref, x0, tira, gpio in STRIPS:
     track("top", "12V", 2.0, (x0, TY), (x0, 10.5))
-track("top", "12V", 1.5, (12.08, 13.5), (12.08, 17.0), (6.0, 17.0), (6.0, 22.0))
-track("top", "12V", 1.5, (12.08, 17.0), (18.0, 17.0), (18.0, 19.0))
+track("top", "12V", 1.5, (18.0, 10.5), (18.0, 18.2), (6.0, 18.2), (6.0, 22.0))
+track("top", "12V", 1.5, (18.0, 18.2), (18.0, 19.0))
 for tira, x in RX.items():
     track("bottom", f"T{tira}", 0.5, (x, TY), (x, 13.3))
     via(f"T{tira}", x, 13.3, solid=False)
@@ -975,7 +984,7 @@ def build_gerbers():
             continue
         if p["slot"]:
             half = (p["slot"] - p["drill"]) / 2
-            if p["w"] >= p["h"]:
+            if p["w"] > p["h"] or (p["w"] == p["h"]):
                 slots.append((p["x"] - half, p["y"], p["x"] + half, p["y"], p["drill"]))
             else:
                 slots.append((p["x"], p["y"] - half, p["x"], p["y"] + half, p["drill"]))
