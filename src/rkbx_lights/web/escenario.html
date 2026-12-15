@@ -44,7 +44,7 @@
 <div class="ml-head">
   <h1 data-i18n>Dónde está cada tira</h1>
   <p data-i18n>Tu sala en 3D o vista desde arriba. Arrastra cada tira a su sitio, gírala y dile por qué extremo entra el cable (la flecha). Así la ola y la persecución cruzan la sala de izquierda a derecha.</p>
-  <p class="only-cloud small dim" data-i18n>Solo diseño: para probar en las luces, abre esta página desde la app en tu PC.</p>
+  <p class="only-cloud small dim" data-i18n>Esto es una demo: mueve, gira y cambia lo que quieras, no se guarda nada. Con la app en tu PC, este mismo editor guarda tu sala y la manda a las luces.</p>
 </div>
 <div class="bar" role="toolbar">
   <span class="dim small" data-i18n>Vista</span>
@@ -128,7 +128,7 @@
   <button class="btn" id="showParts" data-i18n>Ver las partes</button>
   <span class="grow dim small" id="dirty"></span>
   <button class="btn" id="cancel" data-i18n>Cancelar</button>
-  <button class="btn primary" id="save" data-i18n>Guardar</button>
+  <button class="btn primary only-local" id="save" data-i18n>Guardar</button>
 </footer>
 <script type="module">
 import { boot, api, toast, t } from "../static/common.js";
@@ -140,6 +140,7 @@ const $ = (id) => document.getElementById(id);
 const info = await boot();
 const local = info.mode === "local";
 $("modeInfo").textContent = local ? "PC" : "";
+if (!local) $("cancel").textContent = t("Empezar de nuevo");      // la web es una demo: no se guarda nada
 
 let original;
 try { original = LY.fillDefaults(await api("layout")); }
@@ -159,7 +160,8 @@ SHAPES.forEach(([k, icon, name]) => {
 
 const stage = createStage($("view"), L, {
   editable: true, view: "3d",
-  text: { strip: (n) => t("Tira {n}", { n }), booth: t("Cabina DJ"), speaker: t("Altavoz") },
+  text: { strip: (n) => t("Tira {n}", { n }), booth: t("Cabina DJ"), speaker: t("Altavoz"),
+          asDj: t("Ver como DJ"), asCrowd: t("Ver como espectador"), exitPov: t("Salir de esta vista") },
   onSelect: () => showPanel(),
   onChange: (_l, final) => { if (final) commit(); else showPanel(); },
   onZoom: (z) => { $("zoomLabel").textContent = `${Math.round(z * 100)} %`; },
@@ -172,8 +174,8 @@ let previewTimer = 0;
 function commit({ send = true } = {}) {
   LY.growRoom(L);
   stage.setLayout(L);
-  dirty = true;
-  $("dirty").textContent = t("Hay cambios sin guardar");
+  dirty = local;
+  if (local) $("dirty").textContent = t("Hay cambios sin guardar");
   showPanel();
   if (local && send) { clearTimeout(previewTimer); previewTimer = setTimeout(preview, 250); }
 }
@@ -337,7 +339,7 @@ $("save").onclick = async () => {
     if (r && r.layout) { L = LY.fillDefaults(r.layout); stage.setLayout(L); }
     original = LY.clone(L);
     dirty = false; $("dirty").textContent = "";
-    toast(!local ? t("Guardado en tu cuenta") : r && r.restart ? t("Guardado. Como has cambiado pines o el número de tiras, las luces se reinician un momento para usarlos.")
+    toast(r && r.restart ? t("Guardado. Como has cambiado pines o el número de tiras, las luces se reinician un momento para usarlos.")
           : r && r.sent === false ? t("Guardado. Las luces no han respondido (¿están encendidas y en la misma Wi-Fi?); se les enviará al activar «Luces».") : t("Guardado"));
   } catch (e) { toast(t("No se pudo guardar: {error}", { error: e.message }), "bad"); }
 };

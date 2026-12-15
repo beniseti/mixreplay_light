@@ -9,8 +9,7 @@ Rutas (``/en/…`` delante para inglés, ver :mod:`.i18n`):
 
 - ``GET /mixlight/tienda/``: configurador. Montaje, por orden: ``?from=escenario`` →
   ``sessionStorage["mixlight.cart_layout"]`` (el editor de escenario guarda ahí el JSON de
-  ``lights.layout`` y abre la tienda); si no, ``GET /mixlight/api/layout`` (montaje de la cuenta);
-  si no, el de ejemplo. También se puede pegar o subir un JSON.
+  ``lights.layout`` y abre la tienda); si no, el de ejemplo. También se puede pegar o subir un JSON.
 - ``GET /mixlight/admin/costes``: panel de costes (solo ``is_admin``).
 - API ``/mixlight/api/shop/…``: ``options``, ``example-layout``, ``quote`` (POST), ``quotes``
   (GET mías / POST guardar presupuesto), ``checkout`` (POST: 503, pago no disponible) y, para

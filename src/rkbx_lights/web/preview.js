@@ -9,6 +9,7 @@ import { fillDefaults } from "./layout.js";
 
 const $ = (s) => document.querySelector(s);
 const EN = {
+  "Ver como DJ": "View as DJ", "Ver como espectador": "View from the crowd", "Salir de esta vista": "Leave this view",
   "Vista previa": "Preview", "Vista desde arriba": "Top view", "Vista 3D": "3D view",
   "No hay sesiones con luces todavía. Graba una sesión con Mixlight instalado y aparecerá aquí.":
     "No sessions with lights yet. Record a session with Mixlight installed and it will show up here.",
@@ -208,7 +209,8 @@ async function init() {
   for (const n of document.querySelectorAll("[data-t]")) n.textContent = t(n.textContent.trim());
   const layout = await api("layout").catch(() => null);
   const lay = fillDefaults((layout && layout.layout ? layout.layout : layout) || {});
-  if (lay) P.stage = createStage($("#stage"), lay, { view: "3d", editable: false, showBoards: false, labels: false });
+  if (lay) P.stage = createStage($("#stage"), lay, { view: "3d", editable: false, showBoards: false, labels: false,
+    text: { asDj: t("Ver como DJ"), asCrowd: t("Ver como espectador"), exitPov: t("Salir de esta vista") } });
   let view = "3d";
   $("#view").addEventListener("click", () => { view = view === "3d" ? "top" : "3d"; P.stage && P.stage.setView(view); $("#view").textContent = t(view === "3d" ? "Vista desde arriba" : "Vista 3D"); });
   const list = await api("sessions").catch(() => []);

@@ -208,7 +208,7 @@ def test_editor_pages(tmp_path):
     en = c.get("/en/mixlight/escenario/")
     assert "Stage" in en.text and '<html lang="en">' in en.text
     assert c.get("/mixlight/escenario").headers["location"] == "/mixlight/escenario/"
-    assert c.get("/mixlight/tiras/").status_code == 404
+    assert c.get("/mixlight/vista-previa/").status_code == 404
     assert c.get("/mixlight/api/info").json()["pages"] == ["escenario"]
 
 
@@ -224,67 +224,18 @@ def test_info_catalog_and_demo_api(client):
     assert client.get("/mixlight/api/info").json()["logged_in"] is True
 
 
-def test_layout_saved_in_the_account(client):
-    default = client.get("/mixlight/api/layout").json()
-    assert default["saved"] is False and default["layout"] == mixlight.catalog()["default_layout"]
-    layout = {"strips": [{"leds": 30, "segments": 4, "pin": 32, "shape": "arc", "bend": 120, "x": 0.3, "y": 0.4},
-                         {"leds": 14, "segments": 3, "pin": 33, "controller": 1}],
-              "controllers": [{"name": "Placa 1"}, {"name": "Placa 2", "id": "a1b2c3"}],
-              "stage": {"width_m": 6, "depth_m": 4}, "objects": [{"kind": "booth", "x": 0.5, "y": 0.9}]}
-    r = client.put("/mixlight/api/layout", json=layout)
-    assert r.status_code == 401 and "Inicia sesión" in r.json()["error"]
-    login(client)
-    assert client.put("/mixlight/api/layout", json=layout).status_code == 403      # falta la cabecera anti-CSRF
-    r = client.put("/mixlight/api/layout", json=layout, headers=CSRF)
-    assert r.status_code == 200, r.text
-    got = client.get("/mixlight/api/layout").json()
-    assert got["saved"] is True and got["layout"] == layout
-    r = client.put("/mixlight/api/layout", json={"layout": {"strips": [{"leds": 10, "segments": 2}]}}, headers=CSRF)
-    assert r.status_code == 200
-    assert client.get("/mixlight/api/layout").json()["layout"] == {"strips": [{"leds": 10, "segments": 2}]}
-    # otra cuenta no lo ve
-    other = TestClient(client.app, follow_redirects=False)
-    login(other, "otra@example.com")
-    assert other.get("/mixlight/api/layout").json()["saved"] is False
-    # al borrar la cuenta se borra su montaje
-    from rkbx_cloud.db import MixlightStage
-    with client.app.state.sessionmaker() as db:
-        assert db.query(MixlightStage).count() == 1
-    assert client.post("/api/v1/account/delete", json={"password": "secreto123"}, headers=CSRF).status_code == 200
-    with client.app.state.sessionmaker() as db:
-        assert db.query(MixlightStage).count() == 0
-
-
-@pytest.mark.parametrize("bad", [
-    [], {"strips": []}, {"strips": [{"leds": 0}]}, {"strips": [{"leds": 2000}]},
-    {"strips": [{"leds": 10, "segments": 9}]}, {"strips": [{"pin": 6}]}, {"strips": [{"shape": "star"}]},
-    {"strips": [{"controller": 2}], "controllers": [{"name": "A"}]}, {"strips": [{"leds": 10}] * 33},
-    {"strips": [{"leds": 100, "segments": 8}] * 9}, {"strips": [{"x": 3}]}, {"strips": [{}], "objects": [{"kind": "tv"}]},
-    {"strips": [{}], "controllers": [{}] * 5}, {"strips": [{"leds": True}]},
-])
-def test_invalid_layouts_rejected(tmp_path, bad):
-    c = make_client(tmp_path)
-    login(c)
-    r = c.put("/mixlight/api/layout", json=bad, headers=CSRF)
-    assert r.status_code == 400, bad
-    en = c.put("/mixlight/api/layout", json=bad, headers={**CSRF, "X-Lang": "en"})
-    assert en.json()["error"].startswith("Invalid setup")
-
-
-def test_layout_too_large(client):
-    login(client)
-    big = {"strips": [{"leds": 10}], "note": "x" * 70000}
-    assert client.put("/mixlight/api/layout", json=big, headers=CSRF).status_code == 413
-
-
-def test_validator_agrees_with_the_addon():
-    """Lo que acepta el servidor lo entiende el complemento sin recortar tiras."""
+def test_web_is_a_demo_that_saves_nothing(client):
+    """Decisión del usuario: la web es para toquetear. Mismo escenario para todos, sin guardar."""
     from rkbx_lights.layout import normalize_layout
-    ok = {"strips": [{"leds": 1000, "segments": 8, "pin": 4, "controller": c} for c in range(4) for _ in range(2)],
-          "controllers": [{"name": f"P{i}"} for i in range(4)]}
-    mixlight.validate_layout(ok)
-    assert len(normalize_layout(ok)) == 8
-    mixlight.validate_layout(mixlight.catalog()["default_layout"])
+    example = mixlight.catalog()["default_layout"]
+    login(client)
+    assert client.put("/mixlight/api/layout", json=example, headers=CSRF).status_code == 405
+    assert client.get("/mixlight/api/layout").json() == {"layout": example, "saved": False}
+    assert len(normalize_layout(example)) == len(example["strips"])      # la app lo entiende entero
+    for page in ("tiras", "efectos"):                                   # solo en el PC
+        assert client.get(f"/mixlight/{page}/").headers["location"] == "/mixlight/escenario/"
+        assert client.get(f"/en/mixlight/{page}").headers["location"] == "/en/mixlight/escenario/"
+    assert client.get("/mixlight/api/info").json()["pages"] == ["escenario", "vista-previa"]
 
 
 def test_preview_serves_the_demo_session_with_lights(tmp_path):
@@ -309,16 +260,13 @@ def test_preview_serves_the_demo_session_with_lights(tmp_path):
     assert guest.get("/mixlight/api/session/otra").status_code == 404
 
 
-def test_example_stage_shows_and_saves_in_the_browser(client):
-    """Escenario en la nube: sin montaje guardado sale la discoteca; guardado en la cuenta, se recupera."""
+def test_dj_and_crowd_views_only_turn_the_camera(client):
+    """«Ver como DJ» / «Ver como espectador»: los ojos no se mueven del sitio, solo gira la mirada."""
     sync_api = pytest.importorskip("playwright.sync_api")
-    login(client)
-    example = mixlight.catalog()["default_layout"]
 
     def relay(route):
         req = route.request
-        keep = {k: v for k, v in req.headers.items() if k in ("content-type", "x-requested-with", "accept")}
-        r = client.request(req.method, req.url.replace("http://mix.test", ""), content=req.post_data_buffer, headers=keep)
+        r = client.request(req.method, req.url.replace("http://mix.test", ""), content=req.post_data_buffer)
         route.fulfill(status=r.status_code, body=r.content, content_type=r.headers.get("content-type", ""))
 
     with sync_api.sync_playwright() as p:
@@ -327,17 +275,44 @@ def test_example_stage_shows_and_saves_in_the_browser(client):
         except Exception as exc:  # noqa: BLE001 - sin Chromium instalado
             pytest.skip(f"sin Chromium para Playwright: {exc}")
         page = b.new_page()
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
         page.route("**/*", relay)
         page.goto("http://mix.test/mixlight/escenario/")
         page.wait_for_function("window.mixlightStage !== undefined")
-        assert page.evaluate("window.mixlightStage.fx.zoneCount") == sum(s["segments"] for s in example["strips"])
+        layout = "JSON.stringify(window.mixlightStage.getLayout())"
+        before = page.evaluate(layout)
+        box = page.locator("#view canvas").bounding_box()
+        cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+        eye = lambda: page.evaluate("window.mixlightStage.eye")  # noqa: E731
+        for name in ("dj", "crowd"):
+            page.click(f'[data-pov="{name}"]')
+            assert page.evaluate("window.mixlightStage.pov") == name
+            a = eye()
+            page.mouse.move(cx, cy)
+            page.mouse.down()
+            page.mouse.move(cx + 120, cy + 40, steps=4)
+            page.mouse.up()
+            page.mouse.wheel(0, 400)
+            page.evaluate("window.mixlightStage.zoomBy(2)")
+            page.wait_for_timeout(150)
+            z = eye()
+            assert (a["x"], a["y"], a["z"]) == (z["x"], z["y"], z["z"])
+            assert z["yaw"] != a["yaw"] and z["pitch"] != a["pitch"]
+            page.click('[data-pov="exit"]')
+            assert page.evaluate("window.mixlightStage.pov") is None
+        assert page.evaluate(layout) == before          # arrastrar no ha movido ninguna tira
+        page.click("#vtop")
+        page.wait_for_timeout(150)
+        assert page.locator(".stage-pov:visible").count() == 0
+        # la web es una demo: sin «Mis tiras», «Efectos» ni «Guardar»; «Empezar de nuevo» vuelve al ejemplo
+        assert page.locator(".ml-nav a").all_inner_texts() == ["Escenario", "Vista previa"]
+        assert not page.locator("#save").is_visible()
+        assert page.inner_text("#cancel") == "Empezar de nuevo"
         page.fill("#length", "100")
         page.dispatch_event("#length", "change")
-        with page.expect_response(lambda r: r.request.method == "PUT") as put:
-            page.click("#save")
-        assert put.value.status == 200
-        page.reload()
-        page.wait_for_function("window.mixlightStage !== undefined")
-        assert page.input_value("#length") == "100"
+        assert page.evaluate(layout) != before
+        page.click("#cancel")
+        assert page.evaluate(layout) == before
+        assert not errors
         b.close()
-    assert client.get("/mixlight/api/layout").json()["layout"]["strips"][0]["length_cm"] == 100

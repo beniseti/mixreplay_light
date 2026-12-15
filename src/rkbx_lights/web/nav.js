@@ -1,13 +1,13 @@
 // Mixlight — menú común de todas las páginas de luces del navegador (pedido del usuario: «todas las
 // opciones deben ser accesibles desde la misma página»). Se incluye con
 // <script type="module" src="../static/nav.js"></script>; rellena el `.ml-nav` de la página o, si no
-// hay, lo pone en su <header>. Conserva el token del PC (?t=) y el idioma (?lang=). El simulador solo
-// existe en el PC (la app lo arranca al abrir /simulador/).
+// hay, lo pone en su <header>. Conserva el token del PC (?t=) y el idioma (?lang=). «Mis tiras»,
+// «Efectos» y el simulador solo salen en el PC: la web es una demo para probar, que no guarda nada.
 
 const PAGES = [
   ["escenario", "Escenario", "Stage"],
-  ["tiras", "Mis tiras", "My strips"],
-  ["efectos", "Efectos", "Effects"],
+  ["tiras", "Mis tiras", "My strips", "local"],
+  ["efectos", "Efectos", "Effects", "local"],
   ["vista-previa", "Vista previa", "Preview"],
   ["simulador", "Simulador", "Simulator", "local"],
 ];

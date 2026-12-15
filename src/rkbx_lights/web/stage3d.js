@@ -13,7 +13,8 @@
 //     editable: false,               elegir / arrastrar / girar (Ctrl+rueda) tiras, placas y objetos
 //     showBoards: true,              placas ESP32 con su cable hasta cada tira
 //     labels: true,                  nombres («Tira 1», «Placa 1»…)
-//     text: {strip: n => "Tira n", booth: "Cabina DJ", speaker: "Altavoz"},   textos (idioma)
+//     text: {strip: n => "Tira n", booth: "Cabina DJ", speaker: "Altavoz",
+//            asDj: "Ver como DJ", asCrowd: "Ver como espectador", exitPov: "Salir de esta vista"},   textos (idioma)
 //     onSelect(selection, focus),    cambia la selección: selection = [["strip", i] | ["board", i] | ["object", i]]
 //     onChange(layout, final),       se ha movido algo (final = al soltar / al girar)
 //   }
@@ -23,6 +24,8 @@
 //   applyCommand(cmd)       aplica un comando de luces (mismo JSON que el ESP32) con fx.js
 //   setColors(fn | null)    colores fijos: fn(strip, led, zone) → [r,g,b] 0..255 (null = los efectos)
 //   setView("3d" | "top")   cambia de vista;  zoomBy(f), fit(), zoom (getter: 1 = la sala entera)
+//   setPov("dj" | "crowd" | null)   desde los ojos del DJ o de un espectador: posición fija, arrastrar
+//                           gira la mirada (también con los botones que flotan en la escena)
 //   select(selection, focus), selection(), focus()
 //   rotateSelection(deg)    gira lo elegido (tiras, cabina, altavoces)
 //   resize()                recalcular el tamaño (también se hace solo con ResizeObserver)
@@ -78,7 +81,8 @@ function textSprite(text, color = "#EDEDEF", px = 30) {
 export function createStage(target, layout, opts = {}) {
   const container = target instanceof HTMLCanvasElement ? target.parentElement : target;
   const o = { view: "3d", editable: false, showBoards: true, labels: true, ...opts };
-  const text = { strip: (n) => `Tira ${n}`, booth: "Cabina DJ", speaker: "Altavoz", ...(opts.text || {}) };
+  const text = { strip: (n) => `Tira ${n}`, booth: "Cabina DJ", speaker: "Altavoz",
+                 asDj: "Ver como DJ", asCrowd: "Ver como espectador", exitPov: "Salir de esta vista", ...(opts.text || {}) };
   let L = layout;
   let colorFn = null;
   const fx = new LightFx();
@@ -100,6 +104,7 @@ export function createStage(target, layout, opts = {}) {
   const persp = new THREE.PerspectiveCamera(45, 1, 0.05, 200);
   const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, -50, 100);
   let camera = persp;
+  let pov = null, yaw = 0, pitch = 0;      // vista desde los ojos del DJ ("dj") o de un espectador ("crowd")
   let controls = null;
   const glow = glowTexture();
 
@@ -175,16 +180,20 @@ export function createStage(target, layout, opts = {}) {
     // paredes negras (fondo y laterales) con paneles; la de delante queda abierta para la cámara
     const wallH = 3.2, walls = new THREE.Group();
     walls.name = "walls";
-    const wallPlane = (w, x, z, ry) => {
+    const wallPlane = (w, x, z, ry, parent = walls) => {
       const t = wallTexture(); t.repeat.set(w / 2, 1);
       const m = new THREE.MeshBasicMaterial({ color: 0xffffff, map: t, side: THREE.DoubleSide });
       spillMats.push(m);
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, wallH), m);
-      mesh.position.set(x, wallH / 2, z); mesh.rotation.y = ry; walls.add(mesh);
+      mesh.position.set(x, wallH / 2, z); mesh.rotation.y = ry; parent.add(mesh);
     };
     wallPlane(W, W / 2, 0, 0);
     wallPlane(D, 0, D / 2, Math.PI / 2);
     wallPlane(D, W, D / 2, -Math.PI / 2);
+    const front = new THREE.Group();                 // la de delante solo se ve desde dentro de la sala
+    front.name = "front"; front.visible = !!pov;
+    wallPlane(W, W / 2, D, Math.PI, front);
+    roomGroup.add(front);
     // truss de focos colgado del techo, a lo ancho, con unos focos PAR apagados
     const trussMat = new THREE.MeshBasicMaterial({ color: 0x3a3a42 });
     const parMat = new THREE.MeshBasicMaterial({ color: 0x15151a });
@@ -366,6 +375,13 @@ export function createStage(target, layout, opts = {}) {
         });
       });
     }
+    hideExtras();
+  }
+
+  // Desde los ojos de alguien solo se ve la sala: fuera rótulos, placas y cables.
+  function hideExtras() {
+    itemGroup.children.forEach((m) => { m.visible = !pov || m.userData.kind === "object"; });
+    for (const g of [stripGroup, itemGroup]) g.traverse((m) => { if (m.isSprite) m.visible = !pov; });
   }
 
   function setLayout(layout2) {
@@ -376,6 +392,7 @@ export function createStage(target, layout, opts = {}) {
     if (fx.owner.map(z => z.n).join(",") === oldShape && old.length === fx.zones.length) fx.zones = old;
     buildRoom();
     buildStrips();
+    if (pov === "dj" && !boothObj()) setPov(null); else if (pov) placePov();
   }
 
   // --- vista --------------------------------------------------------------------------------------
@@ -422,6 +439,7 @@ export function createStage(target, layout, opts = {}) {
     controls.update();
   }
   function setView(v) {
+    leavePov();
     o.view = v === "top" ? "top" : "3d";
     camera = o.view === "top" ? ortho : persp;
     const walls = roomGroup.getObjectByName("walls");
@@ -432,6 +450,7 @@ export function createStage(target, layout, opts = {}) {
     fit();
   }
   function fit() {
+    leavePov();
     if (camera === ortho) frameOrtho(true); else framePersp();
     makeControls();
     o.onZoom && o.onZoom(1);
@@ -439,16 +458,121 @@ export function createStage(target, layout, opts = {}) {
   let perspBase = null;
   function zoomLevel() {
     if (camera === ortho) return ortho.zoom;
+    if (!controls) return 1;
     const d = persp.position.distanceTo(controls.target);
     if (perspBase === null) perspBase = d;
     return perspBase / d;
   }
   function zoomBy(f) {
+    if (pov) return;                                  // ni el DJ ni el espectador se mueven del sitio
     if (camera === ortho) { ortho.zoom = Math.max(0.2, Math.min(6, ortho.zoom * f)); ortho.updateProjectionMatrix(); }
     else { const v = persp.position.clone().sub(controls.target); v.multiplyScalar(1 / f); persp.position.copy(controls.target).add(v); }
     controls.update();
     o.onZoom && o.onZoom(zoomLevel());
   }
+
+  // --- ver como DJ / como espectador ---------------------------------------------------------------
+  // Posición fija a la altura de los ojos; arrastrar solo gira la mirada (decisión del usuario).
+  const EYE = 1.7, POV_FOV = 70;
+  const povBtn = {};
+  let look = null;                                    // arrastre en marcha
+  if (!document.getElementById("stagePovCss")) {
+    const st = document.createElement("style");
+    st.id = "stagePovCss";
+    st.textContent = `.stage-pov { position: absolute; z-index: 4; left: 0; top: 0; padding: 6px 10px; font: 500 12.5px/1.2 Geist, "Segoe UI", system-ui, sans-serif;
+      color: #EDEDEF; background: rgba(20,20,23,.88); border: 1px solid #3a3a42; border-radius: 8px; cursor: pointer; white-space: nowrap; }
+      .stage-pov:hover { border-color: #F0632F; }
+      .stage-pov:focus-visible { outline: 2px solid #F0632F; outline-offset: 2px; }
+      .stage-pov[hidden] { display: none; }
+      .stage-pov.exit { left: 50%; top: auto; bottom: 14px; transform: translateX(-50%); }`;
+    document.head.appendChild(st);
+  }
+  for (const [key, label] of [["dj", text.asDj], ["crowd", text.asCrowd], ["exit", text.exitPov]]) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "stage-pov" + (key === "exit" ? " exit" : ""); b.dataset.pov = key;
+    b.textContent = label; b.hidden = true;
+    b.addEventListener("click", () => setPov(key === "exit" ? null : key));
+    container.appendChild(b);
+    povBtn[key] = b;
+  }
+  function boothObj() { return (L.objects || []).find((x) => x.kind === "booth") || null; }
+  function boothPose() {
+    const ob = boothObj();
+    if (!ob) return null;
+    const [W, D] = stageSize(L), a = -(Number(ob.angle) || 0) * Math.PI / 180;
+    return { x: ob.x * W, z: ob.y * D, d: objectSize(ob)[1], fx: Math.sin(a), fz: Math.cos(a) };   // f = hacia dónde mira
+  }
+  function crowdSpot() {
+    const [W, D] = stageSize(L), b = boothPose();
+    let x = W / 2, z = D / 2;
+    if (b && Math.hypot(b.x - x, b.z - z) < b.d / 2 + 1.2) { x = b.x + b.fx * 2; z = b.z + b.fz * 2; }   // la cabina está en el centro
+    return { x: clampIn(x, W), z: clampIn(z, D), b };
+  }
+  const clampIn = (v, max) => Math.max(Math.min(0.2, max / 2), Math.min(Math.max(max - 0.2, max / 2), v));
+  function placePov() {                                // pone los ojos en su sitio (sin tocar la mirada)
+    const [W, D] = stageSize(L);
+    if (pov === "dj") {
+      const b = boothPose(), back = b.d / 2 + 0.45;
+      persp.position.set(clampIn(b.x - b.fx * back, W), EYE, clampIn(b.z - b.fz * back, D));
+    } else { const c = crowdSpot(); persp.position.set(c.x, EYE, c.z); }
+    persp.rotation.set(pitch, yaw, 0, "YXZ");
+  }
+  function setPov(kind) {
+    if (kind === pov) return;
+    if (!kind) { setView("3d"); return; }
+    if (kind === "dj" && !boothObj()) return;
+    if (camera === ortho) setView("3d");
+    if (controls) { controls.dispose(); controls = null; }
+    drag = down = look = null;
+    pov = kind;
+    if (kind === "dj") { const b = boothPose(); yaw = Math.atan2(-b.fx, -b.fz); pitch = -0.12; }
+    else {
+      const c = crowdSpot();
+      yaw = c.b ? Math.atan2(c.x - c.b.x, c.z - c.b.z) : 0;      // hacia la cabina; si no hay, la pared del fondo
+      pitch = 0.02;
+    }
+    persp.fov = POV_FOV;
+    persp.updateProjectionMatrix();
+    placePov();
+    roomGroup.getObjectByName("front").visible = true;
+    hideExtras();
+    canvas.style.cursor = "grab";
+    povBtn.exit.hidden = false;
+  }
+  function leavePov() {
+    if (!pov) return;
+    pov = null; look = null;
+    persp.fov = 45;
+    persp.up.set(0, 1, 0);
+    persp.updateProjectionMatrix();
+    const front = roomGroup.getObjectByName("front");
+    if (front) front.visible = false;
+    hideExtras();
+    canvas.style.cursor = "";
+    povBtn.exit.hidden = true;
+  }
+  function placeButtons() {                            // los botones siguen a su sitio de la sala
+    const [w, h] = size();
+    const b = boothPose(), c = crowdSpot(), boxes = [];
+    for (const [key, p] of [["dj", b && new THREE.Vector3(b.x, 2, b.z)], ["crowd", new THREE.Vector3(c.x, EYE, c.z)]]) {
+      const el = povBtn[key];
+      let show = camera === persp && pov !== key && !!p;
+      if (show) {
+        p.project(persp);
+        show = p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1;
+      }
+      el.hidden = !show;
+      if (!show) continue;
+      const bw = el.offsetWidth, bh = el.offsetHeight;
+      const x = Math.max(4, Math.min(w - bw - 4, (p.x + 1) / 2 * w - bw / 2));
+      let y = Math.max(4, Math.min(h - bh - 4, (1 - p.y) / 2 * h - bh));
+      for (const q of boxes) if (Math.abs(x - q.x) < (bw + q.bw) / 2 + 60 && Math.abs(y - q.y) < bh + 6) y = q.y + bh + 6;
+      boxes.push({ x, y, bw });
+      el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+    }
+  }
+  function onKey(ev) { if (pov && ev.key === "Escape") setPov(null); }
+  window.addEventListener("keydown", onKey);
 
   // --- elegir, arrastrar, girar -----------------------------------------------------------------
   const ray = new THREE.Raycaster();
@@ -519,6 +643,15 @@ export function createStage(target, layout, opts = {}) {
 
   let drag = null, down = null;
   function onPointerDown(ev) {
+    if (ev.target !== canvas) return;                 // los botones que flotan encima
+    if (pov) {
+      if (look) return;
+      ev.preventDefault();
+      look = { id: ev.pointerId, x: ev.clientX, y: ev.clientY };
+      canvas.setPointerCapture(ev.pointerId);
+      canvas.style.cursor = "grabbing";
+      return;
+    }
     if (!o.editable || ev.button !== 0) return;
     const h = hit(ev);
     down = { x: ev.clientX, y: ev.clientY, hit: h };
@@ -544,6 +677,15 @@ export function createStage(target, layout, opts = {}) {
     canvas.style.cursor = "grabbing";
   }
   function onPointerMove(ev) {
+    if (pov) {
+      if (!look || look.id !== ev.pointerId) return;
+      const k = POV_FOV * Math.PI / 180 / size()[1];  // la escena sigue al ratón
+      yaw += (ev.clientX - look.x) * k;
+      pitch = Math.max(-1.4, Math.min(1.4, pitch + (ev.clientY - look.y) * k));
+      look.x = ev.clientX; look.y = ev.clientY;
+      persp.rotation.set(pitch, yaw, 0, "YXZ");
+      return;
+    }
     if (!drag) {
       if (o.editable && ev.buttons === 0) canvas.style.cursor = hit(ev) ? "grab" : "";
       return;
@@ -561,6 +703,7 @@ export function createStage(target, layout, opts = {}) {
     o.onChange && o.onChange(L, false);
   }
   function onPointerUp(ev) {
+    if (pov) { if (look && look.id === ev.pointerId) { look = null; canvas.style.cursor = "grab"; } return; }
     if (drag) {
       const moved = drag.moved;
       drag = null;
@@ -585,6 +728,7 @@ export function createStage(target, layout, opts = {}) {
     o.onChange && o.onChange(L, true);
   }
   function onWheel(ev) {
+    if (pov) { ev.preventDefault(); return; }
     if (!o.editable || !(ev.ctrlKey || ev.metaKey)) return;          // rueda sola: zoom (OrbitControls)
     ev.preventDefault();
     ev.stopImmediatePropagation();
@@ -642,6 +786,7 @@ export function createStage(target, layout, opts = {}) {
     }
     paint(now);
     renderer.render(scene, camera);
+    placeButtons();
   }
 
   const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => resize()) : null;
@@ -658,7 +803,9 @@ export function createStage(target, layout, opts = {}) {
     applyCommand: (cmd) => fx.apply(cmd),
     setColors: (fn) => { colorFn = fn || null; },
     partColors: () => { colorFn = (_s, _l, z) => { const h = partColor(z); return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }; },
-    setView, fit, zoomBy,
+    setView, fit, zoomBy, setPov,
+    get pov() { return pov; },
+    get eye() { return { x: persp.position.x, y: persp.position.y, z: persp.position.z, yaw, pitch }; },
     get zoom() { return zoomLevel(); },
     get view() { return o.view; },
     select, selection, focus: () => focus,
@@ -672,6 +819,8 @@ export function createStage(target, layout, opts = {}) {
       if (ro) ro.disconnect(); else window.removeEventListener("resize", resize);
       container.removeEventListener("pointerdown", onPointerDown, true);
       container.removeEventListener("wheel", onWheel, true);
+      window.removeEventListener("keydown", onKey);
+      Object.values(povBtn).forEach((b) => b.remove());
       if (controls) controls.dispose();
       disposeGroup(roomGroup); disposeGroup(stripGroup); disposeGroup(itemGroup);
       coreMat.dispose(); haloMat.dispose(); glow.dispose();

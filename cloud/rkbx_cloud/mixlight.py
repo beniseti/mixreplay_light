@@ -10,9 +10,10 @@ cuenta (cookie de MixReplay). Rutas:
   que enlazan esos documentos (``/mixlight/diy/files/…``).
 - ``/mixlight/static/…``: archivos compartidos con la página local del PC (``src/rkbx_lights/web``,
   ``MIXLIGHT_WEB_DIR``): solo extensiones permitidas y sin salir de la carpeta.
-- ``/mixlight/escenario/``, ``tiras/``, ``efectos/``, ``vista-previa/``: editores
-  (``<MIXLIGHT_WEB_DIR>/<nombre>.html``; 404 si aún no existe).
-- API: ``GET api/info``, ``GET/PUT api/layout`` (montaje guardado en la cuenta), ``GET api/catalog``.
+- ``/mixlight/escenario/`` y ``vista-previa/``: demo para probar, no guarda nada
+  (``<MIXLIGHT_WEB_DIR>/<nombre>.html``; 404 si no existe). «Mis tiras» y «Efectos» solo están en el
+  PC; aquí sus direcciones llevan al escenario.
+- API: ``GET api/info``, ``GET api/layout`` (siempre el escenario de ejemplo), ``GET api/catalog``.
 """
 
 from __future__ import annotations
@@ -28,7 +29,6 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from starlette.exceptions import HTTPException
 
 from . import i18n
-from .db import MixlightStage, utcnow
 from .service import ServiceError
 
 WEB = Path(__file__).with_name("web")
@@ -36,9 +36,9 @@ CATALOG_FILE = WEB / "mixlight_catalog.json"
 DIY_FILE = WEB / "mixlight_diy.json"
 BASE = "/mixlight"
 
-# Editores (los hace la web compartida con el PC): dirección → archivo en MIXLIGHT_WEB_DIR
-EDITOR_PAGES = {"escenario": "escenario.html", "tiras": "tiras.html", "efectos": "efectos.html",
-                "vista-previa": "vista-previa.html"}
+# Páginas compartidas con el PC que se enseñan en la web: dirección → archivo en MIXLIGHT_WEB_DIR
+EDITOR_PAGES = {"escenario": "escenario.html", "vista-previa": "vista-previa.html"}
+LOCAL_PAGES = ("tiras", "efectos")          # solo en el PC: aquí llevan al escenario
 
 STATIC_TYPES = {
     ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
@@ -50,17 +50,13 @@ STATIC_TYPES = {
 DIY_TYPES = {".png": "image/png", ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
              ".webp": "image/webp", ".zip": "application/zip"}
 
-MAX_LAYOUT_BYTES = 64 * 1024
 
 # Textos que se generan aquí (el resto de las páginas se traduce con web/i18n/<página>.en.json)
 TEXTS = {
     "Descargar Mixlight para Windows": "Download Mixlight for Windows",
     "Próximamente": "Coming soon",
     "Descargar {brand}": "Download {brand}",
-    "Inicia sesión para guardar el montaje en tu cuenta": "Sign in to save the setup to your account",
-    "Montaje no válido: {why}": "Invalid setup: {why}",
     "JSON no válido": "Invalid JSON",
-    "El montaje es demasiado grande": "The setup is too large",
     "Sesión de ejemplo": "Example session",
 }
 
@@ -86,102 +82,6 @@ def catalog() -> dict:
 
 def diy() -> dict:
     return load_json(DIY_FILE)
-
-
-# ------------------------------------------------------------ montaje
-class LayoutError(ValueError):
-    pass
-
-
-def _num(v, lo: float, hi: float, what: str) -> None:
-    if v is None:
-        return
-    if isinstance(v, bool) or not isinstance(v, (int, float)) or not (lo <= float(v) <= hi):
-        raise LayoutError(f"{what}: {v!r}")
-
-
-def validate_layout(data, cat: dict | None = None) -> dict:
-    """Comprueba la estructura y los límites del montaje (los del firmware, sacados del catálogo).
-    No normaliza: se guarda tal cual (la app y el ESP32 lo normalizan con ``rkbx_lights.layout``)."""
-    cat = cat or catalog()
-    lim, pins = cat["limits"], set(cat["pins"]["safe"])
-    shapes = {s["id"] for s in cat["shapes"]}
-    if not isinstance(data, dict):
-        raise LayoutError("no es un objeto")
-    strips = data.get("strips")
-    if not isinstance(strips, list) or not strips:
-        raise LayoutError("faltan las tiras (strips)")
-    if len(strips) > lim["strips"]:
-        raise LayoutError(f"más de {lim['strips']} tiras")
-    controllers = data.get("controllers")
-    if controllers is not None:
-        if not isinstance(controllers, list) or len(controllers) > lim["boards"]:
-            raise LayoutError(f"placas (controllers): como mucho {lim['boards']}")
-        for c in controllers:
-            if not isinstance(c, dict):
-                raise LayoutError("placa no válida")
-            if not isinstance(c.get("name", ""), str) or len(c.get("name", "")) > 64:
-                raise LayoutError("nombre de placa")
-            addr = c.get("address")
-            if addr is not None and not (isinstance(addr, str) or
-                                         (isinstance(addr, list) and all(isinstance(a, str) for a in addr))):
-                raise LayoutError("dirección de placa")
-            if c.get("id") is not None and (not isinstance(c["id"], str) or len(c["id"]) > 32):
-                raise LayoutError("identificador de placa")
-            _num(c.get("x"), 0, 1, "x de placa")
-            _num(c.get("y"), 0, 1, "y de placa")
-    boards = len(controllers) if controllers else lim["boards"]
-    zones, per_board = 0, {}
-    for s in strips:
-        if not isinstance(s, dict):
-            raise LayoutError("tira no válida")
-        leds, seg = s.get("leds", 14), s.get("segments", 3)
-        if isinstance(leds, bool) or not isinstance(leds, int) or not 1 <= leds <= lim["pixels_per_strip"]:
-            raise LayoutError(f"puntos de luz (leds): 1-{lim['pixels_per_strip']}")
-        if isinstance(seg, bool) or not isinstance(seg, int) or not 1 <= seg <= min(lim["segments_per_strip"], leds):
-            raise LayoutError(f"partes (segments): 1-{lim['segments_per_strip']}")
-        if s.get("pin") is not None and s["pin"] not in pins:
-            raise LayoutError(f"pin {s['pin']!r}")
-        ctrl = s.get("controller", 0)
-        if isinstance(ctrl, bool) or not isinstance(ctrl, int) or not 0 <= ctrl < boards:
-            raise LayoutError(f"placa de la tira (controller): {ctrl!r}")
-        if s.get("shape") is not None and s["shape"] not in shapes:
-            raise LayoutError(f"forma {s['shape']!r}")
-        if not isinstance(s.get("reverse", False), bool):
-            raise LayoutError("reverse")
-        _num(s.get("x"), 0, 1, "x")
-        _num(s.get("y"), 0, 1, "y")
-        _num(s.get("angle"), -3600, 3600, "angle")
-        _num(s.get("length_cm"), 0, 100000, "length_cm")
-        _num(s.get("bend"), -360, 360, "bend")
-        _num(s.get("split"), 0, 1, "split")
-        _num(s.get("ratio"), 0.01, 100, "ratio")
-        per_board[ctrl] = per_board.get(ctrl, 0) + 1
-        if per_board[ctrl] > lim["strips_per_board"]:
-            raise LayoutError(f"más de {lim['strips_per_board']} tiras en una placa")
-        zones += seg
-    if zones > lim["zones"]:
-        raise LayoutError(f"más de {lim['zones']} zonas")
-    stage = data.get("stage")
-    if stage is not None:
-        if not isinstance(stage, dict):
-            raise LayoutError("sala (stage)")
-        _num(stage.get("width_m"), 0.5, 1000, "width_m")
-        _num(stage.get("depth_m"), 0.5, 1000, "depth_m")
-    objects = data.get("objects")
-    if objects is not None:
-        kinds = set(cat["object_kinds"])
-        if not isinstance(objects, list) or len(objects) > lim["objects"]:
-            raise LayoutError(f"objetos: como mucho {lim['objects']}")
-        for o in objects:
-            if not isinstance(o, dict) or o.get("kind") not in kinds:
-                raise LayoutError("objeto no válido")
-            _num(o.get("x"), 0, 1, "x")
-            _num(o.get("y"), 0, 1, "y")
-            _num(o.get("angle"), -3600, 3600, "angle")
-            _num(o.get("width_m"), 0, 1000, "width_m")
-            _num(o.get("depth_m"), 0, 1000, "depth_m")
-    return data
 
 
 # ------------------------------------------------------------ páginas
@@ -306,6 +206,13 @@ def register(app: FastAPI, auth: Callable) -> None:
     for slug in EDITOR_PAGES:
         editor(slug)
 
+    def to_stage():
+        return RedirectResponse(f"{i18n.prefix()}{BASE}/escenario/", status_code=302)
+
+    for slug in LOCAL_PAGES:
+        app.add_api_route(f"{BASE}/{slug}", to_stage, methods=["GET"], name=f"ml_{slug}_redirect")
+        app.add_api_route(f"{BASE}/{slug}/", to_stage, methods=["GET"], name=f"ml_{slug}")
+
     # -------------------------------------------------------- API
     def api_json(data, status: int = 200) -> JSONResponse:
         return JSONResponse(data, status_code=status,
@@ -368,43 +275,7 @@ def register(app: FastAPI, auth: Callable) -> None:
             return api_json({"session": service.session_json_for_review(cs), "mix": mix,
                              "audio_url": f"/demo/audio/{cs.id}" if "audio" in (cs.files or {}) else None})
 
+    # La web es una demo (decisión del usuario): todos ven el escenario de ejemplo y no se guarda nada.
     @app.get(BASE + "/api/layout")
-    def ml_get_layout(request: Request):
-        with Session_() as db:
-            user = auth(request, db, required=False)
-            row = db.get(MixlightStage, user.id) if user is not None else None
-            if row is not None:
-                try:
-                    return api_json({"layout": json.loads(row.layout), "saved": True,
-                                     "updated_at": row.updated_at.isoformat() if row.updated_at else None})
-                except ValueError:
-                    pass
+    def ml_get_layout():
         return api_json({"layout": catalog()["default_layout"], "saved": False})
-
-    @app.put(BASE + "/api/layout")
-    async def ml_put_layout(request: Request):
-        with Session_() as db:
-            user = auth(request, db, required=False)
-            if user is None:
-                return api_json({"error": tx("Inicia sesión para guardar el montaje en tu cuenta")}, 401)
-            raw = await request.body()
-            if len(raw) > MAX_LAYOUT_BYTES:
-                return api_json({"error": tx("El montaje es demasiado grande")}, 413)
-            try:
-                data = json.loads(raw.decode("utf-8"))
-            except (UnicodeDecodeError, ValueError):
-                return api_json({"error": tx("JSON no válido")}, 400)
-            if isinstance(data, dict) and isinstance(data.get("layout"), dict):
-                data = data["layout"]                 # admite {"layout": {...}} o el montaje directamente
-            try:
-                validate_layout(data)
-            except LayoutError as exc:
-                return api_json({"error": tx("Montaje no válido: {why}", why=str(exc))}, 400)
-            text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
-            row = db.get(MixlightStage, user.id)
-            if row is None:
-                db.add(MixlightStage(user_id=user.id, layout=text, updated_at=utcnow()))
-            else:
-                row.layout, row.updated_at = text, utcnow()
-            db.commit()
-            return api_json({"ok": True, "layout": data})

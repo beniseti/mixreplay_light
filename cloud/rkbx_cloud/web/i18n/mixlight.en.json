@@ -20,7 +20,7 @@
  "Los efectos de fondo se quedan hasta el siguiente cambio; los temporales duran lo que se indique y vuelven al fondo. Los colores de la vista previa son de ejemplo.": "Background effects stay until the next change; temporary ones last the time given and then return to the background. The preview colours are examples.",
  "<p class=\"kicker\">Montaje</p><h2>Tus tiras, donde estén</h2>": "<p class=\"kicker\">Setup</p><h2>Your strips, wherever they are</h2>",
  "Cada tira se divide en partes (zonas) y se coloca en un plano de la sala visto desde arriba. La ola y la persecución cruzan la sala de izquierda a derecha según esa posición.": "Each strip is split into parts (zones) and placed on a plan of the room seen from above. The wave and the chase cross the room from left to right according to that position.",
- "<p class=\"kicker\">En el navegador</p><h2>Editores</h2>": "<p class=\"kicker\">In the browser</p><h2>Editors</h2>",
+ "<p class=\"kicker\">En el navegador</p><h2>Pruébalo</h2>": "<p class=\"kicker\">In the browser</p><h2>Try it</h2>",
  "<p class=\"kicker\">Qué necesitas</p><h2>Antes de empezar</h2>": "<p class=\"kicker\">What you need</p><h2>Before you start</h2>",
  "Se une a la Wi-Fi de casa o, si no la encuentra, crea la suya.": "It joins your home Wi-Fi or, if it can't find it, creates its own.",
  "<h3>Tiras LED</h3>": "<h3>LED strips</h3>",
@@ -28,7 +28,7 @@
  ">Privacidad</a>": ">Privacy</a>",
  ">Términos</a>": ">Terms</a>",
  ">Soporte</a>": ">Support</a>",
- "background: \"De fondo\", temporary: \"Temporal\", beat: \"Al beat\", soon: \"Próximamente\", open: \"Abrir\",": "background: \"Background\", temporary: \"Temporary\", beat: \"On the beat\", soon: \"Coming soon\", open: \"Open\",",
+ "background: \"De fondo\", temporary: \"Temporal\", beat: \"Al beat\", open: \"Abrir\",": "background: \"Background\", temporary: \"Temporary\", beat: \"On the beat\", open: \"Open\",",
  "none: \"ninguno\", variants: \"se alternan\", boards: \"placas\", perBoard: \"tiras por placa\", strips: \"tiras en total\",": "none: \"none\", variants: \"alternating\", boards: \"boards\", perBoard: \"strips per board\", strips: \"strips in total\",",
  "zones: \"zonas\", pixels: \"puntos de luz por tira\", parts: \"partes por tira\",": "zones: \"zones\", pixels: \"light points per strip\", parts: \"parts per strip\",",
  "pins: \"Pines del ESP32 para las tiras\", fallback: \"Mientras se prepara un tema\", idle: \"Sin nada sonando\",": "pins: \"ESP32 pins for the strips\", fallback: \"While a track is being prepared\", idle: \"With nothing playing\",",
@@ -54,5 +54,5 @@
  "Rekordbox, Serato DJ, Mixxx o VirtualDJ. Mixlight necesita leer la posición y el fader de los decks.": "Rekordbox, Serato DJ, Mixxx or VirtualDJ. Mixlight needs to read the decks' position and fader.",
  "Gratis, con cuenta. Funciona solo.": "Free, with an account. Works on its own.",
  "Mixlight lee de tu programa de DJ el tema de cada deck, su posición y el fader. Manda el deck con el fader más alto; si empatan, el último que entró.": "Mixlight reads each deck's track, position and fader from your DJ software. The deck with the highest fader leads; on a tie, the one that came in last.",
- "El montaje se guarda en tu cuenta. En el PC, con la app abierta, los mismos editores mandan los cambios a las placas.": "The setup is saved to your account. On the PC, with the app open, the same editors send the changes to the boards."
+ "Una discoteca de ejemplo para toquetear: mueve las tiras, ponte en la cabina o en mitad de la pista. Es una demo y no guarda nada; tu sala de verdad la montas en la app.": "An example club to play with: move the strips, stand in the booth or in the middle of the floor. It's a demo and saves nothing; you set up your real room in the app."
 }

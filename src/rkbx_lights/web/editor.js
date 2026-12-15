@@ -29,6 +29,7 @@ const el = (tag, attrs = {}, ...kids) => {
 
 // --- idioma -------------------------------------------------------------------------------
 const EN = {
+  "Ver como DJ": "View as DJ", "Ver como espectador": "View from the crowd", "Salir de esta vista": "Leave this view",
   "Editor de efectos": "Effects editor", "Rehacer automático": "Rebuild automatic", "Guardar": "Save",
   "Temas": "Tracks", "Buscar artista o título": "Search artist or title", "También en las luces": "Also on the lights",
   "Todo": "All", "Vista previa en tu escenario": "Preview on your stage", "Evento": "Event", "Subescenas": "Sub-scenes",
@@ -676,7 +677,8 @@ async function init() {
   S.bg = new Set(effs.filter((f) => f.background).map((f) => f.id));
   if (!S.bg.size) ["color", "off", "pulse", "breathe", "alternate", "chase", "wave", "twinkle"].forEach((x) => S.bg.add(x));
   S.layout = fillDefaults((layout && layout.layout ? layout.layout : layout) || {});
-  try { if (S.layout) S.stage = createStage($("#stageBox"), S.layout, { view: "3d", editable: false, showBoards: false, labels: false }); }
+  try { if (S.layout) S.stage = createStage($("#stageBox"), S.layout, { view: "3d", editable: false, showBoards: false, labels: false,
+    text: { asDj: t("Ver como DJ"), asCrowd: t("Ver como espectador"), exitPov: t("Salir de esta vista") } }); }
   catch (err) { console.error(err); }
   if (S.info.can_send) { $("#liveWrap").hidden = false; $("#toLights").addEventListener("change", (e) => { S.toLights = e.target.checked; }); }
   S.info.can_save_scenes = S.info.mode === "local";

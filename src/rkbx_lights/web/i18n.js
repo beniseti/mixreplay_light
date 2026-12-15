@@ -27,6 +27,12 @@ export const EN = {
   "Tira {n}": "Strip {n}",
   "Placa {n}": "Board {n}",
   "Cabina DJ": "DJ booth",
+  "Esto es una demo: mueve, gira y cambia lo que quieras, no se guarda nada. Con la app en tu PC, este mismo editor guarda tu sala y la manda a las luces.":
+    "This is a demo: move, turn and change whatever you like, nothing is saved. With the app on your PC, this same editor saves your room and sends it to the lights.",
+  "Empezar de nuevo": "Start again",
+  "Ver como DJ": "View as DJ",
+  "Ver como espectador": "View from the crowd",
+  "Salir de esta vista": "Leave this view",
   "Altavoz": "Speaker",
   // escenario
   "Dónde está cada tira": "Where each strip goes",

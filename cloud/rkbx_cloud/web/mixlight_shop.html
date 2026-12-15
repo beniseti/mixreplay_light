@@ -40,7 +40,6 @@
           <button id="pasteBtn" type="button">Pegar JSON…</button>
           <label class="btn" style="cursor:pointer">Subir archivo<input type="file" id="fileIn" accept="application/json,.json" hidden></label>
           <button id="exampleBtn" type="button">Usar el ejemplo</button>
-          <button id="accountBtn" type="button" hidden>Montaje de mi cuenta</button>
         </div>
         <p class="msg" id="layoutMsg"></p>
       </section>
@@ -146,10 +145,9 @@ const state = {strip_type: null, finish: null, psu: "auto"};
 function setLayout(layout, source) {
   if (!layout || !Array.isArray(layout.strips) || !layout.strips.length) throw new Error("El montaje no tiene tiras");
   LAYOUT = layout;
-  const labels = {escenario: "Del escenario", account: "Montaje de tu cuenta", example: "Ejemplo", pasted: "Pegado", file: "Archivo"};
+  const labels = {escenario: "Del escenario", example: "Ejemplo", pasted: "Pegado", file: "Archivo"};
   const hints = {
     escenario: "Montaje enviado desde el editor de escenario.",
-    account: "El montaje guardado en tu cuenta de Mixlight.",
     example: "Montaje de ejemplo: 3 tiras rectas de 70 cm y un arco. Pega o sube el tuyo, o ábrelo desde el Escenario.",
     pasted: "Montaje pegado a mano.", file: "Montaje leído del archivo."};
   $("srcTag").textContent = labels[source] || source;
@@ -163,17 +161,9 @@ async function loadLayout() {
     try {
       const raw = sessionStorage.getItem("mixlight.cart_layout");
       if (raw) { setLayout(JSON.parse(raw), "escenario"); return; }
-    } catch (e) { /* sigue con el de la cuenta */ }
+    } catch (e) { /* sigue con el de ejemplo */ }
   }
-  if (await tryAccountLayout()) return;
   setLayout(await api("GET", "../api/shop/example-layout"), "example");
-}
-async function tryAccountLayout() {
-  try {
-    const l = await api("GET", "../api/layout");
-    if (l && Array.isArray(l.strips) && l.strips.length) { setLayout(l, "account"); $("accountBtn").hidden = false; return true; }
-  } catch (e) { /* sin montaje en la cuenta */ }
-  return false;
 }
 
 // vista desde arriba (misma geometría que layout.shape_local)
@@ -337,7 +327,6 @@ $("fileIn").onchange = async () => {
   catch (e) { say($("layoutMsg"), "El JSON no es válido: " + e.message, "bad"); }
 };
 $("exampleBtn").onclick = async () => setLayout(await api("GET", "../api/shop/example-layout"), "example");
-$("accountBtn").onclick = () => tryAccountLayout();
 
 (async function init() {
   try {

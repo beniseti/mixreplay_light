@@ -229,8 +229,8 @@
 <section id="editores">
   <div class="wrap">
     <header>
-      <div><p class="kicker">En el navegador</p><h2>Editores</h2></div>
-      <p>El montaje se guarda en tu cuenta. En el PC, con la app abierta, los mismos editores mandan los cambios a las placas.</p>
+      <div><p class="kicker">En el navegador</p><h2>Pruébalo</h2></div>
+      <p>Una discoteca de ejemplo para toquetear: mueve las tiras, ponte en la cabina o en mitad de la pista. Es una demo y no guarda nada; tu sala de verdad la montas en la app.</p>
     </header>
     <div class="mods" id="mods"></div>
   </div>
@@ -279,7 +279,7 @@
   const BPM = 124, BEAT = 60000 / BPM;
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const T = {
-    background: "De fondo", temporary: "Temporal", beat: "Al beat", soon: "Próximamente", open: "Abrir",
+    background: "De fondo", temporary: "Temporal", beat: "Al beat", open: "Abrir",
     none: "ninguno", variants: "se alternan", boards: "placas", perBoard: "tiras por placa", strips: "tiras en total",
     zones: "zonas", pixels: "puntos de luz por tira", parts: "partes por tira",
     pins: "Pines del ESP32 para las tiras", fallback: "Mientras se prepara un tema", idle: "Sin nada sonando",
@@ -450,13 +450,13 @@
     if (reduce) setTimeout(() => requestAnimationFrame(frame), 400);
     addEventListener("resize", () => { if (reduce) requestAnimationFrame(frame); });
 
-    // ---- Editores (enlace solo si la página ya existe en el servidor)
+    // ---- Páginas de prueba que enseña el servidor
     fetch("/mixlight/api/info", {headers: {"X-Lang": LANG}}).then((r) => r.json()).catch(() => ({pages: []})).then((info) => {
       const have = new Set(info.pages || []);
-      $("mods").innerHTML = cat.modules.map((m) => {
+      $("mods").innerHTML = cat.modules.filter((m) => have.has(m.id)).map((m) => {
         const name = LANG === "en" ? m.name_en : m.name_es, desc = LANG === "en" ? m.en : m.es;
-        const inner = `<h3>${esc(name)}</h3><p>${esc(desc)}</p><span class="st">${have.has(m.id) ? T.open + " →" : T.soon}</span>`;
-        return have.has(m.id) ? `<a href="${esc(m.path)}">${inner}</a>` : `<div>${inner}</div>`;
+        const inner = `<h3>${esc(name)}</h3><p>${esc(desc)}</p><span class="st">${T.open} →</span>`;
+        return `<a href="${esc(m.path)}">${inner}</a>`;
       }).join("");
     });
   }).catch(() => {});
