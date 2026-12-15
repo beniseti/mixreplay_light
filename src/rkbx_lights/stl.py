@@ -598,8 +598,9 @@ def _column(m: Mesh, plen: float, o: StlOptions, pocket: bool = False) -> int:
         m.add(sweep([(-w / 2, p1), (w / 2, p1), (w / 2, d), (r, d), (r, d - 1.2), (-r, d - 1.2),
                      (-r, d), (-w / 2, d)], seg))
         for sg in (1.0, -1.0):
-            m.add(sweep([(sg * pw, 0), (sg * w / 2, 0), (sg * w / 2, p1 + 0.1),
-                         (sg * pw, p1 + 0.1)], seg))
+            bw = _dovetail_bottom(o)                  # cola de milano: estrecha abajo, ancha arriba
+            m.add(sweep([(sg * (bw + o.clearance), 0), (sg * w / 2, 0), (sg * w / 2, p1 + 0.1),
+                         (sg * (pw + o.clearance), p1 + 0.1)], seg))
     spans = _vent_spans(plen - x0, (0.0 if pocket else o.clip_len) + 5.0, o)
     if len(spans) == 1:
         m.add(sweep(column_profile(o), fr))
@@ -619,31 +620,66 @@ def _pocket(o: StlOptions) -> tuple[float, tuple[float, float]]:
     return w / 2 - 2.0, (1.4, d - 1.2 - 1.4)
 
 
+def _dovetail_bottom(o: StlOptions) -> float:
+    """Media anchura de abajo de la cola de milano de la columna (lados a 30° de la vertical: se
+    imprime sin soportes; abierta por detrás, pero solo sale deslizando a lo largo)."""
+    pw, (_, p1) = _pocket(o)
+    return pw - p1 * math.tan(math.radians(30))
+
+
 def _column_clip(m: Mesh, plen: float, o: StlOptions) -> None:
-    """Macho al final de la columna: entra en el hueco del principio de la siguiente, así las
-    dos quedan en línea y con el mismo ancho."""
+    """Macho en cola de milano al final de la columna: entra deslizando en el hueco del principio
+    de la siguiente, así las dos quedan en línea, con el mismo ancho y sin poder separarse."""
     pw, (p0, p1) = _pocket(o)
     c = o.clearance
     # Apoyado en la cama (sin soportes) y metido 4 mm en la columna para que no se parta.
-    m.add(sweep([(-pw + c, 0), (pw - c, 0), (pw - c, p1 - c), (-pw + c, p1 - c)],
+    bw = _dovetail_bottom(o)
+    m.add(sweep([(-bw, 0), (bw, 0), (pw, p1 - c), (-pw, p1 - c)],
                 frames_along([(plen - 4.0, 0.0), (plen + o.clip_len - 0.5, 0.0)], 1.0)))
 
 
+def frustum_side(r0: float, r1: float, h: float, a: float, z0: float = 0.0, sign: float = 1.0,
+                 seg: int = 48) -> list:
+    """Tronco de cono cortado por el plano x = sign·a: se queda la parte de fuera."""
+    al0, al1 = math.acos(a / r0), math.acos(a / r1)
+    B = [(sign * r0 * math.cos(-al0 + 2 * al0 * i / seg), r0 * math.sin(-al0 + 2 * al0 * i / seg), z0)
+         for i in range(seg + 1)]
+    T = [(sign * r1 * math.cos(-al1 + 2 * al1 * i / seg), r1 * math.sin(-al1 + 2 * al1 * i / seg), z0 + h)
+         for i in range(seg + 1)]
+    tris = []
+    for i in range(seg):
+        tris += [(B[i], B[i + 1], T[i + 1]), (B[i], T[i + 1], T[i])]
+        if i:
+            tris += [(B[0], B[i + 1], B[i]), (T[0], T[i], T[i + 1])]
+    tris += [(B[seg], B[0], T[0]), (B[seg], T[0], T[seg])]
+    return tris
+
+
 def base_mesh(o: StlOptions) -> Mesh:
+    """Base cónica con encaje para la columna y un túnel por dentro para el cable: entra por la
+    ranura del encaje, baja y sale por el borde de la base."""
     w, d = column_outer(o)
     c = o.clearance + 0.3                    # el encaje profundo necesita más holgura
     iw, idp, t = w + 2 * c, d + 2 * c, 2.4
     ow, od = iw + 2 * t, idp + 2 * t
     r_top = math.hypot(ow / 2, od / 2) + 1.5
+    R0, hb = o.base_diameter / 2, o.base_height
+    a = 5.0                                  # media anchura del túnel y de la ranura
     m = Mesh()
-    hb = o.base_height
-    m.add(frustum(o.base_diameter / 2, o.base_diameter / 2, 3.0))
-    m.add(frustum(o.base_diameter / 2, r_top, hb - 3.0, z0=3.0))
+    for sg in (1.0, -1.0):                   # el cono menos la franja central del túnel
+        m.add(frustum_side(R0, R0, 3.0, a, sign=sg))
+        m.add(frustum_side(R0, r_top, hb - 3.0, a, z0=3.0, sign=sg))
+    Y0, Yt = math.sqrt(R0 ** 2 - a ** 2), math.sqrt(r_top ** 2 - a ** 2)
+    floor, ht = 2.0, 10.0                    # suelo y techo del túnel
+    yh0, yh1 = idp / 2 - 2.0, od / 2         # agujero que baja desde el encaje
+    yr = Y0 + (Yt - Y0) * (ht - 3.0) / (hb - 3.0)
+    fr = [((-a, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)), ((a, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))]
+    m.add(sweep([(-Y0, 0), (Y0, 0), (Y0, floor), (yh0, floor), (yh0, hb), (-Yt, hb), (-Y0, 3.0)], fr))
+    m.add(sweep([(yh1, ht), (yr, ht), (Yt, hb), (yh1, hb)], fr))
     z1 = hb + o.socket_depth
     m.add(box(-ow / 2, -od / 2, hb, ow / 2, -idp / 2, z1))
-    sw = 5.0                                 # ranura para sacar el cable de la tira
-    m.add(box(-ow / 2, idp / 2, hb, -sw, od / 2, z1))
-    m.add(box(sw, idp / 2, hb, ow / 2, od / 2, z1))
+    m.add(box(-ow / 2, idp / 2, hb, -a, od / 2, z1))      # pared con la ranura del cable
+    m.add(box(a, idp / 2, hb, ow / 2, od / 2, z1))
     m.add(box(-ow / 2, -idp / 2, hb, -iw / 2, idp / 2, z1))
     m.add(box(iw / 2, -idp / 2, hb, ow / 2, idp / 2, z1))
     return m
