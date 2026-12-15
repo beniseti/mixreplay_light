@@ -4,7 +4,7 @@
 
 Escribe `packaging/app.ico` (16-256 px; lo usan PyInstaller y los instaladores de Inno Setup),
 `src/rkbx_practice/ui/assets/app_icon.png` (icono de las ventanas) y el de la web:
-`packaging/app_mixlight.ico` + `ui/assets/app_icon_mixlight.png` (Mixlight, en magenta),
+`packaging/app_mixlight.ico` + `ui/assets/app_icon_mixlight.png` (Mixlight, en naranja),
 `cloud/rkbx_cloud/web/favicon.ico` (16-48 px), `icon.png` (256 px) y `apple-touch-icon.png` (180 px). Necesita Pillow solo para
 generarlos: los archivos van en el repositorio y la app no depende de Pillow.
 """
@@ -22,7 +22,8 @@ CYAN = (34, 229, 255)
 PINK = (255, 43, 214)
 BARS = ((0.40, CYAN), (1.0, PINK), (0.65, CYAN), (0.85, PINK))   # como neon.LogoMark
 PINK_LIGHT = (255, 138, 235)
-MIXLIGHT_BARS = ((0.40, PINK_LIGHT), (1.0, PINK), (0.65, PINK_LIGHT), (0.85, PINK))   # Mixlight: todo magenta
+ORANGE, ORANGE_LIGHT = (240, 99, 47), (255, 154, 108)   # Pantone 17-1363 Exuberant Orange
+MIXLIGHT_BARS = ((0.40, ORANGE_LIGHT), (1.0, ORANGE), (0.65, ORANGE_LIGHT), (0.85, ORANGE))   # Mixlight: naranja
 SIZES = (16, 20, 24, 32, 40, 48, 64, 128, 256)
 
 
@@ -64,7 +65,7 @@ def draw(size: int, bars_spec=BARS) -> Image.Image:
 
 
 def mixlight() -> None:
-    """Icono de Mixlight (edición «solo Mixlight»): mismas barras en dos tonos de magenta."""
+    """Icono de Mixlight (edición «solo Mixlight»): mismas barras en dos tonos de naranja."""
     frames = [draw(s, MIXLIGHT_BARS) for s in SIZES]
     ico = ROOT / "packaging" / "app_mixlight.ico"
     frames[-1].save(ico, format="ICO", sizes=[(s, s) for s in SIZES], append_images=frames[:-1])

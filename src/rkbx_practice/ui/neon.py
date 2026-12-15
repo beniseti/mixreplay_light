@@ -36,13 +36,14 @@ class NeonBackground(QWidget):
         p.fillRect(r, QColor(theme.BG or "#0D0D0F"))   # «Cabina»: liso (los brillos `glows` se ignoran)
 
 
-MIXLIGHT_LIGHT = "#FF8AEB"     # segundo tono del logo de Mixlight (todo magenta)
+MIXLIGHT = "#F0632F"           # logo de Mixlight: dos tonos de naranja (Pantone Exuberant Orange)
+MIXLIGHT_LIGHT = "#FF9A6C"
 
 
 def logo_colors() -> tuple[str, str]:
-    """Colores de las barras «cyan» y «pink» del logo: cian/magenta en MixReplay, dos magentas en Mixlight."""
+    """Colores de las barras «cyan» y «pink» del logo: cian/magenta en MixReplay, dos naranjas en Mixlight."""
     pink = theme.PINK or "#FF2BD6"
-    return (MIXLIGHT_LIGHT, pink) if is_mixlight() else (theme.CYAN or "#22E5FF", pink)
+    return (MIXLIGHT_LIGHT, MIXLIGHT) if is_mixlight() else (theme.CYAN or "#22E5FF", pink)
 
 
 class LogoMark(QWidget):

@@ -170,7 +170,7 @@ function drawScrub(tnow) {
     const nx = D.loads[i + 1] ? X(D.loads[i + 1].t) : w;
     sctx.fillRect(X(l.t), 0, nx - X(l.t), h);
   });
-  sctx.fillStyle = "rgba(255,43,214,.35)";
+  sctx.fillStyle = "rgba(240,99,47,.35)";
   for (const tr of D.transitions) sctx.fillRect(X(tr.a), 0, Math.max(2, X(tr.b) - X(tr.a)), h);
   sctx.fillStyle = "#ff3b30"; sctx.fillRect(X(tnow) - 1, 0, 2, h);
 }

@@ -38,7 +38,7 @@ import { OrbitControls } from "./vendor/three/OrbitControls.js";
 import { LightFx, commandFromConfig, stageSize, partColor } from "./fx.js";
 import { BOARD_COLORS, BOARD_W_M, BOARD_H_M, boardPos, objectSize, stripPoint, stripHeight, ledT, pieces } from "./layout.js";
 
-const AMBER = 0xff2bd6;
+const AMBER = 0xf0632f;
 
 function glowTexture() {
   const c = document.createElement("canvas");
@@ -214,7 +214,7 @@ export function createStage(target, layout, opts = {}) {
       zone += s.segments;
       if (o.labels) {
         const mid = point3(s, 0.5, st);
-        const lab = textSprite(text.strip(si + 1), chosen ? "#FF2BD6" : "#EDEDEF");
+        const lab = textSprite(text.strip(si + 1), chosen ? "#F0632F" : "#EDEDEF");
         const vert = s.shape === "vline";
         lab.position.set(mid.x, (vert ? stripHeight(s, 1) + 0.22 : mid.y + 0.06), mid.z + (vert ? 0.3 : 0.24));
         stripGroup.add(lab);

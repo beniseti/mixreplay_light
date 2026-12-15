@@ -384,7 +384,7 @@
       document.querySelectorAll("#shapes canvas").forEach((cv) => {
         const ctx = fit(cv), w = cv.width, h = cv.height, id = cv.dataset.shape;
         ctx.fillStyle = "#050302"; ctx.fillRect(0, 0, w, h);
-        const st = FX.state("chase", {color: "#FF2BD6", beats: 0.5}, 0, {bpm: BPM});
+        const st = FX.state("chase", {color: "#F0632F", beats: 0.5}, 0, {bpm: BPM});
         shapePoints(id, 20).forEach(([x, y], i) => {
           const c = FX.color(st, shapeModel, shapeModel.pixels[i], now);
           ctx.fillStyle = Math.max(...c) > 12 ? rgb(c) : "#24180e";

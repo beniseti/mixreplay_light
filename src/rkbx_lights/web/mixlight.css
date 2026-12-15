@@ -1,4 +1,4 @@
-/* Mixlight — como MixReplay («Cabina») con el magenta de acento (MixReplay usa el cian).
+/* Mixlight — como MixReplay («Cabina») con el naranja de acento (MixReplay usa el cian).
    Fichas de diseño compartidas por TODAS las páginas de Mixlight (web y página local del PC).
    Las páginas añaden su propio CSS, pero solo con estas variables. */
 /* Fuentes propias (SIL OFL 1.1, ver fonts/OFL.txt): rutas relativas a este archivo, así valen en
@@ -17,20 +17,20 @@
 @font-face { font-family: "Geist Mono"; src: url("fonts/GeistMono-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Geist Mono"; src: url("fonts/GeistMono-Medium.ttf") format("truetype"); font-weight: 500 700; font-display: swap; }
 :root {
-  /* Mismo diseño que MixReplay («Cabina») con su color secundario como acento: magenta
-     (decisión del usuario, 14 diciembre 2026; sustituye al estilo A ámbar). Nombres --ml-amber* conservados. */
+  /* Mismo diseño que MixReplay («Cabina») con naranja de acento (Pantone 17-1363 Exuberant Orange;
+     decisión del usuario, 15 diciembre 2026; antes magenta). Nombres --ml-amber* conservados. */
   --ml-bg: #0D0D0F;          /* grafito, como MixReplay */
   --ml-bg-2: #111114;
   --ml-panel: #141417;       /* tarjetas */
   --ml-line: #26262B;        /* borde fino */
   --ml-text: #EDEDEF;
   --ml-muted: #8A8A93;
-  --ml-amber: #FF2BD6;       /* acento: magenta (en MixReplay, cian) */
-  --ml-amber-2: #FF7AE6;
+  --ml-amber: #F0632F;       /* acento: naranja (en MixReplay, cian) */
+  --ml-amber-2: #FF9A6C;
   --ml-red: #E5484D;
   --ml-warm-white: #F5F5F2;  /* blanco roto del botón principal */
   --ml-ok: #4CC38A;
-  --ml-amber-soft: rgba(255,43,214,.12);
+  --ml-amber-soft: rgba(240,99,47,.12);
   --ml-line-2: #1C1C20;
   --ml-radius: 8px;
   --ml-beam: none;           /* sin brillos ni degradados */
