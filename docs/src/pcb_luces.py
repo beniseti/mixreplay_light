@@ -673,6 +673,57 @@ def preview(side):
     return "\n".join(s)
 
 
+# --- BOM y CPL para el montaje de JLCPCB (todo de inserción, THT) ------------------------------
+# El nº de LCSC se deja vacío a propósito: hay que elegir la pieza en el buscador de JLCPCB al
+# subir el BOM (cambia el stock). Valor y huella bastan para encontrarla.
+PARTS = {  # ref: (valor, huella, rotación)
+    "J1": ("Borna 2 polos paso 5,08 mm", "TerminalBlock_P5.08mm_1x02", 0),
+    "J2": ("Borna 3 polos paso 5,08 mm", "TerminalBlock_P5.08mm_1x03", 0),
+    "J3": ("Borna 3 polos paso 5,08 mm", "TerminalBlock_P5.08mm_1x03", 0),
+    "J4": ("Borna 3 polos paso 5,08 mm", "TerminalBlock_P5.08mm_1x03", 0),
+    "J5": ("Borna 3 polos paso 5,08 mm", "TerminalBlock_P5.08mm_1x03", 0),
+    "F1": ("Fusible PTC 5 A 16 V radial", "Fuse_Radial_P5.08mm", 0),
+    "U1": ("R-78E5.0-1.0 regulador 5 V 1 A", "SIP-3_P2.54mm", 0),
+    "C1": ("100uF 25V electrolítico", "CP_Radial_D8.0mm_P2.54mm", 0),
+    "C2": ("100uF 16V electrolítico", "CP_Radial_D6.3mm_P2.54mm", 0),
+    "C3": ("100uF 16V electrolítico", "CP_Radial_D6.3mm_P2.54mm", 0),
+    "C4": ("100nF cerámico", "C_Disc_P5.08mm", 90),
+    "U2": ("Zócalo DIP-14 (+ 74AHCT125N)", "DIP-14_W7.62mm_Socket", 0),
+    "R1": ("330R 1/4W", "R_Axial_P10.16mm", 90),
+    "R2": ("330R 1/4W", "R_Axial_P10.16mm", 90),
+    "R3": ("330R 1/4W", "R_Axial_P10.16mm", 90),
+    "R4": ("330R 1/4W", "R_Axial_P10.16mm", 90),
+    "ESP_T": ("Tira hembra 1x19 paso 2,54 mm", "PinSocket_1x19_P2.54mm", 0),
+    "ESP_B": ("Tira hembra 1x19 paso 2,54 mm", "PinSocket_1x19_P2.54mm", 0),
+}
+
+
+def write_assembly():
+    import csv
+    groups = {}
+    for p in PADS:
+        ref = p["ref"]
+        if ref == "ESP":
+            ref = "ESP_T" if p["pin"].startswith("T") else "ESP_B"
+        groups.setdefault(ref, []).append(p)
+    with open(OUT / f"{NAME}_cpl.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["Designator", "Mid X", "Mid Y", "Layer", "Rotation"])
+        for ref, ps in groups.items():
+            x = sum(q["x"] for q in ps) / len(ps)
+            y = H - sum(q["y"] for q in ps) / len(ps)
+            w.writerow([ref, f"{x:.3f}mm", f"{y:.3f}mm", "Top", PARTS[ref][2]])
+    bom = {}
+    for ref in groups:
+        val, fp, _ = PARTS[ref]
+        bom.setdefault((val, fp), []).append(ref)
+    with open(OUT / f"{NAME}_bom.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["Comment", "Designator", "Footprint", "LCSC Part #"])
+        for (val, fp), refs in bom.items():
+            w.writerow([val, ",".join(refs), fp, ""])
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     probs = drc() + check_plane()
@@ -680,4 +731,5 @@ if __name__ == "__main__":
     z = build_gerbers()
     for side in ("top", "bottom"):
         (OUT / f"pcb_luces_{side}.svg").write_text(preview(side), encoding="utf-8")
+    write_assembly()
     print("ok:", z)
