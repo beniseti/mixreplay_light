@@ -18,7 +18,7 @@ function token() {
 export async function api(path, { method = "GET", body, query } = {}) {
   const url = new URL("../api/" + path, location.href);
   Object.entries(query || {}).forEach(([k, v]) => url.searchParams.set(k, v));
-  const headers = { "Accept": "application/json" };
+  const headers = { "Accept": "application/json", "X-Requested-With": "rkbx" };   // lo exige la nube en los PUT/POST con cookie
   const tk = token();
   if (tk) headers["X-Mixlight-Token"] = tk;
   if (body !== undefined) headers["Content-Type"] = "application/json";
@@ -31,6 +31,8 @@ export async function api(path, { method = "GET", body, query } = {}) {
     err.status = r.status;
     throw err;
   }
+  // la nube responde {layout, saved}; el PC, el montaje directamente
+  if (path === "layout" && method === "GET" && data && data.layout) return data.layout;
   return data;
 }
 

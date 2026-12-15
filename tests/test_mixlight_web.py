@@ -306,3 +306,37 @@ def test_preview_serves_the_demo_session_with_lights(tmp_path):
     assert d["mix"]["decks"] == 2 and d["audio_url"] == f"/demo/audio/{sid}"
     assert guest.get("/en/mixlight/api/sessions").json()[0]["title"] == "Example session"
     assert guest.get("/mixlight/api/session/otra").status_code == 404
+
+
+def test_example_stage_shows_and_saves_in_the_browser(client):
+    """Escenario en la nube: sin montaje guardado sale la discoteca; guardado en la cuenta, se recupera."""
+    sync_api = pytest.importorskip("playwright.sync_api")
+    login(client)
+    example = mixlight.catalog()["default_layout"]
+
+    def relay(route):
+        req = route.request
+        keep = {k: v for k, v in req.headers.items() if k in ("content-type", "x-requested-with", "accept")}
+        r = client.request(req.method, req.url.replace("http://mix.test", ""), content=req.post_data_buffer, headers=keep)
+        route.fulfill(status=r.status_code, body=r.content, content_type=r.headers.get("content-type", ""))
+
+    with sync_api.sync_playwright() as p:
+        try:
+            b = p.chromium.launch()
+        except Exception as exc:  # noqa: BLE001 - sin Chromium instalado
+            pytest.skip(f"sin Chromium para Playwright: {exc}")
+        page = b.new_page()
+        page.route("**/*", relay)
+        page.goto("http://mix.test/mixlight/escenario/")
+        page.wait_for_function("window.mixlightStage !== undefined")
+        assert page.evaluate("window.mixlightStage.fx.zoneCount") == sum(s["segments"] for s in example["strips"])
+        page.fill("#length", "100")
+        page.dispatch_event("#length", "change")
+        with page.expect_response(lambda r: r.request.method == "PUT") as put:
+            page.click("#save")
+        assert put.value.status == 200
+        page.reload()
+        page.wait_for_function("window.mixlightStage !== undefined")
+        assert page.input_value("#length") == "100"
+        b.close()
+    assert client.get("/mixlight/api/layout").json()["layout"]["strips"][0]["length_cm"] == 100

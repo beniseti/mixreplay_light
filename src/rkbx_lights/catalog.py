@@ -14,6 +14,8 @@ La web del servidor no importa este paquete: lee el JSON que genera
 from __future__ import annotations
 
 import copy
+import json
+from pathlib import Path
 
 from . import layout as lay
 from .config import LightsConfig
@@ -22,6 +24,8 @@ from .show import DEFAULT_RULES, MIN_BLACKOUT_BEATS
 from .structure import ROLE_NAMES_ES, ROLES
 
 CATALOG_VERSION = 1
+# Montaje de ejemplo (una discoteca): lo que ve en la web quien no tiene un montaje guardado.
+EXAMPLE_LAYOUT_FILE = Path(__file__).resolve().parent / "web" / "example_layout.json"
 
 # ------------------------------------------------------------ descripciones (es / en)
 EFFECTS: dict[str, dict[str, str]] = {
@@ -264,6 +268,6 @@ def build_catalog() -> dict:
         "pins": {"safe": list(lay.SAFE_PINS), "default": list(lay.CHANNEL_PINS)},
         "default_stage": {"width_m": lay.DEFAULT_STAGE[0], "depth_m": lay.DEFAULT_STAGE[1]},
         "cm_per_pixel": lay.CM_PER_LED,
-        "default_layout": copy.deepcopy(cfg.layout),
+        "default_layout": json.loads(EXAMPLE_LAYOUT_FILE.read_text(encoding="utf-8")),
         "modules": [dict(m) for m in MODULES],
     }
