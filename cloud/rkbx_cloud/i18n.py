@@ -141,7 +141,7 @@ class LangMiddleware:
             lang, prefixed = "en", True
             rest = path[3:]
             head, sep, tail = rest.lstrip("/").partition("/")
-            if head in SLUGS:                       # /en/entrar → /en/login (una sola dirección)
+            if SLUGS.get(head, head) != head:        # /en/entrar → /en/login (una sola dirección)
                 return await _redirect(send, url("/" + head + sep + tail, "en") + _qs(scope))
             path = "/" + SLUGS_EN.get(head, head) + (sep + tail if sep else "")
             scope = dict(scope, path=path, raw_path=path.encode())
@@ -199,7 +199,7 @@ def load_pairs(path: Path) -> tuple[tuple[str, str], ...]:
 
 
 # Enlaces internos entre comillas: "/entrar", '/cuenta', `/r/?id=…`, "/" …
-_LINK = re.compile(r'''(?P<q>["'`])(?P<p>/(?:entrar|cuenta|terminos|privacidad|r/|demo/|mixlight/(?:[a-z-]+/)?)?)(?=["'`?#])''')
+_LINK = re.compile(r'''(?P<q>["'`])(?P<p>/(?:entrar|cuenta|terminos|privacidad|r/|demo/|mixlight/admin/costes|mixlight/(?:[a-z-]+/)?)?)(?=["'`?#])''')
 
 
 def translate_html(html: str, pairs, lang: str | None = None) -> str:

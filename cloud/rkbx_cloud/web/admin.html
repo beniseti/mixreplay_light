@@ -27,6 +27,7 @@
   .admin { display: grid; grid-template-columns: 230px 1fr; gap: 16px; align-items: start; }
   .side { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 4px; }
   .side h2 { font-size: 15px; margin: 0 0 8px; }
+  .side h2.sep { margin: 12px 0 4px; padding-top: 12px; border-top: 1px solid var(--line); }
   .side a { display: flex; justify-content: space-between; align-items: center; padding: 9px 12px; border-radius: 8px; color: var(--muted); text-decoration: none; border: 1px solid transparent; }
   .side a:hover { background: var(--panel2); }
   .side a.on { border-color: var(--line2); color: var(--text); background: var(--s3); }
@@ -52,6 +53,8 @@
     <a href="#founder" data-tab="founder">Fundador</a>
     <a href="#offsets" data-tab="offsets">Offsets enviados <i class="badge" id="bOffsets"></i></a>
     <a href="#takedowns" data-tab="takedowns">Retiradas <i class="badge" id="bTakedowns"></i></a>
+    <h2 class="sep">Mixlight</h2>
+    <a href="/mixlight/admin/costes">Costes y presupuestos</a>
   </nav>
   <div class="panes">
   <section class="card" id="metrics">

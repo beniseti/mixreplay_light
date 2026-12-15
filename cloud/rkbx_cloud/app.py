@@ -898,7 +898,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
         """¿Hay sesión iniciada? Siempre 200 (la web lo usa sin ensuciar la consola con 401)."""
         with Session_() as db:
             user = auth(request, db, required=False)
-            return {"logged_in": user is not None,
+            return {"logged_in": user is not None, "is_admin": bool(user and user.is_admin),
                     "email_confirmed": bool(user and user.email_confirmed_at is not None)}
 
     @app.get("/api/v1/me")

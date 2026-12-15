@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="/mixlight/static/mixlight.css">
 <style>
   .wrap { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
+  [hidden] { display: none !important; }
   header.top { position: sticky; top: 0; z-index: 5; background: rgba(10,7,5,.86); backdrop-filter: blur(8px);
                border-bottom: 1px solid var(--ml-line-2); }
   header.top .wrap { display: flex; align-items: center; gap: 24px; height: 60px; }
@@ -126,7 +127,8 @@
   }
   @media (max-width: 560px) {
     .wrap { padding: 0 16px; }
-    header.top .wrap { gap: 12px; }
+    header.top .wrap { gap: 8px; height: auto; min-height: 60px; padding-block: 8px; flex-wrap: wrap; }
+    header.top .btn { padding: 8px 10px; font-size: 13px; }
     .mark small { display: none; }
     section { padding: 64px 0; }
     .rig canvas { height: 200px; }
@@ -150,6 +152,7 @@
     </nav>
     <span class="grow"></span>
     {{LANGS}}
+    <a class="btn" id="navAdmin" href="/mixlight/admin/costes" hidden>Administración</a>
     <a class="btn" id="navAccount" href="/entrar">Entrar</a>
   </div>
 </header>
@@ -287,6 +290,7 @@
 
   fetch("/api/v1/session", {credentials: "same-origin", headers: {"X-Lang": LANG}}).then((r) => r.json()).then((d) => {
     if (d.logged_in) { $("navAccount").textContent = "Mi cuenta"; $("navAccount").href = "/cuenta"; }
+    $("navAdmin").hidden = !d.is_admin;
   }).catch(() => {});
 
   // Tamaño del lienzo según su caja (nitidez en pantallas de alta densidad)

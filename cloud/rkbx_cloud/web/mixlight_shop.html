@@ -332,7 +332,7 @@ $("exampleBtn").onclick = async () => setLayout(await api("GET", "../api/shop/ex
   try {
     OPTS = await api("GET", "../api/shop/options");
   } catch (e) { say($("layoutMsg"), e.message, "bad"); return; }
-  document.querySelectorAll("a[data-pfx]").forEach((a) => { a.href = PFX + a.getAttribute("href"); });
+  document.querySelectorAll("a[data-pfx]").forEach((a) => { const h = a.getAttribute("href"); if (!h.startsWith("/en/")) a.href = PFX + h; });
   $("loginLink").hidden = OPTS.logged_in;
   $("accountLink").hidden = !OPTS.logged_in;
   $("adminLink").hidden = !OPTS.is_admin;

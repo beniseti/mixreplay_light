@@ -226,6 +226,19 @@ def test_pages_and_languages(env):
     assert c.get("/mixlight/admin/costes").headers["location"] == "/mixlight/tienda/"
 
 
+def test_admin_reaches_costs_from_menus(env):
+    """El panel de costes se alcanza desde «Administración» y desde la portada de Mixlight, sin saber la URL."""
+    app, c = env
+    assert c.get("/api/v1/session").json()["is_admin"] is False
+    home = c.get("/mixlight/").text
+    assert 'id="navAdmin" href="/mixlight/admin/costes" hidden' in home       # solo la enseña el JS a un admin
+    login(app, c, admin=True)
+    assert c.get("/api/v1/session").json()["is_admin"] is True
+    assert 'href="/mixlight/admin/costes"' in c.get("/admin").text
+    assert 'href="/en/mixlight/admin/costes"' in c.get("/en/admin").text
+    assert 'href="/en/mixlight/admin/costes"' in c.get("/en/mixlight/").text
+
+
 def test_public_api_and_checkout_disabled(env):
     app, c = env
     o = c.get("/mixlight/api/shop/options").json()
