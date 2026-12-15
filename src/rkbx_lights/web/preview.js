@@ -5,10 +5,11 @@
 // (bloque `lights` → `timeline`, con las subescenas del usuario). Con el audio de la sesión si lo hay.
 
 import { createStage } from "./stage3d.js";
-import { fillDefaults } from "./layout.js";
+import { EXAMPLE_STAGES, fillDefaults, loadStage, pickedStage } from "./layout.js";
 
 const $ = (s) => document.querySelector(s);
 const EN = {
+  "Escenario": "Stage", "Discoteca": "Club", "Club grande": "Big club", "Rave": "Rave",
   "Ver como DJ": "View as DJ", "Ver como espectador": "View from the crowd", "Salir de esta vista": "Leave this view",
   "Vista previa": "Preview", "Vista desde arriba": "Top view", "Vista 3D": "3D view",
   "No hay sesiones con luces todavía. Graba una sesión con Mixlight instalado y aparecerá aquí.":
@@ -207,10 +208,22 @@ async function init() {
   try { info = await api("info"); } catch { /* sin API: modo nube */ }
   LANG = info.lang === "en" ? "en" : "es"; document.documentElement.lang = LANG;
   for (const n of document.querySelectorAll("[data-t]")) n.textContent = t(n.textContent.trim());
-  const layout = await api("layout").catch(() => null);
+  const demo = info.mode !== "local";
+  const layout = demo ? await loadStage(pickedStage()).catch(() => null) : await api("layout").catch(() => null);
   const lay = fillDefaults((layout && layout.layout ? layout.layout : layout) || {});
   if (lay) P.stage = createStage($("#stage"), lay, { view: "3d", editable: false, showBoards: false, labels: false,
     text: { asDj: t("Ver como DJ"), asCrowd: t("Ver como espectador"), exitPov: t("Salir de esta vista") } });
+  if (demo && P.stage) {                                  // la web: elegir entre los escenarios de ejemplo
+    const pick = $("#stages"); pick.hidden = false; pick.setAttribute("aria-label", t("Escenario"));
+    for (const [id, name] of EXAMPLE_STAGES) pick.append(new Option(t(name), id));
+    pick.value = pickedStage();
+    pick.addEventListener("change", async () => {
+      const id = pick.value, next = await loadStage(id).catch(() => null);
+      if (!next || pick.value !== id) return;
+      P.stage.setPov(null); P.stage.setLayout(next); P.stage.fit();
+      P.leadKey = undefined; P.lastBeat = null;           // vuelve a poner el efecto que toca
+    });
+  }
   let view = "3d";
   $("#view").addEventListener("click", () => { view = view === "3d" ? "top" : "3d"; P.stage && P.stage.setView(view); $("#view").textContent = t(view === "3d" ? "Vista desde arriba" : "Vista 3D"); });
   const list = await api("sessions").catch(() => []);

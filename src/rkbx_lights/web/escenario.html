@@ -46,6 +46,10 @@
   <p data-i18n>Tu sala en 3D o vista desde arriba. Arrastra cada tira a su sitio, gírala y dile por qué extremo entra el cable (la flecha). Así la ola y la persecución cruzan la sala de izquierda a derecha.</p>
   <p class="only-cloud small dim" data-i18n>Esto es una demo: mueve, gira y cambia lo que quieras, no se guarda nada. Con la app en tu PC, este mismo editor guarda tu sala y la manda a las luces.</p>
 </div>
+<div class="bar only-cloud" role="group" aria-labelledby="stagesLabel">
+  <span class="dim small" id="stagesLabel" data-i18n>Escenario de ejemplo</span>
+  <span id="stages" class="row"></span>
+</div>
 <div class="bar" role="toolbar">
   <span class="dim small" data-i18n>Vista</span>
   <button class="btn" id="v3d" aria-pressed="true" data-i18n>3D</button>
@@ -142,8 +146,8 @@ const local = info.mode === "local";
 $("modeInfo").textContent = local ? "PC" : "";
 if (!local) $("cancel").textContent = t("Empezar de nuevo");      // la web es una demo: no se guarda nada
 
-let original;
-try { original = LY.fillDefaults(await api("layout")); }
+let original, example = LY.pickedStage();
+try { original = local ? LY.fillDefaults(await api("layout")) : await LY.loadStage(example); }
 catch (e) { toast(t("No se pudo cargar el montaje: {error}", { error: e.message }), "bad"); original = LY.fillDefaults({}); }
 let L = LY.clone(original);
 let dirty = false;
@@ -167,6 +171,26 @@ const stage = createStage($("view"), L, {
   onZoom: (z) => { $("zoomLabel").textContent = `${Math.round(z * 100)} %`; },
 });
 stage.partColors();
+if (!local) LY.EXAMPLE_STAGES.forEach(([id, name]) => {
+  const b = document.createElement("button");
+  b.className = "btn"; b.dataset.stage = id; b.textContent = t(name);
+  b.setAttribute("aria-pressed", id === example ? "true" : "false");
+  b.onclick = () => openExample(id);
+  $("stages").appendChild(b);
+});
+async function openExample(id) {
+  let next;
+  example = id;
+  try { next = await LY.loadStage(id); }
+  catch (e) { toast(t("No se pudo cargar el montaje: {error}", { error: e.message }), "bad"); return; }
+  if (example !== id) return;                // se pulsó otro mientras cargaba
+  original = next;
+  document.querySelectorAll("#stages .btn").forEach(b => b.setAttribute("aria-pressed", b.dataset.stage === id ? "true" : "false"));
+  stage.setPov(null);
+  $("cancel").onclick();
+  stage.partColors();
+  stage.fit();
+}
 window.mixlightStage = stage;            // (para las pruebas automáticas)
 
 // --- cambios ----------------------------------------------------------------------------------
@@ -224,7 +248,7 @@ function showPanel() {
     $("selTitle").textContent = (L.controllers[sel[0][1]] || {}).name || t("Placa {n}", { n: sel[0][1] + 1 });
     $("selHint").textContent = t("Se cambia en «Mis tiras»");
   } else {
-    $("selTitle").textContent = isObj ? (L.objects[fi].kind === "booth" ? t("Cabina DJ") : t("Altavoz")) : t("Tira {n}", { n: fi + 1 });
+    $("selTitle").textContent = isObj ? objectName(L.objects[fi].kind) : t("Tira {n}", { n: fi + 1 });
     $("selHint").textContent = "";
   }
   $("rotBox").hidden = !hasFocus && !sel.length;
@@ -254,6 +278,10 @@ function showPanel() {
   } else $("angleInfo").textContent = "";
 }
 
+function objectName(kind) {
+  return { booth: t("Cabina DJ"), speaker: t("Altavoz"), platform: t("Planta alta"), stairs: t("Escalera"), truss: t("Pórtico de focos"),
+           tree: t("Árbol"), pine: t("Pino"), plant: t("Planta") }[kind] || "";
+}
 const num = (el) => Number($(el).value);
 function onStrip(fn) { const i = focusStrip(); if (i !== null) { fn(L.strips[i]); commit(); } }
 $("flip").onclick = () => onStrip(s => { s.reverse = !s.reverse; });

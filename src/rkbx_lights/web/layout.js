@@ -9,13 +9,32 @@ import { shapeLocal, shapeHeight, stageSize, CM_PER_LED, SHAPES, ledT as ledTg, 
 export const MAX_STRIPS = 8, MAX_SEGMENTS = 8, MAX_LEDS = 1000, MAX_ZONES = 64, MAX_BOARDS = 4, MAX_TOTAL_STRIPS = 32;
 export const CHANNEL_PINS = [25, 26, 27, 14, 32, 33, 13, 4];
 export const SAFE_PINS = [4, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33];
-export const OBJECT_SIZE = { booth: [1.6, 0.7], speaker: [0.4, 0.4] };
+export const OBJECT_SIZE = { booth: [1.6, 0.7], speaker: [0.4, 0.4],
+  platform: [4, 4], stairs: [2, 5], truss: [6, 0.6], tree: [3.5, 3.5], pine: [3, 3], plant: [0.9, 0.9] };      // decorado: scenery.js
+// Escenarios de ejemplo de la web de demostración: [id, nombre, archivo en static/].
+export const EXAMPLE_STAGES = [["discoteca", "Discoteca", "example_layout.json"], ["club", "Club grande", "example_club.json"],
+                               ["rave", "Rave", "example_rave.json"]];
 export const BOARD_W_M = 0.30, BOARD_H_M = 0.16, ROOM_MARGIN = 0.2;
 export const MAX_HEIGHT_M = 20;
 export const MAX_GAP_CM = 1000;          // cable entre partes: como mucho 10 m (como layout.py)
 export const BOARD_COLORS = ["#4dabf7", "#ffa94d", "#69db7c", "#da77f2"];
 export const DEFAULT_BEND = { arc: 180, corner: 90 };
 export { SHAPES };
+
+// Escenario elegido en la web (?stage=… o el último de esta pestaña) y su montaje.
+export function pickedStage() {
+  let id = new URLSearchParams(location.search).get("stage");
+  try { id = id || sessionStorage.getItem("mixlight.stage"); } catch (_) {}
+  return EXAMPLE_STAGES.some(([k]) => k === id) ? id : EXAMPLE_STAGES[0][0];
+}
+export async function loadStage(id) {
+  const ex = EXAMPLE_STAGES.find(([k]) => k === id) || EXAMPLE_STAGES[0];
+  const r = await fetch("../static/" + ex[2]);
+  if (!r.ok) throw new Error(r.statusText);
+  const layout = fillDefaults(await r.json());
+  try { sessionStorage.setItem("mixlight.stage", ex[0]); } catch (_) {}
+  return layout;
+}
 
 export const clone = (o) => JSON.parse(JSON.stringify(o));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -26,7 +45,7 @@ export function fillDefaults(layout) {
   const L = layout || {};
   if (!Array.isArray(L.strips) || !L.strips.length) L.strips = [0, 1, 2].map(() => ({ leds: 14, segments: 3 }));
   const [w, d] = stageSize(L);
-  L.stage = { width_m: w, depth_m: d };
+  L.stage = { ...L.stage, width_m: w, depth_m: d };      // conserva el ambiente (look, height_m)
   if (!Array.isArray(L.controllers) || !L.controllers.length) L.controllers = [{ name: "Placa 1" }];
   if (!Array.isArray(L.objects)) L.objects = [];
   const n = L.strips.length;
@@ -163,7 +182,7 @@ export function growRoom(layout) {
   if (!fit) return false;
   const [sx, sy, nw, nd] = fit;
   const centers = its.map(k => [k, centerOf(layout, ...k)]);
-  layout.stage = { width_m: nw, depth_m: nd };
+  layout.stage = { ...layout.stage, width_m: nw, depth_m: nd };
   centers.forEach(([k, [cx, cy]]) => moveTo(layout, ...k, cx + sx, cy + sy));
   return true;
 }
@@ -172,7 +191,7 @@ export function growRoom(layout) {
 // que lo que hay dentro.
 export function setRoom(layout, w, d) {
   const its = items(layout), centers = its.map(k => [k, centerOf(layout, ...k)]);
-  layout.stage = { width_m: Math.max(0.5, w), depth_m: Math.max(0.5, d) };
+  layout.stage = { ...layout.stage, width_m: Math.max(0.5, w), depth_m: Math.max(0.5, d) };
   centers.forEach(([k, [cx, cy]]) => moveTo(layout, ...k, cx, cy));
   growRoom(layout);
 }

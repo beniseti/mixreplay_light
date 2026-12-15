@@ -316,3 +316,66 @@ def test_dj_and_crowd_views_only_turn_the_camera(client):
         assert page.evaluate(layout) == before
         assert not errors
         b.close()
+
+
+def test_example_stages_fit_the_limits():
+    """Discoteca, club grande (dos plantas) y rave: dentro de los límites y la app entiende sus tiras."""
+    from collections import Counter
+    from rkbx_lights.layout import SAFE_PINS, normalize_layout
+    web = ROOT / "src" / "rkbx_lights" / "web"
+    js = (web / "layout.js").read_text(encoding="utf-8")
+    kinds = {}
+    for name in ("example_layout.json", "example_club.json", "example_rave.json"):
+        assert f'"{name}"' in js
+        lay = json.loads((web / name).read_text(encoding="utf-8"))
+        strips = lay["strips"]
+        assert len(normalize_layout(lay)) == len(strips) <= 32 and len(lay["objects"]) <= 64
+        assert sum(s["segments"] for s in strips) <= 64
+        assert max(Counter(s.get("controller", 0) for s in strips).values()) <= 8 and len(lay["controllers"]) <= 4
+        assert len({(s.get("controller", 0), s["pin"]) for s in strips}) == len(strips)
+        assert all(s["pin"] in SAFE_PINS and s["leds"] <= 1000 for s in strips)
+        kinds[name] = Counter(o["kind"] for o in lay["objects"])
+    assert kinds["example_club.json"]["stairs"] == 2 and kinds["example_club.json"]["platform"] >= 3
+    assert kinds["example_rave.json"]["tree"] and kinds["example_rave.json"]["plant"]
+
+
+def test_pick_an_example_stage(client):
+    """Selector de la web: cambia de escenario, «Empezar de nuevo» vuelve al elegido y Vista previa lo recuerda."""
+    sync_api = pytest.importorskip("playwright.sync_api")
+
+    def relay(route):
+        req = route.request
+        r = client.request(req.method, req.url.replace("http://mix.test", ""), content=req.post_data_buffer)
+        route.fulfill(status=r.status_code, body=r.content, content_type=r.headers.get("content-type", ""))
+
+    with sync_api.sync_playwright() as p:
+        try:
+            b = p.chromium.launch()
+        except Exception as exc:  # noqa: BLE001 - sin Chromium instalado
+            pytest.skip(f"sin Chromium para Playwright: {exc}")
+        page = b.new_page()
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.route("**/*", relay)
+        page.goto("http://mix.test/mixlight/escenario/")
+        page.wait_for_function("window.mixlightStage !== undefined")
+        lay = lambda: page.evaluate("window.mixlightStage.getLayout()")  # noqa: E731
+        assert lay()["stage"]["width_m"] == 14
+        for name, width in (("club", 22), ("rave", 26)):
+            page.click(f'[data-stage="{name}"]')
+            page.wait_for_function(f"window.mixlightStage.getLayout().stage.width_m === {width}")
+            fresh = lay()
+            page.click('[data-pov="dj"]')
+            assert page.evaluate("window.mixlightStage.eye.y") > 2            # la cabina va sobre la tarima
+            page.click('[data-pov="exit"]')
+            page.click("#addSpeaker")                                         # nada se sale: la sala no crece
+            assert lay()["stage"] == fresh["stage"] and len(lay()["objects"]) == len(fresh["objects"]) + 1
+            page.click("#cancel")
+            assert lay() == fresh
+        page.goto("http://mix.test/en/mixlight/vista-previa/")
+        page.wait_for_function("document.querySelector('#stages').value === 'rave'")
+        assert page.locator("#stages option").all_inner_texts() == ["Club", "Big club", "Rave"]
+        page.select_option("#stages", "club")
+        page.wait_for_timeout(500)
+        b.close()
+    assert not errors

@@ -40,6 +40,7 @@ import * as THREE from "three";
 import { OrbitControls } from "./vendor/three/OrbitControls.js";
 import { LightFx, commandFromConfig, stageSize, partColor } from "./fx.js";
 import { BOARD_COLORS, BOARD_W_M, BOARD_H_M, boardPos, objectSize, stripPoint, stripHeight, ledT, pieces } from "./layout.js";
+import { grassTexture, isFixed, isScenery, outdoorGroup, sceneryGroup } from "./scenery.js";
 
 const AMBER = 0xf0632f;
 
@@ -90,7 +91,7 @@ export function createStage(target, layout, opts = {}) {
   let focus = ["strip", 0];
 
   // --- renderizador, escena, cámaras ------------------------------------------------------------
-  const renderer = new THREE.WebGLRenderer({ antialias: true, canvas: target instanceof HTMLCanvasElement ? target : undefined });
+  const renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true, canvas: target instanceof HTMLCanvasElement ? target : undefined });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.setClearColor(0x050407, 1);
   const canvas = renderer.domElement;
@@ -121,9 +122,13 @@ export function createStage(target, layout, opts = {}) {
   let floorMat = null;
   let reflPts = null;                      // reflejo de los LEDs en el suelo brillante
   const reflMat = new THREE.PointsMaterial({ size: 0.9, map: glow, vertexColors: true, transparent: true,
-                                             depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.22 });
+                                             depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.22,
+                                             depthTest: false,          // está «debajo» del suelo: solo se pinta donde se ve suelo
+                                             stencilWrite: true, stencilFunc: THREE.EqualStencilFunc, stencilRef: 1 });
   const spillMats = [];                    // suelo y paredes que se tiñen con la luz de las tiras
+  const itemSpill = [];                    // lo mismo en el decorado (árboles, plantas altas…)
   const spill = new THREE.Color();
+  const outdoor = () => !!(L.stage && L.stage.look === "outdoor");
 
   function disposeGroup(g) {
     g.traverse(obj => {
@@ -165,12 +170,16 @@ export function createStage(target, layout, opts = {}) {
     disposeGroup(roomGroup);
     spillMats.length = 0;
     const [W, D] = stageSize(L);
-    const ft = floorTexture(); ft.repeat.set(W / 1.2, D / 1.2);
+    const out = outdoor(), far = Math.max(1, Math.max(W, D) / 14);
+    scene.fog.near = 12 * far; scene.fog.far = 45 * far;
+    const ft = out ? grassTexture() : floorTexture(); ft.repeat.set(W / (out ? 3 : 1.2), D / (out ? 3 : 1.2));
     floorMat = new THREE.MeshBasicMaterial({ color: 0xffffff, map: ft });
     spillMats.push(floorMat);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), floorMat);
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(W / 2, 0, D / 2);
+    floorMat.stencilWrite = true; floorMat.stencilRef = 1; floorMat.stencilZPass = THREE.ReplaceStencilOp;
+    floor.renderOrder = 5;                            // después de lo opaco: marca solo el suelo que se ve
     roomGroup.add(floor);
     const edge = new THREE.BufferGeometry().setFromPoints([0, 0, W, 0, W, D, 0, D, 0, 0].reduce((a, v, i, arr) =>
       (i % 2 ? a : a.concat(new THREE.Vector3(arr[i], 0.002, arr[i + 1]))), []));
@@ -178,22 +187,30 @@ export function createStage(target, layout, opts = {}) {
     edgeLine.name = "edge";
     roomGroup.add(edgeLine);
     // paredes negras (fondo y laterales) con paneles; la de delante queda abierta para la cámara
-    const wallH = 3.2, walls = new THREE.Group();
+    const wallH = Math.max(2.4, Number(L.stage && L.stage.height_m) || 3.2), walls = new THREE.Group();
     walls.name = "walls";
     const wallPlane = (w, x, z, ry, parent = walls) => {
-      const t = wallTexture(); t.repeat.set(w / 2, 1);
+      const t = wallTexture(); t.repeat.set(w / 2, Math.max(1, Math.round(wallH / 3.2)));
       const m = new THREE.MeshBasicMaterial({ color: 0xffffff, map: t, side: THREE.DoubleSide });
       spillMats.push(m);
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, wallH), m);
       mesh.position.set(x, wallH / 2, z); mesh.rotation.y = ry; parent.add(mesh);
     };
+    const front = new THREE.Group();                 // la de delante solo se ve desde dentro de la sala
+    front.name = "front"; front.visible = !!pov;
+    roomGroup.add(front);
+    if (out) {
+      const gt = grassTexture(); gt.repeat.set(80, 80);
+      const gm = new THREE.MeshBasicMaterial({ color: 0xffffff, map: gt });
+      spillMats.push(gm);
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), gm);
+      ground.rotation.x = -Math.PI / 2; ground.position.set(W / 2, -0.02, D / 2);
+      walls.add(ground, outdoorGroup(W, D, (m) => spillMats.push(m)));
+    } else {
     wallPlane(W, W / 2, 0, 0);
     wallPlane(D, 0, D / 2, Math.PI / 2);
     wallPlane(D, W, D / 2, -Math.PI / 2);
-    const front = new THREE.Group();                 // la de delante solo se ve desde dentro de la sala
-    front.name = "front"; front.visible = !!pov;
     wallPlane(W, W / 2, D, Math.PI, front);
-    roomGroup.add(front);
     // truss de focos colgado del techo, a lo ancho, con unos focos PAR apagados
     const trussMat = new THREE.MeshBasicMaterial({ color: 0x3a3a42 });
     const parMat = new THREE.MeshBasicMaterial({ color: 0x15151a });
@@ -211,6 +228,7 @@ export function createStage(target, layout, opts = {}) {
         const lens = new THREE.Mesh(new THREE.CircleGeometry(0.085, 16), lensMat);
         lens.position.set(x, wallH - 0.73, z + 0.07); lens.rotation.x = Math.PI / 2 + 0.5; walls.add(lens);
       }
+    }
     }
     walls.visible = o.view !== "top";
     roomGroup.add(walls);
@@ -244,6 +262,7 @@ export function createStage(target, layout, opts = {}) {
   function buildStrips() {
     disposeGroup(stripGroup);
     disposeGroup(itemGroup);
+    itemSpill.length = 0;
     const st = stageSize(L);
     leds = [];
     let zone = 1;
@@ -308,9 +327,17 @@ export function createStage(target, layout, opts = {}) {
     reflPts.renderOrder = 0;
     stripGroup.add(reflPts, haloPts, corePts);
 
-    // cabina DJ y altavoces (referencia)
+    // cabina DJ, altavoces y decorado (referencia)
     L.objects.forEach((ob, i) => {
-      const [w, d] = objectSize(ob), booth = ob.kind === "booth", h = booth ? 1.05 : 1.6;
+      if (isScenery(ob)) {
+        const g = sceneryGroup(ob, i, L.objects, st, sel.object.has(i), (m) => itemSpill.push(m));
+        g.position.set(ob.x * st[0], Number(ob.z) || 0, ob.y * st[1]);
+        g.rotation.y = -(Number(ob.angle) || 0) * Math.PI / 180;
+        g.userData = { kind: "object", index: i };
+        itemGroup.add(g);
+        return;
+      }
+      const [w, d] = objectSize(ob), booth = ob.kind === "booth", h = Number(ob.height_m) || (booth ? 1.05 : 1.6);
       const grp = new THREE.Group();
       const chosen = sel.object.has(i);
       const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: booth ? 0x121216 : 0x0e0e11 }));
@@ -345,7 +372,7 @@ export function createStage(target, layout, opts = {}) {
         ring(r, h * 0.22); ring(r, h * 0.5); ring(r * 0.45, h * 0.82);
       }
       void top;
-      grp.position.set(ob.x * st[0], 0, ob.y * st[1]);
+      grp.position.set(ob.x * st[0], Number(ob.z) || 0, ob.y * st[1]);
       grp.rotation.y = -(Number(ob.angle) || 0) * Math.PI / 180;
       grp.userData = { kind: "object", index: i };
       box.userData = { kind: "object", index: i };
@@ -444,7 +471,7 @@ export function createStage(target, layout, opts = {}) {
     camera = o.view === "top" ? ortho : persp;
     const walls = roomGroup.getObjectByName("walls");
     if (walls) walls.visible = o.view !== "top";
-    if (reflPts) reflPts.visible = o.view !== "top";
+    if (reflPts) reflPts.visible = o.view !== "top" && !outdoor();
     const grid = roomGroup.getObjectByName("grid");
     if (grid) grid.visible = o.view === "top";
     fit();
@@ -500,10 +527,12 @@ export function createStage(target, layout, opts = {}) {
     const ob = boothObj();
     if (!ob) return null;
     const [W, D] = stageSize(L), a = -(Number(ob.angle) || 0) * Math.PI / 180;
-    return { x: ob.x * W, z: ob.y * D, d: objectSize(ob)[1], fx: Math.sin(a), fz: Math.cos(a) };   // f = hacia dónde mira
+    return { x: ob.x * W, z: ob.y * D, y: Number(ob.z) || 0, d: objectSize(ob)[1], fx: Math.sin(a), fz: Math.cos(a) };   // f = hacia dónde mira
   }
   function crowdSpot() {
     const [W, D] = stageSize(L), b = boothPose();
+    const c = L.stage && L.stage.crowd;                // el escenario puede decir dónde está la pista: {x, y} 0..1
+    if (c) return { x: c.x * W, z: c.y * D, b };
     let x = W / 2, z = D / 2;
     if (b && Math.hypot(b.x - x, b.z - z) < b.d / 2 + 1.2) { x = b.x + b.fx * 2; z = b.z + b.fz * 2; }   // la cabina está en el centro
     return { x: clampIn(x, W), z: clampIn(z, D), b };
@@ -513,7 +542,7 @@ export function createStage(target, layout, opts = {}) {
     const [W, D] = stageSize(L);
     if (pov === "dj") {
       const b = boothPose(), back = b.d / 2 + 0.45;
-      persp.position.set(clampIn(b.x - b.fx * back, W), EYE, clampIn(b.z - b.fz * back, D));
+      persp.position.set(clampIn(b.x - b.fx * back, W), EYE + b.y, clampIn(b.z - b.fz * back, D));
     } else { const c = crowdSpot(); persp.position.set(c.x, EYE, c.z); }
     persp.rotation.set(pitch, yaw, 0, "YXZ");
   }
@@ -554,7 +583,7 @@ export function createStage(target, layout, opts = {}) {
   function placeButtons() {                            // los botones siguen a su sitio de la sala
     const [w, h] = size();
     const b = boothPose(), c = crowdSpot(), boxes = [];
-    for (const [key, p] of [["dj", b && new THREE.Vector3(b.x, 2, b.z)], ["crowd", new THREE.Vector3(c.x, EYE, c.z)]]) {
+    for (const [key, p] of [["dj", b && new THREE.Vector3(b.x, b.y + 2, b.z)], ["crowd", new THREE.Vector3(c.x, EYE, c.z)]]) {
       const el = povBtn[key];
       let show = camera === persp && pov !== key && !!p;
       if (show) {
@@ -576,6 +605,7 @@ export function createStage(target, layout, opts = {}) {
 
   // --- elegir, arrastrar, girar -----------------------------------------------------------------
   const ray = new THREE.Raycaster();
+  ray.params.Line.threshold = 0.05;
   function ndc(ev) {
     const r = canvas.getBoundingClientRect();
     return new THREE.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
@@ -605,7 +635,7 @@ export function createStage(target, layout, opts = {}) {
     if (boards.length) return ["board", boards[0].object.userData.index];
     const s = hitStrip(ev);
     if (s !== null) return ["strip", s];
-    const objs = ray.intersectObjects(itemGroup.children.filter(m => m.userData.kind === "object"), true);
+    const objs = ray.intersectObjects(itemGroup.children.filter(m => m.userData.kind === "object" && !isFixed(L.objects[m.userData.index])), true);
     if (objs.length) {
       let obj = objs[0].object;
       while (obj && obj.userData.kind !== "object") obj = obj.parent;
@@ -669,7 +699,7 @@ export function createStage(target, layout, opts = {}) {
     if (kind !== "board") focus = [kind, idx];
     buildStrips();
     emitSelect();
-    const hgt = kind === "strip" ? (Number(L.strips[idx].z) || 0) : 0;
+    const hgt = kind === "board" ? 0 : Number((kind === "strip" ? L.strips : L.objects)[idx].z) || 0;
     const p0 = floorAt(ev, hgt);
     if (!p0) return;
     drag = { p0, hgt, from: selection().map(k => [k, centerM(...k)]), moved: false };
@@ -768,6 +798,7 @@ export function createStage(target, layout, opts = {}) {
     const nn = Math.max(1, leds.length), k2 = 1.8 / nn;
     spill.setRGB(0.85 + Math.min(1.6, r * k2), 0.85 + Math.min(1.6, g * k2), 0.85 + Math.min(1.6, b * k2));
     spillMats.forEach(m => m.color.copy(spill));
+    itemSpill.forEach(m => m.color.copy(spill));
   }
   function frame(now) {
     if (disposed) return;
@@ -782,7 +813,7 @@ export function createStage(target, layout, opts = {}) {
     } else {
       coreMat.sizeAttenuation = true; haloMat.sizeAttenuation = true;
       coreMat.size = 0.1; haloMat.size = 0.75;
-      if (reflPts) reflPts.visible = true;
+      if (reflPts) reflPts.visible = !outdoor();          // la hierba no refleja
     }
     paint(now);
     renderer.render(scene, camera);

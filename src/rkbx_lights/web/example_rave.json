@@ -1,0 +1,763 @@
+{
+ "strips": [
+  {
+   "leds": 52,
+   "segments": 2,
+   "pin": 25,
+   "x": 0.3154,
+   "y": 0.0825,
+   "angle": 0.0,
+   "reverse": false,
+   "length_cm": 260,
+   "shape": "vline",
+   "controller": 0,
+   "z": 1.3
+  },
+  {
+   "leds": 68,
+   "segments": 2,
+   "pin": 26,
+   "x": 0.3654,
+   "y": 0.0825,
+   "angle": 0.0,
+   "reverse": false,
+   "length_cm": 340,
+   "shape": "vline",
+   "controller": 0,
+   "z": 1.3
+  },
+  {
+   "leds": 84,
+   "segments": 2,
+   "pin": 27,
+   "x": 0.4154,
+   "y": 0.0825,
+   "angle": 0.0,
+   "reverse": false,
+   "length_cm": 420,
+   "shape": "vline",
+   "controller": 0,
+   "z": 1.3
+  },
+  {
+   "leds": 98,
+   "segments": 2,
+   "pin": 14,
+   "x": 0.4654,
+   "y": 0.0825,
+   "angle": 0.0,
+   "reverse": false,
+   "length_cm": 490,
+   "shape": "vline",
+   "controller": 0,
+   "z": 1.3
+  },
+  {
+   "leds": 98,
+   "segments": 2,
+   "pin": 32,
+   "x": 0.5346,
+   "y": 0.0825,
+   "angle": 0.0,
+   "reverse": false,
+   "length_cm": 490,
+   "shape": "vline",
+   "controller": 0,
+   "z": 1.3
+  },
+  {
+   "leds": 84,
+   "segments": 2,
+   "pin": 33,
+   "x": 0.5846,
+   "y": 0.0825,
+   "angle": 0.0,
+   "reverse": false,
+   "length_cm": 420,
+   "shape": "vline",
+   "controller": 0,
+   "z": 1.3
+  },
+  {
+   "leds": 68,
+   "segments": 2,
+   "pin": 13,
+   "x": 0.6346,
+   "y": 0.0825,
+   "angle": 0.0,
+   "reverse": false,
+   "length_cm": 340,
+   "shape": "vline",
+   "controller": 0,
+   "z": 1.3
+  },
+  {
+   "leds": 52,
+   "segments": 2,
+   "pin": 4,
+   "x": 0.6846,
+   "y": 0.0825,
+   "angle": 0.0,
+   "reverse": false,
+   "length_cm": 260,
+   "shape": "vline",
+   "controller": 0,
+   "z": 1.3
+  },
+  {
+   "leds": 276,
+   "segments": 6,
+   "pin": 25,
+   "x": 0.5,
+   "y": 0.32,
+   "angle": 0.0,
+   "reverse": false,
+   "length_cm": 1380,
+   "shape": "line",
+   "controller": 1,
+   "z": 5.35
+  },
+  {
+   "leds": 216,
+   "segments": 6,
+   "pin": 26,
+   "x": 0.5,
+   "y": 0.292,
+   "angle": 0.0,
+   "reverse": false,
+   "length_cm": 1080,
+   "shape": "line",
+   "controller": 1,
+   "z": 1.0999999999999999
+  },
+  {
+   "leds": 214,
+   "segments": 6,
+   "pin": 27,
+   "x": 0.5,
+   "y": 0.32,
+   "angle": 0.0,
+   "reverse": false,
+   "length_cm": 1070,
+   "shape": "circle",
+   "controller": 1,
+   "z": 4.8
+  },
+  {
+   "leds": 192,
+   "segments": 4,
+   "pin": 14,
+   "x": 0.2077,
+   "y": 0.66,
+   "angle": 90.0,
+   "reverse": false,
+   "length_cm": 960,
+   "shape": "line",
+   "controller": 1,
+   "z": 0.04
+  },
+  {
+   "leds": 192,
+   "segments": 4,
+   "pin": 32,
+   "x": 0.7923,
+   "y": 0.66,
+   "angle": 90.0,
+   "reverse": false,
+   "length_cm": 960,
+   "shape": "line",
+   "controller": 1,
+   "z": 0.04
+  },
+  {
+   "leds": 60,
+   "segments": 1,
+   "pin": 25,
+   "x": 0.1054,
+   "y": 0.2225,
+   "angle": 0.0,
+   "reverse": false,
+   "length_cm": 300,
+   "shape": "vline",
+   "controller": 2,
+   "z": 0.15
+  },
+  {
+   "leds": 52,
+   "segments": 1,
+   "pin": 26,
+   "x": 0.09,
+   "y": 0.4625,
+   "angle": 0.0,
+   "reverse": false,
+   "length_cm": 260,
+   "shape": "vline",
+   "controller": 2,
+   "z": 0.15
+  },
+  {
+   "leds": 62,
+   "segments": 1,
+   "pin": 27,
+   "x": 0.1169,
+   "y": 0.6725,
+   "angle": 0.0,
+   "reverse": false,
+   "length_cm": 310,
+   "shape": "vline",
+   "controller": 2,
+   "z": 0.15
+  },
+  {
+   "leds": 50,
+   "segments": 1,
+   "pin": 14,
+   "x": 0.0977,
+   "y": 0.8925,
+   "angle": 0.0,
+   "reverse": false,
+   "length_cm": 250,
+   "shape": "vline",
+   "controller": 2,
+   "z": 0.15
+  },
+  {
+   "leds": 59,
+   "segments": 1,
+   "pin": 32,
+   "x": 0.8946,
+   "y": 0.2225,
+   "angle": 0.0,
+   "reverse": false,
+   "length_cm": 295,
+   "shape": "vline",
+   "controller": 2,
+   "z": 0.15
+  },
+  {
+   "leds": 54,
+   "segments": 1,
+   "pin": 33,
+   "x": 0.91,
+   "y": 0.4625,
+   "angle": 0.0,
+   "reverse": false,
+   "length_cm": 270,
+   "shape": "vline",
+   "controller": 2,
+   "z": 0.15
+  },
+  {
+   "leds": 60,
+   "segments": 1,
+   "pin": 13,
+   "x": 0.8831,
+   "y": 0.6725,
+   "angle": 0.0,
+   "reverse": false,
+   "length_cm": 300,
+   "shape": "vline",
+   "controller": 2,
+   "z": 0.15
+  },
+  {
+   "leds": 52,
+   "segments": 1,
+   "pin": 4,
+   "x": 0.9023,
+   "y": 0.8925,
+   "angle": 0.0,
+   "reverse": false,
+   "length_cm": 260,
+   "shape": "vline",
+   "controller": 2,
+   "z": 0.15
+  },
+  {
+   "leds": 503,
+   "segments": 8,
+   "pin": 25,
+   "x": 0.5,
+   "y": 0.63,
+   "angle": 0.0,
+   "reverse": false,
+   "length_cm": 2515,
+   "shape": "circle",
+   "controller": 3,
+   "z": 0.04
+  },
+  {
+   "leds": 52,
+   "segments": 1,
+   "pin": 26,
+   "x": 0.3077,
+   "y": 0.46,
+   "angle": 0.0,
+   "reverse": false,
+   "length_cm": 260,
+   "shape": "vline",
+   "controller": 3,
+   "z": 0.05
+  },
+  {
+   "leds": 52,
+   "segments": 1,
+   "pin": 27,
+   "x": 0.3077,
+   "y": 0.63,
+   "angle": 0.0,
+   "reverse": false,
+   "length_cm": 260,
+   "shape": "vline",
+   "controller": 3,
+   "z": 0.05
+  },
+  {
+   "leds": 52,
+   "segments": 1,
+   "pin": 14,
+   "x": 0.3077,
+   "y": 0.8,
+   "angle": 0.0,
+   "reverse": false,
+   "length_cm": 260,
+   "shape": "vline",
+   "controller": 3,
+   "z": 0.05
+  },
+  {
+   "leds": 52,
+   "segments": 1,
+   "pin": 32,
+   "x": 0.6923,
+   "y": 0.46,
+   "angle": 0.0,
+   "reverse": false,
+   "length_cm": 260,
+   "shape": "vline",
+   "controller": 3,
+   "z": 0.05
+  },
+  {
+   "leds": 52,
+   "segments": 1,
+   "pin": 33,
+   "x": 0.6923,
+   "y": 0.63,
+   "angle": 0.0,
+   "reverse": false,
+   "length_cm": 260,
+   "shape": "vline",
+   "controller": 3,
+   "z": 0.05
+  },
+  {
+   "leds": 52,
+   "segments": 1,
+   "pin": 13,
+   "x": 0.6923,
+   "y": 0.8,
+   "angle": 0.0,
+   "reverse": false,
+   "length_cm": 260,
+   "shape": "vline",
+   "controller": 3,
+   "z": 0.05
+  }
+ ],
+ "stage": {
+  "width_m": 26.0,
+  "depth_m": 20.0,
+  "look": "outdoor",
+  "crowd": {
+   "x": 0.5,
+   "y": 0.68
+  }
+ },
+ "controllers": [
+  {
+   "name": "Tarima",
+   "x": 0.36,
+   "y": 0.03
+  },
+  {
+   "name": "Pórtico",
+   "x": 0.64,
+   "y": 0.03
+  },
+  {
+   "name": "Árboles",
+   "x": 0.04,
+   "y": 0.4
+  },
+  {
+   "name": "Claro",
+   "x": 0.96,
+   "y": 0.4
+  }
+ ],
+ "objects": [
+  {
+   "kind": "platform",
+   "x": 0.5,
+   "y": 0.18,
+   "angle": 0.0,
+   "width_m": 11,
+   "depth_m": 4.4,
+   "height_m": 1.2
+  },
+  {
+   "kind": "stairs",
+   "x": 0.2577,
+   "y": 0.21,
+   "angle": 90.0,
+   "width_m": 1.2,
+   "depth_m": 1.8,
+   "height_m": 1.2
+  },
+  {
+   "kind": "stairs",
+   "x": 0.7423,
+   "y": 0.21,
+   "angle": -90.0,
+   "width_m": 1.2,
+   "depth_m": 1.8,
+   "height_m": 1.2
+  },
+  {
+   "kind": "booth",
+   "x": 0.5,
+   "y": 0.195,
+   "angle": 0.0,
+   "width_m": 3.2,
+   "depth_m": 0.9,
+   "z": 1.2
+  },
+  {
+   "kind": "truss",
+   "x": 0.5,
+   "y": 0.095,
+   "angle": 0.0,
+   "width_m": 12.4,
+   "depth_m": 0.6,
+   "height_m": 6.4
+  },
+  {
+   "kind": "truss",
+   "x": 0.5,
+   "y": 0.32,
+   "angle": 0.0,
+   "width_m": 14.4,
+   "depth_m": 0.6,
+   "height_m": 5.6
+  },
+  {
+   "kind": "speaker",
+   "x": 0.3308,
+   "y": 0.215,
+   "angle": -10.0,
+   "width_m": 1.1,
+   "depth_m": 1,
+   "height_m": 2.6,
+   "z": 1.2
+  },
+  {
+   "kind": "speaker",
+   "x": 0.6692,
+   "y": 0.215,
+   "angle": 10.0,
+   "width_m": 1.1,
+   "depth_m": 1,
+   "height_m": 2.6,
+   "z": 1.2
+  },
+  {
+   "kind": "speaker",
+   "x": 0.1692,
+   "y": 0.36,
+   "angle": -14.0,
+   "width_m": 1.3,
+   "depth_m": 1.1,
+   "height_m": 3.2
+  },
+  {
+   "kind": "speaker",
+   "x": 0.8308,
+   "y": 0.36,
+   "angle": 14.0,
+   "width_m": 1.3,
+   "depth_m": 1.1,
+   "height_m": 3.2
+  },
+  {
+   "kind": "tree",
+   "x": 0.0923,
+   "y": 0.22,
+   "angle": 0.0,
+   "width_m": 4.4,
+   "depth_m": 4.4,
+   "height_m": 7.2
+  },
+  {
+   "kind": "tree",
+   "x": 0.0788,
+   "y": 0.46,
+   "angle": 0.0,
+   "width_m": 4,
+   "depth_m": 4,
+   "height_m": 6.2
+  },
+  {
+   "kind": "tree",
+   "x": 0.1038,
+   "y": 0.67,
+   "angle": 0.0,
+   "width_m": 4.6,
+   "depth_m": 4.6,
+   "height_m": 7.4
+  },
+  {
+   "kind": "tree",
+   "x": 0.0846,
+   "y": 0.89,
+   "angle": 0.0,
+   "width_m": 4,
+   "depth_m": 4,
+   "height_m": 6
+  },
+  {
+   "kind": "tree",
+   "x": 0.9077,
+   "y": 0.22,
+   "angle": 0.0,
+   "width_m": 4.4,
+   "depth_m": 4.4,
+   "height_m": 7
+  },
+  {
+   "kind": "tree",
+   "x": 0.9212,
+   "y": 0.46,
+   "angle": 0.0,
+   "width_m": 4,
+   "depth_m": 4,
+   "height_m": 6.4
+  },
+  {
+   "kind": "tree",
+   "x": 0.8962,
+   "y": 0.67,
+   "angle": 0.0,
+   "width_m": 4.6,
+   "depth_m": 4.6,
+   "height_m": 7.2
+  },
+  {
+   "kind": "tree",
+   "x": 0.9154,
+   "y": 0.89,
+   "angle": 0.0,
+   "width_m": 4,
+   "depth_m": 4,
+   "height_m": 6.2
+  },
+  {
+   "kind": "pine",
+   "x": 0.1923,
+   "y": 0.0925,
+   "angle": 0.0,
+   "width_m": 3.6,
+   "depth_m": 3.6,
+   "height_m": 8.5
+  },
+  {
+   "kind": "pine",
+   "x": 0.8077,
+   "y": 0.0975,
+   "angle": 0.0,
+   "width_m": 3.8,
+   "depth_m": 3.8,
+   "height_m": 9
+  },
+  {
+   "kind": "pine",
+   "x": 0.0615,
+   "y": 0.08,
+   "angle": 0.0,
+   "width_m": 3.1,
+   "depth_m": 3.1,
+   "height_m": 7.5
+  },
+  {
+   "kind": "pine",
+   "x": 0.9327,
+   "y": 0.0875,
+   "angle": 0.0,
+   "width_m": 3.4,
+   "depth_m": 3.4,
+   "height_m": 8
+  },
+  {
+   "kind": "pine",
+   "x": 0.0577,
+   "y": 0.34,
+   "angle": 0.0,
+   "width_m": 2.9,
+   "depth_m": 2.9,
+   "height_m": 7
+  },
+  {
+   "kind": "pine",
+   "x": 0.9385,
+   "y": 0.34,
+   "angle": 0.0,
+   "width_m": 3.1,
+   "depth_m": 3.1,
+   "height_m": 7.5
+  },
+  {
+   "kind": "pine",
+   "x": 0.0615,
+   "y": 0.57,
+   "angle": 0.0,
+   "width_m": 3.1,
+   "depth_m": 3.1,
+   "height_m": 7.5
+  },
+  {
+   "kind": "pine",
+   "x": 0.9423,
+   "y": 0.57,
+   "angle": 0.0,
+   "width_m": 2.9,
+   "depth_m": 2.9,
+   "height_m": 7
+  },
+  {
+   "kind": "plant",
+   "x": 0.3038,
+   "y": 0.31,
+   "angle": 0.0,
+   "width_m": 1,
+   "depth_m": 1,
+   "height_m": 0.95
+  },
+  {
+   "kind": "plant",
+   "x": 0.3615,
+   "y": 0.315,
+   "angle": 0.0,
+   "width_m": 1.2,
+   "depth_m": 1.2,
+   "height_m": 1.14
+  },
+  {
+   "kind": "plant",
+   "x": 0.4231,
+   "y": 0.31,
+   "angle": 0.0,
+   "width_m": 0.9,
+   "depth_m": 0.9,
+   "height_m": 0.85
+  },
+  {
+   "kind": "plant",
+   "x": 0.5769,
+   "y": 0.31,
+   "angle": 0.0,
+   "width_m": 1,
+   "depth_m": 1,
+   "height_m": 0.95
+  },
+  {
+   "kind": "plant",
+   "x": 0.6385,
+   "y": 0.315,
+   "angle": 0.0,
+   "width_m": 1.2,
+   "depth_m": 1.2,
+   "height_m": 1.14
+  },
+  {
+   "kind": "plant",
+   "x": 0.6962,
+   "y": 0.31,
+   "angle": 0.0,
+   "width_m": 0.9,
+   "depth_m": 0.9,
+   "height_m": 0.85
+  },
+  {
+   "kind": "plant",
+   "x": 0.1385,
+   "y": 0.54,
+   "angle": 0.0,
+   "width_m": 1.3,
+   "depth_m": 1.3,
+   "height_m": 1.23
+  },
+  {
+   "kind": "plant",
+   "x": 0.1538,
+   "y": 0.78,
+   "angle": 0.0,
+   "width_m": 1.1,
+   "depth_m": 1.1,
+   "height_m": 1.04
+  },
+  {
+   "kind": "plant",
+   "x": 0.0577,
+   "y": 0.78,
+   "angle": 0.0,
+   "width_m": 1.4,
+   "depth_m": 1.4,
+   "height_m": 1.33
+  },
+  {
+   "kind": "plant",
+   "x": 0.8615,
+   "y": 0.54,
+   "angle": 0.0,
+   "width_m": 1.2,
+   "depth_m": 1.2,
+   "height_m": 1.14
+  },
+  {
+   "kind": "plant",
+   "x": 0.8462,
+   "y": 0.78,
+   "angle": 0.0,
+   "width_m": 1.3,
+   "depth_m": 1.3,
+   "height_m": 1.23
+  },
+  {
+   "kind": "plant",
+   "x": 0.9462,
+   "y": 0.78,
+   "angle": 0.0,
+   "width_m": 1.2,
+   "depth_m": 1.2,
+   "height_m": 1.14
+  },
+  {
+   "kind": "plant",
+   "x": 0.2,
+   "y": 0.94,
+   "angle": 0.0,
+   "width_m": 1.1,
+   "depth_m": 1.1,
+   "height_m": 1.04
+  },
+  {
+   "kind": "plant",
+   "x": 0.8,
+   "y": 0.94,
+   "angle": 0.0,
+   "width_m": 1.2,
+   "depth_m": 1.2,
+   "height_m": 1.14
+  }
+ ]
+}
