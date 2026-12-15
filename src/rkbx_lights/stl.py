@@ -35,6 +35,8 @@ class StlOptions:
     bed_mm: float = 220.0         # lado útil de la cama de la impresora
     base_diameter: float = 120.0  # base cónica de la columna
     base_height: float = 28.0
+    plug_w: float = 20.0          # conector del cable que tiene que pasar por la base (mm)
+    plug_h: float = 15.0
     socket_depth: float = 35.0    # cuánto entra la columna en la base
     clearance: float = 0.3        # holgura de los encajes
     diffuser: bool = True         # difusor que encaja delante de la tira
@@ -656,30 +658,40 @@ def frustum_side(r0: float, r1: float, h: float, a: float, z0: float = 0.0, sign
 
 
 def base_mesh(o: StlOptions) -> Mesh:
-    """Base cónica con encaje para la columna y un túnel por dentro para el cable: entra por la
-    ranura del encaje, baja y sale por el borde de la base."""
+    """Base cónica con encaje para la columna y paso para el cable con su conector: entra por la
+    ranura del encaje, baja por una curva y sale por una canaleta hasta el borde de la base."""
     w, d = column_outer(o)
     c = o.clearance + 0.3                    # el encaje profundo necesita más holgura
     iw, idp, t = w + 2 * c, d + 2 * c, 2.4
     ow, od = iw + 2 * t, idp + 2 * t
     r_top = math.hypot(ow / 2, od / 2) + 1.5
     R0, hb = o.base_diameter / 2, o.base_height
-    a = 5.0                                  # media anchura del túnel y de la ranura
+    # Paso para el CONECTOR del cable (visto por el usuario: el túnel de 10 × 8 mm no dejaba pasar
+    # uno de 20 × 15 mm): hueco de 24 × 18 mm junto al encaje, curva amplia (radio 19 mm) que lleva
+    # el cable de bajar a ir hacia el borde, y desde ahí una canaleta abierta de 24 mm hasta el
+    # borde (el cono es más bajo que el conector, así que no se puede cubrir; así no hay que
+    # enhebrarlo: se mete el cable desde arriba).
+    a = max(o.plug_w, o.plug_h) / 2 + 2.0    # media anchura del túnel (24 mm de ancho)
+    slot = 5.0                               # media anchura de la ranura del encaje (solo el cable)
     m = Mesh()
     for sg in (1.0, -1.0):                   # el cono menos la franja central del túnel
         m.add(frustum_side(R0, R0, 3.0, a, sign=sg))
         m.add(frustum_side(R0, r_top, hb - 3.0, a, z0=3.0, sign=sg))
-    Y0, Yt = math.sqrt(R0 ** 2 - a ** 2), math.sqrt(r_top ** 2 - a ** 2)
-    floor, ht = 2.0, 10.0                    # suelo y techo del túnel
-    yh0, yh1 = idp / 2 - 2.0, od / 2         # agujero que baja desde el encaje
-    yr = Y0 + (Yt - Y0) * (ht - 3.0) / (hb - 3.0)
+    Y0, Yt = math.sqrt(R0 ** 2 - a ** 2), math.sqrt(max(r_top ** 2 - a ** 2, 1.0))
+    floor = 2.0
+    ht = floor + min(o.plug_w, o.plug_h) + 4.0   # alto de la curva (19 mm)
+
+    yh0 = idp / 2 - 2.0                      # agujero que baja desde el encaje
+    yh1 = od / 2 + min(o.plug_w, o.plug_h) + 3.0   # por fuera de la pared del encaje: hueco de 18 mm
+    R = ht - floor                           # radio de la curva de bajada
+    arc = [(yh0 + R - R * math.sin(t), floor + R - R * math.cos(t))
+           for t in [math.pi / 2 * (1 - i / 12) for i in range(13)]]   # de (yh0, floor+R) a (yh0+R, floor)
     fr = [((-a, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)), ((a, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))]
-    m.add(sweep([(-Y0, 0), (Y0, 0), (Y0, floor), (yh0, floor), (yh0, hb), (-Yt, hb), (-Y0, 3.0)], fr))
-    m.add(sweep([(yh1, ht), (yr, ht), (Yt, hb), (yh1, hb)], fr))
+    m.add(sweep([(-Y0, 0), (Y0, 0), (Y0, floor)] + arc[::-1][1:] + [(yh0, hb), (-Yt, hb), (-Y0, 3.0)], fr))
     z1 = hb + o.socket_depth
     m.add(box(-ow / 2, -od / 2, hb, ow / 2, -idp / 2, z1))
-    m.add(box(-ow / 2, idp / 2, hb, -a, od / 2, z1))      # pared con la ranura del cable
-    m.add(box(a, idp / 2, hb, ow / 2, od / 2, z1))
+    m.add(box(-ow / 2, idp / 2, hb, -slot, od / 2, z1))   # pared con la ranura del cable
+    m.add(box(slot, idp / 2, hb, ow / 2, od / 2, z1))
     m.add(box(-ow / 2, -idp / 2, hb, -iw / 2, idp / 2, z1))
     m.add(box(iw / 2, -idp / 2, hb, ow / 2, idp / 2, z1))
     return m
