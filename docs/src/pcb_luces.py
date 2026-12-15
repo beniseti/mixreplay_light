@@ -88,7 +88,7 @@ pad("U1", 1, 6.0, 22.0, "12V", d=1.8, drill=1.0, shape="rect")
 pad("U1", 2, 8.54, 22.0, "GND", d=1.8, drill=1.0)
 pad("U1", 3, 11.08, 22.0, "5V", d=1.8, drill=1.0)
 srect(2.8, 20.2, 14.3, 25.0)
-stext(8.54, 26.4, "U1 R-78E5.0-1.0", 0.9)
+stext(8.54, 26.4, "U1 5V 1A", 0.9)
 stext(6.0, 23.9, "IN", 0.7)
 stext(11.08, 23.9, "OUT", 0.7)
 
@@ -674,27 +674,31 @@ def preview(side):
 
 
 # --- BOM y CPL para el montaje de JLCPCB (todo de inserción, THT) ------------------------------
-# El nº de LCSC se deja vacío a propósito: hay que elegir la pieza en el buscador de JLCPCB al
-# subir el BOM (cambia el stock). Valor y huella bastan para encontrarla.
-PARTS = {  # ref: (valor, huella, rotación)
-    "J1": ("Borna 2 polos paso 5,08 mm", "TerminalBlock_P5.08mm_1x02", 0),
-    "J2": ("Borna 3 polos paso 5,08 mm", "TerminalBlock_P5.08mm_1x03", 0),
-    "J3": ("Borna 3 polos paso 5,08 mm", "TerminalBlock_P5.08mm_1x03", 0),
-    "J4": ("Borna 3 polos paso 5,08 mm", "TerminalBlock_P5.08mm_1x03", 0),
-    "J5": ("Borna 3 polos paso 5,08 mm", "TerminalBlock_P5.08mm_1x03", 0),
-    "F1": ("Fusible PTC 5 A 16 V radial", "Fuse_Radial_P5.08mm", 0),
-    "U1": ("R-78E5.0-1.0 regulador 5 V 1 A", "SIP-3_P2.54mm", 0),
-    "C1": ("100uF 25V electrolítico", "CP_Radial_D8.0mm_P2.54mm", 0),
-    "C2": ("100uF 16V electrolítico", "CP_Radial_D6.3mm_P2.54mm", 0),
-    "C3": ("100uF 16V electrolítico", "CP_Radial_D6.3mm_P2.54mm", 0),
-    "C4": ("100nF cerámico", "C_Disc_P5.08mm", 90),
-    "U2": ("Zócalo DIP-14 (+ 74AHCT125N)", "DIP-14_W7.62mm_Socket", 0),
-    "R1": ("330R 1/4W", "R_Axial_P10.16mm", 90),
-    "R2": ("330R 1/4W", "R_Axial_P10.16mm", 90),
-    "R3": ("330R 1/4W", "R_Axial_P10.16mm", 90),
-    "R4": ("330R 1/4W", "R_Axial_P10.16mm", 90),
-    "ESP_T": ("Tira hembra 1x19 paso 2,54 mm", "PinSocket_1x19_P2.54mm", 0),
-    "ESP_B": ("Tira hembra 1x19 paso 2,54 mm", "PinSocket_1x19_P2.54mm", 0),
+# «Comment» = solo la referencia o el valor, en ASCII: el buscador de JLCPCB empareja por ese texto
+# (visto con la placa Mixlight: con descripciones en español y tildes no encontraba nada). Nº de
+# LCSC solo de las piezas ya elegidas en JLCPCB; las demás se eligen al subir el BOM.
+# El ESP32 DevKit no lo monta JLCPCB: va enchufado en las dos tiras hembra (se compra aparte), y el
+# 74AHCT125N va en su zócalo (también aparte).
+PARTS = {  # ref: (comentario, huella, rotación, LCSC)
+    "J1": ("KF128-5.08-2P", "TerminalBlock_P5.08mm_1x02", 0, "C474952"),
+    "J2": ("KF128-5.08-3P", "TerminalBlock_P5.08mm_1x03", 0, ""),
+    "J3": ("KF128-5.08-3P", "TerminalBlock_P5.08mm_1x03", 0, ""),
+    "J4": ("KF128-5.08-3P", "TerminalBlock_P5.08mm_1x03", 0, ""),
+    "J5": ("KF128-5.08-3P", "TerminalBlock_P5.08mm_1x03", 0, ""),
+    "F1": ("MF-R500", "Fuse_Radial_P5.08mm", 0, "C208489"),
+    # mismo patillaje que el R-78E5.0-1.0 (1 Vin, 2 GND, 3 Vout) y unas 3 veces más barato
+    "U1": ("K7805M-1000R3", "SIP-3_P2.54mm", 0, "C5378003"),
+    "C1": ("100uF 25V radial 8mm", "CP_Radial_D8.0mm_P2.54mm", 0, ""),
+    "C2": ("100uF 16V radial 6.3mm", "CP_Radial_D6.3mm_P2.54mm", 0, ""),
+    "C3": ("100uF 16V radial 6.3mm", "CP_Radial_D6.3mm_P2.54mm", 0, ""),
+    "C4": ("100nF 50V ceramic P5.08", "C_Disc_P5.08mm", 90, ""),
+    "U2": ("DIP-14 IC socket", "DIP-14_W7.62mm_Socket", 0, ""),
+    "R1": ("330R 1/4W axial", "R_Axial_P10.16mm", 90, ""),
+    "R2": ("330R 1/4W axial", "R_Axial_P10.16mm", 90, ""),
+    "R3": ("330R 1/4W axial", "R_Axial_P10.16mm", 90, ""),
+    "R4": ("330R 1/4W axial", "R_Axial_P10.16mm", 90, ""),
+    "ESP_T": ("Female header 1x19 2.54mm", "PinSocket_1x19_P2.54mm", 0, ""),
+    "ESP_B": ("Female header 1x19 2.54mm", "PinSocket_1x19_P2.54mm", 0, ""),
 }
 
 
@@ -715,13 +719,14 @@ def write_assembly():
             w.writerow([ref, f"{x:.3f}mm", f"{y:.3f}mm", "Top", PARTS[ref][2]])
     bom = {}
     for ref in groups:
-        val, fp, _ = PARTS[ref]
-        bom.setdefault((val, fp), []).append(ref)
+        val, fp, _, lcsc = PARTS[ref]
+        assert val.isascii(), val
+        bom.setdefault((val, fp, lcsc), []).append(ref)
     with open(OUT / f"{NAME}_bom.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["Comment", "Designator", "Footprint", "LCSC Part #"])
-        for (val, fp), refs in bom.items():
-            w.writerow([val, ",".join(refs), fp, ""])
+        for (val, fp, lcsc), refs in bom.items():
+            w.writerow([val, ",".join(refs), fp, lcsc])
 
 
 if __name__ == "__main__":

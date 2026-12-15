@@ -41,3 +41,17 @@ Enchúfala al PC por USB-C (no hace falta conectar los 12 V para programarla) y 
 (`esp32/rkbx_lights`, entorno de siempre). Windows necesita el driver del CH340 (suele instalarse solo).
 
 **Sin probar aún:** no se ha fabricado ninguna. Antes de pedir muchas, encarga 5 y prueba una.
+
+## Versión con ESP32 DevKit
+
+La misma placa, pero con **dos tiras hembra para un ESP32 DevKit de 38 pines** que pones tú (USB a la
+izquierda, antena fuera de la placa por la derecha). Sin USB-C, CH340C, AMS1117 ni reinicio automático:
+el DevKit ya lo lleva, y se programa por su propio USB. El K7805 alimenta el pin 5V del DevKit.
+
+- Fabricación: [`pcb/mixlight_devkit_gerbers.zip`](pcb/mixlight_devkit_gerbers.zip)
+- Montaje: [`pcb/mixlight_devkit_bom.csv`](pcb/mixlight_devkit_bom.csv) y [`pcb/mixlight_devkit_cpl.csv`](pcb/mixlight_devkit_cpl.csv)
+- Vistas: [`cara de arriba`](pcb/mixlight_devkit_top.svg) · [`cara de abajo`](pcb/mixlight_devkit_bottom.svg)
+- Se genera con `python docs/src/pcb_mixlight_devkit.py`.
+
+Ojo: hay DevKit de 38 pines con las filas a 25,4 mm (el más común) y otros más anchos; mide el tuyo.
+No conectes el USB del DevKit al PC y los 12 V a la vez si tu DevKit no lleva diodo entre USB y VIN.

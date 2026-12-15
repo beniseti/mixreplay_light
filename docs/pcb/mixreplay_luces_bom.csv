@@ -1,11 +1,11 @@
 Comment,Designator,Footprint,LCSC Part #
-"Borna 2 polos paso 5,08 mm",J1,TerminalBlock_P5.08mm_1x02,
-"Borna 3 polos paso 5,08 mm","J2,J3,J4,J5",TerminalBlock_P5.08mm_1x03,
-Fusible PTC 5 A 16 V radial,F1,Fuse_Radial_P5.08mm,
-R-78E5.0-1.0 regulador 5 V 1 A,U1,SIP-3_P2.54mm,
-100uF 25V electrolítico,C1,CP_Radial_D8.0mm_P2.54mm,
-100uF 16V electrolítico,"C2,C3",CP_Radial_D6.3mm_P2.54mm,
-100nF cerámico,C4,C_Disc_P5.08mm,
-Zócalo DIP-14 (+ 74AHCT125N),U2,DIP-14_W7.62mm_Socket,
-330R 1/4W,"R4,R3,R2,R1",R_Axial_P10.16mm,
-"Tira hembra 1x19 paso 2,54 mm","ESP_T,ESP_B",PinSocket_1x19_P2.54mm,
+KF128-5.08-2P,J1,TerminalBlock_P5.08mm_1x02,C474952
+KF128-5.08-3P,"J2,J3,J4,J5",TerminalBlock_P5.08mm_1x03,
+MF-R500,F1,Fuse_Radial_P5.08mm,C208489
+K7805M-1000R3,U1,SIP-3_P2.54mm,C5378003
+100uF 25V radial 8mm,C1,CP_Radial_D8.0mm_P2.54mm,
+100uF 16V radial 6.3mm,"C2,C3",CP_Radial_D6.3mm_P2.54mm,
+100nF 50V ceramic P5.08,C4,C_Disc_P5.08mm,
+DIP-14 IC socket,U2,DIP-14_W7.62mm_Socket,
+330R 1/4W axial,"R4,R3,R2,R1",R_Axial_P10.16mm,
+Female header 1x19 2.54mm,"ESP_T,ESP_B",PinSocket_1x19_P2.54mm,
