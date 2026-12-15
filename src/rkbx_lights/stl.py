@@ -595,14 +595,9 @@ def _column(m: Mesh, plen: float, o: StlOptions, pocket: bool = False) -> int:
     w, d = column_size(o)
     r = (o.strip_width + 0.4) / 2
     if pocket:
-        pw, (p0, p1) = _pocket(o)
         seg = frames_along([(0.0, 0.0), (x0 + 0.2, 0.0)], 1.0)
-        m.add(sweep([(-w / 2, p1), (w / 2, p1), (w / 2, d), (r, d), (r, d - 1.2), (-r, d - 1.2),
-                     (-r, d), (-w / 2, d)], seg))
-        for sg in (1.0, -1.0):
-            bw = _dovetail_bottom(o)                  # cola de milano: estrecha abajo, ancha arriba
-            m.add(sweep([(sg * (bw + o.clearance), 0), (sg * w / 2, 0), (sg * w / 2, p1 + 0.1),
-                         (sg * (pw + o.clearance), p1 + 0.1)], seg))
+        m.add(sweep([(-w / 2, 0), *_pocket_profile(o), (w / 2, 0), (w / 2, d), (r, d), (r, d - 1.2),
+                     (-r, d - 1.2), (-r, d), (-w / 2, d)], seg))
     spans = _vent_spans(plen - x0, (0.0 if pocket else o.clip_len) + 5.0, o)
     if len(spans) == 1:
         m.add(sweep(column_profile(o), fr))
@@ -616,27 +611,37 @@ def _column(m: Mesh, plen: float, o: StlOptions, pocket: bool = False) -> int:
     return len(spans) - 1
 
 
-def _pocket(o: StlOptions) -> tuple[float, tuple[float, float]]:
-    """Media anchura y alto (desde, hasta) del hueco del principio de la columna."""
+def _dovetail(o: StlOptions) -> tuple[float, float, float, float, float]:
+    """Unión de la columna: (media anchura abajo, en lo más ancho, del techo plano, alto de lo más
+    ancho, alto del techo). Se ensancha a 30° (cola de milano: abierta por detrás, pero solo sale
+    deslizando a lo largo) y se cierra a dos aguas a 45°: visto al imprimir, un techo plano de
+    13 mm colgaba; ahora solo quedan 4 mm planos, que salen sin soportes."""
     w, d = column_size(o)
-    return w / 2 - 2.0, (1.4, d - 1.2 - 1.4)
+    pw, flat = min(5.0, w / 2 - 3.4), 2.0
+    top = d - 1.2 - 1.2                               # deja 1,2 mm bajo el canal de la tira
+    mid = top - (pw + o.clearance - flat)
+    return pw - mid * math.tan(math.radians(30)), pw, flat, mid, top
 
 
-def _dovetail_bottom(o: StlOptions) -> float:
-    """Media anchura de abajo de la cola de milano de la columna (lados a 30° de la vertical: se
-    imprime sin soportes; abierta por detrás, pero solo sale deslizando a lo largo)."""
-    pw, (_, p1) = _pocket(o)
-    return pw - p1 * math.tan(math.radians(30))
+def _pocket_profile(o: StlOptions) -> list[tuple[float, float]]:
+    """Contorno del hueco del principio de la columna, de izquierda a derecha (abierto abajo)."""
+    bw, pw, flat, mid, top = _dovetail(o)
+    c = o.clearance
+    return [(-bw - c, 0), (-pw - c, mid), (-flat, top), (flat, top), (pw + c, mid), (bw + c, 0)]
+
+
+def _clip_profile(o: StlOptions) -> list[tuple[float, float]]:
+    """Contorno del macho: el del hueco con holgura (0,1 mm más en el techo, por si cuelga algo)."""
+    bw, pw, flat, mid, top = _dovetail(o)
+    return [(-bw, 0), (bw, 0), (pw, mid - 0.1), (flat, top - o.clearance - 0.1),
+            (-flat, top - o.clearance - 0.1), (-pw, mid - 0.1)]
 
 
 def _column_clip(m: Mesh, plen: float, o: StlOptions) -> None:
     """Macho en cola de milano al final de la columna: entra deslizando en el hueco del principio
     de la siguiente, así las dos quedan en línea, con el mismo ancho y sin poder separarse."""
-    pw, (p0, p1) = _pocket(o)
-    c = o.clearance
     # Apoyado en la cama (sin soportes) y metido 4 mm en la columna para que no se parta.
-    bw = _dovetail_bottom(o)
-    m.add(sweep([(-bw, 0), (bw, 0), (pw, p1 - c), (-pw, p1 - c)],
+    m.add(sweep(_clip_profile(o),
                 frames_along([(plen - 4.0, 0.0), (plen + o.clip_len - 0.5, 0.0)], 1.0)))
 
 

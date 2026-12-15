@@ -62,3 +62,17 @@ def test_generic_15cm_modules(tmp_path):
     assert abs((hi[0] - lo[0]) - 150) < 1
     stl.export_modules(tmp_path)
     assert (tmp_path / "curva45.stl").exists()
+
+
+def test_column_joint_prints_without_supports():
+    for o in (stl.StlOptions(), stl.StlOptions(strip_width=10), stl.StlOptions(strip_width=20, clearance=0.5)):
+        hole, male = stl._pocket_profile(o), stl._clip_profile(o)
+        for (u0, v0), (u1, v1) in zip(hole, hole[1:]):      # techo: a 45° o un puente de 4 mm como mucho
+            if v0 == v1:
+                assert abs(u1 - u0) <= 4.0
+            elif min(v0, v1) > 0:
+                assert abs(v1 - v0) >= abs(u1 - u0) - 1e-6
+        wide, neck = max(u for u, _ in male), hole[-1][0]
+        assert wide - neck >= 0.6                            # no se sale por detrás
+        assert max(v for _, v in male) <= max(v for _, v in hole) - o.clearance
+        assert wide <= max(u for u, _ in hole) - o.clearance + 1e-6
