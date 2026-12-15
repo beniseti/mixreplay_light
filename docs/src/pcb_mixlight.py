@@ -136,12 +136,12 @@ srect(2.8, 20.2, 14.3, 25.0)
 stext(8.54, 26.2, "U1 R-78E5.0", 0.8)
 part("U1", 8.54, 22.0, 0, "Regulador 5 V 1 A", "SIP-3_P2.54mm", "R-78E5.0-1.0", smd=False)
 
-tht("C1", 1, "12V", 18.0, 19.0, 1.6, 0.8, shape="rect")
-tht("C1", 2, "GND", 20.54, 19.0, 1.6, 0.8)
-stext(16.6, 17.8, "+", 0.9)
-stext(19.27, 24.2, "C1", 0.8)
-part("C1", 19.27, 19.0, 0, "100uF 25V electrolítico", "CP_Radial_D8.0mm_P2.54mm", "", smd=False)
-SILK.append(("circle", 19.27, 19.0, 4.0, 0.15))
+# C1: electrolítico SMD 100 µF 25 V, 6,3 × 7,7 mm (elegido por el usuario en JLCPCB; huella CP_Elec_6.3x7.7)
+place("C1", 21.5, 19.0, 0, [(1, "12V", -2.7, 0, 3.5, 1.6), (2, "GND", 2.7, 0, 3.5, 1.6)])
+part("C1", 21.5, 19.0, 0, "100uF 25V electrolítico SMD", "CP_Elec_6.3x7.7", "")
+srect(18.2, 15.7, 24.8, 22.3)
+stext(17.6, 17.4, "+", 0.9)
+stext(21.5, 23.3, "C1", 0.8)
 
 # --- resistencias de 330 de los datos (0805 en vertical) -------------------------------------
 R0805 = [(1, None, 0.0, -0.95, 1.35, 1.0), (2, None, 0.0, 0.95, 1.35, 1.0)]
@@ -997,7 +997,7 @@ def build_gerbers():
 LCSC = {"10uF": "C15850", "100nF": "C49678", "1uF": "C28323", "10k": "C17414",
         "AMS1117-3.3": "C6186", "ESP32-WROOM-32E-N4": "C701341"}
 COMMENT = {"330R 1%": "330R 1% 0805", "5.1k 1%": "5.1k 1% 0805", "10k": "10k 1% 0805",
-           "100uF 25V electrolítico": "100uF 25V", "10uF": "10uF", "100nF": "100nF", "1uF": "1uF"}
+           "100uF 25V electrolítico SMD": "100uF 25V 6.3x7.7", "10uF": "10uF", "100nF": "100nF", "1uF": "1uF"}
 
 
 def bom_comment(val, mpn):

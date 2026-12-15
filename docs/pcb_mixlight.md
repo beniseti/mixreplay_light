@@ -15,7 +15,7 @@ Todo lo pequeño es SMD para que lo monte la fábrica. La versión para hacer en
 
 | Bloque | Piezas |
 |---|---|
-| 12 V | Borna «12V IN», fusible PTC 5 A, condensador 100 µF, una borna +12 · DAT · GND por tira (4) |
+| 12 V | Borna «12V IN», fusible PTC 5 A, electrolítico SMD 100 µF 25 V (6,3 × 7,7 mm), una borna +12 · DAT · GND por tira (4) |
 | 5 V | R-78E5.0-1.0 (de los 12 V) y diodo SS14; el USB también da 5 V por otro SS14 (así se puede programar sin los 12 V y ninguna fuente alimenta a la otra) |
 | 3,3 V | AMS1117-3.3 con 10 µF a la entrada y a la salida |
 | ESP32 | ESP32-WROOM-32E-N4 con la **antena en el borde de abajo** (sin cobre debajo en ninguna cara), 10 µF + 100 nF, EN con 10 k y 1 µF |
@@ -33,7 +33,7 @@ Pines como en la app: tira 1 = GPIO 32, tira 2 = 33, tira 3 = 27, tira 4 = 14. E
    El nº de LCSC va vacío a propósito: elige el que tenga stock.
 4. En la vista previa del montaje **mira el giro de cada pieza** (sobre todo el ESP32, el USB-C, los SOIC y los diodos:
    la raya del diodo va hacia el lado del 5 V). Si alguna sale girada, gírala ahí.
-5. Las piezas de inserción (bornas, fusible, R-78E, C1) se pueden pedir montadas (cuesta más) o soldarlas tú.
+5. Las piezas de inserción (bornas, fusible y R-78E) se pueden pedir montadas (cuesta más) o soldarlas tú.
 
 ## Primera vez
 
