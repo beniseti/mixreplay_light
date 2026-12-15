@@ -991,6 +991,21 @@ def build_gerbers():
 
 
 # ============================================================================ BOM y CPL (JLCPCB)
+# El buscador de JLCPCB empareja por el texto de «Comment»: solo la referencia del fabricante (o el valor
+# en las pasivas), en ASCII (visto en real: con descripciones en español y tildes no encontraba nada y
+# las tildes salían rotas). Nº de LCSC solo de los que JLCPCB ya emparejó en el pedido del usuario.
+LCSC = {"10uF": "C15850", "100nF": "C49678", "1uF": "C28323", "10k": "C17414",
+        "AMS1117-3.3": "C6186", "ESP32-WROOM-32E-N4": "C701341"}
+COMMENT = {"330R 1%": "330R 1% 0805", "5.1k 1%": "5.1k 1% 0805", "10k": "10k 1% 0805",
+           "100uF 25V electrolítico": "100uF 25V", "10uF": "10uF", "100nF": "100nF", "1uF": "1uF"}
+
+
+def bom_comment(val, mpn):
+    c = mpn or COMMENT.get(val, val)
+    assert c.isascii(), c
+    return c
+
+
 def write_assembly():
     with open(OUT / f"{NAME}_cpl.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
@@ -1004,7 +1019,7 @@ def write_assembly():
         w = csv.writer(f)
         w.writerow(["Comment", "Designator", "Footprint", "LCSC Part #"])
         for (val, fp, mpn), refs in groups.items():
-            w.writerow([f"{mpn} {val}".strip() if mpn else val, ",".join(refs), fp, ""])
+            w.writerow([bom_comment(val, mpn), ",".join(refs), fp, LCSC.get(mpn or val, "")])
 
 
 # ============================================================================ vista previa (SVG)
