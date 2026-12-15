@@ -595,11 +595,10 @@ def _column(m: Mesh, plen: float, o: StlOptions, pocket: bool = False) -> int:
     if pocket:
         pw, (p0, p1) = _pocket(o)
         seg = frames_along([(0.0, 0.0), (x0 + 0.2, 0.0)], 1.0)
-        m.add(sweep([(-w / 2, 0), (w / 2, 0), (w / 2, p0), (-w / 2, p0)], seg))
         m.add(sweep([(-w / 2, p1), (w / 2, p1), (w / 2, d), (r, d), (r, d - 1.2), (-r, d - 1.2),
                      (-r, d), (-w / 2, d)], seg))
         for sg in (1.0, -1.0):
-            m.add(sweep([(sg * pw, p0 - 0.1), (sg * w / 2, p0 - 0.1), (sg * w / 2, p1 + 0.1),
+            m.add(sweep([(sg * pw, 0), (sg * w / 2, 0), (sg * w / 2, p1 + 0.1),
                          (sg * pw, p1 + 0.1)], seg))
     spans = _vent_spans(plen - x0, (0.0 if pocket else o.clip_len) + 5.0, o)
     if len(spans) == 1:
@@ -625,13 +624,15 @@ def _column_clip(m: Mesh, plen: float, o: StlOptions) -> None:
     dos quedan en línea y con el mismo ancho."""
     pw, (p0, p1) = _pocket(o)
     c = o.clearance
-    m.add(sweep([(-pw + c, p0 + c), (pw - c, p0 + c), (pw - c, p1 - c), (-pw + c, p1 - c)],
-                frames_along([(plen - 0.2, 0.0), (plen + o.clip_len - 0.5, 0.0)], 1.0)))
+    # Apoyado en la cama (sin soportes) y metido 4 mm en la columna para que no se parta.
+    m.add(sweep([(-pw + c, 0), (pw - c, 0), (pw - c, p1 - c), (-pw + c, p1 - c)],
+                frames_along([(plen - 4.0, 0.0), (plen + o.clip_len - 0.5, 0.0)], 1.0)))
 
 
 def base_mesh(o: StlOptions) -> Mesh:
     w, d = column_outer(o)
-    iw, idp, t = w + 2 * o.clearance, d + 2 * o.clearance, 2.4
+    c = o.clearance + 0.3                    # el encaje profundo necesita más holgura
+    iw, idp, t = w + 2 * c, d + 2 * c, 2.4
     ow, od = iw + 2 * t, idp + 2 * t
     r_top = math.hypot(ow / 2, od / 2) + 1.5
     m = Mesh()
@@ -640,7 +641,9 @@ def base_mesh(o: StlOptions) -> Mesh:
     m.add(frustum(o.base_diameter / 2, r_top, hb - 3.0, z0=3.0))
     z1 = hb + o.socket_depth
     m.add(box(-ow / 2, -od / 2, hb, ow / 2, -idp / 2, z1))
-    m.add(box(-ow / 2, idp / 2, hb, ow / 2, od / 2, z1))
+    sw = 5.0                                 # ranura para sacar el cable de la tira
+    m.add(box(-ow / 2, idp / 2, hb, -sw, od / 2, z1))
+    m.add(box(sw, idp / 2, hb, ow / 2, od / 2, z1))
     m.add(box(-ow / 2, -idp / 2, hb, -iw / 2, idp / 2, z1))
     m.add(box(iw / 2, -idp / 2, hb, ow / 2, idp / 2, z1))
     return m
