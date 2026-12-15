@@ -4,9 +4,9 @@ Sin dependencias: geometría y STL binario escritos aquí.
 
 - `line`, `arc`, `circle`, `corner`, `rect`: **perfil de pared** que sigue la forma vista desde
   arriba. La tira va pegada a la cara de delante de la pared (la de fuera en arcos, círculos,
-  esquinas y marcos), entre un reborde abajo y una pestaña arriba. Encima, **ganchos abiertos**
-  (anillo con una abertura hacia atrás) para colgarlo de un cable que pasa a lo largo o atarlo con
-  un hilo. Se imprime tal cual, la base en la cama, sin soportes.
+  esquinas y marcos), entre un reborde abajo y una pestaña arriba. Detrás, **ganchos abiertos**
+  (anillo a media altura con la abertura hacia fuera) para colgarlo del techo de un cable que pasa
+  a lo largo, con los LEDs mirando hacia abajo. Se imprime tal cual, la base en la cama, sin soportes.
 - `vline`: **columna** con un canal delante para la tira (se imprime tumbada, de espaldas) y una
   **base cónica** con un encaje rectangular para apoyarla en la mesa o en el suelo.
 
@@ -207,17 +207,25 @@ def wall_profile(o: StlOptions) -> tuple[list[tuple[float, float]], float]:
 
 
 def hook_profiles(o: StlOptions, top: float) -> list[list[tuple[float, float]]]:
-    """Gancho: pie sobre la pared y anillo abierto hacia atrás (se mete el cable por detrás)."""
-    uc = -o.wall / 2                       # encima de la pared: deja sitio al clip del difusor
+    """Gancho DETRÁS de la pared (pedido del usuario: se cuelga del techo con los LEDs mirando
+    hacia abajo, así la espalda queda arriba). Anillo a media altura, unido a la pared por un
+    brazo y apoyado en la cama por un pie (se imprime sin soportes); la abertura mira hacia
+    fuera de la pared (hacia arriba al colgarlo): el cable entra por ahí y la pieza cuelga."""
+    T = o.wall
     r_in = o.hook_hole / 2
     r_out = r_in + 2.4
-    zc = top + 2.0 + r_out
-    stem = [(uc - 2.5, top - 0.5), (uc + 2.5, top - 0.5), (uc + 2.5, zc - r_in), (uc - 2.5, zc - r_in)]
-    a0, a1, seg = math.radians(215), math.radians(155 + 360), 28
+    uc = -T - 1.5 - r_out                  # centro del anillo, detrás de la pared
+    zc = max(r_out + 1.0, top * 0.45)      # a media altura: cuelga casi recta
+    au = uc + r_in + 0.6                    # el brazo empieza en el aro (no tapa el agujero)
+    arm = [(au, zc - 2.5), (-T + 0.3, zc - 2.5), (-T + 0.3, zc + 2.5), (au, zc + 2.5)]
+    d = _wall_dims(o)                       # la pared, maciza donde va el gancho (sin ranura)
+    patch = [(-T, d["z0"]), (0, d["z0"]), (0, d["z1"]), (-T, d["z1"])]
+    post = [(uc - 1.6, 0), (uc + 1.6, 0), (uc + 1.6, zc - r_in - 0.5), (uc - 1.6, zc - r_in - 0.5)]
+    a0, a1, seg = math.radians(210), math.radians(150 + 360), 28
     angs = [a0 + (a1 - a0) * i / seg for i in range(seg + 1)]
     ring = [(uc + r_out * math.cos(a), zc + r_out * math.sin(a)) for a in angs]
     ring += [(uc + r_in * math.cos(a), zc + r_in * math.sin(a)) for a in reversed(angs)]
-    return [stem, ring]
+    return [arm, post, ring, patch]
 
 
 def diffuser_profile(o: StlOptions, h: float = 0.0) -> list[tuple[float, float]]:
@@ -684,6 +692,7 @@ _HOW = [
     "presión por detrás y por encima del siguiente). Imprime tantos como haga falta para el largo",
     "de tu tira y, para el último de cada tira, la versión «_final» (sin clip). Mezcla rectas,",
     "curvas y esquinas para hacer la forma (8 curvas de 45° = un círculo).",
+    "Ganchos detrás: se cuelga del techo de un cable con los LEDs mirando hacia abajo.",
     "Cómo imprimir: PLA o PETG, capa 0,2 mm, 3 perímetros, sin soportes, tal como salen.",
     "Difusor: plástico transparente (mejor PETG), nervios hacia dentro; entra por los raíles",
     "deslizándolo desde un extremo, antes de encajar el módulo siguiente. En la esquina, dos",
@@ -723,7 +732,8 @@ def export(strips: list[tuple[str, StripLayout]], out: Path, o: StlOptions | Non
     lines += [
         "Cómo imprimir: PLA o PETG, capa 0,2 mm, 3 perímetros, sin soportes, tal como salen",
         "(la base en la cama). La tira va pegada a la cara de delante, entre el reborde y la pestaña.",
-        "Ganchos: el cable entra por la abertura de atrás. Modular: cada trozo lleva al final un clip",
+        "Ganchos detrás: se cuelga del techo con los LEDs hacia abajo; el cable entra por la abertura.",
+        "Modular: cada trozo lleva al final un clip",
         "que encaja a presión en el siguiente (por detrás y por encima); sin pegamento.",
         "Ventilación: ranuras detrás de la tira. Columna: imprimir tumbada, de espaldas.",
         "Difusor: en el plástico transparente (PETG mejor que PLA), tal como sale, con los nervios",
