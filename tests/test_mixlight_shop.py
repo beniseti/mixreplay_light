@@ -174,6 +174,27 @@ def test_validate_settings_reports_problems():
     assert sp.validate_settings({})["vat_pct"] == 21.0       # lo que falta: valores iniciales
 
 
+def test_printed_parts():
+    """Piezas 3D: las mismas que genera ``lights stl``, sin datos inventados y sin tocar los presupuestos."""
+    stl = pytest.importorskip("rkbx_lights.stl")
+    st = settings()
+    assert [p["id"] for p in st["printed_parts"]] == [p.name for p in stl.module_parts()]
+    for p in st["printed_parts"]:
+        assert p["grams"] is None and p["filament"] == ("diffuser" if "difusor" in p["id"] else "body")
+    old = copy.deepcopy(sp.DEFAULT_SETTINGS)                  # versión guardada antes de existir las piezas
+    del old["filaments"], old["printed_parts"]
+    assert sp.validate_settings(old)["printed_parts"] == st["printed_parts"]
+    before = sp.quote(user_layout(), None, st)
+    st["filaments"][0]["cost_per_kg"], st["printed_parts"][0]["grams"] = 20, 35.5
+    st = sp.validate_settings(st)
+    assert st["printed_parts"][0]["grams"] == 35.5 and sp.quote(user_layout(), None, st) == before
+    assert "filament" not in json.dumps(sp.public_options(st, "es"))
+    st["printed_parts"][0]["filament"], st["printed_parts"][1]["grams"] = "nope", -1
+    with pytest.raises(sp.SettingsError) as exc:
+        sp.validate_settings(st)
+    assert len(exc.value.problems) == 2
+
+
 def test_public_view_hides_costs():
     r = sp.public_view(sp.quote(user_layout(), None, settings()))
     text = json.dumps(r)

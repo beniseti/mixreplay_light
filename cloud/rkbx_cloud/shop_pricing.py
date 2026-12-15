@@ -125,6 +125,49 @@ DEFAULT_SETTINGS: dict[str, Any] = {
         {"id": "psu-12v-360", "label": "Fuente 12 V · 360 W (30 A)", "label_en": "12 V power supply · 360 W (30 A)",
          "volts": 12, "watts": 360, "cost": 42.0, "margin_pct": None, "price": None},
     ],
+    # Piezas impresas en 3D (los módulos de `rkbx_lights/stl.py`): coste = gramos × €/kg del filamento.
+    # Vacío (None) = sin dato todavía; lo rellena el administrador. No entra en el precio de la tienda.
+    "filaments": [
+        {"id": "body", "label": "Filamento de las piezas", "label_en": "Filament for the parts", "cost_per_kg": None},
+        {"id": "diffuser", "label": "Filamento transparente (difusores)",
+         "label_en": "Clear filament (diffusers)", "cost_per_kg": None},
+    ],
+    "printed_parts": [
+        {"id": "recta", "label": "Recta de 15 cm", "label_en": "Straight, 15 cm",
+         "filament": "body", "grams": None},
+        {"id": "recta_final", "label": "Recta de 15 cm, final", "label_en": "Straight, 15 cm, end piece",
+         "filament": "body", "grams": None},
+        {"id": "recta_difusor", "label": "Difusor de la recta", "label_en": "Straight diffuser",
+         "filament": "diffuser", "grams": None},
+        {"id": "curva45", "label": "Curva de 45°", "label_en": "45° curve",
+         "filament": "body", "grams": None},
+        {"id": "curva45_final", "label": "Curva de 45°, final", "label_en": "45° curve, end piece",
+         "filament": "body", "grams": None},
+        {"id": "curva45_difusor", "label": "Difusor de la curva de 45°", "label_en": "45° curve diffuser",
+         "filament": "diffuser", "grams": None},
+        {"id": "curva22", "label": "Curva de 22,5°", "label_en": "22.5° curve",
+         "filament": "body", "grams": None},
+        {"id": "curva22_final", "label": "Curva de 22,5°, final", "label_en": "22.5° curve, end piece",
+         "filament": "body", "grams": None},
+        {"id": "curva22_difusor", "label": "Difusor de la curva de 22,5°", "label_en": "22.5° curve diffuser",
+         "filament": "diffuser", "grams": None},
+        {"id": "esquina90", "label": "Esquina de 90°", "label_en": "90° corner",
+         "filament": "body", "grams": None},
+        {"id": "esquina90_final", "label": "Esquina de 90°, final", "label_en": "90° corner, end piece",
+         "filament": "body", "grams": None},
+        {"id": "esquina90_difusor_a", "label": "Difusor de la esquina (1 de 2)", "label_en": "Corner diffuser (1 of 2)",
+         "filament": "diffuser", "grams": None},
+        {"id": "esquina90_difusor_b", "label": "Difusor de la esquina (2 de 2)", "label_en": "Corner diffuser (2 of 2)",
+         "filament": "diffuser", "grams": None},
+        {"id": "vertical", "label": "Columna de 15 cm", "label_en": "Column, 15 cm",
+         "filament": "body", "grams": None},
+        {"id": "vertical_final", "label": "Columna de 15 cm, final", "label_en": "Column, 15 cm, end piece",
+         "filament": "body", "grams": None},
+        {"id": "vertical_difusor", "label": "Difusor de la columna", "label_en": "Column diffuser",
+         "filament": "diffuser", "grams": None},
+        {"id": "vertical_base", "label": "Base cónica de la columna", "label_en": "Conical column base",
+         "filament": "body", "grams": None},
+    ],
 }
 
 # Montaje de ejemplo: el del usuario (3 tiras rectas de 70 cm, 14 puntos de luz, 3 partes) + un arco
@@ -272,6 +315,19 @@ def validate_settings(data: Any) -> dict:
             bad("El artículo {id} no existe ({field})", id="clip", field=f"finishes.{fin['id']}")
     out["psus"] = items("psus", {"volts": n(1, 48), "watts": n(1, 5000), "cost": n(),
                                  "margin_pct": n(-100, 1000, True), "price": n(0, 1e7, True)})
+
+    out["filaments"] = items("filaments", {"cost_per_kg": n(optional=True)})
+    filament_ids = {f["id"] for f in out["filaments"]}
+
+    def filament_ref(where: str, key):
+        if key in (None, ""):
+            return None
+        if str(key) not in filament_ids:
+            bad("El filamento {id} no existe ({field})", id=str(key), field=where)
+            return None
+        return str(key)
+
+    out["printed_parts"] = items("printed_parts", {"filament": filament_ref, "grams": n(0, 1e5, True)})
 
     shapes = out.get("shapes") if isinstance(out.get("shapes"), dict) else {}
     out["shapes"] = {}
