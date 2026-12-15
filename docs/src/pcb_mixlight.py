@@ -880,7 +880,7 @@ def flash_pad(g, p, grow=0.0):
 
 
 def build_gerbers():
-    gdir = OUT / "gerbers"
+    gdir = OUT / "gerbers_mixlight"
     gdir.mkdir(parents=True, exist_ok=True)
     for f in gdir.iterdir():
         f.unlink()
