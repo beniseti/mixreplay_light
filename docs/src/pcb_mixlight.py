@@ -142,8 +142,9 @@ tht("U1", 1, "12V", 6.0, 22.0, 1.8, 1.0, shape="rect")
 tht("U1", 2, "GND", 8.54, 22.0, 1.8, 1.0)
 tht("U1", 3, "5V_R", 11.08, 22.0, 1.8, 1.0)
 srect(2.8, 20.2, 14.3, 25.0)
+# U1: K7805M-1000R3 (JETEKPS), mismo patillaje que el R-78E (1 Vin, 2 GND, 3 Vout) y unas 3 veces más barato en JLCPCB
 stext(8.54, 26.2, "U1 R-78E5.0", 0.8)
-part("U1", 8.54, 22.0, 0, "Regulador 5 V 1 A", "SIP-3_P2.54mm", "R-78E5.0-1.0", smd=False)
+part("U1", 8.54, 22.0, 0, "Regulador 5 V 1 A", "SIP-3_P2.54mm", "K7805M-1000R3", smd=False)
 
 # C1: electrolítico SMD 100 µF 25 V, 6,3 × 7,7 mm (elegido por el usuario en JLCPCB; huella CP_Elec_6.3x7.7)
 place("C1", 21.5, 19.0, 0, [(1, "12V", -2.7, 0, 3.5, 1.6), (2, "GND", 2.7, 0, 3.5, 1.6)])
@@ -1008,7 +1009,7 @@ LCSC = {"10uF": "C15850", "100nF": "C49678", "1uF": "C28323", "10k": "C17414",
         # elegidos en el pedido del usuario del 16 diciembre 2026
         "100uF 25V electrolítico SMD": "C2836443", "SS14": "C2480", "MF-R500": "C208489",
         "TYPE-C-31-M-12": "C165948", "74AHCT125D": "C155176", "CH340C": "C7464026",
-        "R-78E5.0-1.0": "C22371890", "DC-005-5A-2.0": "C381116"}
+        "K7805M-1000R3": "C5378003", "DC-005-5A-2.0": "C381116"}
 COMMENT = {"330R 1%": "330R 1% 0805", "5.1k 1%": "5.1k 1% 0805", "10k": "10k 1% 0805",
            "100uF 25V electrolítico SMD": "100uF 25V 6.3x7.7", "10uF": "10uF", "100nF": "100nF", "1uF": "1uF"}
 

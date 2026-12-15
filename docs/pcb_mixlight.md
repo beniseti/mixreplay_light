@@ -16,7 +16,7 @@ Todo lo pequeño es SMD para que lo monte la fábrica. La versión para hacer en
 | Bloque | Piezas |
 |---|---|
 | 12 V | Conector DC redondo 5,5 × 2,1 mm (centro positivo, 5 A) para el adaptador de 12 V, fusible PTC 5 A, electrolítico SMD 100 µF 25 V (6,3 × 7,7 mm), una borna +12 · DAT · GND por tira (4) |
-| 5 V | R-78E5.0-1.0 (de los 12 V) y diodo SS14; el USB también da 5 V por otro SS14 (así se puede programar sin los 12 V y ninguna fuente alimenta a la otra) |
+| 5 V | K7805M-1000R3 (de los 12 V; mismo patillaje que el R-78E5.0-1.0) y diodo SS14; el USB también da 5 V por otro SS14 (así se puede programar sin los 12 V y ninguna fuente alimenta a la otra) |
 | 3,3 V | AMS1117-3.3 con 10 µF a la entrada y a la salida |
 | ESP32 | ESP32-WROOM-32E-N4 con la **antena en el borde de abajo** (sin cobre debajo en ninguna cara), 10 µF + 100 nF, EN con 10 k y 1 µF |
 | USB | USB-C 16 pines (HRO TYPE-C-31-M-12), 5,1 k en CC1/CC2, CH340C (sin cristal), 2 × MMBT3904 + 2 × 10 k para el reinicio automático (DTR/RTS → EN/IO0) |
