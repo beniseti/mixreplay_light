@@ -9,6 +9,7 @@ cambia (más de `eps`) o han pasado `keepalive_s`, y como mucho una cada `min_in
 Formato: `columns` = ["t", "d1_fader", "d1_high", "d1_mid", "d1_low", "d1_playing", "d1_gain",
 "d1_color", "d1_pos", "d2_fader", …, "fx_on", "fx_level"] (versión 2: TRIM, knob COLOR y Beat FX;
 versión 3: posición de cada deck y `waves`, la onda de 3 bandas de cada tema cargado),
+`initial` = temas que ya estaban en los decks al empezar a grabar (no tienen evento de carga),
 `samples` = filas con `t` en segundos desde el inicio de la sesión; null = sin dato.
 """
 
@@ -39,6 +40,7 @@ class MixerLog:
         self._last_row: list | None = None
         self._last_t = -1e9
         self.waves: dict[str, dict] = {}      # ruta ANLZ → onda de 3 bandas (library/waveform.py)
+        self.initial: list[dict] = []         # temas ya cargados al empezar (deck, t, título, ruta…)
         self.extras: dict[str, object] = {}   # datos de complementos (p. ej. «lights»: análisis por tema)
         n = len(FIELDS)
         self._pos_idx = {k * n + FIELDS.index("position_s") for k in range(decks)}
@@ -109,6 +111,8 @@ class MixerLog:
     def to_dict(self) -> dict:
         out = {"format_version": 3, "started_at": self.started.isoformat(timespec="milliseconds"),
                "decks": self.decks, "columns": self.columns, "samples": self.samples}
+        if self.initial:
+            out["initial"] = self.initial
         if self.waves:
             out["waves"] = self.waves
         for k, v in self.extras.items():

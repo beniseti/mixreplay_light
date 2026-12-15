@@ -14,11 +14,13 @@ const EN = {
     "No sessions with lights yet. Record a session with Mixlight installed and it will show up here.",
   "Todavía no hay sesión de ejemplo.": "There is no example session yet.",
   "Sesión de ejemplo": "Example session", "deck": "deck", "manda": "leads", "parado": "stopped",
-  "sin audio": "no audio", "Cargando…": "Loading…",
+  "sin audio": "no audio", "efecto básico": "basic effect", "Cargando…": "Loading…",
   "Intro": "Intro", "Groove": "Groove", "Pico": "Peak", "Breakdown": "Breakdown", "Subida": "Build-up", "Drop": "Drop", "Outro": "Outro",
 };
 let LANG = "es";
 const t = (s) => (LANG === "en" && EN[s]) || s;
+// Efecto básico mientras manda un tema sin efectos guardados (como `lights.fallback` de la app).
+const FALLBACK = { fx: "wave", params: { color: "azul", color2: "morado", beats: 4 } };
 const BG = new Set(["color", "off", "pulse", "breathe", "alternate", "chase", "wave", "twinkle"]);
 
 async function api(path) {
@@ -44,8 +46,10 @@ function prepare(payload) {
     const sections = sectionsOf(it.analysis);
     tracks[path] = { ...it, beats, sections, timeline: (it.timeline || []).slice().sort((a, b) => a.beat - b.beat) };
   }
-  const loads = (session.tracks || []).filter((x) => x.anlz_path && x.at)
-    .map((x) => ({ t: (Date.parse(x.at) - started) / 1000, deck: x.deck, path: x.anlz_path, title: x.title, artist: x.artist }))
+  // `initial`: temas que ya estaban en los decks al empezar a grabar (no tienen evento de carga)
+  const loads = (mix.initial || []).filter((x) => x.anlz_path)
+    .concat((session.tracks || []).filter((x) => x.anlz_path && x.at).map((x) => ({ ...x, t: (Date.parse(x.at) - started) / 1000 })))
+    .map((x) => ({ t: x.t, deck: x.deck, path: x.anlz_path, title: x.title, artist: x.artist }))
     .sort((a, b) => a.t - b.t);
   const audio = session.audio || {};
   const audioOff = audio.started_at ? (Date.parse(audio.started_at) - started) / 1000 : 0;
@@ -72,7 +76,7 @@ function deckAt(n, t) {
     if (npos != null && span > 0 && npos - pos >= 0 && npos - pos <= span * 1.2 + 0.05) pos += (npos - pos) * dt / span;
     else if (playing) pos += dt;
   }
-  return { n, load, fader, playing, pos };
+  return { n, load, fader, playing, pos, bpm: value(row, `d${n}_bpm`) };
 }
 function timeBeat(B, sec) {
   if (!B.length) return 1;
@@ -109,13 +113,13 @@ function step() {
     if (!lead || vol(d) > vol(lead) + 1e-6 || (Math.abs(vol(d) - vol(lead)) <= 1e-6 && d.n === P.lead)) lead = d;
   }
   const tr = lead && lead.load ? P.data.tracks[lead.load.path] : null;
-  const key = lead && lead.load ? `${lead.n}|${lead.load.path}` : null;
-  if (tr && lead.pos != null) {
+  const key = lead ? `${lead.n}|${lead.load ? lead.load.path : ""}` : null;
+  if (tr && tr.timeline.length && tr.beats.length && lead.pos != null) {
     const b = timeBeat(tr.beats, lead.pos), bpm = bpmOf(tr.beats);
     if (key !== P.leadKey || P.lastBeat == null || b < P.lastBeat || b - P.lastBeat > 8) {
       // Cambio de deck/tema o salto: se engancha con el último efecto de fondo (como engine.py).
       const bg = tr.timeline.filter((e) => e.beat <= b && BG.has(e.fx)).at(-1);
-      if (bg) fire(bg, bpm);
+      fire(bg || FALLBACK, bpm);
     } else if (P.playing) {
       for (const e of tr.timeline) if (e.beat > P.lastBeat && e.beat <= b) fire(e, bpm);
     }
@@ -123,6 +127,13 @@ function step() {
     const sec = tr.sections.filter((s) => s.start <= b).at(-1);
     $("#nowTrack").textContent = `${lead.load.artist ? lead.load.artist + " — " : ""}${lead.load.title || ""}`;
     $("#nowSection").textContent = `${t("deck")} ${lead.n} · ${sec ? sec.label : ""} · ${Math.round(bpm)} BPM`;
+  } else if (lead) {
+    // Tema sin efectos en la sesión: el efecto básico al BPM del deck (nunca a oscuras mientras suena).
+    const bpm = lead.bpm || 120;
+    if (P.leadKey !== key) fire({ ...FALLBACK, params: { ...FALLBACK.params, bpm } }, bpm, t("efecto básico"));
+    P.lastBeat = null;
+    $("#nowTrack").textContent = lead.load ? `${lead.load.artist ? lead.load.artist + " — " : ""}${lead.load.title || ""}` : "";
+    $("#nowSection").textContent = `${t("deck")} ${lead.n} · ${Math.round(bpm)} BPM`;
   } else {
     if (P.leadKey !== key && P.stage) P.stage.applyCommand({ fx: "twinkle", color: "#26262B", density: 0.05 });
     P.lastBeat = null;

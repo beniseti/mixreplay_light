@@ -407,7 +407,7 @@ function parseMixer(m) {
   const b64 = (x) => Uint8Array.from(atob(x || ""), (ch) => ch.charCodeAt(0));
   for (const [p, w] of Object.entries(m.waves || {}))
     waves[p] = {perS: w.per_s, low: b64(w.low), mid: b64(w.mid), high: b64(w.high)};
-  return rows.length ? {decks: m.decks, rows, has, waves} : null;
+  return rows.length ? {decks: m.decks, rows, has, waves, initial: m.initial || []} : null;
 }
 
 const spinning = (d) => !!d && (d.playing === 1 || d.playing === true || (d.playing == null && d.fader != null && d.fader > AUDIBLE));
@@ -714,6 +714,8 @@ let lastCur = -1;
 const colorNote = (v) => v == null ? "" : v < 0.47 ? " graves" : v > 0.53 ? " agudos" : " apagado";
 function trackOnDeck(deck, t) {
   let cur = null;
+  // el que ya estaba en el deck al empezar a grabar (no tiene evento de carga) y, después, las cargas
+  for (const x of (MIX && MIX.initial) || []) if (x.deck === deck) cur = x;
   for (const e of events) { if (e.t > t) break; if (e.kind === "load" && e.deck === deck) cur = e.d; }
   return cur;
 }

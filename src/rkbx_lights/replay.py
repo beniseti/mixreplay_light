@@ -100,7 +100,10 @@ class SessionReplay:
             if a is not None:
                 self.analyses[path] = a
                 self.info[path] = item
-        self.loads: list[_Load] = []
+        # los que ya estaban en los decks al empezar a grabar, y las cargas de después
+        self.loads: list[_Load] = [
+            _Load(float(x.get("t") or 0.0), int(x.get("deck") or 0), x["anlz_path"], str(x.get("id") or x["anlz_path"]))
+            for x in mix.get("initial") or [] if x.get("anlz_path")]
         for t in session.get("tracks") or []:
             p = t.get("anlz_path")
             if not p or not t.get("at"):

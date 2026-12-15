@@ -40,6 +40,7 @@ class SessionRecorder:
         self._lock = threading.Lock()
         self._data: dict | None = None
         self.stem: str | None = None    # nombre base de los archivos de la sesión en curso
+        self._seen_decks: set[int] = set()  # decks de los que ya se sabe qué tema tienen
         self.mixer: MixerLog | None = None  # faders y EQ en el tiempo (revisión de mezclas)
         # Datos que añaden los complementos al `<sesión>.mix.json` al parar: clave → fn(temas cargados)
         self.mix_extras: dict[str, Callable[[list[dict]], object]] = {}
@@ -72,6 +73,7 @@ class SessionRecorder:
         with self._lock:
             self.stem = self._reserve_stem(now)
             self.mixer = MixerLog(self.decks, now)
+            self._seen_decks = set()
             self._data = {
                 "format_version": FORMAT_VERSION,
                 "started_at": _iso(now),
@@ -111,10 +113,11 @@ class SessionRecorder:
         if stem is None:
             stem = self._reserve_stem(datetime.fromisoformat(data["started_at"]))
         if mixer is not None:
-            mixer.waves = _track_waves(data.get("tracks") or [])
+            tracks = mixer.initial + (data.get("tracks") or [])
+            mixer.waves = _track_waves(tracks)
             for key, fn in list(self.mix_extras.items()):
                 try:
-                    mixer.extras[key] = fn(data.get("tracks") or [])
+                    mixer.extras[key] = fn(tracks)
                 except Exception:  # noqa: BLE001  (un complemento nunca impide guardar la sesión)
                     log.exception("No se pudieron añadir los datos de %s a la sesión", key)
         data["mixer_file"] = self._save_mixer(mixer, stem)
@@ -140,8 +143,21 @@ class SessionRecorder:
             if self.mixer is not None:
                 try:
                     self.mixer.add(snapshot)
+                    self._note_initial(snapshot)
                 except Exception:  # noqa: BLE001
                     log.exception("No se pudo registrar el mezclador")
+
+    def _note_initial(self, snapshot) -> None:
+        """Apunta el tema que ya tenía cada deck al empezar (o al conectar): no hay evento de carga,
+        y sin él la revisión y la vista previa no saben qué suena en ese deck."""
+        for n in range(1, self.decks + 1):
+            d = snapshot.deck(n) if n not in self._seen_decks else None
+            path = getattr(d, "track_path", None)
+            if path:
+                self._seen_decks.add(n)
+                t = max(0.0, (snapshot.wall - self.mixer.started).total_seconds())
+                self.mixer.initial.append({"t": round(t, 3), "deck": n, **self._track_info(d.track_id),
+                                           "anlz_path": path})
 
     def _save_mixer(self, mixer: MixerLog | None, stem: str) -> str | None:
         if mixer is None or not mixer.samples:
@@ -187,6 +203,7 @@ class SessionRecorder:
         d = self._data
         assert d is not None
         if isinstance(ev, TrackLoaded):
+            self._seen_decks.add(ev.deck)
             info = self._track_info(ev.track_id)
             d["tracks"].append({"at": _iso(ev.at), "deck": ev.deck, **info,
                                 "anlz_path": ev.track_path})

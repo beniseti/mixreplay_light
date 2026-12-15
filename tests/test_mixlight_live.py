@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from rkbx_practice.state import ConnectionMode, ConnectionStatus
 from rkbx_lights import requirements as req
@@ -196,3 +196,31 @@ def test_requirements_follow_dj_software_capabilities():
     r = req.check(st, capabilities=Capabilities(position=False))
     assert r.state == req.LIMITED and "Serato DJ" in r.message and r.missing == ("Serato DJ: posición",)
     assert req.check(st, capabilities=Capabilities()).state == req.OK          # Mixxx, VirtualDJ
+
+
+def test_tracks_loaded_before_recording(tmp_path):
+    """El tema que ya estaba en un deck al empezar a grabar también lleva sus datos (sin ser una carga)."""
+    from rkbx_practice.config import SessionConfig
+    from rkbx_practice.events import TrackLoaded
+    from rkbx_practice.history.recorder import SessionRecorder
+    from rkbx_practice.state import DeckState, LiveSnapshot, MixerState
+    a = techno_analysis()
+    rec = SessionRecorder(tmp_path, None, SessionConfig(), decks=2)
+    rec.mix_extras["lights"] = lambda tracks: session_lights_block(tracks, lambda p: a)
+    rec.start("prueba")
+    t0 = rec.mixer.started
+
+    def snap(s, path2):
+        return LiveSnapshot(s, t0 + timedelta(seconds=s), (
+            DeckState(1, track_path="/a/ANLZ1.DAT", track_id="11", bpm=120.0, position_s=s, fader=1.0, playing=True),
+            DeckState(2, track_path=path2, fader=0.0)), MixerState())
+    rec.sample(snap(0.1, None))
+    rec.handle([TrackLoaded(2, "22", "/a/ANLZ2.DAT", t0 + timedelta(seconds=1), 1.0)])
+    rec.sample(snap(2.0, "/a/ANLZ2.DAT"))
+    path = rec.stop([])
+    data = json.loads(path.read_text(encoding="utf-8"))
+    mix = json.loads((path.parent / data["mixer_file"]).read_text(encoding="utf-8"))
+    assert [(x["deck"], x["id"]) for x in mix["initial"]] == [(1, "11")]
+    assert [x["deck"] for x in data["tracks"]] == [2]
+    assert set(mix["lights"]["tracks"]) == {"/a/ANLZ1.DAT", "/a/ANLZ2.DAT"}
+    assert SessionReplay(data, mix).snapshot_at(0.5).deck(1).track_id == "11"
