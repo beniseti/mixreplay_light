@@ -4,8 +4,8 @@
 
 Hace lo mismo que un laminador, en pequeño: pasa la pieza a vóxeles (las partes que se solapan
 cuentan una vez), deja macizos los perímetros y las capas de arriba y abajo, y el resto al % de
-relleno. Los valores que salen están copiados en ``shop_pricing.PRINT_PIECES``. Es una estimación:
-manda lo que diga el laminador (se corrige en la pestaña «Piezas 3D» del panel de costes).
+relleno. La tienda usa 25 g cada 15 cm (dato del usuario); de aquí solo sale la base de la vertical
+(``printing.base_grams``). Se cambia en «Perfil impreso en 3D» del panel de costes.
 """
 
 from __future__ import annotations

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tienda Mixlight · controladores a medida</title>
-<meta name="description" content="Controladores de luces Mixlight hechos a medida de tu escenario: tiras, acabado y fuente calculados a partir de tu montaje.">
+<meta name="description" content="Controladores de luces Mixlight hechos a medida de tu escenario: cada uno con su fuente y hasta 4 tiras con la forma que quieras.">
 <link rel="stylesheet" href="/mixlight/static/mixlight.css">
 <link rel="stylesheet" href="/mixlight/tienda/shop.css">
 </head>
@@ -24,7 +24,8 @@
   <section class="hero">
     <span class="kicker">// Tienda · controladores a medida</span>
     <h1>Tu escenario, listo para encender</h1>
-    <p>Cada controlador maneja hasta 4 tiras. Con el largo de tus tiras y la distancia entre LEDs calculamos el resto: cuántos controladores, las tiras cortadas a medida y la fuente. Elige la distancia entre LEDs y el acabado y verás el precio al momento.</p>
+    <p>Cada controlador lleva su propia fuente y hasta 4 tiras. Elige el largo y la forma de cada tira y calculamos el resto: cuántos controladores, la potencia de cada fuente y el precio.</p>
+    <p>Las formas se imprimen en 3D en piezas que se montan encajándolas, sin pegamento ni tornillos.</p>
   </section>
 
   <div class="layout2">
@@ -36,11 +37,16 @@
         </div>
         <svg class="stage" id="stage" viewBox="0 0 400 300" role="img" aria-label="Vista desde arriba del montaje"></svg>
         <p class="muted small" id="srcHint" style="margin:8px 0"></p>
+        <div id="builder" class="builder"></div>
         <div class="row">
-          <button id="pasteBtn" type="button">Pegar JSON…</button>
-          <label class="btn" style="cursor:pointer">Subir archivo<input type="file" id="fileIn" accept="application/json,.json" hidden></label>
+          <button id="addCtrl" type="button">＋ Añadir controlador</button>
           <button id="exampleBtn" type="button">Usar el ejemplo</button>
         </div>
+        <details style="margin-top:10px"><summary class="small muted">Traer un montaje de Mixlight (JSON)</summary>
+          <div class="row" style="margin-top:8px">
+            <button id="pasteBtn" type="button">Pegar JSON…</button>
+            <label class="btn" style="cursor:pointer">Subir archivo<input type="file" id="fileIn" accept="application/json,.json" hidden></label>
+          </div></details>
         <p class="msg" id="layoutMsg"></p>
       </section>
 
@@ -51,28 +57,15 @@
       </section>
 
       <section class="panel">
-        <h2>2 · Acabado</h2>
+        <h2>2 · Perfil de las tiras</h2>
+        <p class="muted small" style="margin:-4px 0 10px">El perfil impreso en 3D es el básico y sirve para todas las formas. El de aluminio solo existe recto: se puede elegir en las tiras rectas y verticales.</p>
         <div class="choices" id="finishes"></div>
-      </section>
-
-      <section class="panel">
-        <h2>3 · Fuente de alimentación</h2>
-        <div class="row" style="align-items:flex-end">
-          <label class="f" style="flex:1 1 260px">Fuente
-            <select id="psu"></select>
-          </label>
-          <div style="flex:1 1 260px" class="small">
-            <div class="row" style="justify-content:space-between"><span class="muted">Consumo estimado</span><b class="mono" id="watts">–</b></div>
-            <div class="meter" style="margin-top:6px"><i id="wattsBar" style="width:0"></i></div>
-            <div class="muted" id="psuHint" style="margin-top:4px"></div>
-          </div>
-        </div>
       </section>
 
       <section class="panel">
         <h2>Resumen de cada tira</h2>
         <div class="tablewrap"><table>
-          <thead><tr><th>Tira</th><th class="num">Largo</th><th class="num">Puntos de luz</th><th class="num">Controlador</th></tr></thead>
+          <thead><tr><th>Tira</th><th>Perfil</th><th class="num">Largo</th><th class="num">Puntos de luz</th><th class="num">Controlador</th></tr></thead>
           <tbody id="stripRows"></tbody>
         </table></div>
       </section>
@@ -99,7 +92,7 @@
   <section class="panel" id="myQuotes" hidden>
     <h2>Mis presupuestos</h2>
     <div class="tablewrap"><table>
-      <thead><tr><th>Fecha</th><th>Tiras</th><th>Densidad</th><th>Acabado</th><th class="num">Total</th><th>Estado</th></tr></thead>
+      <thead><tr><th>Fecha</th><th>Tiras</th><th>Densidad</th><th>Perfil</th><th class="num">Total</th><th>Estado</th></tr></thead>
       <tbody id="quoteRows"></tbody>
     </table></div>
   </section>
@@ -125,7 +118,9 @@ const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<
 let CUR = "EUR";
 const money = (v) => Number(v || 0).toLocaleString(LOCALE, {style: "currency", currency: CUR});
 const qtyFmt = (q, unit) => unit === "m" ? q.toLocaleString(LOCALE, {maximumFractionDigits: 2}) + " m" : String(Math.round(q * 100) / 100);
-const SHAPES = {line: "Recta", vline: "Vertical", arc: "Arco", circle: "Círculo", corner: "Esquina", rect: "Rectángulo"};
+const SHAPES = {line: "Recta", vline: "Vertical", arc: "Arco", circle: "Círculo", corner: "Esquina", rect: "Rectángulo", chain: "Compuesta"};
+const PIECE = {line: "Recta", curve: "Curva", corner: "Esquina", length: "Largo", remove: "Quitar"};
+const STRAIGHT = ["line", "vline"];
 
 async function api(method, path, body) {
   const opt = {method, headers: {"X-Requested-With": "rkbx", "X-Lang": LANG}, credentials: "same-origin"};
@@ -138,22 +133,93 @@ async function api(method, path, body) {
 }
 function say(el, text, kind) { el.textContent = text || ""; el.className = "msg" + (kind ? " " + kind : ""); }
 
-let OPTS = null, LAYOUT = null, RESULT = null;
-const state = {strip_type: null, finish: null, psu: "auto"};
+let OPTS = null, LAYOUT = null, RESULT = null, FIG = null;
+const state = {strip_type: null, finish: null};
 
 // ------------------------------------------------------------ montaje
 function setLayout(layout, source) {
   if (!layout || !Array.isArray(layout.strips) || !layout.strips.length) throw new Error("El montaje no tiene tiras");
-  LAYOUT = layout;
+  LAYOUT = split(JSON.parse(JSON.stringify(layout)));
   const labels = {escenario: "Del escenario", example: "Ejemplo", pasted: "Pegado", file: "Archivo"};
   const hints = {
     escenario: "Montaje enviado desde el editor de escenario.",
-    example: "Montaje de ejemplo: 3 tiras rectas de 70 cm y un arco. Pega o sube el tuyo, o ábrelo desde el Escenario.",
+    example: "Montaje de ejemplo: 3 tiras rectas de 70 cm y una con forma compuesta. Cámbialo a tu gusto aquí debajo.",
     pasted: "Montaje pegado a mano.", file: "Montaje leído del archivo."};
   $("srcTag").textContent = labels[source] || source;
   $("srcHint").textContent = hints[source] || "";
+  renderBuilder();
   recalc();
 }
+// Cada controlador, con sus tiras (como mucho las que admite): si un montaje trae más, se reparten
+function split(l) {
+  const max = OPTS.max_strips_per_board, n = Math.max(1, (l.controllers || []).length), groups = [];
+  for (let c = 0; c < n; c++) {
+    const own = l.strips.filter((s) => { const k = Number(s.controller) || 0; return (k >= 0 && k < n ? k : 0) === c; });
+    do groups.push(own.splice(0, max)); while (own.length);
+  }
+  groups.forEach((g, c) => g.forEach((s) => { s.controller = c; }));
+  l.controllers = groups.map((_, c) => (l.controllers || [])[c] || {name: `Placa ${c + 1}`});
+  l.strips = groups.flat();
+  return l;
+}
+const lengthOf = (s) => Number(s.length_cm) || (Number(s.leds) || 14) * 5;
+
+// ------------------------------------------------------------ montador: controladores y sus tiras
+function renderBuilder() {
+  const max = OPTS.max_strips_per_board;
+  $("builder").innerHTML = LAYOUT.controllers.map((_, c) => {
+    const own = LAYOUT.strips.map((s, i) => [s, i]).filter(([s]) => s.controller === c);
+    return `<div class="ctrl"><div class="row" style="justify-content:space-between">
+        <h3>Controlador ${c + 1}</h3><span class="small muted">${own.length} de ${max} tiras</span></div>
+      <div class="small" data-power="${c}"></div>
+      ${own.map(([s, i]) => `<div class="strip" data-i="${i}"><div class="row">
+        <b>Tira ${i + 1}</b>
+        <label class="f">Forma<select data-f="shape">${Object.entries(SHAPES).map(([k, v]) => `<option value="${k}" ${k === (s.shape || "line") ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+        ${s.shape === "chain" ? "" : `<label class="f">Largo (cm)<input type="number" data-f="length" min="5" max="2000" step="5" value="${lengthOf(s)}"></label>`}
+        ${STRAIGHT.includes(s.shape || "line") ? `<label class="f">Perfil<select data-f="finish">${OPTS.finishes.map((f) => `<option value="${esc(f.id)}" ${f.id === (s.finish || state.finish) ? "selected" : ""}>${esc(f.label)}</option>`).join("")}</select></label>`
+          : `<span class="tag">Impresa en 3D</span>`}
+        <button type="button" class="danger" data-f="del" title="Quitar" aria-label="Quitar">✕</button></div>
+        ${s.shape === "chain" ? `<div data-chain></div>` : ""}</div>`).join("")}
+      <div class="row">${own.length < max ? `<button type="button" data-addstrip="${c}">＋ Añadir tira</button>` : ""}
+        ${LAYOUT.controllers.length > 1 ? `<button type="button" class="danger" data-delctrl="${c}">Quitar controlador</button>` : ""}</div></div>`;
+  }).join("");
+  $("addCtrl").disabled = LAYOUT.controllers.length >= 4;
+  const redo = () => { renderBuilder(); recalc(); };
+  $("builder").querySelectorAll("[data-i]").forEach((el) => {
+    const i = +el.dataset.i, s = LAYOUT.strips[i], get = (f) => el.querySelector(`[data-f="${f}"]`);
+    get("shape").onchange = (e) => {
+      const length = Math.round(lengthOf(s));
+      s.shape = e.target.value;
+      for (const k of ["bend", "split", "ratio", "pieces", "leds", "pixels", "finish"]) delete s[k];
+      if (s.shape === "chain") { s.pieces = FIG.exampleChain(); delete s.length_cm; } else s.length_cm = s.shape === "circle" ? Math.max(120, length) : s.shape === "arc" ? Math.max(60, length) : length;
+      redo();
+    };
+    if (get("length")) get("length").onchange = (e) => { s.length_cm = Math.min(2000, Math.max(5, Number(e.target.value) || 5)); delete s.leds; delete s.pixels; redo(); };
+    if (get("finish")) get("finish").onchange = (e) => { s.finish = e.target.value; recalc(); };
+    get("del").onclick = () => { if (LAYOUT.strips.length > 1) { LAYOUT.strips.splice(i, 1); redo(); } };
+    get("del").disabled = LAYOUT.strips.length < 2;
+    const host = el.querySelector("[data-chain]");
+    if (host) { s.pieces = Array.isArray(s.pieces) && s.pieces.length ? s.pieces : FIG.exampleChain(); FIG.chainEditor(host, s.pieces, PIECE, recalc); }
+  });
+  $("builder").querySelectorAll("[data-addstrip]").forEach((b) => b.onclick = () => { addStrip(+b.dataset.addstrip); redo(); });
+  $("builder").querySelectorAll("[data-delctrl]").forEach((b) => b.onclick = () => {
+    const c = +b.dataset.delctrl, left = LAYOUT.strips.filter((s) => s.controller !== c);
+    if (!left.length) return;
+    LAYOUT.strips = left;
+    LAYOUT.strips.forEach((s) => { if (s.controller > c) s.controller--; });
+    LAYOUT.controllers.splice(c, 1);
+    redo();
+  });
+}
+function addStrip(c) {
+  const k = LAYOUT.strips.length;
+  LAYOUT.strips.push({shape: "line", length_cm: 70, controller: c, x: (k % 4 + .5) / 4, y: (Math.floor(k / 4) % 5 + .75) / 5.5});
+}
+$("addCtrl").onclick = () => {
+  LAYOUT.controllers.push({name: `Placa ${LAYOUT.controllers.length + 1}`});
+  addStrip(LAYOUT.controllers.length - 1);
+  renderBuilder(); recalc();
+};
 
 async function loadLayout() {
   const q = new URLSearchParams(location.search);
@@ -166,33 +232,7 @@ async function loadLayout() {
   setLayout(await api("GET", "../api/shop/example-layout"), "example");
 }
 
-// vista desde arriba (misma geometría que layout.shape_local)
-function shapeLocal(s, t, L) {
-  if (s.reverse) t = 1 - t;
-  const shape = s.shape || "line";
-  const bend = s.bend ?? (shape === "arc" ? 180 : shape === "corner" ? 90 : 0);
-  if (shape === "arc" || shape === "circle") {
-    const deg = shape === "circle" ? 360 : Math.min(360, Math.abs(bend));
-    if (deg < 1) return [(t - .5) * L, 0];
-    const th = deg * Math.PI / 180, r = L / th, ph = (t - .5) * th, sg = shape === "arc" && bend < 0 ? -1 : 1;
-    return [r * Math.sin(ph), sg * (r * (1 + Math.cos(th / 2)) / 2 - r * Math.cos(ph))];
-  }
-  if (shape === "corner") {
-    const sp = Math.min(.95, Math.max(.05, s.split ?? .5)), be = bend * Math.PI / 180, cb = Math.cos(be), sb = Math.sin(be);
-    const cu = sp * L + (1 - sp) * L * cb, cv = (1 - sp) * L * sb;
-    const mu = (Math.min(0, cu) + Math.max(sp * L, cu)) / 2, mv = (Math.min(0, cv) + Math.max(0, cv)) / 2;
-    const [u, v] = t <= sp ? [t * L, 0] : [sp * L + (t - sp) * L * cb, (t - sp) * L * sb];
-    return [u - mu, v - mv];
-  }
-  if (shape === "rect") {
-    const k = Math.min(10, Math.max(.1, s.ratio ?? 2)), w = L * k / (2 * (k + 1)), h = L / (2 * (k + 1)), d = t * L;
-    if (d <= w) return [-w / 2 + d, -h / 2];
-    if (d <= w + h) return [w / 2, -h / 2 + (d - w)];
-    if (d <= 2 * w + h) return [w / 2 - (d - w - h), h / 2];
-    return [-w / 2, h / 2 - (d - 2 * w - h)];
-  }
-  return [(t - .5) * L, 0];
-}
+// vista desde arriba
 function drawStage() {
   const svg = $("stage");
   if (!LAYOUT) return;
@@ -208,16 +248,15 @@ function drawStage() {
   }
   const n = LAYOUT.strips.length;
   LAYOUT.strips.forEach((s, i) => {
-    const L = (Number(s.length_cm) || (Number(s.leds) || 14) * 5) / 100;
-    const cx = (s.x ?? .5) * W, cy = (s.y ?? (i + 1) / (n + 1)) * D, a = (s.angle || 0) * Math.PI / 180;
+    const pts = FIG.trace({...s, y: s.y ?? (i + 1) / (n + 1)}, W, D).map((q) => [q[0] * k, q[1] * k]);
+    if (!pts.length) return;
     const px = RESULT && RESULT.strips[i] ? RESULT.strips[i].pixels : (s.leds || 14);
-    const pt = (t) => { const [u, v] = shapeLocal(s, t, L); return [(cx + Math.cos(a) * u - Math.sin(a) * v) * k, (cy + Math.sin(a) * u + Math.cos(a) * v) * k]; };
-    let d = "";
-    for (let j = 0; j <= 48; j++) { const [x, y] = pt(j / 48); d += (j ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1); }
-    out += `<path d="${d}" fill="none" stroke="#FF9A6C" stroke-opacity=".35" stroke-width="7" stroke-linecap="round"/>`;
-    for (let j = 0; j < px; j++) { const [x, y] = pt((j + .5) / px); out += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.9" fill="#F5F5F2"/>`; }
-    const [x0, y0] = pt(0);
-    out += `<text x="${x0.toFixed(1)}" y="${(y0 - 7).toFixed(1)}" fill="#F0632F" font-size="11" font-family="monospace">${i + 1}</text>`;
+    if (s.shape === "vline") out += `<circle cx="${pts[0][0]}" cy="${pts[0][1]}" r="6" fill="#F5F5F2" stroke="#FF9A6C" stroke-opacity=".5" stroke-width="5"/>`;
+    else {
+      out += `<path d="${FIG.svgPath(pts)}" fill="none" stroke="#FF9A6C" stroke-opacity=".35" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`;
+      for (const [x, y] of FIG.along(pts, Math.min(400, px))) out += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.9" fill="#F5F5F2"/>`;
+    }
+    out += `<text x="${pts[0][0].toFixed(1)}" y="${(pts[0][1] - 9).toFixed(1)}" fill="#F0632F" font-size="11" font-family="monospace">${i + 1}</text>`;
   });
   svg.innerHTML = out;
 }
@@ -241,14 +280,13 @@ function renderOptions() {
     <label class="choice"><input type="radio" name="finish" value="${esc(f.id)}" ${f.id === state.finish ? "checked" : ""}>
       <span class="swatch ${esc(f.id)}"></span>
       <b>${esc(f.label)}</b>
-      <span class="meta">${f.price_per_m ? "+ " + money(f.price_per_m) + "/m" : "Sin coste añadido"}</span></label>`).join("");
-  $("psu").innerHTML = `<option value="auto">Automática (la más pequeña que basta)</option>` +
-    OPTS.psus.map((p) => `<option value="${esc(p.id)}">${esc(p.label)} · ${money(p.price)}</option>`).join("") +
-    `<option value="none">Sin fuente (tengo la mía)</option>`;
-  $("psu").value = state.psu;
+      <span class="meta">${f.printed ? "Piezas que encajan, para cualquier forma" : "Solo tiras rectas y verticales"}</span>
+      <span class="meta">${money(f.price_per_m)}/m</span></label>`).join("");
   document.querySelectorAll("input[name=density]").forEach((el) => el.onchange = () => { state.strip_type = el.value; recalc(); });
-  document.querySelectorAll("input[name=finish]").forEach((el) => el.onchange = () => { state.finish = el.value; recalc(); });
-  $("psu").onchange = () => { state.psu = $("psu").value; recalc(); };
+  document.querySelectorAll("input[name=finish]").forEach((el) => el.onchange = () => {
+    state.finish = el.value;                        // para todas las rectas y verticales; luego se cambia una a una
+    if (LAYOUT) { LAYOUT.strips.forEach((s) => delete s.finish); renderBuilder(); recalc(); }
+  });
 }
 
 // ------------------------------------------------------------ cálculo
@@ -270,27 +308,31 @@ async function recalc() {
 function render() {
   const r = RESULT;
   $("stripRows").innerHTML = r.strips.map((s) => `<tr>
-    <td>Tira ${s.index} · ${esc(SHAPES[s.shape] || s.shape)}</td><td class="num">${s.length_cm} cm</td>
+    <td>Tira ${s.index} · ${esc(SHAPES[s.shape] || s.shape)}</td><td>${esc(s.finish_label)}</td><td class="num">${s.length_cm} cm</td>
     <td class="num">${s.pixels}</td><td class="num">${s.controller}</td></tr>`).join("") +
-    `<tr><td><b>${r.strips.length} ${r.strips.length === 1 ? "tira" : "tiras"}</b></td><td class="num"><b>${r.meters.toLocaleString(LOCALE)} m</b></td><td class="num"><b>${r.pixels}</b></td><td class="num"><b>${r.boards}</b></td></tr>`;
-  // Presupuesto sencillo: controladores, tiras y fuente (el desglose técnico solo lo ve el administrador)
+    `<tr><td><b>${r.strips.length} ${r.strips.length === 1 ? "tira" : "tiras"}</b></td><td></td><td class="num"><b>${r.meters.toLocaleString(LOCALE)} m</b></td><td class="num"><b>${r.pixels}</b></td><td class="num"><b>${r.boards}</b></td></tr>`;
+  // Presupuesto sencillo: controladores, sus fuentes, tiras y perfiles (el desglose técnico solo lo ve el administrador)
   const g = r.groups || {};
   const rows = [
     [`${r.boards} ${r.boards === 1 ? "controlador Mixlight" : "controladores Mixlight"}`,
      "Montados y probados, con cables y conectores. Hasta 4 tiras cada uno.", g.controller],
-    [`Tiras LED · ${r.meters.toLocaleString(LOCALE)} m`,
-     `Cortadas a medida, ${esc(r.finish.label.toLowerCase())}. ${r.pixels} puntos de luz.`, g.strips],
+    [r.boards === 1 ? "Su fuente de alimentación" : `${r.boards} fuentes, una por controlador`,
+     esc(r.controllers.filter((c) => c.psu).map((c) => c.psu_label).join(" · ")), g.psu],
+    [`Tiras LED · ${r.meters.toLocaleString(LOCALE)} m`, `Cortadas a medida. ${r.pixels} puntos de luz.`, g.strips],
+    ["Perfiles", r.strips.some((s) => s.printed) ? `${esc(r.finish.label)}. Lo impreso en 3D llega en piezas que se montan encajándolas.` : esc(r.finish.label), g.profile],
   ];
-  if (r.power.psu) rows.push(["Fuente de alimentación", `${esc(r.power.psu_label)}, suficiente para todo el montaje.`, g.psu]);
   $("lines").innerHTML = rows.map(([t, d, v]) => `<tr><td><b>${t}</b><div class="muted small">${d}</div></td>
     <td class="num">${money(v || 0)}</td></tr>`).join("");
   $("total").textContent = money(r.totals.total);
-  const p = r.power;
-  $("watts").textContent = `${Math.round(p.needed_w)} W`;
-  const psuW = (OPTS.psus.find((x) => x.id === p.psu) || {}).watts;
-  $("wattsBar").style.width = psuW ? Math.min(100, p.needed_w / psuW * 100) + "%" : "100%";
-  $("psuHint").textContent = p.psu_label ? `Fuente: ${p.psu_label}` : "";
-  $("warnings").innerHTML = r.warnings.map((w) => `<div class="warn ${/no_psu|psu_small|psu_volts|too_many/.test(w.code) ? "bad" : ""}">${esc(w.text)}</div>`).join("");
+  r.controllers.forEach((c, i) => {
+    const el = $("builder").querySelector(`[data-power="${i}"]`);
+    if (!el) return;
+    const w = Math.min(100, c.watts / c.max_w * 100), over = c.watts > c.max_w;
+    el.innerHTML = `<div class="row" style="justify-content:space-between"><span>${c.meters.toLocaleString(LOCALE)} m · gasta ${Math.ceil(c.watts)} W de ${Math.round(c.max_w)} W</span>
+      <span class="muted">${c.psu_label ? esc(c.psu_label) : "Ninguna fuente llega"}</span></div>
+      <div class="meter ${over ? "over" : ""}"><i style="width:${w}%"></i></div>`;
+  });
+  $("warnings").innerHTML = r.warnings.map((w) => `<div class="warn ${/no_psu|board_power|too_many/.test(w.code) ? "bad" : ""}">${esc(w.text)}</div>`).join("");
   drawStage();
 }
 
@@ -330,7 +372,7 @@ $("exampleBtn").onclick = async () => setLayout(await api("GET", "../api/shop/ex
 
 (async function init() {
   try {
-    OPTS = await api("GET", "../api/shop/options");
+    [OPTS, FIG] = await Promise.all([api("GET", "../api/shop/options"), import("./figures.js")]);
   } catch (e) { say($("layoutMsg"), e.message, "bad"); return; }
   document.querySelectorAll("a[data-pfx]").forEach((a) => { const h = a.getAttribute("href"); if (!h.startsWith("/en/")) a.href = PFX + h; });
   $("loginLink").hidden = OPTS.logged_in;

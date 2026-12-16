@@ -1,7 +1,7 @@
 """Tienda de controladores Mixlight a medida (web y API). El cálculo está en :mod:`.shop_pricing`.
 
-Decisiones del usuario (diciembre 2026): configurador a partir del montaje del Escenario (densidad,
-acabado, fuente); **panel de administrador** para calcular costes, con opciones y costes como valores
+Decisiones del usuario (diciembre 2026): configurador a partir del montaje del Escenario (densidad y
+perfil; cada controlador, con su fuente); **panel de administrador** para calcular costes, con opciones y costes como valores
 editables (versionados); **el pago queda desactivado** (se decide más tarde: Paddle no vende
 hardware): se puede guardar el pedido como presupuesto, sin cobrar.
 
@@ -83,7 +83,11 @@ EN = {
     "Falta el artículo en {field}": "Item missing in {field}",
     "El artículo {id} no existe ({field})": "Item {id} doesn't exist ({field})",
     "La figura dibujada necesita al menos dos puntos": "The drawn figure needs at least two points",
-    "El filamento {id} no existe ({field})": "Filament {id} doesn't exist ({field})",
+    "La forma compuesta necesita al menos una pieza": "The combined shape needs at least one piece",
+    "El enlace de compra debe empezar por http:// o https:// ({field})":
+        "The purchase link must start with http:// or https:// ({field})",
+    "El primer perfil tiene que servir para todas las formas ({field})":
+        "The first profile must work for every shape ({field})",
     "Hace falta al menos un elemento en {field}": "At least one entry is needed in {field}",
     "Elemento no válido en {field}": "Invalid entry in {field}",
     "Identificador vacío o repetido en {field}": "Empty or repeated ID in {field}",
@@ -100,19 +104,19 @@ EN = {
     "Cámbialo en «Mis tiras» al recibirla.":
         "Strip {n}: with this density it will have {pixels} light points (your layout says {layout}). "
         "Change it in “My strips” when it arrives.",
-    "La placa {n} lleva {k} tiras y cada controlador admite {max}: se añaden {extra} más":
-        "Board {n} has {k} strips and each controller takes {max}: {extra} more added",
-    "La placa {n} no tiene tiras": "Board {n} has no strips",
-    "Hacen falta {boards} placas y Mixlight usa como mucho {max} a la vez":
-        "{boards} boards are needed and Mixlight uses up to {max} at once",
-    "Ninguna fuente de {volts} V del catálogo da {watts} W: escríbenos para dividir la alimentación":
-        "No {volts} V power supply in the catalogue gives {watts} W: write to us to split the power",
-    "La fuente elegida es de {psu} V y la tira de {volts} V":
-        "The chosen power supply is {psu} V and the strip is {volts} V",
-    "La fuente elegida ({psu} W) se queda corta: hacen falta {watts} W":
-        "The chosen power supply ({psu} W) is too small: {watts} W are needed",
-    "Sin fuente: necesitas una de {volts} V y al menos {watts} W":
-        "No power supply: you need a {volts} V one of at least {watts} W",
+    "Tira {n}: una curva de {deg}° necesita al menos {cm} cm para imprimirla":
+        "Strip {n}: a {deg}° curve needs at least {cm} cm to be printed",
+    "El controlador {n} lleva {k} tiras y cada uno admite {max}: se añaden {extra} más":
+        "Controller {n} has {k} strips and each one takes {max}: {extra} more added",
+    "El controlador {n} no tiene tiras": "Controller {n} has no strips",
+    "Las tiras del controlador {n} gastan {watts} W y cada controlador aguanta {max} W: "
+    "pasa alguna a otro controlador":
+        "The strips on controller {n} use {watts} W and each controller can handle {max} W: "
+        "move one to another controller",
+    "Hacen falta {boards} controladores y Mixlight usa como mucho {max} a la vez":
+        "{boards} controllers are needed and Mixlight uses up to {max} at once",
+    "Ninguna fuente de {volts} V del catálogo da los {watts} W del controlador {n}":
+        "No {volts} V power supply in the catalogue gives the {watts} W controller {n} needs",
 }
 i18n.EN.update(EN)
 
@@ -229,6 +233,11 @@ def register(app: FastAPI) -> None:
     def shop_css():
         return Response((WEB / "mixlight_shop.css").read_text(encoding="utf-8"), media_type="text/css",
                         headers={"Cache-Control": "public, max-age=3600"})
+
+    @app.get("/mixlight/tienda/figures.js")
+    def shop_figures():
+        return Response((WEB / "mixlight_figures.js").read_text(encoding="utf-8"), media_type="text/javascript",
+                        headers={"Cache-Control": "no-cache"})
 
     @app.get("/mixlight/admin/costes", response_class=HTMLResponse)
     def costs_page(request: Request):

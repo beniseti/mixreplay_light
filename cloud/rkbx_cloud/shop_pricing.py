@@ -1,27 +1,29 @@
 """Tienda de controladores Mixlight: cálculo del carrito a partir de un montaje de luces (sin web).
 
-Decisiones del usuario (diciembre 2026): se venden controladores Mixlight a medida; el carrito sale
-del Escenario (el JSON de ``lights.layout``); el cliente elige la **densidad** (LEDs por metro), el
-**acabado** (LED sin cubrir, tira con difusor…) y la **fuente** (o «automática»). Todas las opciones
-y los costes son **valores editables** en el panel de administrador (``/mixlight/admin/costes``):
-aquí solo hay valores iniciales (:data:`DEFAULT_SETTINGS`). **El pago está desactivado** (se decide
-más tarde: Paddle no vende hardware); se puede guardar el presupuesto.
+Decisiones del usuario (diciembre 2026): se venden controladores Mixlight a medida; el montaje sale
+del Escenario (el JSON de ``lights.layout``) o se hace en la tienda; el cliente elige la **densidad**
+(LEDs por metro) y el **perfil** de cada tira. Todas las opciones y los costes son **valores
+editables** en el panel de administrador (``/mixlight/admin/costes``), con el enlace de compra de cada
+artículo: aquí solo hay valores iniciales (:data:`DEFAULT_SETTINGS`). **El pago está desactivado** (se
+decide más tarde: Paddle no vende hardware); se puede guardar el presupuesto.
 
 Precio de venta de cada artículo: ``price`` fijo (PVP con IVA) o, si no lo tiene,
 ``coste × (1 + margen) × (1 + IVA)``, con el margen del artículo (``margin_pct``) o el general.
 
-Cálculo (:func:`quote`):
+Cálculo (:func:`quote`), **todo por metro**:
 
-- **Tira**: el largo de cada tira (``length_cm``; sin él, ``leds × 5 cm`` como en ``layout.py``) se
-  redondea hacia arriba al **corte mínimo** del tipo de tira (``leds_per_cut`` LEDs); los **puntos
-  de luz** son LEDs / ``leds_per_pixel`` (WS2811 de 12 V: 1 chip cada 3 LEDs).
-- **Acabado**: perfil recto o flexible por metro (las formas curvas —arco, círculo— usan el
-  flexible), piezas de esquina por forma (esquina 1, rectángulo 4), tapas por tira y clips por metro.
-- **Placas**: una por cada ``controllers[]`` (al menos una) y, si una placa lleva más tiras de las
-  que admite (``board.max_strips``, nunca más de :data:`MAX_STRIPS` del firmware), las que hagan falta.
+- **Controlador**: lleva hasta ``board.max_strips`` (4) tiras y **siempre su propia fuente**. Uno por
+  cada ``controllers[]`` (al menos uno) y los que hagan falta si alguno pasa de ese número de tiras.
+- **Fuente de cada controlador**: vatios por metro × metros de sus tiras + vatios de la placa, ×
+  (1 + margen de potencia) → la más pequeña del catálogo con la tensión de la tira que lo cubra.
+  Aviso si sus tiras gastan más de lo que aguanta la placa (``board.max_amps``: fusible y conector).
+- **Tira**: el largo se redondea hacia arriba al **corte mínimo** (``leds_per_cut`` LEDs); los
+  **puntos de luz** son LEDs / ``leds_per_pixel`` (WS2811 de 12 V: 1 chip cada 3 LEDs).
+- **Forma**: una de las de ``lights.layout`` o **compuesta** (``shape: "chain"``, ``pieces``: recta,
+  curva o esquina, una detrás de otra). ``chain`` y ``path`` solo existen en la tienda.
+- **Perfil**: el básico, con difusor, **impreso en 3D** en piezas que encajan (gramos por metro × €/kg),
+  vale para todas las formas; el de aluminio (``straight_only``), solo para rectas y verticales.
 - **Cables y conectores** por tira, **preparación** por tira y **gastos fijos** por pedido (envío).
-- **Fuente**: vatios por metro × metros + vatios por placa, × (1 + margen de potencia) → la fuente
-  más pequeña del catálogo con la misma tensión que la tira que lo cubra (aviso si ninguna basta).
 """
 
 from __future__ import annotations
@@ -38,6 +40,11 @@ MAX_TOTAL_STRIPS = 32
 MAX_LEDS = 1000           # puntos de luz por tira
 CM_PER_LED = 5.0          # largo por defecto de un punto de luz (layout.CM_PER_LED)
 SHAPES = ("line", "vline", "arc", "circle", "corner", "rect")
+SHOP_SHAPES = SHAPES + ("path", "chain")      # dibujada (simulador) y compuesta: no están en lights.layout
+STRAIGHT = ("line", "vline")                  # las únicas con perfil de aluminio
+CM_PER_45 = 15.0          # la pieza más cerrada que se imprime gira 45° en 15 cm (stl.py, «curva45»)
+MAX_POINTS = 500
+MAX_PIECES = 60
 UNITS = ("ud", "m", "pedido")
 
 # ------------------------------------------------------------------ valores iniciales (editables)
@@ -46,7 +53,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "vat_pct": 21.0,                 # IVA de España (los precios se muestran con IVA incluido)
     "default_margin_pct": 60.0,
     "power": {"margin_pct": 25.0, "board_watts": 1.0},
-    "board": {"part": "board", "max_strips": 4},       # la PCB de Mixlight tiene 4 salidas
+    # La PCB de Mixlight tiene 4 salidas, y su fusible y su conector de 12 V son de 5 A (60 W)
+    "board": {"part": "board", "max_strips": 4, "max_amps": 5.0},
     "cables": {"connector_part": "connector", "connectors_per_strip": 1,
                "cable_part": "cable", "cable_m_per_strip": 2.0,
                # partes separadas por cable (`gap_cm` de la tira): conectores en cada unión
@@ -64,38 +72,24 @@ DEFAULT_SETTINGS: dict[str, Any] = {
          "leds_per_m": 120, "leds_per_pixel": 3, "leds_per_cut": 3, "volts": 12, "watts_per_m": 24.0,
          "cost_per_m": 7.9, "margin_pct": None, "price_per_m": None, "default": False},
     ],
+    # Perfiles. El primero es el básico: lo llevan todas las formas que no admiten el elegido
     "finishes": [
-        {"id": "bare", "label": "LED sin cubrir", "label_en": "Bare LEDs",
-         "straight_part": None, "curved_part": None, "corner_part": None,
-         "end_caps_per_strip": 0, "clips_per_m": 0},
-        {"id": "diffuser", "label": "Tira con difusor (perfil de aluminio opal)",
-         "label_en": "Strip with diffuser (opal aluminium profile)",
-         "straight_part": "profile", "curved_part": "profile_flex", "corner_part": "corner",
-         "end_caps_per_strip": 2, "clips_per_m": 2},
-        {"id": "neon", "label": "Neón flexible de silicona", "label_en": "Flexible silicone neon",
-         "straight_part": "neon", "curved_part": "neon", "corner_part": None,
-         "end_caps_per_strip": 2, "clips_per_m": 3},
+        {"id": "printed", "label": "Perfil con difusor impreso en 3D", "label_en": "3D-printed profile with diffuser",
+         "part": None, "printed": True, "straight_only": False, "end_caps_per_strip": 0, "clips_per_m": 0},
+        {"id": "aluminium", "label": "Perfil de aluminio con difusor", "label_en": "Aluminium profile with diffuser",
+         "part": "profile", "printed": False, "straight_only": True, "end_caps_per_strip": 2, "clips_per_m": 2},
     ],
-    # Formas de tira: «curved» usa la pieza curva del acabado; «corners» = piezas de esquina
-    "shapes": {
-        "line": {"curved": False, "corners": 0}, "vline": {"curved": False, "corners": 0},
-        "arc": {"curved": True, "corners": 0}, "circle": {"curved": True, "corners": 0},
-        "corner": {"curved": False, "corners": 1}, "rect": {"curved": False, "corners": 4},
-    },
+    # Perfil impreso en 3D, por metro (dato del usuario: 25 g cada 15 cm). Las verticales llevan además
+    # la base cónica (60 g, estimado con `cloud/tools/estimate_print_grams.py`).
+    "printing": {"piece_cm": 15.0, "piece_grams": 25.0, "cost_per_kg": 20.0, "base_grams": 60.0,
+                 "margin_pct": None, "price_per_m": None, "url": ""},
     # Artículos: coste unitario (ud, m o pedido) y, opcional, margen propio o PVP fijo (con IVA)
     "parts": {
         "board": {"label": "Controlador Mixlight (ESP32, 4 salidas, fusible)",
                   "label_en": "Mixlight controller (ESP32, 4 outputs, fuse)",
                   "unit": "ud", "cost": 16.5, "margin_pct": None, "price": 49.0},
-        "profile": {"label": "Perfil de aluminio con difusor opal", "label_en": "Aluminium profile with opal diffuser",
-                    "unit": "m", "cost": 3.2, "margin_pct": None, "price": None},
-        "profile_flex": {"label": "Perfil flexible con difusor (formas curvas)",
-                         "label_en": "Flexible diffuser profile (curved shapes)",
-                         "unit": "m", "cost": 4.8, "margin_pct": None, "price": None},
-        "corner": {"label": "Pieza de esquina del perfil", "label_en": "Profile corner piece",
-                   "unit": "ud", "cost": 1.4, "margin_pct": None, "price": None},
-        "neon": {"label": "Funda de neón de silicona", "label_en": "Silicone neon sleeve",
-                 "unit": "m", "cost": 3.9, "margin_pct": None, "price": None},
+        "profile": {"label": "Perfil de aluminio con difusor", "label_en": "Aluminium profile with diffuser",
+                    "unit": "m", "cost": 6.95, "margin_pct": None, "price": None},
         "end_cap": {"label": "Tapa de extremo", "label_en": "End cap",
                     "unit": "ud", "cost": 0.25, "margin_pct": None, "price": None},
         "clip": {"label": "Clip de montaje", "label_en": "Mounting clip",
@@ -125,61 +119,17 @@ DEFAULT_SETTINGS: dict[str, Any] = {
         {"id": "psu-12v-360", "label": "Fuente 12 V · 360 W (30 A)", "label_en": "12 V power supply · 360 W (30 A)",
          "volts": 12, "watts": 360, "cost": 42.0, "margin_pct": None, "price": None},
     ],
-    # Piezas impresas en 3D (los módulos de `rkbx_lights/stl.py`): coste = gramos × €/kg del filamento.
-    # Gramos estimados con `cloud/tools/estimate_print_grams.py` (15 % de relleno) y precios por kilo
-    # orientativos: el administrador los corrige; si deja uno vacío vuelve la estimación. Es un coste
-    # interno (`printing_cost`): no cambia lo que paga el cliente.
-    "filaments": [
-        {"id": "body", "label": "Filamento de las piezas", "label_en": "Filament for the parts", "cost_per_kg": 20.0},
-        {"id": "diffuser", "label": "Filamento transparente (difusores)",
-         "label_en": "Clear filament (diffusers)", "cost_per_kg": 22.0},
-    ],
-    "printed_parts": [
-        {"id": "recta", "label": "Recta de 15 cm", "label_en": "Straight, 15 cm",
-         "filament": "body", "grams": 23.7},
-        {"id": "recta_final", "label": "Recta de 15 cm, final", "label_en": "Straight, 15 cm, end piece",
-         "filament": "body", "grams": 22.4},
-        {"id": "recta_difusor", "label": "Difusor de la recta", "label_en": "Straight diffuser",
-         "filament": "diffuser", "grams": 7.1},
-        {"id": "curva45", "label": "Curva de 45°", "label_en": "45° curve",
-         "filament": "body", "grams": 23.6},
-        {"id": "curva45_final", "label": "Curva de 45°, final", "label_en": "45° curve, end piece",
-         "filament": "body", "grams": 22.2},
-        {"id": "curva45_difusor", "label": "Difusor de la curva de 45°", "label_en": "45° curve diffuser",
-         "filament": "diffuser", "grams": 7.5},
-        {"id": "curva22", "label": "Curva de 22,5°", "label_en": "22.5° curve",
-         "filament": "body", "grams": 23.7},
-        {"id": "curva22_final", "label": "Curva de 22,5°, final", "label_en": "22.5° curve, end piece",
-         "filament": "body", "grams": 22.2},
-        {"id": "curva22_difusor", "label": "Difusor de la curva de 22,5°", "label_en": "22.5° curve diffuser",
-         "filament": "diffuser", "grams": 7.4},
-        {"id": "esquina90", "label": "Esquina de 90°", "label_en": "90° corner",
-         "filament": "body", "grams": 24.3},
-        {"id": "esquina90_final", "label": "Esquina de 90°, final", "label_en": "90° corner, end piece",
-         "filament": "body", "grams": 22.8},
-        {"id": "esquina90_difusor_a", "label": "Difusor de la esquina (1 de 2)", "label_en": "Corner diffuser (1 of 2)",
-         "filament": "diffuser", "grams": 3.5},
-        {"id": "esquina90_difusor_b", "label": "Difusor de la esquina (2 de 2)", "label_en": "Corner diffuser (2 of 2)",
-         "filament": "diffuser", "grams": 3.5},
-        {"id": "vertical", "label": "Columna de 15 cm", "label_en": "Column, 15 cm",
-         "filament": "body", "grams": 25.2},
-        {"id": "vertical_final", "label": "Columna de 15 cm, final", "label_en": "Column, 15 cm, end piece",
-         "filament": "body", "grams": 24.8},
-        {"id": "vertical_difusor", "label": "Difusor de la columna", "label_en": "Column diffuser",
-         "filament": "diffuser", "grams": 4.2},
-        {"id": "vertical_base", "label": "Base cónica de la columna", "label_en": "Conical column base",
-         "filament": "body", "grams": 60.0},
-    ],
 }
 
-# Montaje de ejemplo: el del usuario (3 tiras rectas de 70 cm, 14 puntos de luz, 3 partes) + un arco
+# Montaje de ejemplo: el del usuario (3 tiras rectas de 70 cm, 14 puntos de luz, 3 partes) + una forma compuesta
 EXAMPLE_LAYOUT: dict[str, Any] = {
     "strips": [
         {"leds": 14, "segments": 3, "pin": 32, "x": 0.3, "y": 0.25, "angle": 0, "length_cm": 70},
         {"leds": 14, "segments": 3, "pin": 33, "x": 0.7, "y": 0.25, "angle": 0, "length_cm": 70},
         {"leds": 14, "segments": 3, "pin": 27, "x": 0.5, "y": 0.5, "angle": 0, "length_cm": 70},
-        {"leds": 14, "segments": 3, "pin": 14, "x": 0.5, "y": 0.75, "angle": 0, "length_cm": 70,
-         "shape": "arc", "bend": 180},
+        {"pin": 14, "x": 0.5, "y": 0.75, "angle": 0, "shape": "chain",
+         "pieces": [{"kind": "curve", "deg": 90, "cm": 30}, {"kind": "line", "cm": 15}, {"kind": "line", "cm": 15},
+                    {"kind": "curve", "deg": -90, "cm": 30}]},
     ],
     "stage": {"width_m": 4.0, "depth_m": 3.0},
     "controllers": [{"name": "Placa 1", "address": []}],
@@ -214,6 +164,22 @@ def _num(v, default=None):
     return f
 
 
+def _upgrade(data: dict) -> dict:
+    """Versión guardada antes de calcular por metro (16 diciembre 2026): perfiles y fuentes nuevos; el
+    resto de costes se conserva."""
+    fins = data.get("finishes")
+    if not isinstance(fins, list) or not any(isinstance(f, dict) and "straight_part" in f for f in fins):
+        return data
+    data = {k: v for k, v in data.items() if k != "finishes"}
+    if isinstance(data.get("parts"), dict):
+        keep = {k: v for k, v in data["parts"].items() if k not in ("profile", "profile_flex", "corner", "neon")}
+        data["parts"] = {**copy.deepcopy(DEFAULT_SETTINGS["parts"]), **keep}
+    body = next((f for f in data.get("filaments") or [] if isinstance(f, dict) and f.get("id") == "body"), {})
+    if body.get("cost_per_kg") is not None:
+        data["printing"] = {**DEFAULT_SETTINGS["printing"], "cost_per_kg": body["cost_per_kg"]}
+    return data
+
+
 def validate_settings(data: Any) -> dict:
     """Ajustes limpios (números como float, campos que faltan con su valor inicial) o
     :class:`SettingsError` con todos los problemas."""
@@ -224,6 +190,7 @@ def validate_settings(data: Any) -> dict:
 
     if not isinstance(data, dict):
         raise SettingsError([("Los ajustes deben ser un objeto JSON", {})])
+    data = _upgrade(data)
     out = copy.deepcopy(DEFAULT_SETTINGS)
     for k, v in data.items():
         if k in out:
@@ -240,6 +207,14 @@ def validate_settings(data: Any) -> dict:
             bad("Valor no válido en {field}", field=where)
             return lo
         return f
+
+    def link(where: str, value) -> str:
+        """Página donde se compra; solo http(s), porque el panel la pone como enlace."""
+        url = str(value or "").strip()[:1000]
+        if url and not url.lower().startswith(("http://", "https://")):
+            bad("El enlace de compra debe empezar por http:// o https:// ({field})", field=where)
+            return ""
+        return url
 
     out["currency"] = str(out.get("currency") or "EUR")[:3].upper()
     out["vat_pct"] = number("vat_pct", out.get("vat_pct"), 0, 100)
@@ -259,7 +234,8 @@ def validate_settings(data: Any) -> dict:
             "label": str(p.get("label") or key), "label_en": str(p.get("label_en") or p.get("label") or key),
             "unit": unit, "cost": number(f"parts.{key}.cost", p.get("cost")),
             "margin_pct": number(f"parts.{key}.margin_pct", p.get("margin_pct"), -100, 1000, optional=True),
-            "price": number(f"parts.{key}.price", p.get("price"), 0, 1e7, optional=True)}
+            "price": number(f"parts.{key}.price", p.get("price"), 0, 1e7, optional=True),
+            "url": link(f"parts.{key}.url", p.get("url"))}
     out["parts"] = clean_parts
 
     def part_ref(where: str, key, optional=True):
@@ -297,10 +273,13 @@ def validate_settings(data: Any) -> dict:
     def n(lo=0.0, hi=1e7, optional=False):
         return lambda where, v: number(where, v, lo, hi, optional)
 
+    def flag(_where, v):
+        return bool(v)
+
     out["strip_types"] = items("strip_types", {
         "leds_per_m": n(1, 1000), "leds_per_pixel": n(1, 12), "leds_per_cut": n(1, 120), "volts": n(1, 48),
         "watts_per_m": n(0, 500), "cost_per_m": n(), "margin_pct": n(-100, 1000, True),
-        "price_per_m": n(0, 1e7, True), "default": lambda _w, v: bool(v)})
+        "price_per_m": n(0, 1e7, True), "default": flag, "url": link})
     for st in out["strip_types"]:
         for f in ("leds_per_m", "leds_per_pixel", "leds_per_cut"):
             st[f] = int(round(st[f]))
@@ -308,45 +287,30 @@ def validate_settings(data: Any) -> dict:
             bad("El corte mínimo debe ser múltiplo de los LEDs por punto de luz ({field})",
                 field=f"strip_types.{st['id']}")
     out["finishes"] = items("finishes", {
-        "straight_part": part_ref, "curved_part": part_ref, "corner_part": part_ref,
+        "part": part_ref, "printed": flag, "straight_only": flag,
         "end_caps_per_strip": n(0, 20), "clips_per_m": n(0, 50)})
     for fin in out["finishes"]:
         if fin["end_caps_per_strip"] and "end_cap" not in clean_parts:
             bad("El artículo {id} no existe ({field})", id="end_cap", field=f"finishes.{fin['id']}")
         if fin["clips_per_m"] and "clip" not in clean_parts:
             bad("El artículo {id} no existe ({field})", id="clip", field=f"finishes.{fin['id']}")
+    if out["finishes"] and out["finishes"][0]["straight_only"]:
+        bad("El primer perfil tiene que servir para todas las formas ({field})", field="finishes")
+    pr = out.get("printing") if isinstance(out.get("printing"), dict) else {}
+    out["printing"] = {"piece_cm": number("printing.piece_cm", pr.get("piece_cm"), 1, 1000),
+                       **{k: number(f"printing.{k}", pr.get(k), 0, 1e5) for k in ("piece_grams", "cost_per_kg",
+                                                                                "base_grams")},
+                       "margin_pct": number("printing.margin_pct", pr.get("margin_pct"), -100, 1000, optional=True),
+                       "price_per_m": number("printing.price_per_m", pr.get("price_per_m"), optional=True),
+                       "url": link("printing.url", pr.get("url"))}
     out["psus"] = items("psus", {"volts": n(1, 48), "watts": n(1, 5000), "cost": n(),
-                                 "margin_pct": n(-100, 1000, True), "price": n(0, 1e7, True)})
-
-    out["filaments"] = items("filaments", {"cost_per_kg": n(optional=True)})
-    filament_ids = {f["id"] for f in out["filaments"]}
-
-    def filament_ref(where: str, key):
-        if key in (None, ""):
-            return None
-        if str(key) not in filament_ids:
-            bad("El filamento {id} no existe ({field})", id=str(key), field=where)
-            return None
-        return str(key)
-
-    out["printed_parts"] = items("printed_parts", {"filament": filament_ref, "grams": n(0, 1e5, True)})
-
-    for name, f in (("filaments", "cost_per_kg"), ("printed_parts", "grams")):   # vacío = la estimación
-        estimate = {r["id"]: r[f] for r in DEFAULT_SETTINGS[name]}
-        for r in out[name]:
-            if r[f] is None:
-                r[f] = estimate.get(r["id"])
-
-    shapes = out.get("shapes") if isinstance(out.get("shapes"), dict) else {}
-    out["shapes"] = {}
-    for sh in SHAPES:
-        r = shapes.get(sh) if isinstance(shapes.get(sh), dict) else DEFAULT_SETTINGS["shapes"][sh]
-        out["shapes"][sh] = {"curved": bool(r.get("curved")),
-                             "corners": int(number(f"shapes.{sh}.corners", r.get("corners", 0), 0, 20))}
+                                 "margin_pct": n(-100, 1000, True), "price": n(0, 1e7, True), "url": link})
 
     b = out.get("board") if isinstance(out.get("board"), dict) else {}
     out["board"] = {"part": part_ref("board.part", b.get("part"), optional=False),
-                    "max_strips": int(number("board.max_strips", b.get("max_strips"), 1, MAX_STRIPS))}
+                    "max_strips": int(number("board.max_strips", b.get("max_strips"), 1, MAX_STRIPS)),
+                    "max_amps": number("board.max_amps", b.get("max_amps", DEFAULT_SETTINGS["board"]["max_amps"]),
+                                       0.1, 100)}
     c = out.get("cables") if isinstance(out.get("cables"), dict) else {}
     out["cables"] = {"connector_part": part_ref("cables.connector_part", c.get("connector_part")),
                      "connectors_per_strip": number("cables.connectors_per_strip", c.get("connectors_per_strip"), 0, 20),
@@ -388,21 +352,22 @@ class _Cart:
         self.s, self.lang, self.lines = settings, lang, {}
 
     def add(self, key: str, label: str, unit: str, qty: float, cost: float, margin_pct=None, price=None,
-            kind: str = "part"):
+            kind: str = "part", url: str = ""):
         if qty <= 0:
             return
         line = self.lines.get(key)
         if line is None:
             net, gross = unit_prices(cost, margin_pct, price, self.s)
             line = self.lines[key] = {"key": key, "kind": kind, "label": label, "unit": unit, "qty": 0.0,
-                                      "unit_cost": cost, "unit_net": net, "unit_price": _r2(gross)}
+                                      "url": url or "", "unit_cost": cost, "unit_net": net, "unit_price": _r2(gross)}
         line["qty"] += qty
 
     def add_part(self, part_key: str | None, qty: float, kind: str = "part"):
         if not part_key:
             return
         p = self.s["parts"][part_key]
-        self.add("part:" + part_key, _label(p, self.lang), p["unit"], qty, p["cost"], p["margin_pct"], p["price"], kind)
+        self.add("part:" + part_key, _label(p, self.lang), p["unit"], qty, p["cost"], p["margin_pct"], p["price"],
+                 kind, p.get("url"))
 
     def result(self) -> list[dict]:
         out = []
@@ -413,7 +378,7 @@ class _Cart:
             net = total / (1 + vat)
             cost = line["unit_cost"] * qty
             out.append({"key": line["key"], "kind": line["kind"], "label": line["label"], "unit": line["unit"],
-                        "qty": qty, "unit_price": line["unit_price"], "total": total,
+                        "url": line["url"], "qty": qty, "unit_price": line["unit_price"], "total": total,
                         "unit_cost": _r2(line["unit_cost"]), "cost_total": _r2(cost), "net_total": _r2(net),
                         "vat_total": _r2(total - net), "margin_total": _r2(net - cost),
                         "margin_pct": round((net - cost) / cost * 100, 1) if cost > 0 else None})
@@ -438,8 +403,8 @@ def _float(v, default):
         return default
 
 
-def pick(settings: dict, choices: dict | None) -> tuple[dict, dict, str]:
-    """(tipo de tira, acabado, fuente) elegidos: ``"auto"``, ``"none"`` o el id de una fuente."""
+def pick(settings: dict, choices: dict | None) -> tuple[dict, dict]:
+    """(tipo de tira, perfil) elegidos; el perfil vale para las tiras que no digan otro (``finish``)."""
     choices = choices if isinstance(choices, dict) else {}
     types = settings["strip_types"]
     want = choices.get("strip_type")
@@ -449,22 +414,19 @@ def pick(settings: dict, choices: dict | None) -> tuple[dict, dict, str]:
             raise ShopError("Opción no válida: {value}", value=str(want)[:60])
     else:
         st = next((t for t in types if t.get("default")), types[0])
-    want = choices.get("finish")
-    fin = next((f for f in settings["finishes"] if f["id"] == want), None) if want else settings["finishes"][0]
+    return st, _finish(settings, choices.get("finish"), settings["finishes"][0])
+
+
+def _finish(settings: dict, want, default: dict) -> dict:
+    if not want:
+        return default
+    fin = next((f for f in settings["finishes"] if f["id"] == want), None)
     if fin is None:
         raise ShopError("Opción no válida: {value}", value=str(want)[:60])
-    psu = str(choices.get("psu") or "auto")
-    if psu not in ("auto", "none") and not any(p["id"] == psu for p in settings["psus"]):
-        raise ShopError("Opción no válida: {value}", value=psu[:60])
-    return st, fin, psu
+    return fin
 
 
-# ------------------------------------------------------------------ impresión 3D (coste interno)
-MODULE_CM = 15.0              # los módulos genéricos de `lights stl` (stl.MODULE_MM)
-CUSTOM_PIECE_CM = 18.5        # trozo más largo a medida que cabe en una cama de 22 cm
-MAX_POINTS = 500
-
-
+# ------------------------------------------------------------------ formas dibujadas y compuestas
 def path_points(strip: dict) -> list[tuple[float, float]]:
     """Vértices (m) de una figura dibujada (`shape: "path"`); cerrada = el último repite el primero."""
     raw = strip.get("points")
@@ -484,119 +446,43 @@ def path_points(strip: dict) -> list[tuple[float, float]]:
     return pts
 
 
-def _module_count(cm: float) -> int:
-    return max(0, math.ceil(cm / MODULE_CM - 0.02))
-
-
-def print_modules(shape: str, cm: float, strip: dict) -> dict[str, int] | None:
-    """Módulos genéricos que forman la figura, o ``None`` si no se puede hacer con ellos."""
-    names: list[str] = []
-    closed, groups = shape in ("circle", "rect"), 1
-    if shape == "vline":
-        n = max(1, _module_count(cm))
-        out = {"vertical": n - 1, "vertical_final": 1, "vertical_difusor": n, "vertical_base": 1}
-        return {k: v for k, v in out.items() if v}
-    if shape == "line":
-        if _float(strip.get("gap_cm"), 0.0) > 0:                  # partes sueltas, unidas por cable
-            groups = max(1, int(_float(strip.get("segments"), 1)))
-        names = ["recta"] * max(1, _module_count(cm / groups))
-    elif shape in ("arc", "circle"):
-        bend = 360.0 if closed else min(360.0, abs(_float(strip.get("bend"), 180.0)))
-        n, units = max(1, round(cm / MODULE_CM)), round(bend / 22.5)
-        if units > 2 * n:                                         # más cerrada que la curva de 45°
-            return None
-        turns = [units * (i + 1) // n - units * i // n for i in range(n)]     # repartidas por igual
-        names = [("recta", "curva22", "curva45")[t] for t in turns]
-    elif shape == "corner":
-        if abs(abs(_float(strip.get("bend"), 90.0)) - 90.0) > 5:
-            return None
-        sp = min(0.95, max(0.05, _float(strip.get("split"), 0.5)))
-        legs = (sp * cm, (1 - sp) * cm)
-        if min(legs) < MODULE_CM / 2 - 0.5:
-            return None
-        a, b = (_module_count(leg - MODULE_CM / 2) for leg in legs)
-        names = ["recta"] * a + ["esquina90"] + ["recta"] * b
-    elif shape == "rect":
-        k = min(10.0, max(0.1, _float(strip.get("ratio"), 2.0)))
-        sides = (cm * k / (2 * (k + 1)), cm / (2 * (k + 1)))
-        if min(sides) < MODULE_CM - 0.5:
-            return None
-        names = ["esquina90"] * 4 + ["recta"] * (2 * sum(_module_count(x - MODULE_CM) for x in sides))
-    else:
-        return None
-    out: dict[str, int] = {}
-    for i, name in enumerate(names):
-        body = name if closed or i < len(names) - 1 else name + "_final"      # el último, sin clip
-        diffusers = ["esquina90_difusor_a", "esquina90_difusor_b"] if name == "esquina90" else [name + "_difusor"]
-        for key in [body, *diffusers]:
-            out[key] = out.get(key, 0) + groups
+def chain_pieces(strip: dict) -> list[dict]:
+    """Piezas de una forma compuesta: ``{"kind": "line"|"curve"|"corner", "deg", "cm"}``. ``deg`` es el
+    giro (negativo = hacia el otro lado). Sin ``cm``, lo que ocupa al imprimirla: 15 cm por cada 45°."""
+    out = []
+    raw = strip.get("pieces")
+    for p in (raw if isinstance(raw, list) else [])[:MAX_PIECES]:
+        if not isinstance(p, dict) or p.get("kind") not in ("line", "curve", "corner"):
+            continue
+        kind = p["kind"]
+        deg = 0.0 if kind == "line" else max(-360.0, min(360.0, _float(p.get("deg"), 90.0)))
+        cm = _float(p.get("cm"), 0.0)
+        if cm <= 0:
+            cm = max(CM_PER_45, abs(deg) / 45 * CM_PER_45) if kind == "curve" else CM_PER_45
+        out.append({"kind": kind, "deg": deg, "cm": min(cm, 5000.0)})
+    if not out:
+        raise ShopError("La forma compuesta necesita al menos una pieza")
     return out
 
 
-def printing_cost(strips: list[dict], settings: dict, lang: str = "es") -> dict:
-    """Coste de filamento de los soportes de cada figura. Las formas normales suman módulos de 15 cm;
-    las dibujadas (y las que no salen con módulos) se calculan a medida, tramo a tramo."""
-    parts = {p["id"]: p for p in settings["printed_parts"]}
-    per_kg = {f["id"]: f["cost_per_kg"] for f in settings["filaments"]}
-    missing: set[str] = set()
-    used: dict[str, int] = {}
-
-    def piece(key: str) -> tuple[float, float]:
-        """(gramos, coste) de una pieza; 0 y apuntada en ``missing`` si faltan datos."""
-        p = parts.get(key)
-        price = per_kg.get(p["filament"]) if p else None
-        if p is None or p["grams"] is None or price is None:
-            missing.add(key)
-            return 0.0, 0.0
-        return p["grams"], p["grams"] / 1000 * price
-
-    def label(key: str) -> str:
-        return _label(parts[key], lang) if key in parts else key
-
-    rows, custom_pieces = [], 0
-    for s in strips:
-        shape, cm = s["shape"], s["cm"]
-        mods = None if shape == "path" else print_modules(shape, cm, s["raw"])
-        row: dict[str, Any] = {"index": s["index"], "shape": shape, "length_cm": round(cm, 1),
-                               "method": "modules" if mods else "custom", "pieces": [], "segments": []}
-        g = c = 0.0
-        if mods:
-            for key, n in mods.items():
-                pg, pc = piece(key)
-                used[key] = used.get(key, 0) + n
-                row["pieces"].append({"id": key, "label": label(key), "qty": n,
-                                      "grams": round(pg * n, 1), "cost": _r2(pc * n)})
-                g, c = g + pg * n, c + pc * n
-        else:
-            # Por centímetro: la recta sin clip y su difusor; cada unión añade lo que pesa el clip
-            (fg, fc), (wg, wc), (dg, dc) = piece("recta_final"), piece("recta"), piece("recta_difusor")
-            if shape == "path":
-                pts = path_points(s["raw"])
-                lens = [math.dist(a, b) * 100 for a, b in zip(pts, pts[1:])]
-                closed = len(pts) > 3 and math.dist(pts[0], pts[-1]) < 1e-6
-            else:
-                lens, closed = [cm], shape in ("circle", "rect")
-            for i, length in enumerate(lens):
-                n = max(1, math.ceil(length / CUSTOM_PIECE_CM - 1e-6))
-                clips = n if closed or i < len(lens) - 1 else n - 1
-                sg = (fg + dg) / MODULE_CM * length + max(0.0, wg - fg) * clips
-                sc = (fc + dc) / MODULE_CM * length + max(0.0, wc - fc) * clips
-                row["segments"].append({"length_cm": round(length, 1), "pieces": n,
-                                        "grams": round(sg, 1), "cost": _r2(sc)})
-                custom_pieces += n
-                g, c = g + sg, c + sc
-        row["grams"], row["cost"] = round(g, 1), _r2(c)
-        rows.append(row)
-    return {"strips": rows, "custom_pieces": custom_pieces,
-            "pieces": [{"id": k, "label": label(k), "qty": n} for k, n in used.items()],
-            "grams": round(sum(r["grams"] for r in rows), 1), "cost": _r2(sum(r["cost"] for r in rows)),
-            "missing": sorted(missing)}
+def _segments(shape: str, strip: dict, cm: float) -> tuple[list[float], list[tuple[float, float]]]:
+    """(largo en cm de cada tramo, curvas como (grados, cm))."""
+    if shape == "path":
+        pts = path_points(strip)
+        return [math.dist(a, b) * 100 for a, b in zip(pts, pts[1:])], []
+    if shape == "chain":
+        pieces = chain_pieces(strip)
+        return [p["cm"] for p in pieces], [(abs(p["deg"]), p["cm"]) for p in pieces if p["kind"] == "curve"]
+    if shape in ("arc", "circle"):
+        return [cm], [(360.0 if shape == "circle" else min(360.0, abs(_float(strip.get("bend"), 180.0))), cm)]
+    return [cm], []
 
 
 def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -> dict:
-    """Carrito de un montaje: líneas (con coste, neto, IVA y margen), resumen por tira, placas,
-    potencia, totales y avisos (``{"code", "message", "params"}``, mensaje en español)."""
-    st, fin, psu_choice = pick(settings, choices)
+    """Presupuesto de un montaje: líneas (con coste, neto, IVA y margen), resumen por tira y por
+    controlador (con su fuente), totales y avisos (``{"code", "message", "params"}``, en español)."""
+    st, fin_default = pick(settings, choices)
+    basic, printing = settings["finishes"][0], settings["printing"]
     raw, total_raw = _strips(layout)
     warnings: list[dict] = []
 
@@ -609,81 +495,116 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
     ctrls = layout.get("controllers") if isinstance(layout.get("controllers"), list) else []
     n_ctrl = max(1, len(ctrls))
     cart = _Cart(settings, lang)
-    per_m, ppx, cut = st["leds_per_m"], st["leds_per_pixel"], st["leds_per_cut"]
+    per_m, ppx, cut, volts = st["leds_per_m"], st["leds_per_pixel"], st["leds_per_cut"], st["volts"]
     cut_m = cut / per_m
-    to_print: list[dict] = []
-    strips_out, total_m, curved_m, straight_m, corners = [], 0.0, 0.0, 0.0, 0
-    per_board: dict[int, int] = {}
+    grams_m = printing["piece_grams"] / printing["piece_cm"] * 100
+    per_g = printing["cost_per_kg"] / 1000
+    strips_out: list[dict] = []
+    by_ctrl: dict[int, list[dict]] = {c: [] for c in range(n_ctrl)}
+    fin_m: dict[str, float] = {}                    # metros y tiras de cada perfil
+    fin_n: dict[str, int] = {}
     for i, s in enumerate(raw):
         shape = str(s.get("shape") or "line")
-        shape = shape if shape in settings["shapes"] or shape == "path" else "line"
+        shape = shape if shape in SHOP_SHAPES else "line"
+        has_leds = s.get("leds") is not None or s.get("pixels") is not None
         leds_layout = max(1, int(_float(s.get("leds", s.get("pixels", 14)), 14)))
         want_cm = _float(s.get("length_cm"), 0.0)
         if want_cm <= 0:
             want_cm = leds_layout * CM_PER_LED
-        if shape == "path":                  # figura dibujada: manda el dibujo
-            pts = path_points(s)
-            want_cm = sum(math.dist(a, b) for a, b in zip(pts, pts[1:])) * 100
-            rule = {"curved": False, "corners": len(pts) - 2}
-        else:
-            rule = settings["shapes"][shape]
-        to_print.append({"index": i + 1, "shape": shape, "cm": want_cm, "raw": s})
-        want_m = want_cm / 100
-        n_cuts = max(1, math.ceil(want_m / cut_m - 1e-6))
+        tramos, curves = _segments(shape, s, want_cm)
+        if shape in ("path", "chain"):              # manda la figura, no `length_cm`
+            want_cm, has_leds = sum(tramos), False
+        n_cuts = max(1, math.ceil(want_cm / 100 / cut_m - 1e-6))
         leds = n_cuts * cut
-        pixels = leds // ppx
-        real_m = leds / per_m
-        ctrl = int(_float(s.get("controller"), 0))
-        ctrl = ctrl if 0 <= ctrl < n_ctrl else 0
-        per_board[ctrl] = per_board.get(ctrl, 0) + 1
-        total_m += real_m
-        if rule["curved"]:
-            curved_m += real_m
-        else:
-            straight_m += real_m
-        corners += rule["corners"]
+        pixels, real_m = leds // ppx, leds / per_m
+        fin = _finish(settings, s.get("finish"), fin_default)
+        if fin["straight_only"] and shape not in STRAIGHT:
+            fin = basic
+        fin_m[fin["id"]] = fin_m.get(fin["id"], 0.0) + real_m
+        fin_n[fin["id"]] = fin_n.get(fin["id"], 0) + 1
+        grams = (real_m * grams_m if fin["printed"] else 0.0) + (printing["base_grams"] if shape == "vline" else 0.0)
         segments = max(1, int(_float(s.get("segments"), 1)))
-        strips_out.append({"index": i + 1, "shape": shape, "requested_cm": round(want_cm, 1),
-                           "length_cm": round(real_m * 100, 1), "leds": leds, "pixels": pixels,
-                           "layout_pixels": leds_layout, "segments": segments, "controller": ctrl + 1})
+        ctrl = int(_float(s.get("controller"), 0))
+        row = {"index": i + 1, "shape": shape, "requested_cm": round(want_cm, 1),
+               "length_cm": round(real_m * 100, 1), "leds": leds, "pixels": pixels,
+               "layout_pixels": leds_layout, "segments": segments, "watts": round(real_m * st["watts_per_m"], 1),
+               "tramos": [round(x, 1) for x in tramos], "finish": fin["id"], "finish_label": _label(fin, lang),
+               "printed": fin["printed"], "grams": round(grams, 1), "print_cost": _r2(grams * per_g)}
+        strips_out.append(row)
+        by_ctrl[ctrl if 0 <= ctrl < n_ctrl else 0].append(row)
+        for deg, cm in curves:
+            need = deg / 45 * CM_PER_45
+            if fin["printed"] and cm < need - 0.5:
+                warn("tight_curve", "Tira {n}: una curva de {deg}° necesita al menos {cm} cm para imprimirla",
+                     n=i + 1, deg=_fmt(round(deg, 1)), cm=_fmt(round(need, 1)))
         if pixels > MAX_LEDS:
             warn("too_many_pixels", "La tira {n} tendría {pixels} puntos de luz: como mucho {max} por tira",
                  n=i + 1, pixels=pixels, max=MAX_LEDS)
         if segments > pixels:
             warn("segments", "La tira {n} tiene más partes ({segments}) que puntos de luz ({pixels})",
                  n=i + 1, segments=segments, pixels=pixels)
-        if pixels != leds_layout and (s.get("leds") is not None or s.get("pixels") is not None):
+        if pixels != leds_layout and has_leds:
             warn("pixels_differ", "Tira {n}: con esta densidad tendrá {pixels} puntos de luz (en tu montaje, {layout}). "
                  "Cámbialo en «Mis tiras» al recibirla.", n=i + 1, pixels=pixels, layout=leds_layout)
+    total_m = sum(fin_m.values())
 
-    # tira (precio por metro: el del tipo o coste × margen)
+    # tira y perfil, por metro
     cart.add("strip:" + st["id"], _label(st, lang), "m", total_m, st["cost_per_m"], st["margin_pct"],
-             st["price_per_m"], kind="strip")
-    # acabado
-    curved_part = fin["curved_part"] or fin["straight_part"]
-    cart.add_part(fin["straight_part"], straight_m, "finish")
-    cart.add_part(curved_part, curved_m, "finish")
-    if fin["corner_part"]:
-        cart.add_part(fin["corner_part"], corners, "finish")
-    if fin["end_caps_per_strip"]:
-        cart.add_part("end_cap", fin["end_caps_per_strip"] * len(raw), "finish")
-    if fin["clips_per_m"]:
-        cart.add_part("clip", math.ceil(fin["clips_per_m"] * total_m - 1e-6), "finish")
+             st["price_per_m"], kind="strip", url=st.get("url"))
+    caps = clips = 0.0
+    for fin in settings["finishes"]:
+        m = fin_m.get(fin["id"], 0.0)
+        if fin["printed"]:
+            cart.add("printed", _label(fin, lang), "m", m, grams_m * per_g, printing["margin_pct"],
+                     printing["price_per_m"], kind="finish", url=printing.get("url"))
+        cart.add_part(fin["part"], m, "finish")
+        caps += fin["end_caps_per_strip"] * fin_n.get(fin["id"], 0)
+        clips += math.ceil(fin["clips_per_m"] * m - 1e-6)
+    cart.add("printed_base", "Printed base for the vertical strip" if lang == "en" else
+             "Base impresa de la tira vertical", "ud", sum(r["shape"] == "vline" for r in strips_out),
+             printing["base_grams"] * per_g, printing["margin_pct"], kind="finish", url=printing.get("url"))
+    if caps:
+        cart.add_part("end_cap", caps, "finish")
+    if clips:
+        cart.add_part("clip", clips, "finish")
 
-    # placas: una por controlador (al menos) y las que hagan falta por número de tiras
+    # controladores: hasta `max_strips` tiras cada uno, y cada uno con su fuente
     max_strips = min(MAX_STRIPS, settings["board"]["max_strips"])
-    boards = 0
-    for c in range(n_ctrl):
-        k = per_board.get(c, 0)
-        need = max(1, math.ceil(k / max_strips))
-        if k > max_strips:
-            warn("board_split", "La placa {n} lleva {k} tiras y cada controlador admite {max}: se añaden {extra} más",
-                 n=c + 1, k=k, max=max_strips, extra=need - 1)
-        if k == 0 and ctrls:
-            warn("empty_board", "La placa {n} no tiene tiras", n=c + 1)
-        boards += need
+    max_w = settings["board"]["max_amps"] * volts
+    controllers: list[dict] = []
+    for c, rows in by_ctrl.items():
+        chunks = [rows[k:k + max_strips] for k in range(0, len(rows), max_strips)] or [[]]
+        if len(chunks) > 1:
+            warn("board_split", "El controlador {n} lleva {k} tiras y cada uno admite {max}: se añaden {extra} más",
+                 n=c + 1, k=len(rows), max=max_strips, extra=len(chunks) - 1)
+        for chunk in chunks:
+            n = len(controllers) + 1
+            for r in chunk:
+                r["controller"] = n
+            if not chunk:
+                warn("empty_board", "El controlador {n} no tiene tiras", n=n)
+            metres = sum(r["length_cm"] for r in chunk) / 100
+            watts = metres * st["watts_per_m"] + settings["power"]["board_watts"]
+            needed = watts * (1 + settings["power"]["margin_pct"] / 100)
+            if watts > max_w + 1e-9:
+                warn("board_power", "Las tiras del controlador {n} gastan {watts} W y cada controlador aguanta {max} W: "
+                     "pasa alguna a otro controlador", n=n, watts=_fmt(math.ceil(watts)), max=_fmt(round(max_w)))
+            psu = min((p for p in settings["psus"] if p["volts"] == volts and p["watts"] >= needed - 1e-9),
+                      key=lambda p: (p["watts"], p["cost"]), default=None)
+            if psu is None:
+                warn("no_psu", "Ninguna fuente de {volts} V del catálogo da los {watts} W del controlador {n}",
+                     volts=_fmt(volts), watts=_fmt(round(needed)), n=n)
+            else:
+                cart.add("psu:" + psu["id"], _label(psu, lang), "ud", 1, psu["cost"], psu["margin_pct"],
+                         psu["price"], kind="psu", url=psu.get("url"))
+            controllers.append({"index": n, "strips": [r["index"] for r in chunk], "meters": round(metres, 3),
+                                "watts": round(watts, 1), "needed_w": round(needed, 1), "max_w": round(max_w, 1),
+                                "amps": round(watts / volts, 2), "psu": psu["id"] if psu else None,
+                                "psu_watts": psu["watts"] if psu else None,
+                                "psu_label": _label(psu, lang) if psu else None})
+    boards = len(controllers)
     if boards > MAX_BOARDS:
-        warn("too_many_boards", "Hacen falta {boards} placas y Mixlight usa como mucho {max} a la vez",
+        warn("too_many_boards", "Hacen falta {boards} controladores y Mixlight usa como mucho {max} a la vez",
              boards=boards, max=MAX_BOARDS)
     cart.add_part(settings["board"]["part"], boards, "board")
 
@@ -700,34 +621,6 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
                   + cb.get("connectors_per_joint", 2) * joints, "cable")
     cart.add_part(cb["cable_part"], cb["cable_m_per_strip"] * len(raw) + gap_m, "cable")
     cart.add_part(settings["labour"]["part"], settings["labour"]["per_strip"] * len(raw), "labour")
-
-    # fuente
-    watts = total_m * st["watts_per_m"] + boards * settings["power"]["board_watts"]
-    needed = watts * (1 + settings["power"]["margin_pct"] / 100)
-    volts = st["volts"]
-    fits = sorted((p for p in settings["psus"] if p["volts"] == volts and p["watts"] >= needed - 1e-9),
-                  key=lambda p: (p["watts"], p["cost"]))
-    auto = fits[0] if fits else None
-    chosen = None
-    if psu_choice == "auto":
-        chosen = auto
-        if auto is None:
-            warn("no_psu", "Ninguna fuente de {volts} V del catálogo da {watts} W: escríbenos para dividir la "
-                 "alimentación", volts=_fmt(volts), watts=_fmt(round(needed)))
-    elif psu_choice != "none":
-        chosen = next(p for p in settings["psus"] if p["id"] == psu_choice)
-        if chosen["volts"] != volts:
-            warn("psu_volts", "La fuente elegida es de {psu} V y la tira de {volts} V",
-                 psu=_fmt(chosen["volts"]), volts=_fmt(volts))
-        elif chosen["watts"] < needed - 1e-9:
-            warn("psu_small", "La fuente elegida ({psu} W) se queda corta: hacen falta {watts} W",
-                 psu=_fmt(chosen["watts"]), watts=_fmt(round(needed)))
-    else:
-        warn("own_psu", "Sin fuente: necesitas una de {volts} V y al menos {watts} W",
-             volts=_fmt(volts), watts=_fmt(round(needed)))
-    if chosen is not None:
-        cart.add("psu:" + chosen["id"], _label(chosen, lang), "ud", 1, chosen["cost"], chosen["margin_pct"],
-                 chosen["price"], kind="psu")
     for key in settings["order_parts"]:
         cart.add_part(key, 1, "order")
 
@@ -735,22 +628,20 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
     tot = {k: _r2(sum(line[k] for line in lines))
            for k in ("total", "cost_total", "net_total", "vat_total", "margin_total")}
     tot["margin_pct"] = round(tot["margin_total"] / tot["cost_total"] * 100, 1) if tot["cost_total"] else None
-    printing = printing_cost(to_print, settings, lang)
-    printing["cost_with"] = _r2(tot["cost_total"] + printing["cost"])
-    printing["margin_with"] = _r2(tot["margin_total"] - printing["cost"])
+    used = [f for f in settings["finishes"] if f["id"] in fin_m]
     return {
         "currency": settings["currency"], "vat_pct": settings["vat_pct"],
-        "choices": {"strip_type": st["id"], "finish": fin["id"], "psu": psu_choice},
+        "choices": {"strip_type": st["id"], "finish": fin_default["id"]},
         "strip_type": {"id": st["id"], "label": _label(st, lang), "leds_per_m": per_m,
                        "pixels_per_m": per_m / ppx, "cut_cm": round(cut_m * 100, 2), "volts": volts},
-        "finish": {"id": fin["id"], "label": _label(fin, lang)},
-        "strips": strips_out, "boards": boards,
+        "finish": {"id": "+".join(f["id"] for f in used), "label": " + ".join(_label(f, lang) for f in used)},
+        "strips": strips_out, "controllers": controllers, "boards": boards,
         "meters": round(total_m, 3), "pixels": sum(s["pixels"] for s in strips_out),
-        "power": {"watts": round(watts, 1), "needed_w": round(needed, 1), "amps": round(needed / volts, 2),
-                  "volts": volts, "auto_psu": auto["id"] if auto else None,
-                  "psu": chosen["id"] if chosen else None,
-                  "psu_label": _label(chosen, lang) if chosen else None},
-        "lines": lines, "totals": tot, "warnings": warnings, "printing": printing,
+        "power": {"watts": round(sum(c["watts"] for c in controllers), 1), "volts": volts},
+        "printing": {"meters": round(sum(m for f, m in fin_m.items() if _finish(settings, f, basic)["printed"]), 3),
+                     "grams": round(sum(r["grams"] for r in strips_out), 1),
+                     "cost": _r2(sum(r["grams"] for r in strips_out) * per_g)},
+        "lines": lines, "totals": tot, "warnings": warnings,
     }
 
 
@@ -762,25 +653,38 @@ PUBLIC_LINE = ("key", "kind", "label", "unit", "qty", "unit_price", "total")
 
 
 def public_view(result: dict) -> dict:
-    """Lo que ve el cliente: sin costes ni márgenes."""
+    """Lo que ve el cliente: sin costes, márgenes, gramos ni enlaces de compra."""
     out = {k: v for k, v in result.items() if k not in ("lines", "totals", "printing")}
     out["lines"] = [{k: line[k] for k in PUBLIC_LINE} for line in result["lines"]]
+    out["strips"] = [{k: v for k, v in s.items() if k not in ("grams", "print_cost")} for s in result["strips"]]
     t = result["totals"]
     out["totals"] = {"total": t["total"], "net_total": t["net_total"], "vat_total": t["vat_total"]}
     # Resumen sencillo para el cliente (pedido del usuario: «el desglose es muy técnico»): controladores
-    # (placa montada, cables, conectores, montaje y gastos del pedido), tiras (tira + acabado) y fuente.
-    groups = {"controller": 0.0, "strips": 0.0, "psu": 0.0}
+    # (placa montada, cables, conectores, montaje y gastos del pedido), su fuente, tiras y perfiles.
+    groups = {"controller": 0.0, "psu": 0.0, "strips": 0.0, "profile": 0.0}
     for line in result["lines"]:
-        g = {"strip": "strips", "finish": "strips", "psu": "psu"}.get(line["kind"], "controller")
+        g = {"strip": "strips", "finish": "profile", "psu": "psu"}.get(line["kind"], "controller")
         groups[g] += line["total"]
     out["groups"] = {k: _r2(v) for k, v in groups.items()}
     return out
 
 
 def public_options(settings: dict, lang: str = "es") -> dict:
-    """Opciones del configurador (sin costes): densidades, acabados y fuentes con su precio de venta."""
+    """Opciones del configurador (sin costes): densidades y perfiles con su precio de venta."""
     def gross(cost, margin, price):
         return _r2(unit_prices(cost, margin, price, settings)[1])
+
+    def finish_price(f):
+        total = 0.0
+        if f["printed"]:
+            p = settings["printing"]
+            total += gross(p["piece_grams"] / p["piece_cm"] * 100 / 1000 * p["cost_per_kg"],
+                           p["margin_pct"], p["price_per_m"])
+        if f["part"]:
+            p = settings["parts"][f["part"]]
+            total += gross(p["cost"], p["margin_pct"], p["price"])
+        return total
+
     return {
         "currency": settings["currency"], "vat_pct": settings["vat_pct"],
         "strip_types": [{"id": t["id"], "label": _label(t, lang), "leds_per_m": t["leds_per_m"],
@@ -788,12 +692,9 @@ def public_options(settings: dict, lang: str = "es") -> dict:
                          "watts_per_m": t["watts_per_m"], "default": bool(t.get("default")),
                          "price_per_m": gross(t["cost_per_m"], t["margin_pct"], t["price_per_m"])}
                         for t in settings["strip_types"]],
-        "finishes": [{"id": f["id"], "label": _label(f, lang),
-                      "price_per_m": gross(settings["parts"][f["straight_part"]]["cost"],
-                                           settings["parts"][f["straight_part"]]["margin_pct"],
-                                           settings["parts"][f["straight_part"]]["price"])
-                      if f["straight_part"] else 0.0} for f in settings["finishes"]],
-        "psus": [{"id": p["id"], "label": _label(p, lang), "volts": p["volts"], "watts": p["watts"],
-                  "price": gross(p["cost"], p["margin_pct"], p["price"])} for p in settings["psus"]],
+        "finishes": [{"id": f["id"], "label": _label(f, lang), "printed": f["printed"],
+                      "straight_only": f["straight_only"], "price_per_m": _r2(finish_price(f))}
+                     for f in settings["finishes"]],
+        "max_amps_per_board": settings["board"]["max_amps"],
         "max_strips_per_board": min(MAX_STRIPS, settings["board"]["max_strips"]),
     }

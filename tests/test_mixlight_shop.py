@@ -43,23 +43,23 @@ def test_limits_match_lights_layout():
 
 
 def test_simple_strip_by_hand():
-    """Un metro de tira de 60 LED/m, sin acabado ni fuente: cuentas a mano."""
+    """Un metro de tira de 60 LED/m con perfil impreso: cuentas a mano."""
     st = settings(vat_pct=20.0, default_margin_pct=50.0, order_parts=[])
     st["labour"]["per_strip"] = 0
     st["cables"]["connectors_per_strip"] = 0
     st["cables"]["cable_m_per_strip"] = 0
     st["parts"]["board"]["price"] = None                  # placa con margen: 16,5 × 1,5 × 1,2
-    r = sp.quote({"strips": [{"length_cm": 100}]}, {"finish": "bare", "psu": "none"}, st)
-    assert [x["key"] for x in r["lines"]] == ["strip:ws2811-12v-60", "part:board"]
+    r = sp.quote({"strips": [{"length_cm": 100}]}, None, st)
+    assert [x["key"] for x in r["lines"]] == ["strip:ws2811-12v-60", "printed", "psu:psu-12v-36", "part:board"]
     strip = line(r, "strip:ws2811-12v-60")
     assert strip["qty"] == 1.0 and strip["unit_price"] == round(4.2 * 1.5 * 1.2, 2)
     assert strip["cost_total"] == 4.2 and strip["net_total"] == round(strip["total"] / 1.2, 2)
     assert line(r, "part:board")["total"] == round(16.5 * 1.5 * 1.2, 2)
+    assert line(r, "printed")["total"] == round(25 / 15 * 100 * 20 / 1000 * 1.5 * 1.2, 2)     # 25 g cada 15 cm, 20 €/kg
     s = r["strips"][0]
     assert (s["leds"], s["pixels"], s["length_cm"]) == (60, 20, 100.0)
-    assert r["totals"]["total"] == round(strip["total"] + line(r, "part:board")["total"], 2)
+    assert r["totals"]["total"] == round(sum(x["total"] for x in r["lines"]), 2)
     assert r["totals"]["margin_total"] == round(r["totals"]["net_total"] - r["totals"]["cost_total"], 2)
-    assert any(w["code"] == "own_psu" for w in r["warnings"])
 
 
 def test_rounds_up_to_minimum_cut():
@@ -77,14 +77,14 @@ def test_users_real_layout():
     """3 y 4 tiras de 70 cm, 60 LED/m: 14 puntos de luz cada una, fuente de 60 W, una placa."""
     st = settings()
     for n, metres in ((3, 2.1), (4, 2.8)):
-        r = sp.quote(user_layout(n), {"finish": "diffuser"}, st)
+        r = sp.quote(user_layout(n), {"finish": "aluminium"}, st)
         assert [s["pixels"] for s in r["strips"]] == [14] * n
         assert not [w for w in r["warnings"] if w["code"] == "pixels_differ"]
         assert r["meters"] == metres and r["boards"] == 1
         watts = metres * 14.4 + 1.0
-        assert r["power"]["watts"] == round(watts, 1)
-        assert r["power"]["needed_w"] == pytest.approx(watts * 1.25, abs=0.06)
-        assert r["power"]["psu"] == "psu-12v-60"
+        (c,) = r["controllers"]
+        assert c["watts"] == r["power"]["watts"] == round(watts, 1) and c["strips"] == list(range(1, n + 1))
+        assert c["needed_w"] == pytest.approx(watts * 1.25, abs=0.06) and c["psu"] == "psu-12v-60"
         assert line(r, "part:profile")["qty"] == metres
         assert line(r, "part:end_cap")["qty"] == 2 * n
         assert line(r, "part:clip")["qty"] == round(2 * metres + 0.4999)
@@ -93,20 +93,46 @@ def test_users_real_layout():
         assert r["totals"]["total"] == round(sum(x["total"] for x in r["lines"]), 2)
 
 
-def test_shapes_use_flexible_profile_and_corners():
+def test_profile_aluminium_only_for_straight():
+    """El aluminio, solo en rectas y verticales (6,95 €/m); lo demás se imprime en 3D, 25 g cada 15 cm."""
     st = settings()
-    lay = {"strips": [{"length_cm": 100, "shape": "arc"}, {"length_cm": 100, "shape": "circle"},
-                      {"length_cm": 100, "shape": "corner"}, {"length_cm": 100, "shape": "rect"},
-                      {"length_cm": 100, "shape": "vline", "z": 1.2}, {"length_cm": 100, "shape": "zigzag"}]}
-    r = sp.quote(lay, {"finish": "diffuser"}, st)
-    assert line(r, "part:profile_flex")["qty"] == 2.0
-    assert line(r, "part:profile")["qty"] == 4.0
-    assert line(r, "part:corner")["qty"] == 5               # esquina 1 + rectángulo 4
-    assert r["strips"][5]["shape"] == "line"                # forma desconocida → recta
-    bare = sp.quote(lay, {"finish": "bare"}, st)
-    assert not [x for x in bare["lines"] if x["kind"] == "finish"]
-    neon = sp.quote(lay, {"finish": "neon"}, st)
-    assert line(neon, "part:neon")["qty"] == 6.0            # la misma funda para rectas y curvas
+    lay = {"strips": [{"length_cm": 100, "shape": x} for x in ("arc", "circle", "corner", "rect", "vline", "line", "zigzag")]}
+    r = sp.quote(lay, {"finish": "aluminium"}, st)
+    assert [s["finish"] for s in r["strips"]] == ["printed"] * 4 + ["aluminium"] * 3
+    assert line(r, "part:profile")["qty"] == 3.0 and line(r, "part:profile")["unit_cost"] == 6.95
+    assert line(r, "printed")["qty"] == 4.0 and line(r, "part:end_cap")["qty"] == 6
+    assert line(r, "printed_base")["qty"] == 1
+    assert r["strips"][0]["grams"] == 166.7 and r["strips"][4]["grams"] == 60.0 and r["strips"][5]["grams"] == 0
+    assert r["printing"]["meters"] == 4.0 and r["printing"]["grams"] == pytest.approx(4000 / 6 + 60, abs=0.3)
+    assert r["strips"][6]["shape"] == "line"                 # forma desconocida → recta
+    mix = sp.quote({"strips": [{"length_cm": 100, "finish": "aluminium"}, {"length_cm": 100}]}, None, st)
+    assert [s["finish"] for s in mix["strips"]] == ["aluminium", "printed"] and "+" in mix["finish"]["id"]
+
+
+def test_combined_shape():
+    """Forma compuesta (ejemplo del usuario): curva 90°, recta, recta, curva −90°."""
+    st = settings()
+    pieces = [{"kind": "curve", "deg": 90}, {"kind": "line"}, {"kind": "line", "cm": 20}, {"kind": "curve", "deg": -90}]
+    r = sp.quote({"strips": [{"shape": "chain", "pieces": pieces, "length_cm": 999}]}, {"finish": "aluminium"}, st)
+    s = r["strips"][0]
+    assert s["tramos"] == [30, 15, 20, 30] and s["requested_cm"] == 95 and s["length_cm"] == 95
+    assert s["finish"] == "printed" and not r["warnings"]
+    tight = [{"kind": "curve", "deg": -90, "cm": 15}]
+    r = sp.quote({"strips": [{"shape": "chain", "pieces": tight}, {"shape": "circle", "length_cm": 60}]}, None, st)
+    assert [w["code"] for w in r["warnings"]] == ["tight_curve"] * 2 and r["warnings"][0]["params"]["cm"] == "30"
+    for bad in (None, [], [{"kind": "x"}], "x"):
+        with pytest.raises(sp.ShopError):
+            sp.quote({"strips": [{"shape": "chain", "pieces": bad}]}, None, st)
+
+
+def test_drawn_figure():
+    path = {"shape": "path", "points": [[0, 0], [0.7, 0], [0.7, 0.3]]}
+    r = sp.quote({"strips": [path]}, None, settings())
+    assert r["strips"][0]["tramos"] == [70, 30] and r["strips"][0]["requested_cm"] == 100
+    assert len(sp.quote({"strips": [{**path, "closed": True}]}, None, settings())["strips"][0]["tramos"]) == 3
+    for pts in (None, [], [[0, 0]], [["x", 1], [None, 2]]):
+        with pytest.raises(sp.ShopError):
+            sp.quote({"strips": [{"shape": "path", "points": pts}]}, None, settings())
 
 
 def test_boards_split_and_warnings():
@@ -117,24 +143,25 @@ def test_boards_split_and_warnings():
     assert r["boards"] == 4                                  # A: 5 tiras → 2 placas; B: 1; C vacía: 1
     codes = {w["code"] for w in r["warnings"]}
     assert {"board_split", "empty_board"} <= codes
-    assert r["strips"][5]["controller"] == 2
+    assert [c["strips"] for c in r["controllers"]] == [[1, 2, 3, 4], [5], [6], []]
+    assert r["strips"][5]["controller"] == 3
+    assert sum(x["qty"] for x in r["lines"] if x["kind"] == "psu") == 4      # cada controlador, su fuente
     many = sp.quote({"strips": [{"length_cm": 30}] * 40}, None, st)
     assert len(many["strips"]) == 32 and "too_many_strips" in {w["code"] for w in many["warnings"]}
 
 
-def test_power_supply_choice():
+def test_each_controller_has_its_own_supply():
+    """La potencia de cada fuente sale del largo de las tiras de su controlador."""
     st = settings()
-    big = {"strips": [{"length_cm": 500}] * 8, "controllers": [{}, {}]}
-    r = sp.quote(big, {"strip_type": "ws2811-12v-120"}, st)       # 40 m × 24 W = 960 W
-    assert r["power"]["psu"] is None and "no_psu" in {w["code"] for w in r["warnings"]}
-    assert not [x for x in r["lines"] if x["kind"] == "psu"]
-    r = sp.quote(user_layout(4), {"psu": "psu-12v-36"}, st)
-    assert "psu_small" in {w["code"] for w in r["warnings"]} and line(r, "psu:psu-12v-36")
-    r = sp.quote(user_layout(4), {"psu": "psu-12v-150"}, st)
-    assert r["power"]["psu"] == "psu-12v-150" and r["power"]["auto_psu"] == "psu-12v-60"
-    st5 = settings(psus=[dict(sp.DEFAULT_SETTINGS["psus"][1], id="psu-5v", volts=5)] + sp.DEFAULT_SETTINGS["psus"])
-    r = sp.quote(user_layout(1), {"psu": "psu-5v"}, st5)
-    assert "psu_volts" in {w["code"] for w in r["warnings"]}
+    lay = {"strips": [{"length_cm": 100, "controller": 0}] + [{"length_cm": 90, "controller": 1}] * 4,
+           "controllers": [{}, {}]}
+    r = sp.quote(lay, {"psu": "none"}, st)                   # ya no se puede pedir sin fuente
+    assert [c["psu"] for c in r["controllers"]] == ["psu-12v-36", "psu-12v-100"] and not r["warnings"]
+    assert r["controllers"][1]["watts"] == round(3.6 * 14.4 + 1, 1)
+    r = sp.quote({"strips": [{"length_cm": 500}]}, None, st)  # 73 W: la placa aguanta 5 A a 12 V
+    assert [w["code"] for w in r["warnings"]] == ["board_power"] and r["warnings"][0]["params"]["max"] == "60"
+    r = sp.quote({"strips": [{"length_cm": 500}] * 4}, {"strip_type": "ws2811-12v-120"}, st)      # 481 W
+    assert {w["code"] for w in r["warnings"]} == {"board_power", "no_psu"} and r["controllers"][0]["psu"] is None
 
 
 def test_fixed_price_and_item_margin():
@@ -152,7 +179,7 @@ def test_invalid_choices_and_layouts():
     with pytest.raises(sp.ShopError):
         sp.quote(user_layout(), {"strip_type": "nope"}, st)
     with pytest.raises(sp.ShopError):
-        sp.quote(user_layout(), {"psu": "nope"}, st)
+        sp.quote(user_layout(), {"finish": "nope"}, st)
     for bad in (None, {}, {"strips": []}, {"strips": "x"}):
         with pytest.raises(sp.ShopError):
             sp.quote(bad, None, st)
@@ -162,7 +189,8 @@ def test_validate_settings_reports_problems():
     data = copy.deepcopy(sp.DEFAULT_SETTINGS)
     data["vat_pct"] = -5
     data["strip_types"][0]["leds_per_cut"] = 4                # no es múltiplo de 3
-    data["finishes"][1]["curved_part"] = "missing"
+    data["finishes"][1]["part"] = "missing"
+    data["parts"]["cable"]["url"] = "javascript:alert(1)"
     data["psus"].append(dict(data["psus"][0]))                # id repetido
     with pytest.raises(sp.SettingsError) as exc:
         sp.validate_settings(data)
@@ -170,81 +198,43 @@ def test_validate_settings_reports_problems():
     assert "Valor no válido en {field}" in msgs
     assert "El corte mínimo debe ser múltiplo de los LEDs por punto de luz ({field})" in msgs
     assert "El artículo {id} no existe ({field})" in msgs
+    assert "El enlace de compra debe empezar por http:// o https:// ({field})" in msgs
     assert "Identificador vacío o repetido en {field}" in msgs
     assert sp.validate_settings({})["vat_pct"] == 21.0       # lo que falta: valores iniciales
 
 
-def test_printed_parts():
-    """Piezas 3D: las mismas que genera ``lights stl``, con gramos estimados y sin tocar lo que paga el cliente."""
-    stl = pytest.importorskip("rkbx_lights.stl")
+def test_purchase_links():
+    """Enlace de compra de cada artículo: lo ve el administrador, nunca el cliente."""
     st = settings()
-    assert [p["id"] for p in st["printed_parts"]] == [p.name for p in stl.module_parts()]
-    for p in st["printed_parts"]:
-        assert p["grams"] > 0 and p["filament"] == ("diffuser" if "difusor" in p["id"] else "body")
-    old = copy.deepcopy(sp.DEFAULT_SETTINGS)                  # versión guardada antes de existir las piezas
-    del old["filaments"], old["printed_parts"]
-    assert sp.validate_settings(old)["printed_parts"] == st["printed_parts"]
-    before = sp.public_view(sp.quote(user_layout(), None, st))
-    assert "printing" not in before
-    empty = copy.deepcopy(st)                                 # vacío = vuelve la estimación
-    empty["printed_parts"][0]["grams"] = empty["filaments"][0]["cost_per_kg"] = None
-    assert sp.validate_settings(empty) == st
-    st["filaments"][0]["cost_per_kg"], st["printed_parts"][0]["grams"] = 20, 35.5
+    for x in (st["strip_types"][1], st["parts"]["profile"], st["psus"][1], st["printing"]):
+        x["url"] = " https://tienda.example/ref "
     st = sp.validate_settings(st)
-    assert st["printed_parts"][0]["grams"] == 35.5
-    assert sp.public_view(sp.quote(user_layout(), None, st)) == before
-    assert "filament" not in json.dumps(sp.public_options(st, "es"))
-    st["printed_parts"][0]["filament"], st["printed_parts"][1]["grams"] = "nope", -1
-    with pytest.raises(sp.SettingsError) as exc:
-        sp.validate_settings(st)
-    assert len(exc.value.problems) == 2
+    assert st["parts"]["profile"]["url"] == "https://tienda.example/ref" and st["parts"]["cable"]["url"] == ""
+    r = sp.quote(user_layout(4), {"finish": "aluminium"}, st)
+    assert {x["key"] for x in r["lines"] if x["url"]} == {"strip:ws2811-12v-60", "part:profile", "psu:psu-12v-60"}
+    assert "tienda.example" not in json.dumps([sp.public_view(r), sp.public_options(st)])
 
 
-def _print(strip):
-    return sp.quote({"strips": [strip]}, None, settings())["printing"]["strips"][0]
-
-
-@pytest.mark.parametrize("strip,pieces", [
-    ({"length_cm": 70}, {"recta": 4, "recta_final": 1, "recta_difusor": 5}),
-    ({"length_cm": 60, "segments": 2, "gap_cm": 20}, {"recta": 2, "recta_final": 2, "recta_difusor": 4}),
-    ({"shape": "circle", "length_cm": 120}, {"curva45": 8, "curva45_difusor": 8}),
-    ({"shape": "circle", "length_cm": 240}, {"curva22": 16, "curva22_difusor": 16}),
-    ({"shape": "arc", "bend": 90, "length_cm": 60}, {"curva22": 3, "curva22_final": 1, "curva22_difusor": 4}),
-    ({"shape": "corner", "length_cm": 45}, {"recta": 1, "esquina90": 1, "recta_final": 1, "recta_difusor": 2,
-                                            "esquina90_difusor_a": 1, "esquina90_difusor_b": 1}),
-    ({"shape": "rect", "ratio": 2, "length_cm": 90}, {"esquina90": 4, "recta": 2, "recta_difusor": 2,
-                                                      "esquina90_difusor_a": 4, "esquina90_difusor_b": 4}),
-    ({"shape": "vline", "length_cm": 75}, {"vertical": 4, "vertical_final": 1, "vertical_difusor": 5,
-                                           "vertical_base": 1}),
-])
-def test_printing_generic_shapes_add_modules(strip, pieces):
-    r = _print(strip)
-    assert r["method"] == "modules" and {p["id"]: p["qty"] for p in r["pieces"]} == pieces
-    grams = {p["id"]: p["grams"] for p in settings()["printed_parts"]}
-    assert r["grams"] == pytest.approx(sum(grams[k] * n for k, n in pieces.items()), abs=0.1)
-
-
-def test_printing_custom_figure_by_segments():
-    """Figura dibujada: se calcula a medida, tramo a tramo; y lo que no sale con módulos, también."""
-    path = {"shape": "path", "points": [[0, 0], [0.7, 0], [0.7, 0.3]]}
-    r = _print(path)
-    assert r["method"] == "custom" and [s["length_cm"] for s in r["segments"]] == [70, 30]
-    assert r["cost"] == pytest.approx(sum(s["cost"] for s in r["segments"]), abs=0.02)
-    assert len(_print({**path, "closed": True})["segments"]) == 3
-    assert _print({"shape": "circle", "length_cm": 60})["method"] == "custom"       # demasiado cerrado
-    q = sp.quote({"strips": [path]}, None, settings())
-    assert q["strips"][0]["requested_cm"] == 100
-    assert q["printing"]["cost_with"] == round(q["totals"]["cost_total"] + q["printing"]["cost"], 2)
-    assert q["printing"]["margin_with"] == round(q["totals"]["margin_total"] - q["printing"]["cost"], 2)
-    for pts in (None, [], [[0, 0]], [["x", 1], [None, 2]]):
-        with pytest.raises(sp.ShopError):
-            sp.quote({"strips": [{"shape": "path", "points": pts}]}, None, settings())
+def test_old_settings_are_upgraded():
+    """Una versión guardada antes del cálculo por metro conserva sus costes y recibe los perfiles nuevos."""
+    old = settings()
+    del old["printing"]
+    old["finishes"] = [{"id": "bare", "label": "LED sin cubrir", "straight_part": None, "curved_part": None}]
+    old["parts"]["profile"]["cost"], old["parts"]["cable"]["cost"] = 3.2, 0.9
+    old["parts"]["neon"] = {"label": "Neón", "unit": "m", "cost": 3.9}
+    old["filaments"] = [{"id": "body", "label": "x", "cost_per_kg": 17.5}]
+    del old["board"]["max_amps"]
+    st = sp.validate_settings(old)
+    assert [f["id"] for f in st["finishes"]] == ["printed", "aluminium"] and "neon" not in st["parts"]
+    assert st["parts"]["profile"]["cost"] == 6.95 and st["parts"]["cable"]["cost"] == 0.9
+    assert st["printing"]["cost_per_kg"] == 17.5 and st["printing"]["piece_grams"] == 25 and st["board"]["max_amps"] == 5
+    assert sp.validate_settings(st) == st
 
 
 def test_public_view_hides_costs():
     r = sp.public_view(sp.quote(user_layout(), None, settings()))
     text = json.dumps(r)
-    assert "cost" not in text and "margin" not in text
+    assert not [w for w in ("cost", "margin", "grams", "url") if w in text]
     opts = sp.public_options(settings(), "en")
     assert "cost" not in json.dumps(opts) and opts["strip_types"][1]["label"].endswith("LEDs/m")
 
@@ -287,6 +277,7 @@ def test_pages_and_languages(env):
     assert r.status_code == 200 and '<html lang="en">' in r.text and "Save quote" in r.text
     assert c.get("/mixlight/tienda").status_code == 308
     assert c.get("/mixlight/tienda/shop.css").headers["content-type"].startswith("text/css")
+    assert "export function chainPoints" in c.get("/en/mixlight/tienda/figures.js").text
     assert c.get("/mixlight/admin/costes").headers["location"] == "/entrar"
     assert c.get("/en/mixlight/admin/costes").headers["location"] == "/en/login"
     login(app, c)
@@ -321,13 +312,12 @@ def test_public_api_and_checkout_disabled(env):
     o = c.get("/mixlight/api/shop/options").json()
     assert o["payment_available"] is False and o["logged_in"] is False and o["settings_version"] == 0
     lay = c.get("/mixlight/api/shop/example-layout").json()
-    r = c.post("/mixlight/api/shop/quote", json={"layout": lay, "choices": {"finish": "diffuser"}})
+    r = c.post("/mixlight/api/shop/quote", json={"layout": lay, "choices": {"finish": "aluminium"}})
     assert r.status_code == 200 and "cost_total" not in r.json()["totals"]
     assert r.headers["cache-control"] == "no-store"
-    r = c.post("/mixlight/api/shop/quote", json={"layout": {"strips": [{"length_cm": 100}] * 2},
-                                                 "choices": {"psu": "none"}}, headers={"x-lang": "en"})
+    r = c.post("/mixlight/api/shop/quote", json={"layout": {"strips": [{"length_cm": 250}] * 2}}, headers={"x-lang": "en"})
     w = {x["code"]: x["text"] for x in r.json()["warnings"]}
-    assert set(w) == {"own_psu"} and w["own_psu"].startswith("No power supply: you need a 12 V one")
+    assert set(w) == {"board_power"} and w["board_power"].startswith("The strips on controller 1 use 73 W")
     r = c.post("/mixlight/api/shop/checkout", json={})
     assert r.status_code == 503 and r.json()["error"] == "El pago de la tienda aún no está disponible"
     r = c.post("/mixlight/api/shop/checkout", json={}, headers={"x-lang": "en"})
@@ -343,10 +333,10 @@ def test_save_quotes(env):
     assert c.post("/mixlight/api/shop/quotes", json={"layout": lay}).status_code == 401
     login(app, c)
     assert c.post("/mixlight/api/shop/quotes", json={"layout": lay}).status_code == 403   # sin cabecera CSRF
-    r = c.post("/mixlight/api/shop/quotes", json={"layout": lay, "choices": {"finish": "neon"}}, headers=H)
+    r = c.post("/mixlight/api/shop/quotes", json={"layout": lay, "choices": {"finish": "aluminium"}}, headers=H)
     assert r.status_code == 201 and "cost_total" not in json.dumps(r.json())
     mine = c.get("/mixlight/api/shop/quotes").json()["quotes"]
-    assert len(mine) == 1 and mine[0]["result"]["finish"]["id"] == "neon"
+    assert len(mine) == 1 and mine[0]["result"]["finish"]["id"] == "printed+aluminium"
     assert c.get("/mixlight/api/shop/admin/quotes").status_code == 403
 
 
@@ -439,8 +429,8 @@ def test_cable_between_parts_adds_cable_and_connectors():
 
 
 def test_public_quote_is_simple():
-    """Pedido del usuario: el cliente ve controladores (hasta 4 tiras cada uno), tiras y fuente."""
+    """Pedido del usuario: el cliente ve controladores (hasta 4 tiras cada uno), sus fuentes, tiras y perfiles."""
     lay = {"strips": [{"leds": 14, "segments": 3, "length_cm": 70} for _ in range(6)]}
     r = sp.public_view(sp.quote(lay, None, settings()))
-    assert r["boards"] == 2 and set(r["groups"]) == {"controller", "strips", "psu"}
+    assert r["boards"] == 2 and set(r["groups"]) == {"controller", "psu", "strips", "profile"}
     assert round(sum(r["groups"].values()), 2) == r["totals"]["total"]

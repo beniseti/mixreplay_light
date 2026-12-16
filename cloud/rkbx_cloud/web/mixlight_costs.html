@@ -26,7 +26,6 @@
   <div class="row" style="justify-content:space-between">
     <nav class="tabs" id="tabs">
       <button data-tab="settings" class="on" type="button">Ajustes</button>
-      <button data-tab="print" type="button">Piezas 3D</button>
       <button data-tab="sim" type="button">Simulador</button>
       <button data-tab="versions" type="button">Versiones</button>
       <button data-tab="quotes" type="button">Presupuestos</button>
@@ -34,7 +33,7 @@
     <span class="tag" id="verTag">…</span>
   </div>
 
-  <!-- guardar (ajustes y piezas 3D) -->
+  <!-- guardar -->
   <div id="saveBar" style="display:grid">
     <section class="panel">
       <div class="row">
@@ -55,17 +54,22 @@
     </section>
     <section class="panel"><h2>Tipos de tira (densidad)</h2><div class="tablewrap" id="tStrip"></div>
       <button type="button" data-add="strip_types">＋ Añadir tipo de tira</button></section>
-    <section class="panel"><h2>Acabados</h2><div class="tablewrap" id="tFinish"></div>
-      <button type="button" data-add="finishes">＋ Añadir acabado</button></section>
-    <section class="panel"><h2>Fuentes de alimentación</h2><div class="tablewrap" id="tPsu"></div>
+    <section class="panel"><h2>Perfil impreso en 3D</h2>
+      <p class="muted small">Se calcula por metro: gramos de una pieza ÷ su largo × precio por kilo. Solo cuenta el filamento: ni luz ni horas de impresora. La base es la de las tiras verticales.</p>
+      <div class="grid4" id="printing"></div>
+      <p class="small" id="printPerM"></p></section>
+    <section class="panel"><h2>Perfiles</h2>
+      <p class="muted small">El primero es el básico y lo llevan todas las formas. «Solo rectas» = rectas y verticales (el aluminio).</p>
+      <div class="tablewrap" id="tFinish"></div>
+      <button type="button" data-add="finishes">＋ Añadir perfil</button></section>
+    <section class="panel"><h2>Fuentes de alimentación</h2>
+      <p class="muted small">Cada controlador lleva la suya: la más pequeña que da para sus tiras.</p>
+      <div class="tablewrap" id="tPsu"></div>
       <button type="button" data-add="psus">＋ Añadir fuente</button></section>
     <section class="panel"><h2>Artículos</h2>
-      <p class="muted small">Coste por unidad, metro o pedido. «Margen %» vacío = el general; «PVP fijo» (con IVA) tiene prioridad sobre el margen.</p>
+      <p class="muted small">Coste por unidad, metro o pedido. «Margen %» vacío = el general; «PVP fijo» (con IVA) tiene prioridad sobre el margen. «Dónde se compra» es el enlace a la tienda del artículo: solo lo ves tú.</p>
       <div class="tablewrap" id="tParts"></div>
       <button type="button" data-add="parts">＋ Añadir artículo</button></section>
-    <section class="panel"><h2>Formas de tira</h2>
-      <p class="muted small">«Curva» usa la pieza curva del acabado; «Esquinas» = piezas de esquina por tira.</p>
-      <div class="tablewrap" id="tShapes"></div></section>
     <section class="panel"><h2>Gastos por pedido</h2><div class="row" id="orderParts"></div></section>
     <section class="panel">
       <details><summary class="kicker" style="cursor:pointer">JSON avanzado</summary>
@@ -73,19 +77,6 @@
         <div class="row" style="margin-top:8px"><button type="button" id="jsonApply">Aplicar el JSON</button></div>
       </details>
     </section>
-  </div>
-
-  <!-- piezas impresas en 3D -->
-  <div id="print" class="pane" hidden style="display:grid;gap:18px">
-    <section class="panel"><h2>Filamento</h2>
-      <p class="muted small">Lo que te cuesta la bobina, por kilo.</p>
-      <div class="tablewrap" id="tFil"></div>
-      <button type="button" data-add="filaments">＋ Añadir filamento</button></section>
-    <section class="panel"><h2>Coste de cada pieza</h2>
-      <p class="muted small">Escribe los gramos que indica el laminador para una pieza, con soportes y purga si los lleva. Coste = gramos × precio por kilo. Solo cuenta el filamento: ni luz ni horas de impresora. No cambia los precios de la tienda.</p>
-      <p class="muted small">Los gramos iniciales son una estimación sacada de los STL (3 perímetros, 15 % de relleno). Si dejas uno vacío y guardas, vuelve la estimación.</p>
-      <div class="tablewrap" id="tPrint"></div>
-      <button type="button" data-add="printed_parts">＋ Añadir pieza</button></section>
   </div>
 
   <!-- simulador -->
@@ -101,9 +92,11 @@
             <button type="button" data-tool="corner">Esquina</button>
             <button type="button" data-tool="rect">Marco</button>
             <button type="button" data-tool="vline">Vertical</button>
+            <button type="button" data-tool="chain">Compuesta</button>
             <button type="button" data-tool="path">Personalizada</button>
           </div>
           <p class="muted small" id="drawHelp" style="margin:0"></p>
+          <div id="chainEd" hidden></div>
           <svg class="stage" id="draw" style="max-height:520px;touch-action:none;cursor:crosshair" role="img" aria-label="Dibujo del montaje visto desde arriba"></svg>
           <div class="row">
             <label class="row small"><input type="checkbox" id="drawSnap" checked style="width:auto"> Ajustar a piezas de 15 cm</label>
@@ -117,8 +110,7 @@
         </div>
         <div style="display:grid;gap:10px;align-content:start">
           <label class="f">Densidad<select id="simStrip"></select></label>
-          <label class="f">Acabado<select id="simFinish"></select></label>
-          <label class="f">Fuente<select id="simPsu"></select></label>
+          <label class="f">Perfil de las rectas y verticales<select id="simFinish"></select></label>
           <label class="row small"><input type="checkbox" id="simDraft" checked style="width:auto"> Con los cambios sin guardar</label>
           <button class="primary" type="button" id="simRun">Calcular</button>
         </div>
@@ -133,15 +125,17 @@
       <div id="simInfo" class="muted small" style="margin-top:10px"></div>
       <div id="simWarn"></div>
     </section>
-    <section class="panel" id="printOut" hidden>
-      <h2>Impresión 3D de los soportes</h2>
-      <p class="muted small">Las formas normales suman piezas de 15 cm; las personalizadas se calculan a medida, tramo a tramo. Es un coste interno: no cambia el precio del cliente.</p>
+    <section class="panel" id="stripsOut" hidden>
+      <h2>Controladores y tiras</h2>
       <div class="tablewrap"><table>
-        <thead><tr><th>Figura</th><th class="num">Largo</th><th>Piezas</th><th class="num">Filamento</th><th class="num">Coste</th><th></th></tr></thead>
-        <tbody id="printRows"></tbody>
+        <thead><tr><th>Controlador</th><th>Tiras</th><th class="num">Largo</th><th class="num">Consumo</th><th class="num">Con margen</th><th>Fuente</th></tr></thead>
+        <tbody id="ctrlRows"></tbody>
       </table></div>
-      <div id="printInfo" class="small" style="margin-top:10px"></div>
-      <div id="printWarn"></div>
+      <div class="tablewrap" style="margin-top:14px"><table>
+        <thead><tr><th>Tira</th><th class="num">Controlador</th><th>Tramos</th><th class="num">Largo</th><th>Perfil</th><th class="num">Filamento</th><th class="num">Coste de imprimirla</th><th></th></tr></thead>
+        <tbody id="stripRows"></tbody>
+      </table></div>
+      <p class="muted small">El coste de imprimir ya está contado arriba, en el perfil.</p>
     </section>
   </div>
 
@@ -159,7 +153,7 @@
     <h2>Presupuestos guardados</h2>
     <p class="muted small">Solicitudes de clientes (el pago aún no está activo). Clic en una fila para abrirla en el simulador.</p>
     <div class="tablewrap"><table>
-      <thead><tr><th>Fecha</th><th>Cliente</th><th>Tiras</th><th>Densidad</th><th>Acabado</th><th class="num">Total</th><th class="num">Coste</th><th class="num">Margen</th><th>Versión</th></tr></thead>
+      <thead><tr><th>Fecha</th><th>Cliente</th><th>Tiras</th><th>Densidad</th><th>Perfil</th><th class="num">Total</th><th class="num">Coste</th><th class="num">Margen</th><th>Versión</th></tr></thead>
       <tbody id="quoteRows"></tbody>
     </table></div>
   </section>
@@ -193,7 +187,7 @@ let SAVED = null, DRAFT = null, DEFAULTS = null, VERSION = 0;
 document.querySelectorAll("#tabs button").forEach((b) => b.onclick = () => {
   document.querySelectorAll("#tabs button").forEach((x) => x.classList.toggle("on", x === b));
   document.querySelectorAll(".pane").forEach((p) => p.hidden = p.id !== b.dataset.tab);
-  $("saveBar").hidden = !["settings", "print"].includes(b.dataset.tab);
+  $("saveBar").hidden = b.dataset.tab !== "settings";
   if (b.dataset.tab === "sim") fillSimSelects();
   if (b.dataset.tab === "quotes") loadQuotes();
 });
@@ -202,9 +196,11 @@ document.querySelectorAll("#tabs button").forEach((b) => b.onclick = () => {
 const GENERAL = [
   ["vat_pct", "IVA %"], ["default_margin_pct", "Margen general %"],
   ["power.margin_pct", "Margen de potencia %"], ["power.board_watts", "Vatios por placa"],
-  ["board.max_strips", "Tiras por placa (máx. 8)"], ["cables.connectors_per_strip", "Conectores por tira"], ["cables.connectors_per_joint", "Conectores por unión entre partes"],
+  ["board.max_strips", "Tiras por controlador (máx. 8)"], ["board.max_amps", "Amperios que aguanta la placa"], ["cables.connectors_per_strip", "Conectores por tira"], ["cables.connectors_per_joint", "Conectores por unión entre partes"],
   ["cables.cable_m_per_strip", "Metros de cable por tira"], ["labour.per_strip", "Preparaciones por tira"],
 ];
+const PRINTING = [["piece_grams", "Gramos de una pieza"], ["piece_cm", "Largo de la pieza (cm)"], ["cost_per_kg", "Filamento, precio por kg"],
+  ["base_grams", "Gramos de la base vertical"], ["margin_pct", "Margen %"], ["price_per_m", "PVP fijo/m"], ["url", "Dónde se compra"]];
 const PARTREF = [["board.part", "Artículo de la placa"], ["cables.connector_part", "Artículo del conector"],
   ["cables.cable_part", "Artículo del cable"], ["labour.part", "Artículo de la preparación"]];
 const getp = (o, path) => path.split(".").reduce((a, k) => a && a[k], o);
@@ -212,29 +208,20 @@ const setp = (o, path, v) => { const ks = path.split("."); const last = ks.pop()
 const COLS = {
   strip_types: [["id", "Id", "text"], ["label", "Nombre", "text"], ["label_en", "Nombre (inglés)", "text"], ["leds_per_m", "LED/m", "num"],
     ["leds_per_pixel", "LEDs por punto", "num"], ["leds_per_cut", "Corte mínimo (LEDs)", "num"], ["volts", "V", "num"],
-    ["watts_per_m", "W/m", "num"], ["cost_per_m", "Coste/m", "num"], ["margin_pct", "Margen %", "opt"], ["price_per_m", "PVP fijo/m", "opt"], ["default", "Por defecto", "bool"]],
-  finishes: [["id", "Id", "text"], ["label", "Nombre", "text"], ["label_en", "Nombre (inglés)", "text"], ["straight_part", "Pieza recta", "part"],
-    ["curved_part", "Pieza curva", "part"], ["corner_part", "Esquina", "part"], ["end_caps_per_strip", "Tapas por tira", "num"], ["clips_per_m", "Clips por metro", "num"]],
+    ["watts_per_m", "W/m", "num"], ["cost_per_m", "Coste/m", "num"], ["margin_pct", "Margen %", "opt"], ["price_per_m", "PVP fijo/m", "opt"], ["url", "Dónde se compra", "url"], ["default", "Por defecto", "bool"]],
+  finishes: [["id", "Id", "text"], ["label", "Nombre", "text"], ["label_en", "Nombre (inglés)", "text"], ["part", "Artículo por metro", "part"],
+    ["printed", "Impreso en 3D", "bool"], ["straight_only", "Solo rectas", "bool"], ["end_caps_per_strip", "Tapas por tira", "num"], ["clips_per_m", "Clips por metro", "num"]],
   psus: [["id", "Id", "text"], ["label", "Nombre", "text"], ["label_en", "Nombre (inglés)", "text"], ["volts", "V", "num"], ["watts", "W", "num"],
-    ["cost", "Coste", "num"], ["margin_pct", "Margen %", "opt"], ["price", "PVP fijo", "opt"]],
+    ["cost", "Coste", "num"], ["margin_pct", "Margen %", "opt"], ["price", "PVP fijo", "opt"], ["url", "Dónde se compra", "url"]],
   parts: [["id", "Id", "text"], ["label", "Nombre", "text"], ["label_en", "Nombre (inglés)", "text"], ["unit", "Unidad", "unit"],
-    ["cost", "Coste", "num"], ["margin_pct", "Margen %", "opt"], ["price", "PVP fijo", "opt"]],
-  filaments: [["id", "Id", "text"], ["label", "Nombre", "text"], ["label_en", "Nombre (inglés)", "text"], ["cost_per_kg", "Precio por kg", "opt"]],
-  printed_parts: [["id", "Id", "text"], ["label", "Nombre", "text"], ["label_en", "Nombre (inglés)", "text"], ["filament", "Filamento", "filament"],
-    ["grams", "Gramos por pieza", "opt"], ["_cost", "Coste por pieza", "cost"]],
+    ["cost", "Coste", "num"], ["margin_pct", "Margen %", "opt"], ["price", "PVP fijo", "opt"], ["url", "Dónde se compra", "url"]],
 };
-// Coste de imprimir una pieza; null si falta algún dato
-function printCost(p) {
-  const f = DRAFT.filaments.find((x) => x.id === p.filament);
-  return !f || f.cost_per_kg == null || p.grams == null ? null : p.grams / 1000 * f.cost_per_kg;
-}
-// Se actualiza en su sitio (sin rehacer la tabla) para no perder el foco al ir rellenando
-function showPrintCosts() {
-  $("tPrint").querySelectorAll("tbody tr").forEach((tr) => {
-    const c = printCost(DRAFT.printed_parts[+tr.dataset.i]);
-    tr.querySelector("[data-cost]").textContent = c === null ? "faltan datos" : money(c);
-    tr.querySelector("[data-cost]").classList.toggle("muted", c === null);
-  });
+// Enlace de compra: el campo y un botón para abrirlo
+const urlCell = (v, attr = "") => `<input type="url" placeholder="https://…" ${attr} value="${esc(v || "")}" style="min-width:150px">` +
+  (/^https?:\/\//i.test(v || "") ? ` <a class="small" href="${esc(v)}" target="_blank" rel="noopener noreferrer">Abrir ↗</a>` : "");
+function showPerMetre() {
+  const p = DRAFT.printing, m = p.piece_grams / p.piece_cm * 100;
+  $("printPerM").textContent = isFinite(m) ? `${num(Math.round(m * 10) / 10)} g por metro · ${money(m / 1000 * p.cost_per_kg)} de filamento por metro` : "";
 }
 function partsList() { return Object.entries(DRAFT.parts).map(([id, p]) => ({id, ...p})); }
 function setPartsList(rows) { DRAFT.parts = {}; for (const r of rows) { const {id, ...rest} = r; DRAFT.parts[id] = rest; } }
@@ -245,16 +232,14 @@ function partOptions(v, allowEmpty) {
 function cell(type, v) {
   if (type === "bool") return `<input type="checkbox" ${v ? "checked" : ""}>`;
   if (type === "part") return `<select>${partOptions(v, true)}</select>`;
-  if (type === "cost") return `<span data-cost style="white-space:nowrap"></span>`;
-  if (type === "filament") return `<select><option value="">—</option>${DRAFT.filaments.map((f) =>
-    `<option value="${esc(f.id)}" ${f.id === v ? "selected" : ""}>${esc((LANG === "en" && f.label_en) || f.label)}</option>`).join("")}</select>`;
+  if (type === "url") return urlCell(v);
   if (type === "unit") return `<select>${["ud", "m", "pedido"].map((u) => `<option ${u === v ? "selected" : ""}>${u}</option>`).join("")}</select>`;
   const num = type === "num" || type === "opt";
-  return `<input ${num ? 'type="number" step="any" style="width:90px"' : ""} value="${esc(v ?? "")}">`;
+  return `<input ${num ? 'type="number" step="any" style="width:90px"' : 'style="min-width:130px"'} value="${esc(v ?? "")}">`;
 }
 function readCell(type, el) {
   if (type === "bool") return el.checked;
-  if (type === "part" || type === "filament") return el.value || null;
+  if (type === "part") return el.value || null;
   if (type === "num") return el.value === "" ? 0 : Number(el.value);
   if (type === "opt") return el.value === "" ? null : Number(el.value);
   return el.value;
@@ -273,7 +258,7 @@ function table(name, host) {
         list[+tr.dataset.i][col[0]] = readCell(col[2], el);
         if (name === "parts") { setPartsList(list); renderEditor(); } else if (col[0] === "default" && el.checked) {
           list.forEach((r, j) => { if (j !== +tr.dataset.i) r.default = false; }); renderEditor();
-        } else if (name === "filaments" && col[0] !== "cost_per_kg") renderEditor();   // cambia el desplegable de las piezas
+        } else if (col[2] === "url") { el.value = el.value.trim(); renderEditor(); }
         dirty();
       };
     });
@@ -289,9 +274,7 @@ document.querySelectorAll("[data-add]").forEach((b) => b.onclick = () => {
   const name = b.dataset.add, n = Date.now().toString(36).slice(-4);
   if (name === "parts") { const l = partsList(); l.push({id: "nuevo-" + n, label: "Artículo nuevo", label_en: "", unit: "ud", cost: 0, margin_pct: null, price: null}); setPartsList(l); }
   else if (name === "strip_types") DRAFT.strip_types.push({id: "tira-" + n, label: "Tira nueva", label_en: "", leds_per_m: 60, leds_per_pixel: 3, leds_per_cut: 3, volts: 12, watts_per_m: 14.4, cost_per_m: 0, margin_pct: null, price_per_m: null, default: false});
-  else if (name === "finishes") DRAFT.finishes.push({id: "acabado-" + n, label: "Acabado nuevo", label_en: "", straight_part: null, curved_part: null, corner_part: null, end_caps_per_strip: 0, clips_per_m: 0});
-  else if (name === "filaments") DRAFT.filaments.push({id: "filamento-" + n, label: "Filamento nuevo", label_en: "", cost_per_kg: null});
-  else if (name === "printed_parts") DRAFT.printed_parts.push({id: "pieza-" + n, label: "Pieza nueva", label_en: "", filament: DRAFT.filaments.length ? DRAFT.filaments[0].id : null, grams: null});
+  else if (name === "finishes") DRAFT.finishes.push({id: "perfil-" + n, label: "Perfil nuevo", label_en: "", part: null, printed: false, straight_only: true, end_caps_per_strip: 0, clips_per_m: 0});
   else DRAFT.psus.push({id: "fuente-" + n, label: "Fuente nueva", label_en: "", volts: 12, watts: 60, cost: 0, margin_pct: null, price: null});
   renderEditor(); dirty();
 });
@@ -301,12 +284,14 @@ function renderEditor() {
   $("general").querySelectorAll("[data-g]").forEach((el) => el.onchange = () => { setp(DRAFT, el.dataset.g, Number(el.value)); dirty(); });
   $("general").querySelectorAll("[data-p]").forEach((el) => el.onchange = () => { setp(DRAFT, el.dataset.p, el.value || null); dirty(); });
   table("strip_types", $("tStrip")); table("finishes", $("tFinish")); table("psus", $("tPsu")); table("parts", $("tParts"));
-  table("filaments", $("tFil")); table("printed_parts", $("tPrint")); showPrintCosts();
-  $("tShapes").innerHTML = `<table class="edit"><thead><tr><th>Forma</th><th>Curva</th><th>Esquinas</th></tr></thead><tbody>` +
-    Object.entries(DRAFT.shapes).map(([k, v]) => `<tr><td class="mono">${esc(k)}</td><td><input type="checkbox" data-sc="${k}" ${v.curved ? "checked" : ""}></td>
-      <td><input type="number" min="0" data-sn="${k}" value="${v.corners}" style="width:80px"></td></tr>`).join("") + `</tbody></table>`;
-  $("tShapes").querySelectorAll("[data-sc]").forEach((el) => el.onchange = () => { DRAFT.shapes[el.dataset.sc].curved = el.checked; dirty(); });
-  $("tShapes").querySelectorAll("[data-sn]").forEach((el) => el.onchange = () => { DRAFT.shapes[el.dataset.sn].corners = Number(el.value); dirty(); });
+  $("printing").innerHTML = PRINTING.map(([k, l]) => `<label class="f">${esc(l)}${k === "url" ? `<span>${urlCell(DRAFT.printing.url, 'data-pr="url"')}</span>`
+    : `<input type="number" step="any" data-pr="${k}" value="${esc(DRAFT.printing[k] ?? "")}">`}</label>`).join("");
+  $("printing").querySelectorAll("[data-pr]").forEach((el) => el.onchange = () => {
+    const k = el.dataset.pr;
+    DRAFT.printing[k] = k === "url" ? el.value.trim() : el.value === "" ? (["margin_pct", "price_per_m"].includes(k) ? null : 0) : Number(el.value);
+    if (k === "url") renderEditor();
+    dirty();
+  });
   $("orderParts").innerHTML = Object.keys(DRAFT.parts).map((k) => `<label class="row small"><input type="checkbox" style="width:auto" data-op="${esc(k)}" ${DRAFT.order_parts.includes(k) ? "checked" : ""}> ${esc(DRAFT.parts[k].label)}</label>`).join("");
   $("orderParts").querySelectorAll("[data-op]").forEach((el) => el.onchange = () => {
     DRAFT.order_parts = Object.keys(DRAFT.parts).filter((k) => $("orderParts").querySelector(`[data-op="${CSS.escape(k)}"]`).checked); dirty();
@@ -317,7 +302,7 @@ function dirty() {
   const changed = JSON.stringify(DRAFT) !== JSON.stringify(SAVED);
   $("verTag").textContent = `v${VERSION}` + (changed ? " · cambios sin guardar" : "");
   $("verTag").classList.toggle("on", changed);
-  showPrintCosts();
+  showPerMetre();
   $("json").value = JSON.stringify(DRAFT, null, 2);
 }
 $("jsonApply").onclick = () => {
@@ -337,14 +322,11 @@ $("save").onclick = async () => {
 
 // ------------------------------------------------------------ simulador
 function fillSimSelects() {
-  const keep = (id) => $(id).value;
-  const s = keep("simStrip"), f = keep("simFinish"), p = keep("simPsu");
+  const s = $("simStrip").value, f = $("simFinish").value;
   $("simStrip").innerHTML = DRAFT.strip_types.map((t) => `<option value="${esc(t.id)}">${esc(t.label)}</option>`).join("");
   $("simFinish").innerHTML = DRAFT.finishes.map((t) => `<option value="${esc(t.id)}">${esc(t.label)}</option>`).join("");
-  $("simPsu").innerHTML = `<option value="auto">Automática</option>` + DRAFT.psus.map((t) => `<option value="${esc(t.id)}">${esc(t.label)}</option>`).join("") + `<option value="none">Sin fuente</option>`;
   if (s) $("simStrip").value = s; else $("simStrip").value = (DRAFT.strip_types.find((t) => t.default) || DRAFT.strip_types[0]).id;
   if (f) $("simFinish").value = f;
-  if (p) $("simPsu").value = p;
 }
 $("simRun").onclick = runSim;
 async function runSim() {
@@ -352,8 +334,8 @@ async function runSim() {
   drawStage();
   try { layout = JSON.parse($("simLayout").value); } catch (e) { say($("simMsg"), "El JSON no es válido: " + e.message, "bad"); return; }
   const run = ++SIM_RUN, drawn = simLayout();
-  if (drawn && !drawn.strips.length) { $("simOut").hidden = $("printOut").hidden = true; say($("simMsg"), ""); return; }
-  const body = {layout: layout.layout || layout, choices: {strip_type: $("simStrip").value, finish: $("simFinish").value, psu: $("simPsu").value}};
+  if (drawn && !drawn.strips.length) { $("simOut").hidden = $("stripsOut").hidden = true; say($("simMsg"), ""); return; }
+  const body = {layout: layout.layout || layout, choices: {strip_type: $("simStrip").value, finish: $("simFinish").value}};
   if ($("simDraft").checked) body.settings = DRAFT;
   try {
     const r = await api("POST", "../api/shop/admin/simulate", body);
@@ -361,38 +343,39 @@ async function runSim() {
     say($("simMsg"), "");
     const pct = (v) => v === null || v === undefined ? "–" : v.toLocaleString(LOCALE) + " %";
     const row = (l, b) => `<tr class="${l.margin_total < 0 ? "neg" : ""}">${b ? "<td><b>Total</b></td><td></td><td></td>" :
-      `<td>${esc(l.label)}</td><td class="num">${l.qty.toLocaleString(LOCALE)} ${esc(l.unit)}</td><td class="num">${money(l.unit_cost)}</td>`}
+      `<td>${/^https?:/i.test(l.url || "") ? `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)} ↗</a>` : esc(l.label)}</td><td class="num">${l.qty.toLocaleString(LOCALE)} ${esc(l.unit)}</td><td class="num">${money(l.unit_cost)}</td>`}
       <td class="num">${money(l.cost_total)}</td><td class="num">${money(l.total)}</td><td class="num">${money(l.net_total)}</td>
       <td class="num ${l.margin_total < 0 ? "neg" : "pos"}">${money(l.margin_total)}</td><td class="num">${pct(l.margin_pct)}</td></tr>`;
     $("simRows").innerHTML = r.lines.map((l) => row(l)).join("") + row(r.totals, true);
-    $("simInfo").textContent = `${r.strips.length} tiras · ${r.meters} m · ${r.pixels} puntos de luz · ${r.boards} placas · ${r.power.watts} W (con margen ${r.power.needed_w} W) · IVA ${r.vat_pct} %`;
+    $("simInfo").textContent = `${r.strips.length} tiras · ${r.meters} m · ${r.pixels} puntos de luz · ${r.boards} controladores con su fuente · ${r.power.watts} W · IVA ${r.vat_pct} %`;
     $("simWarn").innerHTML = r.warnings.map((w) => `<div class="warn">${esc(w.text)}</div>`).join("");
     $("simOut").hidden = false;
-    showPrinting(r.printing);
-  } catch (e) { if (run === SIM_RUN) { $("simOut").hidden = $("printOut").hidden = true; say($("simMsg"), e.message, "bad"); } }
+    showStrips(r);
+  } catch (e) { if (run === SIM_RUN) { $("simOut").hidden = $("stripsOut").hidden = true; say($("simMsg"), e.message, "bad"); } }
 }
-const SHAPE_NAMES = {line: "Recta", arc: "Arco", circle: "Círculo", corner: "Esquina", rect: "Marco", vline: "Vertical", path: "Personalizada"};
+const SHAPE_NAMES = {line: "Recta", arc: "Arco", circle: "Círculo", corner: "Esquina", rect: "Marco", vline: "Vertical", path: "Personalizada", chain: "Compuesta"};
+const PIECE = {line: "Recta", curve: "Curva", corner: "Esquina", length: "Largo", remove: "Quitar"};
 const num = (v) => Number(v).toLocaleString(LOCALE);
-function showPrinting(p) {
-  $("printRows").innerHTML = p.strips.map((s) => `<tr><td>${s.index} · ${esc(SHAPE_NAMES[s.shape] || s.shape)}</td><td class="num">${num(s.length_cm)} cm</td>
-    <td class="small">${s.method === "modules" ? s.pieces.map((x) => `${x.qty} × ${esc(x.label)} (${money(x.cost)})`).join("<br>")
-      : "<b>A medida</b><br>" + s.segments.map((x, i) => `Tramo ${i + 1}: ${num(x.length_cm)} cm, ${x.pieces} pz., ${num(x.grams)} g (${money(x.cost)})`).join("<br>")}</td>
-    <td class="num">${num(s.grams)} g</td><td class="num">${money(s.cost)}</td>
+function showStrips(r) {
+  $("ctrlRows").innerHTML = r.controllers.map((c) => `<tr class="${c.watts > c.max_w ? "neg" : ""}"><td>${c.index}</td><td>${c.strips.join(", ") || "–"}</td><td class="num">${num(c.meters)} m</td>
+    <td class="num">${num(c.watts)} W · ${num(c.amps)} A</td><td class="num">${num(c.needed_w)} W</td><td>${esc(c.psu_label || "–")}</td></tr>`).join("");
+  $("stripRows").innerHTML = r.strips.map((s) => `<tr><td>${s.index} · ${esc(SHAPE_NAMES[s.shape] || s.shape)}</td><td class="num">${s.controller}</td>
+    <td class="small">${s.tramos.length > 1 ? s.tramos.map(num).join(" + ") + " cm" : "–"}</td><td class="num">${num(s.length_cm)} cm</td><td>${esc(s.finish_label)}</td>
+    <td class="num">${s.grams ? num(s.grams) + " g" : "–"}</td><td class="num">${s.grams ? money(s.print_cost) : "–"}</td>
     <td><button type="button" class="danger" data-del="${s.index - 1}" title="Quitar">✕</button></td></tr>`).join("")
-    + `<tr><td><b>Total</b></td><td></td><td></td><td class="num"><b>${num(p.grams)} g</b></td><td class="num"><b>${money(p.cost)}</b></td><td></td></tr>`;
-  $("printInfo").textContent = `Coste del pedido con la impresión: ${money(p.cost_with)} · Margen con la impresión: ${money(p.margin_with)}`;
-  $("printWarn").innerHTML = p.missing.length ? `<div class="warn">Faltan los gramos o el precio por kilo de: ${esc(p.missing.join(", "))}</div>` : "";
-  $("printRows").querySelectorAll("[data-del]").forEach((b) => b.onclick = () => editStrips((l) => l.splice(+b.dataset.del, 1)));
-  $("printOut").hidden = false;
+    + `<tr><td><b>Total</b></td><td></td><td></td><td class="num"><b>${num(r.meters)} m</b></td><td></td><td class="num"><b>${num(r.printing.grams)} g</b></td><td class="num"><b>${money(r.printing.cost)}</b></td><td></td></tr>`;
+  $("stripRows").querySelectorAll("[data-del]").forEach((b) => b.onclick = () => editStrips((l) => l.splice(+b.dataset.del, 1)));
+  $("stripsOut").hidden = false;
 }
 
 // ------------------------------------------------------------ dibujo de figuras (vista desde arriba)
-let FX = null, TOOL = "line", POINTS = [], FROM = null, TO = null, SIM_RUN = 0;
+let FX = null, TOOL = "line", POINTS = [], FROM = null, TO = null, SIM_RUN = 0, CHAIN = [];
 const MOD = .15;                                  // largo de un módulo (m)
 const HELP = {
   line: "Arrastra de un extremo al otro.", arc: "Arrastra de un extremo al otro: sale medio círculo.",
   circle: "Arrastra desde el centro hacia fuera.", corner: "Arrastra de un extremo al otro: dobla 90°.",
   rect: "Arrastra de una esquina a la opuesta.", vline: "Haz clic donde va la columna.",
+  chain: "Monta la forma con las piezas y haz clic donde va. Si arrastras, se gira.",
   path: "Haz clic en cada vértice. Para acabar, doble clic o «Terminar figura»; para cerrarla, clic en el primer punto.",
 };
 function simLayout() {
@@ -405,21 +388,6 @@ function editStrips(change) {
   $("simLayout").value = JSON.stringify(l, null, 2);
   runSim();
 }
-// Recorrido de una tira en metros de la sala
-function trace(s, W, D) {
-  if (s.shape === "path") {
-    const p = (Array.isArray(s.points) ? s.points : []).map((q) => [+q[0], +q[1]]);
-    return s.closed && p.length > 2 ? [...p, p[0]] : p;
-  }
-  const shape = s.shape || "line", a = (s.angle || 0) * Math.PI / 180, segs = Math.max(1, s.segments || 1);
-  const g = {shape, len: (Number(s.length_cm) || (Number(s.leds) || 14) * 5) / 100, bend: s.bend ?? (shape === "corner" ? 90 : 180),
-    split: s.split ?? .5, ratio: s.ratio ?? 2, rev: !!s.reverse, segs, gap: (Number(s.gap_cm) || 0) / 100};
-  const n = shape === "line" || shape === "vline" ? 1 : 96, cx = (s.x ?? .5) * W, cy = (s.y ?? .5) * D;
-  return Array.from({length: n + 1}, (_, i) => {
-    const [u, v] = FX.shapeLocal(g, i / n);
-    return [cx + Math.cos(a) * u - Math.sin(a) * v, cy + Math.sin(a) * u + Math.cos(a) * v];
-  });
-}
 // Figura que se está dibujando entre FROM y TO; null si es demasiado pequeña
 function figure(W, D) {
   if (!FROM || !TO) return null;
@@ -428,6 +396,7 @@ function figure(W, D) {
   const at = (cx, cy, more) => ({x: cx / W, y: cy / D, ...more});
   const cm = (m) => Math.round(m * 1000) / 10, deg = Math.atan2(dy, dx) * 180 / Math.PI;
   if (TOOL === "vline") return at(ax, ay, {shape: "vline", length_cm: Math.min(400, Math.max(15, +$("drawHeight").value || 75))});
+  if (TOOL === "chain") return at(ax, ay, {shape: "chain", angle: d < .05 ? 0 : Math.round(deg), pieces: clone(CHAIN)});
   if (d < .05) return null;
   const ux = dx / d, uy = dy / d;
   if (TOOL === "line") { const L = snap(d); return at(ax + ux * L / 2, ay + uy * L / 2, {shape: "line", angle: deg, length_cm: cm(L)}); }
@@ -447,20 +416,20 @@ function drawStage() {
   const l = simLayout(), [W, D] = roomOf(l);
   if (!FX) return;
   $("draw").setAttribute("viewBox", `0 0 ${W} ${D}`);
-  const px = W / 600, path = (p) => p.map((q, i) => (i ? "L" : "M") + q[0].toFixed(3) + " " + q[1].toFixed(3)).join("");
+  const px = W / 600, path = FX.svgPath;
   let out = "";
   for (let x = 0; x <= W; x += .5) out += `<line x1="${x}" y1="0" x2="${x}" y2="${D}" stroke="#26262B" stroke-width="${px * (x % 1 ? .5 : 1.2)}"/>`;
   for (let y = 0; y <= D; y += .5) out += `<line x1="0" y1="${y}" x2="${W}" y2="${y}" stroke="#26262B" stroke-width="${px * (y % 1 ? .5 : 1.2)}"/>`;
   const text = (q, t) => `<text x="${q[0] + px * 8}" y="${q[1] - px * 8}" fill="#EDEDEF" font-size="${px * 13}">${t}</text>`;
   const strip = (s, label, color) => {
-    const p = trace(s, W, D);
+    const p = FX.trace(s, W, D);
     if (!p.length) return "";
     return (s.shape === "vline" ? `<circle cx="${p[0][0]}" cy="${p[0][1]}" r=".06" fill="none" stroke="${color}" stroke-width="${px * 4}"/>`
       : `<path d="${path(p)}" fill="none" stroke="${color}" stroke-width="${px * 4}" stroke-linecap="round" stroke-linejoin="round"/>`) + text(p[0], label);
   };
   ((l && l.strips) || []).forEach((s, i) => { out += strip(s, i + 1, "#F0632F"); });
   const f = figure(W, D);
-  if (f) out += strip(f, `${num(f.length_cm)} cm`, "#FF9A6C");
+  if (f) out += strip(f, `${num(f.length_cm || CHAIN.reduce((a, p) => a + p.cm, 0))} cm`, "#FF9A6C");
   if (POINTS.length) {
     const a = POINTS[POINTS.length - 1];
     out += `<path d="${path(TO ? [...POINTS, TO] : POINTS)}" fill="none" stroke="#FF9A6C" stroke-width="${px * 4}" stroke-linejoin="round"/>`
@@ -482,7 +451,7 @@ function endPath(closed) {
 function setTool(t) {
   TOOL = t; POINTS = []; FROM = TO = null;
   $("drawTools").querySelectorAll("button").forEach((b) => { b.classList.toggle("on", b.dataset.tool === t); b.setAttribute("aria-pressed", b.dataset.tool === t); });
-  $("drawHelp").textContent = HELP[t]; drawStage();
+  $("drawHelp").textContent = HELP[t]; $("chainEd").hidden = t !== "chain"; drawStage();
 }
 $("drawTools").onclick = (e) => { const b = e.target.closest("[data-tool]"); if (b) setTool(b.dataset.tool); };
 $("draw").onpointerdown = (e) => {
@@ -508,8 +477,8 @@ $("drawEnd").onclick = () => endPath(false);
 $("drawUndo").onclick = () => { if (POINTS.length) { POINTS.pop(); TO = null; drawStage(); } else editStrips((l) => l.pop()); };
 $("drawClear").onclick = () => { POINTS = []; editStrips((l) => l.splice(0)); };
 $("simLayout").onchange = runSim;
-["simStrip", "simFinish", "simPsu", "simDraft"].forEach((id) => $(id).onchange = runSim);
-import("../static/fx.js").then((m) => { FX = m; setTool("line"); }, () => say($("simMsg"), "No se ha podido cargar el dibujo", "bad"));
+["simStrip", "simFinish", "simDraft"].forEach((id) => $(id).onchange = runSim);
+import("../tienda/figures.js").then((m) => { FX = m; CHAIN = m.exampleChain(); m.chainEditor($("chainEd"), CHAIN, PIECE, drawStage); setTool("line"); }, () => say($("simMsg"), "No se ha podido cargar el dibujo", "bad"));
 
 // ------------------------------------------------------------ versiones y presupuestos
 function renderVersions(list) {
@@ -539,7 +508,7 @@ async function loadQuotes() {
     const q = d.quotes[+tr.dataset.q];
     document.querySelector('#tabs [data-tab="sim"]').click();
     $("simLayout").value = JSON.stringify(q.layout || {}, null, 2);
-    $("simStrip").value = q.result.choices.strip_type; $("simFinish").value = q.result.choices.finish; $("simPsu").value = q.result.choices.psu;
+    $("simStrip").value = q.result.choices.strip_type; $("simFinish").value = q.result.choices.finish;
     $("simDraft").checked = false;
     runSim();
   });
