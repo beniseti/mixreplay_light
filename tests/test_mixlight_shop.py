@@ -158,10 +158,12 @@ def test_each_controller_has_its_own_supply():
     r = sp.quote(lay, {"psu": "none"}, st)                   # ya no se puede pedir sin fuente
     assert [c["psu"] for c in r["controllers"]] == ["psu-12v-36", "psu-12v-100"] and not r["warnings"]
     assert r["controllers"][1]["watts"] == round(3.6 * 14.4 + 1, 1)
-    r = sp.quote({"strips": [{"length_cm": 500}]}, None, st)  # 73 W: la placa aguanta 5 A a 12 V
-    assert [w["code"] for w in r["warnings"]] == ["board_power"] and r["warnings"][0]["params"]["max"] == "60"
+    r = sp.quote({"strips": [{"length_cm": 200}] * 4}, None, st)   # 8 m: 117 W, caben en la placa de 150 W
+    assert not r["warnings"] and r["controllers"][0]["psu"] == "psu-12v-150" and r["controllers"][0]["max_w"] == 150
+    r = sp.quote({"strips": [{"length_cm": 300}]}, None, st)       # 43 W por una salida de 3 A
+    assert [w["code"] for w in r["warnings"]] == ["strip_power"] and r["warnings"][0]["params"]["max"] == "36"
     r = sp.quote({"strips": [{"length_cm": 500}] * 4}, {"strip_type": "ws2811-12v-120"}, st)      # 481 W
-    assert {w["code"] for w in r["warnings"]} == {"board_power", "no_psu"} and r["controllers"][0]["psu"] is None
+    assert {w["code"] for w in r["warnings"]} == {"strip_power", "board_power", "no_psu"} and r["controllers"][0]["psu"] is None
 
 
 def test_fixed_price_and_item_margin():
@@ -226,11 +228,11 @@ def test_old_settings_are_upgraded():
     old["parts"]["profile"]["cost"], old["parts"]["cable"]["cost"] = 3.2, 0.9
     old["parts"]["neon"] = {"label": "Neón", "unit": "m", "cost": 3.9}
     old["filaments"] = [{"id": "body", "label": "x", "cost_per_kg": 17.5}]
-    del old["board"]["max_amps"]
+    old["board"] = {"part": "board", "max_strips": 4, "max_amps": 5}        # la placa anterior
     st = sp.validate_settings(old)
     assert [f["id"] for f in st["finishes"]] == ["printed", "aluminium"] and "neon" not in st["parts"]
     assert st["parts"]["profile"]["cost"] == 6.95 and st["parts"]["cable"]["cost"] == 0.9
-    assert st["printing"]["cost_per_kg"] == 17.5 and st["printing"]["piece_grams"] == 25 and st["board"]["max_amps"] == 5
+    assert st["printing"]["cost_per_kg"] == 17.5 and st["printing"]["piece_grams"] == 25 and st["board"]["max_amps"] == 12.5
     assert sp.validate_settings(st) == st
 
 
@@ -318,9 +320,9 @@ def test_public_api_and_checkout_disabled(env):
     r = c.post("/mixlight/api/shop/quote", json={"layout": lay, "choices": {"finish": "aluminium"}})
     assert r.status_code == 200 and set(r.json()) >= {"controllers", "extras", "total"} and not {"totals", "lines"} & set(r.json())
     assert r.headers["cache-control"] == "no-store"
-    r = c.post("/mixlight/api/shop/quote", json={"layout": {"strips": [{"length_cm": 250}] * 2}}, headers={"x-lang": "en"})
+    r = c.post("/mixlight/api/shop/quote", json={"layout": {"strips": [{"length_cm": 300}] * 4}}, headers={"x-lang": "en"})
     w = {x["code"]: x["text"] for x in r.json()["warnings"]}
-    assert set(w) == {"board_power"} and w["board_power"].startswith("The strips on controller 1 use 73 W")
+    assert set(w) == {"board_power", "strip_power"} and w["board_power"].startswith("The strips on controller 1 use 174 W")
     r = c.post("/mixlight/api/shop/checkout", json={})
     assert r.status_code == 503 and r.json()["error"] == "El pago de la tienda aún no está disponible"
     r = c.post("/mixlight/api/shop/checkout", json={}, headers={"x-lang": "en"})

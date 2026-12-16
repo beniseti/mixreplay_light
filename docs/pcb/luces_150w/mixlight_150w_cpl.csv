@@ -1,0 +1,24 @@
+Designator,Mid X,Mid Y,Layer,Rotation
+J1,11.810mm,78.500mm,Top,0
+F1,8.000mm,62.040mm,Top,90
+J2,32.080mm,79.000mm,Top,0
+F2,26.550mm,71.400mm,Top,0
+J3,51.080mm,79.000mm,Top,0
+F3,45.550mm,71.400mm,Top,0
+J4,70.080mm,79.000mm,Top,0
+F4,64.550mm,71.400mm,Top,0
+J5,89.080mm,79.000mm,Top,0
+F5,83.550mm,71.400mm,Top,0
+D1,15.920mm,49.700mm,Top,0
+U1,8.540mm,44.000mm,Top,0
+C1,21.270mm,44.000mm,Top,0
+C2,44.270mm,34.000mm,Top,0
+C3,44.270mm,26.000mm,Top,0
+C4,62.500mm,37.460mm,Top,90
+U2,74.140mm,38.190mm,Top,0
+R4,32.080mm,50.920mm,Top,90
+R3,51.080mm,50.920mm,Top,90
+R2,70.080mm,50.920mm,Top,90
+R1,89.080mm,50.920mm,Top,90
+ESP_T,74.140mm,30.000mm,Top,0
+ESP_B,74.140mm,4.600mm,Top,0

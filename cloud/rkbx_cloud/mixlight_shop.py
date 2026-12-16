@@ -109,6 +109,8 @@ EN = {
     "El controlador {n} lleva {k} tiras y cada uno admite {max}: se añaden {extra} más":
         "Controller {n} has {k} strips and each one takes {max}: {extra} more added",
     "El controlador {n} no tiene tiras": "Controller {n} has no strips",
+    "La tira {n} gasta {watts} W y cada salida aguanta {max} W: hazla más corta o divídela en dos":
+        "Strip {n} uses {watts} W and each output can handle {max} W: make it shorter or split it in two",
     "Las tiras del controlador {n} gastan {watts} W y cada controlador aguanta {max} W: "
     "pasa alguna a otro controlador":
         "The strips on controller {n} use {watts} W and each controller can handle {max} W: "

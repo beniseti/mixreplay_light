@@ -147,6 +147,7 @@ BOT_ROW = ["CLK", "SD0", "SD1", "D15", "D2", "D0", "D4", "D16", "D17", "D5", "D1
            "D21", "RX", "TX", "D22", "D23", "GND"]
 ESP_NET = {"5V": "5V", "GND": "GND", "D14": "T4_IN", "D27": "T3_IN", "D33": "T2_IN", "D32": "T1_IN"}
 ESP_X = {}
+ESP_BOX = (37.8, 38.7, 93.5, 66.7)      # contorno del DevKit en la vista previa
 for i, lab in enumerate(TOP_ROW):
     x = X5V + 2.54 * i
     ESP_X[lab] = x
@@ -677,7 +678,7 @@ def preview(side):
                     d = " ".join(f"{X(a)},{Y(b)}" for a, b in (stroke if len(stroke) > 1 else stroke * 2))
                     s.append(f'<polyline points="{d}" fill="none" stroke="#f8f9fa" stroke-width="{max(0.12, size*0.13)*S}" stroke-linecap="round"/>')
         # ESP32 encima (contorno)
-        s.append(f'<rect x="{X(37.8)}" y="{Y(38.7)}" width="{(93.5-37.8)*S}" height="{28*S}" fill="#1864ab" opacity="0.12" stroke="#74c0fc" stroke-dasharray="8 5" stroke-width="2"/>')
+        s.append(f'<rect x="{X(ESP_BOX[0])}" y="{Y(ESP_BOX[1])}" width="{(ESP_BOX[2]-ESP_BOX[0])*S}" height="{(ESP_BOX[3]-ESP_BOX[1])*S}" fill="#1864ab" opacity="0.12" stroke="#74c0fc" stroke-dasharray="8 5" stroke-width="2"/>')
     s.append("</svg>")
     return "\n".join(s)
 

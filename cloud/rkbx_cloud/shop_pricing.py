@@ -16,7 +16,7 @@ Cálculo (:func:`quote`), **todo por metro**:
   cada ``controllers[]`` (al menos uno) y los que hagan falta si alguno pasa de ese número de tiras.
 - **Fuente de cada controlador**: vatios por metro × metros de sus tiras + vatios de la placa, ×
   (1 + margen de potencia) → la más pequeña del catálogo con la tensión de la tira que lo cubra.
-  Aviso si sus tiras gastan más de lo que aguanta la placa (``board.max_amps``: fusible y conector).
+  Aviso si sus tiras gastan más de lo que aguanta la placa (``board.max_amps``) o una tira más de lo que aguanta su salida (``board.max_amps_strip``).
 - **Tira**: el largo se redondea hacia arriba al **corte mínimo** (``leds_per_cut`` LEDs); los
   **puntos de luz** son LEDs / ``leds_per_pixel`` (WS2811 de 12 V: 1 chip cada 3 LEDs).
 - **Forma**: una de las de ``lights.layout`` o **compuesta** (``shape: "chain"``, ``pieces``: recta,
@@ -53,8 +53,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "vat_pct": 21.0,                 # IVA de España (los precios se muestran con IVA incluido)
     "default_margin_pct": 60.0,
     "power": {"margin_pct": 25.0, "board_watts": 1.0},
-    # La PCB de Mixlight tiene 4 salidas, y su fusible y su conector de 12 V son de 5 A (60 W)
-    "board": {"part": "board", "max_strips": 4, "max_amps": 5.0},
+    # Placa de 150 W (docs/pcb_luces_150w.md): 4 salidas, 12,5 A en total y 3 A por tira (su conector JST-SM)
+    "board": {"part": "board", "max_strips": 4, "max_amps": 12.5, "max_amps_strip": 3.0},
     "cables": {"connector_part": "connector", "connectors_per_strip": 1,
                "cable_part": "cable", "cable_m_per_strip": 2.0,
                # partes separadas por cable (`gap_cm` de la tira): conectores en cada unión
@@ -167,8 +167,11 @@ def _num(v, default=None):
 
 
 def _upgrade(data: dict) -> dict:
-    """Versión guardada antes de calcular por metro (16 diciembre 2026): perfiles y fuentes nuevos; el
-    resto de costes se conserva."""
+    """Versiones guardadas antes del 16 diciembre 2026: la placa pasa de 5 A a la de 150 W, y las de antes
+    de calcular por metro reciben los perfiles nuevos; el resto de costes se conserva."""
+    board = data.get("board")
+    if isinstance(board, dict) and "max_amps_strip" not in board and board.get("max_amps") == 5:
+        data = {**data, "board": {**board, "max_amps": DEFAULT_SETTINGS["board"]["max_amps"]}}
     fins = data.get("finishes")
     if not isinstance(fins, list) or not any(isinstance(f, dict) and "straight_part" in f for f in fins):
         return data
@@ -312,7 +315,9 @@ def validate_settings(data: Any) -> dict:
     out["board"] = {"part": part_ref("board.part", b.get("part"), optional=False),
                     "max_strips": int(number("board.max_strips", b.get("max_strips"), 1, MAX_STRIPS)),
                     "max_amps": number("board.max_amps", b.get("max_amps", DEFAULT_SETTINGS["board"]["max_amps"]),
-                                       0.1, 100)}
+                                       0.1, 100),
+                    "max_amps_strip": number("board.max_amps_strip", b.get(
+                        "max_amps_strip", DEFAULT_SETTINGS["board"]["max_amps_strip"]), 0.1, 100)}
     c = out.get("cables") if isinstance(out.get("cables"), dict) else {}
     out["cables"] = {"connector_part": part_ref("cables.connector_part", c.get("connector_part")),
                      "connectors_per_strip": number("cables.connectors_per_strip", c.get("connectors_per_strip"), 0, 20),
@@ -537,6 +542,10 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
             if fin["printed"] and cm < need - 0.5:
                 warn("tight_curve", "Tira {n}: una curva de {deg}° necesita al menos {cm} cm para imprimirla",
                      n=i + 1, deg=_fmt(round(deg, 1)), cm=_fmt(round(need, 1)))
+        strip_w = settings["board"]["max_amps_strip"] * volts
+        if row["watts"] > strip_w + 1e-9:
+            warn("strip_power", "La tira {n} gasta {watts} W y cada salida aguanta {max} W: hazla más corta o "
+                 "divídela en dos", n=i + 1, watts=_fmt(math.ceil(row["watts"])), max=_fmt(round(strip_w)))
         if pixels > MAX_LEDS:
             warn("too_many_pixels", "La tira {n} tendría {pixels} puntos de luz: como mucho {max} por tira",
                  n=i + 1, pixels=pixels, max=MAX_LEDS)

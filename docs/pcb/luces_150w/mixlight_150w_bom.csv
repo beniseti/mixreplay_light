@@ -1,0 +1,13 @@
+Comment,Designator,Footprint,LCSC Part #
+JL636-76202G01,J1,TerminalBlock_P7.62mm_1x02,C2913257
+3568,F1,Fuseholder_Blade_Mini_Keystone_3568,C3205378
+KF128-5.08-3P,"J2,J3,J4,J5",TerminalBlock_P5.08mm_1x03,
+MF-RG400,"F2,F3,F4,F5",Fuse_Bourns_MF-RG400,
+1N5819,D1,D_DO-41_P10.16mm,
+K7805M-1000R3,U1,SIP-3_P2.54mm,C5378003
+100uF 25V radial 8mm,C1,CP_Radial_D8.0mm_P2.54mm,
+100uF 16V radial 6.3mm,"C2,C3",CP_Radial_D6.3mm_P2.54mm,
+100nF 50V ceramic P5.08,C4,C_Disc_P5.08mm,
+DIP-14 IC socket,U2,DIP-14_W7.62mm_Socket,
+330R 1/4W axial,"R4,R3,R2,R1",R_Axial_P10.16mm,
+Female header 1x19 2.54mm,"ESP_T,ESP_B",PinSocket_1x19_P2.54mm,

@@ -130,6 +130,7 @@
   "El coste de imprimir ya está contado arriba, en el perfil.": "The printing cost is already counted above, in the profile.",
   "\"Tiras por controlador (máx. 8)\"": "\"Strips per controller (max. 8)\"",
   "\"Amperios que aguanta la placa\"": "\"Amps the board can handle\"",
+  "\"Amperios por salida (cada tira)\"": "\"Amps per output (each strip)\"",
   "\"Gramos de una pieza\"": "\"Grams of one piece\"",
   "\"Largo de la pieza (cm)\"": "\"Piece length (cm)\"",
   "\"Filamento, precio por kg\"": "\"Filament, price per kg\"",
