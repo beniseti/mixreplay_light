@@ -75,9 +75,11 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     # Perfiles. El primero es el básico: lo llevan todas las formas que no admiten el elegido
     "finishes": [
         {"id": "printed", "label": "Perfil con difusor impreso en 3D", "label_en": "3D-printed profile with diffuser",
-         "part": None, "printed": True, "straight_only": False, "end_caps_per_strip": 0, "clips_per_m": 0},
+         "part": None, "printed": True, "straight_only": False, "end_caps_per_strip": 0, "clips_per_m": 0,
+         "url": ""},
         {"id": "aluminium", "label": "Perfil de aluminio con difusor", "label_en": "Aluminium profile with diffuser",
-         "part": "profile", "printed": False, "straight_only": True, "end_caps_per_strip": 2, "clips_per_m": 2},
+         "part": "profile", "printed": False, "straight_only": True, "end_caps_per_strip": 2, "clips_per_m": 2,
+         "url": ""},
     ],
     # Perfil impreso en 3D, por metro (dato del usuario: 25 g cada 15 cm). Las verticales llevan además
     # la base cónica (60 g, estimado con `cloud/tools/estimate_print_grams.py`).
@@ -288,7 +290,7 @@ def validate_settings(data: Any) -> dict:
                 field=f"strip_types.{st['id']}")
     out["finishes"] = items("finishes", {
         "part": part_ref, "printed": flag, "straight_only": flag,
-        "end_caps_per_strip": n(0, 20), "clips_per_m": n(0, 50)})
+        "end_caps_per_strip": n(0, 20), "clips_per_m": n(0, 50), "url": link})
     for fin in out["finishes"]:
         if fin["end_caps_per_strip"] and "end_cap" not in clean_parts:
             bad("El artículo {id} no existe ({field})", id="end_cap", field=f"finishes.{fin['id']}")
@@ -362,12 +364,12 @@ class _Cart:
                                       "url": url or "", "unit_cost": cost, "unit_net": net, "unit_price": _r2(gross)}
         line["qty"] += qty
 
-    def add_part(self, part_key: str | None, qty: float, kind: str = "part"):
+    def add_part(self, part_key: str | None, qty: float, kind: str = "part", url: str = ""):
         if not part_key:
             return
         p = self.s["parts"][part_key]
         self.add("part:" + part_key, _label(p, self.lang), p["unit"], qty, p["cost"], p["margin_pct"], p["price"],
-                 kind, p.get("url"))
+                 kind, url or p.get("url"))
 
     def result(self) -> list[dict]:
         out = []
@@ -556,8 +558,8 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
         m = fin_m.get(fin["id"], 0.0)
         if fin["printed"]:
             cart.add("printed", _label(fin, lang), "m", m, grams_m * per_g, printing["margin_pct"],
-                     printing["price_per_m"], kind="finish", url=printing.get("url"))
-        cart.add_part(fin["part"], m, "finish")
+                     printing["price_per_m"], kind="finish", url=fin.get("url") or printing.get("url"))
+        cart.add_part(fin["part"], m, "finish", fin.get("url"))    # sin enlace propio, el del artículo
         caps += fin["end_caps_per_strip"] * fin_n.get(fin["id"], 0)
         clips += math.ceil(fin["clips_per_m"] * m - 1e-6)
     cart.add("printed_base", "Printed base for the vertical strip" if lang == "en" else

@@ -210,7 +210,7 @@ const COLS = {
     ["leds_per_pixel", "LEDs por punto", "num"], ["leds_per_cut", "Corte mínimo (LEDs)", "num"], ["volts", "V", "num"],
     ["watts_per_m", "W/m", "num"], ["cost_per_m", "Coste/m", "num"], ["margin_pct", "Margen %", "opt"], ["price_per_m", "PVP fijo/m", "opt"], ["url", "Dónde se compra", "url"], ["default", "Por defecto", "bool"]],
   finishes: [["id", "Id", "text"], ["label", "Nombre", "text"], ["label_en", "Nombre (inglés)", "text"], ["part", "Artículo por metro", "part"],
-    ["printed", "Impreso en 3D", "bool"], ["straight_only", "Solo rectas", "bool"], ["end_caps_per_strip", "Tapas por tira", "num"], ["clips_per_m", "Clips por metro", "num"]],
+    ["printed", "Impreso en 3D", "bool"], ["straight_only", "Solo rectas", "bool"], ["end_caps_per_strip", "Tapas por tira", "num"], ["clips_per_m", "Clips por metro", "num"], ["url", "Dónde se compra", "url"]],
   psus: [["id", "Id", "text"], ["label", "Nombre", "text"], ["label_en", "Nombre (inglés)", "text"], ["volts", "V", "num"], ["watts", "W", "num"],
     ["cost", "Coste", "num"], ["margin_pct", "Margen %", "opt"], ["price", "PVP fijo", "opt"], ["url", "Dónde se compra", "url"]],
   parts: [["id", "Id", "text"], ["label", "Nombre", "text"], ["label_en", "Nombre (inglés)", "text"], ["unit", "Unidad", "unit"],
@@ -274,7 +274,7 @@ document.querySelectorAll("[data-add]").forEach((b) => b.onclick = () => {
   const name = b.dataset.add, n = Date.now().toString(36).slice(-4);
   if (name === "parts") { const l = partsList(); l.push({id: "nuevo-" + n, label: "Artículo nuevo", label_en: "", unit: "ud", cost: 0, margin_pct: null, price: null}); setPartsList(l); }
   else if (name === "strip_types") DRAFT.strip_types.push({id: "tira-" + n, label: "Tira nueva", label_en: "", leds_per_m: 60, leds_per_pixel: 3, leds_per_cut: 3, volts: 12, watts_per_m: 14.4, cost_per_m: 0, margin_pct: null, price_per_m: null, default: false});
-  else if (name === "finishes") DRAFT.finishes.push({id: "perfil-" + n, label: "Perfil nuevo", label_en: "", part: null, printed: false, straight_only: true, end_caps_per_strip: 0, clips_per_m: 0});
+  else if (name === "finishes") DRAFT.finishes.push({id: "perfil-" + n, label: "Perfil nuevo", label_en: "", part: null, printed: false, straight_only: true, end_caps_per_strip: 0, clips_per_m: 0, url: ""});
   else DRAFT.psus.push({id: "fuente-" + n, label: "Fuente nueva", label_en: "", volts: 12, watts: 60, cost: 0, margin_pct: null, price: null});
   renderEditor(); dirty();
 });

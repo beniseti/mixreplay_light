@@ -212,6 +212,9 @@ def test_purchase_links():
     assert st["parts"]["profile"]["url"] == "https://tienda.example/ref" and st["parts"]["cable"]["url"] == ""
     r = sp.quote(user_layout(4), {"finish": "aluminium"}, st)
     assert {x["key"] for x in r["lines"] if x["url"]} == {"strip:ws2811-12v-60", "part:profile", "psu:psu-12v-60"}
+    st["finishes"][1]["url"] = "https://tienda.example/aluminio"     # el del perfil manda sobre el del artículo
+    r = sp.quote(user_layout(4), {"finish": "aluminium"}, sp.validate_settings(st))
+    assert line(r, "part:profile")["url"] == "https://tienda.example/aluminio"
     assert "tienda.example" not in json.dumps([sp.public_view(r), sp.public_options(st)])
 
 
