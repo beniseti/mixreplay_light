@@ -237,9 +237,9 @@ def test_old_settings_are_upgraded():
 def test_public_view_hides_costs():
     r = sp.public_view(sp.quote(user_layout(), None, settings()))
     text = json.dumps(r)
-    assert not [w for w in ("cost", "margin", "grams", "url") if w in text]
+    assert not [w for w in ("cost", "margin", "grams", "url", "unit", "net", "lines", "per_m\"") if w in text.replace("leds_per_m", "").replace("pixels_per_m", "")]
     opts = sp.public_options(settings(), "en")
-    assert "cost" not in json.dumps(opts) and opts["strip_types"][1]["label"].endswith("LEDs/m")
+    assert "cost" not in json.dumps(opts) and "price" not in json.dumps(opts) and opts["strip_types"][1]["label"].endswith("LEDs/m")
 
 
 # ------------------------------------------------------------------ web
@@ -316,7 +316,7 @@ def test_public_api_and_checkout_disabled(env):
     assert o["payment_available"] is False and o["logged_in"] is False and o["settings_version"] == 0
     lay = c.get("/mixlight/api/shop/example-layout").json()
     r = c.post("/mixlight/api/shop/quote", json={"layout": lay, "choices": {"finish": "aluminium"}})
-    assert r.status_code == 200 and "cost_total" not in r.json()["totals"]
+    assert r.status_code == 200 and set(r.json()) >= {"controllers", "extras", "total"} and not {"totals", "lines"} & set(r.json())
     assert r.headers["cache-control"] == "no-store"
     r = c.post("/mixlight/api/shop/quote", json={"layout": {"strips": [{"length_cm": 250}] * 2}}, headers={"x-lang": "en"})
     w = {x["code"]: x["text"] for x in r.json()["warnings"]}
@@ -432,8 +432,14 @@ def test_cable_between_parts_adds_cable_and_connectors():
 
 
 def test_public_quote_is_simple():
-    """Pedido del usuario: el cliente ve controladores (hasta 4 tiras cada uno), sus fuentes, tiras y perfiles."""
-    lay = {"strips": [{"leds": 14, "segments": 3, "length_cm": 70} for _ in range(6)]}
-    r = sp.public_view(sp.quote(lay, None, settings()))
-    assert r["boards"] == 2 and set(r["groups"]) == {"controller", "psu", "strips", "profile"}
-    assert round(sum(r["groups"].values()), 2) == r["totals"]["total"]
+    """El cliente solo ve el precio final de cada controlador (fuente, tiras y perfiles) y el envío."""
+    strips = [{"length_cm": 73, "controller": c, "finish": "aluminium" if k == 0 else None}
+              for c in (0, 1, 2) for k in range(4)]
+    full = sp.quote({"strips": strips, "controllers": [{}, {}, {}]}, None, settings())
+    r = sp.public_view(full)
+    c = r["controllers"][0]
+    assert c["psu_watts"] == 60 and len(c["strips"]) == 4 and c["meters"] == 3.0
+    assert [(p["id"], p["qty"]) for p in c["profiles"]] == [("printed", 3), ("aluminium", 1)]
+    assert [e["label"] for e in r["extras"]] == ["Envío"] and r["extras"][0]["price"] == 6.9
+    assert r["total"] == full["totals"]["total"] == round(sum(x["price"] for x in r["controllers"] + r["extras"]), 2)
+    assert max(x["price"] for x in r["controllers"]) - min(x["price"] for x in r["controllers"]) < 0.1

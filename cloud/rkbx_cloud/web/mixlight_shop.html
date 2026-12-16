@@ -62,21 +62,11 @@
         <div class="choices" id="finishes"></div>
       </section>
 
-      <section class="panel">
-        <h2>Resumen de cada tira</h2>
-        <div class="tablewrap"><table>
-          <thead><tr><th>Tira</th><th>Perfil</th><th class="num">Largo</th><th class="num">Puntos de luz</th><th class="num">Controlador</th></tr></thead>
-          <tbody id="stripRows"></tbody>
-        </table></div>
-      </section>
     </div>
 
     <aside class="panel sticky" id="cart">
       <div class="row" style="justify-content:space-between"><h2>Presupuesto</h2><span class="tag" id="vatTag">IVA incl.</span></div>
-      <div class="tablewrap"><table>
-        <thead><tr><th>Qué incluye</th><th class="num">Importe</th></tr></thead>
-        <tbody id="lines"></tbody>
-      </table></div>
+      <div id="lines" class="bill"></div>
       <div class="total"><span>Total</span><b id="total">–</b></div>
       <div id="warnings" style="margin-top:8px"></div>
       <div class="note" style="margin-top:12px">El pago aún no está disponible: guarda el presupuesto y te escribiremos cuando se pueda encargar.</div>
@@ -117,7 +107,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 let CUR = "EUR";
 const money = (v) => Number(v || 0).toLocaleString(LOCALE, {style: "currency", currency: CUR});
-const qtyFmt = (q, unit) => unit === "m" ? q.toLocaleString(LOCALE, {maximumFractionDigits: 2}) + " m" : String(Math.round(q * 100) / 100);
+
 const SHAPES = {line: "Recta", vline: "Vertical", arc: "Arco", circle: "Círculo", corner: "Esquina", rect: "Rectángulo", chain: "Compuesta"};
 const PIECE = {line: "Recta", curve: "Curva", corner: "Esquina", length: "Largo", remove: "Quitar"};
 const STRAIGHT = ["line", "vline"];
@@ -273,15 +263,12 @@ function renderOptions() {
     <label class="choice"><input type="radio" name="density" value="${esc(t.id)}" ${t.id === state.strip_type ? "checked" : ""}>
       <span class="dots">${"<i></i>".repeat(Math.min(12, Math.round(t.leds_per_m / 10)))}</span>
       <b>${esc(t.leds_per_m)} LED/m</b>
-      <span class="meta">${esc(t.label)}</span>
-      <span class="meta">${esc(t.pixels_per_m)} puntos de luz/m · ${esc(t.watts_per_m)} W/m</span>
-      <span class="meta">${money(t.price_per_m)}/m</span></label>`).join("");
+      <span class="meta">${esc(t.pixels_per_m)} puntos de luz/m</span></label>`).join("");
   $("finishes").innerHTML = OPTS.finishes.map((f) => `
     <label class="choice"><input type="radio" name="finish" value="${esc(f.id)}" ${f.id === state.finish ? "checked" : ""}>
       <span class="swatch ${esc(f.id)}"></span>
       <b>${esc(f.label)}</b>
-      <span class="meta">${f.printed ? "Piezas que encajan, para cualquier forma" : "Solo tiras rectas y verticales"}</span>
-      <span class="meta">${money(f.price_per_m)}/m</span></label>`).join("");
+      <span class="meta">${f.printed ? "Piezas que encajan, para cualquier forma" : "Solo tiras rectas y verticales"}</span></label>`).join("");
   document.querySelectorAll("input[name=density]").forEach((el) => el.onchange = () => { state.strip_type = el.value; recalc(); });
   document.querySelectorAll("input[name=finish]").forEach((el) => el.onchange = () => {
     state.finish = el.value;                        // para todas las rectas y verticales; luego se cambia una a una
@@ -307,29 +294,21 @@ async function recalc() {
 }
 function render() {
   const r = RESULT;
-  $("stripRows").innerHTML = r.strips.map((s) => `<tr>
-    <td>Tira ${s.index} · ${esc(SHAPES[s.shape] || s.shape)}</td><td>${esc(s.finish_label)}</td><td class="num">${s.length_cm} cm</td>
-    <td class="num">${s.pixels}</td><td class="num">${s.controller}</td></tr>`).join("") +
-    `<tr><td><b>${r.strips.length} ${r.strips.length === 1 ? "tira" : "tiras"}</b></td><td></td><td class="num"><b>${r.meters.toLocaleString(LOCALE)} m</b></td><td class="num"><b>${r.pixels}</b></td><td class="num"><b>${r.boards}</b></td></tr>`;
-  // Presupuesto sencillo: controladores, sus fuentes, tiras y perfiles (el desglose técnico solo lo ve el administrador)
-  const g = r.groups || {};
-  const rows = [
-    [`${r.boards} ${r.boards === 1 ? "controlador Mixlight" : "controladores Mixlight"}`,
-     "Montados y probados, con cables y conectores. Hasta 4 tiras cada uno.", g.controller],
-    [r.boards === 1 ? "Su fuente de alimentación" : `${r.boards} fuentes, una por controlador`,
-     esc(r.controllers.filter((c) => c.psu).map((c) => c.psu_label).join(" · ")), g.psu],
-    [`Tiras LED · ${r.meters.toLocaleString(LOCALE)} m`, `Cortadas a medida. ${r.pixels} puntos de luz.`, g.strips],
-    ["Perfiles", r.strips.some((s) => s.printed) ? `${esc(r.finish.label)}. Lo impreso en 3D llega en piezas que se montan encajándolas.` : esc(r.finish.label), g.profile],
-  ];
-  $("lines").innerHTML = rows.map(([t, d, v]) => `<tr><td><b>${t}</b><div class="muted small">${d}</div></td>
-    <td class="num">${money(v || 0)}</td></tr>`).join("");
-  $("total").textContent = money(r.totals.total);
+  const len = (m) => m.toLocaleString(LOCALE, {maximumFractionDigits: 2}) + " m";
+  // Solo el precio final de cada controlador, con lo que lleva dentro; el desglose solo lo ve el administrador
+  const profile = (f) => f.id === "printed" ? `${f.qty} ${f.qty === 1 ? "perfil impreso en 3D" : "perfiles impresos en 3D"}`
+    : f.id === "aluminium" ? `${f.qty} ${f.qty === 1 ? "perfil de aluminio" : "perfiles de aluminio"}` : `${f.qty} × ${esc(f.label)}`;
+  $("lines").innerHTML = r.controllers.map((c) => `<div class="item"><b>${r.boards > 1 ? `Controlador ${c.index}` : "Controlador"}</b><b class="mono">${money(c.price)}</b>
+    <ul>${c.psu_watts ? `<li>Fuente de ${c.psu_watts} W</li>` : ""}
+      ${c.strips.length ? `<li>${c.strips.length} ${c.strips.length === 1 ? "tira" : "tiras"} (${len(c.meters)})<ul>${c.profiles.map((f) => `<li>${profile(f)}</li>`).join("")}</ul></li>` : ""}</ul></div>`).join("")
+    + r.extras.map((e) => `<div class="item"><b>${esc(e.label)}</b><b class="mono">${money(e.price)}</b></div>`).join("");
+  $("total").textContent = money(r.total);
   r.controllers.forEach((c, i) => {
     const el = $("builder").querySelector(`[data-power="${i}"]`);
     if (!el) return;
     const w = Math.min(100, c.watts / c.max_w * 100), over = c.watts > c.max_w;
     el.innerHTML = `<div class="row" style="justify-content:space-between"><span>${c.meters.toLocaleString(LOCALE)} m · gasta ${Math.ceil(c.watts)} W de ${Math.round(c.max_w)} W</span>
-      <span class="muted">${c.psu_label ? esc(c.psu_label) : "Ninguna fuente llega"}</span></div>
+      <span class="muted">${c.psu_watts ? `Fuente de ${c.psu_watts} W` : "Ninguna fuente llega"}</span></div>
       <div class="meter ${over ? "over" : ""}"><i style="width:${w}%"></i></div>`;
   });
   $("warnings").innerHTML = r.warnings.map((w) => `<div class="warn ${/no_psu|board_power|too_many/.test(w.code) ? "bad" : ""}">${esc(w.text)}</div>`).join("");

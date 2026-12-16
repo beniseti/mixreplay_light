@@ -96,6 +96,10 @@ tr.neg td { color: var(--ml-red, #FF3B30); }
 .meter i { display: block; height: 100%; background: linear-gradient(90deg, var(--ml-amber, #F0632F), var(--ml-amber-2, #FF9A6C)); }
 .meter.over i { background: var(--ml-red, #FF3B30); }
 
+/* presupuesto del cliente: controlador → fuente, tiras y perfiles */
+.bill .item { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 0; border-bottom: 1px solid var(--ml-line, #26262B); }
+.bill ul { grid-column: 1 / -1; margin: 2px 0 0; padding-left: 18px; color: var(--ml-muted, #8A8A93); font-size: 14px; }
+
 /* montador: controladores, tiras y formas compuestas */
 .builder { display: grid; gap: 12px; margin: 10px 0; }
 .ctrl { display: grid; gap: 10px; border: 1px solid var(--ml-line, #26262B); border-radius: var(--ml-radius, 6px); padding: 12px; background: var(--ml-bg-2, #111114); }
