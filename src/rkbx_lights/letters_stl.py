@@ -1,0 +1,196 @@
+"""Letras LED imprimibles (elemento TEXTO): diseño propio a partir de la fuente de trazos de letters.py.
+
+Cada letra es un canal que sigue sus trazos (la tira LED va pegada en el fondo, mirando hacia fuera)
+con paredes alrededor, de pie sobre un zócalo. Se imprime tumbada, con la espalda en la cama: todo
+sube recto, sin voladizos (se calcula como un mapa de alturas sobre una rejilla fina).
+
+- Dos agujeros en el fondo, al principio del primer trazo y al final del último, para pasar los
+  conectores JST-SM de 3 pines (entra y sale el cable de datos).
+- Las letras se unen entre sí con machos: el zócalo lleva una cola de milano macho a la derecha y el
+  hueco hembra a la izquierda; se encajan deslizándolas desde atrás.
+- Difusor: tapa plana que entra a presión entre las paredes del canal.
+
+Sin dependencias nuevas (numpy ya lo usa el proyecto).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+
+from . import letters as L
+from .stl import Mesh, Part
+
+
+@dataclass
+class LetterOptions:
+    strip_width: float = 12.0       # ancho de la tira LED (mm)
+    wall: float = 2.0               # grosor de las paredes del canal
+    floor: float = 2.0              # fondo (la espalda de la letra)
+    depth: float = 20.0             # profundidad total de la letra (fondo + pared)
+    clearance: float = 0.3          # holgura de difusor y machos
+    res: float = 0.4                # rejilla del mapa de alturas (mm)
+    jst: tuple[float, float] = (13.0, 8.0)   # agujero para el conector JST-SM de 3 pines (mm)
+    plinth_h: float = 14.0          # alto del zócalo (en el plano de la letra)
+    diffuser: float = 1.6           # grosor del difusor
+
+    @property
+    def unit(self) -> float:        # mm por unidad de la rejilla de la fuente
+        return L.LETTER_H_M * 1000 / L.GRID_H
+
+    @property
+    def inner(self) -> float:       # medio ancho del canal por dentro
+        return self.strip_width / 2 + 1.0
+
+    @property
+    def outer(self) -> float:
+        return self.inner + self.wall
+
+
+def _segments(ch: str, u: float) -> np.ndarray:
+    segs = [(a[0] * u, a[1] * u, b[0] * u, b[1] * u) for st in L.FONT[ch] for a, b in zip(st, st[1:])]
+    return np.array(segs, dtype=float).reshape(-1, 4)
+
+
+def _dist(px: np.ndarray, py: np.ndarray, segs: np.ndarray) -> np.ndarray:
+    """Distancia de cada punto al trazo más cercano."""
+    best = np.full(px.shape, np.inf)
+    for x0, y0, x1, y1 in segs:
+        dx, dy = x1 - x0, y1 - y0
+        ll = dx * dx + dy * dy
+        t = np.clip(((px - x0) * dx + (py - y0) * dy) / ll, 0, 1) if ll > 0 else 0.0
+        best = np.minimum(best, np.hypot(px - (x0 + t * dx), py - (y0 + t * dy)))
+    return best
+
+
+def _dovetail(x, y, x_root: float, sign: float, yc: float, grow: float = 0.0) -> np.ndarray:
+    """Cola de milano en planta: raíz en x_root, crece hacia `sign`, 10 mm de largo, 8→12 mm de ancho."""
+    s = (x - x_root) * sign
+    half = 4.0 + 2.0 * np.clip(s / 10.0, 0, 1) + grow
+    return (s >= -grow) & (s <= 10.0 + grow) & (np.abs(y - yc) <= half)
+
+
+def letter_heights(ch: str, o: LetterOptions | None = None) -> tuple[np.ndarray, float, float]:
+    """Mapa de alturas de la letra (filas = y, columnas = x) y su origen (x0, y0) en mm."""
+    o = o or LetterOptions()
+    u, segs = o.unit, _segments(ch, o.unit)
+    adv, c = L.ADVANCE * u, L.GRID_W * u / 2                  # centro de la letra en x
+    pl_top, pl_bot = -o.outer + 3.0, -o.outer + 3.0 - o.plinth_h
+    x0, x1 = c - adv / 2 - 0.5, c + adv / 2 + 11.0
+    y0, y1 = pl_bot - 1.0, L.GRID_H * u + o.outer + 1.0
+    xs = np.arange(x0, x1, o.res) + o.res / 2
+    ys = np.arange(y0, y1, o.res) + o.res / 2
+    px, py = np.meshgrid(xs, ys)
+    h = np.zeros(px.shape)
+    if len(segs):
+        d = _dist(px, py, segs)
+        h[d <= o.outer] = o.depth
+        h[d <= o.inner] = o.floor
+        # agujeros para los conectores: al principio del primer trazo y al final del último
+        strokes = L.FONT[ch]
+        for (hx, hy), (nx, ny) in ((strokes[0][0], strokes[0][1]), (strokes[-1][-1], strokes[-1][-2])):
+            vx, vy = nx - hx, ny - hy
+            n = max(1e-9, float(np.hypot(vx, vy)))
+            vx, vy = vx / n, vy / n
+            cx, cy = hx * u + vx * o.jst[0] / 2, hy * u + vy * o.jst[0] / 2          # dentro del trazo
+            a = (px - cx) * vx + (py - cy) * vy
+            b = -(px - cx) * vy + (py - cy) * vx
+            h[(np.abs(a) <= o.jst[0] / 2) & (np.abs(b) <= o.jst[1] / 2) & (d <= o.inner)] = 0.0
+    # zócalo con los machos: macho a la derecha, hueco a la izquierda
+    yc, half = (pl_top + pl_bot) / 2, adv / 2 - o.clearance / 2
+    plinth = (np.abs(px - c) <= half) & (py >= pl_bot) & (py <= pl_top)
+    plinth |= _dovetail(px, py, c + half, 1.0, yc)
+    plinth &= ~_dovetail(px, py, c - half, 1.0, yc, grow=o.clearance)
+    h[plinth] = o.depth
+    return h, float(xs[0] - o.res / 2), float(ys[0] - o.res / 2)
+
+
+def diffuser_heights(ch: str, o: LetterOptions | None = None) -> tuple[np.ndarray, float, float]:
+    o = o or LetterOptions()
+    u, segs = o.unit, _segments(ch, o.unit)
+    pad = o.outer + 1
+    xs = np.arange(-pad, L.GRID_W * u + pad, o.res) + o.res / 2
+    ys = np.arange(-pad, L.GRID_H * u + pad, o.res) + o.res / 2
+    px, py = np.meshgrid(xs, ys)
+    h = np.zeros(px.shape)
+    if len(segs):
+        h[_dist(px, py, segs) <= o.inner - o.clearance] = o.diffuser
+    return h, float(xs[0] - o.res / 2), float(ys[0] - o.res / 2)
+
+
+def heightfield_mesh(h: np.ndarray, x0: float, y0: float, res: float) -> Mesh:
+    """Sólido cerrado a partir de un mapa de alturas (columnas de 0 a h; 0 = vacío)."""
+    tris: list = []
+    ny, nx = h.shape
+
+    def quad(a, b, c, d):
+        tris.append((a, b, c)); tris.append((a, c, d))
+    for j in range(ny):                                     # arriba y abajo, por tramos de la fila
+        row, y, i = h[j], y0 + j * res, 0
+        while i < nx:
+            v = row[i]
+            if v <= 0:
+                i += 1; continue
+            k = i
+            while k + 1 < nx and row[k + 1] == v:
+                k += 1
+            xa, xb = x0 + i * res, x0 + (k + 1) * res
+            quad((xa, y, v), (xb, y, v), (xb, y + res, v), (xa, y + res, v))
+            quad((xa, y, 0.0), (xa, y + res, 0.0), (xb, y + res, 0.0), (xb, y, 0.0))
+            i = k + 1
+    pad = np.pad(h, 1)
+    dx = pad[1:-1, 1:] - pad[1:-1, :-1]                     # entre columnas i-1 e i (bordes x)
+    for j, i in zip(*np.nonzero(dx)):
+        a, b = pad[j + 1, i], pad[j + 1, i + 1]             # izquierda, derecha
+        x, y, lo, hi = x0 + i * res, y0 + j * res, min(a, b), max(a, b)
+        if b > a:                                           # pared mirando a -x
+            quad((x, y, lo), (x, y, hi), (x, y + res, hi), (x, y + res, lo))
+        else:
+            quad((x, y, lo), (x, y + res, lo), (x, y + res, hi), (x, y, hi))
+    dy = pad[1:, 1:-1] - pad[:-1, 1:-1]
+    for j, i in zip(*np.nonzero(dy)):
+        a, b = pad[j, i + 1], pad[j + 1, i + 1]             # abajo, arriba
+        x, y, lo, hi = x0 + i * res, y0 + j * res, min(a, b), max(a, b)
+        if b > a:                                           # pared mirando a -y
+            quad((x, y, lo), (x + res, y, lo), (x + res, y, hi), (x, y, hi))
+        else:
+            quad((x, y, lo), (x, y, hi), (x + res, y, hi), (x + res, y, lo))
+    m = Mesh()
+    m.shells.append(tris)
+    return m
+
+
+def letter_parts(chars: str | None = None, o: LetterOptions | None = None) -> list[Part]:
+    o = o or LetterOptions()
+    names = {"-": "guion", "!": "exclamacion", "?": "interrogacion"}
+    out = []
+    for ch in (chars if chars is not None else "".join(c for c in L.FONT if c != " ")):
+        if ch not in L.FONT or ch == " ":
+            continue
+        n = names.get(ch, ch)
+        out.append(Part(f"letra_{n}", heightfield_mesh(*letter_heights(ch, o), o.res),
+                        note="tumbada, la espalda en la cama"))
+        out.append(Part(f"difusor_{n}", heightfield_mesh(*diffuser_heights(ch, o), o.res),
+                        note="PLA blanco, plano"))
+    return out
+
+
+HOW = [
+    "Letras LED (diseño propio, 16 cm de alto). Una pieza por letra + su difusor.",
+    "Imprimir: PLA o PETG negro, capa 0,2 mm, sin soportes, tumbada con la espalda en la cama.",
+    "Difusor: PLA blanco, plano. Entra a presión entre las paredes del canal.",
+    "Tira: se pega en el fondo del canal siguiendo el trazo, desde el agujero de entrada hasta el de salida.",
+    "Los dos agujeros del fondo son para los conectores JST-SM de 3 pines (entrada y salida de datos).",
+    "Unir letras: la cola de milano del zócalo (derecha) entra en el hueco de la siguiente (izquierda),",
+    "deslizándola desde atrás. Si queda dura o floja, cambia --clearance.",
+]
+
+
+def export_letters(out: Path, chars: str | None = None, o: LetterOptions | None = None) -> list[str]:
+    out.mkdir(parents=True, exist_ok=True)
+    from .stl import _write_parts
+    lines = ["Letras LED", ""] + _write_parts(letter_parts(chars, o), out) + ["", *HOW]
+    (out / "LEEME.txt").write_text("\n".join(lines), encoding="utf-8")
+    return lines

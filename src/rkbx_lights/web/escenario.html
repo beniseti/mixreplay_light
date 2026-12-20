@@ -91,7 +91,12 @@
       <label class="field" id="ratioField"><span data-i18n>Proporción (ancho ÷ alto)</span>
         <input type="number" id="ratio" min="0.2" max="5" step="0.1"></label>
       <button class="btn" id="sideFlip" data-i18n-title="La curva o la esquina se dobla hacia el lado contrario" data-i18n>⇅ Hacia el otro lado</button>
-      <label class="field"><span data-i18n>Largo de la tira</span>
+      <label class="field" id="textField"><span data-i18n>Texto</span>
+        <input type="text" id="text" maxlength="16">
+        <small class="dim" data-i18n>Letras de 16 cm, una pieza impresa por letra.</small></label>
+      <label class="field" id="zonesField"><span data-i18n>Se ilumina</span>
+        <select id="zones"><option value="1" data-i18n>Letra a letra</option><option value="0" data-i18n>Todo el texto a la vez</option></select></label>
+      <label class="field" id="lengthField"><span data-i18n>Largo de la tira</span>
         <span class="row"><input type="number" id="length" min="5" max="2000" step="5"><span class="unit">cm</span></span></label>
       <label class="field" id="gapField"><span data-i18n>Cable entre partes</span>
         <span class="row"><input type="number" id="gap" min="0" max="1000" step="5"><span class="unit">cm</span></span>
@@ -153,7 +158,7 @@ let L = LY.clone(original);
 let dirty = false;
 
 const SHAPES = [["line", "━", "Recta"], ["arc", "◠", "Arco"], ["circle", "◯", "Círculo"], ["corner", "┗", "Esquina en L"],
-                ["rect", "▭", "Rectángulo"], ["vline", "┃", "Vertical"]];
+                ["rect", "▭", "Rectángulo"], ["vline", "┃", "Vertical"], ["text", "A", "Texto"]];
 SHAPES.forEach(([k, icon, name]) => {
   const b = document.createElement("button");
   b.className = "btn"; b.dataset.shape = k; b.textContent = `${icon} ${t(name)}`;
@@ -218,7 +223,15 @@ function targets() {
   return f === null ? [] : [f];
 }
 function setShape(shape) {
-  targets().forEach(i => { L.strips[i].shape = shape; L.strips[i].bend = null; });
+  targets().forEach(i => {
+    const s = L.strips[i];
+    if (shape === "text" && s.shape !== "text") {      // texto LED: una zona por letra y 10 luces por letra
+      s.text = s.text || "MIX";
+      const n = LY.textLetters(s.text).length;
+      s.leds = n * 10; s.segments = Math.min(8, n);
+    }
+    s.shape = shape; s.bend = null;
+  });
   commit();
 }
 
@@ -269,7 +282,11 @@ function showPanel() {
     $("ratio").value = s.ratio ?? 2;
     $("length").value = Math.round(s.length_cm || s.leds * 5);
     $("height").value = Math.round((s.z || 0) * 100);
-    $("gapField").hidden = (s.segments || 1) <= 1;
+    const isText = s.shape === "text";
+    $("textField").hidden = $("zonesField").hidden = !isText;
+    $("lengthField").hidden = isText;
+    if (isText) { $("text").value = s.text || ""; $("zones").value = (s.segments || 1) > 1 ? "1" : "0"; }
+    $("gapField").hidden = isText || (s.segments || 1) <= 1;
     $("gap").value = Math.round(Number(s.gap_cm) || 0);
   } else if (isObj) {
     const o = L.objects[fi], [w, d] = LY.objectSize(o);
@@ -290,6 +307,13 @@ $("bend").onchange = () => onStrip(s => { const v = Math.max(10, Math.min(350, n
 $("split").onchange = () => onStrip(s => { s.split = Math.max(5, Math.min(95, num("split") || 50)) / 100; });
 $("ratio").onchange = () => onStrip(s => { s.ratio = Math.max(0.2, Math.min(5, num("ratio") || 2)); });
 $("length").onchange = () => onStrip(s => { s.length_cm = Math.max(5, Math.min(2000, num("length") || 70)); });
+$("text").onchange = () => onStrip(s => {
+  const old = LY.textLetters(s.text).length;
+  s.text = LY.cleanText($("text").value) || "MIX";
+  const n = LY.textLetters(s.text).length;
+  if (n !== old) { s.leds = n * 10; if (s.segments > 1) s.segments = Math.min(8, n); }
+});
+$("zones").onchange = () => onStrip(s => { s.segments = $("zones").value === "1" ? Math.min(8, LY.textLetters(s.text).length) : 1; });
 $("gap").onchange = () => onStrip(s => { s.gap_cm = Math.max(0, Math.min(1000, num("gap") || 0)); if (!s.gap_cm) delete s.gap_cm; });
 $("height").onchange = () => onStrip(s => { s.z = Math.max(0, Math.min(2000, num("height") || 0)) / 100; });
 function onObjSize() {

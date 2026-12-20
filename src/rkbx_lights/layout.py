@@ -44,6 +44,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field, replace
 
+from .letters import clean_text, text_length_m
+
 MAX_STRIPS = 8           # tiras por placa (mismos límites que el firmware, lights_core.h)
 MAX_SEGMENTS = 8
 MAX_LEDS = 1000
@@ -53,7 +55,7 @@ MAX_TOTAL_STRIPS = 32    # tiras de todas las placas (MAX_GLOBAL_STRIPS del firm
 CHANNEL_PINS = (25, 26, 27, 14, 32, 33, 13, 4)          # pin de fábrica de cada tira
 # Pines que se pueden elegir (seguros como salida en un ESP32-WROOM-32D; igual que main.cpp).
 SAFE_PINS = (4, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33)
-SHAPES = ("line", "arc", "circle", "corner", "rect", "vline")
+SHAPES = ("line", "arc", "circle", "corner", "rect", "vline", "text")
 MAX_HEIGHT_M = 20.0       # altura máxima de una tira (z), en metros
 MAX_GAP_CM = 1000.0       # cable entre partes: como mucho 10 m
 DEFAULT_BEND = {"arc": 180.0, "corner": 90.0}
@@ -81,6 +83,7 @@ class StripLayout:
     controller: int = 0         # placa ESP32 a la que va (índice en `controllers`)
     z: float = 0.0              # altura desde el suelo (m); la vline sube desde aquí
     gap_cm: float = 0.0         # cable entre dos partes seguidas (cm); 0 = partes pegadas
+    text: str = ""              # texto LED (shape "text"): letras de letters.py, una pieza por letra
 
     @property
     def bend_deg(self) -> float:
@@ -283,6 +286,9 @@ def normalize_layout(raw) -> list[StripLayout]:
                     except (TypeError, ValueError):
                         return default
                 shape = str(s.get("shape") or "line")
+                text = clean_text(s.get("text")) if shape == "text" else ""
+                if shape == "text" and not text:
+                    shape = "line"
                 strips.append(StripLayout(
                     int(s.get("leds", s.get("pixels", 14)) or 1), int(s.get("segments", 3) or 1),
                     int(pin) if pin is not None else None,
@@ -290,7 +296,7 @@ def normalize_layout(raw) -> list[StripLayout]:
                     num("length_cm"), shape if shape in SHAPES else "line", num("bend"),
                     num("split", 0.5), num("ratio", 2.0), int(num("controller", 0) or 0),
                     min(MAX_HEIGHT_M, max(0.0, num("z", 0.0) or 0.0)),
-                    min(MAX_GAP_CM, max(0.0, num("gap_cm", 0.0) or 0.0))))
+                    min(MAX_GAP_CM, max(0.0, num("gap_cm", 0.0) or 0.0)), text))
     elif isinstance(raw, dict):            # formato antiguo
         n = int(raw.get("strips", 3) or 3)
         seg = int(raw.get("sections_per_strip", 3) or 3)
@@ -375,6 +381,8 @@ def layout_to_config(strips: list[StripLayout], stage: tuple[float, float] | Non
             d["z"] = round(s.z, 3)
         if s.gap_cm:
             d["gap_cm"] = round(s.gap_cm, 1)
+        if s.shape == "text":
+            d.update(text=s.text, length_cm=round(length_m(s) * 100, 1))
         out["strips"].append(d)
     if stage is not None:
         out["stage"] = {"width_m": round(stage[0], 2), "depth_m": round(stage[1], 2)}
@@ -386,6 +394,8 @@ def layout_to_config(strips: list[StripLayout], stage: tuple[float, float] | Non
 
 
 def length_m(strip: StripLayout) -> float:
+    if strip.shape == "text":           # el ancho del texto, siempre (para los efectos es una recta)
+        return text_length_m(strip.text)
     return (strip.length_cm or strip.leds * CM_PER_LED) / 100.0
 
 
@@ -487,7 +497,7 @@ def strip_point(strip: StripLayout, t: float, stage: tuple[float, float]) -> tup
 
 def strip_path(strip: StripLayout, stage: tuple[float, float], n: int | None = None) -> list[tuple[float, float]]:
     """Puntos para dibujar la tira (desde la entrada de datos)."""
-    n = n or (2 if strip.shape in ("line", "vline") else 3 if strip.shape == "corner" else 64)
+    n = n or (2 if strip.shape in ("line", "vline", "text") else 3 if strip.shape == "corner" else 64)
     if strip.shape == "corner":
         sp = min(0.95, max(0.05, strip.split))
         ts = [0.0, 1 - sp, 1.0] if strip.reverse else [0.0, sp, 1.0]
@@ -594,7 +604,7 @@ def _strip_params(s: StripLayout, w: float) -> dict:
          "len": round(length_m(s) / w, 4), "rev": bool(s.reverse)}
     if s.shape == "vline":
         d["shape"] = "vline"
-    elif s.shape != "line":
+    elif s.shape not in ("line", "text"):     # texto: para el ESP32 es una recta
         d.update(shape=s.shape, bend=round(s.bend_deg, 1), split=round(s.split, 3), ratio=round(s.ratio, 3))
     if s.z:
         d["z"] = round(s.z / w, 4)          # altura en fracción del ancho, como `len` (el ESP32 no la usa)

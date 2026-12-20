@@ -56,6 +56,19 @@
    "shape": "circle",
    "upright": true,
    "controller": 0
+  },
+  {
+   "leds": 80,
+   "segments": 8,
+   "pin": 14,
+   "x": 0.007,
+   "y": 0.58,
+   "z": 2.02,
+   "angle": -90.0,
+   "reverse": false,
+   "shape": "text",
+   "text": "MIXLIGHT",
+   "controller": 0
   }
  ],
  "objects": [
@@ -108,24 +121,6 @@
   },
   {
    "kind": "poster",
-   "x": 0.995,
-   "y": 0.45,
-   "z": 1.3,
-   "angle": 90.0,
-   "width_m": 0.6,
-   "height_m": 0.85
-  },
-  {
-   "kind": "poster",
-   "x": 0.995,
-   "y": 0.78,
-   "z": 1.35,
-   "angle": 90.0,
-   "width_m": 0.5,
-   "height_m": 0.7
-  },
-  {
-   "kind": "poster",
    "x": 0.005,
    "y": 0.25,
    "z": 1.25,
@@ -150,6 +145,15 @@
    "width_m": 0.45,
    "depth_m": 0.45,
    "height_m": 0.9
+  },
+  {
+   "kind": "poster",
+   "x": 0.995,
+   "y": 0.5,
+   "z": 1.3,
+   "angle": 90.0,
+   "width_m": 0.6,
+   "height_m": 0.85
   }
  ]
 }

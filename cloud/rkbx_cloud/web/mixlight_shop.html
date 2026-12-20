@@ -107,7 +107,7 @@ const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<
 let CUR = "EUR";
 const money = (v) => Number(v || 0).toLocaleString(LOCALE, {style: "currency", currency: CUR});
 
-const SHAPES = {line: "Recta", vline: "Vertical", arc: "Arco", circle: "Círculo", corner: "Esquina", rect: "Rectángulo", chain: "Compuesta"};
+const SHAPES = {line: "Recta", vline: "Vertical", arc: "Arco", circle: "Círculo", corner: "Esquina", rect: "Rectángulo", chain: "Compuesta", text: "Texto (letras)"};
 const PIECE = {line: "Recta", curve: "Curva", corner: "Esquina", length: "Largo", remove: "Quitar",
   tight: "Cerrada · 45°", wide: "Abierta · 22,5°", angle: "Giro"};
 const P = 15;                                       // cm de cada pieza impresa (10.4-10.5: siempre múltiplos de 15)
@@ -185,6 +185,7 @@ function renderBuilder() {
       s.shape = e.target.value;
       for (const k of ["bend", "split", "ratio", "pieces", "piece_deg", "leds", "pixels", "finish"]) delete s[k];
       if (s.shape === "chain") { s.pieces = FIG.exampleChain(); delete s.length_cm; }
+      else if (s.shape === "text") { s.text = s.text || "MIX"; s.letter_zones = true; }
       else { s.length_cm = s.shape === "arc" ? 30 : length; if (s.shape === "arc") s.bend = 90; }
       fitStrip(s);
       redo();
@@ -198,6 +199,8 @@ function renderBuilder() {
     set("side_b", () => { const a = snap(lengthOf(s) * (s.split ?? .5)), b = num("side_b"); s.length_cm = a + b; s.split = a / (a + b); });
     set("rect_w", () => { const [, h] = rectSides(s), w = num("rect_w"); s.length_cm = 2 * (w + h); s.ratio = w / h; });
     set("rect_h", () => { const [w] = rectSides(s), h = num("rect_h"); s.length_cm = 2 * (w + h); s.ratio = w / h; });
+    if (get("text")) get("text").onchange = () => { s.text = cleanText(get("text").value); fitStrip(s); redo(); };
+    if (get("zones")) get("zones").onchange = () => { s.letter_zones = get("zones").value === "1"; fitStrip(s); redo(); };
     if (get("finish")) get("finish").onchange = (e) => { s.finish = e.target.value; recalc(); };
     get("del").onclick = () => { if (LAYOUT.strips.length > 1) { LAYOUT.strips.splice(i, 1); redo(); } };
     get("del").disabled = LAYOUT.strips.length < 2;
@@ -226,6 +229,8 @@ function rectSides(s) {
   const L = lengthOf(s), k = Math.max(.1, Math.min(10, Number(s.ratio) || 2));
   return [snap(L * k / (2 * (k + 1))), snap(L / (2 * (k + 1)))];
 }
+const ACCENTS = {Á: "A", À: "A", Ä: "A", Â: "A", É: "E", È: "E", Ë: "E", Ê: "E", Í: "I", Ì: "I", Ï: "I", Î: "I", Ó: "O", Ò: "O", Ö: "O", Ô: "O", Ú: "U", Ù: "U", Ü: "U", Û: "U", Ñ: "N", Ç: "C"};
+const cleanText = (t) => [...String(t || "").toUpperCase()].map((c) => ACCENTS[c] || c).filter((c) => /[A-Z0-9 \-!?]/.test(c)).join("").slice(0, 16) || "MIX";
 function fitStrip(s) {
   const shape = s.shape || "line";
   if (shape === "arc" || shape === "circle") {
@@ -241,7 +246,12 @@ function fitStrip(s) {
     const [w, h] = rectSides(s);
     s.length_cm = 2 * (w + h); s.ratio = w / h;
   } else if (shape === "chain") FIG.fitChain(s.pieces || []);
-  else s.length_cm = Math.min(2000, snap(lengthOf(s)));
+  else if (shape === "text") {                 // letras impresas de 16 cm: una pieza por letra (rkbx_lights/letters.py)
+    s.text = cleanText(s.text);
+    const n = [...s.text].filter((c) => c !== " ").length;
+    s.length_cm = Math.round(([...s.text].length * 5 - 1) * 16 / 6);
+    s.segments = s.letter_zones === false ? 1 : Math.max(1, n);
+  } else s.length_cm = Math.min(2000, snap(lengthOf(s)));
   return s;
 }
 function sizeFields(s) {
@@ -249,6 +259,9 @@ function sizeFields(s) {
   const pieces = (opts) => `<label class="f">Curva<select data-f="piece">${opts.map(([v, t]) => `<option value="${v}" ${v === pieceOf(s) ? "selected" : ""}>${t}</option>`).join("")}</select></label>`;
   const total = `<span class="small muted">${lengthOf(s)} cm</span>`;
   if (shape === "chain") return "";
+  if (shape === "text") return `<label class="f">Texto<input type="text" data-f="text" maxlength="16" value="${esc(s.text || "")}"></label>`
+    + `<label class="f">Se ilumina<select data-f="zones"><option value="1" ${s.letter_zones !== false ? "selected" : ""}>Letra a letra</option>`
+    + `<option value="0" ${s.letter_zones === false ? "selected" : ""}>Todo el texto a la vez</option></select></label>`;
   if (shape === "circle") return pieces([[45, "Ø 38 cm · 8 piezas"], [22.5, "Ø 76 cm · 16 piezas"]]) + total;
   if (shape === "arc") {
     const pd = pieceOf(s), sign = (Number(s.bend) || 1) < 0 ? -1 : 1, cur = Math.abs(Number(s.bend) || 180);

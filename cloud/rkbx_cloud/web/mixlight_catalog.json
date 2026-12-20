@@ -1008,6 +1008,17 @@
     "es": "Tira de pie, en vertical (columna o tótem): sube desde su altura.",
     "en": "A strip standing upright (a column or totem): it rises from its height."
    }
+  },
+  {
+   "id": "text",
+   "name": {
+    "es": "Texto",
+    "en": "Text"
+   },
+   "description": {
+    "es": "Letras LED de pie, una pieza impresa por letra; cada letra puede ser una zona o todo el texto una.",
+    "en": "Upright LED letters, one printed piece per letter; each letter can be a zone, or the whole text one."
+   }
   }
  ],
  "object_kinds": [

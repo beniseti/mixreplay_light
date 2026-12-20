@@ -39,7 +39,11 @@ MAX_BOARDS = 4
 MAX_TOTAL_STRIPS = 32
 MAX_LEDS = 1000           # puntos de luz por tira
 CM_PER_LED = 5.0          # largo por defecto de un punto de luz (layout.CM_PER_LED)
-SHAPES = ("line", "vline", "arc", "circle", "corner", "rect")
+SHAPES = ("line", "vline", "arc", "circle", "corner", "rect", "text")
+# Texto LED (rkbx_lights/letters.py; un test comprueba que coincide): recorrido de los trazos de cada
+# carácter en unidades de rejilla (1 unidad = alto de letra / 6) y el alto de la letra impresa.
+LETTER_H_CM = 16.0
+LETTER_UNITS = {'A': 17.657, 'B': 22.657, 'C': 13.657, 'D': 17.657, 'E': 17.0, 'F': 13.0, 'G': 17.657, 'H': 16.0, 'I': 10.0, 'J': 12.828, 'K': 15.899, 'L': 10.0, 'M': 19.211, 'N': 19.211, 'O': 17.657, 'P': 15.828, 'Q': 20.485, 'R': 19.434, 'S': 16.485, 'T': 10.0, 'U': 14.828, 'V': 12.649, 'W': 20.412, 'X': 14.422, 'Y': 10.211, 'Z': 15.211, '0': 22.129, '1': 9.414, '2': 15.485, '3': 16.485, '4': 15.0, '5': 16.828, '6': 19.071, '7': 10.708, '8': 21.314, '9': 17.657, '-': 2.0, '!': 4.7, '?': 9.764, ' ': 0}
 SHOP_SHAPES = SHAPES + ("path", "chain")      # dibujada (simulador) y compuesta: no están en lights.layout
 STRAIGHT = ("line", "vline")                  # las únicas con perfil de aluminio
 CM_PER_45 = 15.0          # la pieza más cerrada que se imprime gira 45° en 15 cm (stl.py, «curva45»)
@@ -86,6 +90,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     # Perfil impreso en 3D, por metro (dato del usuario: 25 g cada 15 cm). Las verticales llevan además
     # la base cónica (100 g la de 160 mm, estimado con `cloud/tools/estimate_print_grams.py`).
     "printing": {"piece_cm": 15.0, "piece_grams": 25.0, "cost_per_kg": 20.0, "base_grams": 100.0,
+                 "letter_grams": 120.0, "letter_diffuser_grams": 25.0,
                  "margin_pct": None, "price_per_m": None, "url": ""},
     # Artículos: coste unitario (ud, m o pedido) y, opcional, margen propio o PVP fijo (con IVA)
     "parts": {
@@ -312,7 +317,8 @@ def validate_settings(data: Any) -> dict:
     pr = out.get("printing") if isinstance(out.get("printing"), dict) else {}
     out["printing"] = {"piece_cm": number("printing.piece_cm", pr.get("piece_cm"), 1, 1000),
                        **{k: number(f"printing.{k}", pr.get(k), 0, 1e5) for k in ("piece_grams", "cost_per_kg",
-                                                                                "base_grams")},
+                                                                                "base_grams", "letter_grams",
+                                                                                "letter_diffuser_grams")},
                        "margin_pct": number("printing.margin_pct", pr.get("margin_pct"), -100, 1000, optional=True),
                        "price_per_m": number("printing.price_per_m", pr.get("price_per_m"), optional=True),
                        "url": link("printing.url", pr.get("url"))}
@@ -480,6 +486,15 @@ def chain_pieces(strip: dict) -> list[dict]:
     return out
 
 
+_ACCENTS = str.maketrans("ÁÀÄÂÉÈËÊÍÌÏÎÓÒÖÔÚÙÜÛÑÇ", "AAAAEEEEIIIIOOOOUUUUNC")
+
+
+def clean_text(text) -> str:
+    """Como rkbx_lights.letters.clean_text: mayúsculas, sin acentos, solo letras de la fuente, 16 como mucho."""
+    t = str(text or "").upper().translate(_ACCENTS)
+    return "".join(c for c in t if c in LETTER_UNITS)[:16] or "MIX"
+
+
 def _segments(shape: str, strip: dict, cm: float) -> tuple[list[float], list[tuple[float, float]]]:
     """(largo en cm de cada tramo, curvas como (grados, cm))."""
     if shape == "path":
@@ -525,7 +540,10 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
         want_cm = _float(s.get("length_cm"), 0.0)
         if want_cm <= 0:
             want_cm = leds_layout * CM_PER_LED
-        tramos, curves = _segments(shape, s, want_cm)
+        text = clean_text(s.get("text")) if shape == "text" else ""
+        if shape == "text":                         # letras: la tira va por dentro de los trazos
+            want_cm, has_leds = sum(LETTER_UNITS[c] for c in text) * LETTER_H_CM / 6, False
+        tramos, curves = ([round(want_cm, 1)], []) if shape == "text" else _segments(shape, s, want_cm)
         if shape in ("path", "chain"):              # manda la figura, no `length_cm`
             want_cm, has_leds = sum(tramos), False
         n_cuts = max(1, math.ceil(want_cm / 100 / cut_m - 1e-6))
@@ -535,17 +553,19 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
         if fin["straight_only"] and shape not in STRAIGHT:
             fin = basic
         # El perfil impreso va en piezas de 15 cm enteras (decisión del usuario, 20 diciembre 2026)
-        prof_m = (math.ceil(real_m * 100 / printing["piece_cm"] - 1e-6) * printing["piece_cm"] / 100
+        n_letters = sum(c != " " for c in text)
+        prof_m = 0.0 if shape == "text" else (math.ceil(real_m * 100 / printing["piece_cm"] - 1e-6) * printing["piece_cm"] / 100
                   if fin["printed"] else real_m)
         fin_m[fin["id"]] = fin_m.get(fin["id"], 0.0) + prof_m
-        grams = (prof_m * grams_m if fin["printed"] else 0.0) + (printing["base_grams"] if shape == "vline" else 0.0)
+        grams = ((prof_m * grams_m if fin["printed"] else 0.0) + (printing["base_grams"] if shape == "vline" else 0.0)
+                 + n_letters * (printing["letter_grams"] + printing["letter_diffuser_grams"]))
         segments = max(1, int(_float(s.get("segments"), 1)))
         ctrl = int(_float(s.get("controller"), 0))
         row = {"index": i + 1, "shape": shape, "requested_cm": round(want_cm, 1),
                "length_cm": round(real_m * 100, 1), "leds": leds, "pixels": pixels,
                "layout_pixels": leds_layout, "segments": segments, "watts": round(real_m * st["watts_per_m"], 1),
                "tramos": [round(x, 1) for x in tramos], "finish": fin["id"], "finish_label": _label(fin, lang),
-               "printed": fin["printed"], "profile_cm": round(prof_m * 100, 1), "grams": round(grams, 1), "print_cost": _r2(grams * per_g)}
+               "printed": fin["printed"], "letters": n_letters, "text": text, "profile_cm": round(prof_m * 100, 1), "grams": round(grams, 1), "print_cost": _r2(grams * per_g)}
         strips_out.append(row)
         by_ctrl[ctrl if 0 <= ctrl < n_ctrl else 0].append(row)
         for deg, cm in curves:
@@ -587,6 +607,10 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
         cart.add("printed_base", "Printed base for the vertical strip" if lang == "en" else
                  "Base impresa de la tira vertical", "ud", sum(r["shape"] == "vline" for r in rows),
                  printing["base_grams"] * per_g, printing["margin_pct"], kind="finish", url=printing.get("url"))
+        cart.add("printed_letters", "Printed LED letters (with diffuser)" if lang == "en" else
+                 "Letras impresas (con difusor)", "ud", sum(r["letters"] for r in rows),
+                 (printing["letter_grams"] + printing["letter_diffuser_grams"]) * per_g, printing["margin_pct"],
+                 kind="finish", url=printing.get("url"))
         if caps:
             cart.add_part("end_cap", caps, "finish")
         if clips:

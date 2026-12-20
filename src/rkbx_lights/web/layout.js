@@ -5,6 +5,7 @@
 // copia y la mandan a `api/layout`, que la normaliza de nuevo (límites, pines) en el PC o la nube.
 
 import { shapeLocal, shapeHeight, stageSize, CM_PER_LED, SHAPES, ledT as ledTg, segBounds } from "./fx.js";
+import { LETTERS } from "./letters.js";
 
 export const MAX_STRIPS = 8, MAX_SEGMENTS = 8, MAX_LEDS = 1000, MAX_ZONES = 64, MAX_BOARDS = 4, MAX_TOTAL_STRIPS = 32;
 export const CHANNEL_PINS = [25, 26, 27, 14, 32, 33, 13, 4];
@@ -60,12 +61,51 @@ export function fillDefaults(layout) {
     s.gap_cm = clamp(Number(s.gap_cm) || 0, 0, MAX_GAP_CM);
     if (!s.gap_cm) delete s.gap_cm;
     if (!SHAPES.includes(s.shape)) s.shape = "line";
+    if (s.shape === "text") {                           // texto LED: el largo es el del texto (para los efectos, una recta)
+      s.text = cleanText(s.text) || "MIX";
+      s.length_cm = Math.round(textLengthM(s.text) * 1000) / 10;
+      delete s.gap_cm;
+    } else delete s.text;
     s.split = clamp(Number(s.split ?? 0.5), 0.05, 0.95);
     s.ratio = clamp(Number(s.ratio ?? 2), 0.1, 10);
     s.z = clamp(Number(s.z) || 0, 0, MAX_HEIGHT_M);
     s.controller = clamp(Math.round(Number(s.controller) || 0), 0, L.controllers.length - 1);
   });
   return L;
+}
+
+// --- texto LED (fuente de rkbx_lights/letters.py) ---------------------------------------------------
+const ACCENTS = { "Á": "A", "À": "A", "Ä": "A", "Â": "A", "É": "E", "È": "E", "Ë": "E", "Ê": "E", "Í": "I", "Ì": "I", "Ï": "I",
+  "Î": "I", "Ó": "O", "Ò": "O", "Ö": "O", "Ô": "O", "Ú": "U", "Ù": "U", "Ü": "U", "Û": "U", "Ñ": "N", "Ç": "C" };
+export function cleanText(t) {
+  return [...String(t || "").toUpperCase()].map((c) => ACCENTS[c] || c).filter((c) => c in LETTERS.FONT).join("").slice(0, LETTERS.MAX_CHARS);
+}
+export const textUnitM = () => LETTERS.LETTER_H_M / LETTERS.GRID_H;
+export const textLengthM = (t) => (Math.max(1, cleanText(t).length) * LETTERS.ADVANCE - 1) * textUnitM();
+export const textLetters = (t) => [...cleanText(t)].filter((c) => c !== " ");
+// Letras del texto en coordenadas de la tira: u a lo largo (centrado, m) y h hacia arriba (m).
+// Devuelve los trazos de cada carácter y la posición de cada píxel (repartidos letra a letra y, dentro
+// de cada letra, por el recorrido de sus trazos).
+export function textShape(s) {
+  const txt = cleanText(s.text), u = textUnitM(), half = textLengthM(txt) / 2;
+  const chars = [...txt].map((c, k) => ({ c, strokes: LETTERS.FONT[c].map((st) => st.map(([x, y]) => [(k * LETTERS.ADVANCE + x) * u - half, y * u])) }))
+    .filter((ch) => ch.c !== " ");
+  const leds = [], n = Math.max(1, Number(s.leds) || 1), nl = Math.max(1, chars.length);
+  for (let i = 0; i < n; i++) {
+    let li = 0;                                         // mismo reparto que las zonas del firmware (segBounds)
+    while (li + 1 < nl && Math.floor((li + 1) * n / nl) <= i) li++;
+    const a = Math.floor(li * n / nl), b = Math.floor((li + 1) * n / nl);
+    const segs = (chars[li] ? chars[li].strokes : []).flatMap((st) => st.slice(1).map((p, j) => [st[j], p]));
+    const tot = segs.reduce((acc, [p, q]) => acc + Math.hypot(q[0] - p[0], q[1] - p[1]), 0);
+    let d = tot * ((i - a) + 0.5) / Math.max(1, b - a), pt = segs.length ? segs[0][0] : [0, 0];
+    for (const [p, q] of segs) {
+      const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (d <= l) { pt = [p[0] + (q[0] - p[0]) * d / l, p[1] + (q[1] - p[1]) * d / l]; break; }
+      d -= l; pt = q;
+    }
+    leds.push(pt);
+  }
+  return { chars, leds, length: 2 * half };
 }
 
 export const lengthM = (s) => (Number(s.length_cm) > 0 ? Number(s.length_cm) : (Number(s.leds) || 14) * CM_PER_LED) / 100;

@@ -39,7 +39,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "./vendor/three/OrbitControls.js";
 import { LightFx, commandFromConfig, stageSize, partColor } from "./fx.js";
-import { BOARD_COLORS, BOARD_W_M, BOARD_H_M, boardPos, objectSize, stripPoint, stripHeight, ledT, pieces } from "./layout.js";
+import { BOARD_COLORS, BOARD_W_M, BOARD_H_M, boardPos, objectSize, stripPoint, stripHeight, ledT, pieces, textShape } from "./layout.js";
 import { contactShadow, grassTexture, isFixed, isScenery, outdoorGroup, sceneryGroup } from "./scenery.js";
 
 const AMBER = 0xf0632f;
@@ -292,7 +292,16 @@ export function createStage(target, layout, opts = {}) {
       // cuerpo de la tira (perfil de aluminio): un tubo fino que sigue la forma en cada parte; entre
       // partes, el cable (pedido del usuario: las partes van separadas por un cable de largo gap_cm)
       const base = stripSamples(s);
-      for (const pc of pieces(s)) {
+      // texto LED: cada letra es un canal que sigue sus trazos, de pie sobre su altura z
+      const tx = s.shape === "text" ? textShape(s) : null;
+      const tp = (u, h) => { const [x, y] = stripPoint(s, u / tx.length + 0.5, st); return new THREE.Vector3(x, (Number(s.z) || 0) + h, y); };
+      if (tx) for (const ch of tx.chars) for (const stroke of ch.strokes) {
+        const curve = new THREE.CurvePath();
+        for (let k = 0; k + 1 < stroke.length; k++) curve.add(new THREE.LineCurve3(tp(...stroke[k]), tp(...stroke[k + 1])));
+        stripGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, stroke.length * 4, chosen ? 0.016 : 0.012, 6, false),
+                                      new THREE.MeshBasicMaterial({ color: chosen ? AMBER : 0x2b2119, transparent: chosen, opacity: chosen ? 0.55 : 1 })));
+      }
+      for (const pc of tx ? [] : pieces(s)) {
         const ts = [pc.t0, ...base.filter(t => t > pc.t0 + 1e-6 && t < pc.t1 - 1e-6), pc.t1];
         const path = ts.map(t => point3(s, t, st));
         const curve = new THREE.CurvePath();
@@ -317,14 +326,14 @@ export function createStage(target, layout, opts = {}) {
         const t = ledT(s, i + 0.5);
         let z = zone;
         for (let c = 0; c < s.segments; c++) if (i >= Math.floor(c * s.leds / s.segments)) z = zone + c;
-        leds.push({ strip: si, led: i, zone: z, pos: point3(s, t, st) });
+        leds.push({ strip: si, led: i, zone: z, pos: tx ? tp(...tx.leds[i]) : point3(s, t, st) });
       }
       zone += s.segments;
       if (o.labels) {
         const mid = point3(s, 0.5, st);
         const lab = textSprite(text.strip(si + 1), chosen ? "#F0632F" : "#EDEDEF");
-        const vert = s.shape === "vline";
-        lab.position.set(mid.x, (vert ? stripHeight(s, 1) + 0.22 : mid.y + 0.06), mid.z + (vert ? 0.3 : 0.24));
+        const vert = s.shape === "vline" || s.shape === "text";
+        lab.position.set(mid.x, (vert ? (tx ? (Number(s.z) || 0) + 0.16 : stripHeight(s, 1)) + 0.22 : mid.y + 0.06), mid.z + (vert ? 0.3 : 0.24));
         stripGroup.add(lab);
       }
     });

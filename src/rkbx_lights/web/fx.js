@@ -48,7 +48,7 @@ export function hsv(h, s, v) {
 // Pseudoaleatorio estable por LED (para los destellos).
 function hash(x) { x = Math.sin(x * 12.9898) * 43758.5453; return x - Math.floor(x); }
 
-export const SHAPES = ["line", "arc", "circle", "corner", "rect", "vline"];
+export const SHAPES = ["line", "arc", "circle", "corner", "rect", "vline", "text"];   // text: para los efectos, una recta
 
 // --- Geometría (misma que layout.py shape_local / shape_height y el firmware shapeLocal) -------
 // g: tira en formato del comando (len, gap, segments, rev, shape, bend, split, ratio, z). Punto t

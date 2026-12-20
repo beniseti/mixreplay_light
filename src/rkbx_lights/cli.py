@@ -259,6 +259,15 @@ def cmd_lights_stl(cfg, args) -> int:
     o = StlOptions(bed_mm=args.bed, strip_width=args.strip_width, diffuser=not args.no_diffuser,
                    clearance=args.clearance)
     out = Path(args.out)
+    if args.letters is not None:                   # letras LED: todas o solo las de un texto
+        from .letters import clean_text
+        from .letters_stl import LetterOptions, export_letters
+        chars = "".join(dict.fromkeys(clean_text(args.letters).replace(" ", ""))) if args.letters else None
+        lo = LetterOptions(strip_width=args.strip_width, clearance=args.clearance)
+        for line in export_letters(out / "letras", chars, lo):
+            _out(line)
+        _out(f"\nGuardado en {(out / 'letras').resolve()}")
+        return 0
     if not args.layout and not args.sample:
         for line in export_modules(out, o):
             _out(line)
@@ -476,6 +485,8 @@ def register(sub) -> None:
     sp.add_argument("--strip-width", type=float, default=12.0, help="Ancho de la tira LED (mm)")
     sp.add_argument("--no-diffuser", action="store_true", help="Sin difusor")
     sp.add_argument("--clearance", type=float, default=0.3, help="Holgura de los encajes (mm)")
+    sp.add_argument("--letters", "--letras", nargs="?", const="", default=None, metavar="TEXTO",
+                    help="Letras LED (elemento TEXTO) en <out>/letras: todas, o solo las de TEXTO")
     sp.set_defaults(func=cmd_lights_stl)
     sp = li.add_parser("simulate", help="Simulador de luces en el navegador (hace de ESP32)")
     sp.add_argument("--host", default="127.0.0.1", help="IP en la que escucha UDP (0.0.0.0 = toda la red)")

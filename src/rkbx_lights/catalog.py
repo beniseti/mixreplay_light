@@ -195,6 +195,8 @@ SHAPES: dict[str, dict[str, str]] = {
              "en": "A closed rectangle with the proportions you choose."},
     "vline": {"name_es": "Vertical", "name_en": "Vertical", "es": "Tira de pie, en vertical (columna o tótem): sube desde su altura.",
               "en": "A strip standing upright (a column or totem): it rises from its height."},
+    "text": {"name_es": "Texto", "name_en": "Text", "es": "Letras LED de pie, una pieza impresa por letra; cada letra puede ser una zona o todo el texto una.",
+             "en": "Upright LED letters, one printed piece per letter; each letter can be a zone, or the whole text one."},
 }
 
 MODULES: list[dict[str, str]] = [

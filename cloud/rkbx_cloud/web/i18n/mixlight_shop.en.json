@@ -48,7 +48,6 @@
  ">Quitar controlador<": ">Remove controller<",
  "Traer un montaje de Mixlight (JSON)": "Bring in a Mixlight layout (JSON)",
  "<th>Perfil</th>": "<th>Profile</th>",
- "line: \"Recta\", vline: \"Vertical\", arc: \"Arco\", circle: \"Círculo\", corner: \"Esquina\", rect: \"Rectángulo\", chain: \"Compuesta\"": "line: \"Straight\", vline: \"Vertical\", arc: \"Arc\", circle: \"Circle\", corner: \"Corner\", rect: \"Rectangle\", chain: \"Combined\"",
  "<h3>Controlador ${c + 1}": "<h3>Controller ${c + 1}",
  "} de ${max} tiras<": "} of ${max} strips<",
  "<b>Tira ${i + 1}": "<b>Strip ${i + 1}",
@@ -76,5 +75,10 @@
  "\"Largo (cm)\", w)": "\"Length (cm)\", w)",
  "\"Alto (cm)\"": "\"Height (cm)\"",
  ">Curva<select data-f=\"piece\">": ">Curve<select data-f=\"piece\">",
- ">Impresa en 3D<": ">3D printed<"
+ ">Impresa en 3D<": ">3D printed<",
+ "line: \"Recta\", vline: \"Vertical\", arc: \"Arco\", circle: \"Círculo\", corner: \"Esquina\", rect: \"Rectángulo\", chain: \"Compuesta\", text: \"Texto (letras)\"": "line: \"Straight\", vline: \"Vertical\", arc: \"Arc\", circle: \"Circle\", corner: \"Corner\", rect: \"Rectangle\", chain: \"Combined\", text: \"Text (letters)\"",
+ "<label class=\"f\">Texto<input": "<label class=\"f\">Text<input",
+ "<label class=\"f\">Se ilumina<select": "<label class=\"f\">Lights up<select",
+ ">Letra a letra</option>": ">Letter by letter</option>",
+ ">Todo el texto a la vez</option>": ">The whole text at once</option>"
 }
