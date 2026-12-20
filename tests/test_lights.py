@@ -505,7 +505,7 @@ def test_default_backgrounds_always_move():
     """Pedido del usuario: las luces nunca se quedan estáticas (salvo el apagón antes del drop)."""
     from rkbx_lights.show import effective_rules
     moving = {"wave", "twinkle", "alternate", "chase", "pulse", "build", "build_light", "prebuild", "strobe",
-              "flash", "rainbow"}
+              "flash", "rainbow", "follow"}
     r = effective_rules(LightsConfig().rules)
     for key, variants in r.items():
         for rule in variants:
@@ -513,6 +513,15 @@ def test_default_backgrounds_always_move():
                 continue
             assert rule["fx"] in moving, key
             assert "zones" not in rule["params"], key      # ninguna zona se queda sin efecto
+
+
+def test_pre_drop_alternates_strobe_and_follow():
+    """20 dic 2026: antes del drop se alterna el strobe con «follow» (se persigue y acaba en strobe)."""
+    from rkbx_lights.show import effective_rules, pick_rule
+    r = effective_rules(LightsConfig().rules)
+    assert [pick_rule(r, "pre_drop", k)["fx"] for k in range(3)] == ["strobe", "follow", "strobe"]
+    follow = pick_rule(r, "pre_drop", 1)
+    assert follow["beats"] == 4 and follow["params"]["end_beats"] < follow["params"]["beats"]
 
 
 def test_engine_sends_bar_sync_and_beat_phase():

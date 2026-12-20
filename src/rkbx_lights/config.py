@@ -49,7 +49,7 @@ class LightsConfig:
     # "live" = BPM real del deck al enviar; "until_next" = hasta la siguiente sección.
     effects: dict[str, dict] = field(default_factory=lambda: {
         "color": {"color": "azul"},
-        "pulse": {"color": "morado", "bpm": "live"},
+        "pulse": {"color": "morado", "bpm": "live", "strips_pct": 100},
         "breathe": {"color": "azul", "period_ms": 4000},
         "build": {"color": "blanco", "dur_ms": 8000},
         "build_light": {"color": "azul", "dur_ms": 8000},
@@ -57,10 +57,12 @@ class LightsConfig:
         "flash": {"color": "blanco", "dur_ms": 200},
         "strobe": {"dur_ms": 1000, "hz": 12},
         "rainbow": {"dur_ms": 4000},
-        "alternate": {"color": "morado", "color2": "azul", "bpm": "live"},
+        "alternate": {"color": "morado", "color2": "azul", "bpm": "live", "split": "zones"},
         "wave": {"color": "azul", "color2": "morado", "bpm": "live", "beats": 4},
-        "twinkle": {"color": "azul", "color2": "morado", "density": 0.15, "bpm": "live"},
-        "chase": {"color": "naranja", "bpm": "live", "beats": 1},
+        "twinkle": {"color": "azul", "color2": "morado", "density": 0.15, "max_pct": 100, "bpm": "live"},
+        "chase": {"color": "naranja", "bpm": "live", "beats": 1, "scope": "room"},
+        "follow": {"color": "blanco", "bpm": "live", "dur_ms": 2000, "beats": 1, "end_beats": 0.25,
+                   "strobe_beats": 0.5},
         "off": {},
     })
     # Efecto por papel musical (intro, groove, peak, breakdown, buildup, drop, outro) y momentos

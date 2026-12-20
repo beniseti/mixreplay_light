@@ -24,12 +24,13 @@
     "en": "Pulse"
    },
    "description": {
-    "es": "Un golpe de luz en cada beat que se apaga hasta el siguiente.",
-    "en": "A hit of light on every beat that fades out before the next one."
+    "es": "Un golpe de luz en cada beat que se apaga hasta el siguiente. Puede latir solo una parte de las tiras, elegidas al azar en cada beat.",
+    "en": "A hit of light on every beat that fades out before the next one. It can pulse just some of the strips, picked at random on each beat."
    },
    "params": {
     "color": "morado",
-    "bpm": "live"
+    "bpm": "live",
+    "strips_pct": 100
    },
    "background": true,
    "beat": true
@@ -159,13 +160,14 @@
     "en": "Alternate"
    },
    "description": {
-    "es": "Zonas pares e impares se turnan en cada beat, con dos colores.",
-    "en": "Odd and even zones take turns on every beat, in two colours."
+    "es": "Dos mitades se turnan en cada beat, con dos colores: zonas pares e impares, la mitad de las tiras de cada controlador o la mitad izquierda y derecha de la sala.",
+    "en": "Two halves take turns on every beat, in two colours: odd and even zones, half of each controller's strips, or the left and right halves of the room."
    },
    "params": {
     "color": "morado",
     "color2": "azul",
-    "bpm": "live"
+    "bpm": "live",
+    "split": "zones"
    },
    "background": true,
    "beat": true
@@ -203,6 +205,7 @@
     "color": "azul",
     "color2": "morado",
     "density": 0.15,
+    "max_pct": 100,
     "bpm": "live"
    },
    "background": true,
@@ -215,16 +218,38 @@
     "en": "Chase"
    },
    "description": {
-    "es": "Una luz recorre las zonas de izquierda a derecha de la sala, un paso por beat.",
-    "en": "A light runs through the zones from left to right across the room, one step per beat."
+    "es": "Una luz recorre las zonas, un paso por beat: de izquierda a derecha de la sala, por las tiras de cada controlador o dentro de cada tira (en un círculo o un arco, da vueltas).",
+    "en": "A light runs through the zones, one step per beat: left to right across the room, through each controller's strips or within each strip (round and round on a circle or an arc)."
    },
    "params": {
     "color": "naranja",
     "bpm": "live",
-    "beats": 1
+    "beats": 1,
+    "scope": "room"
    },
    "background": true,
    "beat": true
+  },
+  {
+   "id": "follow",
+   "name": {
+    "es": "Persecución propia",
+    "en": "Follow"
+   },
+   "description": {
+    "es": "Una luz con estela recorre cada tira (en un círculo, da vueltas), cada vez más rápido, y acaba en un strobe corto. Para el final de algunas subidas.",
+    "en": "A light with a trail runs along each strip (round and round on a circle), faster and faster, and ends in a short strobe. For the end of some build-ups."
+   },
+   "params": {
+    "color": "blanco",
+    "bpm": "live",
+    "dur_ms": 2000,
+    "beats": 1,
+    "end_beats": 0.25,
+    "strobe_beats": 0.5
+   },
+   "background": false,
+   "beat": false
   },
   {
    "id": "off",
@@ -289,6 +314,30 @@
   "zones": {
    "es": "zonas",
    "en": "zones"
+  },
+  "scope": {
+   "es": "recorrido (sala, controlador o tira)",
+   "en": "path (room, controller or strip)"
+  },
+  "split": {
+   "es": "mitades (zonas, controlador o sala)",
+   "en": "halves (zones, controller or room)"
+  },
+  "max_pct": {
+   "es": "luces encendidas como mucho (%)",
+   "en": "most lights on at once (%)"
+  },
+  "strips_pct": {
+   "es": "tiras que laten (%)",
+   "en": "strips that pulse (%)"
+  },
+  "end_beats": {
+   "es": "beats por vuelta al final",
+   "en": "beats per lap at the end"
+  },
+  "strobe_beats": {
+   "es": "strobe final (beats)",
+   "en": "final strobe (beats)"
   }
  },
  "special_values": {
@@ -627,6 +676,18 @@
       "hz": 16
      },
      "beats": 3
+    },
+    {
+     "fx": "follow",
+     "params": {
+      "color": "$accent",
+      "dur_ms": "until_next",
+      "bpm": "live",
+      "beats": 1,
+      "end_beats": 0.25,
+      "strobe_beats": 0.5
+     },
+     "beats": 4
     }
    ]
   },

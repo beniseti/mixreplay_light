@@ -36,17 +36,23 @@ EFFECTS: dict[str, dict[str, str]] = {
             "es": "Apaga las zonas con un fundido corto. Se usa justo antes de un drop.",
             "en": "Turns the zones off with a short fade. Used just before a drop."},
     "pulse": {"name_es": "Latido", "name_en": "Pulse",
-              "es": "Un golpe de luz en cada beat que se apaga hasta el siguiente.",
-              "en": "A hit of light on every beat that fades out before the next one."},
+              "es": "Un golpe de luz en cada beat que se apaga hasta el siguiente. Puede latir solo una parte de "
+                    "las tiras, elegidas al azar en cada beat.",
+              "en": "A hit of light on every beat that fades out before the next one. It can pulse just some of "
+                    "the strips, picked at random on each beat."},
     "breathe": {"name_es": "Respiración", "name_en": "Breathe",
                 "es": "Sube y baja despacio, sin seguir el beat. Para momentos tranquilos.",
                 "en": "Rises and falls slowly, off the beat. For quiet passages."},
     "alternate": {"name_es": "Alterno", "name_en": "Alternate",
-                  "es": "Zonas pares e impares se turnan en cada beat, con dos colores.",
-                  "en": "Odd and even zones take turns on every beat, in two colours."},
+                  "es": "Dos mitades se turnan en cada beat, con dos colores: zonas pares e impares, la mitad de "
+                        "las tiras de cada controlador o la mitad izquierda y derecha de la sala.",
+                  "en": "Two halves take turns on every beat, in two colours: odd and even zones, half of each "
+                        "controller's strips, or the left and right halves of the room."},
     "chase": {"name_es": "Persecución", "name_en": "Chase",
-              "es": "Una luz recorre las zonas de izquierda a derecha de la sala, un paso por beat.",
-              "en": "A light runs through the zones from left to right across the room, one step per beat."},
+              "es": "Una luz recorre las zonas, un paso por beat: de izquierda a derecha de la sala, por las tiras "
+                    "de cada controlador o dentro de cada tira (en un círculo o un arco, da vueltas).",
+              "en": "A light runs through the zones, one step per beat: left to right across the room, through "
+                    "each controller's strips or within each strip (round and round on a circle or an arc)."},
     "wave": {"name_es": "Ola", "name_en": "Wave",
              "es": "Una ola de color cruza la sala; da una vuelta cada pocos beats.",
              "en": "A wave of colour crosses the room, once every few beats."},
@@ -68,6 +74,11 @@ EFFECTS: dict[str, dict[str, str]] = {
     "build_light": {"name_es": "Subida suave", "name_en": "Soft build-up",
                     "es": "Subida más tenue: se encienden trozos al azar que van llenando las tiras hasta más o menos la mitad.",
                     "en": "A gentler build-up: random pieces light up and fill the strips to about half."},
+    "follow": {"name_es": "Persecución propia", "name_en": "Follow",
+               "es": "Una luz con estela recorre cada tira (en un círculo, da vueltas), cada vez más rápido, y acaba "
+                     "en un strobe corto. Para el final de algunas subidas.",
+               "en": "A light with a trail runs along each strip (round and round on a circle), faster and faster, "
+                     "and ends in a short strobe. For the end of some build-ups."},
     "prebuild": {"name_es": "Carga", "name_en": "Charge",
                  "es": "Las luces se van encendiendo una a una al azar hasta llenarlo todo. Para varias subidas seguidas.",
                  "en": "Lights switch on one by one at random until everything is lit. For several build-ups in a row."},
@@ -86,6 +97,12 @@ PARAMS: dict[str, dict[str, str]] = {
     "floor": {"es": "brillo mínimo", "en": "minimum brightness"},
     "speed": {"es": "velocidad", "en": "speed"},
     "zones": {"es": "zonas", "en": "zones"},
+    "scope": {"es": "recorrido (sala, controlador o tira)", "en": "path (room, controller or strip)"},
+    "split": {"es": "mitades (zonas, controlador o sala)", "en": "halves (zones, controller or room)"},
+    "max_pct": {"es": "luces encendidas como mucho (%)", "en": "most lights on at once (%)"},
+    "strips_pct": {"es": "tiras que laten (%)", "en": "strips that pulse (%)"},
+    "end_beats": {"es": "beats por vuelta al final", "en": "beats per lap at the end"},
+    "strobe_beats": {"es": "strobe final (beats)", "en": "final strobe (beats)"},
 }
 
 # Valores especiales de los parámetros

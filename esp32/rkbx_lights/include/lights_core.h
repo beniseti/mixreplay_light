@@ -56,6 +56,7 @@ enum class Fx : uint8_t {
   None, Color, Off, Pulse, Breathe, Alternate, Chase, Wave, Twinkle,   // fondos
   Flash, Strobe, Rainbow, Build, Prebuild, Identify, Last, Unknown,   // temporales
   BuildLight,                                                          // subida suave (temporal)
+  Follow,                                                              // se persigue a sí misma y acaba en strobe
   Sync,                                                                // re-alinear el beat
   Layout,                                                              // cambiar el montaje
   Brightness                                                           // intensidad máxima
@@ -82,6 +83,13 @@ struct Command {
   float flash = -1;     // Fx::Brightness: intensidad de los destellos (flash, strobe) 0..100 %; <0 = no indicada
   float boost = -1;     // flash / strobe: intensidad propia de este destello 0..100 %; <0 = la de los destellos
   float punch = 0;      // fondos: arranque fuerte (destello del color del efecto que se apaga en `punch` beats)
+  // Opciones de efectos (decisión del usuario, 20 diciembre 2026, «Next Step» 1 y 5)
+  uint8_t scope = 0;    // chase: 0 = toda la sala, 1 = tiras de esta placa, 2 = dentro de cada tira (órbita en círculos/arcos)
+  uint8_t split = 0;    // alternate: 0 = partes pares/impares, 1 = mitad de las tiras de la placa, 2 = mitad de la sala
+  float maxPct = -1;    // twinkle: % máximo de luces encendidas a la vez; <0 = sin tope
+  float stripsPct = -1; // pulse: % de tiras que laten en cada beat (al azar, igual en todas las placas); <0 = todas
+  float endBeats = 0;   // follow: beats por vuelta al final (empieza con `beats`)
+  float strobeBeats = -1;   // follow: beats de strobe al final; <0 = medio beat
   // Solo para Fx::Layout
   uint8_t layoutCount = 0;
   StripLayout layout[MAX_STRIPS] = {};
@@ -166,6 +174,9 @@ class Engine {
     uint32_t periodMs = 4000;
     uint32_t since = 0;      // inicio del reloj de beats (ms)
     uint8_t pos = 0, count = 1;   // chase: posición de la zona en la lista y nº de zonas
+    bool orbit = false;      // chase dentro de un círculo o arco: la luz da vueltas luz a luz
+    uint8_t split = 0;       // alternate (Command::split)
+    float maxPct = -1, stripsPct = -1;
   };
   struct Overlay {
     Fx fx = Fx::None;
@@ -173,6 +184,7 @@ class Engine {
     uint32_t start = 0, durMs = 0;
     float hz = 12, speed = 0.5f;
     int16_t boost = -1;      // flash / strobe: intensidad propia (0..255); <0 = la de los destellos
+    float bpm = 128, beats = 2, endBeats = 0.25f, strobeBeats = 0.5f;   // follow
   };
   struct Zone {
     Base base, prev;
@@ -180,8 +192,10 @@ class Engine {
     Overlay ov;
   };
 
-  RGB baseColor(const Base& b, uint32_t now, int zone, float sx, int strip, uint32_t k) const;
-  RGB zoneBase(const Zone& z, uint32_t now, int zone, float sx, int strip, uint32_t k) const;
+  RGB baseColor(const Base& b, uint32_t now, int zone, float sx, int strip, uint32_t k, float x) const;
+  RGB zoneBase(const Zone& z, uint32_t now, int zone, float sx, int strip, uint32_t k, float x) const;
+  int globalStrip0() const;              // índice común de la 1.ª tira de esta placa
+  int localStripOf(int zone) const;      // tira de esta placa de una zona global (-1 = de otra placa)
   RGB ledColorRaw(const Zone& z, uint32_t now, int zone, int i, int n, float x, float sx, int strip,
                   uint32_t k) const;
   RGB ledColor(const Zone& z, uint32_t now, int zone, int i, int n, float x, float sx, int strip,

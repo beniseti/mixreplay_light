@@ -61,12 +61,12 @@ luces nunca se quedan estáticas**; los fondos por defecto son siempre efectos e
 |---|---|---|
 | `color` | `color` | Color fijo |
 | `off` | — | Apagado |
-| `pulse` | `color`, `bpm` | Golpe en cada beat que decae |
+| `pulse` | `color`, `bpm`, `strips_pct` | Golpe en cada beat que decae. `strips_pct` (0-100, sin indicar 100): en cada beat late solo ese % de tiras, al azar; las demás, apagadas |
 | `breathe` | `color`, `period_ms` | Sube y baja suavemente |
-| `alternate` | `color`, `color2`, `bpm` | Zonas pares e impares se turnan en cada beat |
-| `chase` | `color`, `bpm`, `beats` | La luz recorre las zonas indicadas, un paso cada `beats` beats |
+| `alternate` | `color`, `color2`, `bpm`, `split` | Dos mitades se turnan en cada beat. `split`: `zones` (pares/impares, por defecto), `board` (mitad de las tiras de cada placa) o `room` (izquierda/derecha de la sala) |
+| `chase` | `color`, `bpm`, `beats`, `scope` | La luz recorre las zonas, un paso cada `beats` beats. `scope`: `room` (toda la sala, por defecto), `board` (tiras de cada placa) o `strip` (dentro de cada tira; en círculos y arcos da vueltas luz a luz con estela) |
 | `wave` | `color`, `color2`, `bpm`, `beats` | Ola de `color` sobre `color2` que recorre cada tira (una vuelta cada `beats` beats; cada tira algo desfasada) |
-| `twinkle` | `color`, `color2`, `density`, `bpm`, `floor` | Destellos aleatorios de `color` (fracción `density` de LEDs, nuevo reparto cada medio beat) sobre fondo apagado (`color2` × `floor`) |
+| `twinkle` | `color`, `color2`, `density`, `bpm`, `floor` | Destellos aleatorios de `color` (fracción `density` de LEDs, nuevo reparto cada medio beat) sobre fondo apagado (`color2` × `floor`). `max_pct` (0-100): como mucho ese % de luces encendidas |
 
 **Temporales** (encima del fondo, durante `dur_ms`; luego vuelve el fondo):
 
@@ -78,6 +78,7 @@ luces nunca se quedan estáticas**; los fondos por defecto son siempre efectos e
 | `prebuild` | `color`, `dur_ms` | Carga: cada tira se va llenando de principio a fin durante `dur_ms` (borde brillante); para varias subidas seguidas antes del `build` final |
 | `build` | `color`, `dur_ms` | Tensión: trozos de 2 luces se encienden al azar (con un chispazo blanco) y se van sumando hasta llenarlo todo al final de `dur_ms` |
 | `build_light` | `color`, `dur_ms` | Subida suave: trozos al azar, tenues, que solo llenan ~60 % |
+| `follow` | `color`, `bpm`, `dur_ms`, `beats`, `end_beats`, `strobe_beats` | Una luz con estela recorre cada tira, cada vez más rápido (de `beats` a `end_beats` beats por vuelta), y acaba en un strobe de `strobe_beats` beats. Apaga el fondo. Se alterna con el strobe antes del drop |
 
 Colores: nombre en español o inglés (`rojo`, `verde`, `azul`, `blanco`, `amarillo`, `naranja`,
 `morado`, `rosa`, `cian`, `magenta`, `negro`…), `#rrggbb` o `[r, g, b]`.

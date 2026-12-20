@@ -90,7 +90,7 @@ Fx parseFx(const char* n) {
       {"breathe", Fx::Breathe}, {"alternate", Fx::Alternate}, {"chase", Fx::Chase},
       {"wave", Fx::Wave},     {"twinkle", Fx::Twinkle}, {"flash", Fx::Flash},
       {"strobe", Fx::Strobe}, {"rainbow", Fx::Rainbow}, {"build", Fx::Build}, {"prebuild", Fx::Prebuild},
-      {"build_light", Fx::BuildLight}, {"buildlight", Fx::BuildLight},
+      {"build_light", Fx::BuildLight}, {"buildlight", Fx::BuildLight}, {"follow", Fx::Follow},
       {"identify", Fx::Identify}, {"identificar", Fx::Identify}, {"layout", Fx::Layout},
       {"last", Fx::Last}, {"ultimo", Fx::Last},
       {"brightness", Fx::Brightness}, {"brillo", Fx::Brightness},
@@ -474,18 +474,28 @@ void Engine::apply(const Command& c, uint32_t now) {
   // `phase`: punto del beat (0..1) en que se aplica → el reloj de beats empieza antes.
   uint32_t t0 = c.phase >= 0 ? now - (uint32_t)(c.phase * beatMs(bpm)) : now;
   int total = zoneCount();
-  int count = 0;
+  int allCount = 0;
   for (int zi = 0; zi < total; ++zi)
-    if (c.zoneMask & ((uint64_t)1 << zi)) ++count;
+    if (c.zoneMask & ((uint64_t)1 << zi)) ++allCount;
   for (int zi = 0; zi < total; ++zi) {
+    int count = allCount;
     if (!(c.zoneMask & ((uint64_t)1 << zi))) continue;
     // Persecución: orden de las zonas de izquierda a derecha en la sala (diseñador de escenario),
     // contando las de todas las placas (cada placa calcula lo mismo y dibuja solo las suyas).
-    int pos = 0;
-    for (int zj = 0; zj < total; ++zj)
-      if ((c.zoneMask & ((uint64_t)1 << zj)) &&
-          (gCx_[zj] < gCx_[zi] || (gCx_[zj] == gCx_[zi] && zj < zi)))
-        ++pos;
+    // `scope` (decisión del usuario): 1 = solo las zonas de esta placa, 2 = solo las de la misma tira.
+    int myStrip = localStripOf(zi);
+    auto same = [&](int zj) {
+      if (c.scope == 1) return localStripOf(zj) >= 0;
+      if (c.scope == 2) return myStrip >= 0 && localStripOf(zj) == myStrip;
+      return true;
+    };
+    int pos = 0, cnt = 0;
+    for (int zj = 0; zj < total; ++zj) {
+      if (!(c.zoneMask & ((uint64_t)1 << zj)) || !same(zj)) continue;
+      ++cnt;
+      if (c.scope == 2 ? zj < zi : (gCx_[zj] < gCx_[zi] || (gCx_[zj] == gCx_[zi] && zj < zi))) ++pos;
+    }
+    if (c.scope) count = cnt;
     Zone& z = zones_[zi];
     auto setBase = [&](Base b) {
       z.prev = z.base;
@@ -502,6 +512,10 @@ void Engine::apply(const Command& c, uint32_t now) {
       z.ov.hz = c.hz > 0 ? c.hz : 12;
       z.ov.speed = c.speed > 0 ? c.speed : 0.5f;
       z.ov.boost = c.boost >= 0 ? (int16_t)brightnessFromPercent(c.boost) : (int16_t)-1;
+      z.ov.bpm = bpm;
+      z.ov.beats = c.beats > 0 ? c.beats : 2;
+      z.ov.endBeats = c.endBeats > 0 ? c.endBeats : 0.25f;
+      z.ov.strobeBeats = c.strobeBeats >= 0 ? c.strobeBeats : 0.5f;
     };
     auto clearBase = [&]() {
       Base off;
@@ -514,6 +528,9 @@ void Engine::apply(const Command& c, uint32_t now) {
     b.floor = c.floor > 1 ? 1.0f : c.floor;
     b.color = c.hasColor ? c.color : RGB{0, 80, 255};
     b.color2 = c.hasColor2 ? c.color2 : RGB{0, 0, 0};
+    b.split = c.split;
+    b.maxPct = c.maxPct;
+    b.stripsPct = c.stripsPct;
     switch (c.fx) {
       case Fx::Color: b.mode = Mode::Solid; setBase(b); break;
       case Fx::Off: b.mode = Mode::Solid; b.color = RGB{0, 0, 0}; setBase(b); break;
@@ -538,6 +555,9 @@ void Engine::apply(const Command& c, uint32_t now) {
         b.beats = c.beats > 0 ? c.beats : 1;
         b.pos = (uint8_t)pos;
         b.count = (uint8_t)(count ? count : 1);
+        // Dentro de un círculo o un arco, la luz da vueltas (punto 1 de «Next Step»)
+        b.orbit = c.scope == 2 && myStrip >= 0 &&
+                  (geom_[myStrip].shape == (uint8_t)Shape::Circle || geom_[myStrip].shape == (uint8_t)Shape::Arc);
         setBase(b);
         break;
       case Fx::Wave:
@@ -558,6 +578,7 @@ void Engine::apply(const Command& c, uint32_t now) {
       case Fx::Build: clearBase(); over(Fx::Build, 8000, RGB{255, 255, 255}); break;
       case Fx::BuildLight: clearBase(); over(Fx::BuildLight, 8000, RGB{0, 80, 255}); break;
       case Fx::Prebuild: clearBase(); over(Fx::Prebuild, 16000, RGB{0, 80, 255}); break;
+      case Fx::Follow: clearBase(); over(Fx::Follow, (uint32_t)(4 * beatMs(bpm)), RGB{255, 255, 255}); break;
       case Fx::Identify: over(Fx::Identify, 6000, RGB{255, 255, 255}); break;
       case Fx::Last: over(Fx::Last, 15000, RGB{255, 255, 255}); break;
       case Fx::Unknown:
@@ -578,7 +599,7 @@ void Engine::apply(const Command& c, uint32_t now) {
 }
 
 // ---------------------------------------------------------------------------
-RGB Engine::baseColor(const Base& b, uint32_t now, int zone, float sx, int strip, uint32_t k) const {
+RGB Engine::baseColor(const Base& b, uint32_t now, int zone, float sx, int strip, uint32_t k, float x) const {
   float bm = beatMs(b.bpm);
   float el = (float)(uint32_t)(now - b.since);
   switch (b.mode) {
@@ -586,6 +607,11 @@ RGB Engine::baseColor(const Base& b, uint32_t now, int zone, float sx, int strip
       float ph = fmodf(el, bm) / bm;
       float d = 1 - ph;
       float lo = b.floor >= 0 ? b.floor : 0.25f;
+      // `strips_pct`: en cada beat late solo ese % de tiras, al azar; las demás, apagadas
+      if (b.stripsPct >= 0 && b.stripsPct < 100) {
+        uint32_t beat = (uint32_t)(el / bm);
+        if (hash01((uint32_t)(globalStrip0() + strip), beat ^ 0x51u) * 100 >= b.stripsPct) return RGB{0, 0, 0};
+      }
       return scale(b.color, lo + (1 - lo) * d * d * d);
     }
     case Mode::Breathe: {
@@ -595,7 +621,10 @@ RGB Engine::baseColor(const Base& b, uint32_t now, int zone, float sx, int strip
     case Mode::Alternate: {                               // pares e impares se turnan en cada beat
       uint32_t beat = (uint32_t)(el / bm);
       float ph = fmodf(el, bm) / bm;
-      bool mine = ((uint32_t)(zone + 1) + beat) % 2 == 0;
+      // `split`: 0 = partes pares/impares, 1 = mitad de las tiras de la placa, 2 = mitad de la sala
+      uint32_t half = b.split == 2 ? (gCx_[zone] < 500 ? 0u : 1u)
+                    : b.split == 1 ? (strip * 2 < strips_ ? 0u : 1u) : (uint32_t)(zone + 1);
+      bool mine = (half + beat) % 2 == 0;
       // Sin `floor`: la parte que no toca, apagada (pedido del usuario); la que toca baja hasta 35 %
       float lo = b.floor >= 0 ? b.floor : 0.35f, off = b.floor >= 0 ? b.floor : 0.0f;
       return mine ? scale(b.color, lo + (1 - lo) * (1 - ph) * (1 - ph)) : scale(b.color2, off);
@@ -605,6 +634,13 @@ RGB Engine::baseColor(const Base& b, uint32_t now, int zone, float sx, int strip
       uint32_t step = (uint32_t)(el / stepMs);
       float ph = fmodf(el, stepMs) / stepMs;
       float lo = b.floor >= 0 ? b.floor : 0.4f, off = b.floor >= 0 ? b.floor : 0.0f;   // resto apagado
+      if (b.orbit) {                                      // vuelta entera en `count` pasos, con estela
+        float lap = stepMs * b.count;
+        float head = fmodf(el, lap) / lap, d = head - x;
+        if (d < 0) d += 1;
+        const float tail = 0.25f;
+        return d < tail ? scale(b.color, lo + (1 - lo) * (1 - d / tail) * (1 - d / tail)) : scale(b.color, off);
+      }
       return (step % b.count) == b.pos ? scale(b.color, lo + (1 - lo) * (1 - ph)) : scale(b.color, off);
     }
     case Mode::Wave: {                                    // ola que cruza la sala de izquierda a derecha
@@ -621,7 +657,8 @@ RGB Engine::baseColor(const Base& b, uint32_t now, int zone, float sx, int strip
       // Fondo apagado (pedido del usuario: «twinkle tiene demasiada luz de fondo»); `floor` lo enciende.
       float lo = b.floor >= 0 ? b.floor : 0.0f;
       RGB bg = scale(b.color2, lo * (0.8f + 0.2f * sinf(el / 900.0f + k)));
-      return hash01(k, slot) < b.density ? mix(bg, b.color, 1 - ph) : bg;
+      float dens = b.maxPct >= 0 && b.maxPct / 100 < b.density ? b.maxPct / 100 : b.density;   // tope de luces
+      return hash01(k, slot) < dens ? mix(bg, b.color, 1 - ph) : bg;
     }
     case Mode::Solid:
     default:
@@ -629,11 +666,29 @@ RGB Engine::baseColor(const Base& b, uint32_t now, int zone, float sx, int strip
   }
 }
 
-RGB Engine::zoneBase(const Zone& z, uint32_t now, int zone, float sx, int strip, uint32_t k) const {
+RGB Engine::zoneBase(const Zone& z, uint32_t now, int zone, float sx, int strip, uint32_t k, float x) const {
   uint32_t since = now - z.baseAt;
-  RGB cur = baseColor(z.base, now, zone, sx, strip, k);
+  RGB cur = baseColor(z.base, now, zone, sx, strip, k, x);
   if (since >= BASE_FADE_MS) return cur;
-  return mix(baseColor(z.prev, now, zone, sx, strip, k), cur, (float)since / BASE_FADE_MS);
+  return mix(baseColor(z.prev, now, zone, sx, strip, k, x), cur, (float)since / BASE_FADE_MS);
+}
+
+int Engine::globalStrip0() const {
+  if (!globalSet_) return 0;
+  int z = 0;
+  for (int s = 0; s < gStrips_; ++s) {
+    if (z >= zone0_) return s;
+    z += gSegs_[s];
+  }
+  return gStrips_;
+}
+
+int Engine::localStripOf(int zone) const {
+  int local = zone - zone0_;
+  if (local < 0 || local >= zones_n_) return -1;
+  for (int s = 0; s < strips_; ++s)
+    if (local < zoneStart_[s + 1]) return s;
+  return -1;
 }
 
 static inline RGB scale8(RGB c, uint8_t b) {
@@ -648,7 +703,7 @@ RGB Engine::ledColor(const Zone& z, uint32_t now, int zone, int i, int n, float 
   uint32_t el = now - o.start;
   bool hit = (o.fx == Fx::Flash || o.fx == Fx::Strobe) && el < o.durMs;
   if (!hit) return scale8(ledColorRaw(z, now, zone, i, n, x, sx, strip, k), master_);
-  RGB base = scale8(zoneBase(z, now, zone, sx, strip, k), master_);
+  RGB base = scale8(zoneBase(z, now, zone, sx, strip, k, x), master_);
   uint8_t lvl = o.boost >= 0 ? (uint8_t)o.boost : flash_;
   if (lvl < master_) lvl = master_;
   RGB c = scale8(o.color, lvl);
@@ -662,7 +717,7 @@ RGB Engine::ledColor(const Zone& z, uint32_t now, int zone, int i, int n, float 
 RGB Engine::ledColorRaw(const Zone& z, uint32_t now, int zone, int i, int n, float x, float sx, int strip,
                         uint32_t k) const {
   (void)n;
-  RGB base = zoneBase(z, now, zone, sx, strip, k);
+  RGB base = zoneBase(z, now, zone, sx, strip, k, x);
   const Overlay& o = z.ov;
   if (o.fx == Fx::None) return base;
   uint32_t el = now - o.start;
@@ -704,6 +759,20 @@ RGB Engine::ledColorRaw(const Zone& z, uint32_t now, int zone, int i, int n, flo
       if (q <= 0) return base;
       float fade = q / 0.05f > 1 ? 1 : q / 0.05f;
       return scale(o.color, (0.15f + 0.3f * p) * fade);
+    }
+    case Fx::Follow: {     // se persigue a sí misma, cada vez más rápido, y acaba en un strobe corto
+      float bm = beatMs(o.bpm);
+      float strobeMs = o.strobeBeats * bm;
+      if (strobeMs > o.durMs) strobeMs = (float)o.durMs;
+      float runMs = (float)o.durMs - strobeMs;
+      if ((float)el >= runMs) return ((uint32_t)((el - runMs) / (bm / 8))) % 2 == 0 ? o.color : RGB{0, 0, 0};
+      float t0 = o.beats * bm, t1 = o.endBeats * bm, e = (float)el;
+      // vueltas = ∫ dt / T(t), con T (ms por vuelta) yendo de t0 a t1 en runMs
+      float laps = fabsf(t1 - t0) < 1 ? e / t0 : runMs / (t1 - t0) * logf((t0 + (t1 - t0) * e / runMs) / t0);
+      float d = laps - floorf(laps) - x;
+      if (d < 0) d += 1;
+      const float tail = 0.3f;
+      return d < tail ? scale(o.color, (1 - d / tail) * (1 - d / tail)) : RGB{0, 0, 0};
     }
     case Fx::Identify: {                                  // cada zona con su color; 1.er píxel blanco
       if (i == 0) return RGB{255, 255, 255};

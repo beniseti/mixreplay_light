@@ -531,6 +531,72 @@ int main() {
     CHECK(withPunch > px[0].g + 60);
   }
 
+  // --- opciones de efectos (20 diciembre 2026): chase por tira, alternate por mitades, pulse en
+  //     parte de las tiras, tope del twinkle y Follow
+  {
+    Engine e;
+    e.begin(4, 2, 20);                        // 4 tiras × 2 partes de 10
+    RGB a0[20], a1[20], a2[20], a3[20];
+    RGB* out[4] = {a0, a1, a2, a3};
+    auto lit = [](const RGB& c) { return c.r + c.g + c.b > 30; };
+    Command ch;
+    ch.fx = Fx::Chase;
+    ch.color = RGB{255, 0, 0};
+    ch.hasColor = true;
+    ch.bpm = 120;
+    ch.beats = 1;
+    ch.scope = 2;                             // dentro de cada tira: en cada tira luce una de sus 2 partes
+    e.apply(ch, 1000);
+    e.render(1000 + 300, out);
+    CHECK(lit(a0[2]) != lit(a0[12]) && lit(a1[2]) != lit(a1[12]) && lit(a3[2]) != lit(a3[12]));
+    Command al;
+    al.fx = Fx::Alternate;
+    al.color = RGB{0, 0, 255};
+    al.hasColor = true;
+    al.bpm = 120;
+    al.split = 1;                             // mitad de las tiras: 1-2 contra 3-4
+    e.apply(al, 5000);
+    e.render(5000 + 300, out);
+    CHECK(lit(a0[2]) == lit(a1[15]) && lit(a2[2]) == lit(a3[15]) && lit(a0[2]) != lit(a2[2]));
+    Command pu;
+    pu.fx = Fx::Pulse;
+    pu.color = RGB{0, 255, 0};
+    pu.hasColor = true;
+    pu.bpm = 120;
+    pu.stripsPct = 0;                         // ninguna tira late
+    e.apply(pu, 9000);
+    e.render(9000 + 300, out);
+    CHECK(!lit(a0[0]) && !lit(a1[0]) && !lit(a2[0]) && !lit(a3[0]));
+    pu.stripsPct = 100;
+    e.apply(pu, 12000);
+    e.render(12000 + 300, out);
+    CHECK(lit(a0[0]) && lit(a3[0]));
+    Command tw;
+    tw.fx = Fx::Twinkle;
+    tw.density = 0.9f;
+    tw.maxPct = 0;                            // tope a 0 %: nada encendido
+    e.apply(tw, 15000);
+    e.render(15000 + 300, out);
+    int on = 0;
+    for (auto* s : out) for (int i = 0; i < 20; ++i) on += lit(s[i]);
+    CHECK(on == 0);
+    Command fo;
+    fo.fx = Fx::Follow;
+    fo.color = RGB{255, 255, 255};
+    fo.hasColor = true;
+    fo.bpm = 120;
+    fo.durMs = 2000;                          // 4 beats: 1,75 persiguiéndose y medio de strobe
+    e.apply(fo, 20000);
+    e.render(20000 + 100, out);
+    on = 0;
+    for (int i = 0; i < 20; ++i) on += lit(a0[i]);
+    CHECK(on > 0 && on < 20);                 // solo un trozo de la tira, con estela
+    e.render(20000 + 1800, out);              // en el strobe final: todo o nada
+    on = 0;
+    for (int i = 0; i < 20; ++i) on += lit(a0[i]);
+    CHECK(on == 0 || on == 20);
+  }
+
   if (failures) {
     printf("%d fallos\n", failures);
     return 1;

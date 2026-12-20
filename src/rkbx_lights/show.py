@@ -32,7 +32,7 @@ from pathlib import Path
 from .analysis import TrackAnalysis
 from .commands import LightCommand
 
-FORMAT_VERSION = 13  # 13: Chorus seguidos con un solo efecto (mínimo 32 compases) y sin efectos repetidos · 12: strobe 3 beats + apagón 1, drops que empiezan fuerte (punch), build de trozos y subida suave · 11: golpes sueltos (apagón → destello) · 10: drops con «floor: 0» (oscuridad → luz) · 9: prebuild solo con Up → Up → drop · 8: apagón de 3 beats · 7: subidas encadenadas (prebuild) · 6: minidrops · 2: estructura · 3: apagón + drop en movimiento · 4: siempre en movimiento · 5: paleta por tema e intensidad de drops
+FORMAT_VERSION = 14  # 14: pre-drop alterna strobe y «follow» · 13: Chorus seguidos con un solo efecto (mínimo 32 compases) y sin efectos repetidos · 12: strobe 3 beats + apagón 1, drops que empiezan fuerte (punch), build de trozos y subida suave · 11: golpes sueltos (apagón → destello) · 10: drops con «floor: 0» (oscuridad → luz) · 9: prebuild solo con Up → Up → drop · 8: apagón de 3 beats · 7: subidas encadenadas (prebuild) · 6: minidrops · 2: estructura · 3: apagón + drop en movimiento · 4: siempre en movimiento · 5: paleta por tema e intensidad de drops
 
 
 @dataclass
@@ -258,7 +258,11 @@ DEFAULT_RULES: dict[str, object] = {
     # que hace el «build» final.
     "prebuild": {"fx": "prebuild", "params": {"color": "$secondary", "dur_ms": "until_next"}},
     # Strobe los 3 últimos beats y apagón de 1 beat antes del drop (pedido del usuario, diciembre 2026).
-    "pre_drop": {"fx": "strobe", "params": {"dur_ms": "until_next", "hz": 16}, "beats": 3},
+    # Se alterna con «follow» (20 diciembre 2026): la luz se persigue por cada tira, cada vez más rápido,
+    # el último compás, y acaba en un strobe corto.
+    "pre_drop": [{"fx": "strobe", "params": {"dur_ms": "until_next", "hz": 16}, "beats": 3},
+                 {"fx": "follow", "params": {"color": "$accent", "dur_ms": "until_next", "bpm": "live",
+                                             "beats": 1, "end_beats": 0.25, "strobe_beats": 0.5}, "beats": 4}],
     "blackout": {"fx": "off", "params": {}, "beats": 1},
     "drop_hit": {"fx": None, "params": {}},
     # Tras strobe → apagón el drop empieza fuerte y luego se relaja (`punch`: destello del color del
@@ -301,7 +305,7 @@ DEFAULT_RULES: dict[str, object] = {
 
 HIT_GROUP_GAP = 8        # golpes separados por más beats son grupos distintos (otro apagón)
 HIT_RESTORE_MIN = 4      # tras el último golpe, vuelve el efecto si quedan al menos estos beats
-TEMPORAL_FX = ("build", "build_light", "prebuild", "strobe", "flash", "rainbow")
+TEMPORAL_FX = ("build", "build_light", "prebuild", "strobe", "flash", "rainbow", "follow")
 
 
 MIN_BLACKOUT_BEATS = 1   # `lights.rules.blackout.beats` (por defecto 1: strobe 3 beats + apagón 1)
@@ -404,6 +408,7 @@ def generate_show(track_id: str, title: str, analysis: TrackAnalysis,
         keys[beat] = key
 
     sections = analysis.sections
+    pre_drops = [0]
     # Subidas encadenadas (pedido del usuario): solo frases «Up» seguidas que acaban en un drop
     # (Up → Up → Chorus). Up → Down → Up no es una cadena. Las anteriores a la última son un prebuild.
     def up_build(k: int) -> bool:
@@ -457,12 +462,14 @@ def generate_show(track_id: str, title: str, analysis: TrackAnalysis,
                 gap = max(MIN_BLACKOUT_BEATS, int(black.get("beats", MIN_BLACKOUT_BEATS))) \
                     if black.get("fx") else 0
                 dark = nxt.start - gap
-                pre = dark - max(1, int(pick_rule(r, "pre_drop").get("beats", PRE_DROP_BEATS)))
+                n_pre = pre_drops[0]
+                pre_drops[0] += 1               # strobe y follow se van alternando en los drops del tema
+                pre = dark - max(1, int(pick_rule(r, "pre_drop", n_pre).get("beats", PRE_DROP_BEATS)))
                 chain_start = sections[first].start
                 build_end = pre if pre > sec.start else (dark if dark > sec.start else nxt.start)
                 add(sec.start, sec.name_es, "buildup", build_end)
                 if sec.start < pre < dark:
-                    add(pre, "Pre-drop", "pre_drop", dark)
+                    add(pre, "Pre-drop", "pre_drop", dark, occurrence=n_pre)
                 if gap and dark > chain_start:
                     if dark <= sec.start:        # subida corta: el apagón manda
                         events.pop(sec.start, None)
@@ -494,7 +501,7 @@ def generate_show(track_id: str, title: str, analysis: TrackAnalysis,
 # vez») ------------------------------------------------------------------------------------------------
 # Efectos de fondo (se quedan hasta el siguiente) y los que ponen el fondo en negro al empezar.
 BACKGROUND = {"color", "off", "pulse", "breathe", "alternate", "chase", "wave", "twinkle"}
-CLEARS_BASE = {"strobe", "rainbow", "build", "build_light", "prebuild"}
+CLEARS_BASE = {"strobe", "rainbow", "build", "build_light", "prebuild", "follow"}
 _NO_SIG = {"phase"}                       # se calcula al enviar: no hace distinto un efecto
 
 

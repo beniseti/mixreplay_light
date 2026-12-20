@@ -107,7 +107,8 @@
       },
       "pulse": {
         "color": "morado",
-        "bpm": "live"
+        "bpm": "live",
+        "strips_pct": 100
       },
       "breathe": {
         "color": "azul",
@@ -135,7 +136,8 @@
       "alternate": {
         "color": "morado",
         "color2": "azul",
-        "bpm": "live"
+        "bpm": "live",
+        "split": "zones"
       },
       "wave": {
         "color": "azul",
@@ -147,17 +149,27 @@
         "color": "azul",
         "color2": "morado",
         "density": 0.15,
-        "bpm": "live"
+        "bpm": "live",
+        "max_pct": 100
       },
       "chase": {
         "color": "naranja",
         "bpm": "live",
-        "beats": 1
+        "beats": 1,
+        "scope": "room"
       },
       "off": {},
       "prebuild": {
         "color": "$secondary",
         "dur_ms": 16000
+      },
+      "follow": {
+        "color": "blanco",
+        "bpm": "live",
+        "dur_ms": 2000,
+        "beats": 1,
+        "end_beats": 0.25,
+        "strobe_beats": 0.5
       }
     },
     "rules": {
@@ -245,14 +257,28 @@
           "dur_ms": "until_next"
         }
       },
-      "pre_drop": {
-        "fx": "strobe",
-        "params": {
-          "dur_ms": "until_next",
-          "hz": 16
+      "pre_drop": [
+        {
+          "fx": "strobe",
+          "params": {
+            "dur_ms": "until_next",
+            "hz": 16
+          },
+          "beats": 3
         },
-        "beats": 3
-      },
+        {
+          "fx": "follow",
+          "params": {
+            "color": "$accent",
+            "dur_ms": "until_next",
+            "bpm": "live",
+            "beats": 1,
+            "end_beats": 0.25,
+            "strobe_beats": 0.5
+          },
+          "beats": 4
+        }
+      ],
       "blackout": {
         "fx": "off",
         "params": {},

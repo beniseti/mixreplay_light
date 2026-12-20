@@ -116,6 +116,7 @@ export function normStrip(s, i, n) {
     angle: num(s.angle, 0), len, rev: !!(s.rev ?? s.reverse),
     shape: SHAPES.includes(s.shape) ? s.shape : "line",
     bend: num(s.bend, s.shape === "corner" ? 90 : 180), split: num(s.split, 0.5), ratio: num(s.ratio, 2),
+    board: Math.max(0, num(s.board ?? s.controller, 0)),   // placa (para chase/alternate por placa)
   };
 }
 
@@ -137,7 +138,7 @@ export function commandFromConfig(cfg) {
       x: s.x ?? 0.5, y: s.y ?? (i + 1) / (raw.length + 1), angle: s.angle || 0,
       len: lengthM / w, rev: !!s.reverse, shape,
       bend: s.bend ?? (shape === "corner" ? 90 : 180), split: s.split ?? 0.5, ratio: s.ratio ?? 2,
-      z: (Number(s.z) || 0) / w,
+      z: (Number(s.z) || 0) / w, board: Number(s.controller) || 0,
     };
     if (Number(s.gap_cm) > 0 && Number(s.segments) > 1) out.gap = Number(s.gap_cm) / 100 / w;
     return out;
@@ -235,8 +236,21 @@ export class LightFx {
     const boost = cmd.boost !== undefined ? Math.pow(Math.max(0, Math.min(100, Number(cmd.boost))) / 100, 2) : null;
     const bpm = Number(cmd.bpm) || 128;
     // Orden de la persecución: de izquierda a derecha en la sala (igual que el ESP32).
-    const rank = new Map([...targets].sort((p, q) => (this.owner[p - 1].cx - this.owner[q - 1].cx) || (p - q))
-                                     .map((z, i) => [z, i]));
+    // `scope` (chase): room = toda la sala, board = tiras de la misma placa, strip = dentro de cada tira
+    // (en círculos y arcos, órbita luz a luz). Igual que el ESP32 (decisión del usuario, 20 dic 2026).
+    const scope = cmd.scope === "board" || cmd.scope === "strip" ? cmd.scope : "room";
+    const group = (z) => { const o = this.owner[z - 1]; return scope === "strip" ? "s" + o.strip
+                           : scope === "board" ? "b" + this.strips[o.strip].board : "all"; };
+    const groups = new Map();
+    targets.forEach((z) => { const g = group(z); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(z); });
+    const rank = new Map(), gsize = new Map();
+    for (const list of groups.values()) {
+      const sorted = scope === "strip" ? [...list].sort((p, q) => p - q)
+        : [...list].sort((p, q) => (this.owner[p - 1].cx - this.owner[q - 1].cx) || (p - q));
+      sorted.forEach((z, i) => { rank.set(z, i); gsize.set(z, list.length); });
+    }
+    const split = cmd.split === "board" || cmd.split === "room" ? cmd.split : "zones";
+    const pct = (v) => v === undefined || v === null || v === "" || isNaN(Number(v)) ? -1 : Number(v);
     // `floor` (0..1): brillo de la parte «apagada» de los efectos rítmicos (sin indicar: el de siempre).
     const floor = cmd.floor === undefined || cmd.floor === null || isNaN(Number(cmd.floor)) ? -1
                   : Math.max(0, Math.min(1, Number(cmd.floor)));
@@ -250,22 +264,27 @@ export class LightFx {
       switch (fx) {
         case "color": setBase({ mode: "solid", color: color([0, 80, 255]) }); break;
         case "off": setBase({ mode: "solid", color: [0, 0, 0] }); break;
-        case "pulse": setBase({ mode: "pulse", color: color([150, 0, 255]), bpm }); break;
+        case "pulse": setBase({ mode: "pulse", color: color([150, 0, 255]), bpm, stripsPct: pct(cmd.strips_pct) }); break;
         case "breathe": setBase({ mode: "breathe", color: color([0, 80, 255]), period: Number(cmd.period_ms) || 4000 }); break;
         case "alternate": setBase({ mode: "alternate", color: color([150, 0, 255]),
-                                    color2: parseColor(cmd.color2, [0, 0, 0]), bpm, zone: z }); break;
-        case "chase": setBase({ mode: "chase", color: color([255, 120, 0]), bpm, beats: Number(cmd.beats) || 1,
-                                pos, count: targets.length }); break;
+                                    color2: parseColor(cmd.color2, [0, 0, 0]), bpm, zone: z, half: this.half(z, split) }); break;
+        case "chase": { const g = this.strips[this.owner[z - 1].strip];
+          setBase({ mode: "chase", color: color([255, 120, 0]), bpm, beats: Number(cmd.beats) || 1,
+                    pos, count: gsize.get(z) || targets.length,
+                    orbit: scope === "strip" && (g.shape === "circle" || g.shape === "arc") }); break; }
         case "wave": setBase({ mode: "wave", color: color([0, 80, 255]), color2: parseColor(cmd.color2, [0, 0, 0]),
                                bpm, beats: Number(cmd.beats) || 4 }); break;
         case "twinkle": setBase({ mode: "twinkle", color: color([0, 80, 255]), color2: parseColor(cmd.color2, [0, 0, 0]),
-                                  bpm, density: Number(cmd.density) || 0.15 }); break;
+                                  bpm, density: Number(cmd.density) || 0.15, maxPct: pct(cmd.max_pct) }); break;
         case "flash": over({ fx, dur: dur || 200, color: color([255, 255, 255]), boost }); break;
         case "strobe": clearBase(); over({ fx, dur: dur || 1000, color: color([255, 255, 255]), hz: Number(cmd.hz || 12), boost }); break;
         case "rainbow": clearBase(); over({ fx, dur: dur || 4000, speed: Number(cmd.speed || 0.5) }); break;
         case "build": clearBase(); over({ fx, dur: dur || 8000, color: color([255, 255, 255]) }); break;
         case "build_light": case "buildlight": clearBase(); over({ fx: "build_light", dur: dur || 8000, color: color([0, 80, 255]) }); break;
         case "prebuild": clearBase(); over({ fx, dur: dur || 16000, color: color([0, 80, 255]) }); break;
+        case "follow": clearBase(); over({ fx, dur: dur || 4 * 60000 / bpm, color: color([255, 255, 255]), bpm,
+                                           beats: Number(cmd.beats) || 2, endBeats: Number(cmd.end_beats) || 0.25,
+                                           strobeBeats: pct(cmd.strobe_beats) >= 0 ? Number(cmd.strobe_beats) : 0.5 }); break;
         case "identify": case "identificar": over({ fx: "identify", dur: dur || 6000, color: [255, 255, 255] }); break;
         case "last": case "ultimo": over({ fx: "last", dur: dur || 15000, color: color([255, 255, 255]) }); break;
         default: over({ fx: "unknown", dur: dur || 600, color: [160, 0, 255] });
@@ -297,6 +316,18 @@ export class LightFx {
     return bpm;
   }
 
+  // Mitad de una zona para `alternate`: zones = pares/impares, board = mitad de las tiras de su placa,
+  // room = mitad izquierda o derecha de la sala (como el ESP32).
+  half(z, split) {
+    const o = this.owner[z - 1];
+    if (split === "room") return o.cx < 0.5 ? 0 : 1;
+    if (split === "board") {
+      const board = this.strips[o.strip].board, mine = this.strips.map((s, i) => [s, i]).filter(([s]) => s.board === board);
+      return mine.findIndex(([, i]) => i === o.strip) * 2 < mine.length ? 0 : 1;
+    }
+    return z;
+  }
+
   describeBases() {
     const modes = {};
     this.zones.forEach(z => {
@@ -309,12 +340,17 @@ export class LightFx {
   }
 
   // x: posición del LED en la sala (0..1); s: tira; k: LED global.
-  baseColor(b, now, x = 0, s = 0, k = 0) {
+  baseColor(b, now, x = 0, s = 0, k = 0, t = 0) {
     if (!b) return [0, 0, 0];
     const beatMs = 60000 / (b.bpm || 128);
     if (b.mode === "pulse") {                       // golpe en cada beat que decae
       const ph = ((now - b.since) % beatMs) / beatMs;
       const lo = b.floor >= 0 ? b.floor : 0.25;
+      // `strips_pct`: en cada beat late solo ese % de tiras, al azar (mismo azar en todas las placas)
+      if (b.stripsPct >= 0 && b.stripsPct < 100) {
+        const beat = Math.floor((now - b.since) / beatMs);
+        if (hash(s * 12.9898 + beat * 78.233 + 0.51) * 100 >= b.stripsPct) return [0, 0, 0];
+      }
       return scale(b.color, lo + (1 - lo) * Math.pow(1 - ph, 3));
     }
     if (b.mode === "breathe") {
@@ -324,7 +360,7 @@ export class LightFx {
     if (b.mode === "alternate") {                   // pares e impares se turnan en cada beat
       const beat = Math.floor((now - b.since) / beatMs);
       const ph = ((now - b.since) % beatMs) / beatMs;
-      const mine = (b.zone + beat) % 2 === 0;
+      const mine = ((b.half ?? b.zone) + beat) % 2 === 0;
       // Sin `floor`: la parte que no toca, apagada (pedido del usuario); la que toca baja hasta 35 %
       const lo = b.floor >= 0 ? b.floor : 0.35, off = b.floor >= 0 ? b.floor : 0;
       return mine ? scale(b.color, lo + (1 - lo) * Math.pow(1 - ph, 2)) : scale(b.color2, off);
@@ -338,7 +374,8 @@ export class LightFx {
     if (b.mode === "twinkle") {                     // destellos aleatorios sobre un fondo tenue
       const slot = Math.floor((now - b.since) / (beatMs / 2));
       const ph = ((now - b.since) % (beatMs / 2)) / (beatMs / 2);
-      const on = hash(k * 7.13 + slot * 1.37) < b.density;
+      const dens = b.maxPct >= 0 ? Math.min(b.density, b.maxPct / 100) : b.density;   // tope de luces
+      const on = hash(k * 7.13 + slot * 1.37) < dens;
       const lo = b.floor >= 0 ? b.floor : 0;          // fondo apagado (pedido del usuario)
       const bg = scale(b.color2, lo * (0.8 + 0.2 * Math.sin((now - b.since) / 900 + k)));
       return on ? mix(bg, b.color, 1 - ph) : bg;
@@ -347,14 +384,18 @@ export class LightFx {
       const step = Math.floor((now - b.since) / (beatMs * b.beats));
       const ph = ((now - b.since) % (beatMs * b.beats)) / (beatMs * b.beats);
       const lo = b.floor >= 0 ? b.floor : 0.4, off = b.floor >= 0 ? b.floor : 0;     // resto apagado
+      if (b.orbit) {                                // círculo o arco: la luz da vueltas, con estela
+        const lap = beatMs * b.beats * b.count, d = ((((now - b.since) % lap) / lap - t) % 1 + 1) % 1;
+        return d < 0.25 ? scale(b.color, lo + (1 - lo) * Math.pow(1 - d / 0.25, 2)) : scale(b.color, off);
+      }
       return step % b.count === b.pos ? scale(b.color, lo + (1 - lo) * (1 - ph)) : scale(b.color, off);
     }
     return b.color;
   }
 
-  zoneBase(st, now, x, s, k) {
+  zoneBase(st, now, x, s, k, t = 0) {
     const f = Math.min(1, (now - st.baseAt) / 150);   // fundido de 150 ms entre fondos
-    return mix(this.baseColor(st.prevBase, now, x, s, k), this.baseColor(st.base, now, x, s, k), f);
+    return mix(this.baseColor(st.prevBase, now, x, s, k, t), this.baseColor(st.base, now, x, s, k, t), f);
   }
 
   // Color del LED i de la zona z (1..), ya con la intensidad máxima (los destellos con la suya).
@@ -365,7 +406,7 @@ export class LightFx {
     if (o && (o.fx === "flash" || o.fx === "strobe") && (now - o.start) / o.dur < 1) {
       const p = (now - o.start) / o.dur;
       const o0 = this.owner[z - 1], x = (o0.a + i + 0.5) / o0.leds, k = o0.k0 + i;
-      const b = scale(this.zoneBase(st, now, this.stageX(o0.strip, x), o0.strip, k), master);
+      const b = scale(this.zoneBase(st, now, this.stageX(o0.strip, x), o0.strip, k, x), master);
       const c = scale(o.color, Math.max(master, o.boost ?? this.flash ?? 1));
       if (o.fx === "flash") return mix(b, c, Math.pow(1 - p, 1.6));
       const on = Math.floor((now - o.start) / (1000 / o.hz / 2)) % 2 === 0;
@@ -379,7 +420,7 @@ export class LightFx {
     const o0 = this.owner[z - 1], n = o0.n, s = o0.strip;
     const x = (o0.a + i + 0.5) / o0.leds;                    // posición a lo largo de la tira
     const k = o0.k0 + i;                                     // píxel en el conjunto de tiras
-    const base = this.zoneBase(st, now, this.stageX(s, x), s, k);
+    const base = this.zoneBase(st, now, this.stageX(s, x), s, k, x);
     const o = st.overlay;
     if (!o) return base;
     const p = (now - o.start) / o.dur;
@@ -393,6 +434,15 @@ export class LightFx {
       const t = (now - o.start) / 1000 * o.speed;
       const fade = Math.min(1, (1 - p) * 6);
       return mix(base, hsv(k / Math.max(1, this.total) + t, 1, 1), fade);
+    }
+    if (o.fx === "follow") {        // se persigue a sí misma, cada vez más rápido, y acaba en un strobe corto
+      const bm = 60000 / (o.bpm || 128), strobeMs = Math.min(o.dur, o.strobeBeats * bm), run = o.dur - strobeMs;
+      const e = now - o.start;
+      if (e >= run) return Math.floor((e - run) / (bm / 8)) % 2 === 0 ? o.color : [0, 0, 0];
+      const t0 = o.beats * bm, t1 = o.endBeats * bm;
+      const laps = Math.abs(t1 - t0) < 1 ? e / t0 : run / (t1 - t0) * Math.log((t0 + (t1 - t0) * e / run) / t0);
+      const d = (((laps % 1) - x) % 1 + 1) % 1;
+      return d < 0.3 ? scale(o.color, Math.pow(1 - d / 0.3, 2)) : [0, 0, 0];
     }
     if (o.fx === "identify") {                       // cada zona con su color; el 1.er píxel en blanco
       if (i === 0) return [255, 255, 255];

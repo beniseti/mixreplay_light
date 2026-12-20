@@ -84,6 +84,14 @@ static bool parseCommand(const char* data, size_t len, rl::Command& c) {
   if (!doc["floor"].isNull()) c.floor = doc["floor"] | -1.0f;
   if (!doc["boost"].isNull()) c.boost = doc["boost"] | -1.0f;      // flash / strobe: intensidad propia (%)
   c.punch = doc["punch"] | 0.0f;                                     // fondos: arranque fuerte (beats)
+  const char* scope = doc["scope"] | "";                             // chase: room | board | strip
+  c.scope = !strcmp(scope, "board") ? 1 : !strcmp(scope, "strip") ? 2 : 0;
+  const char* split = doc["split"] | "";                             // alternate: zones | board | room
+  c.split = !strcmp(split, "board") ? 1 : !strcmp(split, "room") ? 2 : 0;
+  if (!doc["max_pct"].isNull()) c.maxPct = doc["max_pct"] | -1.0f;
+  if (!doc["strips_pct"].isNull()) c.stripsPct = doc["strips_pct"] | -1.0f;
+  c.endBeats = doc["end_beats"] | 0.0f;
+  if (!doc["strobe_beats"].isNull()) c.strobeBeats = doc["strobe_beats"] | -1.0f;
   c.durMs = doc["dur_ms"] | (doc["duration_ms"] | 0u);
   c.periodMs = doc["period_ms"] | 0u;
   if (doc["phase"].is<float>()) c.phase = doc["phase"].as<float>();

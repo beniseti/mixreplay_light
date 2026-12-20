@@ -20,7 +20,7 @@
   // Colores de ejemplo para $primary / $secondary / $accent (en la app salen de la tonalidad del tema)
   const PALETTE = { primary: "#ff6a00", secondary: "#ffb020", accent: "#ff2d55" };
   const BEAT = new Set(["pulse", "alternate", "chase", "wave", "twinkle"]);
-  const OVERLAY = new Set(["flash", "strobe", "rainbow", "build", "prebuild"]);
+  const OVERLAY = new Set(["flash", "strobe", "rainbow", "build", "prebuild", "follow"]);
 
   function parse(c, dflt, pal) {
     if (Array.isArray(c) && c.length >= 3) return c.slice(0, 3).map(Number);
@@ -72,7 +72,8 @@
       fx: String(fx || "off"), start, bpm, dur, floor, base: o.base || null,
       color: (d) => parse(p.color, d, pal), color2: (d) => parse(p.color2, d, pal),
       beats: num(p.beats, 0), hz: num(p.hz, 12), period: num(p.period_ms, 4000), density: num(p.density, 0.15),
-      speed: num(p.speed, 0.5),
+      speed: num(p.speed, 0.5), endBeats: num(p.end_beats, 0.25),
+      strobeBeats: p.strobe_beats === undefined ? 0.5 : num(p.strobe_beats, 0.5),
     };
   }
 
@@ -118,7 +119,8 @@
   function color(st, m, px, now) {
     if (!OVERLAY.has(st.fx)) return baseColor(st, m, px, now);
     const base = baseColor(st.base, m, px, now);
-    const dur = st.dur || ({ flash: 200, strobe: 1000, rainbow: 4000, build: 8000, prebuild: 16000 })[st.fx];
+    const dur = st.dur || ({ flash: 200, strobe: 1000, rainbow: 4000, build: 8000, prebuild: 16000 })[st.fx]
+      || 4 * 60000 / (st.bpm || 124);
     const p = (now - st.start) / dur;
     if (p < 0 || p >= 1) return base;
     switch (st.fx) {
@@ -130,6 +132,14 @@
       case "rainbow": {
         const t = (now - st.start) / 1000 * st.speed;
         return mix(base, hsv(px.k / Math.max(1, m.total) + t, 1, 1), Math.min(1, (1 - p) * 6));
+      }
+      case "follow": {       // se persigue por cada tira, cada vez más rápido, y acaba en un strobe corto
+        const bm = 60000 / (st.bpm || 124), e = now - st.start, run = dur - Math.min(dur, st.strobeBeats * bm);
+        if (e >= run) return Math.floor((e - run) / (bm / 8)) % 2 === 0 ? st.color([255, 255, 255]) : [0, 0, 0];
+        const t0 = (st.beats || 2) * bm, t1 = st.endBeats * bm;
+        const laps = Math.abs(t1 - t0) < 1 ? e / t0 : run / (t1 - t0) * Math.log((t0 + (t1 - t0) * e / run) / t0);
+        const d = (((laps % 1) - px.x) % 1 + 1) % 1;
+        return d < 0.3 ? scale(st.color([255, 255, 255]), Math.pow(1 - d / 0.3, 2)) : [0, 0, 0];
       }
       case "prebuild": {
         const th = hash(px.k * 5.31 + 97) * 0.95;       // luz a luz, al azar
