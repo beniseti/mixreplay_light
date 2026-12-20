@@ -81,14 +81,16 @@ export function cleanText(t) {
   return [...String(t || "").toUpperCase()].map((c) => ACCENTS[c] || c).filter((c) => c in LETTERS.FONT).join("").slice(0, LETTERS.MAX_CHARS);
 }
 export const textUnitM = () => LETTERS.LETTER_H_M / LETTERS.GRID_H;
-export const textLengthM = (t) => (Math.max(1, cleanText(t).length) * LETTERS.ADVANCE - 1) * textUnitM();
+export const textLengthM = (t) => [...(cleanText(t) || "I")].reduce((a, c) => a + LETTERS.ADV[c], 0) * textUnitM();
 export const textLetters = (t) => [...cleanText(t)].filter((c) => c !== " ");
 // Letras del texto en coordenadas de la tira: u a lo largo (centrado, m) y h hacia arriba (m).
 // Devuelve los trazos de cada carácter y la posición de cada píxel (repartidos letra a letra y, dentro
 // de cada letra, por el recorrido de sus trazos).
 export function textShape(s) {
   const txt = cleanText(s.text), u = textUnitM(), half = textLengthM(txt) / 2;
-  const chars = [...txt].map((c, k) => ({ c, strokes: LETTERS.FONT[c].map((st) => st.map(([x, y]) => [(k * LETTERS.ADVANCE + x) * u - half, y * u])) }))
+  let x0 = 0;
+  const chars = [...txt].map((c) => { const o = x0; x0 += LETTERS.ADV[c];
+    return { c, strokes: LETTERS.FONT[c].map((st) => st.map(([x, y]) => [(o + x) * u - half, y * u])) }; })
     .filter((ch) => ch.c !== " ");
   const leds = [], n = Math.max(1, Number(s.leds) || 1), nl = Math.max(1, chars.length);
   for (let i = 0; i < n; i++) {

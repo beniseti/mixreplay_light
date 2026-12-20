@@ -17,58 +17,21 @@ import math
 from pathlib import Path
 
 LETTER_H_M = 0.16          # alto de una letra impresa (una sola altura, decisión del usuario)
-GRID_W, GRID_H = 4, 6      # rejilla de la fuente
-ADVANCE = 5                # de una letra a la siguiente (4 de letra + 1 de separación), en unidades de rejilla
+GRID_H = 6                 # alto de las mayúsculas, en unidades de la fuente
 MAX_CHARS = 16
 LEDS_PER_LETTER = 10       # píxeles por letra por defecto (WS2811 12 V: 1 píxel = 3 LEDs)
 LETTER_GRAMS = 120.0       # filamento por letra impresa (dato del usuario)
 DIFFUSER_GRAMS = 25.0      # filamento por difusor de letra (dato del usuario)
 
-O = [[1, 0], [0, 1], [0, 5], [1, 6], [3, 6], [4, 5], [4, 1], [3, 0], [1, 0]]
-P = [[0, 0], [0, 6], [3, 6], [4, 5], [4, 4], [3, 3], [0, 3]]
-FONT: dict[str, list[list[list[float]]]] = {
-    "A": [[[0, 0], [0, 4], [2, 6], [4, 4], [4, 0]], [[0, 3], [4, 3]]],
-    "B": [[[0, 0], [0, 6], [3, 6], [4, 5], [4, 4], [3, 3], [0, 3]], [[3, 3], [4, 2], [4, 1], [3, 0], [0, 0]]],
-    "C": [[[4, 5], [3, 6], [1, 6], [0, 5], [0, 1], [1, 0], [3, 0], [4, 1]]],
-    "D": [[[0, 0], [0, 6], [2, 6], [4, 4], [4, 2], [2, 0], [0, 0]]],
-    "E": [[[4, 6], [0, 6], [0, 0], [4, 0]], [[0, 3], [3, 3]]],
-    "F": [[[4, 6], [0, 6], [0, 0]], [[0, 3], [3, 3]]],
-    "G": [[[4, 5], [3, 6], [1, 6], [0, 5], [0, 1], [1, 0], [3, 0], [4, 1], [4, 3], [2, 3]]],
-    "H": [[[0, 0], [0, 6]], [[4, 0], [4, 6]], [[0, 3], [4, 3]]],
-    "I": [[[1, 6], [3, 6]], [[2, 6], [2, 0]], [[1, 0], [3, 0]]],
-    "J": [[[1, 6], [4, 6], [4, 1], [3, 0], [1, 0], [0, 1]]],
-    "K": [[[0, 0], [0, 6]], [[4, 6], [0, 2]], [[1, 3], [4, 0]]],
-    "L": [[[0, 6], [0, 0], [4, 0]]],
-    "M": [[[0, 0], [0, 6], [2, 3], [4, 6], [4, 0]]],
-    "N": [[[0, 0], [0, 6], [4, 0], [4, 6]]],
-    "O": [O],
-    "P": [P],
-    "Q": [O, [[2, 2], [4, 0]]],
-    "R": [P, [[2, 3], [4, 0]]],
-    "S": [[[4, 5], [3, 6], [1, 6], [0, 5], [0, 4], [1, 3], [3, 3], [4, 2], [4, 1], [3, 0], [1, 0], [0, 1]]],
-    "T": [[[0, 6], [4, 6]], [[2, 6], [2, 0]]],
-    "U": [[[0, 6], [0, 1], [1, 0], [3, 0], [4, 1], [4, 6]]],
-    "V": [[[0, 6], [2, 0], [4, 6]]],
-    "W": [[[0, 6], [1, 0], [2, 4], [3, 0], [4, 6]]],
-    "X": [[[0, 6], [4, 0]], [[4, 6], [0, 0]]],
-    "Y": [[[0, 6], [2, 3], [4, 6]], [[2, 3], [2, 0]]],
-    "Z": [[[0, 6], [4, 6], [0, 0], [4, 0]]],
-    "0": [O, [[1, 1], [3, 5]]],
-    "1": [[[1, 5], [2, 6], [2, 0]], [[1, 0], [3, 0]]],
-    "2": [[[0, 5], [1, 6], [3, 6], [4, 5], [4, 4], [0, 0], [4, 0]]],
-    "3": [[[0, 5], [1, 6], [3, 6], [4, 5], [4, 4], [3, 3], [4, 2], [4, 1], [3, 0], [1, 0], [0, 1]], [[1, 3], [3, 3]]],
-    "4": [[[3, 0], [3, 6], [0, 2], [4, 2]]],
-    "5": [[[4, 6], [0, 6], [0, 3], [3, 3], [4, 2], [4, 1], [3, 0], [0, 0]]],
-    "6": [[[4, 5], [3, 6], [1, 6], [0, 5], [0, 1], [1, 0], [3, 0], [4, 1], [4, 2], [3, 3], [0, 3]]],
-    "7": [[[0, 6], [4, 6], [1, 0]]],
-    "8": [[[1, 3], [0, 4], [0, 5], [1, 6], [3, 6], [4, 5], [4, 4], [3, 3], [1, 3], [0, 2], [0, 1], [1, 0], [3, 0], [4, 1],
-           [4, 2], [3, 3]]],
-    "9": [[[4, 3], [1, 3], [0, 4], [0, 5], [1, 6], [3, 6], [4, 5], [4, 1], [3, 0], [1, 0]]],
-    "-": [[[1, 3], [3, 3]]],
-    "!": [[[2, 6], [2, 2]], [[2, 0.7], [2, 0]]],
-    "?": [[[0, 5], [1, 6], [3, 6], [4, 5], [4, 4], [2, 3], [2, 2]], [[2, 0.7], [2, 0]]],
-    " ": [],
-}
+# Letras de caja con la forma de Archivo Black (SIL OFL 1.1; decisión del usuario, 20 diciembre 2026:
+# «que se parezcan a las mías»). letters_data.json sale de tools/make_letters.py: contorno de cada
+# letra (la caja) y su esqueleto (por dónde va la tira, por el fondo), en unidades de 6 = alto.
+_DATA = json.loads(Path(__file__).with_name("letters_data.json").read_text(encoding="utf-8"))
+FONT: dict[str, list[list[list[float]]]] = _DATA["strokes"]
+OUTLINE: dict[str, list[list[list[float]]]] = _DATA["outline"]
+ADV: dict[str, float] = _DATA["advance"]
+
+
 ACCENTS = str.maketrans("ÁÀÄÂÉÈËÊÍÌÏÎÓÒÖÔÚÙÜÛÑÇ", "AAAAEEEEIIIIOOOOUUUUNC")
 
 
@@ -89,8 +52,17 @@ def unit_m() -> float:
 
 def text_length_m(text: str) -> float:
     """Ancho del texto (de la primera letra a la última), en metros."""
-    n = len(clean_text(text))
-    return max(1, n) * ADVANCE * unit_m() - unit_m()
+    t = clean_text(text) or "I"
+    return sum(ADV[c] for c in t) * unit_m()
+
+
+def offsets(text: str) -> list[float]:
+    """Dónde empieza cada carácter (en unidades), de izquierda a derecha."""
+    out, x = [], 0.0
+    for c in clean_text(text):
+        out.append(x)
+        x += ADV[c]
+    return out
 
 
 def stroke_length(ch: str) -> float:
@@ -104,7 +76,7 @@ def strip_length_m(text: str) -> float:
 
 
 def js_source() -> str:
-    data = json.dumps({"LETTER_H_M": LETTER_H_M, "GRID_W": GRID_W, "GRID_H": GRID_H, "ADVANCE": ADVANCE,
+    data = json.dumps({"LETTER_H_M": LETTER_H_M, "GRID_H": GRID_H, "ADV": ADV,
                        "MAX_CHARS": MAX_CHARS, "LEDS_PER_LETTER": LEDS_PER_LETTER, "FONT": FONT},
                       separators=(",", ":"), ensure_ascii=False)
     return ("// Generado con `python -m rkbx_lights.letters` desde rkbx_lights/letters.py: no editar a mano.\n"

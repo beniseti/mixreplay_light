@@ -43,7 +43,7 @@ SHAPES = ("line", "vline", "arc", "circle", "corner", "rect", "text")
 # Texto LED (rkbx_lights/letters.py; un test comprueba que coincide): recorrido de los trazos de cada
 # carácter en unidades de rejilla (1 unidad = alto de letra / 6) y el alto de la letra impresa.
 LETTER_H_CM = 16.0
-LETTER_UNITS = {'A': 17.657, 'B': 22.657, 'C': 13.657, 'D': 17.657, 'E': 17.0, 'F': 13.0, 'G': 17.657, 'H': 16.0, 'I': 10.0, 'J': 12.828, 'K': 15.899, 'L': 10.0, 'M': 19.211, 'N': 19.211, 'O': 17.657, 'P': 15.828, 'Q': 20.485, 'R': 19.434, 'S': 16.485, 'T': 10.0, 'U': 14.828, 'V': 12.649, 'W': 20.412, 'X': 14.422, 'Y': 10.211, 'Z': 15.211, '0': 22.129, '1': 9.414, '2': 15.485, '3': 16.485, '4': 15.0, '5': 16.828, '6': 19.071, '7': 10.708, '8': 21.314, '9': 17.657, '-': 2.0, '!': 4.7, '?': 9.764, ' ': 0}
+LETTER_UNITS = {'A': 14.994, 'B': 18.781, 'C': 12.896, 'D': 11.835, 'E': 14.371, 'F': 10.079, 'G': 17.011, 'H': 12.14, 'I': 4.06, 'J': 7.892, 'K': 15.571, 'L': 7.395, 'M': 18.907, 'N': 13.153, 'O': 10.474, 'P': 12.302, 'Q': 17.923, 'R': 16.395, 'S': 14.807, 'T': 8.518, 'U': 11.255, 'V': 11.214, 'W': 17.521, 'X': 17.955, 'Y': 11.214, 'Z': 14.027, '0': 10.734, '1': 9.943, '2': 11.292, '3': 12.45, '4': 12.472, '5': 14.07, '6': 16.193, '7': 8.62, '8': 16.502, '9': 16.301, '-': 0.82, '!': 2.44, '?': 6.229, ' ': 0}
 SHOP_SHAPES = SHAPES + ("path", "chain")      # dibujada (simulador) y compuesta: no están en lights.layout
 STRAIGHT = ("line", "vline")                  # las únicas con perfil de aluminio
 CM_PER_45 = 15.0          # la pieza más cerrada que se imprime gira 45° en 15 cm (stl.py, «curva45»)

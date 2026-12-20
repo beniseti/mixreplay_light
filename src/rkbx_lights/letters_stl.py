@@ -65,6 +65,25 @@ def _dist(px: np.ndarray, py: np.ndarray, segs: np.ndarray) -> np.ndarray:
     return best
 
 
+def _inside(px, py, ch: str, u: float, grow: float = 0.0) -> np.ndarray:
+    """Dentro del contorno de la letra (par-impar), ensanchado `grow` mm (negativo = encoger)."""
+    inside = np.zeros(px.shape, bool)
+    edges = []
+    for poly in L.OUTLINE[ch]:
+        pts = [(x * u, y * u) for x, y in poly]
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1]):
+            edges.append((x0, y0, x1, y1))
+            if y0 == y1:
+                continue
+            cr = ((y0 <= py) & (py < y1)) | ((y1 <= py) & (py < y0))
+            xi = x0 + (py - y0) * (x1 - x0) / (y1 - y0)
+            inside ^= cr & (px < xi)
+    if grow and edges:
+        d = _dist(px, py, np.array(edges))
+        inside = (inside | (d <= grow)) if grow > 0 else (inside & (d > -grow))
+    return inside
+
+
 def _dovetail(x, y, x_root: float, sign: float, yc: float, grow: float = 0.0) -> np.ndarray:
     """Cola de milano en planta: raíz en x_root, crece hacia `sign`, 10 mm de largo, 8→12 mm de ancho."""
     s = (x - x_root) * sign
@@ -76,7 +95,8 @@ def letter_heights(ch: str, o: LetterOptions | None = None) -> tuple[np.ndarray,
     """Mapa de alturas de la letra (filas = y, columnas = x) y su origen (x0, y0) en mm."""
     o = o or LetterOptions()
     u, segs = o.unit, _segments(ch, o.unit)
-    adv, c = L.ADVANCE * u, L.GRID_W * u / 2                  # centro de la letra en x
+    adv = L.ADV[ch] * u
+    c = adv / 2                                               # centro de la letra en x
     pl_top, pl_bot = -o.outer + 3.0, -o.outer + 3.0 - o.plinth_h
     x0, x1 = c - adv / 2 - 0.5, c + adv / 2 + 11.0
     y0, y1 = pl_bot - 1.0, L.GRID_H * u + o.outer + 1.0
@@ -84,20 +104,24 @@ def letter_heights(ch: str, o: LetterOptions | None = None) -> tuple[np.ndarray,
     ys = np.arange(y0, y1, o.res) + o.res / 2
     px, py = np.meshgrid(xs, ys)
     h = np.zeros(px.shape)
-    if len(segs):
-        d = _dist(px, py, segs)
-        h[d <= o.outer] = o.depth
-        h[d <= o.inner] = o.floor
+    body = _inside(px, py, ch, u)
+    if body.any():
+        d = _dist(px, py, segs) if len(segs) else np.full(px.shape, np.inf)
+        h[body] = o.depth
+        h[body & ~_inside(px, py, ch, u, -o.wall)] = o.depth          # paredes del contorno
+        inner = _inside(px, py, ch, u, -o.wall)
+        h[inner] = o.floor                                            # caja hueca: fondo + paredes
         # agujeros para los conectores: al principio del primer trazo y al final del último
         strokes = L.FONT[ch]
         for (hx, hy), (nx, ny) in ((strokes[0][0], strokes[0][1]), (strokes[-1][-1], strokes[-1][-2])):
             vx, vy = nx - hx, ny - hy
             n = max(1e-9, float(np.hypot(vx, vy)))
             vx, vy = vx / n, vy / n
-            cx, cy = hx * u + vx * o.jst[0] / 2, hy * u + vy * o.jst[0] / 2          # dentro del trazo
+            k = min(18.0, 0.45 * float(np.hypot(nx - hx, ny - hy)) * u)                   # dentro del trazo
+            cx, cy = hx * u + vx * k, hy * u + vy * k
             a = (px - cx) * vx + (py - cy) * vy
             b = -(px - cx) * vy + (py - cy) * vx
-            h[(np.abs(a) <= o.jst[0] / 2) & (np.abs(b) <= o.jst[1] / 2) & (d <= o.inner)] = 0.0
+            h[(np.abs(a) <= o.jst[0] / 2) & (np.abs(b) <= o.jst[1] / 2) & inner] = 0.0
     # zócalo con los machos: macho a la derecha, hueco a la izquierda
     yc, half = (pl_top + pl_bot) / 2, adv / 2 - o.clearance / 2
     plinth = (np.abs(px - c) <= half) & (py >= pl_bot) & (py <= pl_top)
@@ -111,12 +135,11 @@ def diffuser_heights(ch: str, o: LetterOptions | None = None) -> tuple[np.ndarra
     o = o or LetterOptions()
     u, segs = o.unit, _segments(ch, o.unit)
     pad = o.outer + 1
-    xs = np.arange(-pad, L.GRID_W * u + pad, o.res) + o.res / 2
+    xs = np.arange(-pad, L.ADV[ch] * u + pad, o.res) + o.res / 2
     ys = np.arange(-pad, L.GRID_H * u + pad, o.res) + o.res / 2
     px, py = np.meshgrid(xs, ys)
     h = np.zeros(px.shape)
-    if len(segs):
-        h[_dist(px, py, segs) <= o.inner - o.clearance] = o.diffuser
+    h[_inside(px, py, ch, u, -(o.wall + o.clearance))] = o.diffuser
     return h, float(xs[0] - o.res / 2), float(ys[0] - o.res / 2)
 
 
