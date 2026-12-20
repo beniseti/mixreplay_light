@@ -514,7 +514,8 @@ void Engine::apply(const Command& c, uint32_t now) {
       z.ov.boost = c.boost >= 0 ? (int16_t)brightnessFromPercent(c.boost) : (int16_t)-1;
       z.ov.bpm = bpm;
       z.ov.beats = c.beats > 0 ? c.beats : 2;
-      z.ov.endBeats = c.endBeats > 0 ? c.endBeats : 0.25f;
+      z.ov.endBeats = c.endBeats > 0 ? c.endBeats : 0.5f;
+      z.ov.accelBeats = c.accelBeats >= 0 ? c.accelBeats : 2;
       z.ov.strobeBeats = c.strobeBeats >= 0 ? c.strobeBeats : 0.5f;
     };
     auto clearBase = [&]() {
@@ -760,15 +761,25 @@ RGB Engine::ledColorRaw(const Zone& z, uint32_t now, int zone, int i, int n, flo
       float fade = q / 0.05f > 1 ? 1 : q / 0.05f;
       return scale(o.color, (0.15f + 0.3f * p) * fade);
     }
-    case Fx::Follow: {     // se persigue a sí misma, cada vez más rápido, y acaba en un strobe corto
+    case Fx::Follow: {     // da vueltas a velocidad constante, acelera al final (sin llegar a parpadear) y strobe
+      // (pedido del usuario, 20 dic 2026: «un build haciendo el círculo a velocidad constante, que al final
+      // se acelere sin llegar a parpadear y luego strobe»; con strobe_beats 0 y accel_beats 0, vueltas lentas)
       float bm = beatMs(o.bpm);
       float strobeMs = o.strobeBeats * bm;
       if (strobeMs > o.durMs) strobeMs = (float)o.durMs;
       float runMs = (float)o.durMs - strobeMs;
       if ((float)el >= runMs) return ((uint32_t)((el - runMs) / (bm / 8))) % 2 == 0 ? o.color : RGB{0, 0, 0};
       float t0 = o.beats * bm, t1 = o.endBeats * bm, e = (float)el;
-      // vueltas = ∫ dt / T(t), con T (ms por vuelta) yendo de t0 a t1 en runMs
-      float laps = fabsf(t1 - t0) < 1 ? e / t0 : runMs / (t1 - t0) * logf((t0 + (t1 - t0) * e / runMs) / t0);
+      if (t1 < FOLLOW_MIN_LAP_MS) t1 = FOLLOW_MIN_LAP_MS;
+      float accMs = o.accelBeats * bm;
+      if (accMs > runMs) accMs = runMs;
+      float flat = runMs - accMs, laps;
+      if (e < flat || accMs < 1) {
+        laps = e / t0;
+      } else {           // ∫ dt / T(t), con T (ms por vuelta) yendo de t0 a t1 en accMs
+        float u = e - flat;
+        laps = flat / t0 + (fabsf(t1 - t0) < 1 ? u / t0 : accMs / (t1 - t0) * logf((t0 + (t1 - t0) * u / accMs) / t0));
+      }
       float d = laps - floorf(laps) - x;
       if (d < 0) d += 1;
       const float tail = 0.3f;

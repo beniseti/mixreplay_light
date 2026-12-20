@@ -52,6 +52,9 @@ Shape parseShape(const char* name);       // "line", "arc", "circle", "corner", 
 // completo (luces + cables): Engine::stageX lo calcula con pathLen.
 void shapeLocal(const StripGeometry& g, float t, float& u, float& v);
 
+// follow: la vuelta más rápida (ms); más rápido, la estela se ve a saltos y parece que parpadea.
+constexpr float FOLLOW_MIN_LAP_MS = 350.0f;
+
 enum class Fx : uint8_t {
   None, Color, Off, Pulse, Breathe, Alternate, Chase, Wave, Twinkle,   // fondos
   Flash, Strobe, Rainbow, Build, Prebuild, Identify, Last, Unknown,   // temporales
@@ -88,7 +91,8 @@ struct Command {
   uint8_t split = 0;    // alternate: 0 = partes pares/impares, 1 = mitad de las tiras de la placa, 2 = mitad de la sala
   float maxPct = -1;    // twinkle: % máximo de luces encendidas a la vez; <0 = sin tope
   float stripsPct = -1; // pulse: % de tiras que laten en cada beat (al azar, igual en todas las placas); <0 = todas
-  float endBeats = 0;   // follow: beats por vuelta al final (empieza con `beats`)
+  float endBeats = 0;   // follow: beats por vuelta al final de la aceleración (nunca más rápido que FOLLOW_MIN_LAP_MS)
+  float accelBeats = -1;    // follow: beats del final en que acelera (antes, vueltas constantes de `beats`); <0 = 2
   float strobeBeats = -1;   // follow: beats de strobe al final; <0 = medio beat
   // Solo para Fx::Layout
   uint8_t layoutCount = 0;
@@ -184,7 +188,7 @@ class Engine {
     uint32_t start = 0, durMs = 0;
     float hz = 12, speed = 0.5f;
     int16_t boost = -1;      // flash / strobe: intensidad propia (0..255); <0 = la de los destellos
-    float bpm = 128, beats = 2, endBeats = 0.25f, strobeBeats = 0.5f;   // follow
+    float bpm = 128, beats = 2, endBeats = 0.5f, strobeBeats = 0.5f, accelBeats = 2;   // follow
   };
   struct Zone {
     Base base, prev;

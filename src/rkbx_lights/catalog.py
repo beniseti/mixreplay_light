@@ -75,10 +75,12 @@ EFFECTS: dict[str, dict[str, str]] = {
                     "es": "Subida más tenue: se encienden trozos al azar que van llenando las tiras hasta más o menos la mitad.",
                     "en": "A gentler build-up: random pieces light up and fill the strips to about half."},
     "follow": {"name_es": "Persecución propia", "name_en": "Follow",
-               "es": "Una luz con estela recorre cada tira (en un círculo, da vueltas), cada vez más rápido, y acaba "
-                     "en un strobe corto. Para el final de algunas subidas.",
-               "en": "A light with a trail runs along each strip (round and round on a circle), faster and faster, "
-                     "and ends in a short strobe. For the end of some build-ups."},
+               "es": "Una luz con estela da vueltas por cada tira a velocidad constante, acelera al final sin llegar "
+                     "a parpadear y acaba en un strobe. Para el final de algunas subidas; con el strobe y la "
+                     "aceleración a 0, vueltas lentas para las partes tranquilas.",
+               "en": "A light with a trail circles each strip at a steady speed, speeds up at the end without "
+                     "flickering and ends in a strobe. For the end of some build-ups; with strobe and speed-up "
+                     "at 0, slow laps for quiet parts."},
     "prebuild": {"name_es": "Carga", "name_en": "Charge",
                  "es": "Las luces se van encendiendo una a una al azar hasta llenarlo todo. Para varias subidas seguidas.",
                  "en": "Lights switch on one by one at random until everything is lit. For several build-ups in a row."},
@@ -101,7 +103,10 @@ PARAMS: dict[str, dict[str, str]] = {
     "split": {"es": "mitades (zonas, controlador o sala)", "en": "halves (zones, controller or room)"},
     "max_pct": {"es": "luces encendidas como mucho (%)", "en": "most lights on at once (%)"},
     "strips_pct": {"es": "tiras que laten (%)", "en": "strips that pulse (%)"},
-    "end_beats": {"es": "beats por vuelta al final", "en": "beats per lap at the end"},
+    "end_beats": {"es": "beats por vuelta al final (nunca tan rápido que parpadee)",
+                  "en": "beats per lap at the end (never so fast it flickers)"},
+    "accel_beats": {"es": "beats del final en que acelera (0 = siempre igual)",
+                    "en": "beats at the end spent speeding up (0 = constant)"},
     "strobe_beats": {"es": "strobe final (beats)", "en": "final strobe (beats)"},
 }
 

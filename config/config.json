@@ -166,10 +166,11 @@
       "follow": {
         "color": "blanco",
         "bpm": "live",
-        "dur_ms": 2000,
-        "beats": 1,
-        "end_beats": 0.25,
-        "strobe_beats": 0.5
+        "dur_ms": 4000,
+        "beats": 2,
+        "accel_beats": 3,
+        "end_beats": 0.5,
+        "strobe_beats": 1
       }
     },
     "rules": {
@@ -272,11 +273,12 @@
             "color": "$accent",
             "dur_ms": "until_next",
             "bpm": "live",
-            "beats": 1,
-            "end_beats": 0.25,
-            "strobe_beats": 0.5
+            "beats": 2,
+            "accel_beats": 3,
+            "end_beats": 0.5,
+            "strobe_beats": 1
           },
-          "beats": 4
+          "beats": 8
         }
       ],
       "blackout": {

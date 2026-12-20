@@ -595,6 +595,14 @@ int main() {
     on = 0;
     for (int i = 0; i < 20; ++i) on += lit(a0[i]);
     CHECK(on == 0 || on == 20);
+    fo.strobeBeats = 0;                       // vueltas lentas sin strobe ni aceleración
+    fo.accelBeats = 0;
+    fo.beats = 4;
+    e.apply(fo, 30000);
+    e.render(30000 + 1950, out);              // al final sigue siendo una luz con estela
+    on = 0;
+    for (int i = 0; i < 20; ++i) on += lit(a0[i]);
+    CHECK(on > 0 && on < 20);
   }
 
   if (failures) {

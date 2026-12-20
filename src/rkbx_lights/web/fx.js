@@ -283,7 +283,8 @@ export class LightFx {
         case "build_light": case "buildlight": clearBase(); over({ fx: "build_light", dur: dur || 8000, color: color([0, 80, 255]) }); break;
         case "prebuild": clearBase(); over({ fx, dur: dur || 16000, color: color([0, 80, 255]) }); break;
         case "follow": clearBase(); over({ fx, dur: dur || 4 * 60000 / bpm, color: color([255, 255, 255]), bpm,
-                                           beats: Number(cmd.beats) || 2, endBeats: Number(cmd.end_beats) || 0.25,
+                                           beats: Number(cmd.beats) || 2, endBeats: Number(cmd.end_beats) || 0.5,
+                                           accelBeats: pct(cmd.accel_beats) >= 0 ? Number(cmd.accel_beats) : 2,
                                            strobeBeats: pct(cmd.strobe_beats) >= 0 ? Number(cmd.strobe_beats) : 0.5 }); break;
         case "identify": case "identificar": over({ fx: "identify", dur: dur || 6000, color: [255, 255, 255] }); break;
         case "last": case "ultimo": over({ fx: "last", dur: dur || 15000, color: color([255, 255, 255]) }); break;
@@ -435,12 +436,14 @@ export class LightFx {
       const fade = Math.min(1, (1 - p) * 6);
       return mix(base, hsv(k / Math.max(1, this.total) + t, 1, 1), fade);
     }
-    if (o.fx === "follow") {        // se persigue a sí misma, cada vez más rápido, y acaba en un strobe corto
+    if (o.fx === "follow") {        // vueltas constantes, acelera al final sin parpadear (vuelta ≥ 350 ms) y strobe
       const bm = 60000 / (o.bpm || 128), strobeMs = Math.min(o.dur, o.strobeBeats * bm), run = o.dur - strobeMs;
       const e = now - o.start;
       if (e >= run) return Math.floor((e - run) / (bm / 8)) % 2 === 0 ? o.color : [0, 0, 0];
       const t0 = o.beats * bm, t1 = o.endBeats * bm;
-      const laps = Math.abs(t1 - t0) < 1 ? e / t0 : run / (t1 - t0) * Math.log((t0 + (t1 - t0) * e / run) / t0);
+      const minLap = 350, acc = Math.min(run, o.accelBeats * bm), flat = run - acc, T1 = Math.max(minLap, t1);
+      const laps = e < flat || acc < 1 ? e / t0
+        : flat / t0 + (Math.abs(T1 - t0) < 1 ? (e - flat) / t0 : acc / (T1 - t0) * Math.log((t0 + (T1 - t0) * (e - flat) / acc) / t0));
       const d = (((laps % 1) - x) % 1 + 1) % 1;
       return d < 0.3 ? scale(o.color, Math.pow(1 - d / 0.3, 2)) : [0, 0, 0];
     }

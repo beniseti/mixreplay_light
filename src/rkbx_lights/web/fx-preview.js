@@ -72,7 +72,8 @@
       fx: String(fx || "off"), start, bpm, dur, floor, base: o.base || null,
       color: (d) => parse(p.color, d, pal), color2: (d) => parse(p.color2, d, pal),
       beats: num(p.beats, 0), hz: num(p.hz, 12), period: num(p.period_ms, 4000), density: num(p.density, 0.15),
-      speed: num(p.speed, 0.5), endBeats: num(p.end_beats, 0.25),
+      speed: num(p.speed, 0.5), endBeats: num(p.end_beats, 0.5),
+      accelBeats: p.accel_beats === undefined ? 2 : num(p.accel_beats, 2),
       strobeBeats: p.strobe_beats === undefined ? 0.5 : num(p.strobe_beats, 0.5),
     };
   }
@@ -133,11 +134,13 @@
         const t = (now - st.start) / 1000 * st.speed;
         return mix(base, hsv(px.k / Math.max(1, m.total) + t, 1, 1), Math.min(1, (1 - p) * 6));
       }
-      case "follow": {       // se persigue por cada tira, cada vez más rápido, y acaba en un strobe corto
+      case "follow": {       // vueltas constantes por cada tira, acelera al final sin parpadear y strobe
         const bm = 60000 / (st.bpm || 124), e = now - st.start, run = dur - Math.min(dur, st.strobeBeats * bm);
         if (e >= run) return Math.floor((e - run) / (bm / 8)) % 2 === 0 ? st.color([255, 255, 255]) : [0, 0, 0];
         const t0 = (st.beats || 2) * bm, t1 = st.endBeats * bm;
-        const laps = Math.abs(t1 - t0) < 1 ? e / t0 : run / (t1 - t0) * Math.log((t0 + (t1 - t0) * e / run) / t0);
+        const minLap = 350, acc = Math.min(run, st.accelBeats * bm), flat = run - acc, T1 = Math.max(minLap, t1);
+        const laps = e < flat || acc < 1 ? e / t0
+          : flat / t0 + (Math.abs(T1 - t0) < 1 ? (e - flat) / t0 : acc / (T1 - t0) * Math.log((t0 + (T1 - t0) * (e - flat) / acc) / t0));
         const d = (((laps % 1) - px.x) % 1 + 1) % 1;
         return d < 0.3 ? scale(st.color([255, 255, 255]), Math.pow(1 - d / 0.3, 2)) : [0, 0, 0];
       }

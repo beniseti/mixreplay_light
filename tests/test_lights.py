@@ -521,7 +521,8 @@ def test_pre_drop_alternates_strobe_and_follow():
     r = effective_rules(LightsConfig().rules)
     assert [pick_rule(r, "pre_drop", k)["fx"] for k in range(3)] == ["strobe", "follow", "strobe"]
     follow = pick_rule(r, "pre_drop", 1)
-    assert follow["beats"] == 4 and follow["params"]["end_beats"] < follow["params"]["beats"]
+    assert follow["beats"] == 8 and follow["params"]["end_beats"] < follow["params"]["beats"]
+    assert 0 < follow["params"]["accel_beats"] < follow["beats"] - follow["params"]["strobe_beats"]
 
 
 def test_engine_sends_bar_sync_and_beat_phase():

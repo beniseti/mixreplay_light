@@ -72,8 +72,8 @@ class LightsConfig:
         "wave": {"color": "azul", "color2": "morado", "bpm": "live", "beats": 4},
         "twinkle": {"color": "azul", "color2": "morado", "density": 0.15, "max_pct": 100, "bpm": "live"},
         "chase": {"color": "naranja", "bpm": "live", "beats": 1, "scope": "room"},
-        "follow": {"color": "blanco", "bpm": "live", "dur_ms": 2000, "beats": 1, "end_beats": 0.25,
-                   "strobe_beats": 0.5},
+        "follow": {"color": "blanco", "bpm": "live", "dur_ms": 4000, "beats": 2, "accel_beats": 3,
+                   "end_beats": 0.5, "strobe_beats": 1},
         "off": {},
     })
     # Efecto por papel musical (intro, groove, peak, breakdown, buildup, drop, outro) y momentos

@@ -32,7 +32,7 @@ from pathlib import Path
 from .analysis import TrackAnalysis
 from .commands import LightCommand
 
-FORMAT_VERSION = 14  # 14: pre-drop alterna strobe y «follow» · 13: Chorus seguidos con un solo efecto (mínimo 32 compases) y sin efectos repetidos · 12: strobe 3 beats + apagón 1, drops que empiezan fuerte (punch), build de trozos y subida suave · 11: golpes sueltos (apagón → destello) · 10: drops con «floor: 0» (oscuridad → luz) · 9: prebuild solo con Up → Up → drop · 8: apagón de 3 beats · 7: subidas encadenadas (prebuild) · 6: minidrops · 2: estructura · 3: apagón + drop en movimiento · 4: siempre en movimiento · 5: paleta por tema e intensidad de drops
+FORMAT_VERSION = 15  # 15: «follow» a velocidad constante, acelera al final y strobe · 14: pre-drop alterna strobe y «follow» · 13: Chorus seguidos con un solo efecto (mínimo 32 compases) y sin efectos repetidos · 12: strobe 3 beats + apagón 1, drops que empiezan fuerte (punch), build de trozos y subida suave · 11: golpes sueltos (apagón → destello) · 10: drops con «floor: 0» (oscuridad → luz) · 9: prebuild solo con Up → Up → drop · 8: apagón de 3 beats · 7: subidas encadenadas (prebuild) · 6: minidrops · 2: estructura · 3: apagón + drop en movimiento · 4: siempre en movimiento · 5: paleta por tema e intensidad de drops
 
 
 @dataclass
@@ -266,11 +266,13 @@ DEFAULT_RULES: dict[str, object] = {
     # que hace el «build» final.
     "prebuild": {"fx": "prebuild", "params": {"color": "$secondary", "dur_ms": "until_next"}},
     # Strobe los 3 últimos beats y apagón de 1 beat antes del drop (pedido del usuario, diciembre 2026).
-    # Se alterna con «follow» (20 diciembre 2026): la luz se persigue por cada tira, cada vez más rápido,
-    # el último compás, y acaba en un strobe corto.
+    # Se alterna con «follow» (20 diciembre 2026, rehecho a petición del usuario): 2 compases antes del
+    # apagón la luz da vueltas por cada tira a velocidad constante (2 beats por vuelta), acelera los
+    # 3 últimos beats sin llegar a parpadear (vuelta ≥ 350 ms) y acaba en 1 beat de strobe.
     "pre_drop": [{"fx": "strobe", "params": {"dur_ms": "until_next", "hz": 16}, "beats": 3},
                  {"fx": "follow", "params": {"color": "$accent", "dur_ms": "until_next", "bpm": "live",
-                                             "beats": 1, "end_beats": 0.25, "strobe_beats": 0.5}, "beats": 4}],
+                                             "beats": 2, "accel_beats": 3, "end_beats": 0.5, "strobe_beats": 1},
+                  "beats": 8}],
     "blackout": {"fx": "off", "params": {}, "beats": 1},
     "drop_hit": {"fx": None, "params": {}},
     # Tras strobe → apagón el drop empieza fuerte y luego se relaja (`punch`: destello del color del

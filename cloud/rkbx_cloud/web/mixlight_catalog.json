@@ -237,16 +237,17 @@
     "en": "Follow"
    },
    "description": {
-    "es": "Una luz con estela recorre cada tira (en un círculo, da vueltas), cada vez más rápido, y acaba en un strobe corto. Para el final de algunas subidas.",
-    "en": "A light with a trail runs along each strip (round and round on a circle), faster and faster, and ends in a short strobe. For the end of some build-ups."
+    "es": "Una luz con estela da vueltas por cada tira a velocidad constante, acelera al final sin llegar a parpadear y acaba en un strobe. Para el final de algunas subidas; con el strobe y la aceleración a 0, vueltas lentas para las partes tranquilas.",
+    "en": "A light with a trail circles each strip at a steady speed, speeds up at the end without flickering and ends in a strobe. For the end of some build-ups; with strobe and speed-up at 0, slow laps for quiet parts."
    },
    "params": {
     "color": "blanco",
     "bpm": "live",
-    "dur_ms": 2000,
-    "beats": 1,
-    "end_beats": 0.25,
-    "strobe_beats": 0.5
+    "dur_ms": 4000,
+    "beats": 2,
+    "accel_beats": 3,
+    "end_beats": 0.5,
+    "strobe_beats": 1
    },
    "background": false,
    "beat": false
@@ -332,8 +333,12 @@
    "en": "strips that pulse (%)"
   },
   "end_beats": {
-   "es": "beats por vuelta al final",
-   "en": "beats per lap at the end"
+   "es": "beats por vuelta al final (nunca tan rápido que parpadee)",
+   "en": "beats per lap at the end (never so fast it flickers)"
+  },
+  "accel_beats": {
+   "es": "beats del final en que acelera (0 = siempre igual)",
+   "en": "beats at the end spent speeding up (0 = constant)"
   },
   "strobe_beats": {
    "es": "strobe final (beats)",
@@ -683,11 +688,12 @@
       "color": "$accent",
       "dur_ms": "until_next",
       "bpm": "live",
-      "beats": 1,
-      "end_beats": 0.25,
-      "strobe_beats": 0.5
+      "beats": 2,
+      "accel_beats": 3,
+      "end_beats": 0.5,
+      "strobe_beats": 1
      },
-     "beats": 4
+     "beats": 8
     }
    ]
   },
