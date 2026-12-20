@@ -1,3 +1,4 @@
+import math
 from collections import Counter
 
 from rkbx_lights import stl
@@ -11,57 +12,115 @@ def _closed(shell):
     return all(e[(k[1], k[0])] == 1 for k in e)
 
 
-def test_every_shape_gives_closed_parts_that_fit_the_bed(tmp_path):
-    lines = stl.export(stl.sample_strips(), tmp_path, stl.StlOptions(bed_mm=220))
-    assert (tmp_path / "LEEME.txt").exists()
-    for label, strip in stl.sample_strips():
-        parts = stl.strip_parts(strip, label)
-        assert parts
-        for p in parts:
-            lo, hi = p.mesh.bounds()
-            assert max(hi[0] - lo[0], hi[1] - lo[1]) <= 220
-            assert all(_closed(s) for s in p.mesh.shells), p.name
-            assert (tmp_path / f"{p.name}.stl").stat().st_size > 84
-    assert any("vertical_base" in l for l in lines)
+HANGING = [n for n in ("recta", "curva22_baja", "curva22_sube", "curva45_baja", "curva45_sube",
+                        "esquina90_baja", "esquina90_sube")]
 
 
-def test_hanging_shapes_have_hooks_and_vertical_has_base():
-    d = dict(stl.sample_strips())
-    arc = stl.strip_parts(d["arco"], "arco")
-    assert all(len(p.mesh.shells) >= 3 for p in arc if "trozo" in p.name)   # pared + pie + anillo
-    names = [p.name for p in stl.strip_parts(d["vertical"], "vertical")]
-    assert "vertical_base" in names and "vertical_columna" in names
+def _inside(pt, shell):
+    """Punto dentro de una pieza cerrada (rayo hacia +x)."""
+    x, y, z = pt
+    n = 0
+    for a, b, c in shell:
+        d = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1])
+        if abs(d) < 1e-12:
+            continue
+        u = ((y - a[1]) * (c[2] - a[2]) - (z - a[2]) * (c[1] - a[1])) / d
+        v = ((b[1] - a[1]) * (z - a[2]) - (b[2] - a[2]) * (y - a[1])) / d
+        if u >= 0 and v >= 0 and u + v <= 1 and a[0] + u * (b[0] - a[0]) + v * (c[0] - a[0]) > x:
+            n += 1
+    return n % 2 == 1
 
 
-def test_diffusers_for_every_shape():
-    for label, strip in stl.sample_strips():
-        assert any("difusor" in p.name for p in stl.strip_parts(strip, label)), label
-    assert not any("difusor" in p.name for p in stl.strip_parts(stl.sample_strips()[0][1], "x",
-                                                                 stl.StlOptions(diffuser=False)))
-
-
-def test_pieces_snap_together_and_are_vented():
-    d = dict(stl.sample_strips())
-    recta = {p.name: p for p in stl.strip_parts(d["recta"], "recta")}
-    assert recta["recta_trozo"].count == 3 and recta["recta_trozo_final"].count == 1
-    assert "clip" in recta["recta_trozo"].note and "ranuras" in recta["recta_trozo"].note
-    assert not any("union" in n for n in recta)
-    circ = {p.name: p for p in stl.strip_parts(d["circulo"], "circulo")}
-    assert "circulo_trozo_final" not in circ          # cerrado: todos llevan clip
-    plain = stl.strip_parts(d["recta"], "r", stl.StlOptions(vents=False))
-    assert "0 ranuras" in plain[0].note
+def _unsupported(mesh):
+    """Caras que miran hacia abajo a más de 45° por encima de la cama, sin nada debajo, más grandes
+    que un puente corto (10 mm)."""
+    m = mesh.placed()
+    bad = []
+    for i, sh in enumerate(m.shells):
+        for a, b, c in sh:
+            n = stl._norm(stl._cross(stl._sub(b, a), stl._sub(c, a)))
+            if n[2] >= -0.72 or max(a[2], b[2], c[2]) <= 0.3:
+                continue
+            if max(math.dist(p[:2], q[:2]) for p, q in ((a, b), (b, c), (c, a))) <= 10.5:
+                continue
+            g = [(a[k] + b[k] + c[k]) / 3 for k in range(3)]
+            g[2] -= 0.3
+            if not any(_inside(g, s2) for j, s2 in enumerate(m.shells) if j != i):
+                bad.append(g)
+    return bad
 
 
 def test_generic_15cm_modules(tmp_path):
     parts = {p.name: p for p in stl.module_parts()}
-    for n in ("recta", "recta_final", "curva45", "esquina90", "vertical", "vertical_base", "recta_difusor"):
+    for n in HANGING:
+        assert n in parts and f"{n}_final" in parts
+    for n in ("vertical", "vertical_final", "vertical_base", "vertical_difusor", "difusor", "esquina90_difusor"):
         assert n in parts
+    assert parts["esquina90_difusor"].count == 2
     for p in parts.values():
         assert all(_closed(s) for s in p.mesh.shells), p.name
-    lo, hi = parts["recta_final"].mesh.bounds()
-    assert abs((hi[0] - lo[0]) - 150) < 1
-    stl.export_modules(tmp_path)
-    assert (tmp_path / "curva45.stl").exists()
+        lo, hi = p.mesh.bounds()
+        assert max(hi[k] - lo[k] for k in range(3)) <= 220, p.name
+    lines = stl.export_modules(tmp_path)
+    assert (tmp_path / "curva45_baja.stl").exists() and (tmp_path / "LEEME.txt").exists()
+    assert any("brim" in line for line in lines)
+
+
+def test_hanging_modules_print_standing_without_supports():
+    parts = {p.name: p for p in stl.module_parts()}
+    for n in HANGING:
+        for name in (n, f"{n}_final"):
+            assert _unsupported(parts[name].mesh) == [], name
+
+
+def test_hanging_profile_is_narrow_and_hook_like_the_drawing():
+    o = stl.StlOptions()
+    prof = stl.hang_profile(o)
+    us, vs = [u for u, _ in prof], [v for _, v in prof]
+    assert max(us) - min(us) <= o.strip_width + 10
+    assert max(vs) - min(vs) <= 16
+    # Gancho encima de la espalda, abierto: la punta deja `hook_gap`, menos que el hueco del cable.
+    ring, post = stl.hook_profile(o)
+    assert max(v for _, v in ring + post) < -o.back + 0.5    # todo detrás de la espalda
+    tip_low = -max(v for u, v in ring if u > 0)          # el punto más bajo de la punta (v' = −v)
+    assert abs(tip_low - (o.back + o.hook_gap)) < 0.05
+    assert o.hook_gap < o.hook_hole
+    assert stl.hook_top(o) < 22
+
+
+def test_all_hanging_modules_join_the_same_way():
+    o = stl.StlOptions()
+    d = stl.hang_dims(o)
+    for kind, deg in (("line", 0), ("arc", 22.5), ("arc", 45), ("corner", 90)):
+        pts, _ = stl.module_path(kind, deg, o)
+        assert abs(stl._cum(pts)[-1] - stl.MODULE_MM) < 0.01
+        if kind == "corner":
+            continue
+        # Recto en el principio (hueco) y en el final (de donde sale la lengüeta).
+        (p0, t0), (p1, t1) = stl._at(pts, 0.0), stl._at(pts, d["female"])
+        assert t0 == t1 and t0 == (0.0, 1.0)
+        (q0, u0), (q1, u1) = stl._at(pts, stl.MODULE_MM - o.joint_len), stl._at(pts, stl.MODULE_MM)
+        assert all(abs(a - b) < 1e-9 for a, b in zip(u0, u1))
+    # Lengüeta en el hueco: con holgura, en cola de milano (no se sale hacia la tira).
+    assert d["tw"] + d["c"] <= d["e"] and d["twi"] < d["tw"]
+    # El diente: el dedo se dobla lo que hace falta para pasar, y la ventana es más grande que él.
+    assert o.latch_barb - d["c"] <= o.back - o.latch_finger
+    assert d["w1"] - d["w0"] > d["b2"] - d["b0"] and d["ww"] > d["fu"]
+    assert d["w1"] < d["female"]
+
+
+def test_layout_plan(tmp_path):
+    lines = stl.export(stl.sample_strips(), tmp_path)
+    text = "\n".join(lines)
+    assert "recta.stl ×4 + recta_final.stl ×1" in text
+    assert "no se puede" in text                               # arcos vistos desde arriba
+    assert (tmp_path / "vertical_base.stl").exists() and (tmp_path / "vertical_columna.stl").exists()
+
+
+def test_diffusers():
+    names = [p.name for p in stl.module_parts()]
+    assert "difusor" in names
+    assert not any("difusor" in n for n in (p.name for p in stl.module_parts(stl.StlOptions(diffuser=False))))
 
 
 def test_column_joint_prints_without_supports():

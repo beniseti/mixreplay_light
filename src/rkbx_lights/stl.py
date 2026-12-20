@@ -1,19 +1,22 @@
-"""Soportes imprimibles en 3D (STL) para las tiras LED, según la forma de cada tira del montaje.
+"""Soportes imprimibles en 3D (STL) para las tiras LED: módulos genéricos de 15 cm.
 
 Sin dependencias: geometría y STL binario escritos aquí.
 
-- `line`, `arc`, `circle`, `corner`, `rect`: **perfil de pared** que sigue la forma vista desde
-  arriba. La tira va pegada a la cara de delante de la pared (la de fuera en arcos, círculos,
-  esquinas y marcos), entre un reborde abajo y una pestaña arriba. Detrás, **ganchos abiertos**
-  (anillo a media altura con la abertura hacia fuera) para colgarlo del techo de un cable que pasa
-  a lo largo, con los LEDs mirando hacia abajo. Se imprime tal cual, la base en la cama, sin soportes.
-- `vline`: **columna** con un canal delante para la tira (se imprime tumbada, de espaldas) y una
-  **base cónica** con un encaje para apoyarla en la mesa o en el suelo. La columna entra en una
-  sola posición, con los LEDs hacia delante, y el cable sale por detrás (el lado contrario).
+- **Piezas colgadas** (recta, curvas de 22,5° y 45°, esquina de 90°): perfil estrecho, la tira y poco
+  más (como la vertical): espalda, canal de la tira y dos paredes con ranuras para el difusor. Se
+  cuelgan de un **cable tensado** con los LEDs mirando hacia abajo: encima de la espalda llevan un
+  **gancho abierto** (pedido del usuario, 20 diciembre 2026, con su dibujo). Las curvas giran hacia
+  arriba o hacia abajo (la tira solo se dobla por su cara): «_baja» gira hacia donde miran los LEDs y
+  «_sube» hacia la espalda. Se imprimen **de pie** (el recorrido en vertical), así el perfil, el gancho
+  y la pestaña salen sin soportes.
+- Todas **encajan entre sí**: sus extremos son rectos y la unión es la misma en todas. Al final, una
+  **lengüeta** con una **pestaña** (diente) que salta en la ventana del bloque del principio de la
+  siguiente; para soltarla, se aprieta el diente por la ventana. Las «_final» no llevan lengüeta.
+- `vertical`: **columna** con un canal para la tira (se imprime tumbada) y una **base cónica**. La
+  columna entra en una sola posición, con los LEDs hacia delante, y el cable sale por detrás. Las
+  columnas se apilan con su propia unión (cola de milano): no encajan con las piezas colgadas.
 
-Lo que no cabe en la cama (`bed_mm`) se parte en trozos iguales, **modulares**: cada trozo lleva al
-final un clip que encaja a presión en el siguiente. Detrás de la tira, **ranuras de ventilación**.
-Encima de la tira encaja un **difusor** (plástico transparente).
+Detrás de la tira, **ranuras de ventilación**. Delante, un **difusor** (plástico transparente).
 Medidas en mm.
 """
 from __future__ import annotations
@@ -23,16 +26,17 @@ import struct
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .layout import StripLayout, path_m, shape_local
+from .layout import StripLayout, path_m
 
 
 @dataclass
 class StlOptions:
     strip_width: float = 12.0     # ancho de la tira LED (10 mm la mayoría de 12 V; 12 deja margen)
-    wall: float = 2.0             # grosor de la pared
-    hook_hole: float = 7.0        # diámetro del agujero del gancho (cable de hasta ~6 mm)
-    hook_every: float = 120.0     # un gancho cada tanto (mm), como poco uno por trozo
-    hook_width: float = 12.0      # largo de cada gancho a lo largo de la tira
+    wall: float = 1.6             # paredes laterales de las piezas colgadas
+    back: float = 2.4             # espalda de las piezas colgadas (detrás de la tira)
+    hook_hole: float = 7.0        # hueco del gancho para el cable tensado
+    hook_gap: float = 5.0         # abertura por la que entra el cable (más estrecha que el hueco)
+    hook_width: float = 12.0      # largo del gancho a lo largo de la pieza
     bed_mm: float = 220.0         # lado útil de la cama de la impresora
     base_diameter: float = 160.0  # base cónica de la columna (más ancha = aguanta mejor de pie)
     base_height: float = 28.0
@@ -43,14 +47,17 @@ class StlOptions:
     diffuser: bool = True         # difusor que encaja delante de la tira
     diffuser_thick: float = 1.2   # grosor del difusor (más grueso = luz más repartida, menos brillo)
     diffuser_gap: float = 8.0     # distancia de la tira al difusor (más = luz más difuminada)
-    diffuser_rib_pitch: float = 2.5   # nervios verticales por dentro del difusor (0 = lisa)
+    diffuser_rib_pitch: float = 2.5   # nervios por dentro del difusor (0 = lisa)
     diffuser_rib_width: float = 1.0
     diffuser_rib_depth: float = 0.8
-    clip_len: float = 15.0        # largo del clip que encaja un trozo en el siguiente
+    clip_len: float = 15.0        # unión de la columna vertical (cola de milano)
+    joint_len: float = 12.0       # tramo recto en cada extremo de las piezas colgadas
+    tongue_len: float = 15.0      # lengüeta de la unión de las piezas colgadas
+    latch_barb: float = 1.0       # lo que sale el diente de la pestaña
+    latch_finger: float = 1.5     # grosor del dedo que se dobla (más fino = más blando)
     vents: bool = True            # ranuras de ventilación detrás de la tira
     vent_len: float = 12.0        # largo de cada ranura
     vent_rib: float = 6.0         # nervio entre ranuras
-
 
 # ------------------------------------------------------------------ malla y STL
 
@@ -186,99 +193,343 @@ def frustum(r0: float, r1: float, h: float, z0: float = 0.0, seg: int = 96) -> l
         tris += [(lo[i], lo[j], hi[j]), (lo[i], hi[j], hi[i]), (c1, hi[i], hi[j]), (c0, lo[j], lo[i])]
     return tris
 
+# ------------------------------------------------------------------ recorridos
 
-# ------------------------------------------------------------------ perfiles
-
-def _wall_dims(o: StlOptions) -> dict:
-    """Medidas del perfil de pared con raíles para el difusor (mm)."""
-    T, B, D, c, t, S = o.wall, 1.6, 3.0, o.clearance, o.diffuser_thick, o.diffuser_gap
-    z1 = B + D + o.strip_width + 0.6            # fin del hueco de la tira (arriba)
-    zs = z1 + (S - c)                           # boca del raíl de arriba (chaflán de 45°)
-    uf = S + t + c + 1.6                        # cara de delante de los raíles
-    return dict(T=T, B=B, D=D, c=c, t=t, S=S, z0=B + D, z1=z1, zs=zs, uf=uf, h=zs + D + 1.6)
+def _cum(pts):
+    d = [0.0]
+    for a, b in zip(pts, pts[1:]):
+        d.append(d[-1] + math.dist(a, b))
+    return d
 
 
-def wall_profile(o: StlOptions) -> tuple[list[tuple[float, float]], float]:
-    """Perfil de pared en (u = hacia delante, v = altura) y su altura total. Abajo y arriba lleva un
-    raíl (ranura de 3 mm) a `diffuser_gap` mm de la tira por donde entra el difusor deslizándolo
-    desde un extremo. El de arriba se abre hacia abajo con chaflanes de 45°: sin soportes."""
-    d = _wall_dims(o)
-    T, B, D, c, t, S, z1, zs, uf, h = (d[k] for k in ("T", "B", "D", "c", "t", "S", "z1", "zs", "uf", "h"))
-    return [(-T, 0), (uf, 0), (uf, B + D), (S + t + c, B + D), (S + t + c, B), (S - c, B),
-            (S - c, B + D), (0, B + D), (0, z1), (S - c, zs), (S - c, zs + D), (S + t + c, zs + D),
-            (S + t + c, zs), (uf, zs + 1.6), (uf, h), (-T, h)], h
+def sub_path(pts, s0: float, s1: float):
+    """Trozo del recorrido entre las distancias s0 y s1 (mm desde el principio)."""
+    d = _cum(pts)
+
+    def at(s):
+        for i in range(1, len(pts)):
+            if s <= d[i] + 1e-9 or i == len(pts) - 1:
+                f = 0.0 if d[i] == d[i - 1] else (s - d[i - 1]) / (d[i] - d[i - 1])
+                f = min(1.0, max(0.0, f))
+                return i, (pts[i - 1][0] + f * (pts[i][0] - pts[i - 1][0]),
+                           pts[i - 1][1] + f * (pts[i][1] - pts[i - 1][1]))
+        return len(pts) - 1, pts[-1]
+
+    i0, p0 = at(s0)
+    i1, p1 = at(s1)
+    mid = [pts[k] for k in range(i0, i1) if s0 < d[k] < s1]
+    return [p0, *mid, p1]
 
 
-def hook_profiles(o: StlOptions, top: float) -> list[list[tuple[float, float]]]:
-    """Gancho DETRÁS de la pared (pedido del usuario: se cuelga del techo con los LEDs mirando
-    hacia abajo, así la espalda queda arriba). Anillo a media altura, unido a la pared por un
-    brazo y apoyado en la cama por un pie (se imprime sin soportes); la abertura mira hacia
-    fuera de la pared (hacia arriba al colgarlo): el cable entra por ahí y la pieza cuelga."""
-    T = o.wall
-    r_in = o.hook_hole / 2
-    r_out = r_in + 2.4
-    uc = -T - 1.5 - r_out                  # centro del anillo, detrás de la pared
-    zc = max(r_out + 1.0, top * 0.45)      # a media altura: cuelga casi recta
-    au = uc + r_in + 0.6                    # el brazo empieza en el aro (no tapa el agujero)
-    arm = [(au, zc - 2.5), (-T + 0.3, zc - 2.5), (-T + 0.3, zc + 2.5), (au, zc + 2.5)]
-    d = _wall_dims(o)                       # la pared, maciza donde va el gancho (sin ranura)
-    patch = [(-T, d["z0"]), (0, d["z0"]), (0, d["z1"]), (-T, d["z1"])]
-    post = [(uc - 1.6, 0), (uc + 1.6, 0), (uc + 1.6, zc - r_in - 0.5), (uc - 1.6, zc - r_in - 0.5)]
-    a0, a1, seg = math.radians(210), math.radians(150 + 360), 28
-    angs = [a0 + (a1 - a0) * i / seg for i in range(seg + 1)]
-    ring = [(uc + r_out * math.cos(a), zc + r_out * math.sin(a)) for a in angs]
-    ring += [(uc + r_in * math.cos(a), zc + r_in * math.sin(a)) for a in reversed(angs)]
-    return [arm, post, ring, patch]
-
-
-def diffuser_profile(o: StlOptions, h: float = 0.0) -> list[tuple[float, float]]:
-    """Placa del difusor (plástico transparente): entra por los raíles de la pared."""
-    d = _wall_dims(o)
-    return [(d["S"], d["B"] + d["c"]), (d["S"] + d["t"], d["B"] + d["c"]),
-            (d["S"] + d["t"], d["zs"] + d["D"] - d["c"]), (d["S"], d["zs"] + d["D"] - d["c"])]
-
-
-def diffuser_meshes(piece, side: float, o: StlOptions) -> list[Mesh]:
-    """Difusor de un trozo: placa + nervios verticales por dentro (reparten la luz de cada LED a lo
-    largo de la tira). En las esquinas vivas se parte (no podría entrar deslizando)."""
-    d = _wall_dims(o)
-    S = d["S"]
-    rib = [(S - o.diffuser_rib_depth, d["z0"] + 0.4), (S + 0.1, d["z0"] + 0.4),
-           (S + 0.1, d["z1"] + S - 1.6), (S - o.diffuser_rib_depth, d["z1"] + S - 1.6)]
-    dist = _cum(piece)
-    cuts = [0.0]
-    for i in range(1, len(piece) - 1):
-        a = (piece[i][0] - piece[i - 1][0], piece[i][1] - piece[i - 1][1])
-        b = (piece[i + 1][0] - piece[i][0], piece[i + 1][1] - piece[i][1])
-        ang = abs(math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]))
-        if ang > math.radians(20):
-            cuts.append(dist[i])
-    cuts.append(dist[-1])
+def frames_along(pts, side: float) -> list[tuple[Vec, Vec, Vec]]:
+    """Marcos para barrer un perfil por un recorrido en planta: u = normal (hacia delante,
+    a la izquierda si side = 1), v = arriba. En los vértices, inglete."""
     out = []
-    for k, (s0, s1) in enumerate(zip(cuts, cuts[1:])):
-        s0 += 0.0 if k == 0 else 0.5
-        s1 -= 0.0 if k == len(cuts) - 2 else 0.5
-        seg = sub_path(piece, s0, s1)
-        m = Mesh()
-        m.add(sweep(diffuser_profile(o), frames_along(seg, side)))
-        L = _cum(seg)[-1]
-        if o.diffuser_rib_pitch > 0:
-            x = o.diffuser_rib_pitch / 2
-            while x + o.diffuser_rib_width / 2 < L:
-                m.add(sweep(rib, frames_along(sub_path(seg, x - o.diffuser_rib_width / 2,
-                                                       x + o.diffuser_rib_width / 2), side)))
-                x += o.diffuser_rib_pitch
-        out.append(m)
+    n = len(pts)
+    for i in range(n):
+        ts = []
+        if i > 0:
+            ts.append(_norm((pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], 0.0)))
+        if i < n - 1:
+            ts.append(_norm((pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1], 0.0)))
+        t = _norm((sum(v[0] for v in ts), sum(v[1] for v in ts), 0.0))
+        nu = (-t[1] * side, t[0] * side, 0.0)
+        if len(ts) == 2:
+            n1 = (-ts[0][1] * side, ts[0][0] * side, 0.0)
+            c = max(0.25, _dot(nu, n1))
+            nu = (nu[0] / c, nu[1] / c, 0.0)
+        out.append(((pts[i][0], pts[i][1], 0.0), nu, (0.0, 0.0, 1.0)))
     return out
 
 
-def _diffuser_parts(piece, side, o: StlOptions, name: str, note: str, count: int = 1) -> list["Part"]:
-    ms = diffuser_meshes(piece, side, o)
-    if len(ms) == 1:
-        return [Part(name, ms[0], count=count, note=note)]
-    return [Part(f"{name}_{chr(97 + i)}", m, count=count, note=note + f" (parte {i + 1} de {len(ms)})")
-            for i, m in enumerate(ms)]
+# ------------------------------------------------------------------ piezas
 
+@dataclass
+class Part:
+    name: str
+    mesh: Mesh
+    count: int = 1
+    note: str = ""
+
+
+def _vent_spans(length: float, keep: float, o: StlOptions) -> list[tuple[float, float]]:
+    """Tramos macizos (nervios) entre las ranuras de ventilación; los extremos quedan macizos."""
+    if not o.vents or length < 2 * keep + o.vent_len:
+        return [(0.0, length)]
+    inner = length - 2 * keep
+    k = max(1, int((inner + o.vent_rib) // (o.vent_len + o.vent_rib)))
+    rib = (inner - k * o.vent_len) / (k + 1) if k > 0 else inner
+    spans, pos = [(0.0, keep + rib)], keep + rib
+    for _ in range(k):
+        pos += o.vent_len
+        spans.append((pos, min(length, pos + rib)))
+        pos += rib
+    spans[-1] = (spans[-1][0], length)
+    return spans
+
+
+# ------------------------------------------------------------------ piezas colgadas: perfil
+
+def hang_dims(o: StlOptions) -> dict:
+    """Medidas del perfil colgado (u = a lo ancho, v = de la tira hacia el difusor; la espalda en
+    v < 0) y de la unión (lengüeta, hueco y ventana)."""
+    c, t, S, Tb = o.clearance, o.diffuser_thick, o.diffuser_gap, o.back
+    r = (o.strip_width + 0.4) / 2                # media anchura del canal de la tira
+    pw = r + 1.5                                 # media anchura del difusor (entra 1,5 mm por lado)
+    uo = pw + c + o.wall                         # cara de fuera de las paredes
+    g0, g1 = S - c, S + t + c                    # ranura del difusor
+    vt = g1 + 1.6                                # pestaña de delante del difusor
+    e = r - 2.0                                  # media anchura de la ranura de ventilación
+    # Unión: la lengüeta es el centro de la espalda que sigue más allá del final (no sobresale:
+    # así se imprime también en el extremo inclinado de las curvas), en cola de milano (más ancha
+    # por fuera) para que no se salga hacia la tira; un dedo en medio lleva el diente.
+    tw = min(3.6, e - c - 0.3)                   # media anchura de la lengüeta, por fuera
+    twi = tw - 0.8                               # y por dentro (lado de la tira)
+    fu, slot = min(1.4, twi - 1.4), 0.5          # dedo y corte a cada lado
+    vb0 = -Tb - c - 1.6                          # cara de fuera del bloque hembra (con la ventana)
+    b0 = o.tongue_len - 6.0                      # el diente: cara que engancha
+    return dict(c=c, Tb=Tb, r=r, pw=pw, uo=uo, g0=g0, g1=g1, vt=vt, e=e, tw=tw, twi=twi, fu=fu,
+                slot=slot, vb0=vb0, bu=e + 1.0,
+                b0=b0, b1=b0 + 2.0, b2=o.tongue_len - 1.0,       # diente: engancha, plano, rampa
+                w0=b0 - c, w1=o.tongue_len - 0.5, ww=fu + c,      # ventana de la hembra
+                female=o.tongue_len + 2.0)                       # largo del bloque hembra
+
+
+def hang_profile(o: StlOptions, part: str = "full") -> list[tuple[float, float]]:
+    """Perfil colgado. `full` entero; `left`/`right` las mitades sin el centro de la espalda (ahí van
+    las ranuras de ventilación); `center` ese centro."""
+    d = hang_dims(o)
+    r, pw, c, uo, g0, g1, vt, e, Tb = (d[k] for k in ("r", "pw", "c", "uo", "g0", "g1", "vt", "e", "Tb"))
+    left = [(-uo, -Tb), (-e, -Tb), (-e, 0.0), (-r, 0.0), (-r, g0), (-pw - c, g0), (-pw - c, g1),
+            (-r, g1), (-r, vt), (-uo, vt)]
+    if part == "left":
+        return left
+    if part == "right":
+        return [(-u, v) for u, v in reversed(left)]
+    if part == "center":
+        return [(-e - 0.2, -Tb), (e + 0.2, -Tb), (e + 0.2, 0.0), (-e - 0.2, 0.0)]
+    right = [(-u, v) for u, v in reversed(left)]
+    return [left[0], right[-1]] + right[:-3] + left[3:]    # espalda entera
+
+
+def hook_profile(o: StlOptions) -> list[list[tuple[float, float]]]:
+    """Gancho abierto encima de la espalda (dibujo del usuario): un poste sale de la espalda y un
+    arco pasa por encima; la punta baja y deja una abertura de `hook_gap` por la que entra el cable
+    tensado. Colgada, la pieza tira hacia abajo y el cable queda arriba, dentro del arco."""
+    Tb = o.back
+    ri = o.hook_hole / 2
+    ro = ri + 2.4
+    tip = math.radians(-50)
+    vc = Tb + o.hook_gap + ro * math.sin(-tip)          # el punto más bajo de la punta: hook_gap
+    a0, a1, seg = tip, math.radians(190), 40
+    angs = [a0 + (a1 - a0) * i / seg for i in range(seg + 1)]
+    ring = [(ro * math.cos(a), -(vc + ro * math.sin(a))) for a in angs]
+    ring += [(ri * math.cos(a), -(vc + ri * math.sin(a))) for a in reversed(angs)]
+    post = [(-ro, -(Tb - 0.3)), (-ro + 2.4, -(Tb - 0.3)), (-ro + 2.4, -vc), (-ro, -vc)]
+    return [ring, post]
+
+
+def hook_top(o: StlOptions) -> float:
+    return max(-v for p in hook_profile(o) for _, v in p)
+
+
+def _hook_ramp(o: StlOptions) -> float:
+    """Largo de la parte de abajo del gancho, que crece a menos de 45° (sin soportes)."""
+    return 1.15 * hook_top(o)
+
+
+# ------------------------------------------------------------------ piezas colgadas: recorrido
+
+MODULE_MM = 150.0
+
+
+def _unit(a, b):
+    dx, dz = b[0] - a[0], b[1] - a[1]
+    n = math.hypot(dx, dz) or 1.0
+    return dx / n, dz / n
+
+
+def frames_vertical(pts, side: float) -> list[tuple[Vec, Vec, Vec]]:
+    """Marcos para barrer el perfil por un recorrido en el plano XZ (la pieza de pie): u = eje Y,
+    v = normal del recorrido (a la derecha si side = 1). En los vértices, inglete."""
+    out = []
+    n = len(pts)
+    for i in range(n):
+        ts = []
+        if i > 0:
+            ts.append(_unit(pts[i - 1], pts[i]))
+        if i < n - 1:
+            ts.append(_unit(pts[i], pts[i + 1]))
+        t = _unit((0.0, 0.0), (sum(v[0] for v in ts), sum(v[1] for v in ts)))
+        nu = (t[1] * side, -t[0] * side)
+        if len(ts) == 2:
+            n1 = (ts[0][1] * side, -ts[0][0] * side)
+            c = max(0.25, nu[0] * n1[0] + nu[1] * n1[1])
+            nu = (nu[0] / c, nu[1] / c)
+        out.append(((pts[i][0], 0.0, pts[i][1]), (0.0, 1.0, 0.0), (nu[0], 0.0, nu[1])))
+    return out
+
+
+def _at(pts, s: float):
+    """Punto y dirección del recorrido a `s` mm del principio (más allá del final, lo prolonga)."""
+    d = _cum(pts)
+    for i in range(1, len(pts)):
+        if s <= d[i] + 1e-9 or i == len(pts) - 1:
+            a, b = pts[i - 1], pts[i]
+            L = (d[i] - d[i - 1]) or 1.0
+            f = (s - d[i - 1]) / L
+            return (a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1])), _unit(a, b)
+    return pts[-1], _unit(pts[-2], pts[-1])
+
+
+def _sweep_k(prof, pts, side: float, steps: list[tuple[float, float]], v0: float = 0.0) -> list:
+    """Barrido por tramos rectos con el perfil escalado en v (k) alrededor de v = v0: rampas que
+    crecen a menos de 45° para imprimir sin soportes."""
+    fr = []
+    for s, k in steps:
+        p, t = _at(pts, s)
+        n = (t[1] * side, -t[0] * side)
+        fr.append(((p[0] + n[0] * v0, 0.0, p[1] + n[1] * v0), (0.0, 1.0, 0.0), (n[0] * k, 0.0, n[1] * k)))
+    return sweep([(u, v - v0) for u, v in prof], fr)
+
+
+def _seg(m: Mesh, prof, pts, side: float, s0: float, s1: float) -> None:
+    m.add(sweep(prof, frames_vertical(sub_path(pts, s0, s1), side)))
+
+
+def _straight_start(o: StlOptions) -> float:
+    """Tramo recto del principio de las curvas: unión + gancho (así se imprimen en vertical)."""
+    return hang_dims(o)["female"] + 1.0 + _hook_ramp(o) + o.hook_width + 1.0
+
+
+def module_path(kind: str, deg: float, o: StlOptions) -> tuple[list[tuple[float, float]], float]:
+    """Recorrido del módulo en el plano XZ tal como se imprime, y hacia dónde gira (1 derecha,
+    −1 izquierda). Recta y curvas empiezan en vertical; las curvas tienen los extremos rectos
+    (la unión es la misma en todas) y acaban inclinadas `deg`. La esquina, en «V» con las patas a 45°."""
+    L, J = MODULE_MM, o.joint_len
+    if kind == "line":
+        return [(0.0, 0.0), (0.0, L)], 1.0
+    if kind == "corner":
+        a = L / 2 / math.sqrt(2)
+        return [(-a, a), (0.0, 0.0), (a, a)], -1.0
+    s0 = _straight_start(o)
+    th = math.radians(deg)
+    R = (L - s0 - J) / th
+    n = max(8, int(deg / 2))
+    pts = [(0.0, 0.0)] + [(R - R * math.cos(th * i / n), s0 + R * math.sin(th * i / n)) for i in range(n + 1)]
+    end = pts[-1]
+    pts.append((end[0] + J * math.sin(th), end[1] + J * math.cos(th)))
+    return pts, 1.0
+
+
+def _extended(pts, extra: float):
+    t = _unit(pts[-2], pts[-1])
+    return pts + [(pts[-1][0] + t[0] * extra, pts[-1][1] + t[1] * extra)]
+
+
+def _back_spans(solid: list[tuple[float, float]], L: float, o: StlOptions) -> tuple[list, int]:
+    """Tramos macizos del centro de la espalda: las zonas `solid` y, entre ellas, nervios con
+    ranuras de ventilación. Devuelve (tramos, nº de ranuras)."""
+    if not o.vents:
+        return [(0.0, L)], 0
+    zones = sorted(solid)
+    spans, vents, pos = [], 0, 0.0
+    for a, b in zones + [(L, L)]:
+        if a > pos:
+            gap = _vent_spans(a - pos, 1.0, o)
+            spans += [(pos + x, pos + y) for x, y in gap]
+            vents += len(gap) - 1
+        if b > a:
+            spans.append((a, b))
+        pos = max(pos, b)
+    return spans, vents
+
+
+def _female(m: Mesh, pts, side: float, o: StlOptions) -> None:
+    """Principio de la pieza: en la espalda, el hueco en cola de milano donde entra la lengüeta
+    (abierto hacia abajo, en la cama) y detrás un bloque con la ventana donde salta el diente."""
+    d = hang_dims(o)
+    c, Tb, e, ww, vb0 = d["c"], d["Tb"], d["e"], d["ww"], d["vb0"]
+    po, pi = d["tw"] + c, d["twi"] + c          # medias anchuras del hueco: por fuera y por dentro
+    side_l = [(-e - 0.2, -Tb - c), (-po, -Tb - c), (-pi, 0.0), (-e - 0.2, 0.0)]
+    side_r = [(-u, v) for u, v in reversed(side_l)]
+    wall_l = [(-d["bu"], vb0), (-ww, vb0), (-ww, -Tb - c), (-d["bu"], -Tb - c + 0.2)]
+    wall_r = [(-u, v) for u, v in reversed(wall_l)]
+    mid = [(-ww - 0.2, vb0), (ww + 0.2, vb0), (ww + 0.2, -Tb - c), (-ww - 0.2, -Tb - c)]
+    for prof in (side_l, side_r, wall_l, wall_r):
+        _seg(m, prof, pts, side, 0.0, d["female"])
+    _seg(m, mid, pts, side, 0.0, d["w0"])           # la ventana: entre w0 y w1 no hay pared
+    _seg(m, mid, pts, side, d["w1"], d["female"])
+
+
+def _male(m: Mesh, pts, side: float, o: StlOptions, L: float) -> None:
+    """Lengüeta del final: el centro de la espalda sigue `tongue_len` mm en cola de milano; dos guías
+    y, en medio, un dedo más fino con un diente que salta en la ventana de la pieza siguiente. Para
+    soltarla se aprieta el diente por la ventana."""
+    d = hang_dims(o)
+    Tb, tw, twi, fu, sl = d["Tb"], d["tw"], d["twi"], d["fu"], d["slot"]
+    ext = _extended(pts, o.tongue_len + 5.0)
+    rail = [(-tw, -Tb), (-fu - sl, -Tb), (-fu - sl, 0.0), (-twi, 0.0)]
+    for prof in (rail, [(-u, v) for u, v in reversed(rail)]):
+        _seg(m, prof, ext, side, L - 0.5, L + o.tongue_len)
+    finger = [(-fu, -Tb), (fu, -Tb), (fu, -Tb + o.latch_finger), (-fu, -Tb + o.latch_finger)]
+    _seg(m, finger, ext, side, L - 0.5, L + o.tongue_len)
+    barb = [(-fu, -o.latch_barb), (fu, -o.latch_barb), (fu, 0.2), (-fu, 0.2)]
+    m.add(_sweep_k(barb, ext, side, [(L + d["b0"], 1.0), (L + d["b1"], 1.0), (L + d["b2"], 0.05)], v0=-Tb))
+
+
+def hanging_module(kind: str, deg: float, bend: str, o: StlOptions | None = None,
+                   tongue: bool = True) -> tuple[Mesh, int]:
+    """Un módulo colgado de 15 cm, en la posición de imprimir. `bend`: «baja» (gira hacia donde miran
+    los LEDs) o «sube» (hacia la espalda). Devuelve la malla y el nº de ranuras de ventilación."""
+    o = o or StlOptions()
+    d = hang_dims(o)
+    L = MODULE_MM
+    pts, turn = module_path(kind, deg, o)
+    side = turn if bend == "baja" else -turn
+    m = Mesh()
+    fr = frames_vertical(pts, side)
+    m.add(sweep(hang_profile(o, "left"), fr))
+    m.add(sweep(hang_profile(o, "right"), fr))
+    solid = [(0.0, d["female"] + 1.0), (L - o.joint_len - 1.0, L)]
+    if kind == "corner":
+        solid.append((L / 2 - 15.0, L / 2 + 15.0))
+    else:
+        ramp = _hook_ramp(o)
+        h0 = d["female"] + 1.0 if kind != "line" else L / 2 - o.hook_width / 2 - ramp
+        h1 = h0 + ramp + o.hook_width
+        solid.append((h0, h1))
+        for hp in hook_profile(o):
+            m.add(_sweep_k(hp, pts, side, [(h0, 0.05), (h0 + ramp, 1.0), (h1, 1.0)]))
+    spans, vents = _back_spans(solid, L, o)
+    spans = [(max(a, d["female"]), b) for a, b in spans if b > d["female"]]   # ahí va el hueco
+    for a, b in spans:
+        _seg(m, hang_profile(o, "center"), pts, side, a, b)
+    _female(m, pts, side, o)
+    if tongue:
+        _male(m, pts, side, o, L)
+    if kind == "corner":      # pie bajo el vértice: sin él, la «V» se apoyaría en una arista
+        (_, _, z0), _ = m.bounds()
+        m.add(box(-4.0, -d["uo"], z0, 4.0, d["uo"], z0 + 4.0))
+    return m, vents
+
+
+def diffuser_flat(o: StlOptions, length: float) -> Mesh:
+    """Difusor de las piezas colgadas: tira plana con nervios por dentro (se imprime tumbada, con
+    los nervios arriba). Es fino: entra por las ranuras y se dobla con las curvas."""
+    d = hang_dims(o)
+    t = o.diffuser_thick
+    m = Mesh()
+    m.add(box(-d["pw"], 0.0, 0.0, d["pw"], length, t))
+    if o.diffuser_rib_pitch > 0:
+        y, hw = o.diffuser_rib_pitch / 2, o.diffuser_rib_width / 2
+        while y + hw < length:
+            m.add(box(-d["r"] + 0.3, y - hw, t - 0.1, d["r"] - 0.3, y + hw, t + o.diffuser_rib_depth))
+            y += o.diffuser_rib_pitch
+    return m
+
+
+# ------------------------------------------------------------------ columna vertical
 
 def _col_dims(o: StlOptions) -> dict:
     """Columna con raíles: paredes a los lados que suben por delante y sujetan el difusor a
@@ -336,230 +587,6 @@ def column_profile(o: StlOptions) -> list[tuple[float, float]]:
     w, d = column_size(o)
     r = (o.strip_width + 0.4) / 2
     return [(-w / 2, 0), (w / 2, 0), (w / 2, d), (r, d), (r, d - 1.2), (-r, d - 1.2), (-r, d), (-w / 2, d)]
-
-
-# ------------------------------------------------------------------ recorridos
-
-def strip_polyline(strip: StripLayout, length_mm: float) -> tuple[list[tuple[float, float]], bool]:
-    """Recorrido de la tira visto desde arriba (mm), muestreado; y si es cerrado (círculo, marco)."""
-    closed = strip.shape in ("circle", "rect")
-    if strip.shape == "line":
-        n = 1
-    elif strip.shape in ("arc", "circle"):
-        n = max(8, int(length_mm / 4))
-    else:
-        n = 400
-    pts = [shape_local(strip, i / n, length_mm) for i in range(n + 1)]
-    if strip.shape in ("corner", "rect"):   # solo los vértices
-        pts = _keep_corners(pts)
-    if closed:
-        pts[-1] = pts[0]
-    return pts, closed
-
-
-def _keep_corners(pts):
-    out = [pts[0]]
-    for a, b, c in zip(pts, pts[1:], pts[2:]):
-        if abs((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])) > 1e-6:
-            out.append(b)
-    out.append(pts[-1])
-    return out
-
-
-def _cum(pts):
-    d = [0.0]
-    for a, b in zip(pts, pts[1:]):
-        d.append(d[-1] + math.dist(a, b))
-    return d
-
-
-def sub_path(pts, s0: float, s1: float):
-    """Trozo del recorrido entre las distancias s0 y s1 (mm desde el principio)."""
-    d = _cum(pts)
-
-    def at(s):
-        for i in range(1, len(pts)):
-            if s <= d[i] + 1e-9 or i == len(pts) - 1:
-                f = 0.0 if d[i] == d[i - 1] else (s - d[i - 1]) / (d[i] - d[i - 1])
-                f = min(1.0, max(0.0, f))
-                return i, (pts[i - 1][0] + f * (pts[i][0] - pts[i - 1][0]),
-                           pts[i - 1][1] + f * (pts[i][1] - pts[i - 1][1]))
-        return len(pts) - 1, pts[-1]
-
-    i0, p0 = at(s0)
-    i1, p1 = at(s1)
-    mid = [pts[k] for k in range(i0, i1) if s0 < d[k] < s1]
-    return [p0, *mid, p1]
-
-
-def frames_along(pts, side: float) -> list[tuple[Vec, Vec, Vec]]:
-    """Marcos para barrer un perfil por un recorrido en planta: u = normal (hacia delante,
-    a la izquierda si side = 1), v = arriba. En los vértices, inglete."""
-    out = []
-    n = len(pts)
-    for i in range(n):
-        ts = []
-        if i > 0:
-            ts.append(_norm((pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], 0.0)))
-        if i < n - 1:
-            ts.append(_norm((pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1], 0.0)))
-        t = _norm((sum(v[0] for v in ts), sum(v[1] for v in ts), 0.0))
-        nu = (-t[1] * side, t[0] * side, 0.0)
-        if len(ts) == 2:
-            n1 = (-ts[0][1] * side, ts[0][0] * side, 0.0)
-            c = max(0.25, _dot(nu, n1))
-            nu = (nu[0] / c, nu[1] / c, 0.0)
-        out.append(((pts[i][0], pts[i][1], 0.0), nu, (0.0, 0.0, 1.0)))
-    return out
-
-
-def _front_side(pts) -> float:
-    """1 si la izquierda del recorrido es «fuera» (lejos del centro de la forma), si no −1."""
-    cx = sum(p[0] for p in pts) / len(pts)
-    cy = sum(p[1] for p in pts) / len(pts)
-    acc = 0.0
-    for a, b in zip(pts, pts[1:]):
-        t = (b[0] - a[0], b[1] - a[1])
-        m = ((a[0] + b[0]) / 2 - cx, (a[1] + b[1]) / 2 - cy)
-        acc += -t[1] * m[0] + t[0] * m[1]
-    return 1.0 if acc >= -1e-9 else -1.0
-
-
-def _fits(pts, bed: float) -> bool:
-    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
-    return max(xs) - min(xs) <= bed and max(ys) - min(ys) <= bed
-
-
-# ------------------------------------------------------------------ piezas
-
-@dataclass
-class Part:
-    name: str
-    mesh: Mesh
-    count: int = 1
-    note: str = ""
-
-
-def strip_parts(strip: StripLayout, label: str, o: StlOptions | None = None) -> list[Part]:
-    o = o or StlOptions()
-    length = path_m(strip) * 1000.0
-    if strip.shape == "vline":
-        return _column_parts(length, label, o)
-    pts, closed = strip_polyline(strip, length)
-    if strip.shape == "rect":   # empezar a mitad de un lado: el cierre no cae en una esquina
-        off = math.dist(pts[0], pts[1]) / 2
-        tot = _cum(pts)[-1]
-        pts = _keep_corners(sub_path(pts, off, tot) + sub_path(pts, 0.0, off)[1:])
-    side = _front_side(pts)
-    usable = o.bed_mm - 20.0 - o.clip_len
-    total = _cum(pts)[-1]
-    corners = _cum(pts)[1:-1] if strip.shape in ("corner", "rect") else []
-    k = 1
-    while k < 200:
-        cuts = [total * i / k for i in range(k + 1)]
-        for i in range(1, k):            # nunca cortar en una esquina: queda un hueco por fuera
-            for v in corners:
-                if abs(cuts[i] - v) < 30.0:
-                    cuts[i] = v + 30.0 if cuts[i] >= v else v - 30.0
-        pieces = [sub_path(pts, a, b) for a, b in zip(cuts, cuts[1:])]
-        if all(_fits(p, usable) and _cum(p)[-1] <= usable * 1.6 for p in pieces):
-            break
-        k += 1
-    prof, h = wall_profile(o)
-    hooks = hook_profiles(o, h)
-    same = strip.shape in ("line", "arc", "circle")   # trozos iguales: un archivo, imprimir varios
-    n = len(pieces)
-    parts: list[Part] = []
-    diffusers: list[Part] = []
-    by_kind: dict[str, Part] = {}
-    for i, piece in enumerate(pieces):
-        clip = n > 1 and (closed or i < n - 1)       # encaja en el trozo siguiente
-        kind = ("clip" if clip else "final") if same else str(i)
-        if kind in by_kind:
-            by_kind[kind].count += 1
-            continue
-        m = Mesh()
-        plen = _cum(piece)[-1]
-        vents = _wall(m, piece, side, o)
-        nh = max(1, round(plen / o.hook_every))
-        for j in range(nh):
-            c = plen * (j + 0.5) / nh
-            hp = sub_path(piece, max(0.0, c - o.hook_width / 2), min(plen, c + o.hook_width / 2))
-            for hpro in hooks:
-                m.add(sweep(hpro, frames_along(hp, side)))
-        if clip:
-            end = cuts[i + 1]
-            _wall_clip(m, sub_path(pts, end - o.clip_len, end),
-                       sub_path(pts, 0.0, o.clip_len) if closed and i == n - 1 else
-                       sub_path(pts, end, end + o.clip_len), side, o, h)
-        if n == 1:
-            name = label
-        elif same:
-            name = f"{label}_trozo" if clip else f"{label}_trozo_final"
-        else:
-            name = f"{label}_trozo{i + 1}de{n}"
-        note = f"{plen:.0f} mm de tira, {nh} gancho(s), {vents} ranuras"
-        note += ", con clip para el siguiente" if clip else ""
-        part = Part(name, m, note=note)
-        by_kind[kind] = part
-        parts.append(part)
-        if o.diffuser and (not same or not diffusers):
-            dname = f"{label}_difusor" if same or n == 1 else f"{label}_difusor{i + 1}de{n}"
-            diffusers += _diffuser_parts(piece, side, o, dname, "difusor (transparente): entra por los raíles")
-    if same and diffusers:
-        diffusers[0].count = n
-    return parts + diffusers
-
-
-def _vent_spans(length: float, keep: float, o: StlOptions) -> list[tuple[float, float]]:
-    """Tramos macizos (nervios) entre las ranuras de ventilación; los extremos quedan macizos."""
-    if not o.vents or length < 2 * keep + o.vent_len:
-        return [(0.0, length)]
-    inner = length - 2 * keep
-    k = max(1, int((inner + o.vent_rib) // (o.vent_len + o.vent_rib)))
-    rib = (inner - k * o.vent_len) / (k + 1) if k > 0 else inner
-    spans, pos = [(0.0, keep + rib)], keep + rib
-    for _ in range(k):
-        pos += o.vent_len
-        spans.append((pos, min(length, pos + rib)))
-        pos += rib
-    spans[-1] = (spans[-1][0], length)
-    return spans
-
-
-def _wall(m: Mesh, piece, side: float, o: StlOptions) -> int:
-    """Pared con ranuras de ventilación detrás de la tira: barra de abajo y de arriba continuas y
-    nervios entre las ranuras. Devuelve el número de ranuras."""
-    prof, h = wall_profile(o)
-    plen = _cum(piece)[-1]
-    spans = _vent_spans(plen, o.clip_len + 5.0, o)
-    if len(spans) == 1:
-        m.add(sweep(prof, frames_along(piece, side)))
-        return 0
-    d = _wall_dims(o)
-    T = d["T"]
-    z0, z1 = d["z0"] + 2.0, d["z1"] - 2.0           # la ranura de ventilación
-    full = prof
-    k = full.index((0, d["z0"]))
-    low = full[:k + 1] + [(0, z0), (-T, z0)]
-    high = [(-T, z1), (0, z1)] + full[k + 2:]
-    fr = frames_along(piece, side)
-    m.add(sweep(low, fr))
-    m.add(sweep(high, fr))
-    rib = [(-T, z0 - 0.2), (0, z0 - 0.2), (0, z1 + 0.2), (-T, z1 + 0.2)]
-    for a, b in spans:
-        m.add(sweep(rib, frames_along(sub_path(piece, a, b), side)))
-    return len(spans) - 1
-
-
-def _wall_clip(m: Mesh, own, nxt, side: float, o: StlOptions, h: float) -> None:
-    """Clip del final de un trozo: pletina pegada a su espalda que sigue por detrás del trozo
-    siguiente y se engancha por encima de su pared (encaja a presión, sin pegamento)."""
-    T, c, t = o.wall, o.clearance, 1.6
-    m.add(sweep([(-T - c - t, 0), (-T, 0), (-T, h), (-T - c - t, h)], frames_along(own, side)))
-    ui = -T + 1.2
-    m.add(sweep([(-T - c - t, 0), (-T - c, 0), (-T - c, h + c), (ui, h + c), (ui, h + c + t),
-                 (-T - c - t, h + c + t)], frames_along(nxt, side)))
 
 
 def _column_parts(length: float, label: str, o: StlOptions) -> list[Part]:
@@ -735,55 +762,38 @@ def base_mesh(o: StlOptions) -> Mesh:
 
 # ------------------------------------------------------------------ módulos genéricos
 
-MODULE_MM = 150.0
-
-# nombre → (forma, grados, descripción). Todos miden 15 cm de tira y encajan con el clip.
+# nombre → (forma, grados, descripción). Todos miden 15 cm de tira y encajan entre sí.
 MODULES = {
     "recta": ("line", 0.0, "recta de 15 cm"),
-    "curva45": ("arc", 45.0, "curva de 45° (8 = un círculo de ~38 cm de diámetro)"),
-    "curva22": ("arc", 22.5, "curva suave de 22,5° (16 = un círculo de ~76 cm)"),
-    "esquina90": ("corner", 90.0, "esquina de 90° (7,5 + 7,5 cm), la tira por fuera"),
+    "curva22": ("arc", 22.5, "curva de 22,5°"),
+    "curva45": ("arc", 45.0, "curva de 45°"),
+    "esquina90": ("corner", 90.0, "esquina de 90° (7,5 + 7,5 cm)"),
 }
 
-
-def _module_paths(shape: str, deg: float, o: StlOptions):
-    """Recorrido del módulo (15 cm) y su continuación (donde va el clip, misma curvatura)."""
-    L = MODULE_MM + o.clip_len
-    if shape == "corner":
-        st = StripLayout(leds=1, segments=1, shape="corner", bend=deg, split=(MODULE_MM / 2) / L)
-        pts = _keep_corners([shape_local(st, i / 400, L) for i in range(401)])
-    elif shape == "arc":
-        st = StripLayout(leds=1, segments=1, shape="arc", bend=deg * L / MODULE_MM)
-        pts = [shape_local(st, i / 60, L) for i in range(61)]
-    else:
-        pts = [(0.0, 0.0), (L, 0.0)]
-    return sub_path(pts, 0.0, MODULE_MM), sub_path(pts, MODULE_MM, L), _front_side(sub_path(pts, 0.0, MODULE_MM))
+_BEND = {"baja": "gira hacia donde miran los LEDs", "sube": "gira hacia la espalda"}
 
 
 def module_parts(o: StlOptions | None = None) -> list[Part]:
-    """Juego de módulos genéricos de 15 cm: cada forma con clip (encaja en el siguiente) y su
-    versión «final» sin clip, su difusor, y la columna vertical con su base cónica."""
+    """Juego de módulos genéricos de 15 cm: cada forma colgada (las curvas y la esquina en «_baja» y
+    «_sube») con lengüeta y en versión «_final» sin ella, sus difusores, y la columna vertical con su
+    base cónica (unión propia, no encaja con las colgadas)."""
     o = o or StlOptions()
-    prof, h = wall_profile(o)
-    hooks = hook_profiles(o, h)
     parts: list[Part] = []
-    for name, (shape, deg, desc) in MODULES.items():
-        piece, nxt, side = _module_paths(shape, deg, o)
-        for clip in (True, False):
-            m = Mesh()
-            vents = _wall(m, piece, side, o)
-            hp = sub_path(piece, MODULE_MM / 2 - o.hook_width / 2, MODULE_MM / 2 + o.hook_width / 2)
-            if shape == "corner":   # el gancho no puede ir en el vértice
-                hp = sub_path(piece, MODULE_MM / 4 - o.hook_width / 2, MODULE_MM / 4 + o.hook_width / 2)
-            for hpro in hooks:
-                m.add(sweep(hpro, frames_along(hp, side)))
-            if clip:
-                _wall_clip(m, sub_path(piece, MODULE_MM - o.clip_len, MODULE_MM), nxt, side, o, h)
-            parts.append(Part(f"{name}" if clip else f"{name}_final", m,
-                              note=f"{desc}, {vents} ranuras" + (", con clip" if clip else ", sin clip (el último)")))
-        if o.diffuser:
-            parts += _diffuser_parts(piece, side, o, f"{name}_difusor",
-                                     f"difusor de la {desc.split(' (')[0]}, entra por los raíles")
+    for name, (kind, deg, desc) in MODULES.items():
+        for bend in ([""] if kind == "line" else ["baja", "sube"]):
+            base = f"{name}_{bend}" if bend else name
+            what = f"{desc}, {_BEND[bend]}" if bend else desc
+            for tongue in (True, False):
+                m, vents = hanging_module(kind, deg, bend or "baja", o, tongue=tongue)
+                parts.append(Part(base if tongue else f"{base}_final", m,
+                                  note=f"{what}, {vents} ranuras" +
+                                  (", con lengüeta" if tongue else ", sin lengüeta (la última)")))
+    if o.diffuser:
+        parts.append(Part("difusor", diffuser_flat(o, MODULE_MM - 1.0),
+                          note="difusor de la recta y de las curvas (uno por módulo; se dobla con la curva)"))
+        d = hang_dims(o)
+        parts.append(Part("esquina90_difusor", diffuser_flat(o, MODULE_MM / 2 - d["vt"] - 2.0), count=2,
+                          note="difusor de la esquina, uno por cada lado"))
     for clip in (True, False):
         col = Mesh()
         vents = _column(col, MODULE_MM, o, pocket=True)
@@ -798,34 +808,45 @@ def module_parts(o: StlOptions | None = None) -> list[Part]:
     return parts
 
 
+def _write_parts(parts: list[Part], out: Path) -> list[str]:
+    lines = []
+    for p in parts:
+        p.mesh.write(out / f"{p.name}.stl", p.name)
+        lo, hi = p.mesh.bounds()
+        size = " × ".join(f"{hi[i] - lo[i]:.0f}" for i in range(3))
+        times = f"  ×{p.count}" if p.count > 1 else ""
+        lines.append(f"  {p.name}.stl{times}  ({size} mm)  {p.note}")
+    return lines
+
+
 def export_modules(out: Path, o: StlOptions | None = None) -> list[str]:
     o = o or StlOptions()
     out.mkdir(parents=True, exist_ok=True)
     lines = [f"Módulos de 15 cm para las tiras LED (tira de {o.strip_width:.0f} mm de ancho)", ""]
-    for p in module_parts(o):
-        p.mesh.write(out / f"{p.name}.stl", p.name)
-        lo, hi = p.mesh.bounds()
-        size = " × ".join(f"{hi[i] - lo[i]:.0f}" for i in range(3))
-        lines.append(f"  {p.name}.stl  ({size} mm)  {p.note}")
+    lines += _write_parts(module_parts(o), out)
     lines += ["", *_HOW]
     (out / "LEEME.txt").write_text("\n".join(lines), encoding="utf-8")
     return lines
 
 
 _HOW = [
-    "Cómo montar: cada módulo cubre 15 cm de tira; se encadenan con el clip del final (encaja a",
-    "presión por detrás y por encima del siguiente). Imprime tantos como haga falta para el largo",
-    "de tu tira y, para el último de cada tira, la versión «_final» (sin clip). Mezcla rectas,",
-    "curvas y esquinas para hacer la forma (8 curvas de 45° = un círculo).",
-    "Ganchos detrás: se cuelga del techo de un cable con los LEDs mirando hacia abajo.",
-    "Cómo imprimir: PLA o PETG, capa 0,2 mm, 3 perímetros, sin soportes, tal como salen.",
-    "Difusor: plástico transparente (mejor PETG), nervios hacia dentro; entra por los raíles",
-    "deslizándolo desde un extremo, antes de encajar el módulo siguiente. En la esquina, dos",
-    "piezas (_a y _b), una por cada lado. Encajes duros o flojos: --clearance.",
-    "Columna: tumbada, de espaldas; el macho del final entra en el hueco del principio de la",
-    "siguiente. La base, con la parte ancha en la cama. La columna entra en la base con los LEDs",
-    "hacia delante (solo entra así) y apretada: los nervios del encaje se aplastan. El cable se",
-    "mete desde arriba por la ranura de detrás y sale por la canaleta, al lado contrario de la luz.",
+    "Piezas colgadas: se cuelgan de un cable tensado con los LEDs mirando hacia abajo. El cable",
+    "entra por la abertura del gancho (de lado, por debajo de la punta) y queda dentro del arco.",
+    "Cómo imprimir: PLA o PETG, capa 0,2 mm, 3 perímetros, sin soportes, DE PIE tal como salen",
+    "(el bloque con el hueco abajo, en la cama). Son altas y estrechas: pon brim (borde) de 5-8 mm.",
+    "Cómo montar: todas encajan entre sí (rectas, curvas y esquinas). Mete la lengüeta del final de",
+    "una en el hueco del principio de la siguiente hasta que el diente salte en la ventana (clic).",
+    "Para soltarlas, aprieta el diente por la ventana (con la punta de un bolígrafo) y tira.",
+    "La última de cada tira, la versión «_final» (sin lengüeta).",
+    "Curvas y esquinas: «_baja» gira hacia donde miran los LEDs, «_sube» hacia la espalda.",
+    "8 curvas de 45° o 16 de 22,5° dan una vuelta entera.",
+    "Difusor: plástico transparente (mejor PETG), tumbado, nervios hacia dentro. Entra deslizándolo",
+    "por las ranuras desde un extremo, ANTES de encajar la pieza siguiente; en las curvas se dobla",
+    "solo. La esquina lleva dos, uno por cada lado. Encajes duros o flojos: --clearance.",
+    "Columna (vertical): tumbada, de espaldas; el macho del final entra en el hueco del principio de",
+    "la siguiente (no encaja con las colgadas). La base, con la parte ancha en la cama. La columna",
+    "entra en la base con los LEDs hacia delante (solo entra así) y apretada. El cable se mete",
+    "desde arriba por la ranura de detrás y sale por la canaleta, al lado contrario de la luz.",
 ]
 
 
@@ -843,30 +864,38 @@ def sample_strips(length_cm: float = 70.0) -> list[tuple[str, StripLayout]]:
     return [(name, StripLayout(leds=14, segments=3, length_cm=length_cm, **kw)) for name, kw in SAMPLE.items()]
 
 
+def strip_plan(strip: StripLayout, label: str, o: StlOptions | None = None) -> tuple[list[str], list[Part]]:
+    """Qué imprimir para una tira del montaje: rectas → cuántos módulos; vertical → columnas y base
+    a su medida; formas vistas desde arriba (arco, círculo, esquina, marco) → aviso: mirando hacia
+    abajo, una tira normal tendría que doblarse de canto (se arruga)."""
+    o = o or StlOptions()
+    length = path_m(strip) * 1000.0
+    head = f"{label} ({strip.shape}, {length / 10:.0f} cm):"
+    if strip.shape == "vline":
+        parts = _column_parts(length, label, o)
+        return [head] + [f"  {p.name}.stl  ×{p.count}  {p.note}" for p in parts], parts
+    if strip.shape == "line":
+        n = max(1, math.ceil(length / MODULE_MM - 0.02))
+        lines = [head, f"  recta.stl ×{n - 1} + recta_final.stl ×1 ({n * 15} cm de soporte)"]
+        if o.diffuser:
+            lines.append(f"  difusor.stl ×{n}")
+        return lines, []
+    return [head, "  no se puede con estas piezas: vista desde arriba, con los LEDs hacia abajo, la tira",
+            "  tendría que doblarse de canto (una tira normal se arruga). Usa rectas, o curvas y",
+            "  esquinas que suben o bajan."], []
+
+
 def export(strips: list[tuple[str, StripLayout]], out: Path, o: StlOptions | None = None) -> list[str]:
-    """Escribe los STL en `out` y un LEEME.txt con qué imprimir; devuelve las líneas del resumen."""
+    """Módulos genéricos + qué imprimir para cada tira del montaje (la vertical, a su medida).
+    Escribe los STL y un LEEME.txt en `out`; devuelve las líneas del resumen."""
     o = o or StlOptions()
     out.mkdir(parents=True, exist_ok=True)
     lines = [f"Soportes para las tiras LED (cama de {o.bed_mm:.0f} mm, tira de {o.strip_width:.0f} mm de ancho)", ""]
     for label, strip in strips:
-        lines.append(f"{label} ({strip.shape}, {path_m(strip) * 100:.0f} cm):")
-        for p in strip_parts(strip, label, o):
+        plan, parts = strip_plan(strip, label, o)
+        for p in parts:
             p.mesh.write(out / f"{p.name}.stl", p.name)
-            (lo, hi) = p.mesh.bounds()
-            size = " × ".join(f"{hi[i] - lo[i]:.0f}" for i in range(3))
-            lines.append(f"  {p.name}.stl  ×{p.count}  ({size} mm)  {p.note}")
-        lines.append("")
-    lines += [
-        "Cómo imprimir: PLA o PETG, capa 0,2 mm, 3 perímetros, sin soportes, tal como salen",
-        "(la base en la cama). La tira va pegada a la cara de delante, entre el reborde y la pestaña.",
-        "Ganchos detrás: se cuelga del techo con los LEDs hacia abajo; el cable entra por la abertura.",
-        "Modular: cada trozo lleva al final un clip",
-        "que encaja a presión en el siguiente (por detrás y por encima); sin pegamento.",
-        "Ventilación: ranuras detrás de la tira. Columna: imprimir tumbada, de espaldas. En la",
-        "base entra con los LEDs delante (solo así) y el cable sale por la ranura de detrás.",
-        "Difusor: en el plástico transparente (PETG mejor que PLA), tal como sale, con los nervios",
-        "hacia dentro; entra deslizándolo por los raíles desde un extremo (antes de encajar el",
-        "siguiente trozo). Si va duro o flojo: --clearance (0,3 mm).",
-    ]
+        lines += plan + [""]
+    lines += ["Módulos:", *_write_parts(module_parts(o), out), "", *_HOW]
     (out / "LEEME.txt").write_text("\n".join(lines), encoding="utf-8")
     return lines

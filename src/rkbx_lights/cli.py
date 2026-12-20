@@ -252,7 +252,7 @@ def cmd_lights_send(cfg, args) -> int:
 
 
 def cmd_lights_stl(cfg, args) -> int:
-    """STL de los soportes de cada tira (ganchos para colgar; la vertical, con base cónica)."""
+    """STL de los soportes: módulos de 15 cm (colgados de un cable; la vertical, con base cónica)."""
     from pathlib import Path
     from .layout import normalize_layout
     from .stl import StlOptions, export, export_modules, sample_strips
@@ -470,8 +470,8 @@ def register(sub) -> None:
     sp = li.add_parser("stl", help="Soportes imprimibles en 3D (STL) para las tiras: módulos de 15 cm")
     sp.add_argument("--out", default="stl_luces", help="Carpeta de salida (por defecto stl_luces)")
     sp.add_argument("--layout", action="store_true",
-                    help="Piezas a medida de cada tira del montaje (por defecto: módulos genéricos de 15 cm)")
-    sp.add_argument("--sample", action="store_true", help="Piezas a medida, una de cada forma (70 cm)")
+                    help="Además, qué módulos imprimir para cada tira del montaje (la vertical, a su medida)")
+    sp.add_argument("--sample", action="store_true", help="Como --layout, con una tira de 70 cm de cada forma")
     sp.add_argument("--bed", type=float, default=220.0, help="Lado útil de la cama de la impresora (mm)")
     sp.add_argument("--strip-width", type=float, default=12.0, help="Ancho de la tira LED (mm)")
     sp.add_argument("--no-diffuser", action="store_true", help="Sin difusor")
