@@ -1336,3 +1336,19 @@ def test_consecutive_choruses_share_one_effect():
     # 65 (drop) cambia; 97 y 129 siguen con el mismo; 193 = 65 + 128 → otro; 225 (outro) sí
     assert not ({97, 129, 161} & beats) and 193 in beats and 225 in beats
     assert {97, 161} <= {e.beat for e in generate_show("1", "", a, {}, chorus_min_beats=0).events if e.fx}
+
+
+def test_quiet_stretch_gets_dim_colour_and_resumes():
+    """20 dic 2026: con el volumen muy bajo, color muy tenue hasta que vuelve a subir."""
+    from types import SimpleNamespace
+    from rkbx_lights.show import _add_quiet, quiet_spans
+    lvl = [1.0] * 8 + [0.2] * 6 + [1.0] * 10
+    an = SimpleNamespace(bands={"low": lvl, "mid": lvl, "high": lvl},
+                         grid=SimpleNamespace(times=[i * 0.5 for i in range(24)]))
+    assert quiet_spans(an) == [(9, 15)]
+    events = {1: LightEvent(1, "Up", "structure", "wave", {"color": "#ff0000"})}
+    keys = {1: "buildup"}
+    _add_quiet(an, events, keys, {}, {"secondary": "#ff8000"}, None)
+    assert events[9].fx == "color" and events[9].params["color"] == "#120900"
+    assert events[15].fx == "wave"                       # vuelve el efecto que había
+    assert quiet_spans(SimpleNamespace(bands={"low": [1.0] * 4 + [0.0] * 3 + [1.0]})) == []

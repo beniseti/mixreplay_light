@@ -32,7 +32,7 @@ from pathlib import Path
 from .analysis import TrackAnalysis
 from .commands import LightCommand
 
-FORMAT_VERSION = 16  # 16: breakdowns alternan destellos y «follow» lento · 15: «follow» a velocidad constante, acelera al final y strobe · 14: pre-drop alterna strobe y «follow» · 13: Chorus seguidos con un solo efecto (mínimo 32 compases) y sin efectos repetidos · 12: strobe 3 beats + apagón 1, drops que empiezan fuerte (punch), build de trozos y subida suave · 11: golpes sueltos (apagón → destello) · 10: drops con «floor: 0» (oscuridad → luz) · 9: prebuild solo con Up → Up → drop · 8: apagón de 3 beats · 7: subidas encadenadas (prebuild) · 6: minidrops · 2: estructura · 3: apagón + drop en movimiento · 4: siempre en movimiento · 5: paleta por tema e intensidad de drops
+FORMAT_VERSION = 17  # 17: color muy tenue en los tramos de volumen muy bajo · 16: breakdowns alternan destellos y «follow» lento · 15: «follow» a velocidad constante, acelera al final y strobe · 14: pre-drop alterna strobe y «follow» · 13: Chorus seguidos con un solo efecto (mínimo 32 compases) y sin efectos repetidos · 12: strobe 3 beats + apagón 1, drops que empiezan fuerte (punch), build de trozos y subida suave · 11: golpes sueltos (apagón → destello) · 10: drops con «floor: 0» (oscuridad → luz) · 9: prebuild solo con Up → Up → drop · 8: apagón de 3 beats · 7: subidas encadenadas (prebuild) · 6: minidrops · 2: estructura · 3: apagón + drop en movimiento · 4: siempre en movimiento · 5: paleta por tema e intensidad de drops
 
 
 @dataclass
@@ -549,6 +549,7 @@ def generate_show(track_id: str, title: str, analysis: TrackAnalysis,
         add(md.returns, f"Minidrop ({sec.name_es})" if sec else "Minidrop", "mini_drop",
             sec.end if sec else None, occurrence=k)
     _add_hits(analysis, events, keys, r, palette, ms_between)
+    _add_quiet(analysis, events, keys, r, palette, ms_between)
     if not sections:
         # Sin estructura (no debería pasar con rejilla): solo cambios de energía.
         for c in analysis.changes:
@@ -613,6 +614,62 @@ def simplify(events: list[LightEvent]) -> list[LightEvent]:
             continue
         out.append(ev)
     return out
+
+
+# Volumen muy bajo (pedido del usuario, 20 dic 2026: «si el volumen es muy bajo, deja un color muy
+# tenue hasta que vuelva a subir»): igual en «Energía» y «Ambiente».
+QUIET_LEVEL = 0.35      # nivel de la banda más alta del beat (1 = lo normal del tema); visto en Algorythmic 57.2-61.1
+QUIET_MIN_BEATS = 4     # como poco un compás
+QUIET_DIM = 0.07        # brillo del color tenue
+_QUIET_KEEP = {"pre_drop", "blackout", "mini_blackout", "hit", "hit_blackout", "drop_hit"}
+
+
+def _dim(color, factor: float):
+    if isinstance(color, str) and len(color) == 7 and color.startswith("#"):
+        rgb = [int(color[i:i + 2], 16) for i in (1, 3, 5)]
+        return "#{:02x}{:02x}{:02x}".format(*(max(1, round(c * factor)) if c else 0 for c in rgb))
+    return "#0a0612"
+
+
+def quiet_spans(analysis, level: float = QUIET_LEVEL, min_beats: int = QUIET_MIN_BEATS) -> list[tuple[int, int]]:
+    """Tramos (beat inicial, beat en que vuelve el sonido) con todas las bandas muy bajas."""
+    bands = [b for b in (analysis.bands or {}).values() if b]
+    n = min((len(b) for b in bands), default=0)
+    out, start = [], None
+    for i in range(n + 1):
+        low = i < n and max(b[i] for b in bands) < level
+        if low and start is None:
+            start = i
+        elif not low and start is not None:
+            if i - start >= min_beats:
+                out.append((start + 1, i + 1))
+            start = None
+    return out
+
+
+def _add_quiet(analysis, events: dict, keys: dict, r: dict, palette, ms_between) -> None:
+    """Color tenue mientras casi no suena nada; al volver, el efecto que tocaba."""
+    from .palette import apply_palette
+    color = _dim(apply_palette({"c": "$secondary"}, palette).get("c"), QUIET_DIM)
+    for start, back in quiet_spans(analysis):
+        inside = [b for b in events if start <= b < back]
+        if any(keys.get(b) in _QUIET_KEEP for b in inside):
+            continue                            # momento especial (antes de un drop, golpes)
+        before = [b for b in events if b <= start and events[b].fx in BACKGROUND]
+        resume = events[max(before)] if before and back not in events else None
+        for b in inside:
+            if events[b].source != "manual":
+                if b > start and events[b].fx in BACKGROUND and back not in events:
+                    resume = events[b]
+                events.pop(b, None)
+                keys.pop(b, None)
+        if start in events:                     # hecho a mano: no se toca
+            continue
+        events[start] = LightEvent(start, "Volumen bajo", "structure", "color", {"color": color})
+        keys[start] = "quiet"
+        if resume is not None and back <= len(analysis.grid.times):
+            events[back] = LightEvent(back, resume.label, resume.source, resume.fx, dict(resume.params))
+            keys[back] = "quiet_end"
 
 
 def _add_hits(analysis, events: dict, keys: dict, r: dict, palette, ms_between) -> None:
