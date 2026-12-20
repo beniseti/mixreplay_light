@@ -177,9 +177,9 @@ class LightsManager:
         if analysis is None:
             return None
         from .palette import palette_for
-        return generate_show(track.id, track.display, analysis, self.cfg.lights.rules,
+        return generate_show(track.id, track.display, analysis, self.cfg.lights.active_rules(),
                              palette_for(track.camelot_str if track.camelot else None, track.id),
-                             chorus_min_beats=self.cfg.lights.chorus_min_beats)
+                             chorus_min_beats=self.cfg.lights.chorus_min_beats, mode=self.cfg.lights.mode)
 
     def regenerate(self, track: Track, analysis: TrackAnalysis | None = None,
                    old: LightShow | None = None) -> LightShow | None:
@@ -220,7 +220,7 @@ class LightsManager:
             return None
         for tw in twins:
             show = self.store.load(str(tw.track.id))
-            if show is not None and not show.outdated:
+            if show is not None and not show.stale(self.cfg.lights.mode):
                 log.info("Luces: %s usa el archivo de efectos de %s", track.display, tw.software)
                 self._use_twin_grid(track, tw)
                 return show
@@ -259,11 +259,12 @@ class LightsManager:
                     self._shows[track.id] = show
                 return show
         old = None
-        if show is not None and show.outdated:
-            log.info("Luces: regenerando %s (archivo de una versión anterior; se conservan los eventos "
-                     "a mano)", track.display)
+        if show is not None and show.stale(self.cfg.lights.mode):
+            log.info("Luces: regenerando %s (archivo de una versión anterior o de otro estilo; se conservan "
+                     "los eventos a mano)", track.display)
             old, show = show, None
-            self.store.backup(old)                  # por si había eventos generados cambiados a mano
+            if old.outdated:
+                self.store.backup(old)                  # por si había eventos generados cambiados a mano
         if show is None:
             show = self.regenerate(track, old=old) if old is not None else self.generate(track)
             if show is not None and save:
@@ -345,6 +346,19 @@ class LightsManager:
         if save and self.cfg.source_path is not None:
             save_value(self.cfg.source_path, ["lights", "brightness"], self.cfg.lights.brightness)
         return self.send_brightness()
+
+    def set_mode(self, mode: str, save: bool = True) -> str:
+        """Cambia el estilo de las luces («energia» o «ambiente»). Los temas se rehacen con él al volver
+        a sonar (los eventos a mano se conservan)."""
+        from rkbx_practice.config import save_value
+        mode = "ambiente" if str(mode).lower() in ("ambiente", "ambient") else "energia"
+        if mode != self.cfg.lights.mode:
+            self.cfg.lights.mode = mode
+            with self._lock:
+                self._shows.clear()
+        if save and self.cfg.source_path is not None:
+            save_value(self.cfg.source_path, ["lights", "mode"], mode)
+        return mode
 
     def set_flash_brightness(self, level: int, save: bool = True) -> bool:
         """Cambia la intensidad de los destellos (flash, strobe, golpe del drop), 0-100 %."""

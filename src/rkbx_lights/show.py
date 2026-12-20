@@ -116,11 +116,16 @@ class LightShow:
     format_version: int = FORMAT_VERSION
     scenes: list[Scene] = field(default_factory=list)
     clips: list[SceneClip] = field(default_factory=list)
+    mode: str = "energia"              # estilo con el que se generó ("energia" o "ambiente")
 
     @property
     def outdated(self) -> bool:
         """Generado con una versión anterior: se regenera (los eventos a mano se conservan)."""
         return self.format_version < FORMAT_VERSION
+
+    def stale(self, mode: str = "energia") -> bool:
+        """Hay que regenerarlo: versión anterior o generado con otro estilo de luces."""
+        return self.outdated or self.mode != mode
 
     @property
     def manual_events(self) -> list[LightEvent]:
@@ -187,6 +192,8 @@ class LightShow:
     def to_dict(self) -> dict:
         d = {"format_version": self.format_version, "track_id": self.track_id, "title": self.title,
              "events": [asdict(e) for e in self.sorted_events()]}
+        if self.mode != "energia":
+            d["mode"] = self.mode
         if self.scenes:
             d["scenes"] = [sc.to_dict() for sc in self.scenes]
         if self.clips:
@@ -203,7 +210,8 @@ class LightShow:
         clips = [SceneClip(str(c["scene"]), int(c["start"]), int(c["end"]), str(c.get("label") or ""))
                  for c in data.get("clips") or [] if c.get("scene")]
         return cls(track_id=str(data.get("track_id", "")), title=data.get("title", ""), events=events,
-                   format_version=int(data.get("format_version", 1)), scenes=scenes, clips=clips)
+                   format_version=int(data.get("format_version", 1)), scenes=scenes, clips=clips,
+                   mode=str(data.get("mode") or "energia"))
 
 
 class SceneLibrary:
@@ -303,6 +311,47 @@ DEFAULT_RULES: dict[str, object] = {
     "outro": {"fx": "wave", "params": {"color": "$primary", "color2": "$secondary", "bpm": "live", "beats": 8}},
 }
 
+# Estilo «Ambiente» (decisión del usuario, 20 dic 2026: «para tener más alcance, otro modo más
+# tranquilo, sin tanto salto de beat»): sin strobe, follow ni apagones antes del drop, sin minidrops
+# ni golpes sueltos; la subida se ilumina poco a poco y el drop es un cambio de color suave. Los
+# efectos se mueven cada 2-4 beats en vez de en cada beat. Se pone encima de DEFAULT_RULES.
+AMBIENT_RULES: dict[str, object] = {
+    "intro": {"fx": "wave", "params": {"color": "$primary", "color2": "$secondary", "bpm": "live", "beats": 8}},
+    "groove": {"fx": "wave", "params": {"color": "$primary", "color2": "$secondary", "bpm": "live", "beats": 4}},
+    "peak_soft": {"fx": "breathe", "params": {"color": "$secondary", "period_ms": 6000}},
+    "peak_medium": [
+        {"fx": "wave", "params": {"color": "$secondary", "color2": "$primary", "bpm": "live", "beats": 4}},
+        {"fx": "alternate", "params": {"color": "$secondary", "color2": "$primary", "bpm": "live", "split": "room",
+                                       "floor": 0.3}},
+    ],
+    "peak_hard": [
+        {"fx": "chase", "params": {"color": "$secondary", "bpm": "live", "beats": 2, "floor": 0.25}},
+        {"fx": "wave", "params": {"color": "$accent", "color2": "$secondary", "bpm": "live", "beats": 2}},
+    ],
+    "breakdown": {"fx": "twinkle", "params": {"color": "$secondary", "color2": "$primary", "density": 0.08,
+                                              "floor": 0.15, "bpm": "live"}},
+    "buildup": {"fx": "build_light", "params": {"color": "$secondary", "dur_ms": "until_next"}},
+    "prebuild": {"fx": "build_light", "params": {"color": "$secondary", "dur_ms": "until_next"}},
+    "pre_drop": {"fx": None, "params": {}, "beats": 3},
+    "blackout": {"fx": None, "params": {}, "beats": 1},
+    "drop_hit": {"fx": None, "params": {}},
+    "drop_soft": {"fx": "wave", "params": {"color": "$primary", "color2": "$accent", "bpm": "live", "beats": 4}},
+    "drop_medium": [
+        {"fx": "wave", "params": {"color": "$accent", "color2": "$primary", "bpm": "live", "beats": 2}},
+        {"fx": "breathe", "params": {"color": "$accent", "period_ms": 4000}},
+    ],
+    "drop_hard": [
+        {"fx": "pulse", "params": {"color": "$accent", "bpm": "live", "floor": 0.4}},
+        {"fx": "wave", "params": {"color": "$accent", "color2": "$primary", "bpm": "live", "beats": 2}},
+    ],
+    "mini_blackout": {"fx": None, "params": {}, "beats": 4},
+    "mini_drop": {"fx": None, "params": {}},
+    "hit_blackout": {"fx": None, "params": {}},
+    "hit": {"fx": None, "params": {}},
+    "outro": {"fx": "wave", "params": {"color": "$primary", "color2": "$secondary", "bpm": "live", "beats": 8}},
+}
+MODES = ("energia", "ambiente")
+
 HIT_GROUP_GAP = 8        # golpes separados por más beats son grupos distintos (otro apagón)
 HIT_RESTORE_MIN = 4      # tras el último golpe, vuelve el efecto si quedan al menos estos beats
 TEMPORAL_FX = ("build", "build_light", "prebuild", "strobe", "flash", "rainbow", "follow")
@@ -319,13 +368,15 @@ def _copy_rule(v: dict) -> dict:
     return d
 
 
-def effective_rules(rules: dict | None) -> dict[str, list[dict]]:
+def effective_rules(rules: dict | None, mode: str = "energia") -> dict[str, list[dict]]:
     """Reglas por defecto con las de config.json encima. Cada clave → lista de variantes.
     `drop` o `peak` sueltos en config.json valen para todas sus intensidades."""
     def as_list(v) -> list[dict]:
         return [_copy_rule(x) for x in (v if isinstance(v, list) else [v]) if isinstance(x, dict)]
 
     out = {k: as_list(v) for k, v in DEFAULT_RULES.items()}
+    if mode == "ambiente":
+        out.update({k: as_list(v) for k, v in AMBIENT_RULES.items()})
     for k, v in (rules or {}).items():
         key = k.lower()
         variants = as_list(v)
@@ -371,7 +422,7 @@ def _is_chorus(sec) -> bool:
 
 def generate_show(track_id: str, title: str, analysis: TrackAnalysis,
                   rules: dict | None = None, palette: dict | None = None,
-                  chorus_min_beats: int | None = None) -> LightShow:
+                  chorus_min_beats: int | None = None, mode: str = "energia") -> LightShow:
     """Eventos según la estructura musical (secciones con papel) y las reglas.
 
     - Al inicio de cada sección, el efecto de su papel.
@@ -382,7 +433,8 @@ def generate_show(track_id: str, title: str, analysis: TrackAnalysis,
     - Subida que acaba en drop: «build» → «pre_drop» (un compás) → apagón (3 beats) → drop.
     """
     from .structure import ROLE_NAMES_ES
-    r = effective_rules(rules)
+    mode = mode if mode in MODES else "energia"
+    r = effective_rules(rules, mode)
     grid = analysis.grid
     times = grid.times
     n = len(times)
@@ -402,6 +454,8 @@ def generate_show(track_id: str, title: str, analysis: TrackAnalysis,
         if not 1 <= beat <= n:
             return
         rule = pick_rule(r, key, occurrence)
+        if rule.get("fx") is None and key in ("pre_drop", "mini_drop"):
+            return                              # desactivado (estilo «Ambiente»)
         ms = ms_between(beat, until) if until else None
         events[beat] = LightEvent(beat, label, source, rule.get("fx"),
                                   _resolve(rule.get("params", {}), ms, palette))
@@ -494,7 +548,7 @@ def generate_show(track_id: str, title: str, analysis: TrackAnalysis,
         for c in analysis.changes:
             key = "drop_hit" if c.kind == "drop" else "breakdown"
             add(c.beat, ROLE_NAMES_ES.get(c.kind, c.kind), key, None, "energy")
-    return LightShow(track_id, title, simplify(sorted(events.values(), key=lambda e: e.beat)))
+    return LightShow(track_id, title, simplify(sorted(events.values(), key=lambda e: e.beat)), mode=mode)
 
 
 # --- efectos repetidos (pedido del usuario: «si hay dos efectos iguales, simplifica y no mandes dos a la

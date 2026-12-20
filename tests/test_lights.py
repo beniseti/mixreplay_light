@@ -653,6 +653,35 @@ def test_minidrops_blackout_then_new_effect():
     assert "Minidrop" in ev[65].label
 
 
+def test_ambient_mode_has_no_strobe_blackouts_or_minidrops(tmp_path):
+    """Estilo «Ambiente» (20 dic 2026): sin strobe, follow ni apagones; la subida se ilumina poco a poco."""
+    a = techno_analysis()
+    show = generate_show("1001", "", a, {}, mode="ambiente")
+    fxs = {e.fx for e in show.events}
+    assert not fxs & {"strobe", "follow", "off", "build", "flash"}, fxs
+    ev = {e.beat: e for e in show.events}
+    assert ev[129].fx == "build_light" and 157 not in ev and 160 not in ev
+    assert ev[161].fx in {"pulse", "wave", "breathe"} and "punch" not in ev[161].params
+    assert show.mode == "ambiente" and show.stale("energia") and not show.stale("ambiente")
+    store = ShowStore(tmp_path)
+    store.save(show)
+    assert store.load("1001").mode == "ambiente"
+    assert not generate_show("1", "", a, {}).stale("energia")
+    assert LightsConfig(mode="Ambient").mode == "ambiente" and LightsConfig(mode="x").mode == "energia"
+
+
+def test_ambient_mode_ignores_minidrops():
+    from rkbx_lights.analysis import build_analysis
+    grid = BeatGrid.uniform(128.0, n_beats=192)
+    beat_s = 60 / 128
+    low = [0.05 if 63 <= int(c / 150 / beat_s) + 1 <= 64 else 0.9 for c in range(int(192 * beat_s * 150))]
+    a = build_analysis(grid, [Phrase(1, "Intro"), Phrase(33, "Chorus")],
+                       {"low": low, "mid": [0.5] * len(low), "high": [0.6] * len(low)}, "PWV7")
+    assert a.minidrops
+    beats = {e.beat for e in generate_show("1", "", a, {}, mode="ambiente").events}
+    assert 63 not in beats and 65 not in beats
+
+
 def test_udp_sender_resolves_names_and_dedupes():
     calls = []
 

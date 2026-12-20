@@ -67,6 +67,7 @@
     <div class="grid" style="margin-top:14px">
       <div><div class="hint">Nivel de los DJs</div><div id="lvl"></div></div>
       <div><div class="hint">Decks que usan</div><div id="dks"></div></div>
+      <div><div class="hint">Música que pinchan</div><div id="mus"></div></div>
       <div><div class="hint">Programa de DJ</div><div id="sw"></div></div>
       <div><div class="hint">Controladoras más usadas</div><div id="ctl"></div></div>
     </div>
@@ -178,6 +179,7 @@ async function loadMetrics() {
   $("dks").innerHTML = list(Object.fromEntries(Object.entries(m.decks).map(([k, v]) => [`${k} decks`, v])));
   $("ctl").innerHTML = list(m.controllers);
   $("sw").innerHTML = list(m.software || {});
+  $("mus").innerHTML = list(m.music || {}, {energia: "Energía", ambiente: "Ambiente"});
   $("srcRows").innerHTML = (m.sources || []).map((r) => `<tr><td>${esc(r.source || "directo")}</td><td>${r.downloads}</td><td>${r.signups}</td><td>${r.confirmed}</td><td>${r.active}</td></tr>`).join("") || `<tr><td colspan="5" class="muted">—</td></tr>`;
   bars($("chartSignups"), m.signups_per_day);
   bars($("chartUploads"), m.uploads_per_day);

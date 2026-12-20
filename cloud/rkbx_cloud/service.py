@@ -134,6 +134,7 @@ def set_profile(db: Session, user: User, data: dict) -> dict:
                     "software": software,       # vacío = app anterior que no lo preguntaba
                     "software_other": str(data.get("software_other") or "")[:60].strip() if software == "other" else "",
                     "software_detected": str(data.get("software_detected") or "")[:80].strip(),
+                    "music": data.get("music") if data.get("music") in ("energia", "ambiente") else "",
                     "at": utcnow().isoformat()}
     db.commit()
     return user.profile

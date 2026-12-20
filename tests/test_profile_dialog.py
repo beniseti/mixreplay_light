@@ -30,7 +30,7 @@ def test_profile_dialog(app):
     assert dlg.ok_btn.isEnabled()
     assert dlg.result_profile() == {"decks": 4, "controller": "DDJ-FLX4", "detected": "DDJ-FLX4", "level": "amateur",
                                     "software": "serato", "software_other": "",
-                                    "software_detected": "serato,rekordbox"}
+                                    "software_detected": "serato,rekordbox", "music": "energia"}
     dlg._software_button("other").setChecked(True)
     dlg.software_other.setText("Traktor")
     assert dlg.result_profile()["software_other"] == "Traktor"

@@ -110,11 +110,11 @@ def attach(ctl) -> None:
             from .show import ShowStore, generate_show
             tid = str(track.get("id") or "")
             old = ShowStore(ctl.cfg.resolve_path(ctl.cfg.lights.events_dir)).load(tid) if tid else None
-            if old is not None and not old.outdated:
+            if old is not None and not old.stale(ctl.cfg.lights.mode):
                 return old
-            return generate_show(tid, "", analysis, ctl.cfg.lights.rules,
+            return generate_show(tid, "", analysis, ctl.cfg.lights.active_rules(),
                                  palette_for(track.get("camelot"), tid or None),
-                                 chorus_min_beats=ctl.cfg.lights.chorus_min_beats).keep_manual_from(old)
+                                 chorus_min_beats=ctl.cfg.lights.chorus_min_beats, mode=ctl.cfg.lights.mode).keep_manual_from(old)
         def analyze(path: str):
             a = read_track_analysis(path)
             if (a is None or not a.bands) and ctl.cfg.lights.audio_fallback and ctl.library is not None:

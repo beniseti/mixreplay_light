@@ -90,6 +90,26 @@ class LightsPage(QWidget):
         hint3.setProperty("role", "dim")
         hint3.setWordWrap(True)
         bl.addWidget(hint3)
+        # Estilo de las luces (20 dic 2026): Energía (techno con drops) o Ambiente (más tranquilo)
+        mrow = QHBoxLayout()
+        mtitle = QLabel(tr("Estilo de las luces"))
+        mtitle.setFont(f)
+        mrow.addWidget(mtitle)
+        mrow.addStretch(1)
+        from rkbx_practice.ui.neon import Segmented
+        self.mode = Segmented([tr("Energía"), tr("Ambiente")])
+        self.mode.set_current(1 if win.cfg.lights.mode == "ambiente" else 0)
+        self.mode.setToolTip(tr("Energía: strobe, apagones y golpes en los drops (techno). "
+                                "Ambiente: más tranquilo, sin saltos; los drops cambian de color suavemente."))
+        self.mode.group.idClicked.connect(
+            lambda i: self.ctl.lights.set_mode("ambiente" if i == 1 else "energia", save=True))
+        mrow.addWidget(self.mode)
+        bl.addLayout(mrow)
+        hint4 = QLabel(tr("Los temas se rehacen con el estilo nuevo al volver a sonar; lo que hayas puesto "
+                          "a mano se conserva."))
+        hint4.setProperty("role", "dim")
+        hint4.setWordWrap(True)
+        bl.addWidget(hint4)
         root.addWidget(bright)
         # Se envía al soltar o tras 150 ms sin mover (no saturar el ESP32 ni su memoria).
         self._bright_timer = QTimer(self)

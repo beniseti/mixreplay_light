@@ -226,7 +226,7 @@ class EditorApi:
                 except Exception:  # noqa: BLE001
                     old = None
             show = old
-            if show is None or show.outdated:
+            if show is None or show.stale(self.manager.cfg.lights.mode):
                 show = self.manager.generate(track, self._analyze(track))
                 if show is not None:
                     show.keep_manual_from(old)     # a mano y subescenas se conservan

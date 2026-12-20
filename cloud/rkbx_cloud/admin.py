@@ -80,6 +80,8 @@ def metrics(s: Settings, db: Session, now=None) -> dict:
         "pending_offsets": len(list_submissions(s)),
         "founder_users": sum(1 for u in users if u.promo_until is not None and aware(u.promo_until) > now),
         "levels": _count(u.profile.get("level") for u in users if isinstance(u.profile, dict)),
+        "music": _count(u.profile.get("music") for u in users
+                        if isinstance(u.profile, dict) and u.profile.get("music")),
         "decks": _count(str(u.profile.get("decks")) for u in users if isinstance(u.profile, dict)),
         "software": dict(sorted(_count(_software_label(u.profile) for u in users
                                        if isinstance(u.profile, dict) and u.profile.get("software")).items(),

@@ -18,6 +18,8 @@ log = logging.getLogger(__name__)
 LEVELS = [("beginner", "Principiante", "Estoy empezando"),
           ("amateur", "Amateur", "Pincho por afición"),
           ("pro", "Profesional", "Pincho en clubes o eventos")]
+MUSIC = [("energia", "Energía", "Techno, hard techno, música con drops"),
+         ("ambiente", "Ambiente", "House, lounge, algo más tranquilo")]
 SOFTWARE = [("rekordbox", "Rekordbox"), ("serato", "Serato DJ"), ("mixxx", "Mixxx"), ("virtualdj", "VirtualDJ"),
             ("other", "Otro")]
 DECK_HINTS = {2: "Lo habitual (DDJ-FLX4, DDJ-400…)", 3: "Dos decks y uno de apoyo",
@@ -67,7 +69,7 @@ class ProfileDialog(QDialog):
         if theme.is_neon():
             lay.addWidget(neon.kicker(tr("Bienvenida"), "kickerCyan"))
             lay.addWidget(neon.title(tr("Cuéntanos un poco de ti"), 15))
-        intro = QLabel(tr("Cuatro preguntas rápidas para preparar la app (y conocerte un poco). Puedes cambiar los "
+        intro = QLabel(tr("Cinco preguntas rápidas para preparar la app (y conocerte un poco). Puedes cambiar los "
                           "decks cuando quieras en Ver → Decks."))
         intro.setWordWrap(True)
         lay.addWidget(intro)
@@ -158,6 +160,26 @@ class ProfileDialog(QDialog):
             grid.addWidget(b, 0, i)
         lay.addLayout(grid)
         self.level_group.buttonToggled.connect(lambda *_: self._update())
+
+        # --- música (estilo de las luces de Mixlight; 20 dic 2026) ---
+        lay.addWidget(QLabel("<b>5. " + tr("¿Qué música pinchas?") + "</b>"))
+        mrow = QHBoxLayout()
+        self.music_group = QButtonGroup(self)
+        for i, (key, name, hint) in enumerate(MUSIC):
+            b = QToolButton()
+            b.setText(f"{tr(name)}\n{tr(hint)}")
+            b.setToolButtonStyle(Qt.ToolButtonTextOnly)
+            b.setCheckable(True)
+            b.setMinimumSize(220, 64)
+            b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+            b.setStyleSheet("QToolButton { padding: 10px; border-radius: 14px; border: 1px solid #3A3550;"
+                            " background: #14111F; color: #F4F2FF; font-weight: 600; }"
+                            "QToolButton:checked { border: 2px solid #22E5FF; background: #102530; }")
+            b.setProperty("music", key)
+            self.music_group.addButton(b, i)
+            mrow.addWidget(b)
+        self.music_group.button(0).setChecked(True)
+        lay.addLayout(mrow)
         self.decks_group.buttonToggled.connect(lambda *_: self._update())
 
         brow = QHBoxLayout()
@@ -243,7 +265,8 @@ class ProfileDialog(QDialog):
         return {"decks": self.decks_group.checkedId(), "controller": self.controller.currentText().strip(),
                 "detected": self.detected, "level": b.property("level"), "software": self.software(),
                 "software_other": self.software_other.text().strip() if self.software() == "other" else "",
-                "software_detected": ",".join(self.software_detected)}
+                "software_detected": ",".join(self.software_detected),
+                "music": self.music_group.checkedButton().property("music")}
 
 
 def remember_software(cfg, software: str) -> None:
@@ -255,6 +278,20 @@ def remember_software(cfg, software: str) -> None:
             remember(cfg, all_backends()[software])
     except Exception:  # noqa: BLE001
         log.warning("No se pudo guardar el programa de DJ", exc_info=True)
+
+
+def remember_music(cfg, music: str) -> None:
+    """El estilo elegido es el de las luces de Mixlight (`lights.mode`), si está instalado o se instala luego."""
+    if music not in ("energia", "ambiente") or cfg.source_path is None:
+        return
+    try:
+        from ..config import save_value
+        save_value(cfg.source_path, ["lights", "mode"], music)
+        lights = getattr(cfg, "lights", None)
+        if lights is not None and hasattr(lights, "mode"):
+            lights.mode = music
+    except Exception:  # noqa: BLE001
+        log.warning("No se pudo guardar el estilo de música", exc_info=True)
 
 
 def needs_profile(account: dict | None) -> bool:
@@ -281,6 +318,7 @@ def ask_profile(cfg, parent=None, detector=None, software_detector=None) -> dict
         except OSError:
             log.exception("No se pudo guardar el número de decks")
     remember_software(cfg, prof.get("software", ""))
+    remember_music(cfg, prof.get("music", ""))
 
     def send():
         try:

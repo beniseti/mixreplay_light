@@ -33,6 +33,17 @@ class LightsConfig:
     audio_fallback: bool = True
     # Chorus seguidos: un efecto dura como poco esto (beats) antes de que el siguiente Chorus ponga otro
     chorus_min_beats: int = 128
+    # Estilo de las luces (decisión del usuario, 20 dic 2026): "energia" (techno con drops: strobe,
+    # apagones, golpes) o "ambiente" (más tranquilo, sin saltos). En «ambiente» se usan las reglas de
+    # show.AMBIENT_RULES con `ambient_rules` encima (no las de `rules`).
+    mode: str = "energia"
+    ambient_rules: dict[str, dict] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        self.mode = "ambiente" if str(self.mode).lower() in ("ambiente", "ambient") else "energia"
+
+    def active_rules(self) -> dict:
+        return self.ambient_rules if self.mode == "ambiente" else self.rules
     # Usar el archivo de efectos del mismo tema hecho con otro programa de DJ (twins.py)
     share_between_programs: bool = True
     events_dir: str = "data/lights"

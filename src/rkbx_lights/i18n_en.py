@@ -147,4 +147,9 @@ EN: dict[str, str] = {
     "&Efectos por tema… (navegador)": "&Effects per track… (browser)",
     "&Vista previa de una sesión… (navegador)": "Session &preview… (browser)",
     "Ver la sesión de &ejemplo en las luces": "Play the &example session on the lights",
+    "Estilo de las luces": "Lighting style",
+    "Energía": "Energy",
+    "Ambiente": "Ambient",
+    "Energía: strobe, apagones y golpes en los drops (techno). Ambiente: más tranquilo, sin saltos; los drops cambian de color suavemente.": "Energy: strobe, blackouts and hits on the drops (techno). Ambient: calmer, no jumps; drops change colour smoothly.",
+    "Los temas se rehacen con el estilo nuevo al volver a sonar; lo que hayas puesto a mano se conserva.": "Tracks are remade in the new style when they play again; anything you added by hand is kept.",
 }
