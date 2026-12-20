@@ -103,10 +103,39 @@ def test_all_hanging_modules_join_the_same_way():
         assert all(abs(a - b) < 1e-9 for a, b in zip(u0, u1))
     # Lengüeta en el hueco: con holgura, en cola de milano (no se sale hacia la tira).
     assert d["tw"] + d["c"] <= d["e"] and d["twi"] < d["tw"]
-    # El diente: el dedo se dobla lo que hace falta para pasar, y la ventana es más grande que él.
-    assert o.latch_barb - d["c"] <= o.back - o.latch_finger
-    assert d["w1"] - d["w0"] > d["b2"] - d["b0"] and d["ww"] > d["fu"]
-    assert d["w1"] < d["female"]
+    # Los resaltes caen en los tramos rectos de las dos piezas que cubre la grapa.
+    assert stl.BUMP_S[1] < min(stl.CLIP_HALF, o.joint_len, d["female"])
+
+
+def test_hanging_clip_flexes_in_layer_and_catches_the_bumps():
+    """Visto al imprimir: la pestaña impresa de pie se rompía. La grapa se imprime de pie con el
+    perfil en la cama: los brazos se doblan dentro de la capa, poco (< 1,5 % de deformación)."""
+    o = stl.StlOptions()
+    d = stl.hang_dims(o)
+    clip = stl.clip_mesh(o)
+    assert all(_closed(s) for s in clip.shells)
+    assert _unsupported(clip) == []
+    lo, hi = clip.bounds()
+    assert abs(hi[2] - lo[2] - 2 * stl.CLIP_HALF) < 1e-6
+    bump = stl.bump_profile(o)
+    v_bump = min(v for _, v in bump)
+    arm = v_bump - (-d["Tb"] - d["c"])                 # del lomo al resalte
+    strain = 1.5 * o.clip_arm * o.clip_bump / arm ** 2
+    assert strain < 0.015
+    # Cabe en la cama junto a lo demás y no toca la tira: los brazos van por fuera de las paredes.
+    assert hi[0] - lo[0] < 30
+
+
+def test_vertical_snaps_and_fits_tighter():
+    o = stl.StlOptions()
+    assert o.column_fit < o.clearance
+    full, wide = stl._pocket_profile(o), stl._pocket_profile(o, o.column_snap + 0.05)
+    prong = stl._prong(o, 1.0, o.column_snap)
+    assert max(u for u, _ in prong) < max(u for u, _ in wide)          # el resalte cabe en el escalón
+    assert max(u for u, _ in prong) > max(u for u, _ in full)          # y no pasa sin doblarse
+    assert min(u for u, _ in prong) - o.column_snap > 0                # la ranura deja doblarse
+    x1, x2 = stl.SNAP_POCKET
+    assert x1 < stl.SNAP_X[0] and stl.SNAP_X[3] < x2 < o.clip_len
 
 
 def test_layout_plan(tmp_path):
@@ -133,8 +162,8 @@ def test_column_joint_prints_without_supports():
                 assert abs(v1 - v0) >= abs(u1 - u0) - 1e-6
         wide, neck = max(u for u, _ in male), hole[-1][0]
         assert wide - neck >= 0.6                            # no se sale por detrás
-        assert max(v for _, v in male) <= max(v for _, v in hole) - o.clearance
-        assert wide <= max(u for u, _ in hole) - o.clearance + 1e-6
+        assert max(v for _, v in male) <= max(v for _, v in hole) - o.column_fit
+        assert wide <= max(u for u, _ in hole) - o.column_fit + 1e-6
 
 
 def test_vertical_base_is_wide_keyed_and_cable_goes_out_the_back():

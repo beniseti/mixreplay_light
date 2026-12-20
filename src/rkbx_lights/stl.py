@@ -58,8 +58,14 @@ class StlOptions:
     clip_len: float = 15.0        # unión de la columna vertical (cola de milano)
     joint_len: float = 12.0       # tramo recto en cada extremo de las piezas colgadas
     tongue_len: float = 15.0      # lengüeta de la unión de las piezas colgadas
-    latch_barb: float = 1.0       # lo que sale el diente de la pestaña
-    latch_finger: float = 1.5     # grosor del dedo que se dobla (más fino = más blando)
+    # Grapa de las piezas colgadas (visto al imprimir, 20 dic 2026: la pestaña de la lengüeta, impresa
+    # de pie, se doblaba separando capas y se rompía): pieza aparte impresa de pie, sus brazos se
+    # doblan dentro de la capa y saltan sobre unos resaltes de las paredes de las dos piezas.
+    clip_bump: float = 0.5        # lo que sale cada resalte de la pared
+    clip_arm: float = 1.4         # grosor de los brazos de la grapa
+    clip_spine: float = 1.6       # grosor del lomo (tapa la lengüeta por detrás)
+    column_fit: float = 0.12      # holgura de la cola de milano de la vertical (visto: entraba floja)
+    column_snap: float = 0.4      # resalte del macho de la vertical que salta en el hueco
     vents: bool = True            # ranuras de ventilación detrás de la tira
     vent_len: float = 12.0        # largo de cada ranura
     vent_rib: float = 6.0         # nervio entre ranuras
@@ -453,35 +459,71 @@ def _back_spans(solid: list[tuple[float, float]], L: float, o: StlOptions) -> tu
 
 def _female(m: Mesh, pts, side: float, o: StlOptions) -> None:
     """Principio de la pieza: en la espalda, el hueco en cola de milano donde entra la lengüeta
-    (abierto hacia abajo, en la cama) y detrás un bloque con la ventana donde salta el diente."""
+    (abierto hacia abajo, en la cama). Por detrás lo tapa el lomo de la grapa."""
     d = hang_dims(o)
     c, Tb, e, ww, vb0 = d["c"], d["Tb"], d["e"], d["ww"], d["vb0"]
     po, pi = d["tw"] + c, d["twi"] + c          # medias anchuras del hueco: por fuera y por dentro
     side_l = [(-e - 0.2, -Tb - c), (-po, -Tb - c), (-pi, 0.0), (-e - 0.2, 0.0)]
     side_r = [(-u, v) for u, v in reversed(side_l)]
-    wall_l = [(-d["bu"], vb0), (-ww, vb0), (-ww, -Tb - c), (-d["bu"], -Tb - c + 0.2)]
-    wall_r = [(-u, v) for u, v in reversed(wall_l)]
-    mid = [(-ww - 0.2, vb0), (ww + 0.2, vb0), (ww + 0.2, -Tb - c), (-ww - 0.2, -Tb - c)]
-    for prof in (side_l, side_r, wall_l, wall_r):
+    for prof in (side_l, side_r):
         _seg(m, prof, pts, side, 0.0, d["female"])
-    _seg(m, mid, pts, side, 0.0, d["w0"])           # la ventana: entre w0 y w1 no hay pared
-    _seg(m, mid, pts, side, d["w1"], d["female"])
 
 
 def _male(m: Mesh, pts, side: float, o: StlOptions, L: float) -> None:
-    """Lengüeta del final: el centro de la espalda sigue `tongue_len` mm en cola de milano; dos guías
-    y, en medio, un dedo más fino con un diente que salta en la ventana de la pieza siguiente. Para
-    soltarla se aprieta el diente por la ventana."""
+    """Lengüeta del final: el centro de la espalda sigue `tongue_len` mm en cola de milano (maciza:
+    solo alinea; lo que sujeta es la grapa)."""
     d = hang_dims(o)
-    Tb, tw, twi, fu, sl = d["Tb"], d["tw"], d["twi"], d["fu"], d["slot"]
+    Tb, tw, twi = d["Tb"], d["tw"], d["twi"]
     ext = _extended(pts, o.tongue_len + 5.0)
-    rail = [(-tw, -Tb), (-fu - sl, -Tb), (-fu - sl, 0.0), (-twi, 0.0)]
-    for prof in (rail, [(-u, v) for u, v in reversed(rail)]):
-        _seg(m, prof, ext, side, L - 0.5, L + o.tongue_len)
-    finger = [(-fu, -Tb), (fu, -Tb), (fu, -Tb + o.latch_finger), (-fu, -Tb + o.latch_finger)]
-    _seg(m, finger, ext, side, L - 0.5, L + o.tongue_len)
-    barb = [(-fu, -o.latch_barb), (fu, -o.latch_barb), (fu, 0.2), (-fu, 0.2)]
-    m.add(_sweep_k(barb, ext, side, [(L + d["b0"], 1.0), (L + d["b1"], 1.0), (L + d["b2"], 0.05)], v0=-Tb))
+    _seg(m, [(-tw, -Tb), (tw, -Tb), (twi, 0.0), (-twi, 0.0)], ext, side, L - 0.5, L + o.tongue_len)
+
+
+CLIP_HALF = 12.0          # lo que la grapa cubre de cada pieza (= tramo recto del final)
+BUMP_S = (4.0, 10.0)      # resaltes, desde el extremo de cada pieza
+
+
+def bump_profile(o: StlOptions, sign: float = 1.0) -> list[tuple[float, float]]:
+    """Resalte en la cara de fuera de una pared, cerca de delante: cara plana hacia la espalda
+    (ahí engancha la grapa) y rampa hacia delante (por donde entra)."""
+    d = hang_dims(o)
+    uo, vt, b = d["uo"], d["vt"], o.clip_bump
+    pts = [(uo - 0.2, vt - 4.5), (uo + b, vt - 4.5), (uo + b, vt - 3.0), (uo - 0.2, vt - 1.0)]
+    return [(sign * u, v) for u, v in (pts if sign > 0 else reversed(pts))]
+
+
+def _bumps(m: Mesh, pts, side: float, o: StlOptions, s0: float, s1: float) -> None:
+    for sg in (1.0, -1.0):
+        _seg(m, bump_profile(o, sg), pts, side, s0, s1)
+
+
+def clip_mesh(o: StlOptions | None = None) -> Mesh:
+    """Grapa de unión de las piezas colgadas, en la posición de imprimir (de pie: el perfil en la
+    cama, el largo hacia arriba; así los brazos se doblan dentro de la capa). Lomo sobre la espalda
+    de las dos piezas (tapa la lengüeta) y dos brazos con ventanas donde saltan los resaltes. Se
+    pone desde delante empujando hacia la espalda; se quita tirando de las orejas hacia fuera."""
+    o = o or StlOptions()
+    d = hang_dims(o)
+    c, uo, vt, Tb = d["c"], d["uo"], d["vt"], d["Tb"]
+    ui = uo + c                       # cara de dentro de los brazos
+    ua = ui + o.clip_arm
+    vs0, vs1 = -Tb - c - o.clip_spine, -Tb - c
+    w0, w1 = vt - 4.5 - 0.05, vt - 1.0 + c          # ventana (en v)
+    L = 2 * CLIP_HALF
+    m = Mesh()
+    m.add(box(-ua, vs0, 0.0, ua, vs1, L))           # lomo
+    wins = [(BUMP_S[0] - c, BUMP_S[1] + c), (L - BUMP_S[1] - c, L - BUMP_S[0] + c)]
+    for sg in (1.0, -1.0):
+        a, b = sorted((sg * ui, sg * ua))
+        m.add(box(a, vs1 - 0.1, 0.0, b, w0, L))     # brazo hasta la ventana
+        m.add(box(a, w1, 0.0, b, vt + 0.6, L))      # brazo después de la ventana
+        z = 0.0
+        for z0, z1 in wins + [(L, L)]:              # entre ventanas
+            if z0 > z:
+                m.add(box(a, w0 - 0.1, z, b, w1 + 0.1, z0))
+            z = z1
+        e0, e1 = sorted((sg * ui, sg * (ua + 1.8)))
+        m.add(box(e0, vt + 0.5, 0.0, e1, vt + 1.9, L))   # oreja para soltarla
+    return m
 
 
 def hanging_module(kind: str, deg: float, bend: str, o: StlOptions | None = None,
@@ -512,6 +554,8 @@ def hanging_module(kind: str, deg: float, bend: str, o: StlOptions | None = None
     for a, b in spans:
         _seg(m, hang_profile(o, "center"), pts, side, a, b)
     _female(m, pts, side, o)
+    _bumps(m, pts, side, o, *BUMP_S)
+    _bumps(m, pts, side, o, L - BUMP_S[1], L - BUMP_S[0])
     if tongue:
         _male(m, pts, side, o, L)
     if kind == "corner":      # pie bajo el vértice: sin él, la «V» se apoyaría en una arista
@@ -645,8 +689,10 @@ def _column(m: Mesh, plen: float, o: StlOptions, pocket: bool = False) -> int:
     r = (o.strip_width + 0.4) / 2
     if pocket:
         seg = frames_along([(0.0, 0.0), (x0 + 0.2, 0.0)], 1.0)
-        m.add(sweep([(-w / 2, 0), *_pocket_profile(o), (w / 2, 0), (w / 2, d), (r, d), (r, d - 1.2),
-                     (-r, d - 1.2), (-r, d), (-w / 2, d)], seg))
+        x1, x2 = SNAP_POCKET
+        for xa, xb, wide in ((0.0, x1, 0.0), (x1, x2, o.column_snap + 0.05), (x2, x0 + 0.2, 0.0)):
+            m.add(sweep([(-w / 2, 0), *_pocket_profile(o, wide), (w / 2, 0), (w / 2, d), (r, d), (r, d - 1.2),
+                         (-r, d - 1.2), (-r, d), (-w / 2, d)], frames_along([(xa, 0.0), (xb, 0.0)], 1.0)))
     spans = _vent_spans(plen - x0, (0.0 if pocket else o.clip_len) + 5.0, o)
     if len(spans) == 1:
         m.add(sweep(column_profile(o), fr))
@@ -668,30 +714,73 @@ def _dovetail(o: StlOptions) -> tuple[float, float, float, float, float]:
     w, d = column_size(o)
     pw, flat = min(5.0, w / 2 - 3.4), 2.0
     top = d - 1.2 - 1.2                               # deja 1,2 mm bajo el canal de la tira
-    mid = top - (pw + o.clearance - flat)
+    mid = top - (pw + o.column_fit - flat)
     return pw - mid * math.tan(math.radians(30)), pw, flat, mid, top
 
 
-def _pocket_profile(o: StlOptions) -> list[tuple[float, float]]:
-    """Contorno del hueco del principio de la columna, de izquierda a derecha (abierto abajo)."""
+# Resalte del macho de la vertical (desde el final de la columna) y escalón del hueco donde salta.
+SNAP_X = (8.5, 9.3, 11.5, 13.5)       # sube (enganche), lleno, lleno, baja (entrada)
+SNAP_POCKET = (8.4, 13.7)
+
+
+def _pocket_profile(o: StlOptions, wide: float = 0.0) -> list[tuple[float, float]]:
+    """Contorno del hueco del principio de la columna, de izquierda a derecha (abierto abajo).
+    `wide`: el escalón donde salta el resalte del macho (más ancho y, arriba, a 45°)."""
     bw, pw, flat, mid, top = _dovetail(o)
-    c = o.clearance
-    return [(-bw - c, 0), (-pw - c, mid), (-flat, top), (flat, top), (pw + c, mid), (bw + c, 0)]
+    c = o.column_fit
+    return [(-bw - c - wide, 0), (-pw - c - wide, mid - wide), (-flat, top), (flat, top),
+            (pw + c + wide, mid - wide), (bw + c + wide, 0)]
 
 
 def _clip_profile(o: StlOptions) -> list[tuple[float, float]]:
     """Contorno del macho: el del hueco con holgura (0,1 mm más en el techo, por si cuelga algo)."""
     bw, pw, flat, mid, top = _dovetail(o)
-    return [(-bw, 0), (bw, 0), (pw, mid - 0.1), (flat, top - o.clearance - 0.1),
-            (-flat, top - o.clearance - 0.1), (-pw, mid - 0.1)]
+    return [(-bw, 0), (bw, 0), (pw, mid - 0.1), (flat, top - o.column_fit - 0.1),
+            (-flat, top - o.column_fit - 0.1), (-pw, mid - 0.1)]
+
+
+def _prong(o: StlOptions, sign: float, wide: float) -> list[tuple[float, float]]:
+    """Medio macho (sign = −1 izquierda), separado del otro por una ranura: se dobla hacia dentro
+    (en la capa: la columna se imprime tumbada) para que el resalte pase y salte en el escalón."""
+    bw, pw, flat, mid, top = _dovetail(o)
+    sl = 0.6
+    t = top - o.column_fit - 0.1
+    pts = [(sl, 0), (bw + wide, 0), (pw + wide, mid - 0.1 - wide), (flat, t), (sl, t)]
+    return [(sign * u, v) for u, v in (pts if sign > 0 else reversed(pts))]
+
+
+def _loft_x(profiles: list, xs: list[float]) -> list:
+    """Como sweep a lo largo de x, pero con un perfil (mismo nº de puntos) en cada x."""
+    if _area(profiles[0]) < 0:
+        profiles = [p[::-1] for p in profiles]
+    rings = [[(x, u, v) for u, v in prof] for prof, x in zip(profiles, xs)]
+    n = len(profiles[0])
+    tris = []
+    for r0, r1 in zip(rings, rings[1:]):
+        for i in range(n):
+            a, b = r0[i], r0[(i + 1) % n]
+            c, d = r1[(i + 1) % n], r1[i]
+            tris += [(a, b, c), (a, c, d)]
+    caps = triangulate(profiles[0])
+    tris += [(rings[-1][a], rings[-1][b], rings[-1][c]) for a, b, c in caps]
+    tris += [(rings[0][a], rings[0][c], rings[0][b]) for a, b, c in caps]
+    return tris
 
 
 def _column_clip(m: Mesh, plen: float, o: StlOptions) -> None:
     """Macho en cola de milano al final de la columna: entra deslizando en el hueco del principio
-    de la siguiente, así las dos quedan en línea, con el mismo ancho y sin poder separarse."""
+    de la siguiente, así las dos quedan en línea, con el mismo ancho y sin poder separarse. Visto al
+    imprimir: entraba flojo y se salía → más justo (`column_fit`) y partido en dos con un resalte
+    que salta en un escalón del hueco (clic); se separa tirando fuerte."""
     # Apoyado en la cama (sin soportes) y metido 4 mm en la columna para que no se parta.
-    m.add(sweep(_clip_profile(o),
-                frames_along([(plen - 4.0, 0.0), (plen + o.clip_len - 0.5, 0.0)], 1.0)))
+    m.add(sweep(_clip_profile(o), frames_along([(plen - 4.0, 0.0), (plen + 2.0, 0.0)], 1.0)))
+    tip = o.clip_len - 0.5
+    b = o.column_snap
+    a, f0, f1, e = SNAP_X
+    for sg in (1.0, -1.0):
+        xs = [2.0 - 0.1, a, f0, f1, e, tip]
+        ws = [0.0, 0.0, b, b, 0.0, 0.0]
+        m.add(_loft_x([_prong(o, sg, w) for w in ws], [plen + x for x in xs]))
 
 
 def frustum_side(r0: float, r1: float, h: float, a: float, z0: float = 0.0, sign: float = 1.0,
@@ -826,6 +915,8 @@ def module_parts(o: StlOptions | None = None) -> list[Part]:
                 parts.append(Part(base if tongue else f"{base}_final", m,
                                   note=f"{what}, {vents} ranuras" +
                                   (", con lengüeta" if tongue else ", sin lengüeta (la última)")))
+    parts.append(Part("grapa", clip_mesh(o),
+                      note="une dos piezas colgadas: una por cada unión (de pie, el perfil en la cama)"))
     if o.diffuser:
         parts.append(Part("difusor", diffuser_flat(o, MODULE_MM - 1.0),
                           note="difusor de la recta y de las curvas (uno por módulo; se dobla con la curva)"))
@@ -861,7 +952,8 @@ def test_cut_parts(o: StlOptions | None = None) -> list[Part]:
     parts = [Part("prueba_union", hanging_module("line", 0.0, "baja", o, True, L)[0],
                   note=f"recta corta de {L:.0f} mm con hueco, gancho y lengüeta"),
              Part("prueba_union_final", hanging_module("line", 0.0, "baja", o, False, L)[0],
-                  note="la misma sin lengüeta: encaja la anterior en esta")]
+                  note="la misma sin lengüeta: encaja la anterior en esta"),
+             Part("prueba_grapa", clip_mesh(o), note="la grapa que une las dos")]
     if o.diffuser:
         parts.append(Part("prueba_difusor", diffuser_flat(o, 40.0),
                           note="40 mm de difusor: para probar la ranura y cuánta luz pasa"))
@@ -911,8 +1003,10 @@ _HOW = [
     "Cómo imprimir: PLA o PETG, capa 0,2 mm, 3 perímetros, sin soportes, DE PIE tal como salen",
     "(el bloque con el hueco abajo, en la cama). Son altas y estrechas: pon brim (borde) de 5-8 mm.",
     "Cómo montar: todas encajan entre sí (rectas, curvas y esquinas). Mete la lengüeta del final de",
-    "una en el hueco del principio de la siguiente hasta que el diente salte en la ventana (clic).",
-    "Para soltarlas, aprieta el diente por la ventana (con la punta de un bolígrafo) y tira.",
+    "una en el hueco del principio de la siguiente y pon una GRAPA sobre la unión: desde delante",
+    "(lado de los LEDs), empújala hacia la espalda hasta que los brazos salten sobre los resaltes",
+    "de las paredes (clic). Para soltarla, tira de las dos orejas hacia fuera. La grapa se imprime",
+    "de pie (como sale), así sus brazos se doblan sin partirse.",
     "La última de cada tira, la versión «_final» (sin lengüeta).",
     "Curvas y esquinas: «_baja» gira hacia donde miran los LEDs, «_sube» hacia la espalda.",
     "8 curvas de 45° o 16 de 22,5° dan una vuelta entera.",
@@ -921,8 +1015,8 @@ _HOW = [
     "por las ranuras desde un extremo, ANTES de encajar la pieza siguiente; en las curvas se dobla",
     "solo. La esquina lleva dos, uno por cada lado. Encajes duros o flojos: --clearance.",
     "Columna (vertical): tumbada, de espaldas; el macho del final entra en el hueco del principio de",
-    "la siguiente (no encaja con las colgadas). La base, con la parte ancha en la cama. La columna",
-    "entra en la base con los LEDs hacia delante (solo entra así) y apretada. El cable se mete",
+    "la siguiente hasta que hace clic (se separa tirando fuerte; no encaja con las colgadas).",
+    "La base, con la parte ancha en la cama. La columna entra en la base con los LEDs hacia delante (solo entra así) y apretada. El cable se mete",
     "desde arriba por la ranura de detrás y sale por la canaleta, al lado contrario de la luz.",
 ]
 
