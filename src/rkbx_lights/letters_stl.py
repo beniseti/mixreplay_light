@@ -31,7 +31,7 @@ class LetterOptions:
     floor: float = 2.0              # fondo (la espalda de la letra)
     depth: float = 20.0             # profundidad total de la letra (fondo + pared)
     clearance: float = 0.3          # holgura de difusor y machos
-    res: float = 0.4                # rejilla del mapa de alturas (mm)
+    res: float = 0.8                # rejilla (mm): el borde se interpola, así que no se ven escalones
     jst: tuple[float, float] = (13.0, 8.0)   # agujero para el conector JST-SM de 3 pines (mm)
     plinth_h: float = 14.0          # alto del zócalo (en el plano de la letra)
     diffuser: float = 1.6           # grosor del difusor
@@ -186,6 +186,158 @@ def heightfield_mesh(h: np.ndarray, x0: float, y0: float, res: float) -> Mesh:
     return m
 
 
+# ---- Bordes lisos (pedido del usuario: «líneas sin saltitos») ----
+# El mapa de alturas de arriba sirve para comprobar medidas; la malla se hace con campos con signo
+# (distancia al borde, + dentro) y «marching squares»: el borde se interpola dentro de cada celda,
+# así las curvas y diagonales salen lisas en lugar de escalonadas.
+
+def _poly_sdf(px, py, polys) -> np.ndarray:
+    inside = np.zeros(px.shape, bool)
+    edges = []
+    for pts in polys:
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1]):
+            edges.append((x0, y0, x1, y1))
+            if y0 == y1:
+                continue
+            cr = ((y0 <= py) & (py < y1)) | ((y1 <= py) & (py < y0))
+            inside ^= cr & (px < x0 + (py - y0) * (x1 - x0) / (y1 - y0))
+    if not edges:
+        return np.full(px.shape, -1e9)
+    d = _dist(px, py, np.array(edges))
+    return np.where(inside, d, -d)
+
+
+def _rect_sdf(px, py, cx, cy, vx, vy, hw, hh):
+    a = (px - cx) * vx + (py - cy) * vy
+    b = -(px - cx) * vy + (py - cy) * vx
+    return -np.maximum(np.abs(a) - hw, np.abs(b) - hh)
+
+
+def _dovetail_poly(x_root: float, yc: float, grow: float = 0.0):
+    return [(x_root - grow, yc - 4 - grow), (x_root + 10 + grow, yc - 6 - grow),
+            (x_root + 10 + grow, yc + 6 + grow), (x_root - grow, yc + 4 + grow)]
+
+
+def letter_fields(ch: str, o: LetterOptions):
+    """Rejilla y campos con signo: (xs, ys, fondo, pared). fondo = 0..floor, pared = floor..depth."""
+    u = o.unit
+    adv = L.ADV[ch] * u
+    c = adv / 2
+    pl_top, pl_bot = -o.outer + 3.0, -o.outer + 3.0 - o.plinth_h
+    ys_ = [y for p in L.OUTLINE[ch] for _, y in p] or [0.0]
+    x0, x1 = c - adv / 2 - 1.0, c + adv / 2 + 11.5
+    y0, y1 = min(pl_bot, min(ys_) * u - o.outer) - 1.0, max(ys_) * u + o.outer + 1.0
+    xs, ys = np.arange(x0, x1 + o.res, o.res), np.arange(y0, y1 + o.res, o.res)
+    px, py = np.meshgrid(xs, ys)
+    body = _poly_sdf(px, py, [[(x * u, y * u) for x, y in p] for p in L.OUTLINE[ch]])
+    yc, half = (pl_top + pl_bot) / 2, adv / 2 - o.clearance / 2
+    plinth = -np.maximum(np.abs(px - c) - half, np.maximum(py - pl_top, pl_bot - py))
+    plinth = np.maximum(plinth, _poly_sdf(px, py, [_dovetail_poly(c + half, yc)]))
+    plinth = np.minimum(plinth, -_poly_sdf(px, py, [_dovetail_poly(c - half, yc, o.clearance)]))
+    holes = np.full(px.shape, -1e9)
+    strokes = L.FONT[ch]
+    if strokes:
+        for (hx, hy), (nx, ny) in ((strokes[0][0], strokes[0][1]), (strokes[-1][-1], strokes[-1][-2])):
+            vx, vy = nx - hx, ny - hy
+            n = max(1e-9, float(np.hypot(vx, vy)))
+            vx, vy = vx / n, vy / n
+            k = min(18.0, 0.45 * n * u)
+            r = _rect_sdf(px, py, hx * u + vx * k, hy * u + vy * k, vx, vy, o.jst[0] / 2, o.jst[1] / 2)
+            holes = np.maximum(holes, np.minimum(r, body - o.wall))
+    floor = np.minimum(np.maximum(body, plinth), -holes)
+    wall = np.maximum(np.minimum(body, o.wall - body), plinth)
+    return xs, ys, floor, wall
+
+
+def _interp(pa, fa, pb, fb):
+    if (pa[0], pa[1]) > (pb[0], pb[1]):                     # mismo punto desde las dos celdas
+        pa, fa, pb, fb = pb, fb, pa, fa
+    t = fa / (fa - fb)
+    return (round(pa[0] + (pb[0] - pa[0]) * t, 5), round(pa[1] + (pb[1] - pa[1]) * t, 5))
+
+
+def contour_solid(xs, ys, f, z0: float, z1: float) -> list:
+    """Sólido cerrado {f > 0} × [z0, z1] con el borde interpolado (marching squares)."""
+    f = np.where(f == 0, 1e-7, f)
+    tris: list = []
+    def cap(poly):
+        for k in range(1, len(poly) - 1):
+            a, b, c = poly[0], poly[k], poly[k + 1]
+            tris.append(((*a, z1), (*b, z1), (*c, z1)))
+            tris.append(((*a, z0), (*c, z0), (*b, z0)))
+    pos = f > 0
+    full = pos[:-1, :-1] & pos[1:, :-1] & pos[:-1, 1:] & pos[1:, 1:]
+    nx = len(xs) - 1
+    for j in range(len(ys) - 1):                            # celdas llenas, por tramos
+        row, i = full[j], 0
+        while i < nx:
+            if not row[i]:
+                i += 1; continue
+            k = i
+            while k + 1 < nx and row[k + 1]:
+                k += 1
+            ya, yb = round(float(ys[j]), 5), round(float(ys[j + 1]), 5)
+            xa, xb = round(float(xs[i]), 5), round(float(xs[k + 1]), 5)
+            mids = [(round(float(xs[m]), 5)) for m in range(i, k + 2)]
+            # puntos de cada columna en los bordes para que casen con las celdas vecinas
+            bot = [(x, ya) for x in mids]
+            top = [(x, yb) for x in mids[::-1]]
+            cap(bot + top)
+            i = k + 1
+    some = pos[:-1, :-1] | pos[1:, :-1] | pos[:-1, 1:] | pos[1:, 1:]
+    for j, i in zip(*np.nonzero(some & ~full)):
+        corners = [((round(float(xs[i]), 5), round(float(ys[j]), 5)), f[j, i]),
+                   ((round(float(xs[i + 1]), 5), round(float(ys[j]), 5)), f[j, i + 1]),
+                   ((round(float(xs[i + 1]), 5), round(float(ys[j + 1]), 5)), f[j + 1, i + 1]),
+                   ((round(float(xs[i]), 5), round(float(ys[j + 1]), 5)), f[j + 1, i])]
+        poly = []                                   # recorte de la celda (CCW) a f > 0
+        for k in range(4):
+            (pa, fa), (pb, fb) = corners[k], corners[(k + 1) % 4]
+            if fa > 0:
+                poly.append(pa)
+            if (fa > 0) != (fb > 0):
+                q = _interp(pa, fa, pb, fb)
+                poly.append(q)
+        if len(poly) < 3:
+            continue
+        pieces = [poly]                                      # (las sillas, casi nunca, quedan en un trozo)
+        for pc in pieces:
+            cap(pc)
+            n = len(pc)
+            for k in range(n):                               # paredes: lados que no son borde de celda
+                a, b = pc[k], pc[(k + 1) % n]
+                on_edge = (a[0] == b[0] and a[0] in (corners[0][0][0], corners[1][0][0])) or \
+                          (a[1] == b[1] and a[1] in (corners[0][0][1], corners[2][0][1]))
+                if not on_edge:
+                    tris.append(((*a, z0), (*b, z0), (*b, z1)))
+                    tris.append(((*a, z0), (*b, z1), (*a, z1)))
+    return tris
+
+
+def smooth_mesh(shells: list) -> Mesh:
+    m = Mesh()
+    for t in shells:
+        if t:
+            m.shells.append(t)
+    return m
+
+
+def letter_mesh(ch: str, o: LetterOptions) -> Mesh:
+    xs, ys, floor, wall = letter_fields(ch, o)
+    return smooth_mesh([contour_solid(xs, ys, np.maximum(floor, wall), 0.0, o.floor),
+                        contour_solid(xs, ys, wall, o.floor, o.depth)])
+
+
+def diffuser_mesh(ch: str, o: LetterOptions) -> Mesh:
+    u = o.unit
+    pad = o.outer + 1
+    xs = np.arange(-pad, L.ADV[ch] * u + pad + o.res, o.res)
+    ys = np.arange(-pad - 40, L.GRID_H * u + pad + o.res, o.res)
+    px, py = np.meshgrid(xs, ys)
+    f = _poly_sdf(px, py, [[(x * u, y * u) for x, y in p] for p in L.OUTLINE[ch]]) - (o.wall + o.clearance)
+    return smooth_mesh([contour_solid(xs, ys, f, 0.0, o.diffuser)])
+
+
 def letter_parts(chars: str | None = None, o: LetterOptions | None = None) -> list[Part]:
     o = o or LetterOptions()
     names = {"-": "guion", "!": "exclamacion", "?": "interrogacion"}
@@ -194,9 +346,9 @@ def letter_parts(chars: str | None = None, o: LetterOptions | None = None) -> li
         if ch not in L.FONT or ch == " ":
             continue
         n = names.get(ch, ch)
-        out.append(Part(f"letra_{n}", heightfield_mesh(*letter_heights(ch, o), o.res),
+        out.append(Part(f"letra_{n}", letter_mesh(ch, o),
                         note="tumbada, la espalda en la cama"))
-        out.append(Part(f"difusor_{n}", heightfield_mesh(*diffuser_heights(ch, o), o.res),
+        out.append(Part(f"difusor_{n}", diffuser_mesh(ch, o),
                         note="PLA blanco, plano"))
     return out
 
