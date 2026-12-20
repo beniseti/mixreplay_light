@@ -34,7 +34,9 @@ class LetterOptions:
     res: float = 0.8                # rejilla (mm): el borde se interpola, así que no se ven escalones
     jst: tuple[float, float] = (13.0, 8.0)   # agujero para el conector JST-SM de 3 pines (mm)
     plinth_h: float = 14.0          # alto del zócalo (en el plano de la letra)
-    diffuser: float = 1.6           # grosor del difusor
+    diffuser: float = 1.6           # grosor de la tapa del difusor
+    plug: float = 10.0              # lo que entra el faldón del difusor en la letra
+    skirt: float = 1.2              # grosor del faldón
 
     @property
     def unit(self) -> float:        # mm por unidad de la rejilla de la fuente
@@ -246,7 +248,7 @@ def letter_fields(ch: str, o: LetterOptions):
             holes = np.maximum(holes, np.minimum(r, body - o.wall))
     floor = np.minimum(np.maximum(body, plinth), -holes)
     wall = np.maximum(np.minimum(body, o.wall - body), plinth)
-    return xs, ys, floor, wall
+    return xs, ys, floor, wall, body
 
 
 def _interp(pa, fa, pb, fb):
@@ -323,9 +325,12 @@ def smooth_mesh(shells: list) -> Mesh:
 
 
 def letter_mesh(ch: str, o: LetterOptions) -> Mesh:
-    xs, ys, floor, wall = letter_fields(ch, o)
+    xs, ys, floor, wall, body = letter_fields(ch, o)
+    stop = o.depth - o.diffuser - o.plug                    # tope donde apoya el faldón del difusor
+    ledge = np.minimum(body - o.wall + 0.2, o.wall + o.skirt + o.clearance + 0.8 - body)
     return smooth_mesh([contour_solid(xs, ys, np.maximum(floor, wall), 0.0, o.floor),
-                        contour_solid(xs, ys, wall, o.floor, o.depth)])
+                        contour_solid(xs, ys, wall, o.floor, o.depth),
+                        contour_solid(xs, ys, ledge, o.floor, stop)])
 
 
 def diffuser_mesh(ch: str, o: LetterOptions) -> Mesh:
@@ -335,7 +340,10 @@ def diffuser_mesh(ch: str, o: LetterOptions) -> Mesh:
     ys = np.arange(-pad - 40, L.GRID_H * u + pad + o.res, o.res)
     px, py = np.meshgrid(xs, ys)
     f = _poly_sdf(px, py, [[(x * u, y * u) for x, y in p] for p in L.OUTLINE[ch]]) - (o.wall + o.clearance)
-    return smooth_mesh([contour_solid(xs, ys, f, 0.0, o.diffuser)])
+    # tapa al ras de la letra + faldón de `plug` mm que entra en la letra pegado a las paredes
+    # (pedido del usuario: «que encaje 1 cm dentro de la letra con un relieve y quede al ras»)
+    return smooth_mesh([contour_solid(xs, ys, f, 0.0, o.diffuser),
+                        contour_solid(xs, ys, np.minimum(f, o.skirt - f), o.diffuser, o.diffuser + o.plug)])
 
 
 def letter_parts(chars: str | None = None, o: LetterOptions | None = None) -> list[Part]:
@@ -356,7 +364,7 @@ def letter_parts(chars: str | None = None, o: LetterOptions | None = None) -> li
 HOW = [
     "Letras LED (diseño propio, 11 cm de alto; todas caben en 18 × 18 × 18 cm). Una pieza por letra + su difusor.",
     "Imprimir: PLA o PETG negro, capa 0,2 mm, sin soportes, tumbada con la espalda en la cama.",
-    "Difusor: PLA blanco, plano. Entra a presión entre las paredes del canal.",
+    "Difusor: PLA blanco, con la tapa en la cama. Su faldón entra 1 cm en la letra y la tapa queda al ras.",
     "Tira: se pega en el fondo del canal siguiendo el trazo, desde el agujero de entrada hasta el de salida.",
     "Los dos agujeros del fondo son para los conectores JST-SM de 3 pines (entrada y salida de datos).",
     "Unir letras: la cola de milano del zócalo (derecha) entra en el hueco de la siguiente (izquierda),",

@@ -58,7 +58,7 @@ def test_letter_stl(tmp_path):
     assert {p.name for p in tmp_path.glob("*.stl")} == {"letra_A.stl", "difusor_A.stl", "letra_1.stl", "difusor_1.stl"}
     assert all(any(c in ln for c in "×x") for ln in lines if ".stl" in ln)
     size = (tmp_path / "letra_A.stl").stat().st_size
-    assert 84 < size < 5_000_000
+    assert 84 < size < 10_000_000
 
 
 def test_every_letter_fits_the_printer():
