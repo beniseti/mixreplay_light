@@ -460,7 +460,7 @@ def _back_spans(solid: list[tuple[float, float]], L: float, o: StlOptions) -> tu
 
 def _female(m: Mesh, pts, side: float, o: StlOptions) -> None:
     """Principio de la pieza: en la espalda, el hueco en cola de milano donde entra la lengüeta
-    (abierto hacia abajo, en la cama). Por detrás lo tapa el lomo de la grapa."""
+    (abierto hacia abajo, en la cama). Por detrás lo tapa el gancho, que va encima."""
     d = hang_dims(o)
     c, Tb, e, ww, vb0 = d["c"], d["Tb"], d["e"], d["ww"], d["vb0"]
     po, pi = d["tw"] + c, d["twi"] + c          # medias anchuras del hueco: por fuera y por dentro
@@ -511,7 +511,8 @@ def clip_mesh(o: StlOptions | None = None) -> Mesh:
     w0, w1 = vt - 4.5 - 0.05, vt - 1.0 + c          # ventana (en v)
     L = 2 * CLIP_HALF
     m = Mesh()
-    m.add(box(-ua, vs0, 0.0, ua, vs1, L))           # lomo
+    m.add(box(-ua, vs0, 0.0, ua, vs1, CLIP_HALF))   # lomo: solo sobre la pieza con lengüeta (en la
+                                                    # otra está el gancho, que ya tapa la lengüeta)
     wins = [(BUMP_S[0] - c, BUMP_S[1] + c), (L - BUMP_S[1] - c, L - BUMP_S[0] + c)]
     for sg in (1.0, -1.0):
         a, b = sorted((sg * ui, sg * ua))
@@ -544,12 +545,13 @@ def hanging_module(kind: str, deg: float, bend: str, o: StlOptions | None = None
     if kind == "corner":
         solid.append((L / 2 - 15.0, L / 2 + 15.0))
     else:
-        ramp = _hook_ramp(o)
-        h0 = d["female"] + 1.0 if kind != "line" else L / 2 - o.hook_width / 2 - ramp
-        h1 = h0 + ramp + o.hook_width
-        solid.append((h0, h1))
+        # El gancho sale de la cama (principio de la pieza): sin rampa, así el paso del cable queda
+        # abierto de punta a punta (visto: la rampa de 45° lo tapaba). Encima del hueco de la
+        # unión: tapa la lengüeta de la pieza anterior por detrás (por eso la grapa solo lleva lomo
+        # en la otra mitad).
+        solid.append((0.0, o.hook_width))
         for hp in hook_profile(o):
-            m.add(_sweep_k(hp, pts, side, [(h0, 0.05), (h0 + ramp, 1.0), (h1, 1.0)]))
+            _seg(m, hp, pts, side, 0.0, o.hook_width)
     spans, vents = _back_spans(solid, L, o)
     spans = [(max(a, d["female"]), b) for a, b in spans if b > d["female"]]   # ahí va el hueco
     for a, b in spans:
@@ -1007,7 +1009,8 @@ _HOW = [
     "Cómo montar: todas encajan entre sí (rectas, curvas y esquinas). Mete la lengüeta del final de",
     "una en el hueco del principio de la siguiente y pon una GRAPA sobre la unión: desde delante",
     "(lado de los LEDs), empújala hacia la espalda hasta que los brazos salten sobre los resaltes",
-    "de las paredes (clic). Para soltarla, tira de las dos orejas hacia fuera. La grapa se imprime",
+    "de las paredes (clic); su lomo va sobre la pieza de la lengüeta (en la otra está el gancho).",
+    "Para soltarla, tira de las dos orejas hacia fuera. La grapa se imprime",
     "de pie (como sale), así sus brazos se doblan sin partirse.",
     "La última de cada tira, la versión «_final» (sin lengüeta).",
     "Curvas y esquinas: «_baja» gira hacia donde miran los LEDs, «_sube» hacia la espalda.",
