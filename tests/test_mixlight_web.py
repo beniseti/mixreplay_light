@@ -337,7 +337,7 @@ def test_example_stages_fit_the_limits():
         kinds[name] = Counter(o["kind"] for o in lay["objects"])
     assert kinds["example_club.json"]["stairs"] == 2 and kinds["example_club.json"]["platform"] >= 3
     assert kinds["example_rave.json"]["tree"] and kinds["example_rave.json"]["plant"]
-    assert kinds["example_room.json"]["booth"] == 1 and kinds["example_room.json"]["speaker"] == 2
+    assert kinds["example_room.json"]["booth"] == 1 and kinds["example_room.json"]["speaker"] == 2 and kinds["example_room.json"]["shelf"] and kinds["example_room.json"]["camera"]
     assert kinds["example_layout.json"]["platform"] and kinds["example_layout.json"]["plant"]
 
 

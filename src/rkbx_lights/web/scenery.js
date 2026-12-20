@@ -6,13 +6,15 @@
 //   stairs    escalera: sube desde su frontal (+Z) hacia atrás, hasta height_m
 //   truss     pórtico de focos: dos torres y una viga
 //   tree · pine · plant   árbol de hoja, pino y mata
+//   shelf     estantería con libros, discos y cajas (de frente hacia +Z)
+//   camera    cámara en trípode que graba hacia +Z
 // `stage.look: "outdoor"` = al aire libre (hierba, cielo, bosque); `stage.height_m` = alto de las paredes.
 
 import * as THREE from "three";
 import { objectCorners, objectSize } from "./layout.js";
 
 const AMBER = 0xf0632f;
-const HEIGHT = { platform: 3, stairs: 3, truss: 5, tree: 5, pine: 7, plant: 0.8 };
+const HEIGHT = { platform: 3, stairs: 3, truss: 5, tree: 5, pine: 7, plant: 0.8, shelf: 1.8, camera: 1.5 };
 export const isScenery = (o) => o.kind in HEIGHT;
 export const isFixed = (o) => o.kind === "platform" || o.kind === "stairs";     // no se arrastran: taparían la sala
 export const sceneryHeight = (o) => Number(o.height_m) || HEIGHT[o.kind];
@@ -178,6 +180,46 @@ function truss(w, h) {
   return s;
 }
 
+function shelf(w, d, h, seed) {
+  const s = new Soup(), wood = [0.11, 0.08, 0.06], rand = rng(seed + 11), t = 0.025, n = Math.max(3, Math.round(h / 0.38));
+  for (const sx of [-1, 1]) s.box(t, h, d, sx * (w / 2 - t / 2), h / 2, 0, wood);
+  s.box(w, h, 0.01, 0, h / 2, -d / 2 + 0.005, wood.map((c) => c * 0.6));
+  for (let k = 0; k <= n; k++) s.box(w - 2 * t, t, d, 0, t / 2 + k * (h - t) / n, 0, wood);
+  const tones = [[0.35, 0.08, 0.07], [0.08, 0.15, 0.3], [0.25, 0.22, 0.12], [0.06, 0.06, 0.07], [0.3, 0.27, 0.24], [0.1, 0.22, 0.14]];
+  for (let k = 0; k < n; k++) {                        // en cada balda: libros, discos de vinilo de canto o una caja
+    const y0 = t + k * (h - t) / n, room = (h - t) / n - t - 0.02;
+    let x = -w / 2 + t + 0.01;
+    while (x < w / 2 - t - 0.05) {
+      const kind = rand();
+      if (kind < 0.55) {                               // libro
+        const bw = 0.02 + rand() * 0.03, bh = room * (0.6 + rand() * 0.35);
+        s.box(bw, bh, d * 0.75, x + bw / 2, y0 + bh / 2, 0.01, tones[Math.floor(rand() * tones.length)]); x += bw + 0.003;
+      } else if (kind < 0.8) {                         // fila de vinilos
+        const run = 0.12 + rand() * 0.12, bh = Math.min(room, 0.31);
+        for (let v = 0; v < run / 0.006; v++) s.box(0.004, bh, Math.min(d * 0.9, 0.31), x + v * 0.006, y0 + bh / 2, 0, v % 3 ? [0.04, 0.04, 0.045] : tones[(v + k) % tones.length]);
+        x += run + 0.02;
+      } else {                                         // caja
+        const bw = 0.12 + rand() * 0.1, bh = room * (0.4 + rand() * 0.3);
+        s.box(bw, bh, d * 0.7, x + bw / 2, y0 + bh / 2, 0, tones[Math.floor(rand() * tones.length)].map((c) => c * 0.7)); x += bw + 0.02;
+      }
+    }
+  }
+  return s;
+}
+function camera(h) {
+  const s = new Soup(), metal = [0.05, 0.05, 0.06], top = h - 0.12;
+  for (let k = 0; k < 3; k++) {                        // trípode
+    const a = k * Math.PI * 2 / 3 + 0.5;
+    s.bar([Math.cos(a) * 0.32, 0, Math.sin(a) * 0.32], [0, top * 0.75, 0], 0.012, metal);
+  }
+  s.bar([0, top * 0.72, 0], [0, top, 0], 0.016, metal);
+  s.box(0.06, 0.03, 0.06, 0, top + 0.015, 0, metal);
+  s.box(0.13, 0.09, 0.08, 0, top + 0.075, -0.01, [0.03, 0.03, 0.035]);          // cuerpo
+  s.bar([0, top + 0.07, 0.03], [0, top + 0.07, 0.11], 0.035, [0.02, 0.02, 0.024]);   // objetivo
+  s.box(0.05, 0.035, 0.03, 0.03, top + 0.13, -0.02, [0.04, 0.04, 0.045]);         // visor
+  return s;
+}
+
 // Sombra de contacto: mancha oscura de borde suave en el suelo, justo debajo del objeto.
 let blobTex = null;
 export function contactShadow(w, d, opacity = 0.75) {
@@ -215,6 +257,12 @@ export function sceneryGroup(o, index, objects, st, chosen, spill) {
     e.position.y = h < 1.5 ? h / 2 : h - 0.14; grp.add(e);
   } else if (o.kind === "stairs") mesh(stairs(w, d, h).geometry());
   else if (o.kind === "truss") mesh(truss(w, h).geometry());
+  else if (o.kind === "shelf") mesh(cached(`shelf|${w}|${d}|${h}|${index}`, () => shelf(w, d, h, index).geometry()));
+  else if (o.kind === "camera") {
+    mesh(cached(`camera|${h}`, () => camera(h).geometry()));
+    const rec = new THREE.Mesh(new THREE.SphereGeometry(0.008, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2020 }));
+    rec.position.set(0.05, h - 0.12 + 0.11, 0.031); grp.add(rec);    // luz de grabando
+  }
   else {
     const make = { tree: treeGeometry, pine: pineGeometry, plant: plantGeometry }[o.kind];
     mesh(cached(`${o.kind}|${w}|${h}|${index}`, () => make(w, h, index)));

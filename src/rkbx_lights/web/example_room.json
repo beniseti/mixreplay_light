@@ -89,9 +89,27 @@
    "height_m": 0.28
   },
   {
+   "kind": "shelf",
+   "x": 0.06,
+   "y": 0.55,
+   "angle": -90.0,
+   "width_m": 1.2,
+   "depth_m": 0.35,
+   "height_m": 1.9
+  },
+  {
+   "kind": "camera",
+   "x": 0.72,
+   "y": 0.72,
+   "angle": 195.0,
+   "width_m": 0.7,
+   "depth_m": 0.7,
+   "height_m": 1.55
+  },
+  {
    "kind": "plant",
-   "x": 0.08,
-   "y": 0.9,
+   "x": 0.92,
+   "y": 0.92,
    "angle": 0.0,
    "width_m": 0.5,
    "depth_m": 0.5,
