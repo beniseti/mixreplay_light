@@ -5,7 +5,7 @@ Sin dependencias: geometría y STL binario escritos aquí.
 - **Piezas colgadas** (recta, curvas de 22,5° y 45°, esquina de 90°): perfil estrecho, la tira y poco
   más (como la vertical): espalda, canal de la tira y dos paredes con ranuras para el difusor. Se
   cuelgan de un **cable tensado** con los LEDs mirando hacia abajo: encima de la espalda llevan un
-  **gancho abierto** (pedido del usuario, 20 diciembre 2026, con su dibujo). Las curvas giran hacia
+  **ojal cerrado** (antes gancho abierto; pedido del usuario, 20 diciembre 2026, con su dibujo). Las curvas giran hacia
   arriba o hacia abajo (la tira solo se dobla por su cara): «_baja» gira hacia donde miran los LEDs y
   «_sube» hacia la espalda. Se imprimen **de pie** (el recorrido en vertical), así el perfil, el gancho
   y la pestaña salen sin soportes.
@@ -34,8 +34,7 @@ class StlOptions:
     strip_width: float = 12.0     # ancho de la tira LED (10 mm la mayoría de 12 V; 12 deja margen)
     wall: float = 1.6             # paredes laterales de las piezas colgadas
     back: float = 2.4             # espalda de las piezas colgadas (detrás de la tira)
-    hook_hole: float = 7.0        # hueco del gancho para el cable tensado
-    hook_gap: float = 5.0         # abertura por la que entra el cable (más estrecha que el hueco)
+    hook_hole: float = 7.0        # agujero del ojal por donde pasa el cable tensado
     hook_width: float = 12.0      # largo del gancho a lo largo de la pieza
     bed_mm: float = 220.0         # lado útil de la cama de la impresora
     base_diameter: float = 160.0  # base cónica de la columna (más ancha = aguanta mejor de pie)
@@ -324,20 +323,22 @@ def hang_profile(o: StlOptions, part: str = "full") -> list[tuple[float, float]]
 
 
 def hook_profile(o: StlOptions) -> list[list[tuple[float, float]]]:
-    """Gancho abierto encima de la espalda (dibujo del usuario): un poste sale de la espalda y un
-    arco pasa por encima; la punta baja y deja una abertura de `hook_gap` por la que entra el cable
-    tensado. Colgada, la pieza tira hacia abajo y el cable queda arriba, dentro del arco."""
+    """Ojal cerrado encima de la espalda: un túnel de `hook_hole` a lo largo de la pieza; el cable
+    entra por un lado y sale por el otro (mismo agujero) y la pieza cuelga de él por gravedad.
+    Visto al imprimir (21 dic 2026): el gancho abierto no servía. Dos medias anillas solapadas
+    (el perfil no admite agujeros); la de abajo se apoya en la espalda."""
     Tb = o.back
     ri = o.hook_hole / 2
     ro = ri + 2.4
-    tip = math.radians(-50)
-    vc = Tb + o.hook_gap + ro * math.sin(-tip)          # el punto más bajo de la punta: hook_gap
-    a0, a1, seg = tip, math.radians(190), 40
-    angs = [a0 + (a1 - a0) * i / seg for i in range(seg + 1)]
-    ring = [(ro * math.cos(a), -(vc + ro * math.sin(a))) for a in angs]
-    ring += [(ri * math.cos(a), -(vc + ri * math.sin(a))) for a in reversed(angs)]
-    post = [(-ro, -(Tb - 0.3)), (-ro + 2.4, -(Tb - 0.3)), (-ro + 2.4, -vc), (-ro, -vc)]
-    return [ring, post]
+    vc = Tb + ro - 0.4                       # centro: el anillo entra 0,4 mm en la espalda
+    seg = 24
+
+    def half(a0: float, a1: float) -> list[tuple[float, float]]:
+        angs = [math.radians(a0 + (a1 - a0) * i / seg) for i in range(seg + 1)]
+        return ([(ro * math.cos(a), -(vc + ro * math.sin(a))) for a in angs]
+                + [(ri * math.cos(a), -(vc + ri * math.sin(a))) for a in reversed(angs)])
+
+    return [half(-100, 100), half(80, 280)]
 
 
 def hook_top(o: StlOptions) -> float:
@@ -999,7 +1000,7 @@ def export_modules(out: Path, o: StlOptions | None = None) -> list[str]:
 
 _HOW = [
     "Piezas colgadas: se cuelgan de un cable tensado con los LEDs mirando hacia abajo. El cable",
-    "entra por la abertura del gancho (de lado, por debajo de la punta) y queda dentro del arco.",
+    "pasa por el ojal de encima (entra por un lado y sale por el otro): pásalo antes de tensarlo.",
     "Cómo imprimir: PLA o PETG, capa 0,2 mm, 3 perímetros, sin soportes, DE PIE tal como salen",
     "(el bloque con el hueco abajo, en la cama). Son altas y estrechas: pon brim (borde) de 5-8 mm.",
     "Cómo montar: todas encajan entre sí (rectas, curvas y esquinas). Mete la lengüeta del final de",

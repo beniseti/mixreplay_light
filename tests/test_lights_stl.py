@@ -79,12 +79,11 @@ def test_hanging_profile_is_narrow_and_hook_like_the_drawing():
     us, vs = [u for u, _ in prof], [v for _, v in prof]
     assert max(us) - min(us) <= o.strip_width + 10
     assert max(vs) - min(vs) <= 16
-    # Gancho encima de la espalda, abierto: la punta deja `hook_gap`, menos que el hueco del cable.
-    ring, post = stl.hook_profile(o)
-    assert max(v for _, v in ring + post) < -o.back + 0.5    # todo detrás de la espalda
-    tip_low = -max(v for u, v in ring if u > 0)          # el punto más bajo de la punta (v' = −v)
-    assert abs(tip_low - (o.back + o.hook_gap)) < 0.05
-    assert o.hook_gap < o.hook_hole
+    # Ojal cerrado encima de la espalda: agujero pasante igual de entrada y de salida.
+    a, b = stl.hook_profile(o)
+    assert max(v for _, v in a + b) < -o.back + 0.5    # todo detrás de la espalda
+    ri = min(math.hypot(u, v) for u, v in [(u, v + (o.back + o.hook_hole / 2 + 2.0)) for u, v in a + b])
+    assert abs(ri - o.hook_hole / 2) < 0.05
     assert stl.hook_top(o) < 22
 
 
