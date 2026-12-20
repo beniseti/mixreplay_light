@@ -325,7 +325,7 @@ def test_example_stages_fit_the_limits():
     web = ROOT / "src" / "rkbx_lights" / "web"
     js = (web / "layout.js").read_text(encoding="utf-8")
     kinds = {}
-    for name in ("example_layout.json", "example_club.json", "example_rave.json"):
+    for name in ("example_layout.json", "example_club.json", "example_rave.json", "example_room.json"):
         assert f'"{name}"' in js
         lay = json.loads((web / name).read_text(encoding="utf-8"))
         strips = lay["strips"]
@@ -337,6 +337,8 @@ def test_example_stages_fit_the_limits():
         kinds[name] = Counter(o["kind"] for o in lay["objects"])
     assert kinds["example_club.json"]["stairs"] == 2 and kinds["example_club.json"]["platform"] >= 3
     assert kinds["example_rave.json"]["tree"] and kinds["example_rave.json"]["plant"]
+    assert kinds["example_room.json"]["booth"] == 1 and kinds["example_room.json"]["speaker"] == 2
+    assert kinds["example_layout.json"]["platform"] and kinds["example_layout.json"]["plant"]
 
 
 def test_pick_an_example_stage(client):

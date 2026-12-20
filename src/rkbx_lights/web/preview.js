@@ -9,7 +9,7 @@ import { EXAMPLE_STAGES, fillDefaults, loadStage, pickedStage } from "./layout.j
 
 const $ = (s) => document.querySelector(s);
 const EN = {
-  "Escenario": "Stage", "Discoteca": "Club", "Club grande": "Big club", "Rave": "Rave",
+  "Escenario": "Stage", "Discoteca": "Club", "Club grande": "Big club", "Rave": "Rave", "Habitación": "Bedroom",
   "Ver como DJ": "View as DJ", "Ver como espectador": "View from the crowd", "Salir de esta vista": "Leave this view",
   "Vista previa": "Preview", "Vista desde arriba": "Top view", "Vista 3D": "3D view",
   "No hay sesiones con luces todavía. Graba una sesión con Mixlight instalado y aparecerá aquí.":

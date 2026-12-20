@@ -117,6 +117,7 @@ export function normStrip(s, i, n) {
     shape: SHAPES.includes(s.shape) ? s.shape : "line",
     bend: num(s.bend, s.shape === "corner" ? 90 : 180), split: num(s.split, 0.5), ratio: num(s.ratio, 2),
     board: Math.max(0, num(s.board ?? s.controller, 0)),   // placa (para chase/alternate por placa)
+    upright: !!s.upright,                                  // solo web: forma de pie (círculo en la pared)
   };
 }
 
@@ -140,6 +141,7 @@ export function commandFromConfig(cfg) {
       bend: s.bend ?? (shape === "corner" ? 90 : 180), split: s.split ?? 0.5, ratio: s.ratio ?? 2,
       z: (Number(s.z) || 0) / w, board: Number(s.controller) || 0,
     };
+    if (s.upright) out.upright = true;
     if (Number(s.gap_cm) > 0 && Number(s.segments) > 1) out.gap = Number(s.gap_cm) / 100 / w;
     return out;
   });
@@ -191,10 +193,10 @@ export class LightFx {
 
   // Punto de la luz en la sala: [x, y] en anchos (y: 0..aspect) y altura en anchos.
   stagePoint(si, t) {
-    const g = this.strips[si], [u, v] = shapeLocal(g, t), r = g.angle * Math.PI / 180;
+    const g = this.strips[si], [u, w] = shapeLocal(g, t), v = g.upright ? 0 : w, r = g.angle * Math.PI / 180;
     return [g.x + Math.cos(r) * u - Math.sin(r) * v, g.y * this.aspect + Math.sin(r) * u + Math.cos(r) * v];
   }
-  stageHeight(si, t) { const g = this.strips[si]; return g.z + shapeHeight(g, t); }
+  stageHeight(si, t) { const g = this.strips[si]; return g.z + (g.upright ? shapeLocal(g, t)[1] : shapeHeight(g, t)); }
   stageX(si, t) { return Math.max(0, Math.min(1, this.stagePoint(si, t)[0])); }
 
   expandZones(spec) {

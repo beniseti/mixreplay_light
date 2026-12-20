@@ -31,6 +31,7 @@ export const EN = {
   "Discoteca": "Club",
   "Club grande": "Big club",
   "Rave": "Rave",
+  "Habitación": "Bedroom",
   "Planta alta": "Upper floor",
   "Escalera": "Stairs",
   "Pórtico de focos": "Lighting truss",

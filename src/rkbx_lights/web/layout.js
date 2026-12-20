@@ -13,7 +13,7 @@ export const OBJECT_SIZE = { booth: [1.6, 0.7], speaker: [0.4, 0.4],
   platform: [4, 4], stairs: [2, 5], truss: [6, 0.6], tree: [3.5, 3.5], pine: [3, 3], plant: [0.9, 0.9] };      // decorado: scenery.js
 // Escenarios de ejemplo de la web de demostración: [id, nombre, archivo en static/].
 export const EXAMPLE_STAGES = [["discoteca", "Discoteca", "example_layout.json"], ["club", "Club grande", "example_club.json"],
-                               ["rave", "Rave", "example_rave.json"]];
+                               ["rave", "Rave", "example_rave.json"], ["habitacion", "Habitación", "example_room.json"]];
 export const BOARD_W_M = 0.30, BOARD_H_M = 0.16, ROOM_MARGIN = 0.2;
 export const MAX_HEIGHT_M = 20;
 export const MAX_GAP_CM = 1000;          // cable entre partes: como mucho 10 m (como layout.py)
@@ -79,7 +79,7 @@ export function geom(s) {
 
 // Punto t (0..1 desde la entrada de datos) de la tira, en metros: [x, y] en planta y altura.
 export function stripPoint(s, t, stage) {
-  const [u, v] = shapeLocal(geom(s), t), a = (Number(s.angle) || 0) * Math.PI / 180;
+  const [u, w] = shapeLocal(geom(s), t), v = s.upright ? 0 : w, a = (Number(s.angle) || 0) * Math.PI / 180;
   return [s.x * stage[0] + Math.cos(a) * u - Math.sin(a) * v, s.y * stage[1] + Math.sin(a) * u + Math.cos(a) * v];
 }
 // Píxel p (0..leds) → t del recorrido de la tira (con los cables entre partes).
@@ -95,7 +95,8 @@ export function pieces(s) {
   }
   return out;
 }
-export const stripHeight = (s, t) => (Number(s.z) || 0) + shapeHeight(geom(s), t);
+// upright (solo web, escenarios de ejemplo): la forma queda de pie, como un círculo colgado en la pared.
+export const stripHeight = (s, t) => (Number(s.z) || 0) + (s.upright ? shapeLocal(geom(s), t)[1] : shapeHeight(geom(s), t));
 
 export function boardPos(layout, i) {
   const c = layout.controllers[i] || {}, n = layout.controllers.length;

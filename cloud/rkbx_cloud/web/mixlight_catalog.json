@@ -1367,7 +1367,8 @@
   ],
   "stage": {
    "width_m": 14.0,
-   "depth_m": 10.0
+   "depth_m": 10.0,
+   "height_m": 4.8
   },
   "controllers": [
    {
@@ -1393,12 +1394,22 @@
   ],
   "objects": [
    {
+    "kind": "platform",
+    "x": 0.5,
+    "y": 0.12,
+    "angle": 0.0,
+    "width_m": 5.0,
+    "depth_m": 2.4,
+    "height_m": 0.4
+   },
+   {
     "kind": "booth",
     "x": 0.5,
     "y": 0.175,
     "angle": 0.0,
     "width_m": 2.4,
-    "depth_m": 0.8
+    "depth_m": 0.8,
+    "z": 0.4
    },
    {
     "kind": "speaker",
@@ -1431,6 +1442,42 @@
     "angle": 15.0,
     "width_m": 0.8,
     "depth_m": 0.8
+   },
+   {
+    "kind": "plant",
+    "x": 0.06,
+    "y": 0.06,
+    "angle": 0.0,
+    "width_m": 0.9,
+    "depth_m": 0.9,
+    "height_m": 1.8
+   },
+   {
+    "kind": "plant",
+    "x": 0.94,
+    "y": 0.06,
+    "angle": 0.0,
+    "width_m": 0.9,
+    "depth_m": 0.9,
+    "height_m": 1.8
+   },
+   {
+    "kind": "plant",
+    "x": 0.06,
+    "y": 0.94,
+    "angle": 0.0,
+    "width_m": 0.9,
+    "depth_m": 0.9,
+    "height_m": 1.6
+   },
+   {
+    "kind": "plant",
+    "x": 0.62,
+    "y": 0.95,
+    "angle": 0.0,
+    "width_m": 0.7,
+    "depth_m": 0.7,
+    "height_m": 1.4
    }
   ]
  },

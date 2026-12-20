@@ -91,7 +91,7 @@ export function createStage(target, layout, opts = {}) {
   let focus = ["strip", 0];
 
   // --- renderizador, escena, cámaras ------------------------------------------------------------
-  const renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true, canvas: target instanceof HTMLCanvasElement ? target : undefined });
+  const renderer = new THREE.WebGLRenderer({ antialias: true, canvas: target instanceof HTMLCanvasElement ? target : undefined });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.setClearColor(0x050407, 1);
   const canvas = renderer.domElement;
@@ -144,11 +144,6 @@ export function createStage(target, layout, opts = {}) {
   const haloMat = new THREE.PointsMaterial({ size: 0.75, map: glow, vertexColors: true, transparent: true,
                                              depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.9 });
   let floorMat = null;
-  let reflPts = null;                      // reflejo de los LEDs en el suelo brillante
-  const reflMat = new THREE.PointsMaterial({ size: 0.9, map: glow, vertexColors: true, transparent: true,
-                                             depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.22,
-                                             depthTest: false,          // está «debajo» del suelo: solo se pinta donde se ve suelo
-                                             stencilWrite: true, stencilFunc: THREE.EqualStencilFunc, stencilRef: 1 });
   const spillMats = [];                    // suelo y paredes que se tiñen con la luz de las tiras
   const itemSpill = [];                    // lo mismo en el decorado (árboles, plantas altas…)
   const spill = new THREE.Color();
@@ -160,7 +155,7 @@ export function createStage(target, layout, opts = {}) {
       if (obj.material) {
         (Array.isArray(obj.material) ? obj.material : [obj.material]).forEach(m => {
           if (m.map && m.map !== glow && !m.map.userData.shared) m.map.dispose();
-          if (m !== coreMat && m !== haloMat && m !== reflMat) m.dispose();
+          if (m !== coreMat && m !== haloMat) m.dispose();
         });
       }
     });
@@ -168,8 +163,8 @@ export function createStage(target, layout, opts = {}) {
   }
 
   // --- construcción ------------------------------------------------------------------------------
-  // Aspecto de club (pedido del usuario): sala a oscuras con paredes negras, suelo brillante que
-  // refleja las luces, la luz de las tiras tiñendo suelo y paredes, y un truss de focos arriba.
+  // Aspecto de club (pedido del usuario): sala a oscuras con paredes negras, suelo mate (sin reflejo,
+  // decisión del usuario, 20 dic 2026), la luz de las tiras tiñendo suelo y paredes, y un truss de focos arriba.
   function floorTexture() {
     const c = document.createElement("canvas"); c.width = c.height = 256;
     const g = c.getContext("2d");
@@ -202,8 +197,6 @@ export function createStage(target, layout, opts = {}) {
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), floorMat);
     floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
     floor.position.set(W / 2, 0, D / 2);
-    floorMat.stencilWrite = true; floorMat.stencilRef = 1; floorMat.stencilZPass = THREE.ReplaceStencilOp;
-    floor.renderOrder = 5;                            // después de lo opaco: marca solo el suelo que se ve
     roomGroup.add(floor);
     const edge = new THREE.BufferGeometry().setFromPoints([0, 0, W, 0, W, D, 0, D, 0, 0].reduce((a, v, i, arr) =>
       (i % 2 ? a : a.concat(new THREE.Vector3(arr[i], 0.002, arr[i + 1]))), []));
@@ -237,7 +230,8 @@ export function createStage(target, layout, opts = {}) {
     wallPlane(D, 0, D / 2, Math.PI / 2);
     wallPlane(D, W, D / 2, -Math.PI / 2);
     wallPlane(W, W / 2, D, Math.PI, front);
-    // truss de focos colgado del techo, a lo ancho, con unos focos PAR apagados
+    // truss de focos colgado del techo, a lo ancho, con unos focos PAR apagados (no en una habitación)
+    if (L.stage.look !== "room") {
     const trussMat = new THREE.MeshBasicMaterial({ color: 0x3a3a42 });
     const parMat = new THREE.MeshBasicMaterial({ color: 0x15151a });
     const lensMat = new THREE.MeshBasicMaterial({ color: 0x2a2620 });
@@ -254,6 +248,7 @@ export function createStage(target, layout, opts = {}) {
         const lens = new THREE.Mesh(new THREE.CircleGeometry(0.085, 16), lensMat);
         lens.position.set(x, wallH - 0.73, z + 0.07); lens.rotation.x = Math.PI / 2 + 0.5; walls.add(lens);
       }
+    }
     }
     }
     walls.visible = o.view !== "top";
@@ -344,14 +339,7 @@ export function createStage(target, layout, opts = {}) {
     corePts = new THREE.Points(g1, coreMat);
     haloPts = new THREE.Points(g2, haloMat);
     corePts.renderOrder = 2; haloPts.renderOrder = 1;
-    const g3 = new THREE.BufferGeometry();
-    const rpos = pos.slice();
-    for (let k = 0; k < n; k++) rpos[k * 3 + 1] = -rpos[k * 3 + 1];   // simétrico bajo el suelo
-    g3.setAttribute("position", new THREE.BufferAttribute(rpos, 3));
-    g3.setAttribute("color", g2.attributes.color);
-    reflPts = new THREE.Points(g3, reflMat);
-    reflPts.renderOrder = 0;
-    stripGroup.add(reflPts, haloPts, corePts);
+    stripGroup.add(haloPts, corePts);
 
     // cabina DJ, altavoces y decorado (referencia)
     L.objects.forEach((ob, i) => {
@@ -500,7 +488,6 @@ export function createStage(target, layout, opts = {}) {
     camera = o.view === "top" ? ortho : persp;
     const walls = roomGroup.getObjectByName("walls");
     if (walls) walls.visible = o.view !== "top";
-    if (reflPts) reflPts.visible = o.view !== "top" && !outdoor();
     const grid = roomGroup.getObjectByName("grid");
     if (grid) grid.visible = o.view === "top";
     fit();
@@ -838,11 +825,9 @@ export function createStage(target, layout, opts = {}) {
       const pxPerM = size()[1] / (2 * orthoBase / ortho.zoom) * renderer.getPixelRatio();
       coreMat.sizeAttenuation = false; haloMat.sizeAttenuation = false;
       coreMat.size = Math.max(2, 0.07 * pxPerM); haloMat.size = Math.max(8, 0.55 * pxPerM);
-      if (reflPts) reflPts.visible = false;
     } else {
       coreMat.sizeAttenuation = true; haloMat.sizeAttenuation = true;
       coreMat.size = 0.1; haloMat.size = 0.75;
-      if (reflPts) reflPts.visible = !outdoor();          // la hierba no refleja
     }
     paint(now);
     renderer.render(scene, camera);
