@@ -164,7 +164,7 @@ def test_each_controller_has_its_own_supply():
     assert not r["warnings"] and r["controllers"][0]["psu"] == "psu-12v-150" and r["controllers"][0]["max_w"] == 150
     r = sp.quote({"strips": [{"length_cm": 300}]}, None, st)       # 43 W por una salida de 3 A
     assert [w["code"] for w in r["warnings"]] == ["strip_power"] and r["warnings"][0]["params"]["max"] == "36"
-    r = sp.quote({"strips": [{"length_cm": 500}] * 4}, {"strip_type": "ws2811-12v-120"}, st)      # 481 W
+    r = sp.quote({"strips": [{"length_cm": 500}] * 4}, {"strip_type": "ws2811-12v-144"}, st)      # 577 W
     assert {w["code"] for w in r["warnings"]} == {"strip_power", "board_power", "no_psu"} and r["controllers"][0]["psu"] is None
 
 
@@ -433,6 +433,15 @@ def test_cable_between_parts_adds_cable_and_connectors():
     a, b = sp.quote(base, {}, st), sp.quote(gap, {}, st)
     assert abs(qty(b, "cable") - qty(a, "cable") - 1.0) < 1e-6          # 2 uniones × 50 cm
     assert qty(b, "connector") - qty(a, "connector") == 4
+
+
+def test_densities_and_old_120_upgraded():
+    """Decisión del usuario (20 dic 2026): no hay tiras de 120 LED/m, son de 144."""
+    assert [t["leds_per_m"] for t in sp.DEFAULT_SETTINGS["strip_types"]] == [30, 60, 144]
+    old = copy.deepcopy(sp.DEFAULT_SETTINGS)
+    old["strip_types"][2] = {**old["strip_types"][2], "id": "ws2811-12v-120", "leds_per_m": 120}
+    st = sp.validate_settings(old)
+    assert [t["id"] for t in st["strip_types"]][2] == "ws2811-12v-144"
 
 
 def test_printed_profile_in_whole_pieces_and_public_density():

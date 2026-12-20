@@ -68,9 +68,11 @@ DEFAULT_SETTINGS: dict[str, Any] = {
         {"id": "ws2811-12v-60", "label": "WS2811 12 V · 60 LED/m", "label_en": "WS2811 12 V · 60 LEDs/m",
          "leds_per_m": 60, "leds_per_pixel": 3, "leds_per_cut": 3, "volts": 12, "watts_per_m": 14.4,
          "cost_per_m": 4.2, "margin_pct": None, "price_per_m": None, "default": True},
-        {"id": "ws2811-12v-120", "label": "WS2811 12 V · 120 LED/m", "label_en": "WS2811 12 V · 120 LEDs/m",
-         "leds_per_m": 120, "leds_per_pixel": 3, "leds_per_cut": 3, "volts": 12, "watts_per_m": 24.0,
-         "cost_per_m": 7.9, "margin_pct": None, "price_per_m": None, "default": False},
+        # 144 LED/m (decisión del usuario, 20 diciembre 2026: «120 LED no existe, son 144»); consumo y coste
+        # estimados (0,2 W por LED como las demás), pendientes de la hoja del proveedor
+        {"id": "ws2811-12v-144", "label": "WS2811 12 V · 144 LED/m", "label_en": "WS2811 12 V · 144 LEDs/m",
+         "leds_per_m": 144, "leds_per_pixel": 3, "leds_per_cut": 3, "volts": 12, "watts_per_m": 28.8,
+         "cost_per_m": 9.5, "margin_pct": None, "price_per_m": None, "default": False},
     ],
     # Perfiles. El primero es el básico: lo llevan todas las formas que no admiten el elegido
     "finishes": [
@@ -168,10 +170,16 @@ def _num(v, default=None):
 
 def _upgrade(data: dict) -> dict:
     """Versiones guardadas antes del 16 diciembre 2026: la placa pasa de 5 A a la de 150 W, y las de antes
-    de calcular por metro reciben los perfiles nuevos; el resto de costes se conserva."""
+    de calcular por metro reciben los perfiles nuevos; el resto de costes se conserva. La tira de 120 LED/m
+    pasa a la de 144 (20 diciembre 2026)."""
     board = data.get("board")
     if isinstance(board, dict) and "max_amps_strip" not in board and board.get("max_amps") == 5:
         data = {**data, "board": {**board, "max_amps": DEFAULT_SETTINGS["board"]["max_amps"]}}
+    types = data.get("strip_types")
+    if isinstance(types, list) and any(isinstance(t, dict) and t.get("id") == "ws2811-12v-120" for t in types):
+        new = next(t for t in DEFAULT_SETTINGS["strip_types"] if t["id"] == "ws2811-12v-144")
+        data = {**data, "strip_types": [copy.deepcopy(new) if isinstance(t, dict) and t.get("id") == "ws2811-12v-120"
+                                        else t for t in types]}
     fins = data.get("finishes")
     if not isinstance(fins, list) or not any(isinstance(f, dict) and "straight_part" in f for f in fins):
         return data
