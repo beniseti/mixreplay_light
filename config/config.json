@@ -235,15 +235,28 @@
           }
         }
       ],
-      "breakdown": {
-        "fx": "twinkle",
-        "params": {
-          "color": "$secondary",
-          "color2": "$primary",
-          "density": 0.15,
-          "bpm": "live"
+      "breakdown": [
+        {
+          "fx": "twinkle",
+          "params": {
+            "color": "$secondary",
+            "color2": "$primary",
+            "density": 0.15,
+            "bpm": "live"
+          }
+        },
+        {
+          "fx": "follow",
+          "params": {
+            "color": "$secondary",
+            "dur_ms": "until_next",
+            "bpm": "live",
+            "beats": 4,
+            "accel_beats": 0,
+            "strobe_beats": 0
+          }
         }
-      },
+      ],
       "buildup": {
         "fx": "build",
         "params": {

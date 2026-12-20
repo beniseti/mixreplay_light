@@ -32,7 +32,7 @@ from pathlib import Path
 from .analysis import TrackAnalysis
 from .commands import LightCommand
 
-FORMAT_VERSION = 15  # 15: «follow» a velocidad constante, acelera al final y strobe · 14: pre-drop alterna strobe y «follow» · 13: Chorus seguidos con un solo efecto (mínimo 32 compases) y sin efectos repetidos · 12: strobe 3 beats + apagón 1, drops que empiezan fuerte (punch), build de trozos y subida suave · 11: golpes sueltos (apagón → destello) · 10: drops con «floor: 0» (oscuridad → luz) · 9: prebuild solo con Up → Up → drop · 8: apagón de 3 beats · 7: subidas encadenadas (prebuild) · 6: minidrops · 2: estructura · 3: apagón + drop en movimiento · 4: siempre en movimiento · 5: paleta por tema e intensidad de drops
+FORMAT_VERSION = 16  # 16: breakdowns alternan destellos y «follow» lento · 15: «follow» a velocidad constante, acelera al final y strobe · 14: pre-drop alterna strobe y «follow» · 13: Chorus seguidos con un solo efecto (mínimo 32 compases) y sin efectos repetidos · 12: strobe 3 beats + apagón 1, drops que empiezan fuerte (punch), build de trozos y subida suave · 11: golpes sueltos (apagón → destello) · 10: drops con «floor: 0» (oscuridad → luz) · 9: prebuild solo con Up → Up → drop · 8: apagón de 3 beats · 7: subidas encadenadas (prebuild) · 6: minidrops · 2: estructura · 3: apagón + drop en movimiento · 4: siempre en movimiento · 5: paleta por tema e intensidad de drops
 
 
 @dataclass
@@ -255,8 +255,11 @@ DEFAULT_RULES: dict[str, object] = {
         {"fx": "chase", "params": {"color": "$secondary", "bpm": "live", "beats": 1}},
         {"fx": "alternate", "params": {"color": "$accent", "color2": "$secondary", "bpm": "live"}},
     ],
-    "breakdown": {"fx": "twinkle", "params": {"color": "$secondary", "color2": "$primary", "density": 0.15,
-                                              "bpm": "live"}},
+    # Breakdowns (partes de bajo contraste): se alternan los destellos con un «follow» lento, que da
+    # vueltas por cada tira sin acelerar ni strobe (pedido del usuario, 20 dic 2026).
+    "breakdown": [{"fx": "twinkle", "params": {"color": "$secondary", "color2": "$primary", "density": 0.15,
+                                               "bpm": "live"}},
+                  {"fx": "follow", "params": {"color": "$secondary", "dur_ms": "until_next", "bpm": "live", "beats": 4, "accel_beats": 0, "strobe_beats": 0}}],
     # Subida que acaba en drop: trozos que se encienden al azar hasta llenarlo todo (luego el strobe).
     "buildup": {"fx": "build", "params": {"color": "blanco", "dur_ms": "until_next"}},
     # Subida que NO acaba en drop: la versión ligera (pedido del usuario: «hacer otro build más ligero»).
@@ -330,8 +333,9 @@ AMBIENT_RULES: dict[str, object] = {
         {"fx": "chase", "params": {"color": "$secondary", "bpm": "live", "beats": 2, "floor": 0.25}},
         {"fx": "wave", "params": {"color": "$accent", "color2": "$secondary", "bpm": "live", "beats": 2}},
     ],
-    "breakdown": {"fx": "twinkle", "params": {"color": "$secondary", "color2": "$primary", "density": 0.08,
-                                              "floor": 0.15, "bpm": "live"}},
+    "breakdown": [{"fx": "twinkle", "params": {"color": "$secondary", "color2": "$primary", "density": 0.08,
+                                               "floor": 0.15, "bpm": "live"}},
+                  {"fx": "follow", "params": {"color": "$secondary", "dur_ms": "until_next", "bpm": "live", "beats": 8, "accel_beats": 0, "strobe_beats": 0}}],
     "buildup": {"fx": "build_light", "params": {"color": "$secondary", "dur_ms": "until_next"}},
     "prebuild": {"fx": "build_light", "params": {"color": "$secondary", "dur_ms": "until_next"}},
     "pre_drop": {"fx": None, "params": {}, "beats": 3},

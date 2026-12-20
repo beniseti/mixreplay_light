@@ -515,6 +515,15 @@ def test_default_backgrounds_always_move():
             assert "zones" not in rule["params"], key      # ninguna zona se queda sin efecto
 
 
+def test_breakdowns_alternate_twinkle_and_slow_follow():
+    """20 dic 2026: en las partes de bajo contraste (breakdowns), un follow lento sin acelerar ni strobe."""
+    from rkbx_lights.show import AMBIENT_RULES, DEFAULT_RULES, pick_rule
+    for rules in (DEFAULT_RULES, AMBIENT_RULES):
+        assert [pick_rule(rules, "breakdown", k)["fx"] for k in range(3)] == ["twinkle", "follow", "twinkle"]
+        slow = pick_rule(rules, "breakdown", 1)["params"]
+        assert slow["accel_beats"] == 0 and slow["strobe_beats"] == 0 and slow["beats"] >= 4
+
+
 def test_pre_drop_alternates_strobe_and_follow():
     """20 dic 2026: antes del drop se alterna el strobe con «follow» (se persigue y acaba en strobe)."""
     from rkbx_lights.show import effective_rules, pick_rule
