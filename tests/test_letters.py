@@ -59,3 +59,17 @@ def test_letter_stl(tmp_path):
     assert all(any(c in ln for c in "×x") for ln in lines if ".stl" in ln)
     size = (tmp_path / "letra_A.stl").stat().st_size
     assert 84 < size < 5_000_000
+
+
+def test_every_letter_fits_the_printer():
+    """Impresora del usuario: 18 × 18 × 18 cm; nada puede pasar de ahí."""
+    np = pytest.importorskip("numpy")
+    from rkbx_lights.letters_stl import LetterOptions, diffuser_heights, letter_heights
+    o = LetterOptions()
+    for ch in L.FONT:
+        if ch == " ":
+            continue
+        for h, _, _ in (letter_heights(ch, o), diffuser_heights(ch, o)):
+            ys, xs = (h > 0).nonzero()
+            assert (np.ptp(xs) + 1) * o.res <= 180 and (np.ptp(ys) + 1) * o.res <= 180, ch
+            assert h.max() <= 180

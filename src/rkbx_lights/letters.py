@@ -16,7 +16,7 @@ import json
 import math
 from pathlib import Path
 
-LETTER_H_M = 0.16          # alto de una letra impresa (una sola altura, decisión del usuario)
+LETTER_H_M = 0.11          # alto de las mayúsculas: una sola altura; 11 cm para que la W quepa en la impresora de 18 × 18 × 18 cm del usuario
 GRID_H = 6                 # alto de las mayúsculas, en unidades de la fuente
 MAX_CHARS = 16
 LEDS_PER_LETTER = 10       # píxeles por letra por defecto (WS2811 12 V: 1 píxel = 3 LEDs)

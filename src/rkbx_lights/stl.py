@@ -36,7 +36,7 @@ class StlOptions:
     back: float = 2.4             # espalda de las piezas colgadas (detrás de la tira)
     hook_hole: float = 7.0        # hueco del gancho y de su entrada (cable ya tensado)
     hook_width: float = 12.0      # largo del gancho a lo largo de la pieza
-    bed_mm: float = 220.0         # lado útil de la cama de la impresora
+    bed_mm: float = 180.0         # lado útil de la cama de la impresora
     base_diameter: float = 160.0  # base cónica de la columna (más ancha = aguanta mejor de pie)
     base_height: float = 28.0
     base_wall: float = 4.0        # paredes del encaje de la columna

@@ -42,7 +42,7 @@ CM_PER_LED = 5.0          # largo por defecto de un punto de luz (layout.CM_PER_
 SHAPES = ("line", "vline", "arc", "circle", "corner", "rect", "text")
 # Texto LED (rkbx_lights/letters.py; un test comprueba que coincide): recorrido de los trazos de cada
 # carácter en unidades de rejilla (1 unidad = alto de letra / 6) y el alto de la letra impresa.
-LETTER_H_CM = 16.0
+LETTER_H_CM = 11.0
 LETTER_UNITS = {'A': 14.994, 'B': 18.781, 'C': 12.896, 'D': 11.835, 'E': 14.371, 'F': 10.079, 'G': 17.011, 'H': 12.14, 'I': 4.06, 'J': 7.892, 'K': 15.571, 'L': 7.395, 'M': 18.907, 'N': 13.153, 'O': 10.474, 'P': 12.302, 'Q': 17.923, 'R': 16.395, 'S': 14.807, 'T': 8.518, 'U': 11.255, 'V': 11.214, 'W': 17.521, 'X': 17.955, 'Y': 11.214, 'Z': 14.027, '0': 10.734, '1': 9.943, '2': 11.292, '3': 12.45, '4': 12.472, '5': 14.07, '6': 16.193, '7': 8.62, '8': 16.502, '9': 16.301, '-': 0.82, '!': 2.44, '?': 6.229, ' ': 0}
 SHOP_SHAPES = SHAPES + ("path", "chain")      # dibujada (simulador) y compuesta: no están en lights.layout
 STRAIGHT = ("line", "vline")                  # las únicas con perfil de aluminio

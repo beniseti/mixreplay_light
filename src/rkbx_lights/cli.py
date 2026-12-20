@@ -481,7 +481,7 @@ def register(sub) -> None:
     sp.add_argument("--layout", action="store_true",
                     help="Además, qué módulos imprimir para cada tira del montaje (la vertical, a su medida)")
     sp.add_argument("--sample", action="store_true", help="Como --layout, con una tira de 70 cm de cada forma")
-    sp.add_argument("--bed", type=float, default=220.0, help="Lado útil de la cama de la impresora (mm)")
+    sp.add_argument("--bed", type=float, default=180.0, help="Lado útil de la cama de la impresora (mm)")
     sp.add_argument("--strip-width", type=float, default=12.0, help="Ancho de la tira LED (mm)")
     sp.add_argument("--no-diffuser", action="store_true", help="Sin difusor")
     sp.add_argument("--clearance", type=float, default=0.3, help="Holgura de los encajes (mm)")

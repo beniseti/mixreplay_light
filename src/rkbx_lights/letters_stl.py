@@ -99,7 +99,8 @@ def letter_heights(ch: str, o: LetterOptions | None = None) -> tuple[np.ndarray,
     c = adv / 2                                               # centro de la letra en x
     pl_top, pl_bot = -o.outer + 3.0, -o.outer + 3.0 - o.plinth_h
     x0, x1 = c - adv / 2 - 0.5, c + adv / 2 + 11.0
-    y0, y1 = pl_bot - 1.0, L.GRID_H * u + o.outer + 1.0
+    ys_ = [y for p in L.OUTLINE[ch] for _, y in p] or [0.0]
+    y0, y1 = min(pl_bot, min(ys_) * u - o.outer) - 1.0, max(ys_) * u + o.outer + 1.0
     xs = np.arange(x0, x1, o.res) + o.res / 2
     ys = np.arange(y0, y1, o.res) + o.res / 2
     px, py = np.meshgrid(xs, ys)
@@ -201,7 +202,7 @@ def letter_parts(chars: str | None = None, o: LetterOptions | None = None) -> li
 
 
 HOW = [
-    "Letras LED (diseño propio, 16 cm de alto). Una pieza por letra + su difusor.",
+    "Letras LED (diseño propio, 11 cm de alto; todas caben en 18 × 18 × 18 cm). Una pieza por letra + su difusor.",
     "Imprimir: PLA o PETG negro, capa 0,2 mm, sin soportes, tumbada con la espalda en la cama.",
     "Difusor: PLA blanco, plano. Entra a presión entre las paredes del canal.",
     "Tira: se pega en el fondo del canal siguiendo el trazo, desde el agujero de entrada hasta el de salida.",

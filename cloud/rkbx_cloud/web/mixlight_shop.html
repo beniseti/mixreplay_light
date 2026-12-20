@@ -246,10 +246,10 @@ function fitStrip(s) {
     const [w, h] = rectSides(s);
     s.length_cm = 2 * (w + h); s.ratio = w / h;
   } else if (shape === "chain") FIG.fitChain(s.pieces || []);
-  else if (shape === "text") {                 // letras impresas de 16 cm: una pieza por letra (rkbx_lights/letters.py)
+  else if (shape === "text") {                 // letras impresas de 11 cm: una pieza por letra (rkbx_lights/letters.py)
     s.text = cleanText(s.text);
     const n = [...s.text].filter((c) => c !== " ").length;
-    s.length_cm = Math.round(([...s.text].length * 5 - 1) * 16 / 6);
+    s.length_cm = Math.round(([...s.text].length * 5 - 1) * 11 / 6);
     s.segments = s.letter_zones === false ? 1 : Math.max(1, n);
   } else s.length_cm = Math.min(2000, snap(lengthOf(s)));
   return s;

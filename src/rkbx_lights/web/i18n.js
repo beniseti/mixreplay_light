@@ -60,7 +60,7 @@ export const EN = {
   "Rectángulo": "Rectangle",
   "Vertical": "Vertical",
   "Texto": "Text",
-  "Letras de 16 cm, una pieza impresa por letra.": "16 cm letters, one printed piece per letter.",
+  "Letras de 11 cm, una pieza impresa por letra.": "11 cm letters, one printed piece per letter.",
   "Se ilumina": "Lights up",
   "Letra a letra": "Letter by letter",
   "Todo el texto a la vez": "The whole text at once",
