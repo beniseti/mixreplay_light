@@ -149,6 +149,18 @@ uint8_t brightnessFromPercent(float pct) {
   return (uint8_t)(v < 1 ? 1 : (v > 255 ? 255 : v + 0.5f));
 }
 
+uint8_t powerScale(const RGB* const* out, const StripLayout* strips, int n, float maxWatts, float pixelWatts,
+                   float* watts) {
+  uint32_t sum = 0;                                 // suma de canales (0..255 cada uno)
+  for (int s = 0; s < n; ++s)
+    for (int i = 0; i < strips[s].pixels; ++i) sum += out[s][i].r + out[s][i].g + out[s][i].b;
+  float w = sum * (pixelWatts / (3.0f * 255.0f));
+  if (watts) *watts = w;
+  if (maxWatts <= 0 || w <= maxWatts) return 255;
+  int k = (int)(256.0f * maxWatts / w) - 1;         // hacia abajo: nunca se pasa del límite
+  return (uint8_t)(k < 0 ? 0 : k);
+}
+
 uint64_t parseZones(const char* spec, const StripLayout* strips, int n) {
   uint8_t segs[MAX_GLOBAL_STRIPS];
   if (n > MAX_GLOBAL_STRIPS) n = MAX_GLOBAL_STRIPS;

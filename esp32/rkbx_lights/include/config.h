@@ -35,12 +35,14 @@
 #define LED_OUTPUT_BITBANG 0
 #endif
 
-// Brillo global (0-255) y límite de consumo (FastLED baja el brillo si se pasaría).
-// Un píxel WS2811 de 12 V a blanco total gasta ~60 mA a 12 V: 3 × 14 píxeles ≈ 2,5 A (30 W),
-// muy por debajo de la fuente de 150 W (12,5 A). El límite queda solo como protección.
+// Brillo global (0-255) y límite de potencia (decisión del usuario, 21 diciembre 2026: placa con jack
+// redondo y fuente de 80 W, hasta 10 m de tira). Antes de enviar cada imagen se calcula lo que gastaría y,
+// si pasa de POWER_MAX_WATTS, se baja el brillo de esa imagen lo justo (rl::powerScale). Un píxel WS2811
+// de 12 V (3 LEDs) en blanco al 100 % gasta ~60 mA = 0,72 W (14,4 W/m con 60 LED/m). Se cambia sin
+// reprogramar con la orden «vatios N» del monitor serie (0 = sin límite).
 #define BRIGHTNESS 255
-#define POWER_VOLTS 12
-#define POWER_MAX_MILLIAMPS 10000
+#define POWER_MAX_WATTS 80
+#define PIXEL_WATTS 0.72f
 
 // Fotogramas por segundo del dibujo.
 #define FRAMES_PER_SECOND 200

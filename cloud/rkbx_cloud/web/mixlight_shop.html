@@ -373,12 +373,12 @@ function render() {
   r.controllers.forEach((c, i) => {
     const el = $("builder").querySelector(`[data-power="${i}"]`);
     if (!el) return;
-    const w = Math.min(100, c.watts / c.max_w * 100), over = c.watts > c.max_w;
-    el.innerHTML = `<div class="row" style="justify-content:space-between"><span>${c.meters.toLocaleString(LOCALE)} m · gasta ${Math.ceil(c.watts)} W de ${Math.round(c.max_w)} W</span>
-      <span class="muted">${c.psu_watts ? `Fuente de ${c.psu_watts} W` : "Ninguna fuente llega"}</span></div>
+    const w = Math.min(100, c.meters / c.max_m * 100), over = c.meters > c.max_m;
+    el.innerHTML = `<div class="row" style="justify-content:space-between"><span>${c.meters.toLocaleString(LOCALE)} m de ${c.max_m.toLocaleString(LOCALE)} m</span>
+      <span class="muted">${c.psu_watts ? `Fuente de ${c.psu_watts} W` : "Ninguna fuente llega"}${!over && c.watts > c.max_w ? " · destellos blancos algo más flojos" : ""}</span></div>
       <div class="meter ${over ? "over" : ""}"><i style="width:${w}%"></i></div>`;
   });
-  $("warnings").innerHTML = r.warnings.map((w) => `<div class="warn ${/no_psu|board_power|too_many/.test(w.code) ? "bad" : ""}">${esc(w.text)}</div>`).join("");
+  $("warnings").innerHTML = r.warnings.map((w) => `<div class="warn ${/no_psu|board_length|too_many/.test(w.code) ? "bad" : ""}">${esc(w.text)}</div>`).join("");
   drawStage();
 }
 

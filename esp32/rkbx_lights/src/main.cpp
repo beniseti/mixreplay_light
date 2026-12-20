@@ -466,6 +466,18 @@ static void fixPins(rl::StripLayout* l, int n) {
 // Envío a las tiras
 // ---------------------------------------------------------------------------
 static uint8_t outBrightness = BRIGHTNESS;   // brillo global (0-255), lo aplica el envío
+static float maxWatts = POWER_MAX_WATTS;     // límite de potencia (orden «vatios»; 0 = sin límite)
+static float peakWatts = 0;                  // lo más que se ha pedido desde la última estadística
+static uint32_t limitedFrames = 0;           // imágenes que se han bajado por el límite
+
+// Brillo de salida de la imagen actual para no pasar de maxWatts (no toca los píxeles).
+static uint8_t powerLimitedBrightness() {
+  float w = 0;
+  uint8_t k = rl::powerScale(ledPtrs, engine.layout(), engine.stripCount(), maxWatts, PIXEL_WATTS, &w);
+  if (w > peakWatts) peakWatts = w;
+  if (k < 255) ++limitedFrames;
+  return k;
+}
 
 #if LED_OUTPUT_BITBANG
 #include "soc/gpio_struct.h"
@@ -516,6 +528,7 @@ static void setupWire() {
 }
 
 static void showLeds() {
+  outBrightness = powerLimitedBrightness();
   // Tiempos (ns) como FastLED: 800 kHz → 0: 320 alto + 960 bajo, 1: 640 + 640.
   // 400 kHz (tiras lentas) → el doble.
   const uint32_t mhz = getCpuFrequencyMhz();
@@ -534,7 +547,10 @@ static void showLeds() {
 }
 
 #else
-static void showLeds() { FastLED.show(); }
+static void showLeds() {
+  FastLED.setBrightness(powerLimitedBrightness());
+  FastLED.show();
+}
 #endif
 
 // La intensidad máxima la aplica el motor luz a luz (los destellos pueden ir por encima);
@@ -776,7 +792,7 @@ static bool serialCommand(char* line) {
   int n = 0;
   if (!strcmp(line, "?") || !strcmp(line, "help") || !strcmp(line, "ayuda")) {
     Serial.println("Ordenes: khz 400|800 · fps N · pixels N · rojo|verde|azul|blanco|negro · "
-                   "wifi off|on · tx bajo|medio|alto · pin N 1|0 · probar N M · info · v (registro). O un JSON como los de la app.");
+                   "wifi off|on · tx bajo|medio|alto · vatios N · pin N 1|0 · probar N M · info · v (registro). O un JSON como los de la app.");
     return true;
   }
   if (!strcmp(line, "info")) {
@@ -785,7 +801,22 @@ static bool serialCommand(char* line) {
                   wifiDisabled ? "Wi-Fi apagado" : (stationMode ? WiFi.localIP().toString().c_str()
                                                                : WiFi.softAPIP().toString().c_str()),
                   engine.stripCount(), framesPerSecond, slowStrips ? "400" : "800", engine.brightness());
+    if (maxWatts > 0)
+      Serial.printf("Límite de potencia: %.0f W (%.2f W por luz en blanco)\n", maxWatts, PIXEL_WATTS);
+    else
+      Serial.println("Límite de potencia: sin límite");
     printLayout("ahora");
+    return true;
+  }
+  if (sscanf(line, "vatios %d", &n) == 1) {
+    // Lo que da la fuente del controlador: la placa con jack redondo, 80 W (Mean Well GST90A12).
+    n = n < 0 ? 0 : (n > 300 ? 300 : n);
+    maxWatts = (float)n;
+    prefs.putUShort("maxw", (uint16_t)n);
+    if (n)
+      Serial.printf("Límite de potencia: %d W (guardado)\n", n);
+    else
+      Serial.println("Sin límite de potencia (guardado). Ojo: la fuente puede cortar en un strobe blanco.");
     return true;
   }
   if (sscanf(line, "khz %d", &n) == 1) {
@@ -897,13 +928,14 @@ void setup() {
   // Intensidad máxima: la última enviada desde la app (en %), o BRIGHTNESS de config.h.
   uint8_t savedPct = prefs.getUChar("bright", 255);
   uint8_t savedFlash = prefs.getUChar("flashb", 100);
+  uint16_t savedW = prefs.getUShort("maxw", 0xFFFF);
+  if (savedW != 0xFFFF) maxWatts = savedW;
   setOutBrightness(savedPct <= 100 ? rl::brightnessFromPercent(savedPct) : BRIGHTNESS,
                    rl::brightnessFromPercent(savedFlash <= 100 ? savedFlash : 100));
 #if LED_OUTPUT_BITBANG
   setupWire();
   Serial.println("Envío a las tiras: propio (sin interrupciones del Wi-Fi)");
 #else
-  FastLED.setMaxPowerInVoltsAndMilliamps(POWER_VOLTS, POWER_MAX_MILLIAMPS);
   FastLED.setDither(DISABLE_DITHER);          // sin parpadeo de tramado a alta tasa de refresco
   Serial.println("Envío a las tiras: FastLED (RMT)");
 #endif
@@ -976,10 +1008,13 @@ void loop() {
   }
 
   if (now - lastStats >= 10000) {
-    Serial.printf("[%lus] paquetes %lu · inválidos %lu · perdidos %lu · %lu fps · sync %.1f BPM\n",
+    Serial.printf("[%lus] paquetes %lu · inválidos %lu · perdidos %lu · %lu fps · sync %.1f BPM · pico %.0f W%s\n",
                   (unsigned long)(now / 1000), (unsigned long)packetsReceived,
                   (unsigned long)packetsInvalid, (unsigned long)packetsDropped,
-                  (unsigned long)(frames * 1000 / (now - lastStats + 1)), engine.lastSyncBpm());
+                  (unsigned long)(frames * 1000 / (now - lastStats + 1)), engine.lastSyncBpm(), peakWatts,
+                  limitedFrames ? " (limitado)" : "");
+    peakWatts = 0;
+    limitedFrames = 0;
     frames = 0;
     lastStats = now;
   }

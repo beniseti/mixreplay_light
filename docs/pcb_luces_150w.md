@@ -1,5 +1,8 @@
 # PCB de las luces para 150 W (la que se monta a mano con el ESP32 DevKit)
 
+> **Sustituida** (21 de diciembre de 2026) por la de [80 W con jack redondo](pcb_luces_80w.md): el controlador tiene que ser plug and
+> play. Esta queda por si algún día hace falta más potencia con borna de tornillos.
+
 La misma electrónica que [pcb_luces.md](pcb_luces.md) (ESP32 DevKit de 38 pines en zócalos, 74AHCT125, una borna por tira,
 mismos pines), pero aguanta **12,5 A a 12 V = 150 W** en lugar de 5 A. Mide **100 × 84 mm**, 2 caras, y todo es de inserción.
 

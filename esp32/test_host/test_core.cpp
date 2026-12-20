@@ -605,6 +605,24 @@ int main() {
     CHECK(on > 0 && on < 20);
   }
 
+  // --- límite de potencia: 10 m de 60 LED/m = 200 píxeles en 2 tiras (0,72 W cada uno en blanco)
+  {
+    static RGB a[100], b2[100];
+    RGB* out[2] = {a, b2};
+    StripLayout st[2] = {{100, 1, 0}, {100, 1, 0}};
+    for (int i = 0; i < 100; ++i) a[i] = b2[i] = RGB{255, 255, 255};
+    float w = 0;
+    uint8_t k = powerScale(out, st, 2, 80.0f, 0.72f, &w);
+    CHECK(fabsf(w - 144.0f) < 0.01f);                       // todo en blanco pediría 144 W
+    float after = 144.0f * ((255 * (k + 1)) >> 8) / 255.0f; // lo que sale con ese brillo
+    CHECK(after <= 80.0f && after > 77.0f);                 // justo por debajo de 80 W
+    CHECK(a[0].r == 255);                                   // los píxeles no cambian
+    for (int i = 0; i < 100; ++i) a[i] = b2[i] = RGB{255, 0, 0};   // rojo puro: 48 W, no se toca
+    CHECK(powerScale(out, st, 2, 80.0f, 0.72f, &w) == 255 && fabsf(w - 48.0f) < 0.01f);
+    for (int i = 0; i < 100; ++i) a[i] = b2[i] = RGB{255, 255, 255};
+    CHECK(powerScale(out, st, 2, 0.0f, 0.72f) == 255);      // sin límite
+  }
+
   if (failures) {
     printf("%d fallos\n", failures);
     return 1;

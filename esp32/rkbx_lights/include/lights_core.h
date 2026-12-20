@@ -111,6 +111,13 @@ Fx parseFx(const char* name);
 // Intensidad máxima (0..100 %) → brillo de FastLED (0..255) con curva perceptiva (cuadrática):
 // así los valores bajos se pueden ajustar con detalle (pedido del usuario: sitios muy oscuros).
 uint8_t brightnessFromPercent(float pct);
+// Límite de potencia (decisión del usuario, 21 diciembre 2026: placa con jack redondo de 80 W y hasta 10 m
+// de tira). Calcula lo que gastaría la imagen (pixelWatts = un píxel en blanco al 100 %; cada canal es un
+// tercio) y devuelve el brillo de salida (0..255, como FastLED.setBrightness: valor × (b + 1) / 256) que la
+// deja justo por debajo de maxWatts; 255 = no hace falta bajar. No cambia los píxeles (así una imagen que se
+// vuelve a enviar sin redibujar no se oscurece cada vez). maxWatts <= 0 = sin límite. watts = lo que pediría.
+uint8_t powerScale(const RGB* const* out, const StripLayout* strips, int n, float maxWatts, float pixelWatts,
+                   float* watts = nullptr);
 bool parseColor(const char* text, RGB& out);           // nombre (es/en) o #rrggbb
 // "all", "odd"/"impares", "even"/"pares", "strip:N"/"tira:N", "section:N"/"seccion:N", "1,5,9".
 // Las zonas se numeran tira a tira (tira 1: 1..s1, tira 2: s1+1..). «section:N» = el segmento N

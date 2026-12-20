@@ -111,10 +111,12 @@ EN = {
     "El controlador {n} no tiene tiras": "Controller {n} has no strips",
     "La tira {n} gasta {watts} W y cada salida aguanta {max} W: hazla más corta o divídela en dos":
         "Strip {n} uses {watts} W and each output can handle {max} W: make it shorter or split it in two",
-    "Las tiras del controlador {n} gastan {watts} W y cada controlador aguanta {max} W: "
-    "pasa alguna a otro controlador":
-        "The strips on controller {n} use {watts} W and each controller can handle {max} W: "
-        "move one to another controller",
+    "El controlador {n} lleva {m} m de tira y cada uno admite {max} m: pasa alguna tira a otro controlador":
+        "Controller {n} has {m} m of strip and each one takes {max} m: move a strip to another controller",
+    "Controlador {n}: con todo en blanco pediría {watts} W y su fuente da {max} W. "
+    "El controlador lo limita solo: los destellos blancos saldrán algo más flojos":
+        "Controller {n}: with everything at full white it would draw {watts} W and its power supply gives {max} W. "
+        "The controller limits it on its own: white flashes will be a little dimmer",
     "Hacen falta {boards} controladores y Mixlight usa como mucho {max} a la vez":
         "{boards} controllers are needed and Mixlight uses up to {max} at once",
     "Ninguna fuente de {volts} V del catálogo da los {watts} W del controlador {n}":

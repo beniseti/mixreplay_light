@@ -15,8 +15,11 @@ Cálculo (:func:`quote`), **todo por metro**:
 - **Controlador**: lleva hasta ``board.max_strips`` (4) tiras y **siempre su propia fuente**. Uno por
   cada ``controllers[]`` (al menos uno) y los que hagan falta si alguno pasa de ese número de tiras.
 - **Fuente de cada controlador**: vatios por metro × metros de sus tiras + vatios de la placa, ×
-  (1 + margen de potencia) → la más pequeña del catálogo con la tensión de la tira que lo cubra.
-  Aviso si sus tiras gastan más de lo que aguanta la placa (``board.max_amps``) o una tira más de lo que aguanta su salida (``board.max_amps_strip``).
+  (1 + margen de potencia), como mucho lo que admite la placa (``board.max_amps``: jack redondo de 80 W)
+  → la más pequeña del catálogo con la tensión de la tira que lo cubra. Si con todo en blanco pedirían
+  más, el firmware baja el brillo de esa imagen (límite de potencia) y se avisa de que los destellos blancos
+  saldrán más flojos. Cada controlador lleva como mucho ``board.max_m`` metros (10) y cada tira lo que
+  aguanta su salida (``board.max_amps_strip``).
 - **Tira**: el largo se redondea hacia arriba al **corte mínimo** (``leds_per_cut`` LEDs); los
   **puntos de luz** son LEDs / ``leds_per_pixel`` (WS2811 de 12 V: 1 chip cada 3 LEDs).
 - **Forma**: una de las de ``lights.layout`` o **compuesta** (``shape: "chain"``, ``pieces``: recta,
@@ -58,7 +61,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "default_margin_pct": 60.0,
     "power": {"margin_pct": 25.0, "board_watts": 1.0},
     # Placa de 150 W (docs/pcb_luces_150w.md): 4 salidas, 12,5 A en total y 3 A por tira (su conector JST-SM)
-    "board": {"part": "board", "max_strips": 4, "max_amps": 12.5, "max_amps_strip": 3.0},
+    # Placa con jack redondo (decisión del usuario, 21 diciembre 2026): fuente de 80 W (6,67 A) y hasta 10 m.
+    "board": {"part": "board", "max_strips": 4, "max_amps": 6.67, "max_amps_strip": 3.0, "max_m": 10.0},
     "cables": {"connector_part": "connector", "connectors_per_strip": 1,
                "cable_part": "cable", "cable_m_per_strip": 2.0,
                # partes separadas por cable (`gap_cm` de la tira): conectores en cada unión
@@ -119,6 +123,10 @@ DEFAULT_SETTINGS: dict[str, Any] = {
         {"id": "psu-12v-60", "label": "Fuente de sobremesa 12 V · 60 W (5 A)",
          "label_en": "12 V desktop power supply · 60 W (5 A)",
          "volts": 12, "watts": 60, "cost": 16.0, "margin_pct": None, "price": None},
+        {"id": "psu-12v-80", "label": "Fuente de sobremesa 12 V · 80 W (6,67 A), clavija 5,5 × 2,5 mm",
+         "label_en": "12 V desktop power supply · 80 W (6.67 A), 5.5 × 2.5 mm plug",
+         "volts": 12, "watts": 80, "cost": 28.0, "margin_pct": None, "price": None,
+         "url": "https://www.jameco.com/z/GST90A12-P1M-MEAN-WELL-12-Volt-6670mA-80-Watt-3-Wire-Regulated-Switching-Desktop-Power-Adapter-2-5mm-Plug-Level-VI_2223460.html"},
         {"id": "psu-12v-100", "label": "Fuente 12 V · 100 W (8,5 A)", "label_en": "12 V power supply · 100 W (8.5 A)",
          "volts": 12, "watts": 100, "cost": 19.0, "margin_pct": None, "price": None},
         {"id": "psu-12v-150", "label": "Fuente 12 V · 150 W (12,5 A)", "label_en": "12 V power supply · 150 W (12.5 A)",
@@ -178,8 +186,16 @@ def _upgrade(data: dict) -> dict:
     de calcular por metro reciben los perfiles nuevos; el resto de costes se conserva. La tira de 120 LED/m
     pasa a la de 144 (20 diciembre 2026)."""
     board = data.get("board")
-    if isinstance(board, dict) and "max_amps_strip" not in board and board.get("max_amps") == 5:
-        data = {**data, "board": {**board, "max_amps": DEFAULT_SETTINGS["board"]["max_amps"]}}
+    if isinstance(board, dict) and "max_m" not in board and board.get("max_amps") in (5, 12.5):
+        # la placa de 5 A o la de 150 W → la del jack redondo de 80 W (21 diciembre 2026)
+        new = DEFAULT_SETTINGS["board"]
+        data = {**data, "board": {**board, "max_amps": new["max_amps"], "max_amps_strip": new["max_amps_strip"],
+                                  "max_m": new["max_m"]}}
+        psus = data.get("psus")
+        if isinstance(psus, list) and not any(isinstance(p, dict) and p.get("watts") == 80 for p in psus):
+            p80 = next(p for p in DEFAULT_SETTINGS["psus"] if p["watts"] == 80)
+            data["psus"] = sorted([*psus, copy.deepcopy(p80)],
+                                  key=lambda p: _float(p.get("watts"), 0) if isinstance(p, dict) else 0)
     types = data.get("strip_types")
     if isinstance(types, list) and any(isinstance(t, dict) and t.get("id") == "ws2811-12v-120" for t in types):
         new = next(t for t in DEFAULT_SETTINGS["strip_types"] if t["id"] == "ws2811-12v-144")
@@ -331,7 +347,8 @@ def validate_settings(data: Any) -> dict:
                     "max_amps": number("board.max_amps", b.get("max_amps", DEFAULT_SETTINGS["board"]["max_amps"]),
                                        0.1, 100),
                     "max_amps_strip": number("board.max_amps_strip", b.get(
-                        "max_amps_strip", DEFAULT_SETTINGS["board"]["max_amps_strip"]), 0.1, 100)}
+                        "max_amps_strip", DEFAULT_SETTINGS["board"]["max_amps_strip"]), 0.1, 100),
+                    "max_m": number("board.max_m", b.get("max_m", DEFAULT_SETTINGS["board"]["max_m"]), 0.5, 200)}
     c = out.get("cables") if isinstance(out.get("cables"), dict) else {}
     out["cables"] = {"connector_part": part_ref("cables.connector_part", c.get("connector_part")),
                      "connectors_per_strip": number("cables.connectors_per_strip", c.get("connectors_per_strip"), 0, 20),
@@ -634,6 +651,7 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
     # controladores: hasta `max_strips` tiras cada uno, y cada uno con su fuente
     max_strips = min(MAX_STRIPS, settings["board"]["max_strips"])
     max_w = settings["board"]["max_amps"] * volts
+    max_m = settings["board"]["max_m"]
     controllers: list[dict] = []
     for c, rows in by_ctrl.items():
         chunks = [rows[k:k + max_strips] for k in range(0, len(rows), max_strips)] or [[]]
@@ -648,11 +666,15 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
                 warn("empty_board", "El controlador {n} no tiene tiras", n=n)
             metres = sum(r["length_cm"] for r in chunk) / 100
             watts = metres * st["watts_per_m"] + settings["power"]["board_watts"]
-            needed = watts * (1 + settings["power"]["margin_pct"] / 100)
-            if watts > max_w + 1e-9:
-                warn("board_power", "Las tiras del controlador {n} gastan {watts} W y cada controlador aguanta {max} W: "
-                     "pasa alguna a otro controlador", n=n, watts=_fmt(math.ceil(watts)), max=_fmt(round(max_w)))
-            psu = min((p for p in settings["psus"] if p["volts"] == volts and p["watts"] >= needed - 1e-9),
+            needed = min(watts * (1 + settings["power"]["margin_pct"] / 100), max_w)
+            if metres > max_m + 1e-9:
+                warn("board_length", "El controlador {n} lleva {m} m de tira y cada uno admite {max} m: "
+                     "pasa alguna tira a otro controlador", n=n, m=_fmt(round(metres, 2)), max=_fmt(max_m))
+            elif watts > max_w + 1e-9:
+                warn("power_limited", "Controlador {n}: con todo en blanco pediría {watts} W y su fuente da {max} W. "
+                     "El controlador lo limita solo: los destellos blancos saldrán algo más flojos",
+                     n=n, watts=_fmt(math.ceil(watts)), max=_fmt(round(max_w)))
+            psu = min((p for p in settings["psus"] if p["volts"] == volts and p["watts"] >= needed - 0.5),
                       key=lambda p: (p["watts"], p["cost"]), default=None)
             if psu is None:
                 warn("no_psu", "Ninguna fuente de {volts} V del catálogo da los {watts} W del controlador {n}",
@@ -663,6 +685,7 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
             count = {f["id"]: sum(r["finish"] == f["id"] for r in chunk) for f in settings["finishes"]}
             controllers.append({"index": n, "strips": [r["index"] for r in chunk], "meters": round(metres, 3),
                                 "watts": round(watts, 1), "needed_w": round(needed, 1), "max_w": round(max_w, 1),
+                                "max_m": max_m,
                                 "amps": round(watts / volts, 2), "psu": psu["id"] if psu else None,
                                 "psu_watts": psu["watts"] if psu else None,
                                 "psu_label": _label(psu, lang) if psu else None,
@@ -707,7 +730,7 @@ def _fmt(v: float) -> str:
 
 
 PUBLIC_STRIP = ("index", "shape", "length_cm", "pixels", "controller", "finish")
-PUBLIC_CONTROLLER = ("index", "strips", "meters", "watts", "max_w", "psu_watts", "profiles", "price")
+PUBLIC_CONTROLLER = ("index", "strips", "meters", "max_m", "watts", "max_w", "psu_watts", "profiles", "price")
 
 
 def public_density(leds_per_m: float, lang: str | None = None) -> str:

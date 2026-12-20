@@ -196,7 +196,7 @@ document.querySelectorAll("#tabs button").forEach((b) => b.onclick = () => {
 const GENERAL = [
   ["vat_pct", "IVA %"], ["default_margin_pct", "Margen general %"],
   ["power.margin_pct", "Margen de potencia %"], ["power.board_watts", "Vatios por placa"],
-  ["board.max_strips", "Tiras por controlador (máx. 8)"], ["board.max_amps", "Amperios que aguanta la placa"], ["board.max_amps_strip", "Amperios por salida (cada tira)"], ["cables.connectors_per_strip", "Conectores por tira"], ["cables.connectors_per_joint", "Conectores por unión entre partes"],
+  ["board.max_strips", "Tiras por controlador (máx. 8)"], ["board.max_amps", "Amperios que aguanta la placa"], ["board.max_amps_strip", "Amperios por salida (cada tira)"], ["board.max_m", "Metros de tira por controlador"], ["cables.connectors_per_strip", "Conectores por tira"], ["cables.connectors_per_joint", "Conectores por unión entre partes"],
   ["cables.cable_m_per_strip", "Metros de cable por tira"], ["labour.per_strip", "Preparaciones por tira"],
 ];
 const PRINTING = [["piece_grams", "Gramos de una pieza"], ["piece_cm", "Largo de la pieza (cm)"], ["cost_per_kg", "Filamento, precio por kg"],
@@ -358,7 +358,7 @@ const PIECE = {line: "Recta", curve: "Curva", corner: "Esquina", length: "Largo"
   tight: "Cerrada · 45°", wide: "Abierta · 22,5°", angle: "Giro"};
 const num = (v) => Number(v).toLocaleString(LOCALE);
 function showStrips(r) {
-  $("ctrlRows").innerHTML = r.controllers.map((c) => `<tr class="${c.watts > c.max_w ? "neg" : ""}"><td>${c.index}</td><td>${c.strips.join(", ") || "–"}</td><td class="num">${num(c.meters)} m</td>
+  $("ctrlRows").innerHTML = r.controllers.map((c) => `<tr class="${c.meters > c.max_m ? "neg" : ""}"><td>${c.index}</td><td>${c.strips.join(", ") || "–"}</td><td class="num">${num(c.meters)} m</td>
     <td class="num">${num(c.watts)} W · ${num(c.amps)} A</td><td class="num">${num(c.needed_w)} W</td><td>${esc(c.psu_label || "–")}</td></tr>`).join("");
   $("stripRows").innerHTML = r.strips.map((s) => `<tr><td>${s.index} · ${esc(SHAPE_NAMES[s.shape] || s.shape)}</td><td class="num">${s.controller}</td>
     <td class="small">${s.tramos.length > 1 ? s.tramos.map(num).join(" + ") + " cm" : "–"}</td><td class="num">${num(s.length_cm)} cm</td><td>${esc(s.finish_label)}</td>
