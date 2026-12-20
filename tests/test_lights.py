@@ -1215,7 +1215,18 @@ def test_hits_ignore_rhythm_in_buildup():
     assert weak.hits == [] and a2.hits == []
 
 
-def test_hits_generate_blackout_flash_and_restore():
+def test_hits_followed_by_a_gap():
+    """Visto en real («Wack This MF» 57.1, 58.1, 59.1): el golpe no suena más que los beats de
+    alrededor, pero justo después los medios casi desaparecen. Solo en el tiempo 1 del compás."""
+    from rkbx_lights.analysis import build_analysis
+    cols = techno_samples()
+    for beat in range(129, 161):
+        level = 0.05 if beat in (138, 139, 142, 143) else 0.8
+        for k in range(75):
+            cols["mid"][(beat - 1) * 75 + k] = level
+    a = build_analysis(BeatGrid.uniform(120.0, n_beats=256), [Phrase(x, l) for l, x, *_ in TECHNO], cols, "PWV7")
+    assert [h.beat for h in a.hits] == [137, 141]    
+
     a = stab_analysis([133, 135, 136, 139])
     show = generate_show("1", "", a)
     ev = {e.beat: e for e in show.events}

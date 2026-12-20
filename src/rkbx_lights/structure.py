@@ -177,8 +177,16 @@ HIT_MAX_DENSITY = 0.25 # si más de esta parte de los beats de la sección son �
 HIT_WINDOW = 8
 
 
+# Golpe seguido de hueco (visto en real, «Wack This MF» 57.1, 58.1, 59.1): el golpe no suena más
+# que los beats de alrededor; lo que lo marca es que justo después los medios casi desaparecen
+# (×0,26) y luego vuelven. Medios del golpe ≥ HIT_GAP_MIN (relativo a lo normal de la banda),
+# en el tiempo 1 del compás, alguno de los 2 beats siguientes ≤ HIT_GAP_RATIO × el golpe, y vuelven a ≥ HIT_GAP_MIN en los 4.
+HIT_GAP_MIN = 0.6
+HIT_GAP_RATIO = 0.35
+
 HIT_DEFAULTS = {"min_peak": HIT_MIN_PEAK, "over_peaks": HIT_OVER_PEAKS, "over_floor": HIT_OVER_FLOOR,
-                "short": HIT_SHORT, "max_density": HIT_MAX_DENSITY, "roles": list(HIT_ROLES)}
+                "short": HIT_SHORT, "max_density": HIT_MAX_DENSITY, "roles": list(HIT_ROLES),
+                "gap_min": HIT_GAP_MIN, "gap_ratio": HIT_GAP_RATIO}
 
 
 @dataclass(frozen=True)
@@ -239,10 +247,28 @@ def detect_hits(analysis, params: dict | None = None) -> list[Hit]:
             m = hit_metrics(analysis, beat)
             if m is not None and all(hit_checks(m, p).values()):
                 cand.append(Hit(beat, round(m["over_peaks"], 2)))
+            elif _gap_hit(analysis, beat, sec.end, p) and not (cand and cand[-1].beat == beat - 1):
+                cand.append(Hit(beat, 1.0))
         beats = max(1, sec.end - sec.start)
         if cand and len(cand) <= p["max_density"] * beats:
             found.extend(cand)
     return found
+
+
+def _gap_hit(analysis, beat: int, end: int, p: dict) -> bool:
+    """Golpe seguido de hueco en los medios (ver HIT_GAP_MIN). `beat` 1-based."""
+    mid = (getattr(analysis, "band_peaks", None) or {}).get("mid") or []
+    i = beat - 1
+    if i + 2 >= len(mid) or beat + 2 >= end or mid[i] < p["gap_min"]:
+        return False
+    nums = analysis.grid.beat_numbers
+    if i < len(nums) and nums[i] != 1:      # los golpes de los ejemplos caen en el tiempo 1
+        return False
+    gap = [j for j in (i + 1, i + 2) if mid[j] <= p["gap_ratio"] * mid[i]]
+    if not gap:
+        return False
+    after = mid[gap[0] + 1:min(len(mid), gap[0] + 5)]
+    return any(v >= p["gap_min"] for v in after)
 
 
 # Límites al aprender: un punto marcado sin ningún pico debajo no puede dejar los umbrales tan
