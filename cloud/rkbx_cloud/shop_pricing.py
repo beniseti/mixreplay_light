@@ -82,8 +82,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
          "url": ""},
     ],
     # Perfil impreso en 3D, por metro (dato del usuario: 25 g cada 15 cm). Las verticales llevan además
-    # la base cónica (60 g, estimado con `cloud/tools/estimate_print_grams.py`).
-    "printing": {"piece_cm": 15.0, "piece_grams": 25.0, "cost_per_kg": 20.0, "base_grams": 60.0,
+    # la base cónica (100 g la de 160 mm, estimado con `cloud/tools/estimate_print_grams.py`).
+    "printing": {"piece_cm": 15.0, "piece_grams": 25.0, "cost_per_kg": 20.0, "base_grams": 100.0,
                  "margin_pct": None, "price_per_m": None, "url": ""},
     # Artículos: coste unitario (ud, m o pedido) y, opcional, margen propio o PVP fijo (con IVA)
     "parts": {

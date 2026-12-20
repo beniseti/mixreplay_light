@@ -8,7 +8,8 @@ Sin dependencias: geometría y STL binario escritos aquí.
   (anillo a media altura con la abertura hacia fuera) para colgarlo del techo de un cable que pasa
   a lo largo, con los LEDs mirando hacia abajo. Se imprime tal cual, la base en la cama, sin soportes.
 - `vline`: **columna** con un canal delante para la tira (se imprime tumbada, de espaldas) y una
-  **base cónica** con un encaje rectangular para apoyarla en la mesa o en el suelo.
+  **base cónica** con un encaje para apoyarla en la mesa o en el suelo. La columna entra en una
+  sola posición, con los LEDs hacia delante, y el cable sale por detrás (el lado contrario).
 
 Lo que no cabe en la cama (`bed_mm`) se parte en trozos iguales, **modulares**: cada trozo lleva al
 final un clip que encaja a presión en el siguiente. Detrás de la tira, **ranuras de ventilación**.
@@ -33,10 +34,10 @@ class StlOptions:
     hook_every: float = 120.0     # un gancho cada tanto (mm), como poco uno por trozo
     hook_width: float = 12.0      # largo de cada gancho a lo largo de la tira
     bed_mm: float = 220.0         # lado útil de la cama de la impresora
-    base_diameter: float = 120.0  # base cónica de la columna
+    base_diameter: float = 160.0  # base cónica de la columna (más ancha = aguanta mejor de pie)
     base_height: float = 28.0
-    plug_w: float = 20.0          # conector del cable que tiene que pasar por la base (mm)
-    plug_h: float = 15.0
+    base_wall: float = 4.0        # paredes del encaje de la columna
+    cable_slot: float = 12.0      # ranura y canaleta del cable de la tira, detrás de la columna
     socket_depth: float = 35.0    # cuánto entra la columna en la base
     clearance: float = 0.3        # holgura de los encajes
     diffuser: bool = True         # difusor que encaja delante de la tira
@@ -662,43 +663,73 @@ def frustum_side(r0: float, r1: float, h: float, a: float, z0: float = 0.0, sign
     return tris
 
 
-def base_mesh(o: StlOptions) -> Mesh:
-    """Base cónica con encaje para la columna y paso para el cable con su conector: entra por la
-    ranura del encaje, baja por una curva y sale por una canaleta hasta el borde de la base."""
+def _socket(o: StlOptions) -> dict:
+    """Medidas del encaje de la base (y = −: delante, donde miran los LEDs; y = +: detrás, el cable)."""
     w, d = column_outer(o)
+    k = _col_dims(o)
     c = o.clearance + 0.3                    # el encaje profundo necesita más holgura
-    iw, idp, t = w + 2 * c, d + 2 * c, 2.4
-    ow, od = iw + 2 * t, idp + 2 * t
-    r_top = math.hypot(ow / 2, od / 2) + 1.5
-    R0, hb = o.base_diameter / 2, o.base_height
-    # Paso para el CONECTOR del cable (visto por el usuario: el túnel de 10 × 8 mm no dejaba pasar
-    # uno de 20 × 15 mm): hueco de 24 × 18 mm junto al encaje, curva amplia (radio 19 mm) que lleva
-    # el cable de bajar a ir hacia el borde, y desde ahí una canaleta abierta de 24 mm hasta el
-    # borde (el cono es más bajo que el conector, así que no se puede cubrir; así no hay que
-    # enhebrarlo: se mete el cable desde arriba).
-    a = max(o.plug_w, o.plug_h) / 2 + 2.0    # media anchura del túnel (24 mm de ancho)
-    slot = 5.0                               # media anchura de la ranura del encaje (solo el cable)
+    iw, idp, t = w + 2 * c, d + 2 * c, o.base_wall
+    return dict(w=w, d=d, c=c, iw=iw, idp=idp, ow=iw + 2 * t, od=idp + 2 * t,
+                a=o.cable_slot / 2,           # media anchura de la ranura y la canaleta del cable
+                tw=k["ui"] - 0.4,            # media anchura de la lengüeta de delante
+                ty=d / 2 - (k["vg1"] + 0.3),  # hasta dónde llega la lengüeta (entra entre los raíles)
+                rib=c - 0.15,                # nervios que se aplastan al meter la columna
+                yf=d / 2 - k["vp"] - 0.6)    # pared de delante de la canaleta (justo ante el difusor)
+
+
+def _socket_outline(o: StlOptions) -> list[tuple[float, float]]:
+    """Planta de las paredes del encaje: abiertas detrás por la ranura del cable y con una lengüeta
+    delante que entra entre los raíles del difusor, así la columna solo entra con los LEDs delante."""
+    s = _socket(o)
+    ow, od, iw, idp, a, tw, ty = s["ow"] / 2, s["od"] / 2, s["iw"] / 2, s["idp"] / 2, s["a"], s["tw"], s["ty"]
+    return [(-ow, -od), (ow, -od), (ow, od), (a, od), (a, idp), (iw, idp), (iw, -idp), (tw, -idp), (tw, ty),
+            (-tw, ty), (-tw, -idp), (-iw, -idp), (-iw, idp), (-a, idp), (-a, od), (-ow, od)]
+
+
+def _rib(x: float, y: float, n: tuple[float, float], h: float, z0: float, z1: float) -> list:
+    """Nervio vertical de sección triangular que sale `h` mm de una pared (normal `n`, hacia dentro)
+    y se afila en los últimos 4 mm para que la columna entre guiada."""
+    ev = (n[0], n[1], 0.0)
+    eu = (n[1], -n[0], 0.0)                  # eu × ev = +z
+    prof = [(-0.8, -0.4), (0.8, -0.4), (0.0, h)]
+    fr = []
+    for z, k in ((z0, 1.0), (z1 - 4.0, 1.0), (z1 - 0.2, 0.05)):
+        fr.append(((x, y, z), tuple(k * v for v in eu), tuple(k * v for v in ev)))
+    return sweep(prof, fr)
+
+
+def base_mesh(o: StlOptions) -> Mesh:
+    """Base cónica con encaje para la columna. Pedido del usuario (16 diciembre 2026): más ancha,
+    que la columna encaje mejor y con los LEDs al lado contrario del cable. La columna entra en una
+    sola posición (lengüeta delante) y se sujeta con nervios que se aplastan; el cable baja por la
+    ranura de la pared de detrás, abierta de arriba abajo, y sigue por una canaleta abierta por
+    debajo de la columna hasta el borde: se mete desde arriba, sin enhebrar, con el conector fuera."""
+    s = _socket(o)
+    R0, hb, a = o.base_diameter / 2, o.base_height, s["a"]
+    r_top = math.hypot(s["ow"] / 2, s["od"] / 2) + 1.5
     m = Mesh()
-    for sg in (1.0, -1.0):                   # el cono menos la franja central del túnel
+    for sg in (1.0, -1.0):                   # el cono menos la franja de la canaleta
         m.add(frustum_side(R0, R0, 3.0, a, sign=sg))
         m.add(frustum_side(R0, r_top, hb - 3.0, a, z0=3.0, sign=sg))
     Y0, Yt = math.sqrt(R0 ** 2 - a ** 2), math.sqrt(max(r_top ** 2 - a ** 2, 1.0))
-    floor = 2.0
-    ht = floor + min(o.plug_w, o.plug_h) + 4.0   # alto de la curva (19 mm)
-
-    yh0 = idp / 2 - 2.0                      # agujero que baja desde el encaje
-    yh1 = od / 2 + min(o.plug_w, o.plug_h) + 3.0   # por fuera de la pared del encaje: hueco de 18 mm
-    R = ht - floor                           # radio de la curva de bajada
-    arc = [(yh0 + R - R * math.sin(t), floor + R - R * math.cos(t))
-           for t in [math.pi / 2 * (1 - i / 12) for i in range(13)]]   # de (yh0, floor+R) a (yh0+R, floor)
-    fr = [((-a, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)), ((a, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))]
-    m.add(sweep([(-Y0, 0), (Y0, 0), (Y0, floor)] + arc[::-1][1:] + [(yh0, hb), (-Yt, hb), (-Y0, 3.0)], fr))
+    floor, yf = 3.0, s["yf"]
+    R = min(16.0, hb - floor - 4.0)          # curva por la que el cable pasa de bajar a ir hacia atrás
+    cy, cz = yf + R, floor + R
+    arc = [(cy + R * math.cos(t), cz + R * math.sin(t))
+           for t in [math.pi * (1.5 - 0.5 * i / 12) for i in range(13)]]   # de (yf+R, suelo) a (yf, suelo+R)
+    fr = [((-a - 0.2, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)),
+          ((a + 0.2, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))]
+    m.add(sweep([(-Y0, 0), (Y0, 0), (Y0, floor)] + arc + [(yf, hb), (-Yt, hb), (-Y0, 3.0)], fr))
     z1 = hb + o.socket_depth
-    m.add(box(-ow / 2, -od / 2, hb, ow / 2, -idp / 2, z1))
-    m.add(box(-ow / 2, idp / 2, hb, -slot, od / 2, z1))   # pared con la ranura del cable
-    m.add(box(slot, idp / 2, hb, ow / 2, od / 2, z1))
-    m.add(box(-ow / 2, -idp / 2, hb, -iw / 2, idp / 2, z1))
-    m.add(box(iw / 2, -idp / 2, hb, ow / 2, idp / 2, z1))
+    m.add(sweep(_socket_outline(o), [((0.0, 0.0, hb - 1.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)),
+                                     ((0.0, 0.0, z1), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0))]))
+    iw, idp, h = s["iw"] / 2, s["idp"] / 2, s["rib"]
+    xb = (a + iw) / 2                        # nervios: 2 por pared, en los lados y en las esquinas
+    xf = (s["tw"] + iw) / 2
+    ribs = [(-iw, -idp / 2, (1, 0)), (-iw, idp / 2, (1, 0)), (iw, -idp / 2, (-1, 0)), (iw, idp / 2, (-1, 0)),
+            (-xb, idp, (0, -1)), (xb, idp, (0, -1)), (-xf, -idp, (0, 1)), (xf, -idp, (0, 1))]
+    for x, y, n in ribs:
+        m.add(_rib(x, y, n, h, hb, z1))
     return m
 
 
@@ -792,7 +823,9 @@ _HOW = [
     "deslizándolo desde un extremo, antes de encajar el módulo siguiente. En la esquina, dos",
     "piezas (_a y _b), una por cada lado. Encajes duros o flojos: --clearance.",
     "Columna: tumbada, de espaldas; el macho del final entra en el hueco del principio de la",
-    "siguiente. La base, con la parte ancha en la cama.",
+    "siguiente. La base, con la parte ancha en la cama. La columna entra en la base con los LEDs",
+    "hacia delante (solo entra así) y apretada: los nervios del encaje se aplastan. El cable se",
+    "mete desde arriba por la ranura de detrás y sale por la canaleta, al lado contrario de la luz.",
 ]
 
 
@@ -829,7 +862,8 @@ def export(strips: list[tuple[str, StripLayout]], out: Path, o: StlOptions | Non
         "Ganchos detrás: se cuelga del techo con los LEDs hacia abajo; el cable entra por la abertura.",
         "Modular: cada trozo lleva al final un clip",
         "que encaja a presión en el siguiente (por detrás y por encima); sin pegamento.",
-        "Ventilación: ranuras detrás de la tira. Columna: imprimir tumbada, de espaldas.",
+        "Ventilación: ranuras detrás de la tira. Columna: imprimir tumbada, de espaldas. En la",
+        "base entra con los LEDs delante (solo así) y el cable sale por la ranura de detrás.",
         "Difusor: en el plástico transparente (PETG mejor que PLA), tal como sale, con los nervios",
         "hacia dentro; entra deslizándolo por los raíles desde un extremo (antes de encajar el",
         "siguiente trozo). Si va duro o flojo: --clearance (0,3 mm).",

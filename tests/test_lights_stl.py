@@ -76,3 +76,19 @@ def test_column_joint_prints_without_supports():
         assert wide - neck >= 0.6                            # no se sale por detrás
         assert max(v for _, v in male) <= max(v for _, v in hole) - o.clearance
         assert wide <= max(u for u, _ in hole) - o.clearance + 1e-6
+
+
+def test_vertical_base_is_wide_keyed_and_cable_goes_out_the_back():
+    o = stl.StlOptions()
+    base = stl.base_mesh(o)
+    lo, hi = base.bounds()
+    assert hi[0] - lo[0] >= 159
+    s, k = stl._socket(o), stl._col_dims(o)
+    outline = stl._socket_outline(o)
+    # Lengüeta delante (y −): entra entre los raíles del difusor, sin tocar el difusor.
+    assert s["tw"] < k["ui"] and -s["d"] / 2 < s["ty"] < s["d"] / 2 - (k["vp"] + o.diffuser_thick)
+    assert (s["tw"], s["ty"]) in outline and min(y for _, y in outline) < 0
+    # Ranura del cable detrás (y +), abierta hasta fuera; la canaleta empieza antes del difusor.
+    assert (s["a"], s["od"] / 2) in outline and s["yf"] < s["d"] / 2 - k["vp"]
+    # Los nervios dejan menos hueco que la holgura del encaje.
+    assert 0 < s["rib"] < s["c"]

@@ -102,8 +102,8 @@ def test_profile_aluminium_only_for_straight():
     assert line(r, "part:profile")["qty"] == 3.0 and line(r, "part:profile")["unit_cost"] == 6.95
     assert line(r, "printed")["qty"] == 4.0 and line(r, "part:end_cap")["qty"] == 6
     assert line(r, "printed_base")["qty"] == 1
-    assert r["strips"][0]["grams"] == 166.7 and r["strips"][4]["grams"] == 60.0 and r["strips"][5]["grams"] == 0
-    assert r["printing"]["meters"] == 4.0 and r["printing"]["grams"] == pytest.approx(4000 / 6 + 60, abs=0.3)
+    assert r["strips"][0]["grams"] == 166.7 and r["strips"][4]["grams"] == 100.0 and r["strips"][5]["grams"] == 0
+    assert r["printing"]["meters"] == 4.0 and r["printing"]["grams"] == pytest.approx(4000 / 6 + 100, abs=0.3)
     assert r["strips"][6]["shape"] == "line"                 # forma desconocida → recta
     mix = sp.quote({"strips": [{"length_cm": 100, "finish": "aluminium"}, {"length_cm": 100}]}, None, st)
     assert [s["finish"] for s in mix["strips"]] == ["aluminium", "printed"] and "+" in mix["finish"]["id"]
