@@ -50,6 +50,11 @@ class StlOptions:
     diffuser_rib_pitch: float = 2.5   # nervios por dentro del difusor (0 = lisa)
     diffuser_rib_width: float = 1.0
     diffuser_rib_depth: float = 0.8
+    # Centro del difusor más fino, como el que dio buen resultado en PLA blanco: los bordes que
+    # entran en las ranuras con todo el grosor y el centro rebajado en curva (más luz, sin puntos).
+    diffuser_center: float = 0.4     # grosor en el centro (= diffuser_thick: plano)
+    diffuser_edge: float = 1.0       # borde plano a cada lado
+    diffuser_curve: float = 2.4      # transición en curva del borde al centro
     clip_len: float = 15.0        # unión de la columna vertical (cola de milano)
     joint_len: float = 12.0       # tramo recto en cada extremo de las piezas colgadas
     tongue_len: float = 15.0      # lengüeta de la unión de las piezas colgadas
@@ -402,11 +407,12 @@ def _straight_start(o: StlOptions) -> float:
     return hang_dims(o)["female"] + 1.0 + _hook_ramp(o) + o.hook_width + 1.0
 
 
-def module_path(kind: str, deg: float, o: StlOptions) -> tuple[list[tuple[float, float]], float]:
+def module_path(kind: str, deg: float, o: StlOptions,
+                length: float = MODULE_MM) -> tuple[list[tuple[float, float]], float]:
     """Recorrido del módulo en el plano XZ tal como se imprime, y hacia dónde gira (1 derecha,
     −1 izquierda). Recta y curvas empiezan en vertical; las curvas tienen los extremos rectos
     (la unión es la misma en todas) y acaban inclinadas `deg`. La esquina, en «V» con las patas a 45°."""
-    L, J = MODULE_MM, o.joint_len
+    L, J = length, o.joint_len
     if kind == "line":
         return [(0.0, 0.0), (0.0, L)], 1.0
     if kind == "corner":
@@ -479,13 +485,13 @@ def _male(m: Mesh, pts, side: float, o: StlOptions, L: float) -> None:
 
 
 def hanging_module(kind: str, deg: float, bend: str, o: StlOptions | None = None,
-                   tongue: bool = True) -> tuple[Mesh, int]:
+                   tongue: bool = True, length: float = MODULE_MM) -> tuple[Mesh, int]:
     """Un módulo colgado de 15 cm, en la posición de imprimir. `bend`: «baja» (gira hacia donde miran
     los LEDs) o «sube» (hacia la espalda). Devuelve la malla y el nº de ranuras de ventilación."""
     o = o or StlOptions()
     d = hang_dims(o)
-    L = MODULE_MM
-    pts, turn = module_path(kind, deg, o)
+    L = length if kind == "line" else MODULE_MM
+    pts, turn = module_path(kind, deg, o, L)
     side = turn if bend == "baja" else -turn
     m = Mesh()
     fr = frames_vertical(pts, side)
@@ -514,19 +520,44 @@ def hanging_module(kind: str, deg: float, bend: str, o: StlOptions | None = None
     return m, vents
 
 
-def diffuser_flat(o: StlOptions, length: float) -> Mesh:
-    """Difusor de las piezas colgadas: tira plana con nervios por dentro (se imprime tumbada, con
-    los nervios arriba). Es fino: entra por las ranuras y se dobla con las curvas."""
-    d = hang_dims(o)
-    t = o.diffuser_thick
+def diffuser_section(o: StlOptions, hw: float, v0: float, sign: float = 1.0) -> list[tuple[float, float]]:
+    """Sección del difusor (media anchura `hw`): cara de dentro en `v0`, la de fuera a
+    `diffuser_thick` en los bordes y rebajada en curva hasta `diffuser_center` en medio.
+    `sign` = −1 la da hacia el otro lado (v decreciente)."""
+    t, tc = o.diffuser_thick, min(o.diffuser_thick, max(0.2, o.diffuser_center))
+    e, f = o.diffuser_edge, o.diffuser_curve
+    v = lambda dv: v0 + sign * dv
+    if tc >= t - 1e-6 or hw <= e + f + 0.5:
+        top = [(hw, v(t)), (-hw, v(t))]
+    else:
+        right = [(hw, v(t)), (hw - e, v(t))]
+        for i in range(1, 7):
+            k = i / 6
+            right.append((hw - e - f * k, v(t - (t - tc) * (1 - (1 - k) ** 2))))
+        top = right + [(-u, w) for u, w in reversed(right)]
+    pts = [(-hw, v(0.0)), (hw, v(0.0))] + top
+    return pts if sign > 0 else list(reversed(pts))
+
+
+def _diffuser_strip(o: StlOptions, hw: float, rib_hw: float, length: float) -> Mesh:
+    """Difusor recto tumbado: nervios en la cama (cara de dentro) y la placa encima con el centro
+    rebajado arriba (así se imprimió el de prueba, sin soportes)."""
+    rd = o.diffuser_rib_depth if o.diffuser_rib_pitch > 0 else 0.0
     m = Mesh()
-    m.add(box(-d["pw"], 0.0, 0.0, d["pw"], length, t))
-    if o.diffuser_rib_pitch > 0:
-        y, hw = o.diffuser_rib_pitch / 2, o.diffuser_rib_width / 2
-        while y + hw < length:
-            m.add(box(-d["r"] + 0.3, y - hw, t - 0.1, d["r"] - 0.3, y + hw, t + o.diffuser_rib_depth))
-            y += o.diffuser_rib_pitch
+    m.add(sweep(diffuser_section(o, hw, rd), frames_along([(0.0, 0.0), (length, 0.0)], 1.0)))
+    if rd:
+        x, w = o.diffuser_rib_pitch / 2, o.diffuser_rib_width / 2
+        while x + w < length:
+            m.add(box(x - w, -rib_hw, 0.0, x + w, rib_hw, rd + 0.1))
+            x += o.diffuser_rib_pitch
     return m
+
+
+def diffuser_flat(o: StlOptions, length: float) -> Mesh:
+    """Difusor de las piezas colgadas: tira con nervios por dentro (se imprime tumbada, con los
+    nervios en la cama). Es fino: entra por las ranuras y se dobla con las curvas."""
+    d = hang_dims(o)
+    return _diffuser_strip(o, d["pw"], d["r"] - 0.3, length)
 
 
 # ------------------------------------------------------------------ columna vertical
@@ -565,17 +596,7 @@ def column_outer(o: StlOptions) -> tuple[float, float]:
 def column_diffuser_mesh(o: StlOptions, length: float) -> Mesh:
     """Difusor de la columna: placa plana que entra por los raíles, con nervios por dentro."""
     k = _col_dims(o)
-    m = Mesh()
-    m.add(sweep([(-k["pw"], k["vp"]), (k["pw"], k["vp"]), (k["pw"], k["vp"] + k["t"]),
-                 (-k["pw"], k["vp"] + k["t"])], frames_along([(0.0, 0.0), (length, 0.0)], 1.0)))
-    if o.diffuser_rib_pitch > 0:
-        rib = [(-k["ui"] + 0.3, k["vp"] - o.diffuser_rib_depth), (k["ui"] - 0.3, k["vp"] - o.diffuser_rib_depth),
-               (k["ui"] - 0.3, k["vp"] + 0.1), (-k["ui"] + 0.3, k["vp"] + 0.1)]
-        x, hw = o.diffuser_rib_pitch / 2, o.diffuser_rib_width / 2
-        while x + hw < length:
-            m.add(sweep(rib, frames_along([(x - hw, 0.0), (x + hw, 0.0)], 1.0)))
-            x += o.diffuser_rib_pitch
-    return m
+    return _diffuser_strip(o, k["pw"], k["ui"] - 0.3, length)
 
 
 def column_size(o: StlOptions) -> tuple[float, float]:
@@ -760,6 +781,23 @@ def base_mesh(o: StlOptions) -> Mesh:
     return m
 
 
+def base_socket_cut(o: StlOptions, depth: float = 20.0) -> Mesh:
+    """Recorte de prueba de la base: el encaje de la columna (paredes, lengüeta y nervios) sobre
+    una placa de 2 mm, sin el cono. Para ver si la columna entra antes de imprimir 100 g."""
+    s = _socket(o)
+    m = Mesh()
+    m.add(box(-s["ow"] / 2, -s["od"] / 2, 0.0, s["ow"] / 2, s["od"] / 2, 2.0))
+    m.add(sweep(_socket_outline(o), [((0.0, 0.0, 1.9), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)),
+                                     ((0.0, 0.0, 2.0 + depth), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0))]))
+    iw, idp, h = s["iw"] / 2, s["idp"] / 2, s["rib"]
+    xb, xf = (s["a"] + iw) / 2, (s["tw"] + iw) / 2
+    for x, y, n in [(-iw, -idp / 2, (1, 0)), (-iw, idp / 2, (1, 0)), (iw, -idp / 2, (-1, 0)),
+                    (iw, idp / 2, (-1, 0)), (-xb, idp, (0, -1)), (xb, idp, (0, -1)),
+                    (-xf, -idp, (0, 1)), (xf, -idp, (0, 1))]:
+        m.add(_rib(x, y, n, h, 2.0, 2.0 + depth))
+    return m
+
+
 # ------------------------------------------------------------------ módulos genéricos
 
 # nombre → (forma, grados, descripción). Todos miden 15 cm de tira y encajan entre sí.
@@ -808,6 +846,40 @@ def module_parts(o: StlOptions | None = None) -> list[Part]:
     return parts
 
 
+def test_cut_length(o: StlOptions | None = None) -> float:
+    """Largo mínimo de una recta con todo: hueco, gancho y lengüeta."""
+    o = o or StlOptions()
+    return math.ceil(hang_dims(o)["female"] + 2.0 + _hook_ramp(o) + o.hook_width + o.joint_len + 4.0)
+
+
+def test_cut_parts(o: StlOptions | None = None) -> list[Part]:
+    """Recortes cortos para probar encajes antes de imprimir las piezas enteras: dos rectas cortas
+    (unión, pestaña, gancho y ranuras del difusor), un trozo de difusor, dos columnas cortas (cola
+    de milano y raíles) con su difusor, y la parte de arriba de la base (el encaje de la columna)."""
+    o = o or StlOptions()
+    L = test_cut_length(o)
+    parts = [Part("prueba_union", hanging_module("line", 0.0, "baja", o, True, L)[0],
+                  note=f"recta corta de {L:.0f} mm con hueco, gancho y lengüeta"),
+             Part("prueba_union_final", hanging_module("line", 0.0, "baja", o, False, L)[0],
+                  note="la misma sin lengüeta: encaja la anterior en esta")]
+    if o.diffuser:
+        parts.append(Part("prueba_difusor", diffuser_flat(o, 40.0),
+                          note="40 mm de difusor: para probar la ranura y cuánta luz pasa"))
+    cl = o.clip_len * 2 + 10.0
+    for clip in (True, False):
+        col = Mesh()
+        _column(col, cl, o, pocket=True)
+        if clip:
+            _column_clip(col, cl, o)
+        parts.append(Part("prueba_columna" if clip else "prueba_columna_final", col,
+                          note=f"columna corta de {cl:.0f} mm" + (", con macho" if clip else ", sin macho")))
+    if o.diffuser:
+        parts.append(Part("prueba_columna_difusor", column_diffuser_mesh(o, cl), note="difusor de la columna corta"))
+    parts.append(Part("prueba_encaje_base", base_socket_cut(o),
+                      note="el encaje de la base sin el cono: prueba si entra la columna"))
+    return parts
+
+
 def _write_parts(parts: list[Part], out: Path) -> list[str]:
     lines = []
     for p in parts:
@@ -824,6 +896,10 @@ def export_modules(out: Path, o: StlOptions | None = None) -> list[str]:
     out.mkdir(parents=True, exist_ok=True)
     lines = [f"Módulos de 15 cm para las tiras LED (tira de {o.strip_width:.0f} mm de ancho)", ""]
     lines += _write_parts(module_parts(o), out)
+    cuts = out / "recortes"
+    cuts.mkdir(exist_ok=True)
+    lines += ["", "Recortes para probar los encajes antes de imprimir las piezas enteras (carpeta recortes/):"]
+    lines += _write_parts(test_cut_parts(o), cuts)
     lines += ["", *_HOW]
     (out / "LEEME.txt").write_text("\n".join(lines), encoding="utf-8")
     return lines
@@ -840,7 +916,8 @@ _HOW = [
     "La última de cada tira, la versión «_final» (sin lengüeta).",
     "Curvas y esquinas: «_baja» gira hacia donde miran los LEDs, «_sube» hacia la espalda.",
     "8 curvas de 45° o 16 de 22,5° dan una vuelta entera.",
-    "Difusor: plástico transparente (mejor PETG), tumbado, nervios hacia dentro. Entra deslizándolo",
+    "Difusor: PLA blanco (o transparente), tumbado con los nervios en la cama; el centro es fino",
+    "(0,4 mm) y se rebaja en curva hacia los bordes. Nervios hacia la tira. Entra deslizándolo",
     "por las ranuras desde un extremo, ANTES de encajar la pieza siguiente; en las curvas se dobla",
     "solo. La esquina lleva dos, uno por cada lado. Encajes duros o flojos: --clearance.",
     "Columna (vertical): tumbada, de espaldas; el macho del final entra en el hueco del principio de",

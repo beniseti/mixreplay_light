@@ -151,3 +151,31 @@ def test_vertical_base_is_wide_keyed_and_cable_goes_out_the_back():
     assert (s["a"], s["od"] / 2) in outline and s["yf"] < s["d"] / 2 - k["vp"]
     # Los nervios dejan menos hueco que la holgura del encaje.
     assert 0 < s["rib"] < s["c"]
+
+
+def test_diffuser_thin_centre_like_the_pla_test():
+    """Sección como el difusor probado en PLA blanco: 1,2 mm en los bordes, 0,4 en el centro, 2 mm
+    con los nervios, y los bordes que entran en las ranuras planos."""
+    o = stl.StlOptions()
+    sec = stl.diffuser_section(o, 8.2, 0.8)
+    vs = [v for _, v in sec]
+    assert min(vs) == 0.8 and abs(max(vs) - 2.0) < 1e-9
+    assert abs(min(v for u, v in sec if abs(u) <= 4.8) - 1.2) < 1e-9
+    assert all(abs(v - 2.0) < 1e-9 for u, v in sec if abs(u) >= 7.2 and v > 0.8)
+    (lo, hi) = stl.column_diffuser_mesh(o, 150.0).bounds()
+    assert abs(hi[2] - lo[2] - 2.0) < 1e-6 and abs(hi[1] - lo[1] - 16.4) < 1e-6
+
+
+def test_test_cuts(tmp_path):
+    o = stl.StlOptions()
+    parts = {p.name: p for p in stl.test_cut_parts(o)}
+    for n in ("prueba_union", "prueba_union_final", "prueba_difusor", "prueba_columna",
+              "prueba_columna_final", "prueba_columna_difusor", "prueba_encaje_base"):
+        assert n in parts
+        assert all(_closed(s) for s in parts[n].mesh.shells), n
+    for n in ("prueba_union", "prueba_union_final"):
+        assert _unsupported(parts[n].mesh) == [], n
+        (lo, hi) = parts[n].mesh.bounds()
+        assert hi[2] - lo[2] < 100
+    stl.export_modules(tmp_path, o)
+    assert (tmp_path / "recortes" / "prueba_union.stl").exists()
