@@ -25,7 +25,11 @@
     <span class="kicker">// Tienda · controladores a medida</span>
     <h1>Tu escenario, listo para encender</h1>
     <p>Cada controlador lleva su propia fuente y hasta 4 tiras. Elige el largo y la forma de cada tira y calculamos el resto: cuántos controladores, la potencia de cada fuente y el precio.</p>
-    <p>Las formas se imprimen en 3D en piezas que se montan encajándolas, sin pegamento ni tornillos.</p>
+  </section>
+  <section class="print3d">
+    <span class="tag on">Impreso en 3D</span>
+    <div><b>Cada forma se imprime en 3D para tu montaje.</b>
+      <p>Piezas de 15 cm que encajan entre sí, sin pegamento ni tornillos: rectas, curvas, esquinas y marcos. Por eso los largos van de 15 en 15 cm.</p></div>
   </section>
 
   <div class="layout2">
@@ -51,16 +55,11 @@
       </section>
 
       <section class="panel">
-        <h2>1 · Distancia entre LEDs</h2>
+        <h2>Distancia entre LEDs</h2>
         <p class="muted small" style="margin:-4px 0 10px">Más LEDs por metro = luz más continua y más consumo.</p>
         <div class="choices" id="densities"></div>
       </section>
 
-      <section class="panel">
-        <h2>2 · Perfil de las tiras</h2>
-        <p class="muted small" style="margin:-4px 0 10px">El perfil impreso en 3D es el básico y sirve para todas las formas. El de aluminio solo existe recto: se puede elegir en las tiras rectas y verticales.</p>
-        <div class="choices" id="finishes"></div>
-      </section>
 
     </div>
 
@@ -109,7 +108,10 @@ let CUR = "EUR";
 const money = (v) => Number(v || 0).toLocaleString(LOCALE, {style: "currency", currency: CUR});
 
 const SHAPES = {line: "Recta", vline: "Vertical", arc: "Arco", circle: "Círculo", corner: "Esquina", rect: "Rectángulo", chain: "Compuesta"};
-const PIECE = {line: "Recta", curve: "Curva", corner: "Esquina", length: "Largo", remove: "Quitar"};
+const PIECE = {line: "Recta", curve: "Curva", corner: "Esquina", length: "Largo", remove: "Quitar",
+  tight: "Cerrada · 45°", wide: "Abierta · 22,5°", angle: "Giro"};
+const P = 15;                                       // cm de cada pieza impresa (10.4-10.5: siempre múltiplos de 15)
+const snap = (cm) => Math.max(P, Math.round((Number(cm) || P) / P) * P);
 const STRAIGHT = ["line", "vline"];
 
 async function api(method, path, body) {
@@ -130,10 +132,11 @@ const state = {strip_type: null, finish: null};
 function setLayout(layout, source) {
   if (!layout || !Array.isArray(layout.strips) || !layout.strips.length) throw new Error("El montaje no tiene tiras");
   LAYOUT = split(JSON.parse(JSON.stringify(layout)));
+  LAYOUT.strips.forEach(fitStrip);
   const labels = {escenario: "Del escenario", example: "Ejemplo", pasted: "Pegado", file: "Archivo"};
   const hints = {
     escenario: "Montaje enviado desde el editor de escenario.",
-    example: "Montaje de ejemplo: 3 tiras rectas de 70 cm y una con forma compuesta. Cámbialo a tu gusto aquí debajo.",
+    example: "Montaje de ejemplo: 3 tiras rectas de 75 cm y una con forma compuesta. Cámbialo a tu gusto aquí debajo.",
     pasted: "Montaje pegado a mano.", file: "Montaje leído del archivo."};
   $("srcTag").textContent = labels[source] || source;
   $("srcHint").textContent = hints[source] || "";
@@ -165,9 +168,9 @@ function renderBuilder() {
       ${own.map(([s, i]) => `<div class="strip" data-i="${i}"><div class="row">
         <b>Tira ${i + 1}</b>
         <label class="f">Forma<select data-f="shape">${Object.entries(SHAPES).map(([k, v]) => `<option value="${k}" ${k === (s.shape || "line") ? "selected" : ""}>${v}</option>`).join("")}</select></label>
-        ${s.shape === "chain" ? "" : `<label class="f">Largo (cm)<input type="number" data-f="length" min="5" max="2000" step="5" value="${lengthOf(s)}"></label>`}
+        ${sizeFields(s)}
         ${STRAIGHT.includes(s.shape || "line") ? `<label class="f">Perfil<select data-f="finish">${OPTS.finishes.map((f) => `<option value="${esc(f.id)}" ${f.id === (s.finish || state.finish) ? "selected" : ""}>${esc(f.label)}</option>`).join("")}</select></label>`
-          : `<span class="tag">Impresa en 3D</span>`}
+          : `<span class="tag on">Impresa en 3D</span>`}
         <button type="button" class="danger" data-f="del" title="Quitar" aria-label="Quitar">✕</button></div>
         ${s.shape === "chain" ? `<div data-chain></div>` : ""}</div>`).join("")}
       <div class="row">${own.length < max ? `<button type="button" data-addstrip="${c}">＋ Añadir tira</button>` : ""}
@@ -180,16 +183,26 @@ function renderBuilder() {
     get("shape").onchange = (e) => {
       const length = Math.round(lengthOf(s));
       s.shape = e.target.value;
-      for (const k of ["bend", "split", "ratio", "pieces", "leds", "pixels", "finish"]) delete s[k];
-      if (s.shape === "chain") { s.pieces = FIG.exampleChain(); delete s.length_cm; } else s.length_cm = s.shape === "circle" ? Math.max(120, length) : s.shape === "arc" ? Math.max(60, length) : length;
+      for (const k of ["bend", "split", "ratio", "pieces", "piece_deg", "leds", "pixels", "finish"]) delete s[k];
+      if (s.shape === "chain") { s.pieces = FIG.exampleChain(); delete s.length_cm; }
+      else { s.length_cm = s.shape === "arc" ? 30 : length; if (s.shape === "arc") s.bend = 90; }
+      fitStrip(s);
       redo();
     };
-    if (get("length")) get("length").onchange = (e) => { s.length_cm = Math.min(2000, Math.max(5, Number(e.target.value) || 5)); delete s.leds; delete s.pixels; redo(); };
+    const num = (f) => Math.min(2000, snap(get(f).value));
+    const set = (f, fn) => { if (get(f)) get(f).onchange = () => { fn(); delete s.leds; delete s.pixels; fitStrip(s); redo(); }; };
+    set("length", () => { s.length_cm = num("length"); });
+    set("piece", () => { s.piece_deg = Number(get("piece").value); });
+    set("angle", () => { s.bend = Number(get("angle").value); });
+    set("side_a", () => { const a = num("side_a"), b = snap(lengthOf(s) * (1 - (s.split ?? .5))); s.length_cm = a + b; s.split = a / (a + b); });
+    set("side_b", () => { const a = snap(lengthOf(s) * (s.split ?? .5)), b = num("side_b"); s.length_cm = a + b; s.split = a / (a + b); });
+    set("rect_w", () => { const [, h] = rectSides(s), w = num("rect_w"); s.length_cm = 2 * (w + h); s.ratio = w / h; });
+    set("rect_h", () => { const [w] = rectSides(s), h = num("rect_h"); s.length_cm = 2 * (w + h); s.ratio = w / h; });
     if (get("finish")) get("finish").onchange = (e) => { s.finish = e.target.value; recalc(); };
     get("del").onclick = () => { if (LAYOUT.strips.length > 1) { LAYOUT.strips.splice(i, 1); redo(); } };
     get("del").disabled = LAYOUT.strips.length < 2;
     const host = el.querySelector("[data-chain]");
-    if (host) { s.pieces = Array.isArray(s.pieces) && s.pieces.length ? s.pieces : FIG.exampleChain(); FIG.chainEditor(host, s.pieces, PIECE, recalc); }
+    if (host) { s.pieces = Array.isArray(s.pieces) && s.pieces.length ? s.pieces : FIG.exampleChain(); FIG.fitChain(s.pieces); FIG.chainEditor(host, s.pieces, PIECE, recalc); }
   });
   $("builder").querySelectorAll("[data-addstrip]").forEach((b) => b.onclick = () => { addStrip(+b.dataset.addstrip); redo(); });
   $("builder").querySelectorAll("[data-delctrl]").forEach((b) => b.onclick = () => {
@@ -201,9 +214,59 @@ function renderBuilder() {
     redo();
   });
 }
+// ------------------------------------------------------------ medidas que se pueden imprimir
+// Las piezas impresas miden 15 cm: una curva de 45° (8 hacen un círculo de 120 cm) o de 22,5° (16, 240 cm).
+// Un arco son piezas enteras del mismo tipo; esquina y rectángulo, lados de 15 en 15 cm.
+function pieceOf(s) {
+  if (s.piece_deg === 45 || s.piece_deg === 22.5) return s.piece_deg;
+  const deg = s.shape === "circle" ? 360 : Math.abs(Number(s.bend) || 180);
+  return lengthOf(s) / (deg / 45 * P) >= 1.5 ? 22.5 : 45;
+}
+function rectSides(s) {
+  const L = lengthOf(s), k = Math.max(.1, Math.min(10, Number(s.ratio) || 2));
+  return [snap(L * k / (2 * (k + 1))), snap(L / (2 * (k + 1)))];
+}
+function fitStrip(s) {
+  const shape = s.shape || "line";
+  if (shape === "arc" || shape === "circle") {
+    const pd = pieceOf(s), sign = (Number(s.bend) || 1) < 0 ? -1 : 1;
+    const deg = shape === "circle" ? 360 : Math.min(360 - pd, Math.max(pd, Math.round(Math.abs(Number(s.bend) || 180) / pd) * pd));
+    s.piece_deg = pd;
+    if (shape === "arc") s.bend = sign * deg; else delete s.bend;
+    s.length_cm = deg / pd * P;
+  } else if (shape === "corner") {
+    const L = Math.max(2 * P, snap(lengthOf(s))), a = Math.min(L - P, snap(L * (s.split ?? .5))), b = snap(L - a);
+    s.length_cm = a + b; s.split = a / (a + b); s.bend = (Number(s.bend) || 90) < 0 ? -90 : 90;
+  } else if (shape === "rect") {
+    const [w, h] = rectSides(s);
+    s.length_cm = 2 * (w + h); s.ratio = w / h;
+  } else if (shape === "chain") FIG.fitChain(s.pieces || []);
+  else s.length_cm = Math.min(2000, snap(lengthOf(s)));
+  return s;
+}
+function sizeFields(s) {
+  const shape = s.shape || "line", n = (f, label, v) => `<label class="f">${label}<input type="number" data-f="${f}" min="${P}" max="2000" step="${P}" value="${v}"></label>`;
+  const pieces = (opts) => `<label class="f">Curva<select data-f="piece">${opts.map(([v, t]) => `<option value="${v}" ${v === pieceOf(s) ? "selected" : ""}>${t}</option>`).join("")}</select></label>`;
+  const total = `<span class="small muted">${lengthOf(s)} cm</span>`;
+  if (shape === "chain") return "";
+  if (shape === "circle") return pieces([[45, "Ø 38 cm · 8 piezas"], [22.5, "Ø 76 cm · 16 piezas"]]) + total;
+  if (shape === "arc") {
+    const pd = pieceOf(s), sign = (Number(s.bend) || 1) < 0 ? -1 : 1, cur = Math.abs(Number(s.bend) || 180);
+    const degs = []; for (let d = pd; d < 360; d += pd) degs.push(d);
+    return pieces([[45, PIECE.tight], [22.5, PIECE.wide]])
+      + `<label class="f">${PIECE.angle}<select data-f="angle">${degs.map((d) => `<option value="${sign * d}" ${d === cur ? "selected" : ""}>${String(d).replace(".", LANG === "en" ? "." : ",")}°</option>`).join("")}</select></label>` + total;
+  }
+  if (shape === "corner") {
+    const L = lengthOf(s), a = snap(L * (s.split ?? .5));
+    return n("side_a", "Lado 1 (cm)", a) + n("side_b", "Lado 2 (cm)", snap(L - a));
+  }
+  if (shape === "rect") { const [w, h] = rectSides(s); return n("rect_w", "Largo (cm)", w) + n("rect_h", "Alto (cm)", h) + total; }
+  return `<label class="f">Largo (cm)<input type="number" data-f="length" min="${P}" max="2000" step="${P}" value="${lengthOf(s)}"></label>`;
+}
+
 function addStrip(c) {
   const k = LAYOUT.strips.length;
-  LAYOUT.strips.push({shape: "line", length_cm: 70, controller: c, x: (k % 4 + .5) / 4, y: (Math.floor(k / 4) % 5 + .75) / 5.5});
+  LAYOUT.strips.push({shape: "line", length_cm: 75, controller: c, x: (k % 4 + .5) / 4, y: (Math.floor(k / 4) % 5 + .75) / 5.5});
 }
 $("addCtrl").onclick = () => {
   LAYOUT.controllers.push({name: `Placa ${LAYOUT.controllers.length + 1}`});
@@ -258,22 +321,13 @@ function renderOptions() {
   // (IVA incluido en el total)
   const def = OPTS.strip_types.find((t) => t.default) || OPTS.strip_types[0];
   state.strip_type = state.strip_type || def.id;
-  state.finish = state.finish || OPTS.finishes[0].id;
+  state.finish = OPTS.finishes[0].id;                 // el impreso; el aluminio se elige tira a tira
   $("densities").innerHTML = OPTS.strip_types.map((t) => `
     <label class="choice"><input type="radio" name="density" value="${esc(t.id)}" ${t.id === state.strip_type ? "checked" : ""}>
       <span class="dots">${"<i></i>".repeat(Math.min(12, Math.round(t.leds_per_m / 10)))}</span>
       <b>${esc(t.leds_per_m)} LED/m</b>
       <span class="meta">${esc(t.pixels_per_m)} puntos de luz/m</span></label>`).join("");
-  $("finishes").innerHTML = OPTS.finishes.map((f) => `
-    <label class="choice"><input type="radio" name="finish" value="${esc(f.id)}" ${f.id === state.finish ? "checked" : ""}>
-      <span class="swatch ${esc(f.id)}"></span>
-      <b>${esc(f.label)}</b>
-      <span class="meta">${f.printed ? "Piezas que encajan, para cualquier forma" : "Solo tiras rectas y verticales"}</span></label>`).join("");
   document.querySelectorAll("input[name=density]").forEach((el) => el.onchange = () => { state.strip_type = el.value; recalc(); });
-  document.querySelectorAll("input[name=finish]").forEach((el) => el.onchange = () => {
-    state.finish = el.value;                        // para todas las rectas y verticales; luego se cambia una a una
-    if (LAYOUT) { LAYOUT.strips.forEach((s) => delete s.finish); renderBuilder(); recalc(); }
-  });
 }
 
 // ------------------------------------------------------------ cálculo
@@ -322,7 +376,7 @@ async function loadQuotes() {
     $("myQuotes").hidden = !d.quotes.length;
     $("quoteRows").innerHTML = d.quotes.map((q) => `<tr>
       <td>${new Date(q.created_at).toLocaleString(LOCALE, {dateStyle: "medium", timeStyle: "short"})}</td>
-      <td>${q.strips}</td><td>${esc(q.result.strip_type.label)}</td><td>${esc(q.result.finish.label)}</td>
+      <td>${q.strips}</td><td>${esc(q.result.strip_type.leds_per_m)} LED/m</td><td>${esc(q.result.finish.label)}</td>
       <td class="num">${money(q.total)}</td><td><span class="tag">Solicitado</span></td></tr>`).join("");
   } catch (e) { $("myQuotes").hidden = true; }
 }

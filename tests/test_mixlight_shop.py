@@ -55,7 +55,8 @@ def test_simple_strip_by_hand():
     assert strip["qty"] == 1.0 and strip["unit_price"] == round(4.2 * 1.5 * 1.2, 2)
     assert strip["cost_total"] == 4.2 and strip["net_total"] == round(strip["total"] / 1.2, 2)
     assert line(r, "part:board")["total"] == round(16.5 * 1.5 * 1.2, 2)
-    assert line(r, "printed")["total"] == round(25 / 15 * 100 * 20 / 1000 * 1.5 * 1.2, 2)     # 25 g cada 15 cm, 20 €/kg
+    # 25 g cada 15 cm, 20 €/kg, en piezas enteras: 100 cm → 7 piezas
+    assert line(r, "printed")["total"] == round(25 / 15 * 100 * 20 / 1000 * 1.5 * 1.2 * 1.05, 2)
     s = r["strips"][0]
     assert (s["leds"], s["pixels"], s["length_cm"]) == (60, 20, 100.0)
     assert r["totals"]["total"] == round(sum(x["total"] for x in r["lines"]), 2)
@@ -100,10 +101,11 @@ def test_profile_aluminium_only_for_straight():
     r = sp.quote(lay, {"finish": "aluminium"}, st)
     assert [s["finish"] for s in r["strips"]] == ["printed"] * 4 + ["aluminium"] * 3
     assert line(r, "part:profile")["qty"] == 3.0 and line(r, "part:profile")["unit_cost"] == 6.95
-    assert line(r, "printed")["qty"] == 4.0 and line(r, "part:end_cap")["qty"] == 6
+    # el impreso va en piezas de 15 cm enteras: 100 cm → 7 piezas (105 cm, 175 g)
+    assert line(r, "printed")["qty"] == 4.2 and line(r, "part:end_cap")["qty"] == 6
     assert line(r, "printed_base")["qty"] == 1
-    assert r["strips"][0]["grams"] == 166.7 and r["strips"][4]["grams"] == 100.0 and r["strips"][5]["grams"] == 0
-    assert r["printing"]["meters"] == 4.0 and r["printing"]["grams"] == pytest.approx(4000 / 6 + 100, abs=0.3)
+    assert r["strips"][0]["grams"] == 175.0 and r["strips"][4]["grams"] == 100.0 and r["strips"][5]["grams"] == 0
+    assert r["printing"]["meters"] == 4.2 and r["printing"]["grams"] == pytest.approx(4200 / 6 + 100, abs=0.3)
     assert r["strips"][6]["shape"] == "line"                 # forma desconocida → recta
     mix = sp.quote({"strips": [{"length_cm": 100, "finish": "aluminium"}, {"length_cm": 100}]}, None, st)
     assert [s["finish"] for s in mix["strips"]] == ["aluminium", "printed"] and "+" in mix["finish"]["id"]
@@ -431,6 +433,16 @@ def test_cable_between_parts_adds_cable_and_connectors():
     a, b = sp.quote(base, {}, st), sp.quote(gap, {}, st)
     assert abs(qty(b, "cable") - qty(a, "cable") - 1.0) < 1e-6          # 2 uniones × 50 cm
     assert qty(b, "connector") - qty(a, "connector") == 4
+
+
+def test_printed_profile_in_whole_pieces_and_public_density():
+    """Decisión del usuario (20 dic 2026): el impreso va de 15 en 15 cm y el cliente no ve el tipo de tira."""
+    st = settings()
+    r = sp.quote({"strips": [{"length_cm": 75}, {"length_cm": 80}]}, None, st)
+    assert [s["profile_cm"] for s in r["strips"]] == [75.0, 90.0]
+    pub = sp.public_view(r)
+    assert pub["strip_type"]["label"] == "60 LED/m" and "WS2811" not in json.dumps(pub)
+    assert all("WS2811" not in t["label"] and "V" not in t["label"] for t in sp.public_options(st)["strip_types"])
 
 
 def test_public_quote_is_simple():

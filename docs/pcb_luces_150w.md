@@ -21,20 +21,20 @@ mismos pines), pero aguanta **12,5 A a 12 V = 150 W** en lugar de 5 A. Mide **10
 | | Placa de 5 A | Placa de 150 W |
 |---|---|---|
 | Entrada | Conector DC redondo | **Borna de 2 tornillos de 30 A**: un conector redondo se quemaría |
-| Fusible general | Rearmable de 5 A | **De coche, tamaño mini, 20 A**, en portafusibles |
+| Fusible general | Rearmable de 5 A | **Ninguno**: un corto en la placa lo corta la protección de la fuente |
 | Cada tira | Sin fusible propio | **Rearmable de 4 A**: un corto en una tira no apaga las demás |
 | Polaridad al revés | Sin protección | La electrónica queda protegida por un diodo. **Las tiras no**: mira bien + y − |
 | Pista de 12 V | 2,5 mm | 9 mm |
 
-¿Por qué 20 A si el máximo es 12,5? Los fusibles de coche se usan como mucho al 75 % de su valor cuando la corriente es continua.
+**Sin fusible general** (decisión del 20 de diciembre de 2026): los rearmables de cada tira protegen su conector y su cable, y un corto
+en la propia placa lo corta la fuente. Por eso la fuente **tiene que ser de marca y con protección contra cortocircuitos** (por
+ejemplo Mean Well LRS-150-12). Con una fuente sin esa protección, la placa no queda protegida.
 
 ## Lista de componentes
 
 | Ref. | Componente | Cantidad | Notas |
 |---|---|---|---|
 | J1 | Borna de tornillo 2 pines, paso **7,62 mm, 20 A o más** | 1 | P. ej. JILN JL636-76202G01 (30 A, LCSC C2913257) |
-| F1 | Portafusibles mini para PCB **Keystone 3568** | 1 | LCSC C3205378 |
-| — | Fusible de coche **mini, 20 A** | 1 | Amarillo. Compra alguno de repuesto |
 | F2-F5 | Fusible rearmable **MF-RG400** (Bourns, 4 A, 16 V) | 4 | Patas a 5,1 mm. El MF-R400 (sin G) es más grande |
 | D1 | Diodo Schottky **1N5819** | 1 | La raya hacia la **izquierda** (agujero cuadrado) |
 | J2-J5 | Borna de tornillo 3 pines, paso 5,08 mm | 4 | Una por tira |
@@ -62,19 +62,18 @@ defecto (1,6 mm, cobre de **1 oz**). No hace falta pagar cobre más grueso.
 | Medir | Modo | Debe dar |
 |---|---|---|
 | J1 «+12V» ↔ «GND» | Continuidad | **No pita** |
-| J1 «+12V» ↔ «+12» de cada tira, con el fusible de 20 A puesto | Continuidad | Pita |
-| Lo mismo sin el fusible | Continuidad | No pita |
+| J1 «+12V» ↔ «+12» de cada tira | Continuidad | Pita (a través de su rearmable) |
 | Salida de U1 ↔ pin «5V» del ESP32 | Continuidad | Pita |
 | «DAT» de TIRA 1 ↔ pata 8 del zócalo (2 ↔ 6, 3 ↔ 11, 4 ↔ 3) | Resistencia | ≈ 330 Ω |
 
 Luego, con 12 V y **todavía sin tiras, ESP32 ni chip**: ~12 V en cada «+12» y **5,0 V** en el pin «5V». Si cuadra, desconecta, pon el
-chip y el ESP32, y conecta las tiras de una en una. La primera vez que vayas a plena potencia, toca a los 10 minutos las bornas y el
-portafusibles: templado es normal; si no aguantas el dedo, apaga y revisa los tornillos.
+chip y el ESP32, y conecta las tiras de una en una. La primera vez que vayas a plena potencia, toca a los 10 minutos las bornas y los
+rearmables: templado es normal; si no aguantas el dedo, apaga y revisa los tornillos.
 
 ## Notas de diseño
 
-- El script calcula cómo se reparte la corriente por el cobre con 12,5 A seguidos: el punto más cargado sube unos 19 °C en los 12 V
-  y 10 °C en el GND (estimación IPC-2221), y se pierden 0,6 W en total. No cuenta el calor de bornas y fusibles.
-- Huellas del portafusibles, los rearmables y el diodo: las de la librería oficial de KiCad. La borna de 7,62 mm lleva agujeros de
+- El script calcula cómo se reparte la corriente por el cobre con 12,5 A seguidos: el punto más cargado sube unos 18 °C en los 12 V
+  y 10 °C en el GND (estimación IPC-2221), y se pierden 0,6 W en total. No cuenta el calor de bornas y rearmables.
+- Huellas de los rearmables y el diodo: las de la librería oficial de KiCad. La borna de 7,62 mm lleva agujeros de
   1,8 mm: **compara las patas de la tuya** antes de encargar la placa.
 - Sin comprobar todavía con una placa fabricada. Pide 5 y prueba una con una sola tira primero.

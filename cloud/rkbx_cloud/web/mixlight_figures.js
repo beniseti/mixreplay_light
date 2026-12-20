@@ -61,27 +61,50 @@ export const svgPath = (p) => p.map((q, i) => (i ? "L" : "M") + q[0].toFixed(3) 
 export const pieceName = (p, T) => p.kind === "line" ? T.line : `${p.kind === "corner" ? T.corner : T.curve} ${p.deg}°`;
 
 const ADD = [["line", 0], ["curve", 90], ["curve", -90], ["curve", 45], ["curve", -45], ["corner", 90], ["corner", -90]];
+const P = 15;                                   // cm de cada pieza impresa
+
+// Pieza de las curvas: 45° (cerrada) o 22,5° (abierta) en 15 cm; sin indicar, la que encaja con su largo
+const pieceDeg = (p) => p.piece === 45 || p.piece === 22.5 ? p.piece
+  : (Number(p.cm) || 0) / curveCm(p.deg) >= 1.5 ? 22.5 : 45;
+
+// Deja cada pieza en medidas que se pueden imprimir (decisión del usuario, 20 diciembre 2026): rectas y
+// esquinas de 15 en 15 cm; curvas con piezas enteras de 45° o 22,5°. Cambia `pieces` en su sitio.
+export function fitChain(pieces) {
+  for (const p of pieces) {
+    if (p.kind === "curve") {
+      const pd = pieceDeg(p), sign = (Number(p.deg) || 1) < 0 ? -1 : 1;
+      const deg = Math.min(360, Math.max(pd, Math.round(Math.abs(Number(p.deg) || 90) / pd) * pd));
+      Object.assign(p, {piece: pd, deg: sign * deg, cm: deg / pd * P});
+    } else p.cm = Math.min(1000, Math.max(P, Math.round((Number(p.cm) || P) / P) * P));
+  }
+  return pieces;
+}
+const fmtDeg = (d) => String(d).replace(".", ",");
 
 // Montador: lista ordenada de piezas con su largo, y botones para añadir. `pieces` se cambia en su sitio.
 export function chainEditor(host, pieces, T, onChange) {
-  const change = () => { draw(); onChange(); };
+  const change = () => { fitChain(pieces); draw(); onChange(); };
   function draw() {
-    host.innerHTML = `<ol class="pieces">${pieces.map((p, i) => `<li><b>${pieceName(p, T)}</b>
-      <label><input type="number" data-cm="${i}" min="${p.kind === "curve" ? curveCm(p.deg) : 5}" max="1000" step="5" value="${p.cm}" aria-label="${T.length}"> cm</label>
+    host.innerHTML = `<ol class="pieces">${pieces.map((p, i) => `<li><b>${p.kind === "curve" ? T.curve : pieceName(p, T)}</b>
+      ${p.kind === "curve" ? `<select data-piece="${i}" aria-label="${T.curve}">${[[45, T.tight || "45°"], [22.5, T.wide || "22,5°"]].map(([v, t]) =>
+          `<option value="${v}" ${v === pieceDeg(p) ? "selected" : ""}>${t}</option>`).join("")}</select>
+        <select data-deg="${i}" aria-label="${T.angle || "°"}">${[...Array(Math.round(720 / pieceDeg(p)) + 1).keys()].map((k) => -360 + k * pieceDeg(p))
+          .filter((d) => d).map((d) => `<option value="${d}" ${d === p.deg ? "selected" : ""}>${fmtDeg(d)}°</option>`).join("")}</select>
+        <span class="small">${p.cm} cm</span>`
+      : `<label><input type="number" data-cm="${i}" min="${P}" max="1000" step="${P}" value="${p.cm}" aria-label="${T.length}"> cm</label>`}
       <button type="button" data-rm="${i}" title="${T.remove}" aria-label="${T.remove}">✕</button></li>`).join("")}</ol>
       <div class="row">${ADD.map(([kind, deg], i) => `<button type="button" data-add="${i}">＋ ${pieceName({kind, deg}, T)}</button>`).join("")}</div>`;
-    host.querySelectorAll("[data-cm]").forEach((el) => el.onchange = () => {
-      const p = pieces[+el.dataset.cm];
-      p.cm = Math.min(1000, Math.max(+el.min, Number(el.value) || 0));
-      change();
-    });
+    host.querySelectorAll("[data-cm]").forEach((el) => el.onchange = () => { pieces[+el.dataset.cm].cm = Number(el.value) || P; change(); });
+    host.querySelectorAll("[data-piece]").forEach((el) => el.onchange = () => { pieces[+el.dataset.piece].piece = Number(el.value); change(); });
+    host.querySelectorAll("[data-deg]").forEach((el) => el.onchange = () => { pieces[+el.dataset.deg].deg = Number(el.value); change(); });
     host.querySelectorAll("[data-rm]").forEach((b) => { b.disabled = pieces.length < 2; b.onclick = () => { pieces.splice(+b.dataset.rm, 1); change(); }; });
     host.querySelectorAll("[data-add]").forEach((b) => b.onclick = () => {
       const [kind, deg] = ADD[+b.dataset.add];
-      if (pieces.length < 60) pieces.push({kind, deg, cm: kind === "curve" ? curveCm(deg) : 15});
+      if (pieces.length < 60) pieces.push({kind, deg, cm: kind === "curve" ? curveCm(deg) : P});
       change();
     });
   }
+  fitChain(pieces);
   draw();
 }
 

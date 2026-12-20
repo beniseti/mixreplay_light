@@ -31,6 +31,10 @@ header.ml-top { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; 
 
 main { max-width: 1240px; margin: 0 auto; padding: 24px 20px 60px; display: grid; gap: 18px; }
 .hero { display: grid; gap: 8px; padding: 10px 0 4px; }
+.print3d { display: flex; gap: 14px; align-items: flex-start; margin: 4px 0 18px; padding: 14px 16px;
+  border: 1px solid var(--ml-amber, #F0632F); border-radius: 6px; background: var(--ml-amber-soft, rgba(240,99,47,.12)); }
+.print3d b { font-size: 16px; }
+.print3d p { margin: 4px 0 0; color: var(--ml-muted, #8A8A93); max-width: 760px; }
 .hero p { margin: 0; max-width: 760px; color: var(--ml-muted, #8A8A93); }
 .panel { background: var(--ml-panel, #141417); border: 1px solid var(--ml-line, #26262B); border-radius: var(--ml-radius, 6px);
   padding: 18px; min-width: 0; }

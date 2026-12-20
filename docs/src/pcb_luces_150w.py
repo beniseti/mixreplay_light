@@ -7,7 +7,8 @@ Decisión del usuario (16 diciembre 2026): la placa que monta él con el DevKit 
 Misma electrónica y mismos pines que `pcb_luces.py` (de ahí salen las comprobaciones y los Gerbers); cambia
 todo lo que lleva corriente:
 - entrada por borna de 30 A (un conector DC redondo solo aguanta 5 A);
-- fusible de coche mini de 20 A en portafusibles (12,5 A seguidos piden uno de 20: se usan al 75 %);
+- sin fusible general (decisión del usuario, 20 diciembre 2026: un corto en la placa lo corta la protección de la
+  fuente, que tiene que ser de marca y con protección contra cortos);
 - un fusible rearmable de 4 A por tira (MF-RG400), que protege su cable y su JST-SM de 3 A;
 - 12 V por una pista de 9 mm y el GND por un plano sin cortes: basta cobre normal de 1 oz;
 - diodo en serie para la electrónica: con la polaridad al revés no se queman el regulador ni el ESP32.
@@ -30,21 +31,14 @@ b.ESP_BOX = (37.8 + DX, 38.7 + DY, 93.5 + DX, 66.7 + DY)
 pad, track, sline, srect, stext, scircle, PARTS = b.pad, b.track, b.sline, b.srect, b.stext, b.scircle, b.PARTS
 AMPS = 12.5
 
-# ------------------------------------------------------------------ entrada, fusible y tiras
+# ------------------------------------------------------------------ entrada y tiras
 JX, JY = 8.0, 5.5
-pad("J1", 1, JX, JY, "12V_IN", d=4.0, drill=1.8, shape="rect", solid=True)
+pad("J1", 1, JX, JY, "12V", d=4.0, drill=1.8, shape="rect", solid=True)
 pad("J1", 2, JX + 7.62, JY, "GND", d=4.0, drill=1.8, solid=True)
 srect(JX - 3.9, 0.3, JX + 11.5, 12.6)
 stext(JX, 10.0, "+12V", 1.2)
 stext(JX + 7.62, 10.0, "GND", 1.2)
 PARTS["J1"] = ("JL636-76202G01", "TerminalBlock_P7.62mm_1x02", 0, "C2913257")
-# Portafusibles Keystone 3568 (huella de KiCad, en vertical): dos patas por polo
-for k, (y, net) in enumerate(((17.0, "12V_IN"), (26.92, "12V"))):
-    for x in (6.3, 9.7):
-        pad("F1", k + 1, x, y, net, d=2.78, drill=1.78)
-srect(4.6, 13.96, 11.4, 29.96)
-stext(8.0, 22.6, "F1 20A", 1.0)
-PARTS["F1"] = ("3568", "Fuseholder_Blade_Mini_Keystone_3568", 90, "C3205378")
 
 STRIPS = [("J2", "F2", 27.0, 4, 14), ("J3", "F3", 46.0, 3, 27), ("J4", "F4", 65.0, 2, 33), ("J5", "F5", 84.0, 1, 32)]
 RX = {}
@@ -129,8 +123,7 @@ stext(19.0, 78.4, "12V 12.5A MAX  V1  2026", 0.9)
 
 # ------------------------------------------------------------------ pistas
 P12 = 9.0
-track("top", "12V_IN", 6.0, (JX, JY), (8.0, 17.0))
-track("top", "12V_IN", 2.4, (6.3, 17.0), (9.7, 17.0))
+track("top", "12V", 6.0, (JX, JY), (8.0, 26.92))
 track("top", "12V", 8.0, (8.0, 26.92), (19.0, 26.92), (24.0, 22.0))
 track("top", "12V", 8.0, (14.0, 25.0), (22.0, 22.0))          # codo más ancho: ahí pasa toda la corriente
 track("top", "12V", 6.0, (20.0, 27.5), (27.0, 23.6))

@@ -354,7 +354,8 @@ async function runSim() {
   } catch (e) { if (run === SIM_RUN) { $("simOut").hidden = $("stripsOut").hidden = true; say($("simMsg"), e.message, "bad"); } }
 }
 const SHAPE_NAMES = {line: "Recta", arc: "Arco", circle: "Círculo", corner: "Esquina", rect: "Marco", vline: "Vertical", path: "Personalizada", chain: "Compuesta"};
-const PIECE = {line: "Recta", curve: "Curva", corner: "Esquina", length: "Largo", remove: "Quitar"};
+const PIECE = {line: "Recta", curve: "Curva", corner: "Esquina", length: "Largo", remove: "Quitar",
+  tight: "Cerrada · 45°", wide: "Abierta · 22,5°", angle: "Giro"};
 const num = (v) => Number(v).toLocaleString(LOCALE);
 function showStrips(r) {
   $("ctrlRows").innerHTML = r.controllers.map((c) => `<tr class="${c.watts > c.max_w ? "neg" : ""}"><td>${c.index}</td><td>${c.strips.join(", ") || "–"}</td><td class="num">${num(c.meters)} m</td>

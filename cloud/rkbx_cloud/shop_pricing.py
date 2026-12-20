@@ -87,8 +87,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
                  "margin_pct": None, "price_per_m": None, "url": ""},
     # Artículos: coste unitario (ud, m o pedido) y, opcional, margen propio o PVP fijo (con IVA)
     "parts": {
-        "board": {"label": "Controlador Mixlight (ESP32, 4 salidas, fusible)",
-                  "label_en": "Mixlight controller (ESP32, 4 outputs, fuse)",
+        "board": {"label": "Controlador Mixlight (ESP32, 4 salidas protegidas)",
+                  "label_en": "Mixlight controller (ESP32, 4 protected outputs)",
                   "unit": "ud", "cost": 16.5, "margin_pct": None, "price": 49.0},
         "profile": {"label": "Perfil de aluminio con difusor", "label_en": "Aluminium profile with diffuser",
                     "unit": "m", "cost": 6.95, "margin_pct": None, "price": None},
@@ -123,12 +123,12 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     ],
 }
 
-# Montaje de ejemplo: el del usuario (3 tiras rectas de 70 cm, 14 puntos de luz, 3 partes) + una forma compuesta
+# Montaje de ejemplo: el del usuario (3 tiras rectas de 75 cm, múltiplo de las piezas de 15 cm, 15 puntos de luz, 3 partes) + una forma compuesta
 EXAMPLE_LAYOUT: dict[str, Any] = {
     "strips": [
-        {"leds": 14, "segments": 3, "pin": 32, "x": 0.3, "y": 0.25, "angle": 0, "length_cm": 70},
-        {"leds": 14, "segments": 3, "pin": 33, "x": 0.7, "y": 0.25, "angle": 0, "length_cm": 70},
-        {"leds": 14, "segments": 3, "pin": 27, "x": 0.5, "y": 0.5, "angle": 0, "length_cm": 70},
+        {"leds": 15, "segments": 3, "pin": 32, "x": 0.3, "y": 0.25, "angle": 0, "length_cm": 75},
+        {"leds": 15, "segments": 3, "pin": 33, "x": 0.7, "y": 0.25, "angle": 0, "length_cm": 75},
+        {"leds": 15, "segments": 3, "pin": 27, "x": 0.5, "y": 0.5, "angle": 0, "length_cm": 75},
         {"pin": 14, "x": 0.5, "y": 0.75, "angle": 0, "shape": "chain",
          "pieces": [{"kind": "curve", "deg": 90, "cm": 30}, {"kind": "line", "cm": 15}, {"kind": "line", "cm": 15},
                     {"kind": "curve", "deg": -90, "cm": 30}]},
@@ -526,15 +526,18 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
         fin = _finish(settings, s.get("finish"), fin_default)
         if fin["straight_only"] and shape not in STRAIGHT:
             fin = basic
-        fin_m[fin["id"]] = fin_m.get(fin["id"], 0.0) + real_m
-        grams = (real_m * grams_m if fin["printed"] else 0.0) + (printing["base_grams"] if shape == "vline" else 0.0)
+        # El perfil impreso va en piezas de 15 cm enteras (decisión del usuario, 20 diciembre 2026)
+        prof_m = (math.ceil(real_m * 100 / printing["piece_cm"] - 1e-6) * printing["piece_cm"] / 100
+                  if fin["printed"] else real_m)
+        fin_m[fin["id"]] = fin_m.get(fin["id"], 0.0) + prof_m
+        grams = (prof_m * grams_m if fin["printed"] else 0.0) + (printing["base_grams"] if shape == "vline" else 0.0)
         segments = max(1, int(_float(s.get("segments"), 1)))
         ctrl = int(_float(s.get("controller"), 0))
         row = {"index": i + 1, "shape": shape, "requested_cm": round(want_cm, 1),
                "length_cm": round(real_m * 100, 1), "leds": leds, "pixels": pixels,
                "layout_pixels": leds_layout, "segments": segments, "watts": round(real_m * st["watts_per_m"], 1),
                "tramos": [round(x, 1) for x in tramos], "finish": fin["id"], "finish_label": _label(fin, lang),
-               "printed": fin["printed"], "grams": round(grams, 1), "print_cost": _r2(grams * per_g)}
+               "printed": fin["printed"], "profile_cm": round(prof_m * 100, 1), "grams": round(grams, 1), "print_cost": _r2(grams * per_g)}
         strips_out.append(row)
         by_ctrl[ctrl if 0 <= ctrl < n_ctrl else 0].append(row)
         for deg, cm in curves:
@@ -566,7 +569,7 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
         caps = clips = 0.0
         for fin in settings["finishes"]:
             own = [r for r in rows if r["finish"] == fin["id"]]
-            m = sum(r["length_cm"] for r in own) / 100
+            m = sum(r["profile_cm"] for r in own) / 100           # el impreso, en piezas de 15 cm enteras
             if fin["printed"]:
                 cart.add("printed", _label(fin, lang), "m", m, grams_m * per_g, printing["margin_pct"],
                          printing["price_per_m"], kind="finish", url=fin.get("url") or printing.get("url"))
@@ -675,11 +678,20 @@ PUBLIC_STRIP = ("index", "shape", "length_cm", "pixels", "controller", "finish")
 PUBLIC_CONTROLLER = ("index", "strips", "meters", "watts", "max_w", "psu_watts", "profiles", "price")
 
 
+def public_density(leds_per_m: float, lang: str | None = None) -> str:
+    """Densidad para el cliente, sin el tipo de tira ni la tensión (pedido del usuario: nada técnico)."""
+    from . import i18n
+    en = (lang or i18n.current()) == "en"
+    return f"{_fmt(leds_per_m)} {'LEDs/m' if en else 'LED/m'}"
+
+
 def public_view(result: dict) -> dict:
     """Lo que ve el cliente (decisión del usuario): solo el precio final de cada controlador, con su
     fuente, sus tiras y sus perfiles, y el envío. Ni artículos, ni precios por metro, ni costes."""
     out = {k: result[k] for k in ("currency", "vat_pct", "strip_type", "finish", "boards", "meters", "pixels",
                                   "warnings") if k in result}
+    if "strip_type" in out:                         # sin datos técnicos (tipo de chip, tensión)
+        out["strip_type"] = {**out["strip_type"], "label": public_density(out["strip_type"]["leds_per_m"])}
     out["strips"] = [{k: s[k] for k in PUBLIC_STRIP if k in s} for s in result.get("strips", [])]
     out["controllers"] = [{k: c[k] for k in PUBLIC_CONTROLLER if k in c} for c in result.get("controllers", [])]
     out["extras"] = result.get("extras", [])
@@ -691,7 +703,7 @@ def public_options(settings: dict, lang: str = "es") -> dict:
     """Opciones del configurador (sin costes): densidades y perfiles. Sin precios: el cliente solo ve el final."""
     return {
         "currency": settings["currency"], "vat_pct": settings["vat_pct"],
-        "strip_types": [{"id": t["id"], "label": _label(t, lang), "leds_per_m": t["leds_per_m"],
+        "strip_types": [{"id": t["id"], "label": public_density(t["leds_per_m"], lang), "leds_per_m": t["leds_per_m"],
                          "pixels_per_m": t["leds_per_m"] / t["leds_per_pixel"], "default": bool(t.get("default"))}
                         for t in settings["strip_types"]],
         "finishes": [{"id": f["id"], "label": _label(f, lang), "printed": f["printed"],
