@@ -471,6 +471,7 @@ Comprobar la licencia de cada repositorio antes de reutilizar código. (Hasta ah
 
 - Fases 1, 2, 3, 4 y 5 implementadas; fase 6 solo con puntos de enganche.
 - Tests: `pytest` (funcionan sin Rekordbox, sin Qt y en cualquier sistema). Incluyen una prueba de punta a punta con la fuente `--demo` y otra del asistente de offsets contra un "Rekordbox" simulado en memoria.
+- **Órdenes cortas (pedido del usuario, 20 dic 2026):** `mixreplay` (= `python -m rkbx_practice`; sin nada detrás abre la ventana) y `mixlight` (sin nada, la ventana solo con Luces), en `[project.scripts]`; hace falta `pip install -e .` en el `.venv` del proyecto. El paquete sigue llamándose `rkbx_practice`.
 - Comandos: ver `README.md` (`library`, `session`, `live`, `ui`, `history`, `offsets`, y `python -m tools.offset_detect`).
 - Validado en Windows real con Rekordbox 7.2.3: biblioteca, ventana PySide6, tachado y sugerencias en vivo; offsets de BPM, posición, ruta ANLZ, fader (controladora) y EQ de graves para los decks 1 y 2.
 - Audio de la sesión y página de revisión implementados (probados con dobles de prueba y en navegador sin audio real de la controladora). Falta: `audio test` con la DDJ-FLX4 en Windows.

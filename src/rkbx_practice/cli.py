@@ -729,5 +729,16 @@ def main(argv: list[str] | None = None) -> int:
     return args.func(cfg, args)
 
 
+def mixreplay_main() -> int:
+    """Orden `mixreplay` (pedido del usuario: no escribir `python -m rkbx_practice ui`): sin nada
+    detrás abre la ventana; con algo detrás es lo mismo que `python -m rkbx_practice …`."""
+    return main(sys.argv[1:] or ["ui"])
+
+
+def mixlight_main() -> int:
+    """Orden `mixlight`: sin nada detrás abre la ventana solo con el módulo de luces."""
+    return main(sys.argv[1:] or ["ui", "--module", "luces"])
+
+
 if __name__ == "__main__":
     sys.exit(main())
