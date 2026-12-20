@@ -7,14 +7,15 @@
 //   truss     pórtico de focos: dos torres y una viga
 //   tree · pine · plant   árbol de hoja, pino y mata
 //   shelf     estantería con libros, discos y cajas (de frente hacia +Z)
-//   camera    cámara en trípode que graba hacia +Z
+//   bed       cama individual (cabecero detrás, -Z)
+//   poster    lámina colgada (z = altura del borde de abajo), de frente hacia +Z
 // `stage.look: "outdoor"` = al aire libre (hierba, cielo, bosque); `stage.height_m` = alto de las paredes.
 
 import * as THREE from "three";
 import { objectCorners, objectSize } from "./layout.js";
 
 const AMBER = 0xf0632f;
-const HEIGHT = { platform: 3, stairs: 3, truss: 5, tree: 5, pine: 7, plant: 0.8, shelf: 1.8, camera: 1.5 };
+const HEIGHT = { platform: 3, stairs: 3, truss: 5, tree: 5, pine: 7, plant: 0.8, shelf: 1.8, bed: 0.9, poster: 0.9 };
 export const isScenery = (o) => o.kind in HEIGHT;
 export const isFixed = (o) => o.kind === "platform" || o.kind === "stairs";     // no se arrastran: taparían la sala
 export const sceneryHeight = (o) => Number(o.height_m) || HEIGHT[o.kind];
@@ -206,17 +207,28 @@ function shelf(w, d, h, seed) {
   }
   return s;
 }
-function camera(h) {
-  const s = new Soup(), metal = [0.05, 0.05, 0.06], top = h - 0.12;
-  for (let k = 0; k < 3; k++) {                        // trípode
-    const a = k * Math.PI * 2 / 3 + 0.5;
-    s.bar([Math.cos(a) * 0.32, 0, Math.sin(a) * 0.32], [0, top * 0.75, 0], 0.012, metal);
+function bed(w, d, h, seed) {                          // cama individual: cabecero en -Z
+  const s = new Soup(), rand = rng(seed + 5), frame = [0.1, 0.075, 0.055];
+  const duvet = [[0.08, 0.12, 0.28], [0.22, 0.06, 0.08], [0.06, 0.16, 0.12]][Math.floor(rand() * 3)];
+  s.box(w, 0.28, d, 0, 0.14, 0, frame);                                       // somier
+  s.box(w * 0.96, 0.16, d * 0.97, 0, 0.36, 0.005, [0.26, 0.26, 0.28]);        // colchón
+  s.box(w * 0.98, 0.05, d * 0.68, 0, 0.465, d * 0.16, duvet);                 // edredón
+  s.box(w * 0.99, 0.2, d * 0.1, 0, 0.36, d * 0.49, duvet.map((c) => c * 0.8)); // cae por los pies
+  s.box(w * 0.6, 0.1, 0.32, 0, 0.49, -d / 2 + 0.25, [0.42, 0.42, 0.44]);      // almohada
+  s.box(w, h, 0.05, 0, h / 2, -d / 2 + 0.025, frame);                         // cabecero
+  return s;
+}
+function poster(w, h, seed) {                          // lámina en la pared: marco y bloques de color
+  const s = new Soup(), rand = rng(seed + 23);
+  const pal = [[0.85, 0.2, 0.35], [0.15, 0.55, 0.85], [0.95, 0.75, 0.15], [0.55, 0.25, 0.8], [0.1, 0.75, 0.55], [0.95, 0.45, 0.2]];
+  s.box(w, h, 0.01, 0, h / 2, 0.005, [0.02, 0.02, 0.025]);
+  const bg = pal[Math.floor(rand() * pal.length)].map((c) => c * 0.35);
+  s.box(w * 0.92, h * 0.94, 0.004, 0, h / 2, 0.012, bg);
+  for (let k = 0; k < 5; k++) {
+    const bw = w * (0.2 + rand() * 0.5), bh = h * (0.08 + rand() * 0.3);
+    s.box(bw, bh, 0.003, (rand() - 0.5) * (w * 0.92 - bw), h * 0.1 + bh / 2 + rand() * (h * 0.8 - bh), 0.016 + k * 0.001, pal[Math.floor(rand() * pal.length)]);
   }
-  s.bar([0, top * 0.72, 0], [0, top, 0], 0.016, metal);
-  s.box(0.06, 0.03, 0.06, 0, top + 0.015, 0, metal);
-  s.box(0.13, 0.09, 0.08, 0, top + 0.075, -0.01, [0.03, 0.03, 0.035]);          // cuerpo
-  s.bar([0, top + 0.07, 0.03], [0, top + 0.07, 0.11], 0.035, [0.02, 0.02, 0.024]);   // objetivo
-  s.box(0.05, 0.035, 0.03, 0.03, top + 0.13, -0.02, [0.04, 0.04, 0.045]);         // visor
+  s.box(w * 0.7, h * 0.05, 0.003, 0, h * 0.9, 0.022, [0.9, 0.9, 0.9]);     // título
   return s;
 }
 
@@ -258,18 +270,15 @@ export function sceneryGroup(o, index, objects, st, chosen, spill) {
   } else if (o.kind === "stairs") mesh(stairs(w, d, h).geometry());
   else if (o.kind === "truss") mesh(truss(w, h).geometry());
   else if (o.kind === "shelf") mesh(cached(`shelf|${w}|${d}|${h}|${index}`, () => shelf(w, d, h, index).geometry()));
-  else if (o.kind === "camera") {
-    mesh(cached(`camera|${h}`, () => camera(h).geometry()));
-    const rec = new THREE.Mesh(new THREE.SphereGeometry(0.008, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2020 }));
-    rec.position.set(0.05, h - 0.12 + 0.11, 0.031); grp.add(rec);    // luz de grabando
-  }
+  else if (o.kind === "bed") mesh(cached(`bed|${w}|${d}|${h}|${index}`, () => bed(w, d, h, index).geometry()));
+  else if (o.kind === "poster") mesh(cached(`poster|${w}|${h}|${index}`, () => poster(w, h, index).geometry()));
   else {
     const make = { tree: treeGeometry, pine: pineGeometry, plant: plantGeometry }[o.kind];
     mesh(cached(`${o.kind}|${w}|${h}|${index}`, () => make(w, h, index)));
   }
   if (o.kind === "truss") for (const sx of [-1, 1]) { const c = contactShadow(0.7, 0.7); c.position.x = sx * w / 2; grp.add(c); }
   else if (o.kind === "tree" || o.kind === "pine") grp.add(contactShadow(w * 0.55, w * 0.55, 0.6));
-  else grp.add(contactShadow(w, d, o.kind === "platform" && h > 1.5 ? 0.45 : 0.75));
+  else if (o.kind !== "poster") grp.add(contactShadow(w, d, o.kind === "platform" && h > 1.5 ? 0.45 : 0.75));
   if (chosen && o.kind !== "platform") {
     const r = Math.max(w, d) / 2 + 0.1, ring = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.06, 40), new THREE.MeshBasicMaterial({ color: AMBER, side: THREE.DoubleSide }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; grp.add(ring);
