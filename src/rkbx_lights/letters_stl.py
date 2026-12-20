@@ -34,7 +34,11 @@ class LetterOptions:
     res: float = 0.8                # rejilla (mm): el borde se interpola, así que no se ven escalones
     jst: tuple[float, float] = (13.0, 8.0)   # agujero para el conector JST-SM de 3 pines (mm)
     plinth_h: float = 14.0          # alto del zócalo (en el plano de la letra)
-    diffuser: float = 1.6           # grosor de la tapa del difusor
+    diffuser: float = 1.2           # grosor de la tapa junto a las paredes (como los otros difusores)
+    center: float = 0.4             # grosor en medio: lo justo para imprimir y que pase la luz (PLA blanco)
+    border: float = 3.4             # ancho del borde grueso (1 mm plano + 2,4 de curva en los otros)
+    rib_pitch: float = 2.5          # nervios por dentro, como los otros difusores
+    rib_width: float = 1.0
     plug: float = 10.0              # lo que entra el faldón del difusor en la letra
     skirt: float = 1.2              # grosor del faldón
 
@@ -342,7 +346,12 @@ def diffuser_mesh(ch: str, o: LetterOptions) -> Mesh:
     f = _poly_sdf(px, py, [[(x * u, y * u) for x, y in p] for p in L.OUTLINE[ch]]) - (o.wall + o.clearance)
     # tapa al ras de la letra + faldón de `plug` mm que entra en la letra pegado a las paredes
     # (pedido del usuario: «que encaje 1 cm dentro de la letra con un relieve y quede al ras»)
-    return smooth_mesh([contour_solid(xs, ys, f, 0.0, o.diffuser),
+    # misma sección que los difusores de las tiras: fino en medio (0,4 mm), 1,2 mm en el borde y nervios
+    m = (py % o.rib_pitch) - o.rib_pitch / 2
+    rib = np.minimum(f, o.rib_width / 2 - np.abs(m))
+    edge = np.minimum(f, o.border - f)
+    return smooth_mesh([contour_solid(xs, ys, f, 0.0, o.center),
+                        contour_solid(xs, ys, np.maximum(edge, rib), o.center, o.diffuser),
                         contour_solid(xs, ys, np.minimum(f, o.skirt - f), o.diffuser, o.diffuser + o.plug)])
 
 
