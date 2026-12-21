@@ -1,0 +1,13 @@
+Manufacturer Part Number,Manufacturer,Quantity (5 placas),Designator,Nota
+KLDHCX-8-0202-B,Kycon,5,J1,mismo que en la placa
+1729131,Phoenix Contact,20,J2-J5,MKDS 1.5/3-5.08 en lugar de KF128 (3 polos 5.08 mm)
+MF-RG400-0,Bourns,20,F2-F5,
+1N5819RLG,onsemi,5,D1,
+R-78E5.0-1.0,RECOM,5,U1,mismas patas que K7805M-1000R3
+25YXF100MEFC6.3X11,Rubycon,15,C1-C3,
+C322C104K5R5TA,KEMET,5,C4,
+110-43-314-41-001000,Mill-Max,5,U2,zocalo DIP-14
+SN74AHCT125N,Texas Instruments,5,U2 (chip),
+MFR-25FBF52-330R,YAGEO,20,R1-R4,
+PPTC191LFBN-RC,Sullins,10,ESP_T ESP_B,hembra 1x19
+PPTC051LFBN-RC,Sullins,5,MIC,hembra 1x5 (opcional)
