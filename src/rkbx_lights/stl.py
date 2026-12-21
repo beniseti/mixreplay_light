@@ -463,7 +463,9 @@ def _female(m: Mesh, pts, side: float, o: StlOptions) -> None:
     (abierto hacia abajo, en la cama). Por detrás lo tapa el gancho, que va encima."""
     d = hang_dims(o)
     c, Tb, e, ww, vb0 = d["c"], d["Tb"], d["e"], d["ww"], d["vb0"]
-    po, pi = d["tw"] + c, d["twi"] + c          # medias anchuras del hueco: por fuera y por dentro
+    # Ajuste apretado como la vertical (visto: con 0,3 las colgadas no se quedaban sujetas).
+    f = o.column_fit
+    po, pi = d["tw"] + f, d["twi"] + f          # medias anchuras del hueco: por fuera y por dentro
     side_l = [(-e - 0.2, -Tb - c), (-po, -Tb - c), (-pi, 0.0), (-e - 0.2, 0.0)]
     side_r = [(-u, v) for u, v in reversed(side_l)]
     for prof in (side_l, side_r):
@@ -471,8 +473,8 @@ def _female(m: Mesh, pts, side: float, o: StlOptions) -> None:
 
 
 def _male(m: Mesh, pts, side: float, o: StlOptions, L: float) -> None:
-    """Lengüeta del final: el centro de la espalda sigue `tongue_len` mm en cola de milano (maciza:
-    solo alinea; lo que sujeta es la grapa)."""
+    """Lengüeta del final: el centro de la espalda sigue `tongue_len` mm en cola de milano (maciza y
+    justa: entra a presión; la grapa es un refuerzo opcional)."""
     d = hang_dims(o)
     Tb, tw, twi = d["Tb"], d["tw"], d["twi"]
     ext = _extended(pts, o.tongue_len + 5.0)
@@ -807,13 +809,14 @@ def _socket(o: StlOptions) -> dict:
     """Medidas del encaje de la base (y = −: delante, donde miran los LEDs; y = +: detrás, el cable)."""
     w, d = column_outer(o)
     k = _col_dims(o)
-    c = o.clearance + 0.3                    # el encaje profundo necesita más holgura
+    # Visto al imprimir (21 dic 2026): con 0,6 mm por lado y nervios de 0,45 la columna bailaba.
+    c = o.clearance + 0.1
     iw, idp, t = w + 2 * c, d + 2 * c, o.base_wall
     return dict(w=w, d=d, c=c, iw=iw, idp=idp, ow=iw + 2 * t, od=idp + 2 * t,
                 a=o.cable_slot / 2,           # media anchura de la ranura y la canaleta del cable
                 tw=k["ui"] - 0.4,            # media anchura de la lengüeta de delante
                 ty=d / 2 - (k["vg1"] + 0.3),  # hasta dónde llega la lengüeta (entra entre los raíles)
-                rib=c - 0.15,                # nervios que se aplastan al meter la columna
+                rib=c - 0.05,                # nervios que se aplastan al meter la columna
                 yf=d / 2 - k["vp"] - 0.6)    # pared de delante de la canaleta (justo ante el difusor)
 
 
@@ -1007,7 +1010,8 @@ _HOW = [
     "Cómo imprimir: PLA o PETG, capa 0,2 mm, 3 perímetros, sin soportes, DE PIE tal como salen",
     "(el bloque con el hueco abajo, en la cama). Son altas y estrechas: pon brim (borde) de 5-8 mm.",
     "Cómo montar: todas encajan entre sí (rectas, curvas y esquinas). Mete la lengüeta del final de",
-    "una en el hueco del principio de la siguiente y pon una GRAPA sobre la unión: desde delante",
+    "una en el hueco del principio de la siguiente, a presión (entra justa, como la vertical).",
+    "Si aun así se mueve, pon una GRAPA sobre la unión: desde delante",
     "(lado de los LEDs), empújala hacia la espalda hasta que los brazos salten sobre los resaltes",
     "de las paredes (clic); su lomo va sobre la pieza de la lengüeta (en la otra está el gancho).",
     "Para soltarla, tira de las dos orejas hacia fuera. La grapa se imprime",
