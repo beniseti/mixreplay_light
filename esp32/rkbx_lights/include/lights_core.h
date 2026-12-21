@@ -62,7 +62,8 @@ enum class Fx : uint8_t {
   Follow,                                                              // se persigue a sí misma y acaba en strobe
   Sync,                                                                // re-alinear el beat
   Layout,                                                              // cambiar el montaje
-  Brightness                                                           // intensidad máxima
+  Brightness,                                                          // intensidad máxima
+  Mic                                                                  // modo micrófono (on / off / auto)
 };
 
 // Comando ya interpretado (el JSON se analiza en main.cpp con ArduinoJson).
@@ -94,6 +95,7 @@ struct Command {
   float endBeats = 0;   // follow: beats por vuelta al final de la aceleración (nunca más rápido que FOLLOW_MIN_LAP_MS)
   float accelBeats = -1;    // follow: beats del final en que acelera (antes, vueltas constantes de `beats`); <0 = 2
   float strobeBeats = -1;   // follow: beats de strobe al final; <0 = medio beat
+  uint8_t micMode = 2;      // Fx::Mic: 0 = off, 1 = on (manda el micrófono), 2 = auto (si la app no manda nada)
   // Solo para Fx::Layout
   uint8_t layoutCount = 0;
   StripLayout layout[MAX_STRIPS] = {};

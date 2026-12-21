@@ -1,10 +1,11 @@
 // Pruebas del núcleo de efectos en el PC (sin placa):
-//   g++ -std=c++17 -O2 -I rkbx_lights/include rkbx_lights/src/lights_core.cpp test_host/test_core.cpp -o /tmp/t && /tmp/t
+//   g++ -std=c++17 -O2 -I rkbx_lights/include rkbx_lights/src/lights_core.cpp rkbx_lights/src/mic_core.cpp test_host/test_core.cpp -o /tmp/t && /tmp/t
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 
 #include "lights_core.h"
+#include "mic_core.h"
 
 using namespace rl;
 
@@ -18,6 +19,20 @@ static int failures = 0;
   } while (0)
 
 static int lum(RGB c) { return c.r + c.g + c.b; }
+
+// Señal de prueba del micrófono: bombo (55 Hz que se apaga) en cada beat y charles a contratiempo.
+static uint32_t rnd = 1;
+static float noise() {
+  rnd = rnd * 1664525u + 1013904223u;
+  return ((rnd >> 8) / 8388608.0f) - 1.0f;
+}
+static float micSignal(float t, float bpm, bool kick, bool hat) {
+  float bt = 60.0f / bpm, ph = fmodf(t, bt), x = 0;
+  if (kick && ph < 0.15f) x += 0.8f * expf(-ph * 25) * sinf(2 * 3.14159265f * 55 * ph);
+  float hp = fmodf(t + bt / 2, bt);
+  if (hat && hp < 0.03f) x += 0.2f * noise() * expf(-hp * 150);
+  return x + 0.01f * noise();
+}
 
 int main() {
   // --- colores y efectos
@@ -603,6 +618,49 @@ int main() {
     on = 0;
     for (int i = 0; i < 20; ++i) on += lit(a0[i]);
     CHECK(on > 0 && on < 20);
+  }
+
+  // --- modo micrófono: 20 s con bombo a 150 BPM, 5 s de silencio, 4 s sin bombo, 8 s con bombo
+  {
+    static MicAnalyzer m;
+    static MicShow show;
+    static Command out[4];
+    const float fs = 10000;
+    bool sawBase = false, sawSync = false, sawFlash = false;
+    struct Seg { float dur; bool kick, hat; } segs[] = {{20, true, true}, {5, false, false}, {4, false, true}, {8, true, true}};
+    float t0 = 0;
+    MicAnalyzer::Section after[4];
+    for (int s = 0; s < 4; ++s) {
+      for (int i = 0; i < (int)(segs[s].dur * fs); ++i) {
+        float t = t0 + i / fs;
+        float x = (segs[s].kick || segs[s].hat) ? micSignal(t, 150, segs[s].kick, segs[s].hat) : 0.0005f * noise();
+        m.addSample(x, fs);
+        if (i % 100 == 0) {
+          int n = show.update(m, (uint32_t)(t * 1000), out, 4);
+          for (int k = 0; k < n; ++k) {
+            if (out[k].fx == Fx::Sync) sawSync = true;
+            if (out[k].fx == Fx::Flash) sawFlash = true;
+            if (out[k].fx == Fx::Alternate || out[k].fx == Fx::Pulse || out[k].fx == Fx::Wave) sawBase = true;
+          }
+        }
+      }
+      t0 += segs[s].dur;
+      after[s] = m.section();
+      if (s == 0) {
+        CHECK(fabsf(m.bpm() - 150) < 2);                     // tempo
+        CHECK(m.beats() >= 35 && m.beats() <= 50);           // ~50 beats menos lo que tarda en engancharse
+        CHECK(after[0] == MicAnalyzer::Section::Groove);
+      }
+    }
+    CHECK(after[1] == MicAnalyzer::Section::Silent);
+    CHECK(after[2] == MicAnalyzer::Section::Breakdown);
+    CHECK(m.drops() >= 1 && after[3] == MicAnalyzer::Section::Drop);
+    CHECK(fabsf(m.bpm() - 150) < 2);                         // el tempo aguanta el silencio y el breakdown
+    CHECK(sawBase && sawSync && sawFlash);
+    uint16_t raw[3] = {2048, 4095, 0};                       // muestras del ADC: centro, arriba, abajo
+    MicAnalyzer m2;
+    m2.addSamples(raw, 3, 10000);
+    CHECK(m2.frames() == 0);
   }
 
   // --- límite de potencia: 10 m de 60 LED/m = 200 píxeles en 2 tiras (0,72 W cada uno en blanco)

@@ -1,7 +1,7 @@
 Comment,Designator,Footprint,LCSC Part #
 JL636-76202G01,J1,TerminalBlock_P7.62mm_1x02,C2913257
 KF128-5.08-3P,"J2,J3,J4,J5",TerminalBlock_P5.08mm_1x03,
-MF-RG400,"F2,F3,F4,F5",Fuse_Bourns_MF-RG400,
+MF-RG400-0,"F2,F3,F4,F5",Fuse_Bourns_MF-RG400,C3761117
 1N5819,D1,D_DO-41_P10.16mm,
 K7805M-1000R3,U1,SIP-3_P2.54mm,C5378003
 100uF 25V radial 8mm,C1,CP_Radial_D8.0mm_P2.54mm,

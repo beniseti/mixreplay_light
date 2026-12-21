@@ -95,6 +95,7 @@ Fx parseFx(const char* n) {
       {"last", Fx::Last}, {"ultimo", Fx::Last},
       {"brightness", Fx::Brightness}, {"brillo", Fx::Brightness},
       {"sync", Fx::Sync},
+      {"mic", Fx::Mic}, {"microfono", Fx::Mic},
   };
   for (auto& e : table)
     if (ieq(n, e.name)) return e.fx;
@@ -481,7 +482,7 @@ void Engine::apply(const Command& c, uint32_t now) {
     applyLayout(c);
     return;
   }
-  if (c.fx == Fx::Brightness) return;     // lo aplica main.cpp (brillo global de FastLED)
+  if (c.fx == Fx::Brightness || c.fx == Fx::Mic) return;     // los aplica main.cpp
   float bpm = c.bpm > 1 ? c.bpm : 128.0f;
   // `phase`: punto del beat (0..1) en que se aplica → el reloj de beats empieza antes.
   uint32_t t0 = c.phase >= 0 ? now - (uint32_t)(c.phase * beatMs(bpm)) : now;

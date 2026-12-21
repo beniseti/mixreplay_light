@@ -19,6 +19,9 @@
 
 #include "config.h"
 #include "lights_core.h"
+#include "mic_core.h"
+#include <driver/adc.h>
+#include <driver/i2s.h>
 
 static_assert(sizeof(CRGB) == sizeof(rl::RGB), "CRGB y rl::RGB deben tener la misma forma (r, g, b)");
 static_assert(DEFAULT_STRIPS >= 1 && DEFAULT_STRIPS <= rl::MAX_STRIPS, "DEFAULT_STRIPS entre 1 y 4");
@@ -52,6 +55,18 @@ struct LogLine {
 };
 static QueueHandle_t logQueue;
 static uint32_t statusLedOffAt = 0;
+
+// Micrófono (MAX9814 en GPIO34; ver micPoll)
+static rl::MicAnalyzer mic;
+static rl::MicShow micShow;
+static uint8_t micMode = 2;                  // 0 off · 1 on · 2 auto (NVS «mic»)
+static bool micReady = false;                // I2S en marcha
+static bool micPresent = false;              // la entrada tiene la continua del MAX9814 (~1,25 V)
+static bool micActive = false;               // las luces siguen al micrófono
+static uint32_t lastAppFxMs = 0;             // último efecto que mandó la app
+static float micRate = MIC_SAMPLE_RATE;      // muestras por segundo medidas (el I2S no da justo la pedida)
+static uint32_t micCount = 0, micRateMs = 0;
+static float micMean = 0;                    // media de las muestras crudas (0..4095)
 
 // ---------------------------------------------------------------------------
 // JSON → rl::Command
@@ -108,6 +123,12 @@ static bool parseCommand(const char* data, size_t len, rl::Command& c) {
   } else if (z.is<int>()) {
     int one = z.as<int>();
     c.zoneMask = rl::zonesFromList(&one, 1, engine.zoneCount());
+  }
+  if (c.fx == rl::Fx::Mic) {
+    // {"fx":"mic","mode":"on"}  on = manda el micrófono · off = nunca · auto = si la app no manda nada
+    const char* mode = doc["mode"] | "auto";
+    c.micMode = !strcmp(mode, "on") ? 1 : !strcmp(mode, "off") ? 0 : 2;
+    return true;
   }
   if (c.fx == rl::Fx::Brightness) {
     // {"fx":"brightness","level":40,"flash":100}  (0..100 %; «flash» = destellos, opcional)
@@ -220,10 +241,11 @@ static void replyHello(AsyncUDPPacket& packet) {
   IPAddress ip = stationMode ? WiFi.localIP() : WiFi.softAPIP();
   int n = snprintf(buf, sizeof(buf),
                    "{\"rkbx\":\"luces\",\"id\":\"%s\",\"host\":\"%s.local\",\"ip\":\"%u.%u.%u.%u\","
-                   "\"strips\":%d,\"zones\":%d,\"zone0\":%d,\"ap\":%s,\"net\":\"%s\"}",
+                   "\"strips\":%d,\"zones\":%d,\"zone0\":%d,\"ap\":%s,\"net\":\"%s\",\"mic\":%s}",
                    boardId, hostName, ip[0], ip[1], ip[2], ip[3], engine.stripCount(),
                    engine.localZoneCount(), engine.zone0(), stationMode ? "false" : "true",
-                   netMode == NetMode::Home ? "home" : netMode == NetMode::Master ? "master" : "client");
+                   netMode == NetMode::Home ? "home" : netMode == NetMode::Master ? "master" : "client",
+                   micPresent ? "true" : "false");
   if (n > 0) packet.write(reinterpret_cast<const uint8_t*>(buf), (size_t)n);
 }
 
@@ -706,7 +728,78 @@ static void loadGlobal() {
   engine.setGlobal(buf + 1, n, zone0, cx, ncx);
 }
 
+// ---------------------------------------------------------------------------
+// Micrófono (MAX9814 en GPIO34)
+// ---------------------------------------------------------------------------
+
+static bool micBegin() {
+  i2s_config_t cfg = {};
+  cfg.mode = (i2s_mode_t)(I2S_MODE_MASTER | I2S_MODE_RX | I2S_MODE_ADC_BUILT_IN);
+  cfg.sample_rate = MIC_SAMPLE_RATE;
+  cfg.bits_per_sample = I2S_BITS_PER_SAMPLE_16BIT;
+  cfg.channel_format = I2S_CHANNEL_FMT_ONLY_LEFT;
+  cfg.communication_format = I2S_COMM_FORMAT_STAND_I2S;
+  cfg.dma_buf_count = 4;
+  cfg.dma_buf_len = 256;
+  if (i2s_driver_install(I2S_NUM_0, &cfg, 0, nullptr) != ESP_OK) return false;
+  if (i2s_set_adc_mode(ADC_UNIT_1, (adc1_channel_t)MIC_ADC_CHANNEL) != ESP_OK) return false;
+  adc1_config_channel_atten((adc1_channel_t)MIC_ADC_CHANNEL, ADC_ATTEN_DB_11);
+  return i2s_adc_enable(I2S_NUM_0) == ESP_OK;
+}
+
+static const char* micSectionName() {
+  switch (mic.section()) {
+    case rl::MicAnalyzer::Section::Silent: return "silencio";
+    case rl::MicAnalyzer::Section::NoBeat: return "sin ritmo";
+    case rl::MicAnalyzer::Section::Breakdown: return "breakdown";
+    case rl::MicAnalyzer::Section::Drop: return "drop";
+    default: return "con bombo";
+  }
+}
+
+static void micPoll(uint32_t now) {
+  if (!micReady) return;
+  static uint16_t buf[256];
+  for (int k = 0; k < 8; ++k) {               // lo que haya en el DMA, sin esperar
+    size_t got = 0;
+    if (i2s_read(I2S_NUM_0, buf, sizeof(buf), &got, 0) != ESP_OK || got == 0) break;
+    int n = (int)(got / 2);
+    for (int i = 0; i < n; ++i) micMean += ((buf[i] & 0x0FFF) - micMean) * 0.0005f;
+    mic.addSamples(buf, n, micRate);
+    micCount += (uint32_t)n;
+  }
+  if (now - micRateMs >= 1000) {
+    if (micRateMs && micCount) micRate += ((micCount * 1000.0f / (now - micRateMs)) - micRate) * 0.5f;
+    micCount = 0;
+    micRateMs = now;
+    micPresent = micMean > 900 && micMean < 2400;
+  }
+  bool want = micPresent && (micMode == 1 || (micMode == 2 && now - lastAppFxMs > MIC_AUTO_AFTER_MS));
+  if (want != micActive) {
+    micActive = want;
+    Serial.println(want ? "Modo micrófono: las luces siguen lo que oye la placa" : "Modo micrófono: manda la app");
+    if (want) micShow.restart();
+  }
+  if (micActive) {
+    static rl::Command out[4];
+    int n = micShow.update(mic, now, out, 4);
+    for (int i = 0; i < n; ++i) engine.apply(out[i], now);
+  }
+}
+
 static void applyCommand(const rl::Command& c, uint32_t now) {
+  if (c.fx == rl::Fx::Mic) {
+    micMode = c.micMode;
+    if (prefs.getUChar("mic", 2) != micMode) prefs.putUChar("mic", micMode);
+    if (micMode == 2) lastAppFxMs = now;      // vuelve la app: no saltar al micrófono enseguida
+    Serial.printf("Modo micrófono: %s\n", micMode == 1 ? "on" : micMode == 0 ? "off" : "auto");
+    return;
+  }
+  if (c.fx != rl::Fx::Brightness && c.fx != rl::Fx::Layout) {
+    if (c.fx != rl::Fx::Sync) lastAppFxMs = now;
+    if (micActive && micMode == 1) return;    // manda el micrófono: los efectos de la app se ignoran
+    if (micActive && c.fx == rl::Fx::Sync) return;
+  }
   if (c.fx == rl::Fx::Brightness) {
     float pct = c.level > 100 ? 100 : c.level;
     uint8_t savedFlash = prefs.getUChar("flashb", 100);
@@ -792,7 +885,7 @@ static bool serialCommand(char* line) {
   int n = 0;
   if (!strcmp(line, "?") || !strcmp(line, "help") || !strcmp(line, "ayuda")) {
     Serial.println("Ordenes: khz 400|800 · fps N · pixels N · rojo|verde|azul|blanco|negro · "
-                   "wifi off|on · tx bajo|medio|alto · vatios N · pin N 1|0 · probar N M · info · v (registro). O un JSON como los de la app.");
+                   "wifi off|on · tx bajo|medio|alto · vatios N · mic on|off|auto · pin N 1|0 · probar N M · info · v (registro). O un JSON como los de la app.");
     return true;
   }
   if (!strcmp(line, "info")) {
@@ -801,11 +894,25 @@ static bool serialCommand(char* line) {
                   wifiDisabled ? "Wi-Fi apagado" : (stationMode ? WiFi.localIP().toString().c_str()
                                                                : WiFi.softAPIP().toString().c_str()),
                   engine.stripCount(), framesPerSecond, slowStrips ? "400" : "800", engine.brightness());
+    if (!micReady)
+      Serial.println("Micrófono: no se pudo iniciar el ADC");
+    else
+      Serial.printf("Micrófono: %s · modo %s%s · entrada %.0f (≈%.2f V) · %.0f muestras/s · %.1f BPM · %s\n",
+                    micPresent ? "conectado" : "no se detecta", micMode == 1 ? "on" : micMode == 0 ? "off" : "auto",
+                    micActive ? " (activo)" : "", micMean, micMean * 3.3f / 4095, micRate, mic.bpm(),
+                    micSectionName());
     if (maxWatts > 0)
       Serial.printf("Límite de potencia: %.0f W (%.2f W por luz en blanco)\n", maxWatts, PIXEL_WATTS);
     else
       Serial.println("Límite de potencia: sin límite");
     printLayout("ahora");
+    return true;
+  }
+  if (!strncmp(line, "mic ", 4)) {
+    rl::Command c;
+    c.fx = rl::Fx::Mic;
+    c.micMode = !strcmp(line + 4, "on") ? 1 : !strcmp(line + 4, "off") ? 0 : 2;
+    applyCommand(c, millis());
     return true;
   }
   if (sscanf(line, "vatios %d", &n) == 1) {
@@ -942,6 +1049,9 @@ void setup() {
   for (int s = 0; s < rl::MAX_STRIPS; ++s) ledPtrs[s] = reinterpret_cast<rl::RGB*>(leds[s]);
 
   useLayout();
+  micMode = prefs.getUChar("mic", 2);
+  micReady = micBegin();
+  Serial.println(micReady ? "Micrófono: ADC en marcha (GPIO34)" : "Micrófono: no se pudo iniciar el ADC");
   commandQueue = xQueueCreate(32, sizeof(rl::Command));   // ~600 bytes por comando
   logQueue = xQueueCreate(32, sizeof(LogLine));
 
@@ -985,6 +1095,7 @@ void loop() {
 
   rl::Command c;
   while (xQueueReceive(commandQueue, &c, 0) == pdTRUE) applyCommand(c, now);
+  micPoll(now);
   readSerial();
   printLog();
 
@@ -1013,6 +1124,7 @@ void loop() {
                   (unsigned long)packetsInvalid, (unsigned long)packetsDropped,
                   (unsigned long)(frames * 1000 / (now - lastStats + 1)), engine.lastSyncBpm(), peakWatts,
                   limitedFrames ? " (limitado)" : "");
+    if (micActive) Serial.printf("      micrófono: %.1f BPM · %s · nivel %.2f\n", mic.bpm(), micSectionName(), mic.rms());
     peakWatts = 0;
     limitedFrames = 0;
     frames = 0;

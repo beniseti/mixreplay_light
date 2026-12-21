@@ -221,7 +221,7 @@ export class LightFx {
     this.lastFx = fx;
     if (fx === "sync") { this.applySync(cmd, now0); return null; }
     if (fx === "layout") { this.setLayout(cmd.strips, cmd.aspect); return null; }
-    if (fx === "hello") return null;
+    if (fx === "hello" || fx === "mic" || fx === "microfono") return null;   // órdenes para la placa
     if (fx === "brightness" || fx === "brillo") {            // intensidad máxima (misma curva que el ESP32)
       const curve = (v) => { const p = Math.max(0, Math.min(100, Number(v))) / 100; return p * p; };
       this.brightness = curve(cmd.level ?? cmd.value ?? 100);

@@ -152,6 +152,43 @@ def test_addon_blocks_live_without_requirements():
     assert ctl.lights_requirement.state == req.CALIBRATE
 
 
+def test_mic_mode_when_limited():
+    """Acceso limitado → las placas siguen el micrófono («mic on»); con posición y fader, «auto»."""
+    from rkbx_practice.app import PracticeController
+    from rkbx_practice.config import load_config
+    from rkbx_practice.library.memory_library import InMemoryLibrary
+    cfg = load_config(None)
+    ctl = PracticeController(cfg, InMemoryLibrary([], [], {}))
+    ext = ctl.extensions.get("lights")
+    if ext is None:
+        import pytest
+        pytest.skip("complemento de luces desactivado")
+    sent = []
+
+    class Sender:
+        def send(self, cmd, group=None):
+            sent.append(json.loads(cmd.to_json()))
+            return True
+
+    ctl.lights.sender = Sender()
+    ctl.lights.engine.enabled = True
+    for hook in ctl.status_hooks:
+        hook(full(((1, ("bpm",)), (2, ("bpm",)))))
+    ext.on_snapshot(None)
+    ext.on_snapshot(None)                     # no se repite enseguida
+    mics = [c for c in sent if c.get("fx") == "mic"]
+    assert mics == [{"fx": "mic", "mode": "on"}]
+    assert "micrófono" in ctl.lights.engine.status
+    for hook in ctl.status_hooks:
+        hook(full(((1, BOTH), (2, BOTH))))
+    sent.clear()
+    try:
+        ext.on_snapshot(None)
+    except Exception:  # noqa: BLE001  (el motor con una lectura vacía; aquí solo importa el modo)
+        pass
+    assert [c for c in sent if c.get("fx") == "mic"] == [{"fx": "mic", "mode": "auto"}]
+
+
 def test_load_demo_downloads_and_caches(tmp_path, monkeypatch):
     import io
     from rkbx_practice.config import load_config

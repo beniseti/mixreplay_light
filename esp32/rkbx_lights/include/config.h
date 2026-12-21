@@ -87,3 +87,11 @@
 
 // LED de la placa (parpadea al recibir comandos).
 #define STATUS_LED_PIN 2
+
+// Micrófono MAX9814 (decisión del usuario, 20 diciembre 2026): OUT en GPIO34 = ADC1 canal 6 (el ADC1
+// funciona con el Wi-Fi encendido). Se lee por I2S con DMA. Modo «auto» (por defecto): si hay micrófono
+// y la app lleva MIC_AUTO_AFTER_MS sin mandar efectos, las luces siguen lo que oye la placa.
+// Orden «mic on|off|auto» del monitor serie, o {"fx":"mic","mode":"on|off|auto"} desde la app.
+#define MIC_ADC_CHANNEL 6
+#define MIC_SAMPLE_RATE 10000
+#define MIC_AUTO_AFTER_MS 15000

@@ -16,6 +16,7 @@ def test_esp32_effects_core(tmp_path):
         ["g++", "-std=gnu++11", "-O2", "-Wall", "-Wextra", "-Werror",
          "-I", str(ROOT / "rkbx_lights" / "include"),
          str(ROOT / "rkbx_lights" / "src" / "lights_core.cpp"),
+         str(ROOT / "rkbx_lights" / "src" / "mic_core.cpp"),
          str(ROOT / "test_host" / "test_core.cpp"), "-o", str(exe)],
         capture_output=True, text=True)
     assert build.returncode == 0, build.stderr

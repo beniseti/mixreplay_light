@@ -52,7 +52,7 @@ for ref, fus, x0, tira, gpio in STRIPS:
     pad(fus, 2, x0 + 2.1, 13.2, "12V", d=2.2, drill=1.05)
     srect(x0 - 5.5, 11.0, x0 + 4.6, 14.2)
     stext(x0 - 0.5, 15.2, f"{fus} 4A", 0.8)
-    PARTS[fus] = ("MF-RG400", "Fuse_Bourns_MF-RG400", 0, "")
+    PARTS[fus] = ("MF-RG400-0", "Fuse_Bourns_MF-RG400", 0, "C3761117")
 
 # ------------------------------------------------------------------ 5 V (tras un diodo)
 pad("D1", 1, 10.84, 34.3, "12V_L", d=1.8, drill=1.1, shape="rect")

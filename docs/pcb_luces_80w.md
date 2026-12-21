@@ -49,7 +49,7 @@ de 2,5 mm (en Mean Well, las que acaban en **-P1M**; las -P1J son de 2,1 mm).
 | Ref. | Componente | Cantidad | Notas |
 |---|---|---|---|
 | J1 | Jack DC **Kycon KLDHCX-8-0202-B** (8 A, 24 V, clavija 5,5 × 2,5 mm) | 1 | La boca hacia el borde. Patillas planas en agujeros redondos: rellénalos bien de estaño |
-| F2-F5 | Fusible rearmable **MF-RG400** (Bourns, 4 A, 16 V) | 4 | Patas a 5,1 mm |
+| F2-F5 | Fusible rearmable **MF-RG400-0** (Bourns, 4 A, 16 V; LCSC C3761117) | 4 | Patas a 5,1 mm |
 | D1 | Diodo Schottky **1N5819** | 1 | La raya hacia la **izquierda** (agujero cuadrado) |
 | J2-J5 | Borna de tornillo 3 pines, paso 5,08 mm | 4 | Una por tira |
 | U1 | K7805M-1000R3 o R-78E5.0-1.0 | 1 | Pata 1 (IN) en el agujero cuadrado |
@@ -59,10 +59,28 @@ de 2,5 mm (en Mean Well, las que acaban en **-P1M**; las -P1J son de 2,1 mm).
 | R1-R4 | Resistencia 330 Ω, ¼ W | 4 | |
 | U2 | 74AHCT125 DIP-14 y su zócalo | 1 | Muesca a la **izquierda** |
 | — | Tira de pines hembra 1 × 19, paso 2,54 mm | 2 | Para enchufar el ESP32 (filas a 25,4 mm) |
+| MIC | Tira de pines hembra 1 × 5, paso 2,54 mm (LCSC C50950) | 1 | Para enchufar el módulo del micrófono |
+| — | Módulo de micrófono **MAX9814** (5 pines: AR, OUT, GAIN, VDD, GND) | 1 | Opcional. No se vende montado en LCSC: módulo genérico o Adafruit 1713 |
 | — | Fuente **Mean Well GST90A12-P1M** (12 V, 80 W) | 1 | Con su cable de red C13 (se vende aparte) |
 
 **Sin fusible general**: los rearmables protegen cada tira y un corto en la placa lo corta la protección de la fuente. Por eso la
 fuente **tiene que ser de marca y con protección contra cortos**.
+
+## Micrófono (MAX9814)
+
+A la derecha del 74AHCT125, encima de la fila de arriba del ESP32, hay 5 agujeros marcados **MIC MAX9814** para enchufar el módulo
+del micrófono (conector hembra 1 × 5). Orden, de izquierda a derecha: **AR, OUT, GAIN, VDD, GND**, el de la placa de Adafruit y la
+mayoría de módulos genéricos. **Compara la serigrafía de tu módulo antes de enchufarlo**: si el orden es otro, no lo pongas.
+
+- OUT → **GPIO34** (ADC1: funciona con el Wi-Fi encendido). VDD → 3,3 V del ESP32. GAIN y AR sin conectar: ganancia de 60 dB con
+  control automático (relación 1:4000), lo adecuado para oír una sala.
+- El micrófono tiene que quedar **destapado** (si va en caja, con un agujero delante).
+- Sin módulo no pasa nada: la placa ve que no hay micrófono y no lo usa.
+
+Qué hace: si la app no puede seguir el programa de DJ (sin posición o fader, el **acceso limitado**), le pide a la placa que siga
+la música que oye: tempo y beats por los graves, cambio de efecto en los breakdowns y destello en los drops. En modo **auto** (el de
+siempre), la placa también usa el micrófono si la app lleva 15 s sin mandarle nada. En el monitor serie: `mic on`, `mic off`,
+`mic auto` y `info` (enseña si se detecta el micrófono, la tensión de su salida, el tempo y la sección).
 
 ## Encargarla
 

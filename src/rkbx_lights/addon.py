@@ -73,12 +73,19 @@ class LightsExtension:
 
     def on_snapshot(self, snap) -> None:
         lights = self._lights
-        if lights is None or not lights.engine.enabled or lights.replaying:
+        if lights is None or not lights.engine.enabled:
             return
         req = self.lights_requirement
+        # Acceso limitado: las placas con micrófono siguen la música que oyen (salvo con la sesión de ejemplo).
+        mic = req.state in ("limited", "calibrate") and not lights.replaying and self.ctl.cfg.lights.mic_when_limited
+        lights.set_mic("on" if mic else "auto")
+        if lights.replaying:
+            return
         if not req.live_allowed:
             # Sin posición o fader (o sin offsets) no se sigue el directo: acceso limitado.
             lights.engine.status = req.message or "Esperando al programa de DJ…"
+            if mic:
+                lights.engine.status += " Las placas con micrófono siguen la música que oyen."
             return
         try:
             lights.engine.update(snap)

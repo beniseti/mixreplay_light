@@ -9,6 +9,9 @@ para llevar hasta 10 m de tira, el firmware limita la potencia de cada imagen a 
 Es la placa de 150 W (`pcb_luces_150w.py`) con otra entrada:
 - jack Kycon KLDHCX-8-0202-B (8 A, 24 V, clavija de 2,5 mm), huella del plano del fabricante con agujeros
   redondos (este script no hace ranuras);
+- conector para el módulo de micrófono MAX9814 (decisión del usuario, 20 diciembre 2026: en la placa solo los pines
+  para soldar el módulo): OUT a GPIO34 (ADC1, funciona con el Wi-Fi), VDD a 3V3 del DevKit; GAIN y AR sin
+  conectar (60 dB y relación 1:4000 del control automático de ganancia);
 - sin fusible general (decisión del usuario, 20 diciembre 2026: un corto en la placa lo corta la protección de la
   fuente, que tiene que ser de marca y con protección contra cortos);
 - un fusible rearmable de 4 A por tira (MF-RG400), que protege su cable y su JST-SM de 3 A;
@@ -61,7 +64,7 @@ for ref, fus, x0, tira, gpio in STRIPS:
     pad(fus, 2, x0 + 2.1, 13.2, "12V", d=2.2, drill=1.05)
     srect(x0 - 5.5, 11.0, x0 + 4.6, 14.2)
     stext(x0 - 0.5, 15.2, f"{fus} 4A", 0.8)
-    PARTS[fus] = ("MF-RG400", "Fuse_Bourns_MF-RG400", 0, "")
+    PARTS[fus] = ("MF-RG400-0", "Fuse_Bourns_MF-RG400", 0, "C3761117")
 
 # ------------------------------------------------------------------ 5 V (tras un diodo)
 pad("D1", 1, 10.84, 34.3, "12V_L", d=1.8, drill=1.1, shape="rect")
@@ -107,6 +110,7 @@ for tira, x in RX.items():
     stext(x + 1.8, 21.0 + DY, "330", 0.8, anchor="start")
     PARTS[f"R{tira}"] = ("330R 1/4W axial", "R_Axial_P10.16mm", 90, "")
 ROW_T, ROW_B, X5V = b.ROW_T + DY, b.ROW_B + DY, b.X5V + DX
+b.ESP_NET = {**b.ESP_NET, "D34": "MIC", "3V3": "3V3"}
 for row, labels, y in (("T", b.TOP_ROW, ROW_T), ("B", b.BOT_ROW, ROW_B)):
     for i, lab in enumerate(labels):
         pad("ESP", f"{row}{i}", X5V + 2.54 * i, y, b.ESP_NET.get(lab, f"NC_{row}{i}"),
@@ -115,6 +119,17 @@ for row, labels, y in (("T", b.TOP_ROW, ROW_T), ("B", b.BOT_ROW, ROW_B)):
             stext(X5V + 2.54 * i, y + 3.0, lab, 0.75)
     srect(X5V - 1.6, y - 1.4, X5V + 47.32, y + 1.4)
     PARTS[f"ESP_{row}"] = ("Female header 1x19 2.54mm", "PinSocket_1x19_P2.54mm", 0, "")
+# Micrófono: módulo MAX9814 (como el de Adafruit: AR, OUT, GAIN, VDD, GND) en una tira hembra de 5 pines, con OUT
+# junto al GPIO34 del DevKit (medio paso a la derecha para no pisar el 74AHCT125).
+MIC_Y = 49.0
+X34, X33V = X5V + 2.54 * b.TOP_ROW.index("D34"), X5V + 2.54 * b.TOP_ROW.index("3V3")
+MX = X34 + 1.27                           # x del pin OUT
+for k, (lab, net) in enumerate((("AR", "NC_AR"), ("OUT", "MIC"), ("GAIN", "NC_GAIN"), ("VDD", "3V3"), ("GND", "GND"))):
+    pad("MIC", k + 1, MX + 2.54 * (k - 1), MIC_Y, net, shape="rect" if k == 0 else "circle", solid=(net == "GND"))
+    stext(MX + 2.54 * (k - 1), MIC_Y - 2.4, lab, 0.6)
+srect(MX - 2.54 - 1.3, MIC_Y - 1.3, MX + 2.54 * 3 + 1.3, MIC_Y + 1.3)
+stext(MX + 2.54, MIC_Y - 4.0, "MIC MAX9814", 0.8)
+PARTS["MIC"] = ("Female header 1x5 2.54mm (modulo MAX9814)", "PinSocket_1x05_P2.54mm", 0, "C50950")
 stext(74.0, 64.5, "ESP32 DEVKIT 38 PINES", 1.3)
 stext(74.0, 67.0, "USB A LA IZQUIERDA - ANTENA FUERA DE LA PLACA", 0.85)
 sline(0.2, (52.5, 71.5), (48.5, 71.5))
@@ -149,6 +164,8 @@ track("top", "5V", 1.0, (X5V, 44.0), (X5V, ROW_T))
 track("top", "5V", 1.0, (43.0, ROW_T), (X5V, ROW_T))
 track("top", "5V", 1.0, (43.0, 50.0), (43.0, 58.0))
 PS = 0.3
+track("top", "MIC", 0.4, (MX, MIC_Y), (MX, 51.0), (X34, 52.27), (X34, ROW_T))
+track("top", "3V3", 0.6, (MX + 2.54 * 2, MIC_Y), (MX + 2.54 * 2, 51.5), (X33V, 51.5), (X33V, ROW_T))
 
 
 def col(i):

@@ -339,6 +339,21 @@ class LightsManager:
             log.exception("No se pudo enviar la intensidad")
             return False
 
+    def set_mic(self, mode: str, every_s: float = 10.0) -> bool:
+        """Modo micrófono de las placas: «on» (siguen lo que oyen), «off» o «auto». Se envía al cambiar y,
+        como el UDP puede perder un paquete, se repite cada `every_s` segundos."""
+        import time
+        from .commands import LightCommand
+        now = time.monotonic()
+        if mode == getattr(self, "_mic_mode", None) and now - getattr(self, "_mic_sent", 0.0) < every_s:
+            return False
+        self._mic_mode, self._mic_sent = mode, now
+        try:
+            return bool(self.sender.send(LightCommand("mic", {"mode": mode})))
+        except Exception:  # noqa: BLE001
+            log.exception("No se pudo enviar el modo micrófono")
+            return False
+
     def set_brightness(self, level: int, save: bool = True) -> bool:
         """Cambia la intensidad máxima (0-100 %): la envía y, si `save`, la guarda (config.local.json)."""
         from rkbx_practice.config import save_value

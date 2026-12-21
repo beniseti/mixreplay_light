@@ -38,7 +38,7 @@ ejemplo Mean Well LRS-150-12). Con una fuente sin esa protección, la placa no q
 | Ref. | Componente | Cantidad | Notas |
 |---|---|---|---|
 | J1 | Borna de tornillo 2 pines, paso **7,62 mm, 20 A o más** | 1 | P. ej. JILN JL636-76202G01 (30 A, LCSC C2913257) |
-| F2-F5 | Fusible rearmable **MF-RG400** (Bourns, 4 A, 16 V) | 4 | Patas a 5,1 mm. El MF-R400 (sin G) es más grande |
+| F2-F5 | Fusible rearmable **MF-RG400-0** (Bourns, 4 A, 16 V; LCSC C3761117) | 4 | Patas a 5,1 mm. El MF-R400 (sin G) es más grande |
 | D1 | Diodo Schottky **1N5819** | 1 | La raya hacia la **izquierda** (agujero cuadrado) |
 | J2-J5 | Borna de tornillo 3 pines, paso 5,08 mm | 4 | Una por tira |
 | U1 | K7805M-1000R3 o R-78E5.0-1.0 | 1 | Pata 1 (IN) en el agujero cuadrado |

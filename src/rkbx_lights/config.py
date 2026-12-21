@@ -25,6 +25,10 @@ class LightsConfig:
     # que puedan lucir más que la intensidad máxima general (nunca quedan por debajo de ella).
     # Un evento o regla puede llevar su propia intensidad con el parámetro «boost» (%).
     flash_brightness: int = 100
+    # Modo micrófono de las placas con un MAX9814 (decisión del usuario, 20 diciembre 2026): en acceso limitado
+    # (sin posición o fader del programa de DJ) se les pide que sigan la música que oyen ({"fx":"mic","mode":"on"});
+    # si no, «auto» (la placa usa el micrófono solo cuando la app lleva 15 s sin mandar efectos).
+    mic_when_limited: bool = True
     # Umbrales de la detección de golpes sueltos (vacío = los de structure.HIT_DEFAULTS). Los
     # guarda `lights hits <tema> --learn` a partir de los golpes marcados a mano.
     hit_detection: dict = field(default_factory=dict)
