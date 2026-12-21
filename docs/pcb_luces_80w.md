@@ -13,7 +13,7 @@ pines (ESP32 DevKit de 38 pines en zócalos, 74AHCT125, una borna por tira). Mid
 
 Lo limita la **fuente**, no la placa: la fuente de marca más grande con clavija redonda a 12 V es la Mean Well **GST90A12-P1M**
 (80 W, 6,67 A, clavija de 5,5 × 2,5 mm, protección contra cortos). Las de más potencia ya llevan un conector DIN de 4 pines. El
-jack de la placa (Kycon KLDHCX-8-0202-B) aguanta 8 A, así que va sobrado.
+jack de la placa (JXTCONN DC-007B-25) aguanta 8 A, así que va sobrado.
 
 ## Hasta 10 m de tira: el límite de potencia del firmware
 
@@ -48,7 +48,7 @@ de 2,5 mm (en Mean Well, las que acaban en **-P1M**; las -P1J son de 2,1 mm).
 
 | Ref. | Componente | Cantidad | Notas |
 |---|---|---|---|
-| J1 | Jack DC **Kycon KLDHCX-8-0202-B** (8 A, 24 V, clavija 5,5 × 2,5 mm) | 1 | La boca hacia el borde. Patillas planas en agujeros redondos: rellénalos bien de estaño |
+| J1 | Jack DC **JXTCONN DC-007B-25** (8 A, 24 V, clavija 5,5 × 2,5 mm; LCSC C52125079) | 1 | La boca hacia el borde. Patillas planas en agujeros redondos: rellénalos bien de estaño |
 | F2-F5 | Fusible rearmable de **4 A, 16 V**, patas a 5,1 mm: BHFUSE BH16-400 (LCSC C22399928) o Bourns MF-RG400-0 (C3761117, a menudo agotado) | 4 | Patas a 5,1 mm |
 | D1 | Diodo Schottky **1N5819** | 1 | La raya hacia la **izquierda** (agujero cuadrado) |
 | J2-J5 | Borna de tornillo 3 pines, paso 5,08 mm | 4 | Una por tira |
@@ -126,9 +126,10 @@ chip y el ESP32 (con el firmware nuevo: hay que volver a subirlo para tener el l
 
 ## Notas de diseño
 
-- Huella del jack sacada del plano de Kycon (KLDHCX-8-0202-x): guía de Ø1,6 a 3 mm de la boca, patilla 2 (muelle, GND) a 6 mm,
-  patilla 1 (centro, +12 V) a 12 mm, pestañas del blindaje a 5 mm y ±4,5 mm (sin conexión). El plano pide ranuras; este script hace
-  agujeros redondos del largo de la ranura (3,2 / 2,5 / 2,7 mm), como en la placa de 5 A.
+- Huella del jack sacada del plano de JXTCONN (DC-007B-25), medida desde la cara de atrás del jack (13,05 mm de fondo):
+  patilla 5 (centro, +12 V) Ø1,7 a 2,85 mm; patilla 4 (manguito, GND, ranura 1,9 × 0,7) y pestañas traseras (±4,73 mm) a
+  5,75 mm; pestañas delanteras a 10,45 mm; patilla 3 (interruptor, sin conexión) Ø1,5 a 12,23 mm. La boca queda a 1 mm del
+  borde. El plano pide ranuras; este script hace agujeros redondos en los que cabe cada patilla (2,1 / 2,2 mm).
 - El script calcula la corriente con 8 A seguidos (lo que aguanta el jack): el punto más cargado sube unos 7 °C en los 12 V y 5 °C
   en el GND (IPC-2221).
 - **Sin comprobar todavía con una placa fabricada** ni con un jack en la mano: compara las patillas del tuyo con la huella antes de
