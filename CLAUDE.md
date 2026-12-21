@@ -195,6 +195,8 @@ Claves añadidas durante la implementación:
 
 Los valores de umbral son puntos de partida; se ajustarán probando con el usuario.
 
+**Guía de ajustes para el usuario (Next Step 7, 21 diciembre 2026):** `docs/ajustes.md` explica, apartado por apartado, qué claves puede tocar un usuario normal (en `config.local.json`, nunca en `config.json`), qué hace cada una y qué pasa al subirla o bajarla, y lista las que mejor no tocar. `tests/test_settings_guide.py` falla si una clave nueva de la configuración (también `lights`) no aparece en la guía: **al añadir un ajuste, explicarlo ahí**.
+
 ## 6. Biblioteca (master.db + ANLZ)
 
 - Usar `pyrekordbox` para abrir `master.db` en solo lectura (descifrado incluido).
