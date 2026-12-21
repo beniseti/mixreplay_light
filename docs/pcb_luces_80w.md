@@ -49,7 +49,7 @@ de 2,5 mm (en Mean Well, las que acaban en **-P1M**; las -P1J son de 2,1 mm).
 | Ref. | Componente | Cantidad | Notas |
 |---|---|---|---|
 | J1 | Jack DC **Kycon KLDHCX-8-0202-B** (8 A, 24 V, clavija 5,5 × 2,5 mm) | 1 | La boca hacia el borde. Patillas planas en agujeros redondos: rellénalos bien de estaño |
-| F2-F5 | Fusible rearmable **MF-RG400-0** (Bourns, 4 A, 16 V; LCSC C3761117) | 4 | Patas a 5,1 mm |
+| F2-F5 | Fusible rearmable de **4 A, 16 V**, patas a 5,1 mm: BHFUSE BH16-400 (LCSC C22399928) o Bourns MF-RG400-0 (C3761117, a menudo agotado) | 4 | Patas a 5,1 mm |
 | D1 | Diodo Schottky **1N5819** | 1 | La raya hacia la **izquierda** (agujero cuadrado) |
 | J2-J5 | Borna de tornillo 3 pines, paso 5,08 mm | 4 | Una por tira |
 | U1 | K7805M-1000R3 o R-78E5.0-1.0 | 1 | Pata 1 (IN) en el agujero cuadrado |

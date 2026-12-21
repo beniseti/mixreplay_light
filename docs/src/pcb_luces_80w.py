@@ -64,7 +64,7 @@ for ref, fus, x0, tira, gpio in STRIPS:
     pad(fus, 2, x0 + 2.1, 13.2, "12V", d=2.2, drill=1.05)
     srect(x0 - 5.5, 11.0, x0 + 4.6, 14.2)
     stext(x0 - 0.5, 15.2, f"{fus} 4A", 0.8)
-    PARTS[fus] = ("MF-RG400-0", "Fuse_Bourns_MF-RG400", 0, "C3761117")
+    PARTS[fus] = ("PTC 16V 4A P5.1 (BH16-400 o MF-RG400-0)", "Fuse_Bourns_MF-RG400", 0, "C22399928")
 
 # ------------------------------------------------------------------ 5 V (tras un diodo)
 pad("D1", 1, 10.84, 34.3, "12V_L", d=1.8, drill=1.1, shape="rect")
@@ -72,7 +72,7 @@ pad("D1", 2, 21.0, 34.3, "12V", d=1.8, drill=1.1)
 srect(13.3, 32.95, 18.5, 35.65)
 sline(0.4, (14.2, 33.0), (14.2, 35.6))
 stext(15.9, 32.0, "D1 1N5819", 0.8)
-PARTS["D1"] = ("1N5819", "D_DO-41_P10.16mm", 0, "C113277")
+PARTS["D1"] = ("1N5819", "D_DO-41_P10.16mm", 0, "C402218")
 for k, (x, net) in enumerate(((6.0, "12V_L"), (8.54, "GND"), (11.08, "5V"))):
     pad("U1", k + 1, x, 40.0, net, d=1.8, drill=1.0, shape="circle" if k else "rect")
 srect(2.8, 38.2, 14.3, 43.0)
