@@ -50,7 +50,7 @@ srect(JX - 5.15, 0.2, JX + 5.15, 12.7)
 stext(JX + 6.6, 3.2, "12V DC", 0.9, anchor="start")
 stext(JX + 6.6, 5.0, "+ CENTRO", 0.8, anchor="start")
 stext(JX + 6.6, 6.6, "5.5x2.5", 0.8, anchor="start")
-PARTS["J1"] = ("Kycon KLDHCX-8-0202-B", "BarrelJack_Kycon_KLDHCX-8-0202", 90, "")
+PARTS["J1"] = ("Kycon KLDHCX-8-0202-B", "BarrelJack_Kycon_KLDHCX-8-0202", 90, "C19842569")
 
 STRIPS = [("J2", "F2", 27.0, 4, 14), ("J3", "F3", 46.0, 3, 27), ("J4", "F4", 65.0, 2, 33), ("J5", "F5", 84.0, 1, 32)]
 RX = {}
@@ -58,7 +58,7 @@ for ref, fus, x0, tira, gpio in STRIPS:
     RX[tira] = x0 + 5.08
     b.terminal(ref, [x0, x0 + 5.08, x0 + 10.16], [f"V{tira}", f"T{tira}", "GND"], ["+12", "DAT", "GND"],
                f"TIRA {tira} (GPIO {gpio})")
-    PARTS[ref] = ("KF128-5.08-3P", "TerminalBlock_P5.08mm_1x03", 0, "")
+    PARTS[ref] = ("KF128-5.08-3P", "TerminalBlock_P5.08mm_1x03", 0, "C474953")
     # MF-RG400 (huella de KiCad): patas a 5,1 mm con 1,2 de desvío
     pad(fus, 1, x0 - 3.0, 12.0, f"V{tira}", d=2.2, drill=1.05)
     pad(fus, 2, x0 + 2.1, 13.2, "12V", d=2.2, drill=1.05)
@@ -72,7 +72,7 @@ pad("D1", 2, 21.0, 34.3, "12V", d=1.8, drill=1.1)
 srect(13.3, 32.95, 18.5, 35.65)
 sline(0.4, (14.2, 33.0), (14.2, 35.6))
 stext(15.9, 32.0, "D1 1N5819", 0.8)
-PARTS["D1"] = ("1N5819", "D_DO-41_P10.16mm", 0, "")
+PARTS["D1"] = ("1N5819", "D_DO-41_P10.16mm", 0, "C113277")
 for k, (x, net) in enumerate(((6.0, "12V_L"), (8.54, "GND"), (11.08, "5V"))):
     pad("U1", k + 1, x, 40.0, net, d=1.8, drill=1.0, shape="circle" if k else "rect")
 srect(2.8, 38.2, 14.3, 43.0)
@@ -83,15 +83,15 @@ PARTS["U1"] = ("K7805M-1000R3", "SIP-3_P2.54mm", 0, "C5378003")
 b.ecap("C1", 20.0, 40.0, "12V_L", "100uF 25V", r=4.0)
 b.ecap("C2", 33.0 + DX, 36.0 + DY, "5V", "100uF", label_dy=-4.4)
 b.ecap("C3", 33.0 + DX, 44.0 + DY, "5V", "100uF")
-PARTS["C1"] = ("100uF 25V radial 8mm", "CP_Radial_D8.0mm_P2.54mm", 0, "")
+PARTS["C1"] = ("100uF 25V radial 6.3x11", "CP_Radial_D8.0mm_P2.54mm", 0, "C432344")
 for ref in ("C2", "C3"):
-    PARTS[ref] = ("100uF 16V radial 6.3mm", "CP_Radial_D6.3mm_P2.54mm", 0, "")
+    PARTS[ref] = ("100uF 25V radial 6.3x11", "CP_Radial_D6.3mm_P2.54mm", 0, "C432344")
 CX, YT, YB = 56.52 + DX, 28.0 + DY, 35.62 + DY
 pad("C4", 1, CX - 4.02, YT + 2, "5V", d=1.6, drill=0.8)
 pad("C4", 2, CX - 4.02, YT + 7.08, "GND", d=1.6, drill=0.8)
 srect(CX - 5.22, YT + 3, CX - 2.82, YT + 6.1)
 stext(CX - 5.7, YT + 4.9, "C4", 0.8, anchor="end")
-PARTS["C4"] = ("100nF 50V ceramic P5.08", "C_Disc_P5.08mm", 90, "")
+PARTS["C4"] = ("100nF 50V ceramic P5.08", "C_Disc_P5.08mm", 90, "C5375966")
 
 # ------------------------------------------------------------------ 74AHCT125, resistencias y ESP32
 for i in range(7):
@@ -101,14 +101,14 @@ srect(CX - 1.9, YT - 1.3, CX + 17.14, YB + 1.3)
 sline(0.15, (CX - 1.9, YT + 3.0), (CX - 0.9, YT + 3.81), (CX - 1.9, YT + 4.62))
 stext(CX + 7.62, YT + 4.35, "U2 74AHCT125", 0.9)
 stext(CX - 0.2, YB + 2.6, "1", 0.8)
-PARTS["U2"] = ("DIP-14 IC socket", "DIP-14_W7.62mm_Socket", 0, "")
+PARTS["U2"] = ("DIP-14 IC socket", "DIP-14_W7.62mm_Socket", 0, "C72126")
 for tira, x in RX.items():
     pad(f"R{tira}", 1, x, 14.0 + DY, f"T{tira}", d=1.6, drill=0.8)
     pad(f"R{tira}", 2, x, 24.16 + DY, f"T{tira}_OUT", d=1.6, drill=0.8)
     srect(x - 1.3, 15.8 + DY, x + 1.3, 22.36 + DY)
     stext(x + 1.8, 19.5 + DY, f"R{tira}", 0.8, anchor="start")
     stext(x + 1.8, 21.0 + DY, "330", 0.8, anchor="start")
-    PARTS[f"R{tira}"] = ("330R 1/4W axial", "R_Axial_P10.16mm", 90, "")
+    PARTS[f"R{tira}"] = ("330R 1/4W axial", "R_Axial_P10.16mm", 90, "C1369900")
 ROW_T, ROW_B, X5V = b.ROW_T + DY, b.ROW_B + DY, b.X5V + DX
 b.ESP_NET = {**b.ESP_NET, "D34": "MIC", "3V3": "3V3"}
 for row, labels, y in (("T", b.TOP_ROW, ROW_T), ("B", b.BOT_ROW, ROW_B)):
@@ -118,7 +118,7 @@ for row, labels, y in (("T", b.TOP_ROW, ROW_T), ("B", b.BOT_ROW, ROW_B)):
         if row == "T" and lab in ("5V", "GND", "D14", "D27", "D33", "D32", "3V3"):
             stext(X5V + 2.54 * i, y + 3.0, lab, 0.75)
     srect(X5V - 1.6, y - 1.4, X5V + 47.32, y + 1.4)
-    PARTS[f"ESP_{row}"] = ("Female header 1x19 2.54mm", "PinSocket_1x19_P2.54mm", 0, "")
+    PARTS[f"ESP_{row}"] = ("Female header 1x19 2.54mm", "PinSocket_1x19_P2.54mm", 0, "C2932678")
 # Micrófono: módulo MAX9814 de 26 × 14 mm (pines AR, OUT, GAIN, VDD, GND en el lado corto) TUMBADO en la esquina de
 # abajo a la izquierda, entre los dos agujeros de tornillo: tira hembra vertical en x = MX y el módulo hacia la derecha.
 # Visto por el usuario: de pie no tiene sentido; junto al GPIO34 no cabía tumbado (encima de R1 y F5).
@@ -261,6 +261,35 @@ def check_current():
     return probs
 
 
+# Lista de compra por placa para el «BOM Tool» de LCSC (la placa se monta a mano: todo de inserción). Además de lo que
+# va en la placa: el 74AHCT125 (va en el zócalo U2). Lo que no vende LCSC va con su tienda en la nota.
+EXTRA = [("SN74AHCT125N", "C354152", 1, "U2 (en el zócalo)")]
+NOT_LCSC = [("ESP32 DevKit 38 pines (ESP32-WROOM-32D/E, filas a 25,4 mm)", 1, "Amazon/AliExpress"),
+            ("Modulo microfono MAX9814 (opcional)", 1, "Amazon/AliExpress o Adafruit 1713"),
+            ("Fuente Mean Well GST90A12-P1M (12 V 80 W, clavija 5,5 x 2,5 mm)", 1, "Mouser/DigiKey/RS"),
+            ("Cable de red C13 para la fuente", 1, "cualquier tienda")]
+
+
+def write_shopping():
+    import csv
+    rows = {}
+    for ref, (val, _fp, _rot, lcsc) in PARTS.items():
+        key = (lcsc, val)
+        rows.setdefault(key, []).append(ref)
+    with open(b.OUT / "compra_lcsc_80w.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["LCSC Part Number", "Quantity", "Comment", "Designator"])
+        for (lcsc, val), refs in rows.items():
+            w.writerow([lcsc, len(refs), val, ",".join(sorted(refs))])
+        for val, lcsc, qty, ref in EXTRA:
+            w.writerow([lcsc, qty, val, ref])
+    with open(b.OUT / "compra_fuera_de_lcsc_80w.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["Pieza", "Cantidad por placa", "Donde"])
+        for row in NOT_LCSC:
+            w.writerow(row)
+
+
 if __name__ == "__main__":
     b.OUT.mkdir(parents=True, exist_ok=True)
     problems = b.drc() + b.check_plane() + check_current()
@@ -271,4 +300,5 @@ if __name__ == "__main__":
     for side in ("top", "bottom"):
         (b.OUT / f"luces_80w_{side}.svg").write_text(b.preview(side), encoding="utf-8")
     b.write_assembly()
+    write_shopping()
     print("ok:", z)

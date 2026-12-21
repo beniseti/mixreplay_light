@@ -86,8 +86,30 @@ siempre), la placa también usa el micrófono si la app lleva 15 s sin mandarle 
 
 ## Encargarla
 
-Subes el zip a JLCPCB **tal cual**, compruebas que salen **100 × 84 mm** y **2 layers**, y dejas el resto por defecto (1,6 mm,
-cobre de 1 oz).
+**Placas (JLCPCB):** en jlcpcb.com → «Order now» → «Add gerber file», sube `docs/pcb/luces_80w/mixlight_80w_gerbers.zip`
+**tal cual** y comprueba:
+
+| Opción | Valor |
+|---|---|
+| Medidas que detecta | **100 × 84 mm** (si no, el zip no es el bueno) |
+| Layers | **2** |
+| PCB Thickness | 1.6 mm |
+| Outer Copper Weight | **1 oz** (la comprobación de corriente está hecha con 1 oz; 2 oz también vale y aguanta más) |
+| Surface Finish | HASL lead free (o ENIG si quieres) |
+| PCB Assembly | **No** (todo es de inserción y lo sueldas tú) |
+| Cantidad | la mínima es 5; por debajo de 100 × 100 mm el precio es el más bajo |
+
+Antes de pagar, mira la vista previa de JLCPCB: la serigrafía (MIC MAX9814, TIRA 1-4, el contorno del DevKit) tiene que coincidir
+con `luces_80w_top.png`.
+
+**Componentes (LCSC):** en lcsc.com → «BOM Tool», sube `docs/pcb/luces_80w/compra_lcsc_80w.csv` (columnas «LCSC Part Number» y
+«Quantity», cantidades **por placa**: multiplica por las placas que vayas a montar, y pide algún fusible, resistencia y conector de más).
+Si pides las placas en JLCPCB y las piezas en LCSC a la vez, se pueden juntar en un mismo envío («Combine shipping» en LCSC).
+
+- **El jack Kycon (C19842569) suele estar sin existencias en LCSC**: si no lo hay, en DigiKey o Mouser (`KLDHCX-8-0202-B`, ojo a
+  que acabe en **-B** = clavija de 2,5 mm).
+- Lo que LCSC no vende está en `compra_fuera_de_lcsc_80w.csv`: el ESP32 DevKit de 38 pines (filas a 25,4 mm: mídelo antes de
+  comprar varios), el módulo MAX9814 y la fuente Mean Well GST90A12-**P1M** con su cable.
 
 ## Comprobaciones antes de conectar nada (polímetro, sin ESP32 ni 74AHCT125)
 
