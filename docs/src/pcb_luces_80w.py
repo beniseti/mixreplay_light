@@ -143,13 +143,10 @@ stext(54.0, 72.0, "USB", 0.9, anchor="start")
 for x, y in ((3.5, 48.0), (3.5, 80.5), (44.5, 80.5), (96.5, 30.0)):
     b.NPTH.append((x, y, 3.2))
     scircle(x, y, 2.9)
-QDY = DY - 2.4                            # el QR sube para dejar sitio al micrófono
-for x1, y1, x2, y2 in b.qr_light_rects():
-    b.SILK.append(("rect", x1, y1 + QDY, x2, y2 + QDY))
-stext(34.4, 62.6, "MIXLIGHT 80W", 0.85)
-stext(34.4, 64.4, "12V 6.7A", 0.7)
-stext(34.4, 66.0, "V1  2026", 0.7)
-stext(34.4, 67.6, "MIXREPLAY.COM", 0.65)
+# Sin QR (decisión del usuario, 21 dic 2026): en su sitio, el nombre de la placa.
+stext(20.0, 56.0, "MIXLIGHT 80W", 1.6)
+stext(20.0, 59.5, "12V 6.7A  V1  2026", 0.9)
+stext(20.0, 62.5, "MIXREPLAY.COM", 0.9)
 
 # ------------------------------------------------------------------ pistas
 P12 = 9.0
