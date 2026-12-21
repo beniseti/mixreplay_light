@@ -146,7 +146,7 @@ def test_layout_plan(tmp_path):
     lines = stl.export(stl.sample_strips(), tmp_path)
     text = "\n".join(lines)
     assert "vertical.stl ×4 + vertical_final.stl ×1" in text and "gancho.stl ×6" in text
-    assert "no se puede" in text                               # arcos vistos desde arriba
+    assert "curva45_" in text and "esquina90_" in text          # arcos y esquinas: con las curvas
     assert (tmp_path / "vertical_base.stl").exists() and (tmp_path / "vertical_columna.stl").exists()
 
 
@@ -208,3 +208,33 @@ def test_test_cuts(tmp_path):
         assert all(_closed(s) for s in parts[n].mesh.shells), n
     stl.export_modules(tmp_path, o)
     assert (tmp_path / "recortes" / "prueba_gancho.stl").exists()
+
+
+def test_column_turns_join_like_the_column_and_print_flat():
+    """Curvas de 22,5° y 45° y esquina de 90° que giran a los lados (pedido del usuario, 21 dic 2026):
+    misma columna y mismo encaje; el macho sale en la dirección del final de la curva."""
+    o = stl.StlOptions()
+    names = {p.name for p in stl.module_parts(o)}
+    for n in ("curva22", "curva45", "esquina90"):
+        assert {f"{n}_derecha", f"{n}_izquierda"} <= names
+    assert {"curva45_difusor_derecha", "esquina90_difusor"} <= names
+    for name, (kind, deg) in stl.TURNS.items():
+        for sg in (1.0, -1.0):
+            m, _ = stl.column_turn_mesh(kind, deg, sg, o)
+            assert all(_closed(s) for s in m.shells), name
+            lo, hi = m.bounds()
+            assert max(hi[k] - lo[k] for k in range(3)) <= o.bed_mm, name
+            assert abs(hi[2] - lo[2] - stl.column_outer(o)[1]) < 0.01   # tumbada, plana
+            pts = stl.turn_path(kind, deg, sg)
+            assert abs(stl._cum(pts)[-1] - stl.MODULE_MM) < 0.5
+            # El macho, recto y en la dirección del final: su punta está a clip_len del final.
+            tip = max(m.shells[-1], key=lambda t: 0)[0]
+            ang = sg * math.radians(deg)
+            end = pts[-1]
+            far = max(((v[0] - end[0]) * math.cos(ang) + (v[1] - end[1]) * math.sin(ang))
+                      for t in m.shells[-1] for v in t)
+            assert abs(far - (o.clip_len - 0.5)) < 0.01
+    # Derecha e izquierda, simétricas.
+    a, _ = stl.column_turn_mesh("arc", 45.0, 1.0, o)
+    b, _ = stl.column_turn_mesh("arc", 45.0, -1.0, o)
+    assert abs(a.bounds()[1][1] + b.bounds()[0][1]) < 0.01

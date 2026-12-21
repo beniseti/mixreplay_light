@@ -782,6 +782,128 @@ def _column_clip(m: Mesh, plen: float, o: StlOptions) -> None:
         m.add(_loft_x([_prong(o, sg, w) for w in ws], [plen + x for x in xs]))
 
 
+# ------------------------------------------------------------------ curvas y esquinas de la columna
+
+# Pedido del usuario (21 dic 2026): curvas de 22,5° y 45° y esquina de 90° que giran A LOS LADOS
+# (vistas desde arriba, colgadas con los LEDs abajo). La tira va soldada a trozos, así que no tiene
+# que doblarse de canto. Misma columna, mismo encaje con clic y mismos raíles: la curva queda en el
+# plano de la cama y se imprime tumbada, sin soportes.
+TURNS = {"curva22": ("arc", 22.5), "curva45": ("arc", 45.0), "esquina90": ("corner", 90.0)}
+SIDES = {"derecha": 1.0, "izquierda": -1.0}   # vista desde arriba, colgada (impresa, es al revés)
+
+
+def turn_path(kind: str, deg: float, turn: float, length: float = MODULE_MM) -> list[tuple[float, float]]:
+    """Recorrido del eje de la columna en la cama (sale de (0, 0) hacia +x). `turn` = +1 gira hacia
+    +y en la cama, que colgada (dada la vuelta) es a la derecha vista desde arriba."""
+    if kind == "corner":
+        h = length / 2
+        a = math.radians(deg)
+        return [(0.0, 0.0), (h, 0.0), (h + h * math.cos(a), turn * h * math.sin(a))]
+    R = length / math.radians(deg)
+    n = max(8, int(length / 2))
+    return [(R * math.sin(length * i / n / R), turn * R * (1 - math.cos(length * i / n / R))) for i in range(n + 1)]
+
+
+def _transformed(tris, p, ang: float) -> list:
+    c, s = math.cos(ang), math.sin(ang)
+    return [tuple((p[0] + c * v[0] - s * v[1], p[1] + s * v[0] + c * v[1], v[2]) for v in t) for t in tris]
+
+
+def column_turn_mesh(kind: str, deg: float, turn: float, o: StlOptions | None = None) -> tuple[Mesh, int]:
+    """Columna curva o en esquina: hueco al principio (recto, como el de la columna), raíles y
+    cuerpo siguiendo el recorrido (con ranuras de ventilación) y el macho al final, en la
+    dirección del último tramo: encaja con las columnas rectas y con las demás curvas."""
+    o = o or StlOptions()
+    pts = turn_path(kind, deg, turn)
+    L = _cum(pts)[-1]
+    m = Mesh()
+    x0 = o.clip_len
+    for sg in (1.0, -1.0):
+        m.add(sweep(column_rail(o, sg), frames_along(pts, 1.0)))
+    w, d = column_size(o)
+    r = (o.strip_width + 0.4) / 2
+    x1, x2 = SNAP_POCKET
+    for xa, xb, wide in ((0.0, x1, 0.0), (x1, x2, o.column_snap + 0.05), (x2, x0 + 0.2, 0.0)):
+        m.add(sweep([(-w / 2, 0), *_pocket_profile(o, wide), (w / 2, 0), (w / 2, d), (r, d), (r, d - 1.2),
+                     (-r, d - 1.2), (-r, d), (-w / 2, d)], frames_along([(xa, 0.0), (xb, 0.0)], 1.0)))
+    # El hueco va en recto (el macho de la anterior es recto) y los raíles siguen la curva: en la
+    # curva de 45° se separan ~0,6 mm al final del hueco. Unos laterales macizos por la curva tapan
+    # esa rendija (el hueco, de ~5,6 mm de media anchura, no llega a ellos).
+    e0 = max(u for u, _ in _pocket_profile(o, o.column_snap + 0.05)) + 1.2
+    for sg in (1.0, -1.0):
+        m.add(sweep([(sg * e0, 0), (sg * w / 2, 0), (sg * w / 2, d), (sg * e0, d)],
+                    frames_along(sub_path(pts, 0.0, x0 + 0.2), 1.0)))
+    body = sub_path(pts, x0, L)
+    spans = _vent_spans(L - x0, 5.0 + o.clip_len, o)
+    if kind == "corner":                       # el vértice, macizo (la ventilación sigue en cada pata)
+        spans = [sp for sp in spans if not (sp[0] < L / 2 - x0 < sp[1])] if len(spans) > 1 else spans
+    if len(spans) <= 1:
+        m.add(sweep(column_profile(o), frames_along(body, 1.0)))
+        vents = 0
+    else:
+        e = r - 2.0
+        fr = frames_along(body, 1.0)
+        m.add(sweep([(-w / 2, 0), (-e, 0), (-e, d - 1.2), (-r, d - 1.2), (-r, d), (-w / 2, d)], fr))
+        m.add(sweep([(e, 0), (w / 2, 0), (w / 2, d), (r, d), (r, d - 1.2), (e, d - 1.2)], fr))
+        for a, b in spans:
+            m.add(sweep([(-e - 0.2, 0), (e + 0.2, 0), (e + 0.2, d - 1.2), (-e - 0.2, d - 1.2)],
+                        frames_along(sub_path(pts, x0 + a, x0 + b), 1.0)))
+        vents = len(spans) - 1
+    # Macho: se hace en recto al final de una columna de largo 0 y se lleva al final del recorrido.
+    clip = Mesh()
+    _column_clip(clip, 0.0, o)
+    bx, by = pts[-1]
+    ang = turn * math.radians(deg)               # dirección del final (la de la curva, exacta)
+    for sh in clip.shells:
+        m.add(_transformed(sh, (bx, by), ang))
+    return m, vents
+
+
+def _ribbed(o: StlOptions, path, hw: float, rib_hw: float) -> Mesh:
+    rd = o.diffuser_rib_depth if o.diffuser_rib_pitch > 0 else 0.0
+    m = Mesh()
+    m.add(sweep(diffuser_section(o, hw, rd), frames_along(path, 1.0)))
+    if rd:
+        L = _cum(path)[-1]
+        x, w = o.diffuser_rib_pitch / 2, o.diffuser_rib_width / 2
+        prof = [(-rib_hw, 0.0), (rib_hw, 0.0), (rib_hw, rd + 0.1), (-rib_hw, rd + 0.1)]
+        while x + w < L:
+            m.add(sweep(prof, frames_along(sub_path(path, x - w, x + w), 1.0)))
+            x += o.diffuser_rib_pitch
+    return m
+
+
+def turn_diffuser(kind: str, deg: float, turn: float, o: StlOptions | None = None) -> tuple[Mesh, int]:
+    """Difusor de la curva: curvo, del mismo radio, entra deslizándolo por los raíles desde un
+    extremo. En la esquina, dos trozos rectos (deslizando no pasaría el vértice): uno por pata,
+    hasta el inglete por dentro."""
+    o = o or StlOptions()
+    k = _col_dims(o)
+    if kind == "corner":
+        leg = MODULE_MM / 2 - k["pw"] * math.tan(math.radians(deg) / 2) - 0.5
+        return _ribbed(o, [(0.0, 0.0), (leg, 0.0)], k["pw"], k["ui"] - 0.3), 2
+    path = sub_path(turn_path(kind, deg, turn), 0.25, MODULE_MM - 0.25)
+    return _ribbed(o, path, k["pw"], k["ui"] - 0.3), 1
+
+
+def turn_parts(o: StlOptions | None = None) -> list[Part]:
+    o = o or StlOptions()
+    parts = []
+    for name, (kind, deg) in TURNS.items():
+        for side, sg in SIDES.items():
+            mesh, vents = column_turn_mesh(kind, deg, sg, o)
+            what = "esquina de 90°" if kind == "corner" else f"curva de {deg:g}°".replace(".", ",")
+            parts.append(Part(f"{name}_{side}", mesh,
+                              note=f"{what} a la {side} (vista desde arriba, colgada), 15 cm, con clip"))
+            if o.diffuser and kind == "arc":
+                dm, _ = turn_diffuser(kind, deg, sg, o)
+                parts.append(Part(f"{name}_difusor_{side}", dm, note=f"difusor curvo de la {name} a la {side}"))
+        if o.diffuser and kind == "corner":
+            dm, n = turn_diffuser(kind, deg, 1.0, o)
+            parts.append(Part(f"{name}_difusor", dm, count=n, note="difusor de la esquina: uno por pata (las dos)"))
+    return parts
+
+
 def frustum_side(r0: float, r1: float, h: float, a: float, z0: float = 0.0, sign: float = 1.0,
                  seg: int = 48) -> list:
     """Tronco de cono cortado por el plano x = sign·a: se queda la parte de fuera."""
@@ -948,6 +1070,7 @@ def module_parts(o: StlOptions | None = None) -> list[Part]:
         parts.append(Part("vertical_difusor", column_diffuser_mesh(o, MODULE_MM),
                           note="difusor de la columna, entra por los raíles"))
     parts.append(Part("vertical_base", base_mesh(o), note=f"base cónica; la primera columna entra {o.socket_depth:.0f} mm"))
+    parts += turn_parts(o)
     return parts
 
 
@@ -1015,6 +1138,11 @@ _HOW = [
     "Vertical: la base, con la parte ancha en la cama. La columna entra en la base con los LEDs",
     "hacia delante (solo entra así) y apretada. El cable se mete desde arriba por la ranura de",
     "detrás y sale por la canaleta, al lado contrario de la luz.",
+    "Curvas y esquinas (curva22, curva45, esquina90): giran a los lados, vistas desde arriba con",
+    "la barra colgada (los LEDs abajo); «derecha»/«izquierda» es como gira vista desde arriba. Encajan",
+    "con las columnas y entre ellas igual que las rectas. Tumbadas, como la columna. La tira va",
+    "soldada a trozos en la curva. Los ganchos, en los tramos rectos. Difusor de la curva: curvo,",
+    "entra deslizándolo desde un extremo; en la esquina, dos difusores rectos, uno por cada pata.",
     "Difusor: PLA blanco (o transparente), tumbado con los nervios en la cama; el centro es fino",
     "(0,4 mm). Nervios hacia la tira. Entra deslizándolo por los raíles desde un extremo, antes de",
     "encajar la columna siguiente. Encajes duros o flojos: --clearance.",
@@ -1052,9 +1180,8 @@ def strip_plan(strip: StripLayout, label: str, o: StlOptions | None = None) -> t
         if o.diffuser:
             lines.append(f"  vertical_difusor.stl ×{n}")
         return lines, []
-    return [head, "  no se puede con estas piezas: vista desde arriba, con los LEDs hacia abajo, la tira",
-            "  tendría que doblarse de canto (una tira normal se arruga). Usa rectas, o curvas y",
-            "  esquinas que suben o bajan."], []
+    return [head, "  combina rectas (vertical.stl) con curva22_*/curva45_* (8 de 45° = un círculo de 1,2 m)",
+            "  y esquina90_*; la tira va soldada a trozos en las curvas y esquinas."], []
 
 
 def export(strips: list[tuple[str, StripLayout]], out: Path, o: StlOptions | None = None) -> list[str]:
