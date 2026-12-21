@@ -11,7 +11,10 @@ constexpr float PRIOR_BPM = 140.0f, PRIOR_WIDTH = 0.6f;   // preferencia de temp
 constexpr float MIN_CONF = 0.15f;                          // confianza mínima de un tempo
 constexpr float SILENT_RMS = 0.004f;                       // ~8 cuentas del ADC de 12 bits
 constexpr uint32_t SILENT_FRAMES = 300;                    // 3 s callado = silencio
-constexpr int DROP_BEATS = 32;                             // lo que dura el «drop» tras volver los graves
+constexpr int DROP_BEATS = 32;
+constexpr float QUIET_RATIO = 0.04f;                       // por debajo del 4 % de lo más alto reciente = sin canción
+constexpr uint32_t QUIET_FRAMES = 200;                     // 2 s así = apagar
+constexpr uint32_t WEAK_FRAMES = 400;                      // 4 s sin tempo claro = sin ritmo (canción lenta)                             // lo que dura el «drop» tras volver los graves
 
 RGB hsvColor(float h, float s, float v) {
   h -= floorf(h);
@@ -58,6 +61,11 @@ void MicAnalyzer::addSample(float x, float fs) {
 void MicAnalyzer::frame(float bass, float all) {
   rms_ = all;
   silentFrames_ = all < SILENT_RMS ? silentFrames_ + 1 : 0;
+  // El MAX9814 sube la ganancia solo: el silencio de la sala no llega a SILENT_RMS. Se compara con
+  // lo más alto de los últimos minutos.
+  lvl_ += (all - lvl_) * 0.05f;
+  peak_ = lvl_ > peak_ ? lvl_ : peak_ * 0.99995f;
+  quietFrames_ = (lvl_ < QUIET_RATIO * peak_ || all < SILENT_RMS) ? quietFrames_ + 1 : 0;
   float decayed = ref_ * 0.9995f;
   ref_ = bass > decayed ? bass : decayed;
   if (ref_ < 1e-4f) ref_ = 1e-4f;
@@ -115,6 +123,7 @@ void MicAnalyzer::tempo() {
     if (s > best) best = s, L = x;
   }
   conf_ = ac_[0] > 0 ? aci(L) / ac_[0] : 0;
+  weakFrames_ = conf_ < MIN_CONF ? weakFrames_ + 50 : 0;
   if (conf_ < MIN_CONF) {
     candN_ = 0;
     return;
@@ -154,10 +163,11 @@ void MicAnalyzer::tempo() {
 }
 
 MicAnalyzer::Section MicAnalyzer::section() const {
-  if (silentFrames_ >= SILENT_FRAMES || t_ < 100) return Section::Silent;
+  if (silentFrames_ >= SILENT_FRAMES || quietFrames_ >= QUIET_FRAMES || t_ < 100) return Section::Silent;
   if (period_ <= 0) return Section::NoBeat;
   if (drops_ && (float)(t_ - lastDropFrame_) < DROP_BEATS * period_) return Section::Drop;
   if (lowSince_ >= 0 && (int32_t)t_ - lowSince_ > 150) return Section::Breakdown;
+  if (weakFrames_ >= WEAK_FRAMES) return Section::NoBeat;   // canción lenta / sin bombo claro
   return Section::Groove;
 }
 
@@ -175,22 +185,24 @@ int MicShow::base(const MicAnalyzer& m, Command* out, int max) {
   c.color = color(0);
   c.color2 = color(0.5f);
   switch (section_) {
-    case MicAnalyzer::Section::Silent:     // sin música: respira muy suave
+    // Sin canción, lenta o sin graves: nada que parpadee (pedido del usuario, 21 dic 2026: «sigue
+    // parpadeando y la canción no está parpadeando»).
+    case MicAnalyzer::Section::Silent:     // sin música: se apaga (con el fundido de siempre)
+      c.fx = Fx::Off;
+      c.phase = -1;
+      break;
+    case MicAnalyzer::Section::NoBeat:     // suena algo sin ritmo claro: respira tenue y despacio
       c.fx = Fx::Breathe;
-      c.color = color(0, 0.25f);
-      c.periodMs = 6000;
+      c.color = color(0, 0.3f);
+      c.periodMs = 8000;
       c.phase = -1;
       break;
-    case MicAnalyzer::Section::NoBeat:     // suena algo sin ritmo claro: ola lenta
+    case MicAnalyzer::Section::Breakdown:  // sin graves: ola muy lenta y tenue, sin destellos
       c.fx = Fx::Wave;
-      c.beats = 8;
-      c.phase = -1;
-      break;
-    case MicAnalyzer::Section::Breakdown:  // sin graves: destellos sueltos
-      c.fx = Fx::Twinkle;
-      c.density = 0.25f;
-      c.maxPct = 30;
-      c.floor = 0;
+      c.color = color(0, 0.5f);
+      c.color2 = color(0.5f, 0.15f);
+      c.beats = 16;
+      c.floor = 0.1f;
       c.phase = -1;
       break;
     case MicAnalyzer::Section::Drop:       // vuelven los graves: latido fuerte

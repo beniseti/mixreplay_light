@@ -57,6 +57,9 @@ class MicAnalyzer {
   float conf_ = 0;
   uint32_t beats_ = 0, drops_ = 0;
   int32_t lowSince_ = -1;
+  // Volumen (pedido del usuario, 21 dic 2026: apagar y bajar la luz cuando no hay canción o es lenta)
+  float lvl_ = 0, peak_ = 0;                 // nivel de toda la señal (~0,2 s) y el más alto reciente (~2 min)
+  uint32_t quietFrames_ = 0, weakFrames_ = 0;
   uint32_t silentFrames_ = 0, lastDropFrame_ = 0, lastBeatFrame_ = 0;
 };
 
