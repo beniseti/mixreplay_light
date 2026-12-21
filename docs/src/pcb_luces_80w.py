@@ -4,10 +4,10 @@ Uso:  python docs/src/pcb_luces_80w.py      (necesita numpy y scipy)
 Salida: docs/pcb/luces_80w/  (gerbers/*, zip, BOM, CPL y vistas SVG)
 
 Decisión del usuario (21 diciembre 2026): tiene que ser plug and play, con jack DC redondo. El límite lo pone
-la fuente con clavija redonda más grande de marca (Mean Well GST90A12-P1M: 12 V, 6,67 A, 80 W, 5,5 × 2,5 mm);
+la fuente con clavija redonda más grande de marca (Mean Well GST90A12-P1J: 12 V, 6,67 A, 80 W, 5,5 × 2,1 mm);
 para llevar hasta 10 m de tira, el firmware limita la potencia de cada imagen a 80 W.
 Es la placa de 150 W (`pcb_luces_150w.py`) con otra entrada:
-- jack JXTCONN DC-007B-25 (8 A, 24 V, clavija de 2,5 mm), huella de su plano con agujeros redondos (este script
+- jack JXTCONN DC-007B-20 (8 A, 24 V, clavija de 2,1 mm), huella de su plano con agujeros redondos (este script
   no hace ranuras);
 - conector para el módulo de micrófono MAX9814 (decisión del usuario, 20 diciembre 2026: en la placa solo los pines
   para soldar el módulo): OUT a GPIO34 (ADC1, funciona con el Wi-Fi), VDD a 3V3 del DevKit; GAIN y AR sin
@@ -37,7 +37,7 @@ pad, track, sline, srect, stext, scircle, PARTS = b.pad, b.track, b.sline, b.sre
 AMPS = 8.0                                # lo que aguanta el jack (la fuente da 6,67 A)
 
 # ------------------------------------------------------------------ entrada y tiras
-# Jack JXTCONN DC-007B-25 (decisión del usuario, 21 diciembre 2026; 8 A, 24 V, clavija de 2,5 mm), con la boca hacia el
+# Jack JXTCONN DC-007B-20 (decisión del usuario, 21 diciembre 2026; 8 A, 24 V, clavija de 2,1 mm), con la boca hacia el
 # borde de arriba, metida 1 mm. Plano del fabricante («PCB welding drawing»), medido desde la cara de atrás del jack
 # (13,05 mm de fondo): patilla 5 (centro, +12 V) Ø1,70 a 2,85; patilla 4 (manguito, GND) ranura 1,9 × 0,7 y pestañas
 # traseras del blindaje (ranuras 1,13 × 1,9, a ±4,73) a 5,75; pestañas delanteras a 10,45; patilla 3 (interruptor, sin
@@ -55,8 +55,8 @@ JGND = JBACK - 5.75
 srect(JX - 5.0, J0, JX + 5.0, JBACK)
 stext(JX + 6.6, 3.2, "12V DC", 0.9, anchor="start")
 stext(JX + 6.6, 5.0, "+ CENTRO", 0.8, anchor="start")
-stext(JX + 6.6, 6.6, "5.5x2.5", 0.8, anchor="start")
-PARTS["J1"] = ("JXTCONN DC-007B-25 (jack 5.5x2.5, 8A)", "DC-007B-25", 90, "C52125079")
+stext(JX + 6.6, 6.6, "5.5x2.1", 0.8, anchor="start")
+PARTS["J1"] = ("JXTCONN DC-007B-20 (jack 5.5x2.1, 8A)", "DC-007B-20", 90, "C52125078")
 
 STRIPS = [("J2", "F2", 27.0, 4, 14), ("J3", "F3", 46.0, 3, 27), ("J4", "F4", 65.0, 2, 33), ("J5", "F5", 84.0, 1, 32)]
 RX = {}
@@ -272,7 +272,7 @@ def check_current():
 EXTRA = [("SN74AHCT125N", "C354152", 1, "U2 (en el zócalo)")]
 NOT_LCSC = [("ESP32 DevKit 38 pines (ESP32-WROOM-32D/E, filas a 25,4 mm)", 1, "Amazon/AliExpress"),
             ("Modulo microfono MAX9814 (opcional)", 1, "Amazon/AliExpress o Adafruit 1713"),
-            ("Fuente Mean Well GST90A12-P1M (12 V 80 W, clavija 5,5 x 2,5 mm)", 1, "Mouser/DigiKey/RS"),
+            ("Fuente Mean Well GST90A12-P1J (12 V 80 W, clavija 5,5 x 2,1 mm)", 1, "Mouser/DigiKey/RS"),
             ("Cable de red C13 para la fuente", 1, "cualquier tienda")]
 
 

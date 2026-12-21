@@ -1,7 +1,7 @@
 # PCB de las luces de 80 W con jack redondo (la que se monta a mano con el ESP32 DevKit)
 
 Decisión del 21 de diciembre de 2026: tiene que ser **plug and play**, enchufar la fuente y listo. Es la placa de
-[150 W](pcb_luces_150w.md) con un **jack redondo de 5,5 × 2,5 mm** en lugar de la borna de tornillos. Misma electrónica y mismos
+[150 W](pcb_luces_150w.md) con un **jack redondo de 5,5 × 2,1 mm** en lugar de la borna de tornillos. Misma electrónica y mismos
 pines (ESP32 DevKit de 38 pines en zócalos, 74AHCT125, una borna por tira). Mide **100 × 84 mm**, 2 caras, y todo es de inserción.
 
 - **Archivo para el fabricante:** [`pcb/luces_80w/mixlight_80w_gerbers.zip`](pcb/luces_80w/mixlight_80w_gerbers.zip)
@@ -11,9 +11,9 @@ pines (ESP32 DevKit de 38 pines en zócalos, 74AHCT125, una borna por tira). Mid
 
 ## Por qué 80 W
 
-Lo limita la **fuente**, no la placa: la fuente de marca más grande con clavija redonda a 12 V es la Mean Well **GST90A12-P1M**
-(80 W, 6,67 A, clavija de 5,5 × 2,5 mm, protección contra cortos). Las de más potencia ya llevan un conector DIN de 4 pines. El
-jack de la placa (JXTCONN DC-007B-25) aguanta 8 A, así que va sobrado.
+Lo limita la **fuente**, no la placa: la fuente de marca más grande con clavija redonda a 12 V es la Mean Well **GST90A12-P1J**
+(80 W, 6,67 A, clavija de 5,5 × 2,1 mm, protección contra cortos). Las de más potencia ya llevan un conector DIN de 4 pines. El
+jack de la placa (JXTCONN DC-007B-20) aguanta 8 A, así que va sobrado.
 
 ## Hasta 10 m de tira: el límite de potencia del firmware
 
@@ -37,18 +37,18 @@ imagen lo justo (`rl::powerScale`). Lo normal se ve igual; solo un strobe blanco
 
 | | Máximo |
 |---|---|
-| Fuente | **80 W** (6,67 A a 12 V), clavija **5,5 × 2,5 mm**, centro positivo |
+| Fuente | **80 W** (6,67 A a 12 V), clavija **5,5 × 2,1 mm**, centro positivo |
 | Tira por controlador | **10 m** (la tienda avisa a partir de 5,5 m de que los destellos blancos saldrán más flojos) |
 | Cada tira | **3 A = 36 W** (unos 2,5 m de 60 LED/m), por el conector JST-SM |
 
-Ojo con la clavija: una fuente de **5,5 × 2,1 mm** (la más común) entra en un jack de 2,5 mm pero hace mal contacto. Tiene que ser
-de 2,5 mm (en Mean Well, las que acaban en **-P1M**; las -P1J son de 2,1 mm).
+Ojo con la clavija: la placa lleva el jack de **patilla de 2,0 mm** (DC-007B-20), para fuentes con clavija de **5,5 × 2,1 mm**
+(en Mean Well, las que acaban en **-P1J**). Una fuente de 5,5 × 2,5 mm entraría floja y haría mal contacto.
 
 ## Lista de componentes
 
 | Ref. | Componente | Cantidad | Notas |
 |---|---|---|---|
-| J1 | Jack DC **JXTCONN DC-007B-25** (8 A, 24 V, clavija 5,5 × 2,5 mm; LCSC C52125079) | 1 | La boca hacia el borde. Patillas planas en agujeros redondos: rellénalos bien de estaño |
+| J1 | Jack DC **JXTCONN DC-007B-20** (8 A, 24 V, clavija 5,5 × 2,1 mm; LCSC C52125078) | 1 | La boca hacia el borde. Patillas planas en agujeros redondos: rellénalos bien de estaño |
 | F2-F5 | Fusible rearmable de **4 A, 16 V**, patas a 5,1 mm: BHFUSE BH16-400 (LCSC C22399928) o Bourns MF-RG400-0 (C3761117, a menudo agotado) | 4 | Patas a 5,1 mm |
 | D1 | Diodo Schottky **1N5819** | 1 | La raya hacia la **izquierda** (agujero cuadrado) |
 | J2-J5 | Borna de tornillo 3 pines, paso 5,08 mm | 4 | Una por tira |
@@ -61,7 +61,7 @@ de 2,5 mm (en Mean Well, las que acaban en **-P1M**; las -P1J son de 2,1 mm).
 | — | Tira de pines hembra 1 × 19, paso 2,54 mm | 2 | Para enchufar el ESP32 (filas a 25,4 mm) |
 | MIC | Tira de pines hembra 1 × 5, paso 2,54 mm (LCSC C50950) | 1 | Para enchufar el módulo del micrófono |
 | — | Módulo de micrófono **MAX9814** (5 pines: AR, OUT, GAIN, VDD, GND) | 1 | Opcional. No se vende montado en LCSC: módulo genérico o Adafruit 1713 |
-| — | Fuente **Mean Well GST90A12-P1M** (12 V, 80 W) | 1 | Con su cable de red C13 (se vende aparte) |
+| — | Fuente **Mean Well GST90A12-P1J** (12 V, 80 W) | 1 | Con su cable de red C13 (se vende aparte) |
 
 **Sin fusible general**: los rearmables protegen cada tira y un corto en la placa lo corta la protección de la fuente. Por eso la
 fuente **tiene que ser de marca y con protección contra cortos**.
@@ -106,11 +106,11 @@ con `luces_80w_top.png`.
 «Quantity», cantidades **por placa**: multiplica por las placas que vayas a montar, y pide algún fusible, resistencia y conector de más).
 Si pides las placas en JLCPCB y las piezas en LCSC a la vez, se pueden juntar en un mismo envío («Combine shipping» en LCSC).
 
-- **Jack: JXTCONN DC-007B-25** (C52125079; 8 A, 24 V, clavija de 2,5 mm), huella hecha con su plano. Vale también la
-  copia de HanElectricity con el mismo nombre (C22435687). El Kycon y el CUI PJ-063BH **ya no encajan** (otra huella), y
-  los jacks normales de 5,5 × 2,5 mm de 3-5 A **no valen**.
+- **Jack: JXTCONN DC-007B-20** (C52125078; 8 A, 24 V, clavija de 2,1 mm), huella hecha con su plano. Vale también la
+  copia de HanElectricity con el mismo nombre (C22435686, 7 A). El Kycon y el CUI PJ-063BH **ya no encajan** (otra huella), y
+  los jacks normales de 5,5 × 2,1 mm de 3-5 A **no valen**.
 - Lo que LCSC no vende está en `compra_fuera_de_lcsc_80w.csv`: el ESP32 DevKit de 38 pines (filas a 25,4 mm: mídelo antes de
-  comprar varios), el módulo MAX9814 y la fuente Mean Well GST90A12-**P1M** con su cable.
+  comprar varios), el módulo MAX9814 y la fuente Mean Well GST90A12-**P1J** con su cable.
 
 ## Comprobaciones antes de conectar nada (polímetro, sin ESP32 ni 74AHCT125)
 
@@ -126,7 +126,7 @@ chip y el ESP32 (con el firmware nuevo: hay que volver a subirlo para tener el l
 
 ## Notas de diseño
 
-- Huella del jack sacada del plano de JXTCONN (DC-007B-25), medida desde la cara de atrás del jack (13,05 mm de fondo):
+- Huella del jack sacada del plano de JXTCONN (DC-007B-20), medida desde la cara de atrás del jack (13,05 mm de fondo):
   patilla 5 (centro, +12 V) Ø1,7 a 2,85 mm; patilla 4 (manguito, GND, ranura 1,9 × 0,7) y pestañas traseras (±4,73 mm) a
   5,75 mm; pestañas delanteras a 10,45 mm; patilla 3 (interruptor, sin conexión) Ø1,5 a 12,23 mm. La boca queda a 1 mm del
   borde. El plano pide ranuras; este script hace agujeros redondos en los que cabe cada patilla (2,1 / 2,2 mm).
