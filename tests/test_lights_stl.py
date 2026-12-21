@@ -13,7 +13,7 @@ def _closed(shell):
 
 
 HANGING = [n for n in ("recta", "curva22_baja", "curva22_sube", "curva45_baja", "curva45_sube",
-                        "esquina90_baja", "esquina90_sube")]
+                        "esquina90_baja", "esquina90_sube")]   # ya no se exportan (siguen en el código)
 
 
 def _inside(pt, shell):
@@ -52,25 +52,30 @@ def _unsupported(mesh):
 
 def test_generic_15cm_modules(tmp_path):
     parts = {p.name: p for p in stl.module_parts()}
-    for n in HANGING:
-        assert n in parts and f"{n}_final" in parts
-    for n in ("vertical", "vertical_final", "vertical_base", "vertical_difusor", "difusor", "esquina90_difusor"):
+    for n in ("vertical", "vertical_final", "vertical_base", "vertical_difusor", "gancho"):
         assert n in parts
-    assert parts["esquina90_difusor"].count == 2
     for p in parts.values():
         assert all(_closed(s) for s in p.mesh.shells), p.name
         lo, hi = p.mesh.bounds()
         assert max(hi[k] - lo[k] for k in range(3)) <= 220, p.name
     lines = stl.export_modules(tmp_path)
-    assert (tmp_path / "curva45_baja.stl").exists() and (tmp_path / "LEEME.txt").exists()
-    assert any("brim" in line for line in lines)
+    assert (tmp_path / "gancho.stl").exists() and (tmp_path / "LEEME.txt").exists()
 
 
 def test_hanging_modules_print_standing_without_supports():
-    parts = {p.name: p for p in stl.module_parts()}
-    for n in HANGING:
-        for name in (n, f"{n}_final"):
-            assert _unsupported(parts[name].mesh) == [], name
+    o = stl.StlOptions()
+    for kind, deg, _ in stl.MODULES.values():
+        assert _unsupported(stl.hanging_module(kind, deg, "baja", o)[0]) == []
+
+
+def test_column_hook_hugs_the_column_and_prints_flat():
+    o = stl.StlOptions()
+    m = stl.column_hook_mesh(o)
+    assert all(_closed(s) for s in m.shells)
+    assert _unsupported(m) == []
+    k = stl._col_dims(o)
+    lo, hi = m.bounds()
+    assert hi[1] > k["vtop"] and lo[0] < -k["uo"] - 1.5       # abraza la columna entera
 
 
 def test_hanging_profile_is_narrow_and_hook_like_the_drawing():
@@ -140,14 +145,14 @@ def test_vertical_snaps_and_fits_tighter():
 def test_layout_plan(tmp_path):
     lines = stl.export(stl.sample_strips(), tmp_path)
     text = "\n".join(lines)
-    assert "recta.stl ×4 + recta_final.stl ×1" in text
+    assert "vertical.stl ×4 + vertical_final.stl ×1" in text and "gancho.stl ×6" in text
     assert "no se puede" in text                               # arcos vistos desde arriba
     assert (tmp_path / "vertical_base.stl").exists() and (tmp_path / "vertical_columna.stl").exists()
 
 
 def test_diffusers():
     names = [p.name for p in stl.module_parts()]
-    assert "difusor" in names
+    assert "vertical_difusor" in names
     assert not any("difusor" in n for n in (p.name for p in stl.module_parts(stl.StlOptions(diffuser=False))))
 
 
@@ -197,13 +202,9 @@ def test_diffuser_thin_centre_like_the_pla_test():
 def test_test_cuts(tmp_path):
     o = stl.StlOptions()
     parts = {p.name: p for p in stl.test_cut_parts(o)}
-    for n in ("prueba_union", "prueba_union_final", "prueba_difusor", "prueba_columna",
+    for n in ("prueba_gancho", "prueba_columna",
               "prueba_columna_final", "prueba_columna_difusor", "prueba_encaje_base"):
         assert n in parts
         assert all(_closed(s) for s in parts[n].mesh.shells), n
-    for n in ("prueba_union", "prueba_union_final"):
-        assert _unsupported(parts[n].mesh) == [], n
-        (lo, hi) = parts[n].mesh.bounds()
-        assert hi[2] - lo[2] < 100
     stl.export_modules(tmp_path, o)
-    assert (tmp_path / "recortes" / "prueba_union.stl").exists()
+    assert (tmp_path / "recortes" / "prueba_gancho.stl").exists()

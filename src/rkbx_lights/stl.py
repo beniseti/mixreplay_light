@@ -2,16 +2,9 @@
 
 Sin dependencias: geometría y STL binario escritos aquí.
 
-- **Piezas colgadas** (recta, curvas de 22,5° y 45°, esquina de 90°): perfil estrecho, la tira y poco
-  más (como la vertical): espalda, canal de la tira y dos paredes con ranuras para el difusor. Se
-  cuelgan de un **cable tensado** con los LEDs mirando hacia abajo: encima de la espalda llevan un
-  **gancho en ∩ con entrada del ancho del cable** (pedido del usuario, 20 diciembre 2026, con su dibujo). Las curvas giran hacia
-  arriba o hacia abajo (la tira solo se dobla por su cara): «_baja» gira hacia donde miran los LEDs y
-  «_sube» hacia la espalda. Se imprimen **de pie** (el recorrido en vertical), así el perfil, el gancho
-  y la pestaña salen sin soportes.
-- Todas **encajan entre sí**: sus extremos son rectos y la unión es la misma en todas. Al final, una
-  **lengüeta** con una **pestaña** (diente) que salta en la ventana del bloque del principio de la
-  siguiente; para soltarla, se aprieta el diente por la ventana. Las «_final» no llevan lengüeta.
+- **Colgadas = la misma columna que la vertical** (decisión del usuario, 21 dic 2026) con un
+  **gancho aparte** (`column_hook_mesh`) que la abraza y se cuelga del cable tensado. Las piezas
+  colgadas anteriores (impresas de pie, `hanging_module`) siguen en el código pero no se exportan.
 - `vertical`: **columna** con un canal para la tira (se imprime tumbada) y una **base cónica**. La
   columna entra en una sola posición, con los LEDs hacia delante, y el cable sale por detrás. Las
   columnas se apilan con su propia unión (cola de milano): no encajan con las piezas colgadas.
@@ -63,6 +56,7 @@ class StlOptions:
     clip_bump: float = 0.5        # lo que sale cada resalte de la pared
     clip_arm: float = 1.4         # grosor de los brazos de la grapa
     clip_spine: float = 1.6       # grosor del lomo (tapa la lengüeta por detrás)
+    diffuser_fit: float = 0.15    # holgura de los raíles del difusor de la columna (visto: bailaba)
     column_fit: float = 0.12      # holgura de la cola de milano de la vertical (visto: entraba floja)
     column_snap: float = 0.4      # resalte del macho de la vertical que salta en el hueco
     vents: bool = True            # ranuras de ventilación detrás de la tira
@@ -615,7 +609,7 @@ def _col_dims(o: StlOptions) -> dict:
     """Columna con raíles: paredes a los lados que suben por delante y sujetan el difusor a
     `diffuser_gap` mm de la tira (misma idea que la pared de las demás formas)."""
     wb, d = column_size(o)
-    c, t, S = o.clearance, o.diffuser_thick, o.diffuser_gap
+    c, t, S = o.diffuser_fit, o.diffuser_thick, o.diffuser_gap
     r = (o.strip_width + 0.4) / 2
     ui = r + 0.5                       # cara de dentro de las paredes
     pw = ui + 1.5                      # media anchura del difusor (entra 1,5 mm en cada raíl)
@@ -810,7 +804,7 @@ def _socket(o: StlOptions) -> dict:
     w, d = column_outer(o)
     k = _col_dims(o)
     # Visto al imprimir (21 dic 2026): con 0,6 mm por lado y nervios de 0,45 la columna bailaba.
-    c = o.clearance + 0.1
+    c = o.clearance                          # 0,3 por lado (21 dic: con 0,4 seguiría holgada)
     iw, idp, t = w + 2 * c, d + 2 * c, o.base_wall
     return dict(w=w, d=d, c=c, iw=iw, idp=idp, ow=iw + 2 * t, od=idp + 2 * t,
                 a=o.cable_slot / 2,           # media anchura de la ranura y la canaleta del cable
@@ -906,29 +900,42 @@ MODULES = {
 _BEND = {"baja": "gira hacia donde miran los LEDs", "sube": "gira hacia la espalda"}
 
 
+def column_hook_mesh(o: StlOptions | None = None) -> Mesh:
+    """Gancho aparte para colgar la columna (decisión del usuario, 21 dic 2026: «exactamente lo
+    mismo que la vertical, pero con un gancho»). Abrazadera en «C» que abraza la columna: lomo por
+    la espalda con el gancho en ∩ encima y dos brazos por los lados con un labio que se engancha
+    delante, en lo alto de los raíles (sin tapar el difusor). Se imprime de pie, el perfil en la
+    cama (los brazos se doblan dentro de la capa). Se cuelga primero del cable tensado y luego la
+    columna se empuja desde abajo (LEDs abajo) hasta que hace clic; tantos como haga falta."""
+    o = o or StlOptions()
+    k = _col_dims(o)
+    uo, vt = k["uo"], k["vtop"]
+    a, t, sp = uo + 0.15, 1.8, 2.4
+    y0 = -0.15                                   # cara de dentro del lomo
+    lip = uo - 1.0                               # hasta dónde entra el labio (encima del raíl)
+    right = [(a, y0), (a + t, y0), (a + t, vt + 1.6), (a + 0.6, vt + 1.6),
+             (lip, vt + 0.5), (lip, vt + 0.1), (a, vt + 0.1)]
+    left = [(-u, v) for u, v in reversed(right)]
+    fr = [((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)),
+          ((0.0, 0.0, o.hook_width), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0))]
+    m = Mesh()
+    m.add(box(-a - t, y0 - sp, 0.0, a + t, y0 + 0.05, o.hook_width))   # lomo
+    for prof in (right, left):
+        m.add(sweep(prof, fr))
+    shift = o.back - (sp - y0) + 0.0                                     # el gancho, sobre el lomo
+    for hp in hook_profile(o):
+        m.add(sweep([(u, v + shift) for u, v in hp], fr))
+    return m
+
+
 def module_parts(o: StlOptions | None = None) -> list[Part]:
-    """Juego de módulos genéricos de 15 cm: cada forma colgada (las curvas y la esquina en «_baja» y
-    «_sube») con lengüeta y en versión «_final» sin ella, sus difusores, y la columna vertical con su
-    base cónica (unión propia, no encaja con las colgadas)."""
+    """Juego de módulos genéricos de 15 cm: la columna (vertical y colgada, la misma pieza), su
+    difusor, la base cónica (vertical) y el gancho aparte (colgada). Las piezas colgadas de antes
+    (rectas y curvas impresas de pie) no se generan: no se quedaban sujetas entre ellas."""
     o = o or StlOptions()
     parts: list[Part] = []
-    for name, (kind, deg, desc) in MODULES.items():
-        for bend in ([""] if kind == "line" else ["baja", "sube"]):
-            base = f"{name}_{bend}" if bend else name
-            what = f"{desc}, {_BEND[bend]}" if bend else desc
-            for tongue in (True, False):
-                m, vents = hanging_module(kind, deg, bend or "baja", o, tongue=tongue)
-                parts.append(Part(base if tongue else f"{base}_final", m,
-                                  note=f"{what}, {vents} ranuras" +
-                                  (", con lengüeta" if tongue else ", sin lengüeta (la última)")))
-    parts.append(Part("grapa", clip_mesh(o),
-                      note="une dos piezas colgadas: una por cada unión (de pie, el perfil en la cama)"))
-    if o.diffuser:
-        parts.append(Part("difusor", diffuser_flat(o, MODULE_MM - 1.0),
-                          note="difusor de la recta y de las curvas (uno por módulo; se dobla con la curva)"))
-        d = hang_dims(o)
-        parts.append(Part("esquina90_difusor", diffuser_flat(o, MODULE_MM / 2 - d["vt"] - 2.0), count=2,
-                          note="difusor de la esquina, uno por cada lado"))
+    parts.append(Part("gancho", column_hook_mesh(o),
+                      note="para colgar la columna del cable tensado (de pie, el perfil en la cama)"))
     for clip in (True, False):
         col = Mesh()
         vents = _column(col, MODULE_MM, o, pocket=True)
@@ -954,15 +961,7 @@ def test_cut_parts(o: StlOptions | None = None) -> list[Part]:
     (unión, pestaña, gancho y ranuras del difusor), un trozo de difusor, dos columnas cortas (cola
     de milano y raíles) con su difusor, y la parte de arriba de la base (el encaje de la columna)."""
     o = o or StlOptions()
-    L = test_cut_length(o)
-    parts = [Part("prueba_union", hanging_module("line", 0.0, "baja", o, True, L)[0],
-                  note=f"recta corta de {L:.0f} mm con hueco, gancho y lengüeta"),
-             Part("prueba_union_final", hanging_module("line", 0.0, "baja", o, False, L)[0],
-                  note="la misma sin lengüeta: encaja la anterior en esta"),
-             Part("prueba_grapa", clip_mesh(o), note="la grapa que une las dos")]
-    if o.diffuser:
-        parts.append(Part("prueba_difusor", diffuser_flat(o, 40.0),
-                          note="40 mm de difusor: para probar la ranura y cuánta luz pasa"))
+    parts = [Part("prueba_gancho", column_hook_mesh(o), note="el gancho: prueba si abraza la columna")]
     cl = o.clip_len * 2 + 10.0
     for clip in (True, False):
         col = Mesh()
@@ -1004,29 +1003,20 @@ def export_modules(out: Path, o: StlOptions | None = None) -> list[str]:
 
 
 _HOW = [
-    "Piezas colgadas: se cuelgan de un cable tensado con los LEDs mirando hacia abajo. El cable",
-    "entra de lado por debajo de la pata libre del gancho (hueco de entrada = hueco del cable),",
-    "sube al arco y la pieza queda colgada por su peso. Se cuelga con el cable ya tensado.",
-    "Cómo imprimir: PLA o PETG, capa 0,2 mm, 3 perímetros, sin soportes, DE PIE tal como salen",
-    "(el bloque con el hueco abajo, en la cama). Son altas y estrechas: pon brim (borde) de 5-8 mm.",
-    "Cómo montar: todas encajan entre sí (rectas, curvas y esquinas). Mete la lengüeta del final de",
-    "una en el hueco del principio de la siguiente, a presión (entra justa, como la vertical).",
-    "Si aun así se mueve, pon una GRAPA sobre la unión: desde delante",
-    "(lado de los LEDs), empújala hacia la espalda hasta que los brazos salten sobre los resaltes",
-    "de las paredes (clic); su lomo va sobre la pieza de la lengüeta (en la otra está el gancho).",
-    "Para soltarla, tira de las dos orejas hacia fuera. La grapa se imprime",
-    "de pie (como sale), así sus brazos se doblan sin partirse.",
-    "La última de cada tira, la versión «_final» (sin lengüeta).",
-    "Curvas y esquinas: «_baja» gira hacia donde miran los LEDs, «_sube» hacia la espalda.",
-    "8 curvas de 45° o 16 de 22,5° dan una vuelta entera.",
+    "Cómo imprimir: PLA o PETG, capa 0,2 mm, 3 perímetros, sin soportes.",
+    "Columna: la misma pieza para las tiras verticales y para las colgadas. Tumbada, de espaldas;",
+    "el macho del final entra en el hueco del principio de la siguiente hasta que hace clic (se",
+    "separa tirando fuerte). La última de cada tira, «vertical_final» (sin macho).",
+    "Colgadas del techo: cuelga los GANCHOS del cable ya tensado (el cable entra de lado por debajo",
+    "de la pata libre y sube al arco) y después empuja la columna desde abajo, con los LEDs hacia",
+    "abajo, dentro de cada gancho hasta que los labios hacen clic delante. Uno cerca de cada",
+    "extremo y de cada unión. El gancho se imprime de pie, como sale.",
+    "Vertical: la base, con la parte ancha en la cama. La columna entra en la base con los LEDs",
+    "hacia delante (solo entra así) y apretada. El cable se mete desde arriba por la ranura de",
+    "detrás y sale por la canaleta, al lado contrario de la luz.",
     "Difusor: PLA blanco (o transparente), tumbado con los nervios en la cama; el centro es fino",
-    "(0,4 mm) y se rebaja en curva hacia los bordes. Nervios hacia la tira. Entra deslizándolo",
-    "por las ranuras desde un extremo, ANTES de encajar la pieza siguiente; en las curvas se dobla",
-    "solo. La esquina lleva dos, uno por cada lado. Encajes duros o flojos: --clearance.",
-    "Columna (vertical): tumbada, de espaldas; el macho del final entra en el hueco del principio de",
-    "la siguiente hasta que hace clic (se separa tirando fuerte; no encaja con las colgadas).",
-    "La base, con la parte ancha en la cama. La columna entra en la base con los LEDs hacia delante (solo entra así) y apretada. El cable se mete",
-    "desde arriba por la ranura de detrás y sale por la canaleta, al lado contrario de la luz.",
+    "(0,4 mm). Nervios hacia la tira. Entra deslizándolo por los raíles desde un extremo, antes de",
+    "encajar la columna siguiente. Encajes duros o flojos: --clearance.",
 ]
 
 
@@ -1056,9 +1046,10 @@ def strip_plan(strip: StripLayout, label: str, o: StlOptions | None = None) -> t
         return [head] + [f"  {p.name}.stl  ×{p.count}  {p.note}" for p in parts], parts
     if strip.shape == "line":
         n = max(1, math.ceil(length / MODULE_MM - 0.02))
-        lines = [head, f"  recta.stl ×{n - 1} + recta_final.stl ×1 ({n * 15} cm de soporte)"]
+        lines = [head, f"  vertical.stl ×{n - 1} + vertical_final.stl ×1 ({n * 15} cm, colgadas)",
+                 f"  gancho.stl ×{n + 1} (uno cerca de cada extremo y de cada unión)"]
         if o.diffuser:
-            lines.append(f"  difusor.stl ×{n}")
+            lines.append(f"  vertical_difusor.stl ×{n}")
         return lines, []
     return [head, "  no se puede con estas piezas: vista desde arriba, con los LEDs hacia abajo, la tira",
             "  tendría que doblarse de canto (una tira normal se arruga). Usa rectas, o curvas y",
