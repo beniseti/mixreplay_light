@@ -90,7 +90,7 @@ Fx parseFx(const char* n) {
       {"breathe", Fx::Breathe}, {"alternate", Fx::Alternate}, {"chase", Fx::Chase},
       {"wave", Fx::Wave},     {"twinkle", Fx::Twinkle}, {"flash", Fx::Flash},
       {"strobe", Fx::Strobe}, {"rainbow", Fx::Rainbow}, {"build", Fx::Build}, {"prebuild", Fx::Prebuild},
-      {"build_light", Fx::BuildLight}, {"buildlight", Fx::BuildLight}, {"follow", Fx::Follow},
+      {"build_light", Fx::BuildLight}, {"buildlight", Fx::BuildLight}, {"follow", Fx::Follow}, {"jump", Fx::Jump},
       {"identify", Fx::Identify}, {"identificar", Fx::Identify}, {"layout", Fx::Layout},
       {"last", Fx::Last}, {"ultimo", Fx::Last},
       {"brightness", Fx::Brightness}, {"brillo", Fx::Brightness},
@@ -584,6 +584,14 @@ void Engine::apply(const Command& c, uint32_t now) {
         b.density = c.density > 0 ? c.density : 0.15f;
         setBase(b);
         break;
+      case Fx::Jump:
+        b.mode = Mode::Jump;
+        b.jl = (int16_t)(c.jumpLeft >= 0 ? c.jumpLeft : 3);
+        b.jr = (int16_t)(c.jumpRight >= 0 ? c.jumpRight : 4);
+        b.js = (int16_t)(c.jumpSize >= 1 ? c.jumpSize : 2);
+        b.jg = (int16_t)(c.jumpSpace >= 0 ? c.jumpSpace : 4);
+        setBase(b);
+        break;
       case Fx::Flash: over(Fx::Flash, 200, RGB{255, 255, 255}); break;
       // Strobe, subidas y arcoíris ocupan las luces: el efecto de fondo anterior se apaga (visto por
       // el usuario: «cuando se hacen algunos efectos el efecto anterior no se apaga»).
@@ -673,6 +681,17 @@ RGB Engine::baseColor(const Base& b, uint32_t now, int zone, float sx, int strip
       RGB bg = scale(b.color2, lo * (0.8f + 0.2f * sinf(el / 900.0f + k)));
       float dens = b.maxPct >= 0 && b.maxPct / 100 < b.density ? b.maxPct / 100 : b.density;   // tope de luces
       return hash01(k, slot) < dens ? mix(bg, b.color, 1 - ph) : bg;
+    }
+    case Mode::Jump: {     // grupos de luces fijas que en cada beat saltan a la izquierda y luego a la derecha
+      uint32_t n = (uint32_t)(el / bm);
+      float ph = fmodf(el, bm) / bm;
+      int32_t off = (int32_t)(n / 2) * (b.jr - b.jl) - ((n & 1) ? b.jl : 0);
+      int32_t period = b.js + b.jg;
+      if (period < 1) period = 1;
+      int32_t m = ((int32_t)k - off) % period;
+      if (m < 0) m += period;
+      if (m >= b.js) return scale(b.color2, b.floor >= 0 ? b.floor : 0.0f);
+      return scale(b.color, 0.6f + 0.4f * (1 - ph) * (1 - ph));   // golpe en cada salto
     }
     case Mode::Solid:
     default:

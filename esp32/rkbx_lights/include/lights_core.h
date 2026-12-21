@@ -63,7 +63,8 @@ enum class Fx : uint8_t {
   Sync,                                                                // re-alinear el beat
   Layout,                                                              // cambiar el montaje
   Brightness,                                                          // intensidad máxima
-  Mic                                                                  // modo micrófono (on / off / auto)
+  Mic,                                                                 // modo micrófono (on / off / auto)
+  Jump                                                                 // luces fijas que saltan a izquierda y derecha (prueba)
 };
 
 // Comando ya interpretado (el JSON se analiza en main.cpp con ArduinoJson).
@@ -95,6 +96,8 @@ struct Command {
   float endBeats = 0;   // follow: beats por vuelta al final de la aceleración (nunca más rápido que FOLLOW_MIN_LAP_MS)
   float accelBeats = -1;    // follow: beats del final en que acelera (antes, vueltas constantes de `beats`); <0 = 2
   float strobeBeats = -1;   // follow: beats de strobe al final; <0 = medio beat
+  // jump (prueba, 21 dic 2026): luces fijas que en cada beat saltan `left` a la izquierda y luego `right` a la derecha
+  float jumpLeft = -1, jumpRight = -1, jumpSize = -1, jumpSpace = -1;
   uint8_t micMode = 2;      // Fx::Mic: 0 = off, 1 = on (manda el micrófono), 2 = auto (si la app no manda nada)
   // Solo para Fx::Layout
   uint8_t layoutCount = 0;
@@ -174,7 +177,7 @@ class Engine {
   uint32_t commandsApplied() const { return applied_; }
 
   // Para pruebas y diagnóstico.
-  enum class Mode : uint8_t { Solid, Pulse, Breathe, Alternate, Chase, Wave, Twinkle };
+  enum class Mode : uint8_t { Solid, Pulse, Breathe, Alternate, Chase, Wave, Twinkle, Jump };
   Mode baseMode(int zone) const { return zones_[zone].base.mode; }
   bool hasOverlay(int zone, uint32_t nowMs) const;
 
@@ -190,6 +193,7 @@ class Engine {
     bool orbit = false;      // chase dentro de un círculo o arco: la luz da vueltas luz a luz
     uint8_t split = 0;       // alternate (Command::split)
     float maxPct = -1, stripsPct = -1;
+    int16_t jl = 3, jr = 4, js = 2, jg = 4;   // jump: saltos izquierda/derecha, luces encendidas y hueco
   };
   struct Overlay {
     Fx fx = Fx::None;

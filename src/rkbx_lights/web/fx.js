@@ -278,6 +278,9 @@ export class LightFx {
                                bpm, beats: Number(cmd.beats) || 4 }); break;
         case "twinkle": setBase({ mode: "twinkle", color: color([0, 80, 255]), color2: parseColor(cmd.color2, [0, 0, 0]),
                                   bpm, density: Number(cmd.density) || 0.15, maxPct: pct(cmd.max_pct) }); break;
+        case "jump": setBase({ mode: "jump", color: color([0, 200, 255]), color2: parseColor(cmd.color2, [0, 0, 0]), bpm,
+                               left: cmd.left != null ? Number(cmd.left) : 3, right: cmd.right != null ? Number(cmd.right) : 4,
+                               size: Math.max(1, Number(cmd.size) || 2), space: cmd.space != null ? Number(cmd.space) : 4 }); break;
         case "flash": over({ fx, dur: dur || 200, color: color([255, 255, 255]), boost }); break;
         case "strobe": clearBase(); over({ fx, dur: dur || 1000, color: color([255, 255, 255]), hz: Number(cmd.hz || 12), boost }); break;
         case "rainbow": clearBase(); over({ fx, dur: dur || 4000, speed: Number(cmd.speed || 0.5) }); break;
@@ -309,7 +312,7 @@ export class LightFx {
     const anchor = now - (Number(cmd.phase) || 0) * beatMs;
     this.zones.forEach(st => {
       const b = st.base;
-      if (["pulse", "alternate", "chase", "wave", "twinkle"].includes(b.mode)) {
+      if (["pulse", "alternate", "chase", "wave", "twinkle", "jump"].includes(b.mode)) {
         const beats = Math.round((anchor - b.since) / (60000 / (b.bpm || bpm)));
         b.since = anchor - beats * beatMs;
         b.bpm = bpm;
@@ -373,6 +376,13 @@ export class LightFx {
       const ph = ((now - b.since) % cycle) / cycle;
       const v = 0.5 + 0.5 * Math.sin(2 * Math.PI * (x * 1.5 - ph));
       return mix(scale(b.color2, b.floor >= 0 ? b.floor : 0.25), b.color, Math.pow(v, 2));
+    }
+    if (b.mode === "jump") {        // luces fijas que en cada beat saltan a la izquierda y luego a la derecha (prueba)
+      const n = Math.floor((now - b.since) / beatMs), ph = ((now - b.since) % beatMs) / beatMs;
+      const off = Math.floor(n / 2) * (b.right - b.left) - (n % 2 ? b.left : 0);
+      const period = Math.max(1, b.size + b.space), m = (((k - off) % period) + period) % period;
+      if (m >= b.size) return scale(b.color2, b.floor >= 0 ? b.floor : 0);
+      return scale(b.color, 0.6 + 0.4 * (1 - ph) ** 2);
     }
     if (b.mode === "twinkle") {                     // destellos aleatorios sobre un fondo tenue
       const slot = Math.floor((now - b.since) / (beatMs / 2));

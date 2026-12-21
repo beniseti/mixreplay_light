@@ -106,6 +106,10 @@ static bool parseCommand(const char* data, size_t len, rl::Command& c) {
   if (!doc["max_pct"].isNull()) c.maxPct = doc["max_pct"] | -1.0f;
   if (!doc["strips_pct"].isNull()) c.stripsPct = doc["strips_pct"] | -1.0f;
   c.endBeats = doc["end_beats"] | 0.0f;
+  if (!doc["left"].isNull()) c.jumpLeft = doc["left"] | -1.0f;       // jump
+  if (!doc["right"].isNull()) c.jumpRight = doc["right"] | -1.0f;
+  if (!doc["size"].isNull()) c.jumpSize = doc["size"] | -1.0f;
+  if (!doc["space"].isNull()) c.jumpSpace = doc["space"] | -1.0f;
   if (!doc["accel_beats"].isNull()) c.accelBeats = doc["accel_beats"] | -1.0f;
   if (!doc["strobe_beats"].isNull()) c.strobeBeats = doc["strobe_beats"] | -1.0f;
   c.durMs = doc["dur_ms"] | (doc["duration_ms"] | 0u);

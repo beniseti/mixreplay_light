@@ -255,6 +255,8 @@ fetch("/config").then(r => r.json()).then(cfg => {
         twinkle: { color: "azul", color2: "morado", density: 0.15, bpm: 128 },
         build: { color: "blanco", dur_ms: 8000 }, build_light: { color: "azul", dur_ms: 8000 }, prebuild: { color: "azul", dur_ms: 8000 }, flash: { color: "blanco", dur_ms: 200 },
         strobe: { dur_ms: 1000, hz: 12 }, rainbow: { dur_ms: 4000 }, off: {} };
+  // «jump» solo para probar (21 dic 2026): no está en el análisis ni en las reglas
+  if (!effects.jump) effects.jump = { color: "cian", bpm: 128, left: 3, right: 4, size: 2, space: 4 };
   const box = document.getElementById("tests");
   Object.entries(effects).forEach(([fx, params]) => {
     const row = document.createElement("div"); row.className = "row";
