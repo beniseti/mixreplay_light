@@ -7,8 +7,8 @@ Decisión del usuario (21 diciembre 2026): tiene que ser plug and play, con jack
 la fuente con clavija redonda más grande de marca (Mean Well GST90A12-P1M: 12 V, 6,67 A, 80 W, 5,5 × 2,5 mm);
 para llevar hasta 10 m de tira, el firmware limita la potencia de cada imagen a 80 W.
 Es la placa de 150 W (`pcb_luces_150w.py`) con otra entrada:
-- jack Kycon KLDHCX-8-0202-B (8 A, 24 V, clavija de 2,5 mm), huella del plano del fabricante con agujeros
-  redondos (este script no hace ranuras);
+- jack JXTCONN DC-007B-25 (8 A, 24 V, clavija de 2,5 mm), huella de su plano con agujeros redondos (este script
+  no hace ranuras);
 - conector para el módulo de micrófono MAX9814 (decisión del usuario, 20 diciembre 2026: en la placa solo los pines
   para soldar el módulo): OUT a GPIO34 (ADC1, funciona con el Wi-Fi), VDD a 3V3 del DevKit; GAIN y AR sin
   conectar (60 dB y relación 1:4000 del control automático de ganancia);
@@ -37,22 +37,26 @@ pad, track, sline, srect, stext, scircle, PARTS = b.pad, b.track, b.sline, b.sre
 AMPS = 8.0                                # lo que aguanta el jack (la fuente da 6,67 A)
 
 # ------------------------------------------------------------------ entrada y tiras
-# Jack con la boca en el borde de arriba. Plano de Kycon (vista superior, desde la boca): guía Ø1,6 a 3,0 mm,
-# patilla 2 (muelle = manguito, GND) a 6,0, patilla 1 (centro, +12 V) a 12,0, pestañas del blindaje a 5,0 y ±4,5.
-# Es la misma huella que el CUI PJ-063AH/BH de KiCad (BarrelJack_CUI_PJ-063AH_Horizontal: guía, patillas y pestañas en
-# los mismos sitios), así que valen también el PJ-063BH y sus copias de 8 A (HCTL HC-DC-007B-2.5, JXTCONN DC-007B-25).
+# Jack JXTCONN DC-007B-25 (decisión del usuario, 21 diciembre 2026; 8 A, 24 V, clavija de 2,5 mm), con la boca hacia el
+# borde de arriba, metida 1 mm. Plano del fabricante («PCB welding drawing»), medido desde la cara de atrás del jack
+# (13,05 mm de fondo): patilla 5 (centro, +12 V) Ø1,70 a 2,85; patilla 4 (manguito, GND) ranura 1,9 × 0,7 y pestañas
+# traseras del blindaje (ranuras 1,13 × 1,9, a ±4,73) a 5,75; pestañas delanteras a 10,45; patilla 3 (interruptor, sin
+# conectar) Ø1,50 a 12,23. Este script no hace ranuras: agujeros redondos que caben la patilla (diagonal 2,02 mm).
 JX = 9.0
-JY = 12.0                                  # patilla 1: de aquí sale la pista de 12 V
-b.NPTH.append((JX, 3.0, 1.6))
-pad("J1", 1, JX, 12.0, "12V", d=4.6, drill=3.2, shape="rect", solid=True)     # ranura 3,0 × 1,0
-pad("J1", 2, JX, 6.0, "GND", d=3.8, drill=2.5, solid=True)                    # ranura 2,3 × 1,0
-for k, dx in ((3, -4.5), (4, 4.5)):                                          # ranuras 2,5 × 1,0, sin conexión
-    pad("J1", k, JX + dx, 5.0, "NC_J1", d=3.8, drill=2.7)
-srect(JX - 5.15, 0.2, JX + 5.15, 12.7)
+J0 = 1.0                                   # boca del jack
+JBACK = J0 + 13.05
+JY = JBACK - 2.85                          # patilla 5: de aquí sale la pista de 12 V
+pad("J1", 5, JX, JY, "12V", d=2.8, drill=1.7, solid=True)
+pad("J1", 4, JX, JBACK - 5.75, "GND", d=2.5, drill=2.1, solid=True)
+pad("J1", 3, JX, JBACK - 12.23, "NC_J1", d=2.3, drill=1.5)
+for k, (dx, y) in enumerate(((-4.73, JBACK - 5.75), (4.73, JBACK - 5.75), (-4.73, JBACK - 10.45), (4.73, JBACK - 10.45))):
+    pad("J1", f"S{k + 1}", JX + dx, y, "NC_J1", d=3.0, drill=2.2)
+JGND = JBACK - 5.75
+srect(JX - 5.0, J0, JX + 5.0, JBACK)
 stext(JX + 6.6, 3.2, "12V DC", 0.9, anchor="start")
 stext(JX + 6.6, 5.0, "+ CENTRO", 0.8, anchor="start")
 stext(JX + 6.6, 6.6, "5.5x2.5", 0.8, anchor="start")
-PARTS["J1"] = ("Jack 5.5x2.5 8A: CUI PJ-063BH (o Kycon KLDHCX-8-0202-B, HCTL HC-DC-007B-2.5)", "BarrelJack_CUI_PJ-063AH_Horizontal", 90, "C3095900")
+PARTS["J1"] = ("JXTCONN DC-007B-25 (jack 5.5x2.5, 8A)", "DC-007B-25", 90, "C52125079")
 
 STRIPS = [("J2", "F2", 27.0, 4, 14), ("J3", "F3", 46.0, 3, 27), ("J4", "F4", 65.0, 2, 33), ("J5", "F5", 84.0, 1, 32)]
 RX = {}
@@ -152,7 +156,7 @@ stext(20.0, 62.5, "MIXREPLAY.COM", 0.9)
 
 # ------------------------------------------------------------------ pistas
 P12 = 9.0
-track("top", "12V", 4.6, (JX, JY), (JX, 20.0), (8.0, 26.92))
+track("top", "12V", 4.6, (JX, JY + 1.2), (JX, 20.0), (8.0, 26.92))
 track("top", "12V", 8.0, (8.0, 26.92), (19.0, 26.92), (24.0, 22.0))
 track("top", "12V", 8.0, (14.0, 25.0), (22.0, 22.0))          # codo más ancho: ahí pasa toda la corriente
 track("top", "12V", 6.0, (20.0, 27.5), (27.0, 23.6))
@@ -233,7 +237,7 @@ def check_current():
     step, res = 4, b.RES * 4
     gnd = b.plane_mask()[0][::step, ::step]
     lab, _ = ndimage.label(gnd)
-    gnd = lab == lab[int(6.0 / res), int(JX / res)]
+    gnd = lab == lab[int(JGND / res), int(JX / res)]
     top = np.zeros_like(gnd)
     Y, X = np.mgrid[0:gnd.shape[0], 0:gnd.shape[1]] * res
     for t in b.TRACKS:
@@ -245,7 +249,7 @@ def check_current():
     probs = []
     each = AMPS / 4
     for name, m, sinks, src in (
-            ("GND", gnd, [(x0 + 10.16, b.TY, 1.25, each) for _, _, x0, _, _ in STRIPS], (JX, 6.0, 1.9)),
+            ("GND", gnd, [(x0 + 10.16, b.TY, 1.25, each) for _, _, x0, _, _ in STRIPS], (JX, JGND, 1.25)),
             ("12 V", top, [(x0 + 2.1, 13.2, 1.1, each) for _, _, x0, _, _ in STRIPS], (8.0, 26.92, 3.0))):
         drop, watts, j = solve(m, res, sinks, src)
         far = np.ones_like(m)

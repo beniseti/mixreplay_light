@@ -2,7 +2,7 @@
 <rect width="960.0" height="846.0" fill="#ffffff"/>
 <text x="30" y="26" font-size="20" font-weight="bold">Cara de ARRIBA (componentes)</text>
 <rect x="30.0" y="60.0" width="900.0" height="756.0" fill="#1e6b3c" stroke="#0b3d20" stroke-width="2"/>
-<polyline points="111.0,168.0 111.0,240.0 102.0,302.28000000000003" fill="none" stroke="#e03131" stroke-width="41.4" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="111.0,171.60000000000002 111.0,240.0 102.0,302.28000000000003" fill="none" stroke="#e03131" stroke-width="41.4" stroke-linecap="round" stroke-linejoin="round"/>
 <polyline points="102.0,302.28000000000003 201.0,302.28000000000003 246.0,258.0" fill="none" stroke="#e03131" stroke-width="72.0" stroke-linecap="round" stroke-linejoin="round"/>
 <polyline points="156.0,285.0 228.0,258.0" fill="none" stroke="#e03131" stroke-width="72.0" stroke-linecap="round" stroke-linejoin="round"/>
 <polyline points="210.0,307.5 273.0,272.4" fill="none" stroke="#e03131" stroke-width="54.0" stroke-linecap="round" stroke-linejoin="round"/>
@@ -27,14 +27,20 @@
 <polyline points="742.9800000000001,546.0 742.9800000000001,529.8 720.1200000000001,529.8 720.1200000000001,506.58" fill="none" stroke="#d4a017" stroke-width="2.6999999999999997" stroke-linecap="round" stroke-linejoin="round"/>
 <polyline points="697.2600000000001,438.0 697.2600000000001,423.59999999999997 489.71999999999997,423.59999999999997 489.71999999999997,403.43999999999994" fill="none" stroke="#d4a017" stroke-width="2.6999999999999997" stroke-linecap="round" stroke-linejoin="round"/>
 <polyline points="765.84,438.0 765.84,423.59999999999997 831.72,423.59999999999997 831.72,403.43999999999994" fill="none" stroke="#d4a017" stroke-width="2.6999999999999997" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="90.3" y="147.3" width="41.4" height="41.4" fill="#d4a017"/>
-<circle cx="111.0" cy="168.0" r="14.4" fill="#222"/>
-<circle cx="111.0" cy="114.0" r="17.099999999999998" fill="#d4a017"/>
-<circle cx="111.0" cy="114.0" r="11.25" fill="#222"/>
-<circle cx="70.5" cy="105.0" r="17.099999999999998" fill="#d4a017"/>
-<circle cx="70.5" cy="105.0" r="12.15" fill="#222"/>
-<circle cx="151.5" cy="105.0" r="17.099999999999998" fill="#d4a017"/>
-<circle cx="151.5" cy="105.0" r="12.15" fill="#222"/>
+<circle cx="111.0" cy="160.8" r="12.6" fill="#d4a017"/>
+<circle cx="111.0" cy="160.8" r="7.6499999999999995" fill="#222"/>
+<circle cx="111.0" cy="134.7" r="11.25" fill="#d4a017"/>
+<circle cx="111.0" cy="134.7" r="9.450000000000001" fill="#222"/>
+<circle cx="111.0" cy="76.38" r="10.35" fill="#d4a017"/>
+<circle cx="111.0" cy="76.38" r="6.75" fill="#222"/>
+<circle cx="68.42999999999999" cy="134.7" r="13.5" fill="#d4a017"/>
+<circle cx="68.42999999999999" cy="134.7" r="9.9" fill="#222"/>
+<circle cx="153.57" cy="134.7" r="13.5" fill="#d4a017"/>
+<circle cx="153.57" cy="134.7" r="9.9" fill="#222"/>
+<circle cx="68.42999999999999" cy="92.4" r="13.5" fill="#d4a017"/>
+<circle cx="68.42999999999999" cy="92.4" r="9.9" fill="#222"/>
+<circle cx="153.57" cy="92.4" r="13.5" fill="#d4a017"/>
+<circle cx="153.57" cy="92.4" r="9.9" fill="#222"/>
 <rect x="261.75" y="93.75" width="22.5" height="22.5" fill="#d4a017"/>
 <circle cx="273.0" cy="105.0" r="5.8500000000000005" fill="#222"/>
 <circle cx="318.71999999999997" cy="105.0" r="11.25" fill="#d4a017"/>
@@ -231,12 +237,11 @@
 <circle cx="107.39999999999999" cy="771.36" r="4.5" fill="#222"/>
 <circle cx="107.39999999999999" cy="794.22" r="7.6499999999999995" fill="#d4a017"/>
 <circle cx="107.39999999999999" cy="794.22" r="4.5" fill="#222"/>
-<circle cx="111.0" cy="87.0" r="7.2" fill="#fff" stroke="#888"/>
 <circle cx="61.5" cy="492.0" r="14.4" fill="#fff" stroke="#888"/>
 <circle cx="61.5" cy="784.5" r="14.4" fill="#fff" stroke="#888"/>
 <circle cx="430.5" cy="784.5" r="14.4" fill="#fff" stroke="#888"/>
 <circle cx="898.5" cy="330.0" r="14.4" fill="#fff" stroke="#888"/>
-<polyline points="64.65,61.8 157.35000000000002,61.8 157.35000000000002,174.3 64.65,174.3 64.65,61.8" fill="none" stroke="#f8f9fa" stroke-width="1.3499999999999999"/>
+<polyline points="66.0,69.0 156.0,69.0 156.0,186.45 66.0,186.45 66.0,69.0" fill="none" stroke="#f8f9fa" stroke-width="1.3499999999999999"/>
 <polyline points="171.75,86.1 173.1,84.75 173.1,92.85" fill="none" stroke="#f8f9fa" stroke-width="1.08" stroke-linecap="round"/>
 <polyline points="171.75,92.85 174.45000000000002,92.85" fill="none" stroke="#f8f9fa" stroke-width="1.08" stroke-linecap="round"/>
 <polyline points="177.69,84.75 183.09,84.75 183.09,88.8 177.69,88.8 177.69,92.85 183.09,92.85" fill="none" stroke="#f8f9fa" stroke-width="1.08" stroke-linecap="round"/>
