@@ -281,8 +281,8 @@ export class LightFx {
         case "flash": over({ fx, dur: dur || 200, color: color([255, 255, 255]), boost }); break;
         case "strobe": clearBase(); over({ fx, dur: dur || 1000, color: color([255, 255, 255]), hz: Number(cmd.hz || 12), boost }); break;
         case "rainbow": clearBase(); over({ fx, dur: dur || 4000, speed: Number(cmd.speed || 0.5) }); break;
-        case "build": clearBase(); over({ fx, dur: dur || 8000, color: color([255, 255, 255]) }); break;
-        case "build_light": case "buildlight": clearBase(); over({ fx: "build_light", dur: dur || 8000, color: color([0, 80, 255]) }); break;
+        case "build": clearBase(); over({ fx, dur: dur || 8000, color: color([255, 255, 255]), bpm }); break;
+        case "build_light": case "buildlight": clearBase(); over({ fx: "build_light", dur: dur || 8000, color: color([0, 80, 255]), bpm }); break;
         case "prebuild": clearBase(); over({ fx, dur: dur || 16000, color: color([0, 80, 255]) }); break;
         case "follow": clearBase(); over({ fx, dur: dur || 4 * 60000 / bpm, color: color([255, 255, 255]), bpm,
                                            beats: Number(cmd.beats) || 2, endBeats: Number(cmd.end_beats) || 0.5,
@@ -462,18 +462,17 @@ export class LightFx {
       if (p < th) return base;
       return mix(base, o.color, (0.35 + 0.65 * p) * Math.min(1, (p - th) / 0.04));
     }
-    if (o.fx === "build") {          // trozos que se encienden al azar y se van sumando hasta llenarlo todo
-      const piece = Math.floor(k / 2), th = hash(piece * 3.7 + 11) * 0.9;
-      if (p < th) return base;
-      const age = p - th;
-      const lvl = Math.min(1, (0.45 + 0.55 * p) * (0.85 + 0.15 * Math.sin((now - o.start) / 60 + piece)));
-      const c = scale(o.color, lvl);
-      return age < 0.05 ? mix(c, [255, 255, 255], 0.7 * (1 - age / 0.05)) : c;   // chispazo al encenderse
-    }
-    if (o.fx === "build_light") {    // subida suave: trozos al azar, más tenues, que solo llenan ~60 %
-      const piece = Math.floor(k / 2), q = 0.6 * p - hash(piece * 3.7 + 11);
-      if (q <= 0) return base;
-      return scale(o.color, (0.15 + 0.3 * p) * Math.min(1, q / 0.05));
+    if (o.fx === "build" || o.fx === "build_light") {   // al ritmo: trozos nuevos en cada beat y todo late
+      const bm = 60000 / (o.bpm || 128), nb = Math.max(1, o.dur / bm), b = (now - o.start) / bm;
+      const cur = Math.floor(b), ph = b - cur, h = hash(Math.floor(k / 2) * 3.7 + 11);
+      if (o.fx === "build_light") {
+        if (h >= 0.6 || cur < Math.floor(h / 0.6 * 0.9 * nb)) return base;
+        return scale(o.color, (0.15 + 0.3 * p) * (0.7 + 0.3 * (1 - ph) ** 2));
+      }
+      const th = Math.floor(h * 0.9 * nb);
+      if (cur < th) return base;
+      const c = scale(o.color, Math.min(1, (0.45 + 0.55 * p) * (0.5 + 0.5 * (1 - ph) ** 2)));
+      return cur === th ? mix(c, [255, 255, 255], 0.7 * (1 - ph) ** 2) : c;   // chispazo al encenderse
     }
     return mix(base, o.color, Math.sin(p * Math.PI));
   }

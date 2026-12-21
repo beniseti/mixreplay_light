@@ -149,11 +149,12 @@
         if (p < th) return base;
         return mix(base, st.color([0, 80, 255]), (0.35 + 0.65 * p) * Math.min(1, (p - th) / 0.04));
       }
-      case "build": {
-        const hz = 1 + 15 * p * p, on = Math.floor((now - st.start) / 1000 * hz * 2) % 2 === 0;
-        const lit = px.n * (0.2 + 0.8 * p);
-        return Math.abs(px.i - (px.n - 1) / 2) <= lit / 2
-          ? mix(scale(base, 0.3), st.color([255, 255, 255]), on ? 0.25 + 0.75 * p : 0.1 * p) : scale(base, 0.3);
+      case "build": {        // al ritmo: trozos nuevos en cada beat y todo lo encendido late
+        const bm = 60000 / (st.bpm || 124), nb = Math.max(1, dur / bm), b = (now - st.start) / bm;
+        const cur = Math.floor(b), ph = b - cur, th = Math.floor(hash(Math.floor(px.k / 2) * 3.7 + 11) * 0.9 * nb);
+        if (cur < th) return base;
+        const c = scale(st.color([255, 255, 255]), Math.min(1, (0.45 + 0.55 * p) * (0.5 + 0.5 * (1 - ph) ** 2)));
+        return cur === th ? mix(c, [255, 255, 255], 0.7 * (1 - ph) ** 2) : c;
       }
     }
     return base;

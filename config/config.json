@@ -261,14 +261,16 @@
         "fx": "build",
         "params": {
           "color": "blanco",
-          "dur_ms": "until_next"
+          "dur_ms": "until_next",
+          "bpm": "live"
         }
       },
       "buildup_light": {
         "fx": "build_light",
         "params": {
           "color": "$secondary",
-          "dur_ms": "until_next"
+          "dur_ms": "until_next",
+          "bpm": "live"
         }
       },
       "pre_drop": [
@@ -291,7 +293,7 @@
             "end_beats": 0.5,
             "strobe_beats": 1
           },
-          "beats": 8
+          "beats": 12
         }
       ],
       "blackout": {

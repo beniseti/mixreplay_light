@@ -32,7 +32,7 @@ from pathlib import Path
 from .analysis import TrackAnalysis
 from .commands import LightCommand
 
-FORMAT_VERSION = 17  # 17: color muy tenue en los tramos de volumen muy bajo · 16: breakdowns alternan destellos y «follow» lento · 15: «follow» a velocidad constante, acelera al final y strobe · 14: pre-drop alterna strobe y «follow» · 13: Chorus seguidos con un solo efecto (mínimo 32 compases) y sin efectos repetidos · 12: strobe 3 beats + apagón 1, drops que empiezan fuerte (punch), build de trozos y subida suave · 11: golpes sueltos (apagón → destello) · 10: drops con «floor: 0» (oscuridad → luz) · 9: prebuild solo con Up → Up → drop · 8: apagón de 3 beats · 7: subidas encadenadas (prebuild) · 6: minidrops · 2: estructura · 3: apagón + drop en movimiento · 4: siempre en movimiento · 5: paleta por tema e intensidad de drops
+FORMAT_VERSION = 18  # 18: el «follow» del pre-drop usa el color del drop y dura 3 compases; antes de un drop suave, sin pre-drop · 17: color muy tenue en los tramos de volumen muy bajo · 16: breakdowns alternan destellos y «follow» lento · 15: «follow» a velocidad constante, acelera al final y strobe · 14: pre-drop alterna strobe y «follow» · 13: Chorus seguidos con un solo efecto (mínimo 32 compases) y sin efectos repetidos · 12: strobe 3 beats + apagón 1, drops que empiezan fuerte (punch), build de trozos y subida suave · 11: golpes sueltos (apagón → destello) · 10: drops con «floor: 0» (oscuridad → luz) · 9: prebuild solo con Up → Up → drop · 8: apagón de 3 beats · 7: subidas encadenadas (prebuild) · 6: minidrops · 2: estructura · 3: apagón + drop en movimiento · 4: siempre en movimiento · 5: paleta por tema e intensidad de drops
 
 
 @dataclass
@@ -261,21 +261,21 @@ DEFAULT_RULES: dict[str, object] = {
                                                "bpm": "live"}},
                   {"fx": "follow", "params": {"color": "$secondary", "dur_ms": "until_next", "bpm": "live", "beats": 4, "accel_beats": 0, "strobe_beats": 0}}],
     # Subida que acaba en drop: trozos que se encienden al azar hasta llenarlo todo (luego el strobe).
-    "buildup": {"fx": "build", "params": {"color": "blanco", "dur_ms": "until_next"}},
+    "buildup": {"fx": "build", "params": {"color": "blanco", "dur_ms": "until_next", "bpm": "live"}},
     # Subida que NO acaba en drop: la versión ligera (pedido del usuario: «hacer otro build más ligero»).
-    "buildup_light": {"fx": "build_light", "params": {"color": "$secondary", "dur_ms": "until_next"}},
+    "buildup_light": {"fx": "build_light", "params": {"color": "$secondary", "dur_ms": "until_next", "bpm": "live"}},
     # Varias subidas seguidas (pedido del usuario: varios «build» seguidos no lucen): las primeras
     # son un solo «prebuild» que va cargando los LEDs a lo largo de las tiras hasta la última,
     # que hace el «build» final.
     "prebuild": {"fx": "prebuild", "params": {"color": "$secondary", "dur_ms": "until_next"}},
     # Strobe los 3 últimos beats y apagón de 1 beat antes del drop (pedido del usuario, diciembre 2026).
     # Se alterna con «follow» (20 diciembre 2026, rehecho a petición del usuario): 2 compases antes del
-    # apagón la luz da vueltas por cada tira a velocidad constante (2 beats por vuelta), acelera los
+    # apagón (3 compases desde el 21 dic 2026: con 2 apenas se veía) la luz da vueltas por cada tira a velocidad constante (2 beats por vuelta), acelera los
     # 3 últimos beats sin llegar a parpadear (vuelta ≥ 350 ms) y acaba en 1 beat de strobe.
     "pre_drop": [{"fx": "strobe", "params": {"dur_ms": "until_next", "hz": 16}, "beats": 3},
                  {"fx": "follow", "params": {"color": "$accent", "dur_ms": "until_next", "bpm": "live",
                                              "beats": 2, "accel_beats": 3, "end_beats": 0.5, "strobe_beats": 1},
-                  "beats": 8}],
+                  "beats": 12}],
     "blackout": {"fx": "off", "params": {}, "beats": 1},
     "drop_hit": {"fx": None, "params": {}},
     # Tras strobe → apagón el drop empieza fuerte y luego se relaja (`punch`: destello del color del
@@ -336,7 +336,7 @@ AMBIENT_RULES: dict[str, object] = {
     "breakdown": [{"fx": "twinkle", "params": {"color": "$secondary", "color2": "$primary", "density": 0.08,
                                                "floor": 0.15, "bpm": "live"}},
                   {"fx": "follow", "params": {"color": "$secondary", "dur_ms": "until_next", "bpm": "live", "beats": 8, "accel_beats": 0, "strobe_beats": 0}}],
-    "buildup": {"fx": "build_light", "params": {"color": "$secondary", "dur_ms": "until_next"}},
+    "buildup": {"fx": "build_light", "params": {"color": "$secondary", "dur_ms": "until_next", "bpm": "live"}},
     "prebuild": {"fx": "build_light", "params": {"color": "$secondary", "dur_ms": "until_next"}},
     "pre_drop": {"fx": None, "params": {}, "beats": 3},
     "blackout": {"fx": None, "params": {}, "beats": 1},
@@ -469,6 +469,7 @@ def generate_show(track_id: str, title: str, analysis: TrackAnalysis,
 
     sections = analysis.sections
     pre_drops = [0]
+    follow_drops: list[tuple[int, int]] = []    # (pre-drop, inicio del drop)
     # Subidas encadenadas (pedido del usuario): solo frases «Up» seguidas que acaban en un drop
     # (Up → Up → Chorus). Up → Down → Up no es una cadena. Las anteriores a la última son un prebuild.
     def up_build(k: int) -> bool:
@@ -522,14 +523,20 @@ def generate_show(track_id: str, title: str, analysis: TrackAnalysis,
                 gap = max(MIN_BLACKOUT_BEATS, int(black.get("beats", MIN_BLACKOUT_BEATS))) \
                     if black.get("fx") else 0
                 dark = nxt.start - gap
+                # Drop flojo (Chorus poco fuerte; pedido del usuario, 21 dic 2026): sin strobe ni follow,
+                # el build sigue hasta el apagón y ya está.
+                soft = nxt.tier == "soft"
                 n_pre = pre_drops[0]
-                pre_drops[0] += 1               # strobe y follow se van alternando en los drops del tema
-                pre = dark - max(1, int(pick_rule(r, "pre_drop", n_pre).get("beats", PRE_DROP_BEATS)))
+                if not soft:
+                    pre_drops[0] += 1           # strobe y follow se van alternando en los drops del tema
+                pre = dark if soft else \
+                    dark - max(1, int(pick_rule(r, "pre_drop", n_pre).get("beats", PRE_DROP_BEATS)))
                 chain_start = sections[first].start
                 build_end = pre if pre > sec.start else (dark if dark > sec.start else nxt.start)
                 add(sec.start, sec.name_es, "buildup", build_end)
                 if sec.start < pre < dark:
                     add(pre, "Pre-drop", "pre_drop", dark, occurrence=n_pre)
+                    follow_drops.append((pre, nxt.start))
                 if gap and dark > chain_start:
                     if dark <= sec.start:        # subida corta: el apagón manda
                         events.pop(sec.start, None)
@@ -548,6 +555,12 @@ def generate_show(track_id: str, title: str, analysis: TrackAnalysis,
         sec = next((x for x in sections if x.start <= md.returns < x.end), None)
         add(md.returns, f"Minidrop ({sec.name_es})" if sec else "Minidrop", "mini_drop",
             sec.end if sec else None, occurrence=k)
+    # El «follow» del pre-drop va del color del efecto que sale en el drop (pedido del usuario, 21 dic 2026).
+    for pre, drop in follow_drops:
+        ev = events.get(pre)
+        nxt_ev = events.get(drop + 1) if keys.get(drop) == "drop_hit" else events.get(drop)
+        if ev is not None and ev.fx == "follow" and nxt_ev is not None and nxt_ev.params.get("color"):
+            ev.params["color"] = nxt_ev.params["color"]
     _add_hits(analysis, events, keys, r, palette, ms_between)
     _add_quiet(analysis, events, keys, r, palette, ms_between)
     if not sections:

@@ -758,21 +758,25 @@ RGB Engine::ledColorRaw(const Zone& z, uint32_t now, int zone, int i, int n, flo
       float lvl = (0.35f + 0.65f * p) * (fade > 1 ? 1 : fade);
       return mix(base, o.color, lvl);
     }
-    case Fx::Build: {      // trozos que se encienden al azar y se van sumando hasta llenarlo todo
+    case Fx::Build: {      // al ritmo (pedido del usuario, 21 dic 2026: «que siga los beats»): en cada beat
+      // se encienden trozos nuevos al azar con un chispazo y todo lo encendido late, hasta llenarlo todo
       uint32_t piece = k / 2;                              // trozos de 2 luces
-      float th = hash01(piece, 0xB11Du) * 0.9f;            // momento en que se enciende (0..0,9)
-      if (p < th) return base;
-      float age = p - th;
-      float lvl = (0.45f + 0.55f * p) * (0.85f + 0.15f * sinf(el / 60.0f + piece));
+      float bm = beatMs(o.bpm), nb = (float)o.durMs / bm, b = (float)el / bm;
+      if (nb < 1) nb = 1;
+      float cur = floorf(b), ph = b - cur;
+      float th = floorf(hash01(piece, 0xB11Du) * 0.9f * nb);   // beat en que se enciende
+      if (cur < th) return base;
+      float lvl = (0.45f + 0.55f * p) * (0.5f + 0.5f * (1 - ph) * (1 - ph));
       RGB c = scale(o.color, lvl > 1 ? 1 : lvl);
-      return age < 0.05f ? mix(c, RGB{255, 255, 255}, 0.7f * (1 - age / 0.05f)) : c;   // chispazo al encenderse
+      return cur == th ? mix(c, RGB{255, 255, 255}, 0.7f * (1 - ph) * (1 - ph)) : c;   // chispazo al encenderse
     }
-    case Fx::BuildLight: { // subida suave: trozos al azar, más tenues, que solo llenan ~60 %
+    case Fx::BuildLight: { // subida suave al ritmo: trozos más tenues que se suman en cada beat (~60 %)
       uint32_t piece = k / 2;
-      float q = 0.6f * p - hash01(piece, 0xB11Du);
-      if (q <= 0) return base;
-      float fade = q / 0.05f > 1 ? 1 : q / 0.05f;
-      return scale(o.color, (0.15f + 0.3f * p) * fade);
+      float bm = beatMs(o.bpm), nb = (float)o.durMs / bm, b = (float)el / bm;
+      if (nb < 1) nb = 1;
+      float cur = floorf(b), ph = b - cur;
+      if (hash01(piece, 0xB11Du) >= 0.6f || cur < floorf(hash01(piece, 0xB11Du) / 0.6f * 0.9f * nb)) return base;
+      return scale(o.color, (0.15f + 0.3f * p) * (0.7f + 0.3f * (1 - ph) * (1 - ph)));
     }
     case Fx::Follow: {     // da vueltas a velocidad constante, acelera al final (sin llegar a parpadear) y strobe
       // (pedido del usuario, 20 dic 2026: «un build haciendo el círculo a velocidad constante, que al final
