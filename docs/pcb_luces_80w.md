@@ -68,9 +68,11 @@ fuente **tiene que ser de marca y con protección contra cortos**.
 
 ## Micrófono (MAX9814)
 
-A la derecha del 74AHCT125, encima de la fila de arriba del ESP32, hay 5 agujeros marcados **MIC MAX9814** para enchufar el módulo
-del micrófono (conector hembra 1 × 5). Orden, de izquierda a derecha: **AR, OUT, GAIN, VDD, GND**, el de la placa de Adafruit y la
-mayoría de módulos genéricos. **Compara la serigrafía de tu módulo antes de enchufarlo**: si el orden es otro, no lo pongas.
+Abajo a la izquierda, entre los dos agujeros de tornillo, hay 5 agujeros en columna marcados **MIC MAX9814** y el contorno del
+módulo (26 × 14 mm). El módulo va **tumbado**: conector hembra 1 × 5, módulo enchufado con sus pines en el lado corto y el resto hacia
+la derecha, encima del rectángulo (la cápsula del micrófono queda a la derecha, lejos del ESP32). Debajo solo hay serigrafía.
+Orden, de arriba abajo: **AR, OUT, GAIN, VDD, GND**, el de la placa de Adafruit y la mayoría de módulos genéricos. **Compara la
+serigrafía de tu módulo antes de enchufarlo**: si el orden es otro, no lo pongas.
 
 - OUT → **GPIO34** (ADC1: funciona con el Wi-Fi encendido). VDD → 3,3 V del ESP32. GAIN y AR sin conectar: ganancia de 60 dB con
   control automático (relación 1:4000), lo adecuado para oír una sala.

@@ -119,16 +119,20 @@ for row, labels, y in (("T", b.TOP_ROW, ROW_T), ("B", b.BOT_ROW, ROW_B)):
             stext(X5V + 2.54 * i, y + 3.0, lab, 0.75)
     srect(X5V - 1.6, y - 1.4, X5V + 47.32, y + 1.4)
     PARTS[f"ESP_{row}"] = ("Female header 1x19 2.54mm", "PinSocket_1x19_P2.54mm", 0, "")
-# Micrófono: módulo MAX9814 (como el de Adafruit: AR, OUT, GAIN, VDD, GND) en una tira hembra de 5 pines, con OUT
-# junto al GPIO34 del DevKit (medio paso a la derecha para no pisar el 74AHCT125).
-MIC_Y = 49.0
+# Micrófono: módulo MAX9814 de 26 × 14 mm (pines AR, OUT, GAIN, VDD, GND en el lado corto) TUMBADO en la esquina de
+# abajo a la izquierda, entre los dos agujeros de tornillo: tira hembra vertical en x = MX y el módulo hacia la derecha.
+# Visto por el usuario: de pie no tiene sentido; junto al GPIO34 no cabía tumbado (encima de R1 y F5).
 X34, X33V = X5V + 2.54 * b.TOP_ROW.index("D34"), X5V + 2.54 * b.TOP_ROW.index("3V3")
-MX = X34 + 1.27                           # x del pin OUT
+MX, MY0 = 8.6, 71.42                      # pin 1 (AR); los demás hacia abajo cada 2,54 mm
+MOD_W, MOD_H = 26.0, 14.0
 for k, (lab, net) in enumerate((("AR", "NC_AR"), ("OUT", "MIC"), ("GAIN", "NC_GAIN"), ("VDD", "3V3"), ("GND", "GND"))):
-    pad("MIC", k + 1, MX + 2.54 * (k - 1), MIC_Y, net, shape="rect" if k == 0 else "circle", solid=(net == "GND"))
-    stext(MX + 2.54 * (k - 1), MIC_Y - 2.4, lab, 0.6)
-srect(MX - 2.54 - 1.3, MIC_Y - 1.3, MX + 2.54 * 3 + 1.3, MIC_Y + 1.3)
-stext(MX + 2.54, MIC_Y - 4.0, "MIC MAX9814", 0.8)
+    pad("MIC", k + 1, MX, MY0 + 2.54 * k, net, shape="rect" if k == 0 else "circle", solid=(net == "GND"))
+    stext(MX + 1.6, MY0 + 2.54 * k + 0.3, lab, 0.6, anchor="start")
+MYC = MY0 + 2.54 * 2
+srect(MX - 1.3, MY0 - 1.3, MX + 1.3, MY0 + 2.54 * 4 + 1.3)
+srect(MX - 1.4, MYC - MOD_H / 2, MX - 1.4 + MOD_W, MYC + MOD_H / 2)    # contorno del módulo tumbado
+stext(MX + 13.0, MYC - 1.0, "MIC MAX9814", 0.9)
+stext(MX + 13.0, MYC + 1.2, "TUMBADO, MICRO A LA DERECHA", 0.6)
 PARTS["MIC"] = ("Female header 1x5 2.54mm (modulo MAX9814)", "PinSocket_1x05_P2.54mm", 0, "C50950")
 stext(74.0, 64.5, "ESP32 DEVKIT 38 PINES", 1.3)
 stext(74.0, 67.0, "USB A LA IZQUIERDA - ANTENA FUERA DE LA PLACA", 0.85)
@@ -139,11 +143,13 @@ stext(54.0, 72.0, "USB", 0.9, anchor="start")
 for x, y in ((3.5, 48.0), (3.5, 80.5), (44.5, 80.5), (96.5, 30.0)):
     b.NPTH.append((x, y, 3.2))
     scircle(x, y, 2.9)
+QDY = DY - 2.4                            # el QR sube para dejar sitio al micrófono
 for x1, y1, x2, y2 in b.qr_light_rects():
-    b.SILK.append(("rect", x1, y1 + DY, x2, y2 + DY))
-stext(b.QR_X0 + 11.1, b.QR_Y0 + DY + 23.5, "MIXREPLAY.COM", 1.1)
-stext(19.0, 76.0, "MIXLIGHT 80W", 1.3)
-stext(19.0, 78.4, "12V 6.7A  V1  2026", 0.9)
+    b.SILK.append(("rect", x1, y1 + QDY, x2, y2 + QDY))
+stext(34.4, 62.6, "MIXLIGHT 80W", 0.85)
+stext(34.4, 64.4, "12V 6.7A", 0.7)
+stext(34.4, 66.0, "V1  2026", 0.7)
+stext(34.4, 67.6, "MIXREPLAY.COM", 0.65)
 
 # ------------------------------------------------------------------ pistas
 P12 = 9.0
@@ -164,8 +170,9 @@ track("top", "5V", 1.0, (X5V, 44.0), (X5V, ROW_T))
 track("top", "5V", 1.0, (43.0, ROW_T), (X5V, ROW_T))
 track("top", "5V", 1.0, (43.0, 50.0), (43.0, 58.0))
 PS = 0.3
-track("top", "MIC", 0.4, (MX, MIC_Y), (MX, 51.0), (X34, 52.27), (X34, ROW_T))
-track("top", "3V3", 0.6, (MX + 2.54 * 2, MIC_Y), (MX + 2.54 * 2, 51.5), (X33V, 51.5), (X33V, ROW_T))
+# OUT por arriba hasta debajo del DevKit y sube entre sus dos filas al GPIO34; 3V3 por abajo hasta el pin 3V3.
+track("top", "MIC", 0.4, (MX, MY0 + 2.54), (X34, MY0 + 2.54), (X34, ROW_T))
+track("bottom", "3V3", 0.6, (MX, MY0 + 2.54 * 3), (MX + 2.54, MYC), (X33V, MYC), (X33V, ROW_T))
 
 
 def col(i):
