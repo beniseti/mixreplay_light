@@ -56,7 +56,7 @@ class StlOptions:
     clip_bump: float = 0.5        # lo que sale cada resalte de la pared
     clip_arm: float = 1.4         # grosor de los brazos de la grapa
     clip_spine: float = 1.6       # grosor del lomo (tapa la lengüeta por detrás)
-    diffuser_fit: float = 0.15    # holgura de los raíles del difusor de la columna (visto: bailaba)
+    diffuser_fit: float = 0.05    # holgura de los raíles del difusor de la columna (visto: con 0,3 y 0,15 resbalaba)
     column_fit: float = 0.12      # holgura de la cola de milano de la vertical (visto: entraba floja)
     column_snap: float = 0.4      # resalte del macho de la vertical que salta en el hueco
     vents: bool = True            # ranuras de ventilación detrás de la tira
