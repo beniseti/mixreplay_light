@@ -913,8 +913,9 @@ def column_hook_mesh(o: StlOptions | None = None) -> Mesh:
     a, t, sp = uo + 0.15, 1.8, 2.4
     y0 = -0.15                                   # cara de dentro del lomo
     lip = uo - 1.0                               # hasta dónde entra el labio (encima del raíl)
-    right = [(a, y0), (a + t, y0), (a + t, vt + 1.6), (a + 0.6, vt + 1.6),
-             (lip, vt + 0.5), (lip, vt + 0.1), (a, vt + 0.1)]
+    g = 0.2                                      # holgura del labio sobre el raíl (0,1 no hacía clic)
+    right = [(a, y0), (a + t, y0), (a + t, vt + g + 1.5), (a + 0.6, vt + g + 1.5),
+             (lip, vt + g + 0.4), (lip, vt + g), (a, vt + g)]
     left = [(-u, v) for u, v in reversed(right)]
     fr = [((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)),
           ((0.0, 0.0, o.hook_width), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0))]
