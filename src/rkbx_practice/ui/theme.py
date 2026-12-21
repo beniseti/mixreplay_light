@@ -63,6 +63,22 @@ _EXTRA_DEFAULTS = {
     "CYAN": "#2a8cff", "PINK": "#ff8a00", "VIOLET": "#9b7bff", "WARN": "#ffb300", "BAD": "#e53935",
 }
 
+# Edición «Mixlight» (instalada sola): los mismos colores que su web (`rkbx_lights/web/mixlight.css`):
+# grafito igual que MixReplay y el naranja #F0632F de acento en lugar del cian.
+MIXLIGHT_PALETTE = {
+    "TEXT": "#EDEDEF", "TEXT_DIM": "#8A8A93", "ACCENT": "#F0632F", "ON_ACCENT": "#0D0D0F",
+    "CYAN": "#F0632F", "PINK": "#FF9A6C", "MASTER": "#FF9A6C", "ON_TONAL": "#EDEDEF",
+}
+
+
+def _mixlight_only() -> bool:
+    try:
+        from ..branding import is_mixlight
+        return is_mixlight()
+    except Exception:
+        return False
+
+
 THEMES = ("neon", "system")
 DEFAULT_THEME = "neon"
 current = DEFAULT_THEME
@@ -90,6 +106,8 @@ def apply(name: str | None) -> str:
     current = name
     pal = dict(_EXTRA_DEFAULTS)
     pal.update(PALETTES[name])
+    if name == "neon" and _mixlight_only():
+        pal.update(MIXLIGHT_PALETTE)
     globals().update(pal)
     ROW_STYLES = ROW_STYLES_BY_THEME[name]
     if name == "system":
