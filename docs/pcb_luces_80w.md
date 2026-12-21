@@ -106,8 +106,9 @@ con `luces_80w_top.png`.
 «Quantity», cantidades **por placa**: multiplica por las placas que vayas a montar, y pide algún fusible, resistencia y conector de más).
 Si pides las placas en JLCPCB y las piezas en LCSC a la vez, se pueden juntar en un mismo envío («Combine shipping» en LCSC).
 
-- **El jack Kycon (C19842569) suele estar sin existencias en LCSC**: si no lo hay, en DigiKey o Mouser (`KLDHCX-8-0202-B`, ojo a
-  que acabe en **-B** = clavija de 2,5 mm).
+- **Jack:** la huella es la del CUI PJ-063 (la misma que la del Kycon KLDHCX-8-0202-B), así que vale cualquiera de estos de
+  **8 A y clavija de 2,5 mm**: CUI PJ-063BH (C3095900, en la lista), HCTL HC-DC-007B-2.5 (C19270564 o la versión sin -G1),
+  JXTCONN DC-007B-25 o el Kycon (C19842569, casi siempre agotado). Los jacks normales de 5,5 × 2,5 mm de 3-5 A **no valen**.
 - Lo que LCSC no vende está en `compra_fuera_de_lcsc_80w.csv`: el ESP32 DevKit de 38 pines (filas a 25,4 mm: mídelo antes de
   comprar varios), el módulo MAX9814 y la fuente Mean Well GST90A12-**P1M** con su cable.
 

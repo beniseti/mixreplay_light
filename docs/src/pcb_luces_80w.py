@@ -39,6 +39,8 @@ AMPS = 8.0                                # lo que aguanta el jack (la fuente da
 # ------------------------------------------------------------------ entrada y tiras
 # Jack con la boca en el borde de arriba. Plano de Kycon (vista superior, desde la boca): guía Ø1,6 a 3,0 mm,
 # patilla 2 (muelle = manguito, GND) a 6,0, patilla 1 (centro, +12 V) a 12,0, pestañas del blindaje a 5,0 y ±4,5.
+# Es la misma huella que el CUI PJ-063AH/BH de KiCad (BarrelJack_CUI_PJ-063AH_Horizontal: guía, patillas y pestañas en
+# los mismos sitios), así que valen también el PJ-063BH y sus copias de 8 A (HCTL HC-DC-007B-2.5, JXTCONN DC-007B-25).
 JX = 9.0
 JY = 12.0                                  # patilla 1: de aquí sale la pista de 12 V
 b.NPTH.append((JX, 3.0, 1.6))
@@ -50,7 +52,7 @@ srect(JX - 5.15, 0.2, JX + 5.15, 12.7)
 stext(JX + 6.6, 3.2, "12V DC", 0.9, anchor="start")
 stext(JX + 6.6, 5.0, "+ CENTRO", 0.8, anchor="start")
 stext(JX + 6.6, 6.6, "5.5x2.5", 0.8, anchor="start")
-PARTS["J1"] = ("Kycon KLDHCX-8-0202-B", "BarrelJack_Kycon_KLDHCX-8-0202", 90, "C19842569")
+PARTS["J1"] = ("Jack 5.5x2.5 8A: CUI PJ-063BH (o Kycon KLDHCX-8-0202-B, HCTL HC-DC-007B-2.5)", "BarrelJack_CUI_PJ-063AH_Horizontal", 90, "C3095900")
 
 STRIPS = [("J2", "F2", 27.0, 4, 14), ("J3", "F3", 46.0, 3, 27), ("J4", "F4", 65.0, 2, 33), ("J5", "F5", 84.0, 1, 32)]
 RX = {}
