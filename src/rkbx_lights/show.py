@@ -32,7 +32,7 @@ from pathlib import Path
 from .analysis import TrackAnalysis
 from .commands import LightCommand
 
-FORMAT_VERSION = 18  # 18: el «follow» del pre-drop usa el color del drop y dura 3 compases; antes de un drop suave, sin pre-drop · 17: color muy tenue en los tramos de volumen muy bajo · 16: breakdowns alternan destellos y «follow» lento · 15: «follow» a velocidad constante, acelera al final y strobe · 14: pre-drop alterna strobe y «follow» · 13: Chorus seguidos con un solo efecto (mínimo 32 compases) y sin efectos repetidos · 12: strobe 3 beats + apagón 1, drops que empiezan fuerte (punch), build de trozos y subida suave · 11: golpes sueltos (apagón → destello) · 10: drops con «floor: 0» (oscuridad → luz) · 9: prebuild solo con Up → Up → drop · 8: apagón de 3 beats · 7: subidas encadenadas (prebuild) · 6: minidrops · 2: estructura · 3: apagón + drop en movimiento · 4: siempre en movimiento · 5: paleta por tema e intensidad de drops
+FORMAT_VERSION = 19  # 19: los breakdowns alternan de verdad destellos y «follow» lento · 18: el «follow» del pre-drop usa el color del drop y dura 3 compases; antes de un drop suave, sin pre-drop · 17: color muy tenue en los tramos de volumen muy bajo · 16: breakdowns alternan destellos y «follow» lento · 15: «follow» a velocidad constante, acelera al final y strobe · 14: pre-drop alterna strobe y «follow» · 13: Chorus seguidos con un solo efecto (mínimo 32 compases) y sin efectos repetidos · 12: strobe 3 beats + apagón 1, drops que empiezan fuerte (punch), build de trozos y subida suave · 11: golpes sueltos (apagón → destello) · 10: drops con «floor: 0» (oscuridad → luz) · 9: prebuild solo con Up → Up → drop · 8: apagón de 3 beats · 7: subidas encadenadas (prebuild) · 6: minidrops · 2: estructura · 3: apagón + drop en movimiento · 4: siempre en movimiento · 5: paleta por tema e intensidad de drops
 
 
 @dataclass
@@ -544,7 +544,7 @@ def generate_show(track_id: str, title: str, analysis: TrackAnalysis,
             else:
                 add(sec.start, sec.name_es, "buildup_light", until)   # no acaba en drop: build ligero
         else:
-            add(sec.start, sec.name_es, sec.role, until)
+            add(sec.start, sec.name_es, sec.role, until, occurrence=sec.occurrence)
     # Minidrops: apagón en el hueco y cambio de efecto al volver el bombo.
     for k, md in enumerate(getattr(analysis, "minidrops", []) or []):
         black = pick_rule(r, "mini_blackout")

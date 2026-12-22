@@ -1352,3 +1352,17 @@ def test_quiet_stretch_gets_dim_colour_and_resumes():
     assert events[9].fx == "color" and events[9].params["color"] == "#120900"
     assert events[15].fx == "wave"                       # vuelve el efecto que había
     assert quiet_spans(SimpleNamespace(bands={"low": [1.0] * 4 + [0.0] * 3 + [1.0]})) == []
+
+
+@pytest.mark.parametrize("mode", ["energia", "ambiente"])
+def test_breakdowns_alternate_twinkle_and_slow_follow(mode):
+    """Los breakdowns sucesivos del tema alternan destellos y «follow» lento (sin acelerar ni strobe)."""
+    from rkbx_lights.structure import Section
+    a = techno_analysis()
+    a.sections = [Section(1 + 40 * k, 41 + 40 * k, "breakdown" if k % 2 else "groove", "", 1, 1, 1, 0, occurrence=k // 2)
+                  for k in range(6)]
+    a.minidrops, a.hits, a.changes = [], [], []
+    ev = {e.beat: e for e in generate_show("1001", "A", a, LightsConfig().rules, mode=mode).events}
+    assert [ev[b].fx for b in (41, 121, 201)] == ["twinkle", "follow", "twinkle"]
+    assert ev[121].params["strobe_beats"] == 0 and ev[121].params["dur_ms"] == 20000      # 40 beats a 120 BPM
+    assert ev[161].fx not in (None, "follow")                                             # luego vuelve el groove
