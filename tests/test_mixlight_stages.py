@@ -176,11 +176,11 @@ def test_buttons_in_the_browser(client):
         page.goto("http://mix.test/mixlight/escenario/")
         ready()
         fresh = lay()
-        # «Reiniciar» deja solo la sala, con su forma; sin cambios no pregunta
+        # «Reiniciar» quita solo las luces; sin cambios no pregunta
         page.click("#reset")
         empty = lay()
-        assert not asked and empty["strips"] == [] and empty["objects"] == [] and empty["stage"] == fresh["stage"]
-        assert page.inner_text("#selTitle").lower() == "sala vacía"
+        assert not asked and empty["strips"] == [] and empty["objects"] == fresh["objects"] and empty["stage"] == fresh["stage"]
+        assert page.inner_text("#selTitle").lower() == "sala sin luces"
         page.click("#testWave")                            # sin tiras no se rompe nada
         for _ in range(5):
             page.click("#addStrip")
@@ -194,7 +194,7 @@ def test_buttons_in_the_browser(client):
         assert len(lay()["strips"]) == 4 and len(lay()["controllers"]) == 1
         page.click("#selAll")
         page.click("#delObj")
-        assert lay()["strips"] == [] and not asked
+        assert lay()["strips"] == [] and lay()["objects"] == [] and not asked
         page.click('[data-shape="text"]')                  # nada elegido: añade una con esa forma
         assert lay()["strips"][0]["text"] == "MIX"
         page.click("#reset")
