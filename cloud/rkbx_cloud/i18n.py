@@ -73,7 +73,7 @@ def url(path: str, lang: str | None = None) -> str:
 
 def es_url(path_en: str) -> str:
     """Dirección en español de una dirección ``/en/…`` (para el selector)."""
-    rest = path_en[3:] if path_en.startswith("/en") else path_en
+    rest = path_en[3:] if (path_en + "/").startswith("/en/") else path_en
     if not rest or rest == "/":
         return "/"
     head, sep, tail = rest.lstrip("/").partition("/")
@@ -216,8 +216,8 @@ def translate_html(html: str, pairs, lang: str | None = None) -> str:
 def lang_switch(current_path: str) -> str:
     """Selector ES · EN (enlaces a la misma página en el otro idioma; guardan la elección)."""
     here = current()
-    es_path = es_url(current_path) if current_path.startswith("/en") else current_path
-    en_path = current_path if current_path.startswith("/en") else url(current_path, "en")
+    es_path = es_url(current_path) if (current_path + "/").startswith("/en/") else current_path
+    en_path = current_path if (current_path + "/").startswith("/en/") else url(current_path, "en")
     items = []
     for code, target in (("es", es_path), ("en", en_path)):
         on = code == here
@@ -249,6 +249,19 @@ EN: dict[str, str] = {
     "Inicia sesión": "Please sign in",
     "Petición no permitida": "Request not allowed",
     "No existe": "Not found",
+    "No hemos podido leer el audio. Prueba a exportarlo otra vez en WAV, FLAC o MP3.":
+        "We couldn't read the audio. Try exporting it again as WAV, FLAC or MP3.",
+    "La grabación es demasiado corta: hacen falta al menos 30 segundos.":
+        "The recording is too short: at least 30 seconds are needed.",
+    "No hemos encontrado un ritmo claro en la grabación.": "We couldn't find a clear beat in the recording.",
+    "El análisis ha fallado. Vuelve a intentarlo o escríbenos.": "The analysis failed. Try again or write to us.",
+    "Formato no admitido. Sube la sesión en WAV, FLAC, MP3 u OGG.":
+        "Unsupported format. Upload your set as WAV, FLAC, MP3 or OGG.",
+    "Tamaño de archivo no válido": "Invalid file size",
+    "El archivo ocupa demasiado (máximo {gb} GB). Prueba en FLAC o MP3.":
+        "The file is too big (maximum {gb} GB). Try FLAC or MP3.",
+    "Ya has probado {n} sesiones en los últimos {days} días.": "You have already tried {n} sets in the last {days} days.",
+    "La subida no ha terminado. Vuelve a intentarlo.": "The upload didn't finish. Please try again.",
     "Correo no válido": "Invalid email address",
     "La contraseña debe tener al menos {n} caracteres": "The password must be at least {n} characters long",
     "Hay que aceptar los términos de uso y la política de privacidad":

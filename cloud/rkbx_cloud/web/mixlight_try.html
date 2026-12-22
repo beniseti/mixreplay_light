@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mixlight · pon luces a tu sesión</title>
+<meta name="description" content="Sube la grabación de una sesión de DJ y mírala con sus luces en un escenario 3D. Gratis, con cuenta.">
+<link rel="icon" type="image/svg+xml" href="/mixlight/static/mixlight-icon.svg">
+<link rel="stylesheet" href="/mixlight/static/mixlight.css">
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
+  header.top { border-bottom: 1px solid var(--ml-line-2); }
+  header.top .wrap { display: flex; align-items: center; gap: 20px; min-height: 60px; }
+  .mark { text-decoration: none; color: var(--ml-text); font: 600 26px/1 var(--ml-font-display); }
+  nav.links { display: flex; gap: 20px; margin-left: 12px; }
+  nav.links a { color: var(--ml-muted); text-decoration: none; font-size: 14px; }
+  nav.links a:hover { color: var(--ml-text); }
+  .grow { flex: 1; }
+  .intro { display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px 48px; align-items: end; padding: 56px 0 36px; }
+  h1 { font: 600 clamp(38px, 5.6vw, 68px)/1 var(--ml-font-display); margin: 0; }
+  h2 { font: 600 24px/1.2 var(--ml-font-display); margin: 0 0 14px; }
+  .intro p, .muted { color: var(--ml-muted); line-height: 1.6; margin: 0; }
+  .panel { border: 1px solid var(--ml-line); border-radius: var(--ml-radius); background: var(--ml-panel); padding: 28px; margin-bottom: 24px; }
+  .panel p { line-height: 1.6; margin: 0 0 16px; max-width: 44em; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .drop { display: block; padding: 40px 24px; text-align: center; border: 1px dashed #4a4a52; border-radius: var(--ml-radius); cursor: pointer; }
+  .drop:hover, .drop.over { border-color: var(--ml-amber); background: var(--ml-amber-soft); }
+  .drop:focus-within { outline: 2px solid var(--ml-amber); outline-offset: 2px; }
+  .drop b { display: block; font-size: 20px; font-weight: 600; margin-bottom: 6px; overflow-wrap: anywhere; }
+  .drop input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  fieldset { border: 0; padding: 0; margin: 20px 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  legend { padding: 0; margin-bottom: 8px; font-weight: 600; }
+  fieldset label { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; padding: 14px; border: 1px solid var(--ml-line); border-radius: var(--ml-radius); cursor: pointer; }
+  fieldset label:has(:checked) { border-color: var(--ml-amber); }
+  fieldset input { accent-color: var(--ml-amber); }
+  fieldset span { grid-column: 2; color: var(--ml-muted); font-size: 14px; line-height: 1.5; }
+  progress { width: 100%; height: 8px; accent-color: var(--ml-amber); }
+  .msg { min-height: 1.4em; line-height: 1.5; margin: 12px 0 0 !important; }
+  .msg.err { color: #ff8a8d; } .msg.ok { color: var(--ml-ok); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .small { font-size: 14px; color: var(--ml-muted); }
+  .item { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; padding: 18px 0; border-top: 1px solid var(--ml-line); }
+  .item > div:first-child { flex: 1 1 300px; min-width: 0; }
+  .item b { display: block; overflow-wrap: anywhere; font-weight: 600; }
+  .item p { margin: 4px 0 0; font-size: 14px; color: var(--ml-muted); }
+  .item .bad { color: #ff8a8d; }
+  .item button { padding: 11px 14px; }
+  footer { border-top: 1px solid var(--ml-line-2); margin-top: 48px; padding: 32px 0 48px; font-size: 13px; }
+  footer a { color: var(--ml-muted); margin-right: 18px; }
+  @media (max-width: 760px) {
+    .intro, fieldset { grid-template-columns: 1fr; }
+    nav.links { display: none; }
+    .wrap { padding: 0 16px; } .panel { padding: 20px 16px; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="mark" href="/mixlight/">Mixlight</a>
+    <nav class="links" aria-label="Secciones"><a href="/mixlight/escenario/">Escenario</a><a href="/mixlight/vista-previa/">Vista previa</a><a href="/mixlight/tienda/">Controlador</a></nav>
+    <span class="grow"></span>
+    {{LANGS}}
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="intro">
+    <h1>Pon luces a tu sesión</h1>
+    <p>Sube la grabación de una sesión. Buscamos el ritmo, las subidas y los drops, y te generamos el archivo de luces. Luego la ves en un escenario 3D con tu música.</p>
+  </div>
+
+  <section class="panel" id="out" hidden>
+    <h2>Hace falta una cuenta</h2>
+    <p>Es gratis. Así solo tú ves la sesión que subes.</p>
+    <div class="row">
+      <a class="btn btn-primary" id="signup">Crear cuenta gratis</a>
+      <a class="btn" id="signin">Ya tengo cuenta</a>
+    </div>
+    <p class="small" style="margin-top:18px">¿Prefieres mirar antes? <a href="/mixlight/vista-previa/">Mira la vista previa</a>.</p>
+  </section>
+
+  <section class="panel" id="unconfirmed" hidden>
+    <h2>Confirma tu correo</h2>
+    <p>Te hemos enviado un enlace a <b id="email"></b>. Ábrelo y vuelve aquí para subir tu sesión. Si no lo ves, mira en la carpeta de spam.</p>
+    <div class="row"><button class="btn btn-primary" id="recheck">Ya lo he confirmado</button><button class="btn" id="resend">Reenviar el correo</button></div>
+    <p class="msg" id="cMsg" role="status"></p>
+  </section>
+
+  <form class="panel" id="up" hidden>
+    <label class="drop" id="drop"><input type="file" id="file" accept=".wav,.flac,.mp3,.ogg">
+      <b id="fileName">Elige la grabación o arrástrala aquí</b><span class="muted" id="fileInfo"></span></label>
+    <fieldset id="modes"><legend>Estilo de las luces</legend>
+      <label><input type="radio" name="mode" value="energia" checked><b>Energía</b><span>Destellos, apagones y golpes en los drops. Para techno, trance o drum and bass.</span></label>
+      <label><input type="radio" name="mode" value="ambiente"><b>Ambiente</b><span>Cambios suaves, sin destellos. Para house tranquilo, lounge o música de fondo.</span></label>
+    </fieldset>
+    <div class="row"><button class="btn btn-primary" id="send" disabled>Generar las luces</button><button type="button" class="btn" id="cancel" hidden>Cancelar</button><span class="small" id="left"></span></div>
+    <div id="prog" hidden style="margin-top:16px"><progress id="bar" max="100" value="0" aria-label="Subida"></progress></div>
+    <p class="msg" id="msg" role="status"></p>
+    <p class="small" style="margin:12px 0 0" id="terms"></p>
+  </form>
+
+  <section class="panel" id="mine" hidden>
+    <h2>Tus sesiones con luces</h2>
+    <div id="list"></div>
+  </section>
+
+  <section class="panel" id="next" hidden>
+    <h2>¿Te gusta cómo queda?</h2>
+    <p>Mixlight hace esto en directo, siguiendo lo que pinchas en tu programa de DJ. Las tiras y el controlador los eliges a la medida de tu sala.</p>
+    <a class="btn btn-primary" href="/mixlight/tienda/">Configurar el controlador</a>
+  </section>
+</main>
+
+<footer><div class="wrap"><a href="/mixlight/">Mixlight</a><a href="/">{{BRAND}}</a><a href="/privacidad">Privacidad</a><a href="/terminos">Términos</a><a href="mailto:soporte@mixreplay.com">Soporte</a></div></footer>
+
+<script src="/static/common.js"></script>
+<script>
+"use strict";
+const API = "/mixlight/api/light-demos", HERE = "/mixlight/prueba/", LOGIN = "/entrar?";
+let INFO = null, FILE = null, XHR = null, timer = 0;
+$("signup").href = `${LOGIN}registro=1&next=${encodeURIComponent(HERE)}`;
+$("signin").href = `${LOGIN}next=${encodeURIComponent(HERE)}`;
+
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+function status(d) {
+  if (d.status === "queued") return "En cola…";
+  if (d.status === "working") return "Buscando el ritmo y los drops… Suele tardar menos de un minuto.";
+  if (d.status === "error") return `<span class="bad">${esc(d.error)}</span>`;
+  const s = d.summary, lo = Math.round(s.bpm_min), hi = Math.round(s.bpm_max), bpm = lo === hi ? lo : `${lo}–${hi}`;
+  return [fmtDur(s.duration_s), `${bpm} BPM`, plural(s.drops, "drop", "drops"), plural(s.events, "cambio de luces", "cambios de luces"),
+    s.truncated ? "solo el principio" : "", `se borra el ${new Date(d.expires_at).toLocaleDateString(LOCALE, {day: "numeric", month: "long"})}`].filter(Boolean).join(" · ");
+}
+function render() {
+  const busy = !!XHR;
+  $("out").hidden = INFO.logged_in;
+  $("unconfirmed").hidden = !INFO.logged_in || INFO.email_confirmed;
+  $("up").hidden = !INFO.logged_in || !INFO.email_confirmed;
+  $("email").textContent = INFO.email || "";
+  const mb = INFO.max_bytes / 1e9;
+  if (!FILE) $("fileInfo").textContent = `WAV, FLAC, MP3 u OGG, hasta ${mb.toLocaleString(LOCALE)} GB. Usamos los primeros ${Math.round(INFO.max_s / 60)} minutos.`;
+  $("left").textContent = INFO.left > 0 ? `Te quedan ${INFO.left} de ${INFO.max} pruebas este mes.` : `Ya has usado tus ${INFO.max} pruebas de este mes.`;
+  $("terms").textContent = `Sube solo música que puedas usar. La grabación y sus luces son privadas y se borran a los ${INFO.days} días.`;
+  $("send").disabled = busy || !FILE || !(INFO.left > 0);
+  $("mine").hidden = !INFO.demos.length;
+  $("next").hidden = !INFO.demos.some((d) => d.status === "ready");
+  $("list").innerHTML = INFO.demos.map((d) => `<div class="item"><div><b>${esc(d.name)}</b><p>${status(d)}</p></div>
+    ${d.status === "ready" ? `<a class="btn btn-primary" href="../vista-previa/?session=${esc(d.preview)}">Ver las luces</a><a class="btn" href="${API}/${esc(d.id)}/file">Descargar el archivo</a>` : ""}
+    <button class="btn" data-del="${esc(d.id)}">Borrar</button></div>`).join("");
+  for (const b of $("list").querySelectorAll("[data-del]")) b.onclick = async () => {
+    if (!confirm("¿Borrar esta sesión y sus luces?")) return;
+    try { await api("DELETE", `${API}/${b.dataset.del}`); } catch (e) { say($("msg"), e.message, "err"); }
+    load();
+  };
+  clearTimeout(timer);
+  if (INFO.demos.some((d) => d.status === "queued" || d.status === "working")) timer = setTimeout(load, 3000);
+  else if (!busy && $("msg").classList.contains("ok")) say($("msg"), "");
+}
+async function load() {
+  try { INFO = await api("GET", API); render(); }
+  catch (e) { clearTimeout(timer); timer = setTimeout(load, 8000); }
+}
+function choose(f) {
+  if (!f || XHR) return;
+  say($("msg"), "");
+  if (!/\.(wav|flac|mp3|ogg)$/i.test(f.name)) return say($("msg"), "Formato no admitido. Sube la sesión en WAV, FLAC, MP3 u OGG.", "err");
+  if (f.size > INFO.max_bytes) return say($("msg"), "El archivo ocupa demasiado. Prueba en FLAC o MP3.", "err");
+  FILE = f; $("fileName").textContent = f.name; $("fileInfo").textContent = fmtBytes(f.size); render();
+}
+$("file").onchange = (ev) => choose(ev.target.files[0]);
+for (const n of ["dragover", "dragleave", "drop"]) $("drop").addEventListener(n, (ev) => {
+  ev.preventDefault(); $("drop").classList.toggle("over", n === "dragover");
+  if (n === "drop") choose(ev.dataTransfer.files[0]);
+});
+function put(up, file) {
+  return new Promise((ok, bad) => {
+    XHR = new XMLHttpRequest();
+    XHR.open(up.method, up.url);
+    for (const [k, v] of Object.entries(up.headers)) XHR.setRequestHeader(k, v);
+    XHR.upload.onprogress = (ev) => { const p = Math.round(100 * ev.loaded / ev.total); $("bar").value = p; say($("msg"), `Subiendo… ${p} %`); };
+    XHR.onload = () => (XHR.status < 300 ? ok() : bad(new Error("La subida ha fallado. Vuelve a intentarlo.")));
+    XHR.onerror = () => bad(new Error("La subida ha fallado. Vuelve a intentarlo."));
+    XHR.onabort = () => bad(new Error("Subida cancelada."));
+    XHR.send(file);
+  });
+}
+$("cancel").onclick = () => XHR && XHR.abort();
+$("up").onsubmit = async (ev) => {
+  ev.preventDefault();
+  if (!FILE || XHR) return;
+  $("send").disabled = true;
+  try {
+    const d = await api("POST", API, {name: FILE.name, size: FILE.size, mode: document.querySelector("[name=mode]:checked").value});
+    $("bar").value = 0; $("prog").hidden = $("cancel").hidden = false;
+    await put(d.upload, FILE);
+    await api("POST", `${API}/${d.id}/complete`);
+    FILE = null; $("up").reset(); $("fileName").textContent = "Elige la grabación o arrástrala aquí";
+    say($("msg"), "Subida. En cuanto acabe el análisis la verás aquí debajo.", "ok");
+  } catch (e) { say($("msg"), e.message, "err"); }
+  XHR = null; $("prog").hidden = $("cancel").hidden = true;
+  load();
+};
+addEventListener("beforeunload", (ev) => { if (XHR) ev.preventDefault(); });
+$("recheck").onclick = async () => { await load(); if (INFO && !INFO.email_confirmed) say($("cMsg"), "Todavía no está confirmado. Abre el enlace del correo.", "err"); };
+$("resend").onclick = async () => {
+  try { await api("POST", `/api/v1/auth/confirm/resend?next=${encodeURIComponent(HERE)}`); say($("cMsg"), "Correo enviado. Tarda unos minutos.", "ok"); }
+  catch (e) { say($("cMsg"), e.message, "err"); }
+};
+load();
+</script>
+</body>
+</html>

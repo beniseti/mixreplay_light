@@ -219,6 +219,26 @@ class MixlightStage(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
+class LightDemo(Base):
+    """Sesión subida en la web para verla con luces (/mixlight/prueba/). El audio y el resultado se borran a
+    los `light_demo_days`; la fila se queda sin nombre (`expired`/`deleted`) para el límite y las métricas."""
+    __tablename__ = "light_demos"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    # uploading | queued | working | ready | error | expired | deleted
+    status: Mapped[str] = mapped_column(String(12), default="uploading", index=True)
+    error: Mapped[str | None] = mapped_column(String(24))
+    name: Mapped[str] = mapped_column(String(160), default="")
+    mode: Mapped[str] = mapped_column(String(12), default="energia")
+    key: Mapped[str] = mapped_column(String(200))
+    content_type: Mapped[str] = mapped_column(String(40))
+    size: Mapped[int] = mapped_column(BigInteger)
+    generated: Mapped[bool] = mapped_column(Boolean, default=False)      # llegó a tener luces (cuenta para el límite)
+    summary: Mapped[dict | None] = mapped_column(JSON)
+    result: Mapped[str | None] = mapped_column(Text)                     # {"mix", "show"} de rkbx_lights.set_show
+
+
 def make_engine(url: str):
     kw = {}
     if url.startswith("sqlite"):

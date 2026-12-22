@@ -13,6 +13,7 @@ cuenta (cookie de MixReplay). Rutas:
 - ``/mixlight/escenario/`` y ``vista-previa/``: demo para probar, no guarda nada
   (``<MIXLIGHT_WEB_DIR>/<nombre>.html``; 404 si no existe). «Mis tiras» y «Efectos» solo están en el
   PC; aquí sus direcciones llevan al escenario.
+- ``/mixlight/prueba/``: subir la grabación de una sesión y verla con luces (:mod:`.mixlight_demo`).
 - API: ``GET api/info``, ``GET api/layout`` (siempre el escenario de ejemplo), ``GET api/catalog``.
 """
 
@@ -28,7 +29,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from starlette.exceptions import HTTPException
 
-from . import i18n
+from . import i18n, mixlight_demo
 from .service import ServiceError
 
 WEB = Path(__file__).with_name("web")
@@ -88,8 +89,8 @@ def diy() -> dict:
 def lang_switch(here: str) -> str:
     """Selector ES · EN con el estilo de Mixlight (clases de la página, no los colores de MixReplay)."""
     cur = i18n.current()
-    es_path = i18n.es_url(here) if here.startswith("/en") else here
-    en_path = here if here.startswith("/en") else i18n.url(here, "en")
+    es_path = i18n.es_url(here) if (here + "/").startswith("/en/") else here
+    en_path = here if (here + "/").startswith("/en/") else i18n.url(here, "en")
     from urllib.parse import quote
     items = []
     for code, target in (("es", es_path), ("en", en_path)):
@@ -251,19 +252,25 @@ def register(app: FastAPI, auth: Callable) -> None:
         from . import service
         return service.demo_session(db)
 
+    # Detrás, las que haya subido quien está conectado (mixlight_demo.py).
     @app.get(BASE + "/api/sessions")
-    def ml_sessions():
+    def ml_sessions(request: Request):
         with Session_() as db:
+            mine = mixlight_demo.preview_list(db, auth(request, db, required=False))
             cs = _demo(db)
             if cs is None or "mixer" not in (cs.files or {}):
-                return api_json([])
+                return api_json(mine)
             data = json.loads(cs.data or "{}")
             return api_json([{"id": "demo", "title": tx("Sesión de ejemplo"), "started_at": data.get("started_at"),
-                              "duration_s": cs.duration_s, "has_audio": "audio" in (cs.files or {})}])
+                              "duration_s": cs.duration_s, "has_audio": "audio" in (cs.files or {})}] + mine)
 
     @app.get(BASE + "/api/session/{sid}")
-    def ml_session(sid: str):
+    def ml_session(request: Request, sid: str):
         from . import service
+        if sid.startswith(mixlight_demo.PREFIX):
+            with Session_() as db:
+                user = auth(request, db, required=False)
+                return api_json(mixlight_demo.preview_session(s, db, app.state.storage, user, sid))
         if sid != "demo":
             raise ServiceError(404, "No existe")
         with Session_() as db:

@@ -576,6 +576,8 @@ def cleanup(s: Settings, db: Session, storage: Storage, now: datetime | None = N
             db.delete(cs)
             out["deleted_over_limit"] += 1
         user.over_limit_since = None
+    from . import mixlight_demo
+    out["light_demos"] = mixlight_demo.cleanup(s, db, storage, now)
     for tok in db.scalars(select(AuthToken).where(AuthToken.expires_at.is_not(None))).all():
         if aware(tok.expires_at) < now:
             db.delete(tok)

@@ -2,6 +2,7 @@
 
     python -m rkbx_cloud serve [--host 0.0.0.0] [--port 8000]
     python -m rkbx_cloud prices                 # coste máximo de cada plan frente a su precio
+    python -m rkbx_cloud storage-cors           # permite subir desde el navegador al bucket (demo de luces)
     python -m rkbx_cloud cleanup                # limpieza (para cron, si CLEANUP_INTERVAL_H=0)
     python -m rkbx_cloud set-plan CORREO normal|pro|free|auto
     python -m rkbx_cloud reset-password CORREO  # sin correo configurado
@@ -38,6 +39,7 @@ def main(argv: list[str] | None = None) -> int:
     sp.add_argument("--host", default="127.0.0.1")
     sp.add_argument("--port", type=int, default=8000)
     sub.add_parser("prices")
+    sub.add_parser("storage-cors")
     sub.add_parser("cleanup")
     sub.add_parser("sync-offsets")
     sp = sub.add_parser("set-plan")
@@ -89,6 +91,22 @@ def main(argv: list[str] | None = None) -> int:
         for pr in problems:
             print("ERROR:", pr)
         return 1 if problems else 0
+
+    if args.cmd == "storage-cors":
+        from .storage import S3Storage, make_storage
+        s.ensure_secret()
+        store = make_storage(s)
+        if not isinstance(store, S3Storage):
+            print("Almacenamiento local: no hace falta.")
+            return 0
+        try:
+            changed = store.allow_browser_uploads(s.base_url)
+        except Exception as exc:  # noqa: BLE001
+            print(f"No se pudo cambiar el CORS del bucket: {exc}\nEl token de R2 necesita permiso de administración; "
+                  "también se puede poner a mano en el panel de Cloudflare (ver cloud/README.md).", file=sys.stderr)
+            return 1
+        print(f"{'Permitido' if changed else 'Ya estaba permitido'}: subir desde {s.base_url}")
+        return 0
 
     if args.cmd == "submissions":
         from pathlib import Path

@@ -3,12 +3,14 @@
 // <script type="module" src="../static/nav.js"></script>; rellena el `.ml-nav` de la página o, si no
 // hay, lo pone en su <header>. Conserva el token del PC (?t=) y el idioma (?lang=). «Mis tiras»,
 // «Efectos» y el simulador solo salen en el PC: la web es una demo para probar, que no guarda nada.
+// «Con tu sesión» (subir una grabación y verla con luces) solo está en la web.
 
 const PAGES = [
   ["escenario", "Escenario", "Stage"],
   ["tiras", "Mis tiras", "My strips", "local"],
   ["efectos", "Efectos", "Effects", "local"],
   ["vista-previa", "Vista previa", "Preview"],
+  ["prueba", "Con tu sesión", "With your set", "cloud"],
   ["simulador", "Simulador", "Simulator", "local"],
 ];
 
@@ -43,7 +45,7 @@ async function mount() {
   }
   nav.textContent = "";
   for (const [page, es, eng, only] of PAGES) {
-    if (only === "local" && !local) continue;
+    if ((only === "local" && !local) || (only === "cloud" && local)) continue;
     const a = document.createElement("a");
     const u = new URL(`../${page}/`, location.href);
     if (tk) u.searchParams.set("t", tk);

@@ -14,7 +14,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from . import service
-from .db import AuthToken, CloudSession, DownloadClick, ShareLink, Subscription, TakedownRequest, User, aware, utcnow
+from .db import AuthToken, CloudSession, DownloadClick, LightDemo, ShareLink, Subscription, TakedownRequest, User, aware, utcnow
 from .plans import plans as plan_table
 from .service import ServiceError
 from .settings import Settings
@@ -69,6 +69,9 @@ def metrics(s: Settings, db: Session, now=None) -> dict:
         "by_plan": by_plan,
         "active_subscriptions": active_subs,
         "mrr_eur": round(mrr, 2),            # aproximado: usuarios con plan de pago por Paddle × precio (IVA incluido)
+        "light_demos": db.scalar(select(func.count()).select_from(LightDemo).where(LightDemo.generated.is_(True))) or 0,
+        "light_demo_users": db.scalar(select(func.count(func.distinct(LightDemo.user_id)))
+                                      .where(LightDemo.generated.is_(True))) or 0,
         "sessions": len(sessions),
         "uploads_7d": sum(1 for cs in sessions if aware(cs.created_at) >= week),
         "storage_bytes": sum(cs.total_bytes or 0 for cs in sessions),
@@ -140,6 +143,8 @@ def _user_row(s: Settings, db: Session, u: User) -> dict:
         "plan": service.effective_plan(s, u), "plan_override": u.plan_override,
         "is_admin": bool(u.is_admin), "is_calibrator": bool(u.is_calibrator),
         "sessions": service.session_count(db, u),
+        "light_demos": db.scalar(select(func.count()).select_from(LightDemo)
+                                 .where(LightDemo.user_id == u.id, LightDemo.generated.is_(True))) or 0,
         "storage_bytes": sum(cs.total_bytes or 0 for cs in u.sessions if cs.status == "ready"),
         "devices": len({t.device_id for t in u.tokens if t.kind == "app"}),
         "last_seen": max((aware(t.last_used_at) for t in u.tokens if t.last_used_at), default=None),
@@ -160,6 +165,8 @@ def list_users(s: Settings, db: Session, q: str = "", role: str = "", page: int 
         stmt = stmt.where(User.is_calibrator.is_(True))
     elif role == "unconfirmed":
         stmt = stmt.where(User.email_confirmed_at.is_(None))
+    elif role == "lights":                       # probaron las luces con su sesión: posibles clientes
+        stmt = stmt.where(User.id.in_(select(LightDemo.user_id).where(LightDemo.generated.is_(True))))
     elif role == "paid":
         stmt = stmt.where(or_(User.plan_override.in_(("normal", "pro")),
                               User.subscriptions.any(Subscription.status.in_(("active", "trialing", "past_due")))))

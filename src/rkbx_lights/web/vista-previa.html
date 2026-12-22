@@ -32,6 +32,13 @@
   .decks { display: flex; gap: 16px; font-size: 12px; color: var(--ml-muted); flex-wrap: wrap; }
   .decks b { color: var(--ml-text); font-weight: 600; }
   .decks .lead { color: var(--ml-amber); }
+  #invite[hidden], #invite [hidden] { display: none; }
+  #invite { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; padding: 10px 20px; border-top: 1px solid var(--ml-line); background: var(--ml-panel); font-size: 15px; line-height: 1.4; }
+  #invite p { flex: 1 1 260px; margin: 0; }
+  #invite .go { display: flex; gap: 8px; flex-wrap: wrap; }
+  #invite b { color: var(--ml-warm-white); font-weight: 600; }
+  #invite .txt { color: var(--ml-muted); }
+  #invite .btn { padding: 8px 14px; font-size: 14px; }
 </style>
 <script type="module" src="../static/nav.js"></script>
 </head>
@@ -47,6 +54,10 @@
 <div id="stage">
   <div id="now"><span class="t" id="nowTrack"></span><span class="s" id="nowSection"></span><span class="fx" id="nowFx"></span></div>
   <div id="empty" hidden></div>
+</div>
+<div id="invite" hidden>
+  <p><b id="inviteTitle"></b> <span class="txt" id="inviteText"></span></p>
+  <div class="go"><a class="btn" id="inviteAlt" href="../prueba/"></a><a class="btn btn-primary" id="inviteGo" href="../prueba/"></a></div>
 </div>
 <footer>
   <div class="bar">

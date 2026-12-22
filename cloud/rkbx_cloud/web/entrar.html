@@ -87,6 +87,12 @@ footer.legal a { color: var(--t2); text-decoration: none; }
 <script src="/static/common.js"></script>
 <script>
 const params = new URLSearchParams(location.search);
+// Página de esta web a la que volver (?next=/mixlight/prueba/); cualquier otra dirección se ignora
+const NEXT = (() => {
+  const v = params.get("next");
+  if (!v || !v.startsWith("/")) return "";
+  try { const u = new URL(v, location.origin); return u.origin === location.origin && !u.pathname.startsWith("//") ? u.pathname + u.search : ""; } catch (e) { return ""; }
+})();
 function tab(which) {
   $("tabLogin").setAttribute("aria-pressed", which === "login" ? "true" : "false");
   $("tabRegister").setAttribute("aria-pressed", which === "register" ? "true" : "false");
@@ -104,15 +110,15 @@ $("loginForm").onsubmit = async (e) => {
   try {
     await api("POST", "/api/v1/auth/login", {email: $("lEmail").value, password: $("lPass").value});
     const me = await api("GET", "/api/v1/me");
-    location.href = me.is_admin ? "/admin" : me.email_confirmed === false ? "/cuenta" : "/r/";
+    location.href = NEXT || (me.is_admin ? "/admin" : me.email_confirmed === false ? "/cuenta" : "/r/");
   } catch (err) { say($("lMsg"), err.message, "err"); }
 };
 $("registerForm").onsubmit = async (e) => {
   e.preventDefault();
   try {
     await api("POST", "/api/v1/auth/register", {email: $("rEmail").value, password: $("rPass").value,
-                                                accept_terms: $("rTerms").checked});
-    location.href = "/cuenta";
+                                                accept_terms: $("rTerms").checked, next: NEXT});
+    location.href = NEXT || "/cuenta";
   } catch (err) { say($("rMsg"), err.message, "err"); }
 };
 $("forgotLink").onclick = async () => {
@@ -136,11 +142,11 @@ $("resetForm").onsubmit = async (e) => {
 (async () => {
   if (params.get("reset")) { tab("reset"); return; }
   if (params.get("confirm")) {
-    history.replaceState(null, "", "/entrar");
+    history.replaceState(null, "", NEXT ? `/entrar?next=${encodeURIComponent(NEXT)}` : "/entrar");
     try {
       await api("POST", "/api/v1/auth/confirm", {token: params.get("confirm")});
       const ses = await api("GET", "/api/v1/session");
-      if (ses.logged_in) { location.replace(ses.is_admin ? "/admin" : "/cuenta"); return; }
+      if (ses.logged_in) { location.replace(NEXT || (ses.is_admin ? "/admin" : "/cuenta")); return; }
       say($("lMsg"), "Correo confirmado. Ya puedes entrar.", "ok");
     } catch (err) {
       say($("lMsg"), err.message + " Entra y pide otro enlace en «Mi cuenta».", "err");
@@ -148,10 +154,16 @@ $("resetForm").onsubmit = async (e) => {
     return;
   }
   if (params.has("registro")) tab("register");
+  // Al cambiar de idioma no se pierde adónde volver
+  if (NEXT) for (const l of document.querySelectorAll(".langs a")) {
+    const u = new URL(l.href);
+    u.searchParams.set("next", `${u.searchParams.get("next")}?${params.has("registro") ? "registro=1&" : ""}next=${encodeURIComponent(NEXT)}`);
+    l.href = u.href;
+  }
   try {
     if ((await api("GET", "/api/v1/session")).logged_in) {
       const me = await api("GET", "/api/v1/me");
-      location.replace(me.is_admin ? "/admin" : "/r/");
+      location.replace(NEXT || (me.is_admin ? "/admin" : "/r/"));
     }
   } catch (e) { /* sin sesión o sin red */ }
 })();

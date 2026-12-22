@@ -18,6 +18,13 @@ const EN = {
   "Sesión de ejemplo": "Example session", "deck": "deck", "manda": "leads", "parado": "stopped",
   "sin audio": "no audio", "efecto básico": "basic effect", "Cargando…": "Loading…",
   "Intro": "Intro", "Groove": "Groove", "Pico": "Peak", "Breakdown": "Breakdown", "Subida": "Build-up", "Drop": "Drop", "Outro": "Outro",
+  "¿Cómo quedaría tu sesión?": "What would your set look like?",
+  "Sube una grabación y la ves aquí con sus luces. Gratis, solo necesitas una cuenta.":
+    "Upload a recording and watch it here with its lights. Free, all you need is an account.",
+  "Subir mi sesión": "Upload my set", "Así queda tu sesión.": "This is your set.",
+  "Las luces han salido solas del audio. Con Mixlight siguen lo que pinchas en directo.":
+    "The lights came straight from the audio. With Mixlight they follow what you play live.",
+  "Subir otra": "Upload another", "Configurar el controlador": "Configure the controller",
 };
 let LANG = "es";
 const t = (s) => (LANG === "en" && EN[s]) || s;
@@ -56,7 +63,7 @@ function prepare(payload) {
   const audio = session.audio || {};
   const audioOff = audio.started_at ? (Date.parse(audio.started_at) - started) / 1000 : 0;
   const duration = Math.max(rows.length ? rows.at(-1)[0] : 0, audio.duration_s ? audio.duration_s + audioOff : 0);
-  return { rows, ts: rows.map((r) => r[0]), col, decks, tracks, loads, duration, audioOff, audio_url: payload.audio_url,
+  return { rows, ts: rows.map((r) => r[0]), col, own: !!payload.own, decks, tracks, loads, duration, audioOff, audio_url: payload.audio_url,
     transitions: (session.transitions || []).map((x) => ({ a: (Date.parse(x.start) - started) / 1000, b: (Date.parse(x.end) - started) / 1000 })) };
 }
 // Secciones aproximadas para el rótulo: las frases del análisis (la estructura completa la calcula Python).
@@ -88,6 +95,11 @@ function timeBeat(B, sec) {
   const step = lo + 1 < B.length ? B[lo + 1] - B[lo] : (B[lo] - B[lo - 1]) || 0.5;
   return lo + 1 + (sec - B[lo]) / step;
 }
+// BPM alrededor de ese beat (una sesión entera cambia de tempo; en un tema suelto da lo mismo)
+function bpmAt(B, beat) {
+  const i = Math.max(0, Math.min(B.length - 1, Math.round(beat) - 1)), a = Math.max(0, i - 16), b = Math.min(B.length - 1, i + 16);
+  return b > a ? 60 * (b - a) / (B[b] - B[a]) : 120;
+}
 const bpmOf = (B) => (B.length > 1 ? 60 * (B.length - 1) / (B.at(-1) - B[0]) : 120);
 
 // --- reproducción ----------------------------------------------------------------------------
@@ -117,18 +129,20 @@ function step() {
   const tr = lead && lead.load ? P.data.tracks[lead.load.path] : null;
   const key = lead ? `${lead.n}|${lead.load ? lead.load.path : ""}` : null;
   if (tr && tr.timeline.length && tr.beats.length && lead.pos != null) {
-    const b = timeBeat(tr.beats, lead.pos), bpm = bpmOf(tr.beats);
+    const b = timeBeat(tr.beats, lead.pos), bpm = P.data.own ? bpmAt(tr.beats, b) : bpmOf(tr.beats);
     if (key !== P.leadKey || P.lastBeat == null || b < P.lastBeat || b - P.lastBeat > 8) {
       // Cambio de deck/tema o salto: se engancha con el último efecto de fondo (como engine.py).
       const bg = tr.timeline.filter((e) => e.beat <= b && BG.has(e.fx)).at(-1);
       fire(bg || FALLBACK, bpm);
     } else if (P.playing) {
       for (const e of tr.timeline) if (e.beat > P.lastBeat && e.beat <= b) fire(e, bpm);
+      // Cada compás, BPM y fase reales, como hace la app en directo
+      if (P.stage && Math.floor((b - 1) / 4) !== Math.floor((P.lastBeat - 1) / 4)) P.stage.applyCommand({ fx: "sync", bpm, phase: b - Math.floor(b) });
     }
     P.lastBeat = b;
     const sec = tr.sections.filter((s) => s.start <= b).at(-1);
     $("#nowTrack").textContent = `${lead.load.artist ? lead.load.artist + " — " : ""}${lead.load.title || ""}`;
-    $("#nowSection").textContent = `${t("deck")} ${lead.n} · ${sec ? sec.label : ""} · ${Math.round(bpm)} BPM`;
+    $("#nowSection").textContent = `${P.data.own ? "" : `${t("deck")} ${lead.n} · `}${sec ? t(sec.label) : ""} · ${Math.round(bpm)} BPM`;
   } else if (lead) {
     // Tema sin efectos en la sesión: el efecto básico al BPM del deck (nunca a oscuras mientras suena).
     const bpm = lead.bpm || 120;
@@ -144,7 +158,7 @@ function step() {
   P.lead = lead ? lead.n : null; P.leadKey = key;
   $("#nowFx").textContent = P.lastFx;
   $("#clock").textContent = `${Math.floor(tnow / 60)}:${String(Math.floor(tnow % 60)).padStart(2, "0")}`;
-  $("#decks").replaceChildren(...decks.map((d) => {
+  $("#decks").replaceChildren(...(P.data.own ? [] : decks).map((d) => {
     const s = document.createElement("span");
     if (lead && d.n === lead.n) s.className = "lead";
     s.innerHTML = `<b>${t("deck")} ${d.n}</b> ${d.load ? (d.load.title || "").replace(/</g, "&lt;") : "—"} · fader ${Math.round(d.fader * 100)} %${d.playing ? "" : " · " + t("parado")}`;
@@ -183,6 +197,14 @@ function drawScrub(tnow) {
     const nx = D.loads[i + 1] ? X(D.loads[i + 1].t) : w;
     sctx.fillRect(X(l.t), 0, nx - X(l.t), h);
   });
+  if (D.own) for (const { beats: B, sections } of Object.values(D.tracks)) {     // sesión propia: dónde están los drops
+    const at = (b) => B[Math.max(0, Math.min(B.length - 1, Math.round(b) - 1))];
+    for (const s of sections) {
+      const k = { Drop: 1, Pico: 0.75, Groove: 0.45, Subida: 0.6 }[s.label] || 0.25, y = h * (1 - k);
+      sctx.fillStyle = s.label === "Drop" ? "#F0632F" : "#4a3a30";
+      sctx.fillRect(X(at(s.start)), y, Math.max(1, X(at(s.end)) - X(at(s.start)) - 1), h - y);
+    }
+  }
   sctx.fillStyle = "rgba(240,99,47,.35)";
   for (const tr of D.transitions) sctx.fillRect(X(tr.a), 0, Math.max(2, X(tr.b) - X(tr.a)), h);
   sctx.fillStyle = "#ff3b30"; sctx.fillRect(X(tnow) - 1, 0, 2, h);
@@ -201,7 +223,19 @@ async function openSession(id) {
     audio.oncanplay = () => { P.audioOk = true; };
   } else audio.removeAttribute("src");
   $("#empty").hidden = true; $("#play").disabled = false;
+  if (WEB) invite(P.data.own);
   const first = P.data.loads[0]; seek(first ? Math.max(0, first.t) : 0);
+}
+// En la web: invitar a subir una sesión propia (hace falta cuenta) y, si ya es la suya, al controlador
+let WEB = false;
+function invite(own) {
+  $("#invite").hidden = false;
+  $("#inviteTitle").textContent = t(own ? "Así queda tu sesión." : "¿Cómo quedaría tu sesión?");
+  $("#inviteText").textContent = t(own ? "Las luces han salido solas del audio. Con Mixlight siguen lo que pinchas en directo."
+    : "Sube una grabación y la ves aquí con sus luces. Gratis, solo necesitas una cuenta.");
+  const go = $("#inviteGo"), alt = $("#inviteAlt");
+  go.textContent = t(own ? "Configurar el controlador" : "Subir mi sesión"); go.href = own ? "../tienda/" : "../prueba/";
+  alt.hidden = !own; alt.textContent = t("Subir otra"); alt.href = "../prueba/";
 }
 async function init() {
   let info = {};
@@ -209,6 +243,8 @@ async function init() {
   LANG = info.lang === "en" ? "en" : "es"; document.documentElement.lang = LANG;
   for (const n of document.querySelectorAll("[data-t]")) n.textContent = t(n.textContent.trim());
   const demo = info.mode !== "local";
+  WEB = demo;
+  if (demo) invite(false);
   const layout = demo ? await loadStage(pickedStage()).catch(() => null) : await api("layout").catch(() => null);
   const lay = fillDefaults((layout && layout.layout ? layout.layout : layout) || {});
   if (lay) P.stage = createStage($("#stage"), lay, { view: "3d", editable: false, showBoards: false, labels: false,
@@ -230,7 +266,7 @@ async function init() {
   const sel = $("#sessions");
   for (const s of list) {
     const o = document.createElement("option"); o.value = s.id;
-    o.textContent = s.id === "demo" ? t("Sesión de ejemplo") : `${s.title} · ${(s.started_at || "").slice(0, 16).replace("T", " ")}${s.has_audio ? "" : " · " + t("sin audio")}`;
+    o.textContent = s.id === "demo" ? t("Sesión de ejemplo") : s.own ? s.title : `${s.title} · ${(s.started_at || "").slice(0, 16).replace("T", " ")}${s.has_audio ? "" : " · " + t("sin audio")}`;
     sel.append(o);
   }
   sel.addEventListener("change", () => openSession(sel.value));

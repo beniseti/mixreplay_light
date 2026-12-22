@@ -13,6 +13,8 @@ dependencies = [
     "sqlalchemy>=2.0",
     "boto3>=1.34",            # almacenamiento S3 / Cloudflare R2
     "psycopg[binary]>=3.1",   # PostgreSQL en producción
+    "numpy>=1.26",            # demo «pon luces a tu sesión»: análisis del audio (rkbx_lights.set_show)
+    "soundfile>=0.13",        # …y lectura de WAV, FLAC, MP3 y OGG (trae libsndfile)
 ]
 
 [project.optional-dependencies]

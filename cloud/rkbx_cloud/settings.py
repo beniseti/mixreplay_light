@@ -140,6 +140,13 @@ class Settings:
     mixlight_download_url: str | None = None
     mixlight_web_dir: str = str(REPO_ROOT / "src" / "rkbx_lights" / "web")
     mixlight_docs_dir: str = str(REPO_ROOT / "docs")
+    # Demo «pon luces a tu sesión» (/mixlight/prueba/): código que analiza el audio, límites y días que
+    # se guarda. Se analiza como mucho la primera hora; `light_demo_max` = pruebas por cuenta cada 30 días.
+    lights_src_dir: str = str(REPO_ROOT / "src")
+    light_demo_max_s: int = 3600
+    light_demo_max_bytes: int = 1_100_000_000     # 1 h de WAV de 24 bits / 48 kHz
+    light_demo_days: int = 7
+    light_demo_max: int = 3
     extra: dict = field(default_factory=dict)
 
     @property
@@ -217,6 +224,11 @@ class Settings:
             mixlight_download_url=_env("MIXLIGHT_DOWNLOAD_URL"),
             mixlight_web_dir=_env("MIXLIGHT_WEB_DIR", d.mixlight_web_dir),
             mixlight_docs_dir=_env("MIXLIGHT_DOCS_DIR", d.mixlight_docs_dir),
+            lights_src_dir=_env("LIGHTS_SRC_DIR", d.lights_src_dir),
+            light_demo_max_s=_int("LIGHT_DEMO_MAX_S", d.light_demo_max_s),
+            light_demo_max_bytes=_int("LIGHT_DEMO_MAX_BYTES", d.light_demo_max_bytes),
+            light_demo_days=_int("LIGHT_DEMO_DAYS", d.light_demo_days),
+            light_demo_max=_int("LIGHT_DEMO_MAX", d.light_demo_max),
         )
         return s
 

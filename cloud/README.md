@@ -90,7 +90,16 @@ Tests (desde la raíz del repositorio): `pytest tests/test_cloud.py tests/test_c
    (Hetzner Cloud recomendado); preparación paso a paso en «Servidor Rocky Linux 9», abajo.
 2. **Cloudflare R2**: crea un bucket (jurisdicción UE) y un token de API con permiso de lectura y
    escritura en ese bucket → `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`.
-   No hace falta CORS (la app sube con PUT fuera del navegador y el reproductor usa `<audio>`).
+   Para la demo «pon luces a tu sesión» (`/mixlight/prueba/`) el navegador sube directo al bucket y hace falta
+   **CORS**: `docker compose -f cloud/docker-compose.yml --env-file cloud/.env exec app python -m rkbx_cloud storage-cors`
+   lo pone (conserva las reglas que haya). Si el token no tiene permiso para cambiar el bucket, en Cloudflare: R2 →
+   el bucket → Settings → CORS Policy → Add, y pega (con tu dominio):
+
+   ```json
+   [{"AllowedOrigins": ["https://mixreplay.com"], "AllowedMethods": ["PUT"], "AllowedHeaders": ["content-type"], "MaxAgeSeconds": 3600}]
+   ```
+
+   La app no lo necesita (sube fuera del navegador) y el reproductor tampoco (`<audio>`).
 3. **Paddle**: ver «Configurar Paddle», abajo (primero en *sandbox*).
 4. Copia `.env.example` a `cloud/.env`, rellénalo y comprueba los precios:
    `python -m rkbx_cloud prices` y Paddle: `python -m rkbx_cloud paddle check`.

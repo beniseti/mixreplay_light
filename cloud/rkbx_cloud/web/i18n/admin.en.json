@@ -115,5 +115,9 @@
  "<th>Origen</th><th>Descargas</th><th>Cuentas</th><th>Confirmadas</th><th>Con sesiones</th>": "<th>Source</th><th>Downloads</th><th>Accounts</th><th>Confirmed</th><th>With sessions</th>",
  "r.source || \"directo\"": "r.source || \"direct\"",
  ">Música que pinchan<": ">Music they play<",
- "{energia: \"Energía\", ambiente: \"Ambiente\"}": "{energia: \"Energy\", ambiente: \"Ambient\"}"
+ "{energia: \"Energía\", ambiente: \"Ambiente\"}": "{energia: \"Energy\", ambiente: \"Ambient\"}",
+ "tile(\"Demos de luces\"": "tile(\"Light demos\"",
+ "tile(\"Usuarios que han probado las luces\"": "tile(\"Users who tried the lights\"",
+ "\">Probaron las luces<": "\">Tried the lights<",
+ ">Luces: ${": ">Lights: ${"
 }

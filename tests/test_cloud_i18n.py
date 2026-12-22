@@ -89,7 +89,7 @@ def test_server_messages_have_translations():
     import ast
     root = Path(__file__).resolve().parents[1] / "cloud" / "rkbx_cloud"
     missing = []
-    for f in ("app.py", "service.py"):
+    for f in ("app.py", "service.py", "mixlight_demo.py"):
         tree = ast.parse((root / f).read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.Call) and getattr(node.func, "id", None) in ("ServiceError", "err", "tr") \
@@ -104,7 +104,7 @@ def test_server_messages_have_translations():
 
 # ------------------------------------------------------------ parejas de traducción de las páginas
 PAGES = [(WEB / f"{n}.html", WEB / "i18n" / f"{n}.en.json") for n in ("landing", "entrar", "account", "gone", "admin",
-                                                                      "mixlight", "mixlight_diy")] + \
+                                                                      "mixlight", "mixlight_diy", "mixlight_try")] + \
         [(REVIEW / "review.html", REVIEW / "review.en.json")]
 
 # Palabras que delatan texto en español sin traducir (en el texto visible y en las cadenas del JS)
@@ -151,3 +151,10 @@ def test_legal_pages_in_english(name):
     assert en.is_file()
     html = en.read_text(encoding="utf-8")
     assert '<html lang="en">' in html and "{{LANGS}}" in html and "{{BRAND}}" in html
+
+
+def test_language_switch_on_login_page():
+    """«/entrar» empieza por «/en» pero no es una dirección en inglés (el selector llevaba a «/trar»)."""
+    html = i18n.lang_switch("/entrar")
+    assert "/lang/es?next=/entrar" in html and "/lang/en?next=/en/login" in html
+    assert "/lang/es?next=/entrar" in i18n.lang_switch("/en/login")

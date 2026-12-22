@@ -42,6 +42,10 @@ class Storage:
         """Bytes [start, end] (ambos incluidos; end=None hasta el final)."""
         raise NotImplementedError
 
+    def copy_to(self, key: str, dest: Path) -> None:
+        """Copia el archivo al disco sin cargarlo en memoria."""
+        raise NotImplementedError
+
     def delete(self, key: str) -> None:
         raise NotImplementedError
 
@@ -94,6 +98,10 @@ class LocalStorage(Storage):
         with self.path(key).open("rb") as f:
             f.seek(start)
             return f.read() if end is None else f.read(end - start + 1)
+
+    def copy_to(self, key, dest):
+        import shutil
+        shutil.copyfile(self.path(key), dest)
 
     def delete(self, key):
         try:
@@ -151,6 +159,26 @@ class S3Storage(Storage):
     def read(self, key, start=0, end=None):
         rng = f"bytes={start}-" + ("" if end is None else str(end))
         return self.s3.get_object(Bucket=self.bucket, Key=key, Range=rng)["Body"].read()
+
+    def copy_to(self, key, dest):
+        self.s3.download_file(self.bucket, key, str(dest))
+
+    def allow_browser_uploads(self, origin: str) -> bool:
+        """CORS del bucket: deja que la web (`origin`) suba con PUT desde el navegador. Conserva las
+        reglas que ya haya. False si ya estaba."""
+        try:
+            rules = self.s3.get_bucket_cors(Bucket=self.bucket).get("CORSRules", [])
+        except Exception as exc:  # noqa: BLE001
+            code = str((getattr(exc, "response", None) or {}).get("Error", {}).get("Code", ""))
+            if code != "NoSuchCORSConfiguration":      # sin saber qué hay, no se pisa
+                raise
+            rules = []
+        if any(origin in r.get("AllowedOrigins", []) and "PUT" in r.get("AllowedMethods", []) for r in rules):
+            return False
+        rules.append({"AllowedOrigins": [origin], "AllowedMethods": ["PUT"], "AllowedHeaders": ["content-type"],
+                      "MaxAgeSeconds": 3600})
+        self.s3.put_bucket_cors(Bucket=self.bucket, CORSConfiguration={"CORSRules": rules})
+        return True
 
     def delete(self, key):
         try:

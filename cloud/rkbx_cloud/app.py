@@ -28,7 +28,7 @@ import time
 from contextlib import asynccontextmanager
 from datetime import timedelta
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 
 from fastapi import FastAPI, Request
 from fastapi.responses import (HTMLResponse, JSONResponse, RedirectResponse, Response,
@@ -92,6 +92,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
                         log.exception("Offsets de GitHub")
                     time.sleep(s.offsets_sync_minutes * 60)
             threading.Thread(target=_sync_loop, name="offsets-sync", daemon=True).start()
+        app.state.light_demos.resume()          # análisis que quedaron a medias al reiniciar
         yield
 
     app = FastAPI(title="rkbx-practice cloud", docs_url=None, redoc_url=None, openapi_url=None,
@@ -711,13 +712,15 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
             db.add(user)
             db.commit()
             if user.email_confirmed_at is None:
-                send_confirmation(db, user)
+                send_confirmation(db, user, str(data.get("next") or ""))
             resp = JSONResponse({"ok": True, "confirm_email": user.email_confirmed_at is None}, status_code=201)
             set_login_cookie(resp, db, user)
             return resp
 
-    def send_confirmation(db, user: User) -> bool:
-        """Correo con el enlace para confirmar la cuenta (anula los enlaces anteriores)."""
+    def send_confirmation(db, user: User, then: str | None = None) -> bool:
+        """Correo con el enlace para confirmar la cuenta (anula los enlaces anteriores). ``then``: página de
+        esta web a la que volver al confirmar."""
+        then = i18n.safe_next(then)
         for t in [x for x in user.tokens if x.kind == "confirm"]:
             db.delete(t)
         tok = new_token()
@@ -730,7 +733,8 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
                             "ni contratar un plan. Si no has creado tú la cuenta, ignora este correo: se borrará "
                             "sola.\n\nDudas: {support}",
                             brand=s.brand_name, days=s.unconfirmed_days, support=s.support_email,
-                            link=f"{s.base_url}{i18n.url('/entrar')}?confirm={tok}"))
+                            link=f"{s.base_url}{i18n.url('/entrar')}?confirm={tok}"
+                                 + (f"&next={quote(then, safe='/')}" if then != "/" else "")))
 
     def require_confirmed(user: User) -> None:
         if user.email_confirmed_at is None:
@@ -754,13 +758,13 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
             return {"ok": True}
 
     @app.post("/api/v1/auth/confirm/resend")
-    def resend_confirmation(request: Request):
+    def resend_confirmation(request: Request, next: str = ""):
         limit(request, "confirm", 3, 600)
         with Session_() as db:
             user = auth(request, db)
             if user.email_confirmed_at is not None:
                 return {"ok": True, "confirmed": True}
-            if not send_confirmation(db, user):
+            if not send_confirmation(db, user, next):
                 raise ServiceError(503, "No se pudo enviar el correo. Inténtalo más tarde o escribe a {email}.",
                                    params={"email": s.support_email})
             return {"ok": True}
@@ -934,7 +938,8 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
             out = {"account": service.account_info(s, db, user),
                    "created_at": aware(user.created_at).isoformat(),
                    "sessions": [json.loads(cs.data or "{}") | {"cloud_id": cs.id}
-                                for cs in user.sessions if cs.status == "ready"]}
+                                for cs in user.sessions if cs.status == "ready"],
+                   "light_demos": mixlight_demo.export(db, user)}
             return JSONResponse(out, headers={"Content-Disposition": 'attachment; filename="mi-cuenta.json"'})
 
     @app.post("/api/v1/account/delete")
@@ -1455,6 +1460,8 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
 
     from . import mixlight_shop                 # tienda de Mixlight (pago desactivado)
     mixlight_shop.register(app)
+    from . import mixlight_demo                 # demo «pon luces a tu sesión» (/mixlight/prueba/)
+    mixlight_demo.register(app, auth, require_confirmed)
     from . import mixlight; mixlight.register(app, auth)   # web de Mixlight (/mixlight), CLAUDE.md §19
     app.add_middleware(i18n.LangMiddleware)     # el más externo: fija el idioma de toda la petición
     return app

@@ -114,12 +114,15 @@ def band_columns(x, sr: int, per_s: int = COLUMNS_PER_SECOND) -> dict[str, list[
         spec = np.abs(np.fft.rfft(x[idx] * window, axis=1)) ** 2
         for name, m in masks:
             out[name][a:b] = spec[:, m].sum(axis=1) if m.any() else 0.0
-    cols = {}
-    for name, v in out.items():
-        v = np.log1p(v / (np.median(v[v > 0]) + 1e-12) if (v > 0).any() else v)
-        top = float(np.percentile(v, 99)) or 1.0
-        cols[name] = [round(float(c), 3) for c in np.clip(v / top, 0.0, 1.0)]
-    return cols
+    return {name: scale_band(v) for name, v in out.items()}
+
+
+def scale_band(v) -> list[float]:
+    """Energía de una banda → columnas de 0 a 1 (logaritmo; el percentil 99 = 1)."""
+    import numpy as np
+    v = np.log1p(v / (np.median(v[v > 0]) + 1e-12) if (v > 0).any() else v)
+    top = float(np.percentile(v, 99)) or 1.0
+    return [round(float(c), 3) for c in np.clip(v / top, 0.0, 1.0)]
 
 
 # --- rejilla estimada --------------------------------------------------------------------------
