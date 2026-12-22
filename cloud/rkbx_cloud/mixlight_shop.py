@@ -303,6 +303,9 @@ def register(app: FastAPI) -> None:
                                    params={"n": MAX_QUOTES_PER_USER})
             version, st = current_settings(db)
             result = run_quote(data.get("layout"), data.get("choices"), st)
+            over = next((w for w in result["warnings"] if w["code"] in shop_pricing.OVER_LIMIT), None)
+            if over:                                    # la página ya no deja; por si llega de otro modo
+                raise ServiceError(400, over["message"], code="over_limit", params=over["params"])
             q = ShopQuote(user_id=user.id, settings_version=version, layout=data["layout"],
                           choices=result["choices"], result=result, total=result["totals"]["total"],
                           note=str(data.get("note") or "")[:1000] or None)

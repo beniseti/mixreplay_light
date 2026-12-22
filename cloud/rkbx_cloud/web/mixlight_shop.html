@@ -66,6 +66,7 @@
         <button id="saveBtn" type="button">Guardar presupuesto</button>
         <a class="btn" id="loginSave" href="/entrar" hidden>Entra con tu cuenta para guardar el presupuesto</a>
       </div>
+      <p class="msg bad" id="blockMsg" hidden>No se puede guardar: un controlador pasa de lo que admite. Corrige los avisos en rojo.</p>
       <p class="msg" id="saveMsg"></p>
     </aside>
   </div>
@@ -163,7 +164,7 @@ function renderBuilder() {
         <b>Tira ${i + 1}</b>
         <label class="f">Forma<select data-f="shape">${Object.entries(SHAPES).map(([k, v]) => `<option value="${k}" ${k === (s.shape || "line") ? "selected" : ""}>${v}</option>`).join("")}</select></label>
         ${sizeFields(s)}
-        ${STRAIGHT.includes(s.shape || "line") ? `<label class="f">Perfil<select data-f="finish">${OPTS.finishes.map((f) => `<option value="${esc(f.id)}" ${f.id === (s.finish || state.finish) ? "selected" : ""}>${esc(f.label)}</option>`).join("")}</select></label>`
+        ${STRAIGHT.includes(s.shape || "line") ? `<label class="f">Perfil (precio sin IVA)<select data-f="finish">${OPTS.finishes.map((f) => `<option value="${esc(f.id)}" ${f.id === (s.finish || state.finish) ? "selected" : ""}>${esc(f.label)}</option>`).join("")}</select></label>`
           : `<span class="tag on">Impresa en 3D</span>`}
         <button type="button" class="danger" data-f="del" title="Quitar" aria-label="Quitar">✕</button></div>
         ${s.shape === "chain" ? `<div data-chain></div>` : ""}</div>`).join("")}
@@ -380,10 +381,25 @@ function render() {
     if (!el) return;
     const w = Math.min(100, c.meters / c.max_m * 100), over = c.meters > c.max_m;
     el.innerHTML = `<div class="row" style="justify-content:space-between"><span>${c.meters.toLocaleString(LOCALE)} m de ${c.max_m.toLocaleString(LOCALE)} m</span>
-      <span class="muted">${c.psu_watts ? `Fuente de ${c.psu_watts} W` : "Ninguna fuente llega"}${!over && c.watts > c.max_w ? " · destellos blancos algo más flojos" : ""}</span></div>
-      <div class="meter ${over ? "over" : ""}"><i style="width:${w}%"></i></div>`;
+      <span class="muted">${c.psu_watts ? `Fuente de ${c.psu_watts} W` : "Ninguna fuente llega"}${!over && c.watts > c.max_w ? " · blanco al " + Math.floor(100 * c.max_w / Math.ceil(c.watts)) + " %" : ""}</span></div>
+      <div class="meter ${over ? "over" : ""}"><i style="width:${w}%"></i></div>`
+      + r.warnings.filter((x) => r.over_limit.includes(x.code) && (/^(strip_power|too_many_pixels)$/.test(x.code)
+        ? c.strips.includes(Number(x.params.n)) : Number(x.params.n) === c.index)).map((x) => `<div class="warn bad">${esc(x.text)}</div>`).join("");
   });
-  $("warnings").innerHTML = r.warnings.map((w) => `<div class="warn ${/no_psu|board_length|too_many/.test(w.code) ? "bad" : ""}">${esc(w.text)}</div>`).join("");
+  // cuánto más (o menos) cuesta cada perfil que el impreso, con el largo de esa tira
+  r.strips.forEach((s) => {
+    const sel = $("builder").querySelector(`[data-i="${s.index - 1}"] [data-f="finish"]`);
+    if (!sel || !s.finish_diff) return;
+    for (const o of sel.options) {
+      const f = OPTS.finishes.find((x) => x.id === o.value), d = s.finish_diff[o.value];
+      o.textContent = f.printed || d === undefined ? f.label
+        : `${f.label} (${d ? (d > 0 ? "+" : "−") + money(Math.abs(d)) + " que en 3D" : "mismo precio que en 3D"})`;
+    }
+  });
+  $("warnings").innerHTML = r.warnings.map((w) => `<div class="warn ${r.over_limit.includes(w.code) ? "bad" : ""}">${esc(w.text)}</div>`).join("");
+  $("saveBtn").disabled = r.over_limit.length > 0;
+  $("blockMsg").hidden = !r.over_limit.length;
+  if (r.over_limit.length) say($("saveMsg"), "");
   drawStage();
 }
 

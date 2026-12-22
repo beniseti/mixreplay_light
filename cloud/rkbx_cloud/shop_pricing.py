@@ -40,6 +40,9 @@ from typing import Any
 MAX_STRIPS = 8            # tiras por placa
 MAX_BOARDS = 4
 MAX_TOTAL_STRIPS = 32
+# Avisos de que un controlador pasa de lo que admite: con uno de estos no se puede guardar el presupuesto
+# (decisión del usuario, 23 diciembre 2026). `power_limited` no: el firmware se limita solo.
+OVER_LIMIT = ("board_length", "strip_power", "no_psu", "too_many_pixels", "too_many_strips", "too_many_boards")
 MAX_LEDS = 1000           # puntos de luz por tira
 CM_PER_LED = 5.0          # largo por defecto de un punto de luz (layout.CM_PER_LED)
 SHAPES = ("line", "vline", "arc", "circle", "corner", "rect", "text")
@@ -560,6 +563,11 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
     cut_m = cut / per_m
     grams_m = printing["piece_grams"] / printing["piece_cm"] * 100
     per_g = printing["cost_per_kg"] / 1000
+
+    def profile_m(real_m: float, fin: dict) -> float:
+        piece = printing["piece_cm"]
+        return math.ceil(real_m * 100 / piece - 1e-6) * piece / 100 if fin["printed"] else real_m
+
     strips_out: list[dict] = []
     by_ctrl: dict[int, list[dict]] = {c: [] for c in range(n_ctrl)}
     fin_m: dict[str, float] = {}                    # metros de cada perfil
@@ -585,8 +593,7 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
             fin = basic
         # El perfil impreso va en piezas de 15 cm enteras (decisión del usuario, 20 diciembre 2026)
         n_letters = sum(c != " " for c in text)
-        prof_m = 0.0 if shape == "text" else (math.ceil(real_m * 100 / printing["piece_cm"] - 1e-6) * printing["piece_cm"] / 100
-                  if fin["printed"] else real_m)
+        prof_m = 0.0 if shape == "text" else profile_m(real_m, fin)
         fin_m[fin["id"]] = fin_m.get(fin["id"], 0.0) + prof_m
         grams = ((prof_m * grams_m if fin["printed"] else 0.0) + (printing["base_grams"] if shape == "vline" else 0.0)
                  + n_letters * (printing["letter_grams"] + printing["letter_diffuser_grams"]))
@@ -710,6 +717,17 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
                     fill(rest, [x for x in chunk if x is not r], psu, mic)
                     texts.append({"text": r["text"], "letters": r["letters"],
                                   "price": _r2(own_total - sum(line["total"] for line in rest.result()))})
+            # Lo que cambia el precio con cada perfil respecto al impreso (decisión del usuario: «+X € que en 3D»)
+            for k, r in enumerate(chunk):
+                if r["shape"] not in STRAIGHT:
+                    continue
+                sums = {}
+                for f in settings["finishes"]:
+                    alt = {**r, "finish": f["id"], "profile_cm": round(profile_m(r["length_cm"] / 100, f) * 100, 1)}
+                    other = _Cart(settings, lang)
+                    fill(other, chunk[:k] + [alt] + chunk[k + 1:], psu, mic)
+                    sums[f["id"]] = sum(line["total"] for line in other.result())
+                r["finish_diff"] = {f: _r2(v - sums[basic["id"]]) for f, v in sums.items()}
             count = {f["id"]: sum(r["finish"] == f["id"] and r["shape"] != "text" for r in chunk) for f in settings["finishes"]}
             controllers.append({"index": n, "strips": [r["index"] for r in chunk], "meters": round(metres, 3),
                                 "watts": round(watts, 1), "needed_w": round(needed, 1), "max_w": round(max_w, 1),
@@ -759,7 +777,7 @@ def _fmt(v: float) -> str:
     return str(int(v)) if float(v).is_integer() else f"{v:g}"
 
 
-PUBLIC_STRIP = ("index", "shape", "length_cm", "pixels", "controller", "finish")
+PUBLIC_STRIP = ("index", "shape", "length_cm", "pixels", "controller", "finish", "finish_diff")
 PUBLIC_CONTROLLER = ("index", "strips", "meters", "max_m", "watts", "max_w", "psu_watts", "profiles", "mic", "texts",
                      "base_price", "price")
 
@@ -782,9 +800,13 @@ def public_view(result: dict) -> dict:
     out["controllers"] = [{k: c[k] for k in PUBLIC_CONTROLLER if k in c} for c in result.get("controllers", [])]
     out["extras"] = [dict(e) for e in result.get("extras", [])]
     out["total"] = result["totals"]["total"]
+    out["over_limit"] = [w["code"] for w in result.get("warnings", []) if w["code"] in OVER_LIMIT]
     # Líneas sin IVA y el IVA aparte (decisión del usuario, 23 diciembre 2026). `amount` = sin IVA; el céntimo
     # del redondeo va a la primera línea, así las líneas suman el subtotal y subtotal + IVA = total
     vat = 1 + result.get("vat_pct", 0.0) / 100
+    for s in out["strips"]:                         # diferencia de cada perfil con el impreso, también sin IVA
+        if "finish_diff" in s:
+            s["finish_diff"] = {k: _r2(v / vat) for k, v in s["finish_diff"].items()}
     out["subtotal"] = _r2(out["total"] / vat)
     out["vat"] = _r2(out["total"] - out["subtotal"])
     rows = []

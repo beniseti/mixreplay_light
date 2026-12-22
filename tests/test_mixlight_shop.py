@@ -585,3 +585,40 @@ def test_admin_sees_a_quote_in_full(env):
     assert q["client"]["total"] == t["total"] == q["total"] and abs(t["net_total"] - t["cost_total"] - t["margin_total"]) < 0.05
     assert "part:mic" in [x["key"] for x in q["result"]["lines"]]
     assert c.get("/mixlight/api/shop/admin/quotes/nada").status_code == 404
+
+
+def test_aluminium_shows_its_price_difference():
+    """La diferencia con el impreso es justo lo que sube el total al elegir aluminio en esa tira."""
+    st = settings()
+    lay = {"strips": [{"length_cm": 75}, {"shape": "vline", "length_cm": 100, "finish": "aluminium"},
+                      {"shape": "circle", "length_cm": 120}, {"shape": "text", "text": "DJ"}]}
+    r = sp.quote(lay, None, st)
+    assert ["finish_diff" in s for s in r["strips"]] == [True, True, False, False]
+    for i in (0, 1):
+        total = {}
+        for fin in ("printed", "aluminium"):
+            other = copy.deepcopy(lay)
+            other["strips"][i]["finish"] = fin
+            total[fin] = sp.quote(other, None, st)["totals"]["total"]
+        d = r["strips"][i]["finish_diff"]
+        assert d["printed"] == 0 and d["aluminium"] == round(total["aluminium"] - total["printed"], 2) > 0
+        assert sp.public_view(r)["strips"][i]["finish_diff"]["aluminium"] == round(d["aluminium"] / 1.21, 2)
+
+
+def test_over_the_limit_cannot_be_saved(env):
+    """Un controlador que pasa de lo que admite: aviso y sin guardar. El límite de potencia en blanco no cuenta."""
+    app, c = env
+    login(app, c)
+
+    def save(strips):
+        lay = {"strips": strips}
+        q = c.post("/mixlight/api/shop/quote", json={"layout": lay}, headers=H).json()
+        return q["over_limit"], c.post("/mixlight/api/shop/quotes", json={"layout": lay}, headers={**H, "x-lang": "es"})
+
+    over, r = save([{"length_cm": 255}] * 4)                              # 10,2 m
+    assert "board_length" in over and r.status_code == 400
+    over, r = save([{"length_cm": 300}])                                  # una salida con más de 3 A
+    assert over == ["strip_power"] and r.status_code == 400 and "36 W" in r.json()["error"]
+    over, r = save([{"length_cm": 240}] * 4)                              # 140 W en blanco: se limita solo
+    assert over == [] and r.status_code == 201
+    assert len(c.get("/mixlight/api/shop/quotes").json()["quotes"]) == 1
