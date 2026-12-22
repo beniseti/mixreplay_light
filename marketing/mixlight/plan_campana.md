@@ -6,9 +6,9 @@ Seis semanas, desde el lunes 4 de enero de 2027. Instagram es el canal principal
 
 | Público | Qué le pasa | Qué le enseñamos | Piezas |
 |---|---|---|---|
-| **DJ que pincha en casa** | Tiene tiras LED que parpadean con el micrófono y no siguen el tema | Tres tiras detrás de la mesa que se apagan justo antes del drop | Reels 02 y 01, carrusel C |
+| **DJ que pincha en casa** | Tiene tiras LED que parpadean con el micrófono y no siguen el tema | Tres tiras detrás de la mesa que se apagan justo antes del drop, sin cambiar su forma de pinchar | Reels 02 y 01, carrusel C |
 | **Club pequeño o bar con cabina** | No hay técnico de luces, o solo viene los días grandes | Las luces siguen al DJ que pincha esa noche, sin programar nada | Reel 03, imagen G |
-| **Fiesta alternativa** (nave, bosque, local alquilado) | Montan en una tarde con lo que cabe en un coche | Ocho tiras y dos controladores; el montaje se prueba antes en 3D | Reel 04, carrusel B |
+| **Fiesta alternativa** (nave, bosque, local alquilado) | Montan en una tarde con lo que cabe en un coche | El montaje se prueba antes en 3D | Reel 04, carrusel B |
 
 El DJ de casa es quien más rápido puede probarlo. Los clubs y las fiestas traen vídeos reales, que ahora mismo es lo que más falta hace.
 
@@ -22,7 +22,9 @@ Cuando pongas `MIXLIGHT_DOWNLOAD_URL` en el servidor, cambia la bio y publica el
 
 ## Qué decir y qué no
 
-- Compatibilidad: se habla de **Rekordbox 7 en Windows**. Mixxx y VirtualDJ no están probados en real, así que no se anuncian.
+- Compatibilidad: **Rekordbox, Serato DJ, Mixxx y VirtualDJ, en versiones concretas**. Nunca «cualquier versión»: se remite a la lista de la web. Hoy están publicadas Rekordbox 7.2.3, 7.2.14 y 7.3.0, y Serato DJ Pro 5.2.0.
+- La idea que hay que repetir: si la mesa o la controladora se sincroniza con el programa, el DJ pincha como siempre y las luces se ejecutan desde el ordenador.
+- Los escenarios de los vídeos son los cuatro de la web. Quien entre los encuentra allí y puede moverlos.
 - Todo lo hecho en 3D lleva «3D simulation» en la imagen. No lo quites.
 - El controlador se enseña, sin precio y con «not on sale yet».
 - Sin cifras de usuarios ni opiniones hasta que las haya.
@@ -53,7 +55,7 @@ Con diez salas o colectivos de tu zona basta para empezar. Mejor los que ya sigu
 
 **Sala o bar**
 
-> Hola, soy [nombre]. Estoy haciendo Mixlight, unas luces LED que siguen el tema que pincha el DJ y se apagan justo antes del drop. Va con Rekordbox y no hace falta nadie en la mesa de luces. Busco una sala pequeña para probarlo una noche. ¿Os interesaría que me pasara a enseñároslo?
+> Hola, soy [nombre]. Estoy haciendo Mixlight, unas luces LED que siguen el tema que pincha el DJ y se apagan justo antes del drop. El DJ pincha como siempre (Rekordbox, Serato, Mixxx o VirtualDJ) y no hace falta nadie en la mesa de luces. Busco una sala pequeña para probarlo una noche. ¿Os interesaría que me pasara a enseñároslo?
 
 **Colectivo o fiesta**
 
@@ -61,7 +63,7 @@ Con diez salas o colectivos de tu zona basta para empezar. Mejor los que ya sigu
 
 **In English**
 
-> Hi, I'm [name]. I'm building Mixlight: LED strips that follow the track the DJ is playing and go dark right before the drop. It works with Rekordbox and nobody has to run the lights. I'm looking for a small venue to try it for one night. Could I come by and show you?
+> Hi, I'm [name]. I'm building Mixlight: LED strips that follow the track the DJ is playing and go dark right before the drop. The DJ plays as usual (Rekordbox, Serato, Mixxx or VirtualDJ) and nobody has to run the lights. I'm looking for a small venue to try it for one night. Could I come by and show you?
 
 Adjunta la hoja `salas/mixlight_salas_es.pdf` (o la inglesa) cuando te contesten, o llévala impresa. Su QR cuenta las visitas como `cartel`.
 

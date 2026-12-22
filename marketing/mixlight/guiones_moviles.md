@@ -26,7 +26,7 @@ Un vídeo casero con las tiras de verdad convence más que cualquier 3D. Son cin
 ```
 First real strip running off the track itself.
 
-No microphone here. The laptop knows where the drop is because Rekordbox already analysed it.
+No microphone here. The computer already has the whole track, so it knows where the drop is.
 
 Flashing lights.
 

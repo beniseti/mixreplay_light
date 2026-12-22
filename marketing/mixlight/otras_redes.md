@@ -47,11 +47,11 @@ Sound on. 3, 2, 1… 3D simulation. #hardtechno #rave #djlights
 How the lights know the drop is coming
 ```
 ```
-Rekordbox maps the track when you import it. Mixlight reads that map while you play. 3D simulation. #rekordbox #djtips #djlights
+Mixlight has the whole track and follows your deck. Rekordbox, Serato DJ, Mixxx or VirtualDJ. 3D simulation. #rekordbox #seratodj #virtualdj
 ```
 **Reel 06**
 ```
-One drop in a bedroom, a club and the woods
+One drop in a bedroom, two clubs and the woods
 ```
 ```
 Which one would you light first? 3D simulation. #djlights #rave #bedroomdj
@@ -72,7 +72,7 @@ Solo si decides gastar. Usa el reel con mejor retención de las dos primeras sem
 | Campo | Qué poner |
 |---|---|
 | Objetivo | Tráfico al sitio web |
-| Público | 20-45 años, tu país, intereses: Rekordbox, Pioneer DJ, DJ controller, techno |
+| Público | 20-45 años, tu país, intereses: Rekordbox, Serato, VirtualDJ, Pioneer DJ, DJ controller, techno |
 | Duración y gasto | 7 días, 5 € al día: 35 € en total |
 | Enlace | `https://mixreplay.com/mixlight/ig/ad-r01` (cambia `r01` por el reel que uses) |
 | Botón | Más información |
@@ -98,7 +98,9 @@ Asunto: Ya puedes descargar Mixlight
 
 Hola:
 
-Mixlight ya está disponible para Windows. Lee el tema que estás pinchando en Rekordbox 7 y mueve tus tiras LED con él.
+Mixlight ya está disponible para Windows. Sigue el tema que estás pinchando y mueve tus tiras LED con él. Si tu mesa o controladora se sincroniza con el programa, pinchas como siempre.
+
+Funciona con versiones concretas de Rekordbox, Serato DJ, Mixxx y VirtualDJ. Mira la lista antes de instalarlo: https://mixreplay.com/?web=1#compatibilidad
 
 Descárgalo aquí y entra con la cuenta que ya tienes:
 https://mixreplay.com/mixlight/?utm_source=correo&utm_campaign=descarga&utm_content=es
@@ -115,7 +117,9 @@ Subject: Mixlight is ready to download
 
 Hi,
 
-Mixlight for Windows is out. It reads the track you're playing in Rekordbox 7 and moves your LED strips with it.
+Mixlight for Windows is out. It follows the track you're playing and moves your LED strips with it. If your mixer or controller syncs with the software, you play as usual.
+
+It works with specific versions of Rekordbox, Serato DJ, Mixxx and VirtualDJ. Check the list before you install it: https://mixreplay.com/en/?web=1#compatibilidad
 
 Download it here and sign in with the account you already have:
 https://mixreplay.com/en/mixlight/?utm_source=correo&utm_campaign=descarga&utm_content=en

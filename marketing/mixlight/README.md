@@ -18,7 +18,7 @@ Las imágenes y los textos de Instagram van en inglés, como en la cuenta de Mix
 
 ## Rehacer los vídeos o las imágenes
 
-Todo sale de `src/` con la escena 3D de la web y las luces que genera Mixlight de verdad. En PowerShell, desde la carpeta del proyecto:
+Todo sale de `src/` con la escena 3D y los cuatro escenarios de ejemplo de la web y las luces que genera Mixlight de verdad. En PowerShell, desde la carpeta del proyecto:
 
 ```powershell
 python marketing\mixlight\src\make_tracks.py

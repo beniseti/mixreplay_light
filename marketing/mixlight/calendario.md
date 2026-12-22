@@ -16,12 +16,12 @@ Escucha los seis reels antes de publicar: la música está hecha con código y s
 | Mié 20 ene | G · Club | `posts/G_small_club` |
 | Vie 22 ene | **Móvil 2** · Antes y después | [guion](guiones_moviles.md) |
 | Lun 25 ene | **Reel 04** · El apagón | `reels/04_blackout` |
-| Mié 27 ene | B · Tres sitios | `posts/B_three_places_1` a `_4` |
+| Mié 27 ene | B · Cuatro sitios | `posts/B_four_places_1` a `_5` |
 | Vie 29 ene | **Móvil 3** · Montaje en una bolsa | [guion](guiones_moviles.md) |
 | Lun 1 feb | **Reel 05** · Cómo lo sabe | `reels/05_track_map` |
 | Mié 3 feb | C · Qué necesitas | `posts/C_what_you_need_1` a `_4` |
 | Vie 5 feb | **Móvil 4** · Una mezcla entera | [guion](guiones_moviles.md) |
-| Lun 8 feb | **Reel 06** · Un drop, tres sitios | `reels/06_three_rooms` |
+| Lun 8 feb | **Reel 06** · Un drop, cuatro sitios | `reels/06_four_places` |
 | Mié 10 feb | E · Un beat antes del drop | `posts/E_sound_vs_mixlight` |
 | Vie 12 feb | **Móvil 5**, o repetir el mejor reel con otro gancho | [guion](guiones_moviles.md) |
 
@@ -37,13 +37,15 @@ Escucha los seis reels antes de publicar: la música está hecha con código y s
 ```
 This is Mixlight: LED strips that follow the track you're playing.
 
-It uses the analysis Rekordbox has already done, so it knows where the breakdown starts and when the drop lands. The lights change with the track and you keep mixing.
+It knows where the breakdown starts and when the drop lands. You mix as usual and the lights run from the computer.
+
+Works with specific versions of Rekordbox, Serato DJ, Mixxx and VirtualDJ. The list is on our site.
 
 We're building it for bedrooms, small clubs and parties without a lighting tech.
 
 Upload one of your sets and watch its lights in 3D. Link in bio.
 
-#djlights #rekordbox #ledstrip #bedroomdj #djsetup
+#djlights #rekordbox #seratodj #virtualdj #mixxx
 ```
 
 ## Reel 01 · Sonido contra Mixlight
@@ -74,7 +76,7 @@ Save it for your next setup.
 ```
 Three LED strips: one on each side and a ring on the wall.
 
-You mix, and the lights follow the track with the fader up. When the build-up comes they speed up with it.
+If your controller is synced with your DJ software, play the way you always do. The computer runs the lights.
 
 Got a set recorded? Upload it and see what your room would look like. Link in bio.
 
@@ -109,9 +111,9 @@ Do you run a small room? Send us a message, we're looking for places to try it.
 
 ## G · Club
 ```
-Eight strips and two controllers for a 6 × 7 m room.
+23 strips and four controllers in a 14 × 10 m room.
 
-No lighting desk. The controllers get their orders over Wi-Fi from the DJ's laptop.
+No lighting desk. The controllers get their orders over Wi-Fi from the computer the DJ is playing on.
 
 Know a club this would suit? Tag them.
 
@@ -124,7 +126,7 @@ Know a club this would suit? Tag them.
 ```
 Sound on. Wait for the one beat of darkness.
 
-Eight strips, two controllers and some trees.
+LED strips, a wall of speakers and some trees.
 
 If you put on parties, tell us where the next one is.
 
@@ -133,13 +135,13 @@ If you put on parties, tell us where the next one is.
 #undergroundtechno #raveculture #freeparty #djlights #hardtechno
 ```
 
-## B · Tres sitios
+## B · Cuatro sitios
 ```
-Bedroom, small club, party in the woods.
+A bedroom, a small club, a club with two floors and a party in the woods.
 
-Same software in all three. What changes is how many strips you hang and where.
+Same software in all four. What changes is how many strips you hang and where.
 
-You can move the strips around in the browser before you buy anything. Link in bio.
+These four are on our site. You can move the strips around before you buy anything. Link in bio.
 
 3D simulation.
 
@@ -148,31 +150,35 @@ You can move the strips around in the browser before you buy anything. Link in b
 
 ## Reel 05 · Cómo lo sabe
 ```
-Rekordbox analyses every track you import: beats, phrases, waveform.
+Mixlight has the whole track, so it knows where each part starts. Your DJ software tells it which deck is playing and where you are.
 
-Mixlight reads that and decides what the strips do in each part. You don't have to program anything track by track, though you can edit any effect if you want to.
+You don't have to program anything track by track, though you can edit any effect if you want to.
+
+Specific versions of Rekordbox, Serato DJ, Mixxx and VirtualDJ. The list is on our site.
 
 What would you like to see in the breakdown?
 
 3D simulation.
 
-#rekordbox #djtips #djlights #musictech #producerlife
+#rekordbox #seratodj #virtualdj #mixxx #djlights
 ```
 
 ## C · Qué necesitas
 ```
 What it takes to run Mixlight, before you spend anything.
 
-You probably have half of it: a Windows PC, Rekordbox 7 and your controller. The other half is LED strips, a power supply and our controller, which isn't on sale yet.
+You probably have half of it: a Windows computer, your mixer or controller, and Rekordbox, Serato DJ, Mixxx or VirtualDJ. The version matters, so check the list on our site.
+
+The other half is LED strips, a power supply and our controller, which isn't on sale yet.
 
 The 3D version is free today. Link in bio.
 
 #djgear #rekordbox #ledstrip #djsetup #djlights
 ```
 
-## Reel 06 · Un drop, tres sitios
+## Reel 06 · Un drop, cuatro sitios
 ```
-One drop in a bedroom, a small club and the woods.
+One drop in a bedroom, a small club, a club with two floors and the woods.
 
 Which one would you light first?
 
@@ -200,7 +206,7 @@ Solo con `MIXLIGHT_DOWNLOAD_URL` puesta en el servidor y tras comprobar el botó
 ```
 Mixlight for Windows is ready to download.
 
-You need Rekordbox 7 and a free account. If you don't have the strips yet, you can still see your set in 3D.
+You need a free account and a supported version of Rekordbox, Serato DJ, Mixxx or VirtualDJ. If you don't have the strips yet, you can still see your set in 3D.
 
 Link in bio. If something breaks, message us and we'll look at it.
 

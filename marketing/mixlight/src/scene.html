@@ -26,7 +26,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#0D0D0F;color:#F5F5F
 import { createStage } from "/web/stage3d.js";
 import { fillDefaults } from "/web/layout.js";
 const J = (u) => fetch(u).then((r) => r.json()), $ = (s) => document.querySelector(s);
-const LAYOUTS = { club: "stage_club.json", rave: "stage_rave.json", room: "/web/example_room.json" };
+const LAYOUTS = { disco: "/web/example_layout.json", club: "/web/example_club.json", rave: "/web/example_rave.json", room: "/web/example_room.json" };
 const ROLE = { intro: "Intro", groove: "Groove", breakdown: "Breakdown", buildup: "Build-up", drop: "Drop", outro: "Outro", peak: "Peak" };
 const BG = new Set(["color", "off", "pulse", "breathe", "alternate", "chase", "wave", "twinkle"]);
 const lerp = (a, b, k) => a + (b - a) * k, ease = (k) => k * k * (3 - 2 * k);
@@ -41,14 +41,12 @@ function command(e) {
   return c;
 }
 window.setup = async (reel) => {
-  R = reel; D = await J(`build/${R.track}.json`);
+  R = window.R = reel; D = await J(`build/${R.track}.json`);
   if (R.colors) for (const e of D.timeline) if (R.colors[e.params.color]) e.params.color = R.colors[e.params.color];
   await Promise.all(["600 80px Geist", "500 30px 'Geist Mono'"].map((f) => document.fonts.load(f)));
   for (const id of new Set(R.segments.map((s) => s.stage))) {
     const el = document.createElement("div"); el.className = "stage"; $("#stages").append(el);
     const lay = fillDefaults(await J(LAYOUTS[id]));
-    lay.objects = lay.objects.filter((o) => o.kind !== "bed");        // tapaba el plano
-    if (R.sign === false) lay.strips = lay.strips.filter((s) => s.shape !== "text");
     stages[id] = { el, st: createStage(el, lay, { view: "3d", editable: false, showBoards: false, labels: false }) };
     stages[id].st.resize();
   }
@@ -82,7 +80,7 @@ window.frame = (t) => {
   st.cam(A.p.map((v, j) => lerp(v, B.p[j], k)), A.t.map((v, j) => lerp(v, B.t[j], k)), lerp(A.f || 60, B.f || A.f || 60, k));
   const q = window.__raf; window.__raf = []; q.forEach((f) => f(now));
   // textos
-  if (R.coverText) R.texts = [{ at: [0, 1e9], y: 620, text: R.coverText, cls: "cover" }];
+  if (R.coverText) R.texts = [{ at: [0, 1e9], y: 330, text: R.coverText, cls: "cover" }];
   $("#txs").replaceChildren(...R.texts.filter((x) => t >= x.at[0] && t < x.at[1]).map((x) => {
     const d = document.createElement("div"); d.className = "tx " + (x.cls || ""); d.style.top = x.y + "px";
     const p = document.createElement("span"); p.innerHTML = x.text; d.append(p); return d;

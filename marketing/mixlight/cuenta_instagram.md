@@ -22,9 +22,9 @@ Mixlight | LED lights for DJs
 **Biografía** (máx. 150):
 ```
 LED strips that follow the track you're playing
+Rekordbox · Serato DJ · Mixxx · VirtualDJ
 Bedrooms, small clubs, parties
-Works with Rekordbox 7 on Windows
-Upload a set, watch its lights ↓
+Upload a set ↓
 ```
 
 **Enlace:**
@@ -50,9 +50,17 @@ Portadas en `perfil/destacada_*.png`.
 
 ## Preguntas que van a llegar
 
-**Does it work with Serato / Traktor / CDJs?**
+**Which DJ software does it work with?**
 ```
-Right now it's Rekordbox 7 on Windows, with the laptop in the booth. Which one do you use? It helps us decide what comes next.
+Rekordbox, Serato DJ, Mixxx and VirtualDJ on Windows, in specific versions. Tell me which one you have and I'll check it for you.
+```
+**Do I have to change how I play?**
+```
+No. If your mixer or controller is synced with the software, you play as usual and the lights run from the computer.
+```
+**Traktor? USB sticks on CDJs with no computer?**
+```
+Not at the moment. Mixlight needs a computer running one of those four programs. What do you play on?
 ```
 **How much is it?**
 ```

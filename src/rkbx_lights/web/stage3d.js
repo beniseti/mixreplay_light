@@ -373,16 +373,26 @@ export function createStage(target, layout, opts = {}) {
       if (booth) {
         // frontal con una línea de luz, dos reproductores y el mezclador encima, y un portátil
         top(new THREE.BoxGeometry(w * 0.98, 0.02, 0.01), AMBER, 0, h * 0.82, d / 2 + 0.006);
-        const pw = Math.min(0.32, w * 0.24), pd = Math.min(0.4, d * 0.6);
+        const pw = Math.min(0.32, w * 0.24), pd = Math.min(0.4, d * 0.6), mw = Math.min(0.26, w * 0.16);
+        // El portátil va al lado del reproductor si cabe; en mesas estrechas, en un soporte detrás del
+        // mezclador, y los reproductores se arriman a él (así nada se mete en nada).
+        const lw = 0.3, beside = w * 0.28 + pw / 2 + 0.05 + lw <= w / 2;
+        const px = beside ? w * 0.28 : mw / 2 + 0.02 + pw / 2;
         for (const sx of [-1, 1]) {
-          top(new THREE.BoxGeometry(pw, 0.08, pd), 0x1f1f25, sx * w * 0.28, h + 0.04, 0);
-          const jog = top(new THREE.CylinderGeometry(pw * 0.32, pw * 0.32, 0.012, 24), 0x3a3a44, sx * w * 0.28, h + 0.085, pd * 0.12);
+          top(new THREE.BoxGeometry(pw, 0.08, pd), 0x1f1f25, sx * px, h + 0.04, 0);
+          const jog = top(new THREE.CylinderGeometry(pw * 0.32, pw * 0.32, 0.012, 24), 0x3a3a44, sx * px, h + 0.085, pd * 0.12);
           jog.userData.jog = sx;
-          top(new THREE.BoxGeometry(pw * 0.6, 0.004, pd * 0.18), 0x22404a, sx * w * 0.28, h + 0.082, -pd * 0.3);
+          top(new THREE.BoxGeometry(pw * 0.6, 0.004, pd * 0.18), 0x22404a, sx * px, h + 0.082, -pd * 0.3);
         }
-        top(new THREE.BoxGeometry(Math.min(0.26, w * 0.16), 0.07, pd * 0.9), 0x1a1a20, 0, h + 0.035, 0);
-        const lap = top(new THREE.BoxGeometry(0.3, 0.2, 0.01), 0x1b2a33, w * 0.42, h + 0.14, -d * 0.2);
-        lap.rotation.x = -0.25;
+        top(new THREE.BoxGeometry(mw, 0.07, pd * 0.9), 0x1a1a20, 0, h + 0.035, 0);
+        const lx = beside ? px + pw / 2 + 0.05 + lw / 2 : 0, ly = h + (beside ? 0.01 : 0.19), lz = beside ? 0 : d / 2 - 0.13;
+        if (!beside) for (const sx of [-1, 1]) top(new THREE.BoxGeometry(0.012, 0.18, 0.16), 0x2a2a30, sx * 0.13, h + 0.09, lz);
+        top(new THREE.BoxGeometry(lw, 0.015, 0.2), 0x2a2a30, lx, ly, lz);                          // teclado (el DJ está en -Z)
+        const lid = new THREE.Group();                                                             // tapa, abierta hacia el DJ
+        const back = new THREE.Mesh(new THREE.BoxGeometry(lw, 0.2, 0.01), new THREE.MeshLambertMaterial({ color: 0x2a2a30 }));
+        const scr = new THREE.Mesh(new THREE.PlaneGeometry(lw * 0.94, 0.18), new THREE.MeshBasicMaterial({ color: 0x24485a }));
+        back.position.y = scr.position.y = 0.1; scr.position.z = -0.006; scr.rotation.y = Math.PI;
+        lid.add(back, scr); lid.position.set(lx, ly + 0.005, lz + 0.1); lid.rotation.x = 0.25; grp.add(lid);
       } else {
         // caja alta con dos conos de graves, el agudo arriba y la rejilla
         const ring = (r, y) => {
