@@ -55,7 +55,7 @@
     <section class="panel"><h2>Tipos de tira (densidad)</h2><div class="tablewrap" id="tStrip"></div>
       <button type="button" data-add="strip_types">＋ Añadir tipo de tira</button></section>
     <section class="panel"><h2>Perfil impreso en 3D</h2>
-      <p class="muted small">Se calcula por metro: gramos de una pieza ÷ su largo × precio por kilo. Solo cuenta el filamento: ni luz ni horas de impresora. La base es la de las tiras verticales.</p>
+      <p class="muted small">Se calcula por metro: gramos de una pieza ÷ su largo × precio por kilo. Solo cuenta el filamento: ni luz ni horas de impresora. La base es la de las tiras verticales. Las letras van por unidad: gramos de la letra y su difusor × precio por kilo, o el «PVP fijo por letra» (con IVA) si lo pones; la tira LED de dentro se cobra aparte, por metro.</p>
       <div class="grid4" id="printing"></div>
       <p class="small" id="printPerM"></p></section>
     <section class="panel"><h2>Perfiles</h2>
@@ -200,7 +200,8 @@ const GENERAL = [
   ["cables.cable_m_per_strip", "Metros de cable por tira"], ["labour.per_strip", "Preparaciones por tira"],
 ];
 const PRINTING = [["piece_grams", "Gramos de una pieza"], ["piece_cm", "Largo de la pieza (cm)"], ["cost_per_kg", "Filamento, precio por kg"],
-  ["base_grams", "Gramos de la base vertical"], ["margin_pct", "Margen %"], ["price_per_m", "PVP fijo/m"], ["url", "Dónde se compra"]];
+  ["base_grams", "Gramos de la base vertical"], ["letter_grams", "Gramos de una letra"],
+  ["letter_diffuser_grams", "Gramos del difusor de una letra"], ["letter_price", "PVP fijo por letra"], ["margin_pct", "Margen %"], ["price_per_m", "PVP fijo/m"], ["url", "Dónde se compra"]];
 const PARTREF = [["board.part", "Artículo de la placa"], ["cables.connector_part", "Artículo del conector"],
   ["cables.cable_part", "Artículo del cable"], ["labour.part", "Artículo de la preparación"]];
 const getp = (o, path) => path.split(".").reduce((a, k) => a && a[k], o);
@@ -288,7 +289,7 @@ function renderEditor() {
     : `<input type="number" step="any" data-pr="${k}" value="${esc(DRAFT.printing[k] ?? "")}">`}</label>`).join("");
   $("printing").querySelectorAll("[data-pr]").forEach((el) => el.onchange = () => {
     const k = el.dataset.pr;
-    DRAFT.printing[k] = k === "url" ? el.value.trim() : el.value === "" ? (["margin_pct", "price_per_m"].includes(k) ? null : 0) : Number(el.value);
+    DRAFT.printing[k] = k === "url" ? el.value.trim() : el.value === "" ? (["margin_pct", "price_per_m", "letter_price"].includes(k) ? null : 0) : Number(el.value);
     if (k === "url") renderEditor();
     dirty();
   });

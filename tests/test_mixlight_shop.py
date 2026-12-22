@@ -472,3 +472,29 @@ def test_public_quote_is_simple():
     assert [e["label"] for e in r["extras"]] == ["Envío"] and r["extras"][0]["price"] == 6.9
     assert r["total"] == full["totals"]["total"] == round(sum(x["price"] for x in r["controllers"] + r["extras"]), 2)
     assert max(x["price"] for x in r["controllers"]) - min(x["price"] for x in r["controllers"]) < 0.1
+
+
+def test_letter_price():
+    """Letras: gramos × filamento o, si se pone, el PVP fijo por letra (con IVA)."""
+    st = settings(vat_pct=20.0, default_margin_pct=50.0)
+    lay = {"strips": [{"shape": "text", "text": "MIX LED", "leds": 60}]}
+    row = line(sp.quote(lay, None, st), "printed_letters")
+    assert row["qty"] == 6 and row["unit_price"] == round(145 * 20 / 1000 * 1.5 * 1.2, 2)
+    st["printing"]["letter_price"] = 7.5
+    row = line(sp.quote(lay, None, sp.validate_settings(st)), "printed_letters")
+    assert row["unit_price"] == 7.5 and row["total"] == 45.0 and row["unit_cost"] == 2.9
+
+
+def test_settings_saved_before_letters_are_kept():
+    old = copy.deepcopy(sp.DEFAULT_SETTINGS)
+    for k in ("letter_grams", "letter_diffuser_grams", "letter_price"):
+        del old["printing"][k]
+    old["printing"]["cost_per_kg"] = 33.0
+    st = sp.validate_settings(old)
+    assert st["printing"]["cost_per_kg"] == 33.0 and st["printing"]["letter_grams"] == 120.0
+
+
+def test_costs_panel_has_every_printing_field():
+    html = (WEB / "mixlight_costs.html").read_text(encoding="utf-8")
+    form = html[html.index("const PRINTING"):html.index("const PARTREF")]
+    assert not [k for k in sp.DEFAULT_SETTINGS["printing"] if f'["{k}"' not in form]

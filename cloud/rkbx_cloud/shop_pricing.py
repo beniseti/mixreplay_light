@@ -94,7 +94,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     # Perfil impreso en 3D, por metro (dato del usuario: 25 g cada 15 cm). Las verticales llevan además
     # la base cónica (100 g la de 160 mm, estimado con `cloud/tools/estimate_print_grams.py`).
     "printing": {"piece_cm": 15.0, "piece_grams": 25.0, "cost_per_kg": 20.0, "base_grams": 100.0,
-                 "letter_grams": 120.0, "letter_diffuser_grams": 25.0,
+                 "letter_grams": 120.0, "letter_diffuser_grams": 25.0, "letter_price": None,
                  "margin_pct": None, "price_per_m": None, "url": ""},
     # Artículos: coste unitario (ud, m o pedido) y, opcional, margen propio o PVP fijo (con IVA)
     "parts": {
@@ -331,12 +331,14 @@ def validate_settings(data: Any) -> dict:
     if out["finishes"] and out["finishes"][0]["straight_only"]:
         bad("El primer perfil tiene que servir para todas las formas ({field})", field="finishes")
     pr = out.get("printing") if isinstance(out.get("printing"), dict) else {}
+    pr = {**DEFAULT_SETTINGS["printing"], **pr}     # ajustes guardados antes de las letras
     out["printing"] = {"piece_cm": number("printing.piece_cm", pr.get("piece_cm"), 1, 1000),
                        **{k: number(f"printing.{k}", pr.get(k), 0, 1e5) for k in ("piece_grams", "cost_per_kg",
                                                                                 "base_grams", "letter_grams",
                                                                                 "letter_diffuser_grams")},
                        "margin_pct": number("printing.margin_pct", pr.get("margin_pct"), -100, 1000, optional=True),
                        "price_per_m": number("printing.price_per_m", pr.get("price_per_m"), optional=True),
+                       "letter_price": number("printing.letter_price", pr.get("letter_price"), optional=True),
                        "url": link("printing.url", pr.get("url"))}
     out["psus"] = items("psus", {"volts": n(1, 48), "watts": n(1, 5000), "cost": n(),
                                  "margin_pct": n(-100, 1000, True), "price": n(0, 1e7, True), "url": link})
@@ -627,7 +629,7 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
         cart.add("printed_letters", "Printed LED letters (with diffuser)" if lang == "en" else
                  "Letras impresas (con difusor)", "ud", sum(r["letters"] for r in rows),
                  (printing["letter_grams"] + printing["letter_diffuser_grams"]) * per_g, printing["margin_pct"],
-                 kind="finish", url=printing.get("url"))
+                 printing["letter_price"], kind="finish", url=printing.get("url"))
         if caps:
             cart.add_part("end_cap", caps, "finish")
         if clips:
