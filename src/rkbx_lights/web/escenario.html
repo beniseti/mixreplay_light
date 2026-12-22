@@ -269,7 +269,8 @@ function showPanel() {
     const s = L.strips[fi];
     $("angleInfo").textContent = t("Girada {deg}°", { deg: Math.round((s.angle || 0) * 10) / 10 });
     const b = L.controllers[s.controller || 0] || {};
-    $("boardInfo").textContent = t("Conectada a {board} · pin {pin}", { board: b.name || t("Placa {n}", { n: (s.controller || 0) + 1 }), pin: s.pin ?? "?" });
+    const board = b.name || t("Placa {n}", { n: (s.controller || 0) + 1 });      // el pin, solo en el PC
+    $("boardInfo").textContent = local ? t("Conectada a {board} · pin {pin}", { board, pin: s.pin ?? "?" }) : t("Conectada a {board}", { board });
     const curvy = s.shape === "arc" || s.shape === "corner";
     $("bendField").hidden = !curvy; $("sideFlip").hidden = !curvy;
     $("splitField").hidden = s.shape !== "corner";

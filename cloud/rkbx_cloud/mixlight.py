@@ -256,7 +256,7 @@ def register(app: FastAPI, auth: Callable) -> None:
     @app.get(BASE + "/api/sessions")
     def ml_sessions(request: Request):
         with Session_() as db:
-            mine = mixlight_demo.preview_list(db, auth(request, db, required=False))
+            mine = mixlight_demo.preview_list(s, db, auth(request, db, required=False))
             cs = _demo(db)
             if cs is None or "mixer" not in (cs.files or {}):
                 return api_json(mine)

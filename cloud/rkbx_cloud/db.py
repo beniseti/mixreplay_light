@@ -225,7 +225,7 @@ class MixlightStage(Base):
 
 class LightDemo(Base):
     """Sesión subida en la web para verla con luces (/mixlight/prueba/). El audio y el resultado se borran a
-    los `light_demo_days`; la fila se queda sin nombre (`expired`/`deleted`) para el límite y las métricas."""
+    las `light_demo_hours`; la fila se queda sin nombre (`expired`/`deleted`) para el límite y las métricas."""
     __tablename__ = "light_demos"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)

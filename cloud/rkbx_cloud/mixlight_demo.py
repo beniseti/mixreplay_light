@@ -8,7 +8,8 @@ correo, pero no tener la app ni un programa de DJ.
   ``python -m rkbx_cloud storage-cors``).
 - El análisis va de uno en uno en un hilo, y cada uno en un **proceso aparte** (``rkbx_lights.set_show``) sin
   las variables del servidor: un archivo dañado no lo tumba y la memoria se devuelve al acabar.
-- Privado: solo lo ve su dueño. Audio y luces se borran a los ``light_demo_days``.
+- Privado: solo lo ve su dueño. De una grabación larga se usan los últimos
+  ``light_demo_minutes`` y el original se borra al analizarla. Audio y luces se borran a las ``light_demo_hours``.
 
 API: ``GET/POST /mixlight/api/light-demos``, ``POST …/<id>/complete``, ``DELETE …/<id>``, ``GET …/<id>/file``.
 """
@@ -23,6 +24,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from datetime import datetime, timedelta
 from html import escape
 from pathlib import Path
@@ -47,6 +49,8 @@ PREFIX = "luz-"                              # id de una prueba en la vista prev
 WINDOW_DAYS = 30                             # el límite por cuenta cuenta lo de estos días
 MAX_TRIES_DAY = 12                           # subidas empezadas en un día (aunque fallen)
 TIMEOUT_S = 15 * 60
+UPLOAD_START_S = 15 * 60                     # la subida tiene que empezar en este tiempo
+CLEANUP_EVERY_S = 5 * 60
 ACTIVE = ("uploading", "queued", "working")
 GONE = ("expired", "deleted")
 # extensión → tipo (los que abren tanto los navegadores como libsndfile)
@@ -79,13 +83,16 @@ def forget(storage: Storage, d: LightDemo, status: str) -> None:
     d.status, d.name, d.summary, d.result = status, "", None, None
 
 
+def expires(s: Settings, d: LightDemo) -> datetime:
+    """Cuándo se borra (`created_at` pasa a ser la hora en que acabó la subida)."""
+    return aware(d.created_at) + timedelta(hours=s.light_demo_hours)
+
+
 def cleanup(s: Settings, db, storage: Storage, now: datetime | None = None) -> int:
     now = now or utcnow()
     n = 0
     for d in db.scalars(select(LightDemo).where(LightDemo.status.not_in(GONE))).all():
-        age = now - aware(d.created_at)
-        if age > timedelta(days=s.light_demo_days) or \
-                (d.status == "uploading" and age > timedelta(hours=s.stale_upload_hours)):
+        if now >= expires(s, d):
             forget(storage, d, "expired")
             n += 1
     db.flush()
@@ -99,36 +106,37 @@ def used(db, user: User, now: datetime | None = None) -> int:
         LightDemo.generated.is_(True) | LightDemo.status.in_(("queued", "working")))) or 0
 
 
-def rows(db, user: User) -> list[LightDemo]:
-    return list(db.scalars(select(LightDemo).where(LightDemo.user_id == user.id, LightDemo.status.not_in(GONE))
-                           .order_by(LightDemo.created_at.desc())).all())
+def rows(s: Settings, db, user: User) -> list[LightDemo]:
+    now = utcnow()
+    return [d for d in db.scalars(select(LightDemo).where(LightDemo.user_id == user.id, LightDemo.status.not_in(GONE))
+                                  .order_by(LightDemo.created_at.desc())).all() if now < expires(s, d)]
 
 
 def public(s: Settings, d: LightDemo) -> dict:
     return {"id": d.id, "name": d.name, "status": d.status, "mode": d.mode, "size": d.size,
             "error": i18n.t(ERRORS.get(d.error, ERRORS["failed"])) if d.status == "error" else None,
             "created_at": aware(d.created_at).isoformat(), "summary": d.summary,
-            "expires_at": (aware(d.created_at) + timedelta(days=s.light_demo_days)).isoformat(),
+            "expires_at": expires(s, d).isoformat(),
             "preview": f"{PREFIX}{d.id}"}
 
 
-def export(db, user: User) -> list[dict]:
+def export(s: Settings, db, user: User) -> list[dict]:
     return [{"name": d.name, "created_at": aware(d.created_at).isoformat(), "status": d.status,
-             "summary": d.summary} for d in rows(db, user)]
+             "summary": d.summary} for d in rows(s, db, user)]
 
 
 # ------------------------------------------------------------ vista previa
-def preview_list(db, user: User | None) -> list[dict]:
+def preview_list(s: Settings, db, user: User | None) -> list[dict]:
     if user is None:
         return []
     return [{"id": PREFIX + d.id, "title": d.name, "started_at": aware(d.created_at).isoformat(),
              "duration_s": (d.summary or {}).get("duration_s"), "has_audio": True, "own": True}
-            for d in rows(db, user) if d.status == "ready"]
+            for d in rows(s, db, user) if d.status == "ready"]
 
 
 def preview_session(s: Settings, db, storage: Storage, user: User | None, sid: str) -> dict:
     d = db.get(LightDemo, sid[len(PREFIX):])
-    if d is None or user is None or d.user_id != user.id or d.status != "ready":
+    if d is None or user is None or d.user_id != user.id or d.status != "ready" or utcnow() >= expires(s, d):
         raise ServiceError(404, "No existe")
     mix = json.loads(d.result)["mix"]
     at = aware(d.created_at).isoformat()
@@ -200,6 +208,7 @@ class Worker:
             key, mode = d.key, d.mode
         with tempfile.TemporaryDirectory(prefix="luces-") as tmp:
             src, dst = Path(tmp) / Path(key).name, Path(tmp) / "out.json"
+            cut = Path(tmp) / "recorte.flac"
             self.storage.copy_to(key, src)
             # Sin claves ni contraseñas del servidor: el proceso abre archivos de desconocidos
             env = {k: v for k, v in os.environ.items() if k in ("PATH", "SYSTEMROOT", "TEMP", "TMP", "LANG")}
@@ -207,19 +216,19 @@ class Worker:
                        OPENBLAS_NUM_THREADS="1", RKBX_ADDONS="none")
             try:
                 res = subprocess.run([sys.executable, "-m", "rkbx_lights.set_show", str(src), str(dst), "--mode", mode,
-                                      "--max-seconds", str(self.s.light_demo_max_s)],
+                                      "--max-seconds", str(self.s.light_demo_minutes * 60), "--trimmed", str(cut)],
                                      cwd=tmp, env=env, capture_output=True, timeout=TIMEOUT_S,
                                      creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             except subprocess.TimeoutExpired:
                 log.warning("Demo de luces %s: más de %s s", did, TIMEOUT_S)
                 return self._finish(did, None, "failed")
             out = json.loads(dst.read_text(encoding="utf-8")) if dst.is_file() else {}
-        if res.returncode != 0 or "mix" not in out:
-            log.warning("Demo de luces %s: %s", did, res.stderr.decode(errors="replace")[-500:])
-            return self._finish(did, None, out.get("error") or "failed")
-        self._finish(did, out, None)
+            if res.returncode != 0 or "mix" not in out:
+                log.warning("Demo de luces %s: %s", did, res.stderr.decode(errors="replace")[-500:])
+                return self._finish(did, None, out.get("error") or "failed")
+            self._finish(did, out, None, cut if out["summary"]["truncated"] else None)
 
-    def _finish(self, did: str, out: dict | None, error: str | None) -> None:
+    def _finish(self, did: str, out: dict | None, error: str | None, cut: Path | None = None) -> None:
         with self.Session_() as db:
             d = db.get(LightDemo, did)
             if d is None or d.status != "working":           # la borró mientras se analizaba
@@ -228,10 +237,33 @@ class Worker:
                 d.status, d.error = "error", error
                 self.storage.delete_prefix(folder(d))
             else:
+                if cut is not None:                          # solo se guarda el trozo usado, no la grabación entera
+                    old, key = d.key, f"{folder(d)}recorte.flac"
+                    self.storage.put_file(key, cut, TYPES["flac"])
+                    db.refresh(d)
+                    if d.status != "working":                # la borró mientras se guardaba
+                        self.storage.delete_prefix(folder(d))
+                        return
+                    self.storage.delete(old)
+                    d.key, d.content_type, d.size = key, TYPES["flac"], cut.stat().st_size
                 d.status, d.generated, d.summary = "ready", True, out["summary"]
                 d.result = json.dumps({"mix": out["mix"], "show": out["show"]}, ensure_ascii=False,
                                       separators=(",", ":"))
             db.commit()
+
+
+def start_cleanup(s: Settings, Session_, storage: Storage) -> None:
+    """Borra lo caducado cada pocos minutos (la limpieza general pasa cada varias horas)."""
+    def loop():
+        while True:
+            try:
+                with Session_() as db:
+                    if cleanup(s, db, storage):
+                        db.commit()
+            except Exception:  # noqa: BLE001
+                log.exception("Limpieza de la demo de luces")
+            time.sleep(CLEANUP_EVERY_S)
+    threading.Thread(target=loop, name="light-demos-cleanup", daemon=True).start()
 
 
 # ------------------------------------------------------------ rutas
@@ -247,7 +279,7 @@ def register(app: FastAPI, auth, require_confirmed) -> None:
 
     def own(db, user: User, did: str) -> LightDemo:
         d = db.get(LightDemo, did)
-        if d is None or d.user_id != user.id or d.status in GONE:
+        if d is None or d.user_id != user.id or d.status in GONE or utcnow() >= expires(s, d):
             raise ServiceError(404, "No existe")
         return d
 
@@ -270,13 +302,13 @@ def register(app: FastAPI, auth, require_confirmed) -> None:
     def demo_list(request: Request):
         with Session_() as db:
             user = auth(request, db, required=False)
-            out = {"logged_in": user is not None, "max_s": s.light_demo_max_s, "max_bytes": s.light_demo_max_bytes,
-                   "days": s.light_demo_days, "max": s.light_demo_max, "window_days": WINDOW_DAYS,
+            out = {"logged_in": user is not None, "minutes": s.light_demo_minutes, "max_bytes": s.light_demo_max_bytes,
+                   "hours": s.light_demo_hours, "max": s.light_demo_max, "window_days": WINDOW_DAYS,
                    "types": sorted(TYPES), "demos": []}
             if user is not None:
                 out.update(email=user.email, email_confirmed=user.email_confirmed_at is not None,
                            left=max(0, s.light_demo_max - used(db, user)),
-                           demos=[public(s, d) for d in rows(db, user) if d.status != "uploading"])
+                           demos=[public(s, d) for d in rows(s, db, user) if d.status != "uploading"])
             return api(out)
 
     @app.post(API)
@@ -302,7 +334,7 @@ def register(app: FastAPI, auth, require_confirmed) -> None:
         with Session_() as db:
             user = auth(request, db)
             require_confirmed(user)
-            for d in rows(db, user):                       # subidas a medias: se sustituyen
+            for d in rows(s, db, user):                       # subidas a medias: se sustituyen
                 if d.status == "uploading":
                     forget(store, d, "expired")
             db.flush()
@@ -318,16 +350,20 @@ def register(app: FastAPI, auth, require_confirmed) -> None:
             db.flush()
             d.key = f"{folder(d)}audio.{ext}"
             db.commit()
-            return api({"id": d.id, "upload": store.upload_target(d.key, d.content_type, size, s.upload_url_ttl_s)}, 201)
+            return api({"id": d.id, "upload": store.upload_target(d.key, d.content_type, size, UPLOAD_START_S)}, 201)
 
     @app.post(API + "/{did}/complete")
     def demo_complete(request: Request, did: str):
         with Session_() as db:
             user = auth(request, db)
+            late = db.get(LightDemo, did)
+            if late is not None and late.user_id == user.id and late.status in GONE:
+                store.delete_prefix(folder(late))            # la subida acabó después de caducar
             d = own(db, user, did)
             if d.status == "uploading":
                 if store.size(d.key) != d.size:
                     raise ServiceError(409, "La subida no ha terminado. Vuelve a intentarlo.")
+                d.created_at = utcnow()                      # el plazo cuenta desde que está guardada
                 if looks_like_audio(store.read(d.key, 0, 15), d.key.rpartition(".")[2]):
                     d.status = "queued"
                 else:

@@ -46,6 +46,10 @@ class Storage:
         """Copia el archivo al disco sin cargarlo en memoria."""
         raise NotImplementedError
 
+    def put_file(self, key: str, src: Path, content_type: str) -> None:
+        """Guarda un archivo del disco sin cargarlo en memoria."""
+        raise NotImplementedError
+
     def delete(self, key: str) -> None:
         raise NotImplementedError
 
@@ -102,6 +106,12 @@ class LocalStorage(Storage):
     def copy_to(self, key, dest):
         import shutil
         shutil.copyfile(self.path(key), dest)
+
+    def put_file(self, key, src, content_type):
+        import shutil
+        dest = self.path(key)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, dest)
 
     def delete(self, key):
         try:
@@ -162,6 +172,9 @@ class S3Storage(Storage):
 
     def copy_to(self, key, dest):
         self.s3.download_file(self.bucket, key, str(dest))
+
+    def put_file(self, key, src, content_type):
+        self.s3.upload_file(str(src), self.bucket, key, ExtraArgs={"ContentType": content_type})
 
     def allow_browser_uploads(self, origin: str) -> bool:
         """CORS del bucket: deja que la web (`origin`) suba con PUT desde el navegador. Conserva las

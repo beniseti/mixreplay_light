@@ -188,7 +188,7 @@ def test_limits_and_bad_files(tmp_path, monkeypatch, audio):
     with app.state.sessionmaker() as db:
         u = db.query(User).one()
         db.add(LightDemo(user_id=u.id, name="Vieja", key="u/x/a.wav", content_type="audio/wav", size=1, status="ready",
-                         generated=True, summary={}, result="{}", created_at=utcnow() - timedelta(days=8)))
+                         generated=True, summary={}, result="{}", created_at=utcnow() - timedelta(minutes=121)))
         db.commit()
         r = c.post(API, headers=H, json={"name": "a.wav", "size": 100})
         assert r.status_code == 409 and r.json()["code"] == "demo_limit"
@@ -196,6 +196,42 @@ def test_limits_and_bad_files(tmp_path, monkeypatch, audio):
         db.commit()
         old = db.query(LightDemo).filter_by(generated=True).one()
         assert (old.status, old.name, old.result) == ("expired", "", None)
+
+
+def test_long_recording_keeps_only_the_end(tmp_path, monkeypatch, audio):
+    """De una grabación larga se usan y se guardan los últimos minutos (se recorta por delante)."""
+    s, app, client = web(tmp_path, monkeypatch, light_demo_minutes=0.75)
+    c = client()
+    register(c)
+    d = wait(c, upload(c, audio))
+    assert d["status"] == "ready" and d["summary"]["truncated"] and d["summary"]["duration_s"] == 45
+    files = [p for p in (tmp_path / "st").rglob("*") if p.is_file()]
+    assert [p.name for p in files] == ["recorte.flac"]                             # el original no se conserva
+    kept, _ = sf.read(files[0])
+    whole, _ = sf.read(io.BytesIO(audio))
+    assert len(kept) == 45 * SR and np.abs(kept - whole[-len(kept):]).max() < 1e-3
+    p = c.get(f"/mixlight/api/session/{d['preview']}").json()
+    assert p["session"]["audio"]["duration_s"] == 45 and c.get(p["audio_url"]).content[:4] == b"fLaC"
+
+
+def test_gone_after_two_hours(tmp_path, monkeypatch, audio):
+    from rkbx_cloud import mixlight_demo as md
+    from rkbx_cloud.db import LightDemo, utcnow
+    s, app, client = web(tmp_path, monkeypatch)
+    assert (s.light_demo_minutes, s.light_demo_hours) == (15, 2)
+    c = client()
+    register(c)
+    d = wait(c, upload(c, audio))
+    with app.state.sessionmaker() as db:
+        assert md.cleanup(s, db, app.state.storage, utcnow() + timedelta(minutes=115)) == 0
+        db.query(LightDemo).one().created_at = utcnow() - timedelta(hours=2, seconds=1)
+        db.commit()
+        # Antes de que pase la limpieza ya no se puede ver
+        assert c.get(API).json()["demos"] == [] and c.get("/mixlight/api/sessions").json() == []
+        assert c.get(f"/mixlight/api/session/{d['preview']}").status_code == 404
+        assert c.get(f"{API}/{d['id']}/file").status_code == 404
+        assert md.cleanup(s, db, app.state.storage) == 1
+    assert not [p for p in (tmp_path / "st").rglob("*") if p.is_file()]
 
 
 def test_needs_confirmed_email_and_comes_back(tmp_path, monkeypatch):

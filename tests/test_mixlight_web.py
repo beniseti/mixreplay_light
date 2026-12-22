@@ -381,3 +381,11 @@ def test_pick_an_example_stage(client):
         page.wait_for_timeout(500)
         b.close()
     assert not errors
+
+
+def test_landing_shows_no_configuration():
+    """La portada no enseña parámetros de los efectos, sus nombres internos ni pines (pedido del usuario)."""
+    from pathlib import Path
+    html = (Path(__file__).parents[1] / "cloud/rkbx_cloud/web/mixlight.html").read_text(encoding="utf-8")
+    for bad in ("ESP32", "cat.pins", "paramsText", "esc(e.id)"):
+        assert bad not in html

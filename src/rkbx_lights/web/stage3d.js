@@ -417,7 +417,7 @@ export function createStage(target, layout, opts = {}) {
         const e = new THREE.LineSegments(new THREE.EdgesGeometry(box.geometry), new THREE.LineBasicMaterial({ color: chosen ? AMBER : col }));
         e.position.copy(box.position);
         itemGroup.add(e);
-        if (o.labels) { const lab = textSprite(`ESP32 · ${c.name || ""}`, BOARD_COLORS[i % BOARD_COLORS.length], 26); lab.position.set(box.position.x, 0.2, box.position.z); itemGroup.add(lab); }
+        if (o.labels) { const lab = textSprite(c.name || `${i + 1}`, BOARD_COLORS[i % BOARD_COLORS.length], 26); lab.position.set(box.position.x, 0.2, box.position.z); itemGroup.add(lab); }
         L.strips.forEach((s) => {
           if ((s.controller || 0) !== i) return;
           const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(box.position.x, 0.04, box.position.z), point3(s, 0, st)]);

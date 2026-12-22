@@ -78,12 +78,10 @@
   .fx article { padding: 18px 18px 20px; border-right: 1px solid var(--ml-line-2); border-bottom: 1px solid var(--ml-line-2); }
   .fx canvas { display: block; width: 100%; height: 44px; background: #050302; border-radius: 3px; }
   .fx h3 { margin: 16px 0 4px; font-size: 22px; }
-  .fx .id { font: 500 11px/1 var(--ml-font-mono); color: var(--ml-muted); }
   .fx p { margin: 8px 0 10px; font-size: 14px; color: var(--ml-muted); }
   .tags { display: flex; flex-wrap: wrap; gap: 6px; font: 500 11px/1 var(--ml-font-mono); letter-spacing: 0; }
   .tags span { color: var(--ml-amber); }
   .tags span.t2 { color: var(--ml-warm-white); }
-  .params { margin-top: 10px; font: 400 12px/1.6 var(--ml-font-mono); color: var(--ml-muted); }
 
   /* Montaje */
   .rigspec { display: grid; grid-template-columns: 1.1fr 1fr; gap: 48px; }
@@ -94,7 +92,6 @@
   .shapes figure { margin: 0; text-align: center; }
   .shapes canvas { width: 100%; aspect-ratio: 1; background: #050302; border: 1px solid var(--ml-line-2); border-radius: 4px; }
   .shapes figcaption { margin-top: 6px; font: 600 15px/1.2 var(--ml-font-display); letter-spacing: .04em; }
-  .pins { margin-top: 24px; font: 400 13px/1.7 var(--ml-font-mono); color: var(--ml-muted); }
 
   /* Editores y requisitos */
   .mods { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
@@ -187,7 +184,7 @@
     <div class="steps">
       <div><span class="n">01</span><h3>Qué suena</h3><p>Mixlight lee de tu programa de DJ el tema de cada deck, su posición y el fader. Manda el deck con el fader más alto; si empatan, el último que entró.</p></div>
       <div><span class="n">02</span><h3>Dónde está</h3><p>Con la rejilla de beats, las frases y la energía de graves, medios y agudos del análisis del tema, cada parte del tema recibe un papel: intro, groove, subida, drop…</p></div>
-      <div><span class="n">03</span><h3>A tiempo</h3><p>Cada efecto sale por Wi-Fi a las placas ESP32 en su beat. Los efectos rítmicos se resincronizan en cada compás, aunque muevas el pitch.</p></div>
+      <div><span class="n">03</span><h3>A tiempo</h3><p>Cada efecto sale por Wi-Fi a los controladores en su beat. Los efectos rítmicos se resincronizan en cada compás, aunque muevas el pitch.</p></div>
     </div>
   </div>
 </section>
@@ -210,7 +207,7 @@
   <div class="wrap">
     <header>
       <div><p class="kicker">Efectos</p><h2>Lo que hace cada uno</h2></div>
-      <p>Los efectos de fondo se quedan hasta el siguiente cambio; los temporales duran lo que se indique y vuelven al fondo. Los colores de la vista previa son de ejemplo.</p>
+      <p>Los efectos de fondo se quedan hasta el siguiente cambio; los temporales duran un momento y vuelven al fondo. Los colores de la vista previa son de ejemplo.</p>
     </header>
     <div class="fx" id="fx"></div>
   </div>
@@ -226,7 +223,6 @@
       <div class="limits" id="limits"></div>
       <div>
         <div class="shapes" id="shapes"></div>
-        <p class="pins" id="pins"></p>
       </div>
     </div>
   </div>
@@ -287,9 +283,9 @@
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const T = {
     background: "De fondo", temporary: "Temporal", beat: "Al beat", open: "Abrir",
-    none: "ninguno", variants: "se alternan", boards: "placas", perBoard: "tiras por placa", strips: "tiras en total",
+    none: "ninguno", variants: "se alternan", boards: "controladores", perBoard: "tiras por controlador", strips: "tiras en total",
     zones: "zonas", pixels: "puntos de luz por tira", parts: "partes por tira",
-    pins: "Pines del ESP32 para las tiras", fallback: "Mientras se prepara un tema", idle: "Sin nada sonando",
+    fallback: "Mientras se prepara un tema", idle: "Sin nada sonando",
   };
 
   fetch("/api/v1/session", {credentials: "same-origin", headers: {"X-Lang": LANG}}).then((r) => r.json()).then((d) => {
@@ -321,9 +317,6 @@
     });
   }
 
-  function paramsText(p) {
-    return Object.entries(p || {}).map(([k, v]) => `${k}: ${v}`).join(" · ");
-  }
 
   fetch("/mixlight/api/catalog").then((r) => r.json()).then((cat) => {
     const fxById = Object.fromEntries(cat.effects.map((e) => [e.id, e]));
@@ -348,9 +341,8 @@
       const el = document.createElement("article");
       const tags = [e.background ? T.background : T.temporary, e.beat ? T.beat : ""].filter(Boolean)
         .map((t, i) => `<span class="${i ? "t2" : ""}">${esc(t)}</span>`).join("");
-      el.innerHTML = `<canvas></canvas><h3>${esc(L(e.name))}</h3><span class="id">${esc(e.id)}</span>` +
-        `<p>${esc(L(e.description))}</p><div class="tags">${tags}</div>` +
-        `<div class="params">${esc(paramsText(e.params))}</div>`;
+      el.innerHTML = `<canvas></canvas><h3>${esc(L(e.name))}</h3>` +
+        `<p>${esc(L(e.description))}</p><div class="tags">${tags}</div>`;
       $("fx").appendChild(el);
       return {e, cv: el.querySelector("canvas"), st: null, t0: 0};
     });
@@ -365,12 +357,11 @@
       return FX.state(e.id, p, start, {bpm: BPM, base: FX.state("color", {color: "#2a1a08"}, 0)});
     }
 
-    // ---- Montaje: límites, formas y pines
+    // ---- Montaje: límites y formas
     const lim = cat.limits;
     $("limits").innerHTML = [[lim.boards, T.boards], [lim.strips_per_board, T.perBoard], [lim.strips, T.strips],
       [lim.zones, T.zones], [lim.pixels_per_strip, T.pixels], [lim.segments_per_strip, T.parts]]
       .map(([n, t]) => `<div><b>${n}</b><span>${esc(t)}</span></div>`).join("");
-    $("pins").textContent = `${T.pins}: ${cat.pins.safe.join(", ")}`;
     $("shapes").innerHTML = cat.shapes.map((s) => `<figure title="${esc(L(s.description))}"><canvas data-shape="${esc(s.id)}"></canvas><figcaption>${esc(L(s.name))}</figcaption></figure>`).join("");
     function shapePoints(id, n) {
       const pts = [];

@@ -92,6 +92,8 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
                         log.exception("Offsets de GitHub")
                     time.sleep(s.offsets_sync_minutes * 60)
             threading.Thread(target=_sync_loop, name="offsets-sync", daemon=True).start()
+        from . import mixlight_demo as demo
+        demo.start_cleanup(s, Session_, store)  # las grabaciones de la demo de luces duran muy poco
         app.state.light_demos.resume()          # análisis que quedaron a medias al reiniciar
         yield
 
@@ -953,7 +955,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
                    "created_at": aware(user.created_at).isoformat(),
                    "sessions": [json.loads(cs.data or "{}") | {"cloud_id": cs.id}
                                 for cs in user.sessions if cs.status == "ready"],
-                   "light_demos": mixlight_demo.export(db, user)}
+                   "light_demos": mixlight_demo.export(s, db, user)}
             return JSONResponse(out, headers={"Content-Disposition": 'attachment; filename="mi-cuenta.json"'})
 
     @app.post("/api/v1/account/delete")

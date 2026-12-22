@@ -112,7 +112,8 @@ function fire(e, bpm, label) {
   const cmd = { fx: e.fx };
   for (const [k, v] of Object.entries(e.params || {})) cmd[k] = v === "live" ? Math.round(bpm * 10) / 10 : v;
   if (P.stage) P.stage.applyCommand(cmd);
-  P.lastFx = `${e.fx}${cmd.color ? " · " + cmd.color : ""}${cmd.zones && cmd.zones !== "all" ? " · " + cmd.zones : ""}`;
+  if (WEB) P.lastFx = NAMES[e.fx] || e.fx;                  // en la web, solo el nombre del efecto
+  else P.lastFx = `${e.fx}${cmd.color ? " · " + cmd.color : ""}${cmd.zones && cmd.zones !== "all" ? " · " + cmd.zones : ""}`;
   if (label) P.lastFx += ` — ${label}`;
 }
 function step() {
@@ -227,7 +228,7 @@ async function openSession(id) {
   const first = P.data.loads[0]; seek(first ? Math.max(0, first.t) : 0);
 }
 // En la web: invitar a subir una sesión propia (hace falta cuenta) y, si ya es la suya, al controlador
-let WEB = false;
+let WEB = false, NAMES = {};
 function invite(own) {
   $("#invite").hidden = false;
   $("#inviteTitle").textContent = t(own ? "Así queda tu sesión." : "¿Cómo quedaría tu sesión?");
@@ -245,6 +246,7 @@ async function init() {
   const demo = info.mode !== "local";
   WEB = demo;
   if (demo) invite(false);
+  if (demo) api("catalog").then((c) => { for (const e of c.effects) NAMES[e.id] = e.name[LANG] || e.name.es; }).catch(() => {});
   const layout = demo ? await loadStage(pickedStage()).catch(() => null) : await api("layout").catch(() => null);
   const lay = fillDefaults((layout && layout.layout ? layout.layout : layout) || {});
   if (lay) P.stage = createStage($("#stage"), lay, { view: "3d", editable: false, showBoards: false, labels: false,

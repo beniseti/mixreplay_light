@@ -131,7 +131,7 @@ function status(d) {
   if (d.status === "error") return `<span class="bad">${esc(d.error)}</span>`;
   const s = d.summary, lo = Math.round(s.bpm_min), hi = Math.round(s.bpm_max), bpm = lo === hi ? lo : `${lo}–${hi}`;
   return [fmtDur(s.duration_s), `${bpm} BPM`, plural(s.drops, "drop", "drops"), plural(s.events, "cambio de luces", "cambios de luces"),
-    s.truncated ? "solo el principio" : "", `se borra el ${new Date(d.expires_at).toLocaleDateString(LOCALE, {day: "numeric", month: "long"})}`].filter(Boolean).join(" · ");
+    s.truncated ? `los últimos ${INFO.minutes} minutos` : "", `se borra a las ${new Date(d.expires_at).toLocaleTimeString(LOCALE, {hour: "2-digit", minute: "2-digit"})}`].filter(Boolean).join(" · ");
 }
 function render() {
   const busy = !!XHR;
@@ -140,9 +140,9 @@ function render() {
   $("up").hidden = !INFO.logged_in || !INFO.email_confirmed;
   $("email").textContent = INFO.email || "";
   const mb = INFO.max_bytes / 1e9;
-  if (!FILE) $("fileInfo").textContent = `WAV, FLAC, MP3 u OGG, hasta ${mb.toLocaleString(LOCALE)} GB. Usamos los primeros ${Math.round(INFO.max_s / 60)} minutos.`;
+  if (!FILE) $("fileInfo").textContent = `WAV, FLAC, MP3 u OGG, hasta ${mb.toLocaleString(LOCALE)} GB. Si dura más de ${INFO.minutes} minutos, usamos los últimos ${INFO.minutes}.`;
   $("left").textContent = INFO.left > 0 ? `Te quedan ${INFO.left} de ${INFO.max} pruebas este mes.` : `Ya has usado tus ${INFO.max} pruebas de este mes.`;
-  $("terms").textContent = `Sube solo música que puedas usar. La grabación y sus luces son privadas y se borran a los ${INFO.days} días.`;
+  $("terms").textContent = `Sube solo música que puedas usar. La grabación y sus luces son privadas y se borran a las ${INFO.hours} horas.`;
   $("send").disabled = busy || !FILE || !(INFO.left > 0);
   $("mine").hidden = !INFO.demos.length;
   $("next").hidden = !INFO.demos.some((d) => d.status === "ready");

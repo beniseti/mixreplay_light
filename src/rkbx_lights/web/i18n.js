@@ -80,6 +80,7 @@ export const EN = {
   "Girar a la izquierda": "Turn left",
   "Girar a la derecha": "Turn right",
   "También con Ctrl + rueda del ratón (Mayús = de 5 en 5)": "Also with Ctrl + mouse wheel (Shift = 5 at a time)",
+  "Conectada a {board}": "Connected to {board}",
   "Conectada a {board} · pin {pin}": "Connected to {board} · pin {pin}",
   "⇄ Cambiar el sentido": "⇄ Swap direction",
   "El cable de datos entra por el otro extremo (la flecha cambia de lado)": "The data cable goes in at the other end (the arrow swaps sides)",

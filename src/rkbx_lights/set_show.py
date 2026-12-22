@@ -49,11 +49,14 @@ class SetError(RuntimeError):
 
 
 # --- audio → columnas ----------------------------------------------------------------------------
-def read_columns(path: str | Path, max_seconds: float) -> tuple[dict[str, list[float]], float, bool]:
-    """(columnas por banda, segundos analizados, si el archivo era más largo)."""
+def read_columns(path: str | Path, max_seconds: float,
+                 trimmed: str | Path | None = None) -> tuple[dict[str, list[float]], float, bool]:
+    """(columnas por banda, segundos analizados, si el archivo era más largo). De una grabación más larga se
+    usa solo el final (se recorta por delante) y, con ``trimmed``, ese trozo se guarda en FLAC."""
     import numpy as np
     import soundfile as sf
     parts: dict[str, list] = {name: [] for name, _lo, _hi in BANDS}
+    out = None
     try:
         with sf.SoundFile(str(path)) as f:
             sr0 = f.samplerate
@@ -69,6 +72,17 @@ def read_columns(path: str | Path, max_seconds: float) -> tuple[dict[str, list[f
             window = np.hanning(win).astype(np.float32)
             limit = int(max_seconds * sr0)
             block = k * 262144
+            total = f.frames
+            if not 0 <= total <= 48 * 3600 * sr0:          # la cabecera no lo dice bien: se cuenta
+                total = 0
+                while n := len(f.read(block, dtype="float32", always_2d=True)):
+                    total += n
+                f.seek(0)
+            longer = total > limit
+            if longer:
+                f.seek(total - limit)
+                if trimmed is not None:
+                    out = sf.SoundFile(str(trimmed), "w", sr0, f.channels, format="FLAC", subtype="PCM_16")
             buf = np.zeros(0, dtype=np.float32)
             buf_start = 0                                  # muestra (ya reducida) del principio de buf
             col = done = 0
@@ -77,7 +91,10 @@ def read_columns(path: str | Path, max_seconds: float) -> tuple[dict[str, list[f
                 if not len(x):
                     break
                 done += len(x)
-                x = np.nan_to_num(x.mean(axis=1))
+                x = np.nan_to_num(x)
+                if out is not None:
+                    out.write(np.clip(x, -1.0, 1.0))
+                x = x.mean(axis=1)
                 x = x[: len(x) // k * k].reshape(-1, k).mean(axis=1) if k > 1 else x
                 buf = np.concatenate([buf, x])
                 last = int((buf_start + len(buf) - win) * COLUMNS_PER_SECOND / sr)   # última columna entera
@@ -93,11 +110,13 @@ def read_columns(path: str | Path, max_seconds: float) -> tuple[dict[str, list[f
                 col = last + 1
                 keep = int(math.floor(col * sr / COLUMNS_PER_SECOND)) - buf_start
                 buf, buf_start = buf[keep:], buf_start + keep
-            longer = done >= limit and len(f.read(1)) > 0
     except SetError:
         raise
     except Exception as exc:  # noqa: BLE001  (archivo dañado o formato que libsndfile no conoce)
         raise SetError("unreadable", str(exc)) from exc
+    finally:
+        if out is not None:
+            out.close()
     seconds = done / sr0
     if seconds < MIN_SECONDS or not parts["low"]:
         raise SetError("too_short", f"{seconds:.1f} s")
@@ -249,9 +268,10 @@ def color_parts(show: LightShow, analysis, seed: int) -> LightShow:
     return show
 
 
-def analyze_set(path: str | Path, mode: str = "energia", max_seconds: float = 3600.0) -> dict:
+def analyze_set(path: str | Path, mode: str = "energia", max_seconds: float = 900.0,
+                trimmed: str | Path | None = None) -> dict:
     """Todo lo que necesita la vista previa (`mix`, como una sesión grabada) y el archivo de luces."""
-    cols, seconds, longer = read_columns(path, max_seconds)
+    cols, seconds, longer = read_columns(path, max_seconds, trimmed)
     env = onset_envelope(cols)
     centers, bpms = tempo_curve(env)
     # Los beats se buscan sobre todo en los graves (el bombo); el resto solo ayuda cuando no hay
@@ -300,11 +320,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("input")
     p.add_argument("output")
     p.add_argument("--mode", choices=("energia", "ambiente"), default="energia")
-    p.add_argument("--max-seconds", type=float, default=3600.0)
+    p.add_argument("--max-seconds", type=float, default=900.0, help="de una grabación más larga se usa el final")
+    p.add_argument("--trimmed", help="FLAC donde guardar el trozo usado si se recorta")
     a = p.parse_args(argv)
     code = 0
     try:
-        out = analyze_set(a.input, a.mode, a.max_seconds)
+        out = analyze_set(a.input, a.mode, a.max_seconds, a.trimmed)
     except SetError as exc:
         print(f"{exc.code}: {exc}", file=sys.stderr)
         out, code = {"error": exc.code}, 2
