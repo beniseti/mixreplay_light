@@ -96,6 +96,8 @@ tr.neg td { color: var(--ml-red, #FF3B30); }
 /* montador: controladores, tiras y formas compuestas */
 .builder { display: grid; gap: 12px; margin: 10px 0; }
 .ctrl { display: grid; gap: 10px; border: 1px solid var(--ml-line, #26262B); border-radius: var(--ml-radius, 6px); padding: 12px; background: var(--ml-bg-2, #111114); }
+.micopt { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; cursor: pointer; }
+.micopt input { width: auto; margin: 4px 0 0; flex: none; accent-color: var(--ml-amber, #F0632F); }
 .ctrl h3 { color: var(--ml-text, #EDEDEF); }
 .strip { display: grid; gap: 8px; border-top: 1px solid var(--ml-line, #26262B); padding-top: 10px; }
 .strip > .row { align-items: flex-end; }

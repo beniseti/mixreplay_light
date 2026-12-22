@@ -105,6 +105,7 @@
           <label class="f">Densidad<select id="simStrip"></select></label>
           <label class="f">Perfil de las rectas y verticales<select id="simFinish"></select></label>
           <label class="row small"><input type="checkbox" id="simDraft" checked style="width:auto"> Con los cambios sin guardar</label>
+          <label class="row small"><input type="checkbox" id="simMic" style="width:auto"> Micrófono en todos los controladores</label>
           <button class="primary" type="button" id="simRun">Calcular</button>
         </div>
       </div>
@@ -195,7 +196,7 @@ const GENERAL = [
 const PRINTING = [["piece_grams", "Gramos de una pieza"], ["piece_cm", "Largo de la pieza (cm)"], ["cost_per_kg", "Filamento, precio por kg"],
   ["base_grams", "Gramos de la base vertical"], ["letter_grams", "Gramos de una letra"],
   ["letter_diffuser_grams", "Gramos del difusor de una letra"], ["letter_price", "PVP fijo por letra"], ["margin_pct", "Margen %"], ["price_per_m", "PVP fijo/m"], ["url", "Dónde se compra"]];
-const PARTREF = [["board.part", "Artículo de la placa"], ["cables.connector_part", "Artículo del conector"],
+const PARTREF = [["board.part", "Artículo de la placa"], ["board.mic_part", "Artículo del micrófono (vacío: no se ofrece)"], ["cables.connector_part", "Artículo del conector"],
   ["cables.cable_part", "Artículo del cable"], ["labour.part", "Artículo de la preparación"]];
 const getp = (o, path) => path.split(".").reduce((a, k) => a && a[k], o);
 const setp = (o, path, v) => { const ks = path.split("."); const last = ks.pop(); ks.reduce((a, k) => a[k], o)[last] = v; };
@@ -330,6 +331,10 @@ async function runSim() {
   const run = ++SIM_RUN, drawn = simLayout();
   if (drawn && !drawn.strips.length) { $("simOut").hidden = $("stripsOut").hidden = true; say($("simMsg"), ""); return; }
   const body = {layout: layout.layout || layout, choices: {strip_type: $("simStrip").value, finish: $("simFinish").value}};
+  if ($("simMic").checked) {
+    const cs = Array.isArray(body.layout.controllers) && body.layout.controllers.length ? body.layout.controllers : [{}];
+    body.layout = {...body.layout, controllers: cs.map((c) => ({...c, mic: true}))};
+  }
   if ($("simDraft").checked) body.settings = DRAFT;
   try {
     const r = await api("POST", "../api/shop/admin/simulate", body);
@@ -472,7 +477,7 @@ $("drawEnd").onclick = () => endPath(false);
 $("drawUndo").onclick = () => { if (POINTS.length) { POINTS.pop(); TO = null; drawStage(); } else editStrips((l) => l.pop()); };
 $("drawClear").onclick = () => { POINTS = []; editStrips((l) => l.splice(0)); };
 $("simLayout").onchange = runSim;
-["simStrip", "simFinish", "simDraft"].forEach((id) => $(id).onchange = runSim);
+["simStrip", "simFinish", "simDraft", "simMic"].forEach((id) => $(id).onchange = runSim);
 import("../tienda/figures.js").then((m) => { FX = m; CHAIN = m.exampleChain(); m.chainEditor($("chainEd"), CHAIN, PIECE, drawStage); setTool("line"); }, () => say($("simMsg"), "No se ha podido cargar el dibujo", "bad"));
 
 // ------------------------------------------------------------ versiones y presupuestos
@@ -504,7 +509,7 @@ async function loadQuotes() {
     document.querySelector('#tabs [data-tab="sim"]').click();
     $("simLayout").value = JSON.stringify(q.layout || {}, null, 2);
     $("simStrip").value = q.result.choices.strip_type; $("simFinish").value = q.result.choices.finish;
-    $("simDraft").checked = false;
+    $("simDraft").checked = $("simMic").checked = false;
     runSim();
   });
 }

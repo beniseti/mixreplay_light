@@ -26,6 +26,8 @@
   "Montaje (JSON de lights.layout)": "Layout (lights.layout JSON)",
   ">Densidad<select": ">Density<select",
   "Con los cambios sin guardar": "With unsaved changes",
+ "Micrófono en todos los controladores": "Microphone on every controller",
+ "Artículo del micrófono (vacío: no se ofrece)": "Microphone item (empty: not offered)",
   ">Calcular</button>": ">Calculate</button>",
   "<th>Artículo</th>": "<th>Item</th>",
   ">Cant.</th>": ">Qty</th>",

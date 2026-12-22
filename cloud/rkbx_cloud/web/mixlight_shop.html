@@ -155,6 +155,8 @@ function renderBuilder() {
     return `<div class="ctrl"><div class="row" style="justify-content:space-between">
         <h3>Controlador ${c + 1}</h3><span class="small muted">${own.length} de ${max} tiras</span></div>
       <div class="small" data-power="${c}"></div>
+      ${OPTS.mic ? `<label class="micopt"><input type="checkbox" data-mic="${c}" ${LAYOUT.controllers[c].mic === true ? "checked" : ""}>
+        <span><b>Con micrófono</b> <span class="muted">Se encaja en la placa. Las luces siguen lo que suena en la sala, sin conectarse a tu programa de DJ. <a href="${PFX}/mixlight/#microfono">Cómo funciona</a></span></span></label>` : ""}
       ${own.map(([s, i]) => `<div class="strip" data-i="${i}"><div class="row">
         <b>Tira ${i + 1}</b>
         <label class="f">Forma<select data-f="shape">${Object.entries(SHAPES).map(([k, v]) => `<option value="${k}" ${k === (s.shape || "line") ? "selected" : ""}>${v}</option>`).join("")}</select></label>
@@ -196,6 +198,10 @@ function renderBuilder() {
     get("del").disabled = LAYOUT.strips.length < 2;
     const host = el.querySelector("[data-chain]");
     if (host) { s.pieces = Array.isArray(s.pieces) && s.pieces.length ? s.pieces : FIG.exampleChain(); FIG.fitChain(s.pieces); FIG.chainEditor(host, s.pieces, PIECE, recalc); }
+  });
+  $("builder").querySelectorAll("[data-mic]").forEach((el) => el.onchange = () => {
+    LAYOUT.controllers[+el.dataset.mic].mic = el.checked;
+    recalc();
   });
   $("builder").querySelectorAll("[data-addstrip]").forEach((b) => b.onclick = () => { addStrip(+b.dataset.addstrip); redo(); });
   $("builder").querySelectorAll("[data-delctrl]").forEach((b) => b.onclick = () => {
@@ -357,6 +363,7 @@ function render() {
     : f.id === "aluminium" ? `${f.qty} ${f.qty === 1 ? "perfil de aluminio" : "perfiles de aluminio"}` : `${f.qty} × ${esc(f.label)}`;
   $("lines").innerHTML = r.controllers.map((c) => `<div class="item"><b>${r.boards > 1 ? `Controlador ${c.index}` : "Controlador"}</b><b class="mono">${money(c.price)}</b>
     <ul>${c.psu_watts ? `<li>Fuente de ${c.psu_watts} W</li>` : ""}
+      ${c.mic ? `<li>Micrófono</li>` : ""}
       ${c.strips.length ? `<li>${c.strips.length} ${c.strips.length === 1 ? "tira" : "tiras"} (${len(c.meters)})<ul>${c.profiles.map((f) => `<li>${profile(f)}</li>`).join("")}</ul></li>` : ""}</ul></div>`).join("")
     + r.extras.map((e) => `<div class="item"><b>${esc(e.label)}</b><b class="mono">${money(e.price)}</b></div>`).join("");
   $("total").textContent = money(r.total);

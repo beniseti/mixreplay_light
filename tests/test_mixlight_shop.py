@@ -498,3 +498,30 @@ def test_costs_panel_has_every_printing_field():
     html = (WEB / "mixlight_costs.html").read_text(encoding="utf-8")
     form = html[html.index("const PRINTING"):html.index("const PARTREF")]
     assert not [k for k in sp.DEFAULT_SETTINGS["printing"] if f'["{k}"' not in form]
+
+
+def test_microphone_is_optional_per_controller():
+    """El micrófono se añade solo a los controladores que lo piden: 3,50 € + 30 % + IVA (decisión del usuario)."""
+    lay = {"strips": [{"length_cm": 75, "controller": c} for c in (0, 1)], "controllers": [{}, {"mic": True}]}
+    r = sp.quote(lay, None, settings())
+    row = line(r, "part:mic")
+    assert row["qty"] == 1 and row["unit_cost"] == 3.5 and row["unit_price"] == 5.51
+    a, b = sp.public_view(r)["controllers"]
+    assert not a["mic"] and b["mic"] and abs(b["price"] - a["price"] - 5.51) < 0.02
+    lay["controllers"][1]["mic"] = False
+    assert "part:mic" not in [x["key"] for x in sp.quote(lay, None, settings())["lines"]]
+
+
+def test_microphone_in_settings_saved_before():
+    """Los ajustes guardados antes del micrófono lo reciben sin perder sus costes; sin artículo, no se ofrece."""
+    old = copy.deepcopy(sp.DEFAULT_SETTINGS)
+    del old["parts"]["mic"], old["board"]["mic_part"]
+    old["parts"]["board"]["cost"] = 20.0
+    st = sp.validate_settings(old)
+    assert st["parts"]["mic"]["cost"] == 3.5 and st["parts"]["mic"]["margin_pct"] == 30.0
+    assert st["parts"]["board"]["cost"] == 20.0 and sp.public_options(st)["mic"] is True
+    st["board"]["mic_part"] = None
+    del st["parts"]["mic"]
+    st = sp.validate_settings(st)
+    assert sp.public_options(st)["mic"] is False
+    assert not sp.quote({"strips": [{}], "controllers": [{"mic": True}]}, None, st)["controllers"][0]["mic"]

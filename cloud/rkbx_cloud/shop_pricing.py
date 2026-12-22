@@ -62,7 +62,9 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "power": {"margin_pct": 25.0, "board_watts": 1.0},
     # Placa de 150 W (docs/pcb_luces_150w.md): 4 salidas, 12,5 A en total y 3 A por tira (su conector JST-SM)
     # Placa con jack redondo (decisión del usuario, 21 diciembre 2026): fuente de 80 W (6,67 A) y hasta 10 m.
-    "board": {"part": "board", "max_strips": 4, "max_amps": 6.67, "max_amps_strip": 3.0, "max_m": 10.0},
+    "board": {"part": "board", "max_strips": 4, "max_amps": 6.67, "max_amps_strip": 3.0, "max_m": 10.0,
+              # la placa trae el conector; el micrófono se añade a cada controlador que lo pida (`mic`)
+              "mic_part": "mic"},
     "cables": {"connector_part": "connector", "connectors_per_strip": 1,
                "cable_part": "cable", "cable_m_per_strip": 2.0,
                # partes separadas por cable (`gap_cm` de la tira): conectores en cada unión
@@ -116,6 +118,9 @@ DEFAULT_SETTINGS: dict[str, Any] = {
                          "unit": "ud", "cost": 4.0, "margin_pct": None, "price": None},
         "shipping": {"label": "Envío", "label_en": "Shipping",
                      "unit": "pedido", "cost": 5.5, "margin_pct": None, "price": 6.9},
+        # Coste y margen dados por el usuario (23 diciembre 2026)
+        "mic": {"label": "Micrófono (módulo MAX9814)", "label_en": "Microphone (MAX9814 module)",
+                "unit": "ud", "cost": 3.5, "margin_pct": 30.0, "price": None},
     },
     "psus": [
         {"id": "psu-12v-36", "label": "Fuente 12 V · 36 W (3 A)", "label_en": "12 V power supply · 36 W (3 A)",
@@ -196,6 +201,12 @@ def _upgrade(data: dict) -> dict:
             p80 = next(p for p in DEFAULT_SETTINGS["psus"] if p["watts"] == 80)
             data["psus"] = sorted([*psus, copy.deepcopy(p80)],
                                   key=lambda p: _float(p.get("watts"), 0) if isinstance(p, dict) else 0)
+    board, parts = data.get("board"), data.get("parts")
+    if isinstance(parts, dict) and not (isinstance(board, dict) and "mic_part" in board):
+        # guardados antes de vender el micrófono (23 diciembre 2026)
+        data = {**data, "parts": {"mic": copy.deepcopy(DEFAULT_SETTINGS["parts"]["mic"]), **parts}}
+    if isinstance(board, dict) and "mic_part" not in board:
+        data = {**data, "board": {**data["board"], "mic_part": "mic"}}
     types = data.get("strip_types")
     if isinstance(types, list) and any(isinstance(t, dict) and t.get("id") == "ws2811-12v-120" for t in types):
         new = next(t for t in DEFAULT_SETTINGS["strip_types"] if t["id"] == "ws2811-12v-144")
@@ -350,7 +361,8 @@ def validate_settings(data: Any) -> dict:
                                        0.1, 100),
                     "max_amps_strip": number("board.max_amps_strip", b.get(
                         "max_amps_strip", DEFAULT_SETTINGS["board"]["max_amps_strip"]), 0.1, 100),
-                    "max_m": number("board.max_m", b.get("max_m", DEFAULT_SETTINGS["board"]["max_m"]), 0.5, 200)}
+                    "max_m": number("board.max_m", b.get("max_m", DEFAULT_SETTINGS["board"]["max_m"]), 0.5, 200),
+                    "mic_part": part_ref("board.mic_part", b.get("mic_part"))}     # vacío = no se ofrece
     c = out.get("cables") if isinstance(out.get("cables"), dict) else {}
     out["cables"] = {"connector_part": part_ref("cables.connector_part", c.get("connector_part")),
                      "connectors_per_strip": number("cables.connectors_per_strip", c.get("connectors_per_strip"), 0, 20),
@@ -609,7 +621,7 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
 
     cb = settings["cables"]
 
-    def fill(cart: _Cart, rows: list[dict], psu: dict | None) -> None:
+    def fill(cart: _Cart, rows: list[dict], psu: dict | None, mic: bool) -> None:
         """Todo lo que lleva un controlador: sus tiras con su perfil, su fuente, la placa y los cables."""
         cart.add("strip:" + st["id"], _label(st, lang), "m", sum(r["length_cm"] for r in rows) / 100,
                  st["cost_per_m"], st["margin_pct"], st["price_per_m"], kind="strip", url=st.get("url"))
@@ -638,6 +650,7 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
             cart.add("psu:" + psu["id"], _label(psu, lang), "ud", 1, psu["cost"], psu["margin_pct"],
                      psu["price"], kind="psu", url=psu.get("url"))
         cart.add_part(settings["board"]["part"], 1, "board")
+        cart.add_part(settings["board"]["mic_part"], int(mic), "mic")
         # Cable entre partes (gap_cm): metros de cable y conectores en cada unión
         joints, gap_m = 0, 0.0
         for r in rows:
@@ -656,6 +669,8 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
     max_m = settings["board"]["max_m"]
     controllers: list[dict] = []
     for c, rows in by_ctrl.items():
+        mic = bool(settings["board"]["mic_part"] and c < len(ctrls) and isinstance(ctrls[c], dict)
+                   and ctrls[c].get("mic") is True)
         chunks = [rows[k:k + max_strips] for k in range(0, len(rows), max_strips)] or [[]]
         if len(chunks) > 1:
             warn("board_split", "El controlador {n} lleva {k} tiras y cada uno admite {max}: se añaden {extra} más",
@@ -682,12 +697,12 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
                 warn("no_psu", "Ninguna fuente de {volts} V del catálogo da los {watts} W del controlador {n}",
                      volts=_fmt(volts), watts=_fmt(round(needed)), n=n)
             own_cart = _Cart(settings, lang)
-            fill(own_cart, chunk, psu)
-            fill(cart, chunk, psu)
+            fill(own_cart, chunk, psu, mic)
+            fill(cart, chunk, psu, mic)
             count = {f["id"]: sum(r["finish"] == f["id"] for r in chunk) for f in settings["finishes"]}
             controllers.append({"index": n, "strips": [r["index"] for r in chunk], "meters": round(metres, 3),
                                 "watts": round(watts, 1), "needed_w": round(needed, 1), "max_w": round(max_w, 1),
-                                "max_m": max_m,
+                                "max_m": max_m, "mic": mic,
                                 "amps": round(watts / volts, 2), "psu": psu["id"] if psu else None,
                                 "psu_watts": psu["watts"] if psu else None,
                                 "psu_label": _label(psu, lang) if psu else None,
@@ -732,7 +747,7 @@ def _fmt(v: float) -> str:
 
 
 PUBLIC_STRIP = ("index", "shape", "length_cm", "pixels", "controller", "finish")
-PUBLIC_CONTROLLER = ("index", "strips", "meters", "max_m", "watts", "max_w", "psu_watts", "profiles", "price")
+PUBLIC_CONTROLLER = ("index", "strips", "meters", "max_m", "watts", "max_w", "psu_watts", "profiles", "mic", "price")
 
 
 def public_density(leds_per_m: float, lang: str | None = None) -> str:
@@ -767,4 +782,5 @@ def public_options(settings: dict, lang: str = "es") -> dict:
                       "straight_only": f["straight_only"]}
                      for f in settings["finishes"]],
         "max_strips_per_board": min(MAX_STRIPS, settings["board"]["max_strips"]),
+        "mic": bool(settings["board"]["mic_part"]),
     }
