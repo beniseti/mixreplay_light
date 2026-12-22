@@ -60,16 +60,6 @@
   .steps h3 { margin: 14px 0 8px; }
   .steps p { margin: 0; color: var(--ml-muted); }
 
-  /* Papeles de sección */
-  table.roles { width: 100%; border-collapse: collapse; }
-  table.roles th { text-align: left; font: 500 11px/1.4 var(--ml-font-mono); letter-spacing: 0;
-                   color: var(--ml-muted); padding: 0 16px 12px 0; border-bottom: 1px solid var(--ml-line); }
-  table.roles td { padding: 16px 16px 16px 0; border-bottom: 1px solid var(--ml-line-2); vertical-align: top; }
-  table.roles td:first-child { font: 700 22px/1 var(--ml-font-display); white-space: nowrap; width: 150px; }
-  table.roles td:nth-child(2) { color: var(--ml-muted); width: 42%; }
-  .chip { display: inline-block; margin: 0 6px 6px 0; padding: 4px 9px; border: 1px solid var(--ml-line); border-radius: 4px;
-          font: 500 12px/1.3 var(--ml-font-mono); color: var(--ml-text); }
-  .chip small { color: var(--ml-muted); }
   .note { margin-top: 20px; font-size: 14px; color: var(--ml-muted); max-width: 52em; }
 
   /* Efectos */
@@ -123,7 +113,6 @@
     .steps > div { border-right: 0; border-bottom: 1px solid var(--ml-line); }
     .steps > div:last-child { border-bottom: 0; }
     .mods, .need { grid-template-columns: 1fr 1fr; }
-    table.roles td:nth-child(2) { width: auto; }
   }
   @media (max-width: 560px) {
     .wrap { padding: 0 16px; }
@@ -135,10 +124,6 @@
     .mods, .need, .limits { grid-template-columns: 1fr 1fr; }
     .need { grid-template-columns: 1fr; }
     .shapes { grid-template-columns: repeat(3, 1fr); }
-    table.roles, table.roles tbody, table.roles tr, table.roles td { display: block; width: auto !important; }
-    table.roles thead { display: none; }
-    table.roles td { border: 0; padding: 4px 0; }
-    table.roles tr { padding: 14px 0; border-bottom: 1px solid var(--ml-line-2); }
   }
   @media (prefers-reduced-motion: reduce) { .timeline i { display: none; } }
 </style>
@@ -186,20 +171,6 @@
       <div><span class="n">02</span><h3>Dónde está</h3><p>Con la rejilla de beats, las frases y la energía de graves, medios y agudos del análisis del tema, cada parte del tema recibe un papel: intro, groove, subida, drop…</p></div>
       <div><span class="n">03</span><h3>A tiempo</h3><p>Cada efecto sale por Wi-Fi a los controladores en su beat. Los efectos rítmicos se resincronizan en cada compás, aunque muevas el pitch.</p></div>
     </div>
-  </div>
-</section>
-
-<section id="papeles">
-  <div class="wrap">
-    <header>
-      <div><p class="kicker">Por partes del tema</p><h2>Qué luz va en cada parte</h2></div>
-      <p>Estas son las reglas por defecto. Los colores salen de la tonalidad del tema, así una canción mantiene sus tonos; el drop cambia según lo fuerte que sea.</p>
-    </header>
-    <table class="roles">
-      <thead><tr><th>Parte</th><th>Cuándo</th><th>Efecto por defecto</th></tr></thead>
-      <tbody id="roles"></tbody>
-    </table>
-    <p class="note" id="rolesNote"></p>
   </div>
 </section>
 
@@ -283,9 +254,8 @@
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const T = {
     background: "De fondo", temporary: "Temporal", beat: "Al beat", open: "Abrir",
-    none: "ninguno", variants: "se alternan", boards: "controladores", perBoard: "tiras por controlador", strips: "tiras en total",
+    none: "ninguno", boards: "controladores", perBoard: "tiras por controlador", strips: "tiras en total",
     zones: "zonas", pixels: "puntos de luz por tira", parts: "partes por tira",
-    fallback: "Mientras se prepara un tema", idle: "Sin nada sonando",
   };
 
   fetch("/api/v1/session", {credentials: "same-origin", headers: {"X-Lang": LANG}}).then((r) => r.json()).then((d) => {
@@ -322,18 +292,6 @@
     const fxById = Object.fromEntries(cat.effects.map((e) => [e.id, e]));
     const fxName = (id) => id ? L((fxById[id] || {}).name) || id : T.none;
     const first = (key) => ((cat.rules[key] || {}).variants || [])[0] || {fx: null, params: {}};
-
-    // ---- Partes del tema
-    $("roles").innerHTML = [...cat.roles, ...cat.moments].map((r) => {
-      const chips = r.rules.map((k) => {
-        const rule = cat.rules[k]; if (!rule || rule.variants.every((v) => !v.fx)) return "";   // desactivadas
-        const names = [...new Set(rule.variants.map((v) => fxName(v.fx)))];
-        const extra = rule.variants.length > 1 ? ` <small>(${names.length > 1 ? names.join(" / ") : names[0]}, ${T.variants})</small>` : "";
-        return `<span class="chip">${esc(L(rule.name))} → ${esc(names[0])}${extra}</span>`;
-      }).join("");
-      return `<tr><td>${esc(L(r.name))}</td><td>${esc(L(r.description))}</td><td>${chips}</td></tr>`;
-    }).join("");
-    $("rolesNote").textContent = `${T.fallback}: ${fxName(cat.fallback.fx)}. ${T.idle}: ${fxName(cat.idle.fx)}.`;
 
     // ---- Efectos con vista previa
     const mini = FX.model([{leds: 24, segments: 4}]);
