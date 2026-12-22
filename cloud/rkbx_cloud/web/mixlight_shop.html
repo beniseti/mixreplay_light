@@ -9,20 +9,10 @@
 <link rel="stylesheet" href="/mixlight/tienda/shop.css">
 </head>
 <body>
-<header class="ml-top">
-  <a class="ml-brand" data-pfx href="/mixlight/"><span class="ml-lamp" aria-hidden="true"></span>Mixlight</a>
-  <nav class="ml-nav">
-    <a class="btn" data-pfx href="/mixlight/escenario/">Escenario</a>
-    <span class="tag on">Tienda</span>
-    <a class="btn" data-pfx id="adminLink" href="/mixlight/admin/costes" hidden>Costes (admin)</a>
-    <a class="btn" id="loginLink" href="/entrar" hidden>Entrar</a>
-    <a class="btn" id="accountLink" href="/cuenta" hidden>Mi cuenta</a>
-    {{LANGS}}
-  </nav>
-</header>
+{{TOP}}
 <main>
   <section class="hero">
-    <span class="kicker">// Tienda · controladores a medida</span>
+    <span class="kicker">Tienda · controladores a medida</span>
     <h1>Tu escenario, listo para encender</h1>
     <p>Cada controlador lleva su propia fuente y hasta 4 tiras. Elige el largo y la forma de cada tira y calculamos el resto: cuántos controladores, la potencia de cada fuente y el precio.</p>
   </section>
@@ -421,10 +411,6 @@ $("exampleBtn").onclick = async () => setLayout(await api("GET", "../api/shop/ex
     [OPTS, FIG] = await Promise.all([api("GET", "../api/shop/options"), import("./figures.js")]);
   } catch (e) { say($("layoutMsg"), e.message, "bad"); return; }
   document.querySelectorAll("a[data-pfx]").forEach((a) => { const h = a.getAttribute("href"); if (!h.startsWith("/en/")) a.href = PFX + h; });
-  $("loginLink").hidden = OPTS.logged_in;
-  $("accountLink").hidden = !OPTS.logged_in;
-  $("adminLink").hidden = !OPTS.is_admin;
-  if (OPTS.is_admin) { $("accountLink").textContent = "Administración"; $("accountLink").href = "/admin"; }
   $("saveBtn").hidden = !OPTS.logged_in;
   $("loginSave").hidden = OPTS.logged_in;
   renderOptions();

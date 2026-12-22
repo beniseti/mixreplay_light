@@ -213,7 +213,8 @@ def register(app: FastAPI) -> None:
         src = WEB / name
         html = i18n.translate_html(src.read_text(encoding="utf-8"),
                                    i18n.load_pairs(WEB / "i18n" / f"{src.stem}.en.json"))
-        html = html.replace("{{LANGS}}", i18n.lang_switch(i18n.prefix() + request.url.path))
+        from .mixlight import top_bar
+        html = html.replace("{{TOP}}", top_bar(i18n.prefix() + request.url.path, s.brand_name))
         if noindex:
             html = html.replace("<head>", '<head>\n<meta name="robots" content="noindex, nofollow">', 1)
         html = html.replace("</head>", ICON_LINKS + i18n.LOGOUT + "</head>", 1)

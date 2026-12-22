@@ -669,9 +669,15 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
         else:
             html = html.replace("</head>", i18n.hreflang_links(s.base_url, i18n.es_url(here(request)))
                                 + "</head>", 1)
-        banner = ('<div style="padding:8px 16px;background:#0E0C16;border-bottom:1px solid #2A2638;display:flex;'
-                  'flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between">'
-                  f'{banner}<span id="logoutSlot" style="display:flex;align-items:center;gap:12px">'
+        logo = "".join(f'<i style="display:block;width:3px;height:{h}%;border-radius:1.5px;background:{c}"></i>'
+                       for h, c in ((40, "#22E5FF"), (100, "#FF2BD6"), (65, "#22E5FF"), (85, "#FF2BD6")))
+        banner = ('<div style="padding:10px 16px;background:#0D0D0F;border-bottom:1px solid rgba(240,240,245,.08);display:flex;'
+                  'flex-wrap:wrap;gap:8px 24px;align-items:center">'
+                  f'<a href="{i18n.url("/?web=1")}" style="display:inline-flex;align-items:center;gap:10px;color:#F2F2F4;'
+                  'font-weight:600;font-size:17px;letter-spacing:-.01em;text-decoration:none">'
+                  f'<span aria-hidden="true" style="display:inline-flex;align-items:center;gap:3px;height:20px">{logo}</span>'
+                  f'{escape(s.brand_name)}</a>{banner}'
+                  '<span id="logoutSlot" style="display:flex;align-items:center;gap:12px;margin-left:auto">'
                   f'{i18n.lang_switch(here(request))}</span></div>')
         html = re.sub(r"(<body[^>]*>)", lambda m: m.group(1) + banner, html, count=1)
         html = html.replace("</head>", ICON_LINKS + i18n.LOGOUT + "</head>", 1)
@@ -1238,10 +1244,8 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
         with Session_() as db:
             if service.demo_session(db) is None:
                 return RedirectResponse(i18n.url("/"), status_code=303)
-        brand = escape(s.brand_name)
         return review_page(
             request,
-            f'<a href="{i18n.url("/")}" style="color:#22E5FF;font-weight:600">← {brand}</a>'
             '<span style="color:#A9A6BD">' + tr('Sesión de ejemplo grabada con la app, con música sin copyright. '
                                                 'Pulsa ▶ Play y mira cómo se mueven los knobs y faders.')
             + f'</span><a href="{i18n.url("/entrar?registro=1")}" style="color:#22E5FF">{tr("Crear cuenta gratis")}</a>')

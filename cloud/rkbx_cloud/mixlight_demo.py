@@ -289,10 +289,10 @@ def register(app: FastAPI, auth, require_confirmed) -> None:
 
     @app.get(PAGE, response_class=HTMLResponse)
     def demo_page(request: Request):
-        from .mixlight import lang_switch
+        from .mixlight import top_bar
         html = i18n.translate_html((WEB / "mixlight_try.html").read_text(encoding="utf-8"),
                                    i18n.load_pairs(WEB / "i18n" / "mixlight_try.en.json"))
-        html = html.replace("{{LANGS}}", lang_switch(i18n.prefix() + request.url.path))
+        html = html.replace("{{TOP}}", top_bar(i18n.prefix() + request.url.path, s.brand_name))
         html = html.replace("</head>", i18n.hreflang_links(s.base_url, PAGE) + i18n.LOGOUT + "</head>", 1)
         resp = HTMLResponse(html.replace("{{BRAND}}", escape(s.brand_name)))
         resp.headers["Content-Language"] = i18n.current()

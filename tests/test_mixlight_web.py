@@ -196,6 +196,20 @@ def test_static_files_only_allowed(client):
         assert client.get(f"/mixlight/static/{bad}").status_code in (404, 405), bad
 
 
+def test_every_page_has_the_logo_and_a_way_home(client):
+    """Pedido del usuario: desde cualquier página se vuelve a la portada (logo) y a MixReplay."""
+    pages = {"": "", "escenario/": "escenario/", "vista-previa/": "vista-previa/", "prueba/": "prueba/", "tienda/": "tienda/",
+             "diy/": None}
+    for pre in ("", "/en"):
+        for p, current in pages.items():
+            html = client.get(f"{pre}/mixlight/{p}").text
+            assert html.count('class="ml-bar') == 1 and "{{" not in html, (pre, p)
+            assert f'<a class="ml-logo" href="{pre}/mixlight/"' in html, (pre, p)
+            assert f'<a class="other" href="{pre}/?web=1">' in html, (pre, p)       # con sesión, «/» lleva a /r/
+            if current is not None:
+                assert f'href="{pre}/mixlight/{current}" aria-current="page"' in html, (pre, p)
+
+
 def test_editor_pages(tmp_path):
     web = tmp_path / "web"
     (web / "i18n").mkdir(parents=True)
@@ -306,7 +320,8 @@ def test_dj_and_crowd_views_only_turn_the_camera(client):
         page.wait_for_timeout(150)
         assert page.locator(".stage-pov:visible").count() == 0
         # en la web: sin «Mis tiras», «Efectos» ni «Guardar» del PC; el botón del ejemplo vuelve a él
-        assert page.locator(".ml-nav a").all_inner_texts() == ["Escenario", "Vista previa", "Con tu sesión"]
+        assert page.locator(".ml-nav a").all_inner_texts() == ["Inicio", "Escenario", "Vista previa", "Con tu sesión",
+                                                               "Controlador", "MixReplay"]
         assert not page.locator("#save").is_visible() and not page.locator("#cancel").is_visible()
         page.on("dialog", lambda d: d.accept())
         page.fill("#length", "100")

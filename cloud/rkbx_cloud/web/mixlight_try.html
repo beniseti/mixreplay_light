@@ -10,14 +10,7 @@
 <style>
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
-  header.top { border-bottom: 1px solid var(--ml-line-2); }
-  header.top .wrap { display: flex; align-items: center; gap: 20px; min-height: 60px; }
-  .mark { text-decoration: none; color: var(--ml-text); font: 600 26px/1 var(--ml-font-display); }
-  nav.links { display: flex; gap: 20px; margin-left: 12px; }
-  nav.links a { color: var(--ml-muted); text-decoration: none; font-size: 14px; }
-  nav.links a:hover { color: var(--ml-text); }
-  .grow { flex: 1; }
+  .wrap { max-width: calc(1600px + 2 * var(--ml-gutter)); margin: 0 auto; padding: 0 var(--ml-gutter); }
   .intro { display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px 48px; align-items: end; padding: 56px 0 36px; }
   h1 { font: 600 clamp(38px, 5.6vw, 68px)/1 var(--ml-font-display); margin: 0; }
   h2 { font: 600 24px/1.2 var(--ml-font-display); margin: 0 0 14px; }
@@ -51,20 +44,12 @@
   footer a { color: var(--ml-muted); margin-right: 18px; }
   @media (max-width: 760px) {
     .intro, fieldset { grid-template-columns: 1fr; }
-    nav.links { display: none; }
-    .wrap { padding: 0 16px; } .panel { padding: 20px 16px; }
+    .panel { padding: 20px 16px; }
   }
 </style>
 </head>
 <body>
-<header class="top">
-  <div class="wrap">
-    <a class="mark" href="/mixlight/">Mixlight</a>
-    <nav class="links" aria-label="Secciones"><a href="/mixlight/escenario/">Escenario</a><a href="/mixlight/vista-previa/">Vista previa</a><a href="/mixlight/tienda/">Controlador</a></nav>
-    <span class="grow"></span>
-    {{LANGS}}
-  </div>
-</header>
+{{TOP}}
 
 <main class="wrap">
   <div class="intro">
@@ -114,7 +99,7 @@
   </section>
 </main>
 
-<footer><div class="wrap"><a href="/mixlight/">Mixlight</a><a href="/">{{BRAND}}</a><a href="/privacidad">Privacidad</a><a href="/terminos">Términos</a><a href="mailto:soporte@mixreplay.com">Soporte</a></div></footer>
+<footer><div class="wrap"><a href="/mixlight/">Mixlight</a><a href="/?web=1">{{BRAND}}</a><a href="/privacidad">Privacidad</a><a href="/terminos">Términos</a><a href="mailto:soporte@mixreplay.com">Soporte</a></div></footer>
 
 <script src="/static/common.js"></script>
 <script>

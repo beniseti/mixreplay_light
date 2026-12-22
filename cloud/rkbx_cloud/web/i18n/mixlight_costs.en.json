@@ -1,8 +1,6 @@
 {
   "// Panel de costes de la tienda de Mixlight (solo administradores)": "",
   "Costes de la tienda · Mixlight": "Shop costs · Mixlight",
-  "← Tienda": "← Shop",
-  "Panel de administración": "Admin panel",
   "Administración · tienda": "Administration · shop",
   "Costes y precios": "Costs and prices",
   "Opciones, costes y márgenes de la tienda de controladores. Cada vez que guardas se crea una versión nueva; los presupuestos guardados conservan la versión con la que se calcularon.": "Options, costs and margins for the controller shop. Every save creates a new version; saved quotes keep the version they were calculated with.",

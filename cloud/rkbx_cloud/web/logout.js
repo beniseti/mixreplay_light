@@ -9,6 +9,12 @@
   try { s = await (await fetch("/api/v1/session", {credentials: "same-origin"})).json(); } catch (e) { return; }
   if (!s.logged_in) return;
   const en = document.documentElement.lang === "en";
+  const acc = document.getElementById("navAccount"), adm = document.getElementById("navAdmin");     // cabecera de Mixlight
+  if (acc) {
+    acc.textContent = s.is_admin ? (en ? "Administration" : "Administración") : (en ? "My account" : "Mi cuenta");
+    acc.href = (en ? "/en" : "") + (s.is_admin ? "/admin" : en ? "/account" : "/cuenta");
+  }
+  if (adm) adm.hidden = !s.is_admin;
   const css = document.createElement("style");
   css.textContent = `#logout { display: inline-flex; flex: none; align-items: center; min-height: 34px; padding: 0 14px; border-radius: 8px; cursor: pointer; white-space: nowrap;
     font: 600 14px/1 Geist, "Segoe UI", system-ui, sans-serif; color: #FFB4B6; background: rgba(229,72,77,.16); border: 1px solid #E5484D; }

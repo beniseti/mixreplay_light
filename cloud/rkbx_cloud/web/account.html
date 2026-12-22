@@ -6,10 +6,14 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Mi cuenta</title>
 <link rel="stylesheet" href="/static/style.css">
+<style>
+  main { max-width: none; padding-inline: max(5vw, 16px); }                  /* alineado con la cabecera */
+  @media (min-width: 1100px) { main { grid-template-columns: 1fr 1fr; } main > .card { grid-column: 1 / -1; } main > .card.half { grid-column: auto; } }
+</style>
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="/"><span class="logo" aria-hidden="true"><i style="height:40%;background:var(--d1)"></i><i style="height:100%;background:var(--d2)"></i><i style="height:65%;background:var(--d1)"></i><i style="height:85%;background:var(--d2)"></i></span>{{BRAND}}</a>
+  <a class="brand" href="/?web=1"><span class="logo" aria-hidden="true"><i style="height:40%;background:var(--d1)"></i><i style="height:100%;background:var(--d2)"></i><i style="height:65%;background:var(--d1)"></i><i style="height:85%;background:var(--d2)"></i></span>{{BRAND}}</a>
   <span class="row">{{LANGS}}<a class="btn" id="adminLink" href="/admin" hidden>Administración</a><span class="muted" id="who"></span></span>
 </header>
 <main>
@@ -60,12 +64,12 @@
     <div class="msg" id="sessMsg"></div>
   </section>
 
-  <section class="card">
+  <section class="card half">
     <h2>Equipos con la app conectados</h2>
     <div id="tokens" class="hint">…</div>
   </section>
 
-  <section class="card">
+  <section class="card half">
     <h2>Seguridad y datos</h2>
     <form id="pwForm" class="grid">
       <label>Contraseña actual <input type="password" id="pwOld" autocomplete="current-password" required></label>

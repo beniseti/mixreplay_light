@@ -6,7 +6,7 @@
 <title>Administración</title>
 <link rel="stylesheet" href="/static/style.css">
 <style>
-  main { max-width: 1180px; }
+  main { max-width: none; padding-inline: max(5vw, 16px); }
   .tiles { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
   .tile { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
   .tile b { display: block; font-size: 24px; font-weight: 500; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--text); }
@@ -24,7 +24,7 @@
   #cmpTable tr.agree td { color: var(--ok); }
   #cmpTable tr.differ td { color: var(--warn); }
   .ok-t { color: var(--ok); }
-  .admin { display: grid; grid-template-columns: 230px 1fr; gap: 16px; align-items: start; }
+  .admin { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 16px; align-items: start; }
   .side { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 4px; }
   .side h2 { font-size: 15px; margin: 0 0 8px; }
   .side h2.sep { margin: 12px 0 4px; padding-top: 12px; border-top: 1px solid var(--line); }
@@ -35,13 +35,13 @@
   .badge:empty { display: none; }
   .panes > section { display: none; }
   .panes > section.on { display: block; }
-  @media (max-width: 800px) { .admin { grid-template-columns: 1fr; } .side { position: static; flex-direction: row; flex-wrap: wrap; } .side h2 { width: 100%; } }
+  @media (max-width: 800px) { .admin { grid-template-columns: minmax(0, 1fr); } .side { position: static; flex-direction: row; flex-wrap: wrap; } .side h2 { width: 100%; } }
   .filters { display: grid; grid-template-columns: 1fr 220px; gap: 8px; margin-bottom: 8px; }
 </style>
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="/"><span class="logo" aria-hidden="true"><i style="height:40%;background:var(--d1)"></i><i style="height:100%;background:var(--d2)"></i><i style="height:65%;background:var(--d1)"></i><i style="height:85%;background:var(--d2)"></i></span>{{BRAND}}</a>
+  <a class="brand" href="/?web=1"><span class="logo" aria-hidden="true"><i style="height:40%;background:var(--d1)"></i><i style="height:100%;background:var(--d2)"></i><i style="height:65%;background:var(--d1)"></i><i style="height:85%;background:var(--d2)"></i></span>{{BRAND}}</a>
   <span class="row">{{LANGS}}<a class="btn" href="/cuenta">← Mi cuenta</a></span>
 </header>
 <main>
@@ -59,7 +59,7 @@
   </nav>
   <div class="panes">
   <section class="card" id="metrics">
-    <div class="row" style="justify-content:space-between"><h2>Métricas</h2><button id="reload">Actualizar</button></div>
+    <div class="row" style="justify-content:space-between;margin-bottom:12px"><h2 style="margin:0">Métricas</h2><button id="reload">Actualizar</button></div>
     <div class="tiles" id="tiles">…</div>
     <div class="grid" style="margin-top:14px">
       <div><div class="hint">Altas por día (últimos 30 días)</div><div class="chart" id="chartSignups"></div></div>

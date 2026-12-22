@@ -25,7 +25,8 @@ p { margin: 0; }
 h1, h2, h3 { margin: 0; font-weight: 500; letter-spacing: -.02em; }
 h2 { font-size: clamp(28px, 3.2vw, 40px); line-height: 1.1; }
 h3 { font-size: 17px; line-height: 1.35; letter-spacing: -.01em; }
-.wrap { max-width: 1240px; margin: 0 auto; padding-left: max(5vw, 16px); padding-right: max(5vw, 16px); }
+:root { --gutter: max(4vw, 16px); }
+.wrap { max-width: calc(1600px + 2 * var(--gutter)); margin: 0 auto; padding-left: var(--gutter); padding-right: var(--gutter); }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 20px; border-radius: 10px;
   font: 500 15px var(--sans); text-decoration: none; border: 1px solid var(--line2); color: var(--t1); background: transparent; cursor: pointer;
   transition: background-color .15s, border-color .15s; }

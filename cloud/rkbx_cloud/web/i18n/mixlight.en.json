@@ -1,11 +1,5 @@
 {
  "Mixlight · luces LED que siguen tu sesión de DJ": "Mixlight · LED lights that follow your DJ set",
- "aria-label=\"Secciones\"": "aria-label=\"Sections\"",
- ">Cómo funciona</a>": ">How it works</a>",
- ">Efectos</a>": ">Effects</a>",
- ">Montaje</a>": ">Setup</a>",
- ">Costes</a>": ">Costs</a>",
- ">Entrar</a>": ">Sign in</a>",
  "Las luces siguen <em>el tema</em> que pinchas": "The lights follow <em>the track</em> you play",
  "aria-label=\"Demostración: tres tiras de luces recorriendo las partes de un tema\"": "aria-label=\"Demo: three light strips going through the parts of a track\"",
  "<span>Ahora: <b": "<span>Now: <b",
@@ -29,7 +23,6 @@
  "background: \"De fondo\", temporary: \"Temporal\", beat: \"Al beat\", open: \"Abrir\",": "background: \"Background\", temporary: \"Temporary\", beat: \"On the beat\", open: \"Open\",",
  "none: \"ninguno\", boards: \"controladores\", perBoard: \"tiras por controlador\", strips: \"tiras en total\",": "none: \"none\", boards: \"controllers\", perBoard: \"strips per controller\", strips: \"strips in total\",",
  "zones: \"zonas\", pixels: \"puntos de luz por tira\", parts: \"partes por tira\",": "zones: \"zones\", pixels: \"light points per strip\", parts: \"parts per strip\",",
- "$(\"navAccount\").textContent = d.is_admin ? \"Administración\" : \"Mi cuenta\"": "$(\"navAccount\").textContent = d.is_admin ? \"Administration\" : \"My account\"",
  "Mixlight sabe qué deck suena, en qué beat va y en qué parte del tema está según su análisis. Con eso cambia las tiras LED: una ola en la intro, tensión en la subida, apagón y golpe en el drop.": "Mixlight knows which deck is playing, which beat it's on and which part of the track it's in, from the track's analysis. It uses that to drive the LED strips: a wave in the intro, tension in the build-up, blackout and impact on the drop.",
  "No hay que programar cada tema. Las luces salen solas de lo que tu programa de DJ ya sabe del tema; si quieres, cambias las de un tema concreto en el editor.": "You don't have to program each track. The lights come from what your DJ software already knows about the track; if you like, you can change a particular track's lights in the editor.",
  "Con la rejilla de beats, las frases y la energía de graves, medios y agudos del análisis del tema, cada parte del tema recibe un papel: intro, groove, subida, drop…": "From the beat grid, the phrases and the low, mid and high energy in the track's analysis, each part of the track gets a role: intro, groove, build-up, drop…",
@@ -38,10 +31,8 @@
  "<p>Tiras de 12 V cortadas a la medida de tu escenario, con su fuente. En el configurador eliges las tiras, el acabado y ves el precio.</p><p><a href=\"/mixlight/tienda/\">Configurar el controlador</a></p>": "<p>12 V strips cut to fit your setup, with their power supply. In the configurator you pick the strips and finish and see the price.</p><p><a href=\"/mixlight/tienda/\">Configure the controller</a></p>",
  "No está afiliado a ningún fabricante de programas de DJ. Los nombres de los programas son marcas de sus dueños.": "Not affiliated with any DJ software maker. Software names are trademarks of their owners.",
  "Las luces van con el controlador Mixlight: la placa montada y probada, lista para enchufar.": "The lights run on the Mixlight controller: the board assembled and tested, ready to plug in.",
- "<a href=\"/mixlight/tienda/\">Controlador</a>": "<a href=\"/mixlight/tienda/\">Controller</a>",
  "<a href=\"/mixlight/diy/\">Planos para expertos</a>": "<a href=\"/mixlight/diy/\">Plans for experts</a>",
  "Luces automáticas para DJs": "Automatic lights for DJs",
- "luces para DJs": "lights for DJs",
  "Mixlight: tiras LED que cambian según la sección del tema que suena (intro, subida, drop…), a partir del análisis del tema.": "Mixlight: LED strips that change with the section of the track that's playing (intro, build-up, drop…), based on the track's analysis.",
  "Funciona solo, sin otros programas, con una cuenta gratis. Las luces van con el controlador Mixlight: la placa montada y probada, lista para enchufar.": "Works on its own, no other software needed, with a free account. The lights run on the Mixlight controller: the board assembled and tested, ready to plug in.",
  "Mixlight es un programa independiente: no necesita nada más que tu programa de DJ y una cuenta gratis.": "Mixlight is standalone: all it needs is your DJ software and a free account.",
@@ -53,8 +44,7 @@
  "Cuatro escenarios de ejemplo para toquetear: una discoteca, un club grande de dos plantas, una rave al aire libre y una habitación. Mueve las tiras, ponte en la cabina o en mitad de la pista. Guarda el tuyo y compártelo con un enlace.": "Four example stages to play with: a club, a big two-floor club, an outdoor rave and a bedroom. Move the strips, stand in the booth or in the middle of the floor. Save yours and share it with a link.",
  ">Ver las luces en 3D</a>": ">See the lights in 3D</a>",
  ">Probar con tu sesión</a>": ">Try it with your set</a>",
- ">Vista previa</a>": ">Preview</a>",
  "<h3>Con tu propia sesión</h3>": "<h3>With your own set</h3>",
  "Sube la grabación de una sesión y te generamos sus luces: las ves en el escenario con tu música y te llevas el archivo. Gratis, con cuenta.": "Upload a recording of a set and we generate its lights: watch them on the stage with your music and keep the file. Free, with an account.",
- ">Subir mi sesión</a>": ">Upload my set</a>"
+ ">Subir mi sesión →</span>": ">Upload my set →</span>"
 }

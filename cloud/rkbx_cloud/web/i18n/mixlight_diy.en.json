@@ -1,8 +1,6 @@
 {
  "Mixlight · planos para montar el controlador de luces": "Mixlight · plans to build the lighting controller",
  "Placa de puntos y PCB para el ESP32 de Mixlight: lista de material, dónde va cada pieza, comprobaciones y Gerbers para encargarla.": "Stripboard and PCB for the Mixlight ESP32: parts list, where each part goes, checks and Gerbers to order it.",
- "<small>Planos</small>": "<small>Plans</small>",
- ">← Volver</a>": ">← Back</a>",
  "Con piezas sueltas y una placa de 5 × 7 cm. Lista de material, dónde va cada pieza y comprobaciones con el polímetro.": "With loose parts and a 5 × 7 cm board. Parts list, where each part goes and multimeter checks.",
  "90 × 70 mm, 2 caras. Archivo de Gerbers listo para JLCPCB o PCBWay; solo hay que soldar los componentes.": "90 × 70 mm, 2 layers. Gerber file ready for JLCPCB or PCBWay; you only need to solder the parts.",
  "aria-label=\"Índice\"": "aria-label=\"Contents\"",

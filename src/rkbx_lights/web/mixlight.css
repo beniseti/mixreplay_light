@@ -33,6 +33,7 @@
   --ml-amber-soft: rgba(240,99,47,.12);
   --ml-line-2: #1C1C20;
   --ml-radius: 8px;
+  --ml-gutter: max(4vw, 16px);   /* margen a los lados de la página */
   --ml-beam: none;           /* sin brillos ni degradados */
   --ml-font-display: "Geist", "Segoe UI", system-ui, sans-serif;
   --ml-font-text: "Geist", "Segoe UI", system-ui, sans-serif;
@@ -56,3 +57,39 @@ a { color: var(--ml-amber); }
 .btn-off { color: var(--ml-muted); border-style: dashed; cursor: default; }
 .btn-off:hover { border-color: var(--ml-line); }
 :focus-visible { outline: 2px solid var(--ml-amber); outline-offset: 2px; }
+
+/* Logo (las barras de MixReplay en naranja) y cabecera común de toda la web de Mixlight. La cabecera la pone el
+   servidor (mixlight.top_bar); en el PC, nav.js pone el logo y el menú en la cabecera de cada página. */
+.ml-logo { display: inline-flex; align-items: center; gap: 10px; flex: none; text-decoration: none; color: var(--ml-text);
+           font: 600 20px/1 var(--ml-font-display); letter-spacing: -.01em; text-transform: none; }
+.ml-logo:hover { color: #fff; }
+.ml-logo .bars { display: inline-flex; align-items: center; gap: 3px; height: 22px; }
+.ml-logo .bars i { display: block; width: 3.5px; border-radius: 2px; background: var(--ml-amber); box-shadow: none; }
+.ml-logo .bars i:nth-child(1) { height: 40%; } .ml-logo .bars i:nth-child(2) { height: 100%; }
+.ml-logo .bars i:nth-child(3) { height: 65%; } .ml-logo .bars i:nth-child(4) { height: 85%; }
+.ml-logo .bars i:nth-child(odd) { background: var(--ml-amber-2); }
+.ml-wrap { box-sizing: border-box; width: 100%; max-width: calc(1600px + 2 * var(--ml-gutter)); margin: 0 auto; padding: 0 var(--ml-gutter); }
+.ml-bar { display: block; flex: none; padding: 0; position: sticky; top: 0; z-index: 20; background: var(--ml-bg); border-bottom: 1px solid var(--ml-line); }
+.ml-bar .ml-wrap { display: flex; align-items: center; gap: 8px 28px; min-height: 60px; }
+.ml-bar.wide .ml-wrap { max-width: none; padding: 0 20px; }
+.ml-bar .ml-nav { display: flex; align-items: center; gap: 4px; margin: 0; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.ml-bar .ml-nav a { flex: none; padding: 8px 12px; border-radius: var(--ml-radius); text-decoration: none; white-space: nowrap;
+                    font: 500 14px/1.2 var(--ml-font-text); letter-spacing: 0; color: var(--ml-muted); background: none; }
+.ml-bar .ml-nav a:hover { color: var(--ml-text); background: var(--ml-panel); }
+.ml-bar .ml-nav a[aria-current="page"] { color: var(--ml-text); background: var(--ml-line); }
+.ml-bar .ml-nav .other { margin-left: 13px; position: relative; }
+.ml-bar .ml-nav .other::before { content: ""; position: absolute; left: -9px; top: 6px; bottom: 6px; width: 1px; background: var(--ml-line); }
+.ml-bar .right { display: flex; align-items: center; gap: 10px; margin-left: auto; flex: none; }
+.ml-bar .right .btn { padding: 8px 14px; font: 500 14px/1.2 var(--ml-font-text); background: transparent; }
+.ml-bar [hidden] { display: none; }
+/* con la cabecera común, sobran el nombre y el menú propios de las páginas de los editores */
+.ml-bar ~ .ml-top, .ml-bar ~ header .brand, .ml-bar ~ header .kicker { display: none; }
+.ml-logo.brand ~ .kicker { display: none; }
+.ml-bar ~ header { padding-block: 8px; }
+@media (max-width: 900px) {
+  .ml-bar .ml-wrap, .ml-bar.wide .ml-wrap { flex-wrap: wrap; padding: 10px 16px 6px; }
+  .ml-bar .ml-nav { order: 3; width: 100%; margin: 0 -8px; }
+  .ml-bar .right { gap: 8px; flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; }
+  .ml-bar .right .btn { padding: 8px 10px; }
+  .ml-bar #navAdmin { display: none; }                    /* en el móvil se entra desde Administración */
+}

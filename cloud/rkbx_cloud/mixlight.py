@@ -24,6 +24,7 @@ cuenta (cookie de MixReplay). Rutas:
 from __future__ import annotations
 
 import json
+import re
 from functools import lru_cache
 from html import escape
 from pathlib import Path
@@ -59,10 +60,19 @@ DIY_TYPES = {".png": "image/png", ".svg": "image/svg+xml", ".jpg": "image/jpeg",
 # Textos que se generan aquí (el resto de las páginas se traduce con web/i18n/<página>.en.json)
 TEXTS = {
     "Descargar Mixlight para Windows": "Download Mixlight for Windows",
-    "Próximamente": "Coming soon",
     "Descargar {brand}": "Download {brand}",
     "JSON no válido": "Invalid JSON",
     "Sesión de ejemplo": "Example session",
+    "Windows · Próximamente": "Windows · Coming soon",
+    "Mixlight, inicio": "Mixlight, home",
+    "Páginas de Mixlight": "Mixlight pages",
+    "Inicio": "Home",
+    "Escenario": "Stage",
+    "Vista previa": "Preview",
+    "Con tu sesión": "With your set",
+    "Controlador": "Controller",
+    "Costes": "Costs",
+    "Entrar": "Sign in",
 }
 
 
@@ -104,6 +114,35 @@ def lang_switch(here: str) -> str:
     return '<nav class="ml-langs" aria-label="Idioma / Language">' + "".join(items) + "</nav>"
 
 
+LOGO = '<span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Mixlight'
+# Menú de la cabecera común: (dirección tras /mixlight/, texto)
+MENU = (("", "Inicio"), ("escenario/", "Escenario"), ("vista-previa/", "Vista previa"), ("prueba/", "Con tu sesión"),
+        ("tienda/", "Controlador"))
+
+
+def top_bar(here: str, brand: str, wide: bool = False) -> str:
+    """Cabecera común de todas las páginas de la web de Mixlight: el logo lleva a la portada.
+
+    ``wide``: de lado a lado (editores a pantalla completa). El nombre del botón de la cuenta y «Costes»
+    (administradores) los ajusta ``logout.js``.
+    """
+    path = i18n.es_url(here) if (here + "/").startswith("/en/") else here
+    links = ""
+    for p, name in MENU:
+        cur = ' aria-current="page"' if path == f"{BASE}/{p}" else ""
+        links += f'<a href="{i18n.url(f"{BASE}/{p}")}"{cur}>{tx(name)}</a>'
+    return (f'<header class="ml-bar{" wide" if wide else ""}"><div class="ml-wrap">'
+            f'<a class="ml-logo" href="{i18n.url(BASE + "/")}" aria-label="{tx("Mixlight, inicio")}">{LOGO}</a>'
+            f'<nav class="ml-nav" aria-label="{tx("Páginas de Mixlight")}">{links}'
+            f'<a class="other" href="{i18n.url("/?web=1")}">{escape(brand)}</a></nav>'
+            f'<div class="right">{lang_switch(here)}'
+            f'<a class="btn" id="navAdmin" href="{i18n.url(BASE + "/admin/costes")}" hidden>{tx("Costes")}</a>'
+            f'<a class="btn" id="navAccount" href="{i18n.url("/entrar")}">{tx("Entrar")}</a></div></div></header>'
+            # en el móvil el menú se desplaza de lado: que se vea la página en la que se está
+            '<script>(()=>{const n=document.querySelector(".ml-bar .ml-nav"),a=n.querySelector("[aria-current]");'
+            'if(a)n.scrollLeft=a.offsetLeft-n.offsetLeft-16})()</script>')
+
+
 def _send(html: str, status: int = 200) -> HTMLResponse:
     resp = HTMLResponse(html.replace("</head>", i18n.LOGOUT + "</head>", 1), status_code=status)
     resp.headers["Content-Language"] = i18n.current()
@@ -122,7 +161,7 @@ def register(app: FastAPI, auth: Callable) -> None:
         src = WEB / name
         html = i18n.translate_html(src.read_text(encoding="utf-8"),
                                    i18n.load_pairs(WEB / "i18n" / f"{src.stem}.en.json"))
-        html = html.replace("{{LANGS}}", lang_switch(here(request)))
+        html = html.replace("{{TOP}}", top_bar(here(request), s.brand_name))
         for k, v in values.items():
             html = html.replace("{{" + k + "}}", v)
         if index:
@@ -134,10 +173,10 @@ def register(app: FastAPI, auth: Callable) -> None:
             ml = (f'<a class="btn btn-primary" href="{BASE}/descargar">'
                   f'{tx("Descargar Mixlight para Windows")}</a>')
         else:
-            ml = f'<span class="btn btn-off" aria-disabled="true">{tx("Próximamente")}</span>'
-        mr_href = "/descargar" if s.download_url else i18n.url("/")
+            ml = f'<span class="btn btn-off" aria-disabled="true">{tx("Windows · Próximamente")}</span>'
+        mr_href = "/descargar" if s.download_url else i18n.url("/?web=1")
         mr = f'<a href="{escape(mr_href)}">{escape(tx("Descargar {brand}", brand=s.brand_name))}</a>'
-        return {"ML_DOWNLOAD": ml, "MR_DOWNLOAD": mr, "MR_HOME": i18n.url("/")}
+        return {"ML_DOWNLOAD": ml, "MR_DOWNLOAD": mr, "MR_HOME": i18n.url("/?web=1")}
 
     def page_exists(slug: str) -> bool:
         return (Path(s.mixlight_web_dir) / EDITOR_PAGES[slug]).is_file()
@@ -227,7 +266,9 @@ def register(app: FastAPI, auth: Callable) -> None:
                 raise HTTPException(404)
             html = i18n.translate_html(src.read_text(encoding="utf-8"),
                                        i18n.load_pairs(src.parent / "i18n" / f"{src.stem}.en.json"))
-            html = html.replace("{{LANGS}}", lang_switch(here(request))).replace("{{BRAND}}", escape(s.brand_name))
+            html = html.replace("{{BRAND}}", escape(s.brand_name))
+            bar = top_bar(here(request), s.brand_name, wide=True)       # las páginas del PC no la llevan
+            html = re.sub(r"<body[^>]*>", lambda m: m.group(0) + "\n" + bar, html, count=1)
             if slug == "escenario" and request.query_params.get("s"):      # escenario compartido: vista previa en redes
                 with Session_() as db:
                     html = html.replace("</head>", mixlight_stages.og_tags(s, db, request.query_params["s"]) + "</head>", 1)
