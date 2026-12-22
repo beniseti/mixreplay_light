@@ -115,9 +115,9 @@ EN = {
     "El controlador {n} lleva {m} m de tira y cada uno admite {max} m: pasa alguna tira a otro controlador":
         "Controller {n} has {m} m of strip and each one takes {max} m: move a strip to another controller",
     "Controlador {n}: con todo en blanco pediría {watts} W y su fuente da {max} W. "
-    "El controlador lo limita solo: los destellos blancos saldrán algo más flojos":
-        "Controller {n}: with everything at full white it would draw {watts} W and its power supply gives {max} W. "
-        "The controller limits it on its own: white flashes will be a little dimmer",
+    "El controlador lo limita solo: el blanco con todo encendido queda al {pct} % de su brillo":
+        "Controller {n}: all in white it would draw {watts} W and its power supply gives {max} W. "
+        "The controller limits it by itself: white with everything on stays at {pct}% of its brightness",
     "Hacen falta {boards} controladores y Mixlight usa como mucho {max} a la vez":
         "{boards} controllers are needed and Mixlight uses up to {max} at once",
     "Ninguna fuente de {volts} V del catálogo da los {watts} W del controlador {n}":

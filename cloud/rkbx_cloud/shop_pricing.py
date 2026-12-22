@@ -17,8 +17,8 @@ Cálculo (:func:`quote`), **todo por metro**:
 - **Fuente de cada controlador**: vatios por metro × metros de sus tiras + vatios de la placa, ×
   (1 + margen de potencia), como mucho lo que admite la placa (``board.max_amps``: jack redondo de 80 W)
   → la más pequeña del catálogo con la tensión de la tira que lo cubra. Si con todo en blanco pedirían
-  más, el firmware baja el brillo de esa imagen (límite de potencia) y se avisa de que los destellos blancos
-  saldrán más flojos. Cada controlador lleva como mucho ``board.max_m`` metros (10) y cada tira lo que
+  más, el firmware baja el brillo de esa imagen (límite de potencia) y se avisa del % de brillo al que queda
+  el blanco. Cada controlador lleva como mucho ``board.max_m`` metros (10) y cada tira lo que
   aguanta su salida (``board.max_amps_strip``).
 - **Tira**: el largo se redondea hacia arriba al **corte mínimo** (``leds_per_cut`` LEDs); los
   **puntos de luz** son LEDs / ``leds_per_pixel`` (WS2811 de 12 V: 1 chip cada 3 LEDs).
@@ -689,8 +689,9 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
                      "pasa alguna tira a otro controlador", n=n, m=_fmt(round(metres, 2)), max=_fmt(max_m))
             elif watts > max_w + 1e-9:
                 warn("power_limited", "Controlador {n}: con todo en blanco pediría {watts} W y su fuente da {max} W. "
-                     "El controlador lo limita solo: los destellos blancos saldrán algo más flojos",
-                     n=n, watts=_fmt(math.ceil(watts)), max=_fmt(round(max_w)))
+                     "El controlador lo limita solo: el blanco con todo encendido queda al {pct} % de su brillo",
+                     n=n, watts=_fmt(math.ceil(watts)), max=_fmt(round(max_w)),
+                     pct=int(100 * max_w / math.ceil(watts)))       # lo que hace rl::powerScale en el ESP32
             psu = min((p for p in settings["psus"] if p["volts"] == volts and p["watts"] >= needed - 0.5),
                       key=lambda p: (p["watts"], p["cost"]), default=None)
             if psu is None:

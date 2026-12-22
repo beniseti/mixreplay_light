@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import copy
 import json
+import math
 import re
 from pathlib import Path
 
@@ -163,6 +164,8 @@ def test_each_controller_has_its_own_supply():
     r = sp.quote({"strips": [{"length_cm": 200}] * 4}, None, st)   # 8 m: 117 W en blanco; el firmware limita a 80
     c0 = r["controllers"][0]
     assert [w["code"] for w in r["warnings"]] == ["power_limited"] and c0["psu"] == "psu-12v-80"
+    need = math.ceil(c0["watts"])
+    assert r["warnings"][0]["params"]["pct"] == 80 * 100 // need == 68
     assert c0["max_w"] == 80 and c0["max_m"] == 10 and r["warnings"][0]["params"]["max"] == "80"
     assert sp.public_view(r)["controllers"][0]["max_m"] == 10
     r = sp.quote({"strips": [{"length_cm": 130}] * 4}, None, st)   # 5,2 m: cabe sin limitar
