@@ -48,6 +48,22 @@ def test_lead_deck():
     assert lead.update(3.0, {1: 0.0, 2: 0.0}) is None
 
 
+@pytest.mark.parametrize("eq1, eq2, expected", [
+    ((0.5, 0.0, 0.0), (0.1, 1.0, 1.0), 1),       # primero los graves
+    ((0.5, 0.6, 0.0), (0.5, 0.5, 1.0), 1),       # graves iguales: agudos
+    ((0.5, 0.5, 0.6), (0.51, 0.49, 0.5), 1),     # graves y agudos iguales: medios
+    ((0.5, 0.5, 0.5), (0.5, 0.5, 0.5), 2),       # todo igual: el último que entró
+    ((None, 0.6, 0.5), (0.9, 0.5, 0.5), 1),      # sin graves en un deck: se pasa a los agudos
+    ((None, None, None), (None, None, None), 2),
+])
+def test_lead_deck_same_faders_compares_eq_low_high_mid(eq1, eq2, expected):
+    decks = [DeckState(n, eq_low=e[0], eq_high=e[1], eq_mid=e[2]) for n, e in ((1, eq1), (2, eq2))]
+    lead = LeadDeckTracker(0.05, 0.02)
+    lead.update(0.0, {1: 1.0, 2: 0.0}, decks)
+    assert lead.update(1.0, {1: 0.99, 2: 1.0}, decks) == expected
+    assert lead.update(2.0, {1: 0.8, 2: 1.0}, decks) == 2      # faders distintos: manda el fader
+
+
 # --- transiciones ----------------------------------------------------
 def test_blend_transition_ends_when_outgoing_reaches_zero():
     # A suena; B entra en t=10 y sube hasta 1 en t=14; A baja de 1 a 0 entre t=16 y t=26.

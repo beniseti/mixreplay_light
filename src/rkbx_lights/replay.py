@@ -189,6 +189,8 @@ class SessionReplay:
             decks.append(DeckState(
                 n, track_path=ld.path if ld else None, track_id=ld.track_id if ld else None,
                 bpm=bpm, position_s=pos, fader=fader,
+                eq_low=self._value(row, f"d{n}_low"), eq_mid=self._value(row, f"d{n}_mid"),
+                eq_high=self._value(row, f"d{n}_high"),
                 playing=None if playing is None else bool(playing)))
         wall = self.started + timedelta(seconds=t)
         return LiveSnapshot(clock if clock is not None else t, wall, tuple(decks), MixerState())

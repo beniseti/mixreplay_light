@@ -8,6 +8,8 @@ hasta pasar el centro). Si hace falta otra curva, se cambia solo aquí.
 
 from __future__ import annotations
 
+from typing import Iterable
+
 from ..config import MixerConfig
 from ..state import DeckState, MixerState
 
@@ -34,14 +36,24 @@ def effective_volume(deck: DeckState, mixer: MixerState, cfg: MixerConfig) -> fl
 
 
 class LeadDeckTracker:
-    """Deck con más volumen efectivo; en empate, el último que entró (superó el umbral)."""
+    """Deck con más volumen efectivo. Con los faders iguales se comparan los EQ, por este orden:
+    graves, agudos y medios (manda el que lo tiene más alto). Si también están iguales (o no se
+    leen), el último que entró (superó el umbral)."""
+
+    EQ_ORDER = ("eq_low", "eq_high", "eq_mid")
 
     def __init__(self, threshold: float, tie_epsilon: float = 1e-3):
         self.threshold = threshold
         self.tie_epsilon = tie_epsilon
         self._entered_at: dict[int, float] = {}
 
-    def update(self, t: float, volumes: dict[int, float | None]) -> int | None:
+    def _highest(self, values: dict[int, float]) -> list[int]:
+        """Decks con el valor más alto (los que están a menos de la tolerancia cuentan como iguales)."""
+        top = max(values.values())
+        return [d for d, v in values.items() if top - v <= self.tie_epsilon + 1e-9]
+
+    def update(self, t: float, volumes: dict[int, float | None],
+               decks: Iterable[DeckState] = ()) -> int | None:
         for d, v in volumes.items():
             if v is not None and v > self.threshold:
                 self._entered_at.setdefault(d, t)
@@ -50,6 +62,12 @@ class LeadDeckTracker:
         audible = {d: v for d, v in volumes.items() if v is not None and v > self.threshold}
         if not audible:
             return None
-        top = max(audible.values())
-        tied = [d for d, v in audible.items() if top - v <= self.tie_epsilon]
+        tied = self._highest(audible)
+        by_deck = {d.deck: d for d in decks}
+        for band in self.EQ_ORDER:
+            if len(tied) == 1:
+                break
+            eq = {d: getattr(by_deck.get(d), band, None) for d in tied}
+            if all(v is not None for v in eq.values()):     # si falta en alguno, no se puede comparar
+                tied = self._highest(eq)
         return max(tied, key=lambda d: (self._entered_at.get(d, 0.0), d))

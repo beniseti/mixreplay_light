@@ -1,8 +1,9 @@
 """Motor de luces en directo.
 
 En cada sondeo:
-1. Deck que manda: el de más volumen efectivo; en empate, el último que entró
-   (`LeadDeckTracker`).
+1. Deck que manda: el de más volumen efectivo; con los faders iguales, el que
+   tiene más graves, luego más agudos y luego más medios; si todo está igual, el último que
+   entró (`LeadDeckTracker`).
 2. Su posición en el tema (segundos) se adelanta `latency_compensation_ms` (convertido a tiempo
    del tema según el pitch) y se compara con los eventos del archivo del tema (en beats → segundos
    con la rejilla de Rekordbox).
@@ -74,7 +75,7 @@ class LightsEngine:
         self.grids = grids
         self.send = send
         self.track_bpm = track_bpm or (lambda _tid: None)
-        self.lead = LeadDeckTracker(detection.fader_zero_threshold)
+        self.lead = LeadDeckTracker(detection.fader_zero_threshold, cfg.lead_tie_tolerance)
         self._key: tuple | None = None          # (deck, track_id) que estamos siguiendo
         self._last_pos: float | None = None
         self._times: list[float] = []
@@ -196,7 +197,7 @@ class LightsEngine:
         # Solo cuenta lo que suena: un deck parado con el fader arriba no manda (visto en real).
         volumes = {d.deck: (0.0 if d.playing is False else effective_volume(d, snap.mixer, self.mixer))
                    for d in snap.decks}
-        lead = self.lead.update(snap.t, volumes)
+        lead = self.lead.update(snap.t, volumes, snap.decks)
         self.lead_deck = lead
         if lead is None:
             self._key, self._last_pos = None, None

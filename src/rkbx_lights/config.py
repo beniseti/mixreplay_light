@@ -25,6 +25,9 @@ class LightsConfig:
     # que puedan lucir más que la intensidad máxima general (nunca quedan por debajo de ella).
     # Un evento o regla puede llevar su propia intensidad con el parámetro «boost» (%).
     flash_brightness: int = 100
+    # Deck que manda: diferencia (0..1) por debajo de la cual dos faders, o dos EQ, cuentan como
+    # iguales. Con los faders iguales deciden los EQ: graves, agudos y medios (pedido del usuario).
+    lead_tie_tolerance: float = 0.02
     # Modo micrófono de las placas con un MAX9814 (decisión del usuario, 20 diciembre 2026): en acceso limitado
     # (sin posición o fader del programa de DJ) se les pide que sigan la música que oyen ({"fx":"mic","mode":"on"});
     # si no, «auto» (la placa usa el micrófono solo cuando la app lleva 15 s sin mandar efectos).

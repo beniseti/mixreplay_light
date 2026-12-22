@@ -299,6 +299,17 @@ def test_engine_follows_lead_deck():
     assert eng.lead_deck == 2 or fired == []
 
 
+def test_engine_same_faders_follows_eq():
+    """Faders iguales: manda el que tiene más graves (y al hacer el bass swap, cambia de deck)."""
+    eng, _ = make_engine()
+    def step(t, low1, low2):
+        eng.update(snap(t, [deck(1, fader=1.0, track="A", pos=5.0 + t).with_(eq_low=low1),
+                            deck(2, fader=0.99, track="B", pos=5.0 + t).with_(eq_low=low2)]))
+        return eng.lead_deck
+    assert step(0.0, 0.5, 0.1) == 1
+    assert step(0.1, 0.1, 0.5) == 2
+
+
 def test_engine_disabled():
     eng, sent = make_engine()
     eng.enabled = False

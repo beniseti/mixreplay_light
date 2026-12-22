@@ -85,7 +85,8 @@ function deckAt(n, t) {
     if (npos != null && span > 0 && npos - pos >= 0 && npos - pos <= span * 1.2 + 0.05) pos += (npos - pos) * dt / span;
     else if (playing) pos += dt;
   }
-  return { n, load, fader, playing, pos, bpm: value(row, `d${n}_bpm`) };
+  return { n, load, fader, playing, pos, bpm: value(row, `d${n}_bpm`),
+    low: value(row, `d${n}_low`), high: value(row, `d${n}_high`), mid: value(row, `d${n}_mid`) };
 }
 function timeBeat(B, sec) {
   if (!B.length) return 1;
@@ -116,15 +117,19 @@ function fire(e, bpm, label) {
   else P.lastFx = `${e.fx}${cmd.color ? " · " + cmd.color : ""}${cmd.zones && cmd.zones !== "all" ? " · " + cmd.zones : ""}`;
   if (label) P.lastFx += ` — ${label}`;
 }
-// Manda el deck que suena con el fader más alto (empate: el que ya mandaba).
+// Manda el deck que suena con el fader más alto; con los faders iguales, el que tiene más graves,
+// luego más agudos y luego más medios (como LeadDeckTracker). Todo igual: el que ya mandaba.
+const TIE = 0.02;
 function pickLead(decks, prev) {
   const vol = (d) => (d.playing ? d.fader : 0);
-  let lead = null;
-  for (const d of decks) {
-    if (vol(d) <= 0.05) continue;
-    if (!lead || vol(d) > vol(lead) + 1e-6 || (Math.abs(vol(d) - vol(lead)) <= 1e-6 && d.n === prev)) lead = d;
+  const highest = (list, f) => { const top = Math.max(...list.map(f)); return list.filter((d) => top - f(d) <= TIE + 1e-9); };
+  let tied = decks.filter((d) => vol(d) > 0.05);
+  if (!tied.length) return null;
+  tied = highest(tied, vol);
+  for (const band of ["low", "high", "mid"]) {
+    if (tied.length > 1 && tied.every((d) => d[band] != null)) tied = highest(tied, (d) => d[band]);
   }
-  return lead;
+  return tied.find((d) => d.n === prev) || tied[0];
 }
 // Qué efecto hay en cada momento de la sesión: [{t, fx}], una entrada por cambio (la misma lógica que `step`).
 const CLEARS = new Set(["strobe", "rainbow", "build", "build_light", "prebuild", "follow"]);     // al acabar, a oscuras
