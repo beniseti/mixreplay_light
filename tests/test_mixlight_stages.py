@@ -170,6 +170,13 @@ def test_buttons_in_the_browser(client):
         errors, asked = [], []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("dialog", lambda d: (asked.append(d.message), d.accept()))
+        # http://mix.test no es una página segura: sin esto el navegador no tiene compartir ni portapapeles
+        page.add_init_script("""
+          navigator.canShare = () => true;
+          navigator.share = async (d) => { window.sharedWith = { type: d.files[0].type, size: d.files[0].size, text: d.text || "" }; };
+          window.ClipboardItem = class { constructor(i) { this.i = i; } };
+          Object.defineProperty(navigator, "clipboard", { value: { write: async ([c]) => { window.copied = (await c.i["image/png"]).type; } } });
+        """)
         page.route("**/*", relay)
         ready = lambda: page.wait_for_function("window.mixlightStage !== undefined")  # noqa: E731
         lay = lambda: page.evaluate("window.mixlightStage.getLayout()")  # noqa: E731
@@ -199,9 +206,47 @@ def test_buttons_in_the_browser(client):
         assert lay()["strips"][0]["text"] == "MIX"
         page.click("#reset")
         assert len(asked) == 1 and lay()["strips"] == []
+        # teclas: Shift + arrastrar sube y baja sin mover; R gira; + y − cambian el tamaño
+        page.click('[data-shape="line"]')
+        s0 = lay()["strips"][0]
+        box = page.locator("#view canvas").bounding_box()
+        x, y = page.evaluate("""() => { const s = window.mixlightStage, L = s.getLayout().strips[0]; return s.screenOf(L.x, L.y, 0); }""")
+        x, y = x + box["x"], y + box["y"]
+
+        def drag(dx, dy):
+            page.mouse.move(x, y)
+            page.mouse.down()
+            page.mouse.move(x + dx, y + dy, steps=3)
+            page.mouse.up()
+        page.keyboard.down("Shift")
+        drag(5, -60)
+        page.keyboard.up("Shift")
+        s1 = lay()["strips"][0]
+        assert s1["z"] > 0.3 and (s1["x"], s1["y"]) == (s0["x"], s0["y"])
+        assert page.inner_text("#readout").startswith("Altura")
+        page.keyboard.press("r")
+        page.keyboard.press("r")
+        page.keyboard.press("Shift+R")
+        assert lay()["strips"][0]["angle"] == (s0["angle"] + 15) % 360
+        page.keyboard.press("+")
+        s2 = lay()["strips"][0]
+        assert s2["length_cm"] > s1["length_cm"] and s2["leds"] > s1["leds"]
+        page.keyboard.press("-")
+        page.keyboard.press("-")
+        assert lay()["strips"][0]["length_cm"] < s1["length_cm"]
+        page.click("#addSpeaker")
+        page.keyboard.press("+")
+        box1 = lay()["objects"][-1]
+        assert box1["width_m"] == 0.44 and box1["height_m"] == 1.76
+        page.fill("#objW", "1")                            # escribiendo en un campo, las teclas son texto
+        page.press("#objW", "r")
+        assert lay()["objects"][-1]["angle"] == 0
+        assert page.locator("#keyList").is_visible()
+        page.click("#keysToggle")
+        assert not page.locator("#keyList").is_visible()
         page.click('[data-stage="discoteca"]')             # el ejemplo vuelve con su botón
         page.wait_for_function("window.mixlightStage.getLayout().strips.length > 5")
-        assert lay() == fresh and len(asked) == 1
+        assert lay() == fresh and len(asked) == 2
         page.click("#addSpeaker")
         mine = lay()
         page.click("#share")
@@ -224,6 +269,15 @@ def test_buttons_in_the_browser(client):
         sid = url.rsplit("/", 1)[1]
         img = client.get(f"/mixlight/e/{sid}.jpg").content
         assert img[:3] == b"\xff\xd8\xff" and len(img) > 10_000
+        # compartir la imagen: el archivo de verdad va al menú del dispositivo, con el enlace; y copiarla
+        assert page.evaluate("document.querySelector('#shImageShare').hidden") is False
+        page.click("#shImageShare")
+        page.wait_for_function("window.sharedWith")
+        sent = page.evaluate("window.sharedWith")
+        assert sent["type"] == "image/jpeg" and sent["size"] > 10_000 and url in sent["text"]
+        page.click("#shImageCopy")
+        page.wait_for_function("window.copied")
+        assert page.evaluate("window.copied") == "image/png"
         with page.expect_download() as d:
             page.click("#shImage")
         assert d.value.suggested_filename == "mixlight.jpg"

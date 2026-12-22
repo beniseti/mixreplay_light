@@ -115,7 +115,8 @@ export function setupShare(ctx) {
     try { await navigator.clipboard.writeText($("shUrl").value); toast(t("Enlace copiado")); }
     catch (_) { $("shUrl").focus(); toast(t("Copia el enlace con Ctrl+C")); }
   };
-  $("shImage").onclick = () => {
+  // --- la imagen: compartirla con el menú del dispositivo, copiarla o descargarla --------------------
+  function picture() {
     const c = ctx.stage.snapshot(1080, 1080), g = c.getContext("2d");
     g.font = '600 30px Geist, "Segoe UI", system-ui, sans-serif';
     g.fillStyle = "#F2F2F4"; g.textBaseline = "bottom";
@@ -123,8 +124,31 @@ export function setupShare(ctx) {
     g.fillText("Mixlight", 40, 1040);
     g.textAlign = "right"; g.font = '400 24px Geist, "Segoe UI", system-ui, sans-serif';
     g.fillText(`${location.host}/mixlight`, 1040, 1040);
+    return c;
+  }
+  const blobOf = (type) => new Promise((ok, bad) => picture().toBlob((b) => (b ? ok(b) : bad(new Error("canvas"))), type, 0.92));
+  const canShareFiles = () => {
+    try { return !!navigator.canShare && navigator.canShare({ files: [new File([new Uint8Array(1)], "mixlight.jpg", { type: "image/jpeg" })] }); }
+    catch (_) { return false; }
+  };
+  $("shImageShare").hidden = !canShareFiles();
+  $("shImageShare").onclick = async () => {
+    try {
+      const files = [new File([await blobOf("image/jpeg")], "mixlight.jpg", { type: "image/jpeg" })];
+      const text = result ? t("Mira el escenario de luces que he montado con Mixlight: {name}", { name: result.name }) + " " + result.url : "";
+      await navigator.share(text ? { files, text } : { files });
+    } catch (e) { if (e.name !== "AbortError") toast(t("No se pudo compartir la imagen. Descárgala y súbela tú."), "bad"); }
+  };
+  $("shImageCopy").hidden = !(window.ClipboardItem && navigator.clipboard && navigator.clipboard.write);
+  $("shImageCopy").onclick = async () => {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": blobOf("image/png") })]);      // los navegadores solo copian PNG
+      toast(t("Imagen copiada. Pégala con Ctrl+V donde quieras."));
+    } catch (_) { toast(t("No se pudo copiar la imagen. Descárgala."), "bad"); }
+  };
+  $("shImage").onclick = () => {
     const a = document.createElement("a");
-    a.href = c.toDataURL("image/jpeg", 0.92); a.download = "mixlight.jpg";
+    a.href = picture().toDataURL("image/jpeg", 0.92); a.download = "mixlight.jpg";
     a.click();
   };
   $("shClose").onclick = () => dlg.close();

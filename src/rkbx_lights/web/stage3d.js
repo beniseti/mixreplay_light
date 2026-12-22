@@ -16,7 +16,8 @@
 //     text: {strip: n => "Tira n", booth: "Cabina DJ", speaker: "Altavoz",
 //            asDj: "Ver como DJ", asCrowd: "Ver como espectador", exitPov: "Salir de esta vista"},   textos (idioma)
 //     onSelect(selection, focus),    cambia la selección: selection = [["strip", i] | ["board", i] | ["object", i]]
-//     onChange(layout, final),       se ha movido algo (final = al soltar / al girar)
+//     onChange(layout, final, lift), se ha movido algo (final = al soltar / al girar; lift = subiendo o bajando)
+//     liftObjects: true,             Mayús + arrastrar sube también cabina, altavoces y decorado (no solo tiras)
 //   }
 //
 // Devuelve:
@@ -40,7 +41,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "./vendor/three/OrbitControls.js";
 import { LightFx, commandFromConfig, stageSize, partColor } from "./fx.js";
-import { BOARD_COLORS, BOARD_W_M, BOARD_H_M, boardPos, objectSize, stripPoint, stripHeight, ledT, pieces, textShape } from "./layout.js";
+import { BOARD_COLORS, BOARD_W_M, BOARD_H_M, boardPos, objectSize, stripPoint, stripHeight, ledT, pieces, textShape, MAX_HEIGHT_M } from "./layout.js";
 import { contactShadow, grassTexture, isFixed, isScenery, outdoorGroup, sceneryGroup } from "./scenery.js";
 
 const AMBER = 0xf0632f;
@@ -590,6 +591,7 @@ export function createStage(target, layout, opts = {}) {
     if (controls) { controls.dispose(); controls = null; }
     drag = down = look = null;
     pov = kind;
+    container.classList.add("pov");                   // la página puede esconder lo suyo
     if (kind === "dj") { const b = boothPose(); yaw = Math.atan2(-b.fx, -b.fz); pitch = -0.12; }
     else {
       const c = crowdSpot();
@@ -605,6 +607,7 @@ export function createStage(target, layout, opts = {}) {
     povBtn.exit.hidden = false;
   }
   function leavePov() {
+    container.classList.remove("pov");
     if (!pov) return;
     pov = null; look = null;
     persp.fov = 45;
@@ -708,6 +711,19 @@ export function createStage(target, layout, opts = {}) {
   }
 
   let drag = null, down = null;
+  const canLift = (kind) => kind === "strip" || (kind === "object" && o.liftObjects !== false);
+  const heightOf = (kind, i) => (kind === "board" ? 0 : Number((kind === "strip" ? L.strips : L.objects)[i].z) || 0);
+  // Desde dónde se arrastra. lift (Mayús): en vez de moverse por el suelo, sube y baja.
+  function startDrag(ev, kind, idx, lift) {
+    const hgt = heightOf(kind, idx), p0 = floorAt(ev, hgt);
+    if (!p0 && !lift) return null;
+    const [cx, cy] = centerM(kind, idx), a = toScreen(new THREE.Vector3(cx, hgt, cy)), b = toScreen(new THREE.Vector3(cx, hgt + 1, cy));
+    const c = toScreen(new THREE.Vector3(cx + 1, hgt, cy));
+    let perM = Math.abs(a[1] - b[1]);                 // píxeles que sube en pantalla al subir 1 m
+    if (perM < 15) perM = Math.hypot(c[0] - a[0], c[1] - a[1]);      // desde arriba la altura no se ve: como en el suelo
+    return { kind, idx, lift, p0, hgt, y0: ev.clientY, perM: Math.max(1, perM), moved: false,
+             from: selection().map(([k, i]) => [[k, i], centerM(k, i), heightOf(k, i)]) };
+  }
   function onPointerDown(ev) {
     if (ev.target !== canvas) return;                 // los botones que flotan encima
     if (pov) {
@@ -719,6 +735,8 @@ export function createStage(target, layout, opts = {}) {
       return;
     }
     if (!o.editable || ev.button !== 0) return;
+    const field = document.activeElement;             // aplica lo que se estaba escribiendo y deja libres las teclas
+    if (field && field !== document.body) field.blur();
     const h = hit(ev);
     down = { x: ev.clientX, y: ev.clientY, hit: h };
     if (!h) return;                                   // fondo: la cámara (OrbitControls)
@@ -735,10 +753,8 @@ export function createStage(target, layout, opts = {}) {
     if (kind !== "board") focus = [kind, idx];
     buildStrips();
     emitSelect();
-    const hgt = kind === "board" ? 0 : Number((kind === "strip" ? L.strips : L.objects)[idx].z) || 0;
-    const p0 = floorAt(ev, hgt);
-    if (!p0) return;
-    drag = { p0, hgt, from: selection().map(k => [k, centerM(...k)]), moved: false };
+    drag = startDrag(ev, kind, idx, ev.shiftKey);
+    if (!drag) return;
     canvas.setPointerCapture(ev.pointerId);
     canvas.style.cursor = "grabbing";
   }
@@ -756,12 +772,28 @@ export function createStage(target, layout, opts = {}) {
       if (o.editable && ev.buttons === 0) canvas.style.cursor = hit(ev) ? "grab" : "";
       return;
     }
+    if (ev.shiftKey !== drag.lift) {                  // Mayús pulsada o soltada a medio camino: sigue desde aquí
+      const next = startDrag(ev, drag.kind, drag.idx, ev.shiftKey);
+      if (!next) return;
+      next.moved = drag.moved;
+      drag = next;
+    }
+    if (drag.lift) {
+      const up = (drag.y0 - ev.clientY) / drag.perM;
+      drag.from.forEach(([[k, i], , z]) => {
+        if (canLift(k)) (k === "strip" ? L.strips : L.objects)[i].z = Math.max(0, Math.min(MAX_HEIGHT_M, Math.round((z + up) * 20) / 20));
+      });
+      drag.moved = true;
+      buildStrips();
+      o.onChange && o.onChange(L, false, true);
+      return;
+    }
     const p = floorAt(ev, drag.hgt);
     if (!p) return;
     let dx = p.x - drag.p0.x, dy = p.z - drag.p0.z;
     drag.from.forEach(([[k, i], [cx, cy]]) => {
       let nx = cx + dx, ny = cy + dy;
-      if (ev.shiftKey) { nx = Math.round(nx * 10) / 10; ny = Math.round(ny * 10) / 10; }   // Mayús: cada 10 cm
+      if (ev.altKey) { nx = Math.round(nx * 10) / 10; ny = Math.round(ny * 10) / 10; }     // Alt: cada 10 cm
       moveTo(k, i, nx, ny);
     });
     drag.moved = true;
@@ -787,7 +819,7 @@ export function createStage(target, layout, opts = {}) {
     down = null;
   }
   function rotateSelection(deg) {
-    const strips = sel.strip.size ? sel.strip : (!sel.object.size && focus[0] === "strip" ? new Set([focus[1]]) : new Set());
+    const strips = sel.strip.size ? sel.strip : (!sel.object.size && !sel.board.size && focus[0] === "strip" ? new Set([focus[1]]) : new Set());
     strips.forEach(i => { const s = L.strips[i]; if (s) s.angle = Math.round((((Number(s.angle) || 0) + deg) % 360 + 360) % 360 * 10) / 10; });
     sel.object.forEach(i => { const ob = L.objects[i]; if (ob) ob.angle = Math.round((((Number(ob.angle) || 0) + deg) % 360 + 360) % 360 * 10) / 10; });
     buildStrips();
@@ -915,6 +947,7 @@ export function createStage(target, layout, opts = {}) {
     select, selection, focus: () => focus,
     selectAll: () => select([...L.strips.map((_, i) => ["strip", i]), ...(L.strips.length ? L.controllers : []).map((_, i) => ["board", i]), ...L.objects.map((_, i) => ["object", i])]),
     rotateSelection, resize,
+    screenOf: (x, y, z) => { const [W, D] = stageSize(L); return toScreen(new THREE.Vector3(x * W, z, y * D)); },      // (pruebas) x, y de la sala → píxeles
     fx,
     canvas,
     dispose() {
