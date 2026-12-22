@@ -93,8 +93,10 @@ gestor de librerías, crea un sketch `rkbx_lights` y copia dentro `src/main.cpp`
 
 **Página web de la placa:** abre `http://<IP de la placa>/` en el navegador del PC o del móvil, en la
 misma Wi-Fi (en la Wi-Fi propia, `http://192.168.4.1/`; la IP sale en el monitor serie y en «Buscar
-placas»). Tiene un botón por efecto, como el simulador, más BPM, zonas, intensidad, micrófono y un
-cuadro para escribir el JSON. Manda solo a esa placa. Si la app está enviando efectos, el siguiente
+placas»). En **Botones** hay una botonera con un botón por efecto y cinco colores (rojo, azul, verde,
+blanco y morado): al cambiar de color, el efecto de fondo en marcha cambia al momento. En **Ajustes**
+están el BPM, las zonas, la intensidad, el micrófono, los parámetros de cada botón (se recuerdan en ese
+navegador) y un cuadro para escribir el JSON. Manda solo a esa placa. Si la app está enviando efectos, el siguiente
 que mande sustituye al tuyo; con el micrófono en `on` los efectos se ignoran, y en `auto` el micrófono
 vuelve a mandar a los 15 s.
 
