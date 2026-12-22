@@ -108,5 +108,8 @@
  "Pago de prueba (sandbox, solo administradores)": "Test payment (sandbox, admins only)",
  "title=\"Renombrar\" aria-label=\"Renombrar\">": "title=\"Rename\" aria-label=\"Rename\">",
  "\"Nombre de la sesión:\"": "\"Session name:\"",
- "<th>Fecha</th><th>Nombre</th><th>Duración</th><th>Temas</th><th>Transiciones</th>": "<th>Date</th><th>Name</th><th>Duration</th><th>Tracks</th><th>Transitions</th>"
+ "<th>Fecha</th><th>Nombre</th><th>Duración</th><th>Temas</th><th>Transiciones</th>": "<th>Date</th><th>Name</th><th>Duration</th><th>Tracks</th><th>Transitions</th>",
+ "Recibir por correo novedades y ofertas de MixReplay y Mixlight.": "Receive news and offers from MixReplay and Mixlight by email.",
+ "Te avisaremos por correo.": "We'll keep you posted by email.",
+ "No te enviaremos más novedades ni ofertas.": "We won't send you any more news or offers."
 }

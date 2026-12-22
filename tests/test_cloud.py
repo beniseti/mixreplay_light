@@ -1013,3 +1013,28 @@ def test_rename_session(env):
     r = c.patch(f"/api/v1/sessions/{sid}", headers=auth, json={"name": "Warm-up del viernes"})
     assert r.status_code == 200 and r.json()["name"] == "Warm-up del viernes"
     assert c.get("/api/v1/sessions", headers=auth).json()["sessions"][0]["name"] == "Warm-up del viernes"
+
+
+def test_marketing_consent_is_separate(env):
+    """Novedades y ofertas por correo: casilla aparte, apagada si no se marca, y se puede retirar."""
+    s, app, c = env
+    register(c)
+    assert c.get("/api/v1/me").json()["marketing"] is False
+    assert c.post("/api/v1/me/marketing", headers=H, json={"accept": "sí"}).status_code == 400
+    assert c.post("/api/v1/me/marketing", headers=H, json={"accept": True}).json() == {"marketing": True}
+    me = c.get("/api/v1/me").json()
+    assert me["marketing"] and me["marketing_at"]
+    other = TestClient(app)
+    assert other.post("/api/v1/auth/register", json={"email": "b@example.com", "password": "secreto123",
+                                                     "accept_terms": True, "marketing": True}).status_code == 201
+    with app.state.sessionmaker() as db:
+        users = {u.email: u for u in db.query(User)}
+        assert users["dj@example.com"].marketing_source == "account"
+        assert users["b@example.com"].marketing_source == "signup"
+        users["dj@example.com"].is_admin = True
+        users["b@example.com"].email_confirmed_at = None      # sin confirmar no se le puede escribir
+        db.commit()
+    assert [u["email"] for u in c.get("/api/v1/admin/users?role=marketing").json()["users"]] == ["dj@example.com"]
+    assert c.get("/api/v1/admin/metrics").json()["marketing"] == 1
+    c.post("/api/v1/me/marketing", headers=H, json={"accept": False})
+    assert c.get("/api/v1/me").json()["marketing_at"] is None

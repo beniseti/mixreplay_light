@@ -423,6 +423,10 @@ EN: dict[str, str] = {
         ('I accept the <a href="{terms}">terms of use</a> and the <a href="{privacy}">privacy policy</a>. '
          'I declare under my own responsibility that I will only upload recordings of my own practice, that I hold '
          'the rights or licences for the tracks and that I will not spread links publicly or massively.'),
+    ("Quiero recibir por correo novedades y ofertas de MixReplay y Mixlight. Es opcional y puedo "
+     "dejarlo cuando quiera en la web, en «Mi cuenta»."):
+        ("I want to receive news and offers from MixReplay and Mixlight by email. It is optional and I can stop "
+         "at any time on the website, in “My account”."),
     "Crear cuenta gratis": "Create free account",
     "El plan gratis incluye 1 sesión en la nube. Te enviaremos un correo para confirmar la cuenta.":
         "The free plan includes 1 session in the cloud. We will send you an email to confirm your account.",

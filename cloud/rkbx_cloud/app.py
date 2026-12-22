@@ -398,6 +398,18 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
             user = auth(request, db)
             return {"profile": service.set_profile(db, user, data)}
 
+    @app.post("/api/v1/me/marketing")
+    async def me_marketing(request: Request):
+        """Aceptar o dejar de recibir novedades y ofertas por correo."""
+        data = await body_json(request)
+        if not isinstance(data.get("accept"), bool):
+            raise ServiceError(400, "JSON no válido")
+        with Session_() as db:
+            user = auth(request, db)
+            service.set_marketing(user, data["accept"], "account")
+            db.commit()
+            return {"marketing": user.marketing_at is not None}
+
     # ------------------------------------------------------------ códigos «Fundador»
     @app.get("/api/v1/founder")
     def founder_status(request: Request):
@@ -707,6 +719,8 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
                 raise ServiceError(409, "Ya existe una cuenta con ese correo")
             user = User(email=email, password_hash=hash_password(password), terms_accepted_at=utcnow(),
                         signup_source=known_source(request))
+            service.set_marketing(user, data.get("marketing") is True,
+                                  "app" if data.get("from_app") is True else "signup")
             if not mail.enabled(s):          # sin correo no se puede confirmar: queda confirmada
                 user.email_confirmed_at = utcnow()
             db.add(user)

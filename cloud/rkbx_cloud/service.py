@@ -111,8 +111,18 @@ def account_info(s: Settings, db: Session, user: User) -> dict:
         "can_calibrate": True,                    # abierto a todos (decisión del usuario, 13 dic. 2026)
         "can_submit_offsets": bool(user.is_admin or user.is_calibrator),
         "email_confirmed": user.email_confirmed_at is not None,
+        "marketing": user.marketing_at is not None,
+        "marketing_at": aware(user.marketing_at).isoformat() if user.marketing_at else None,
         "support_email": s.support_email,
     }
+
+
+def set_marketing(user: User, accept: bool, source: str) -> None:
+    """Consentimiento para novedades y ofertas por correo (con fecha y dónde se dio) o su retirada."""
+    if not accept:
+        user.marketing_at = user.marketing_source = None
+    elif user.marketing_at is None:
+        user.marketing_at, user.marketing_source = utcnow(), source
 
 
 LEVELS = ("beginner", "amateur", "pro")

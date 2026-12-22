@@ -39,6 +39,10 @@ class User(Base):
     # Correo confirmado (abrió el enlace del correo de bienvenida). Sin confirmar: puede entrar,
     # pero no conectar la app, subir, pagar ni compartir; se borra a los `unconfirmed_days`.
     email_confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Aceptó recibir novedades y ofertas por correo: cuándo y dónde (signup | app | account). None = no.
+    # Casilla aparte de los términos, nunca marcada de antemano; se retira en «Mi cuenta».
+    marketing_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    marketing_source: Mapped[str | None] = mapped_column(String(16))
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
     # Puede calibrar Rekordbox en la app y enviar los offsets para revisión (sin ser administrador)
     is_calibrator: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -281,6 +285,9 @@ def _migrate(engine) -> None:
             conn.execute(text("ALTER TABLE users ADD COLUMN signup_source VARCHAR(40)"))
         if "is_calibrator" not in cols("users"):
             conn.execute(text("ALTER TABLE users ADD COLUMN is_calibrator BOOLEAN DEFAULT FALSE"))
+        if "marketing_at" not in cols("users"):    # las cuentas que ya existían: sin consentimiento
+            conn.execute(text(f"ALTER TABLE users ADD COLUMN marketing_at {ts}"))
+            conn.execute(text("ALTER TABLE users ADD COLUMN marketing_source VARCHAR(16)"))
         if "blocked_at" not in cols("sessions"):
             conn.execute(text(f"ALTER TABLE sessions ADD COLUMN blocked_at {ts}"))
         have = cols("share_links")

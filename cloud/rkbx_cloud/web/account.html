@@ -73,6 +73,8 @@
       <div><button type="submit">Cambiar contraseña</button></div>
     </form>
     <div class="msg" id="pwMsg"></div>
+    <label class="check"><input type="checkbox" id="news"> Recibir por correo novedades y ofertas de MixReplay y Mixlight.</label>
+    <div class="msg" id="newsMsg"></div>
     <div class="row" style="margin-top:8px">
       <a class="btn" href="/api/v1/account/export">Descargar mis datos (JSON)</a>
       <button class="danger" id="delAccount">Borrar mi cuenta…</button>
@@ -136,6 +138,7 @@ async function loadMe() {
   $("portal").hidden = !sub;
   $("confirmBox").hidden = ME.email_confirmed !== false;
   $("confirmEmail").textContent = ME.email;
+  $("news").checked = ME.marketing;
   renderPlans();
   $("promoNow").textContent = ME.promo ? `Tienes el plan ${ME.promo.plan === "pro" ? "Pro" : "Normal"} gratis hasta el ${fmtDate(ME.promo.until)}.` : "";
 }
@@ -350,6 +353,14 @@ $("pwForm").onsubmit = async (e) => {
     await api("POST", "/api/v1/auth/password", {old: $("pwOld").value, new: $("pwNew").value});
     $("pwForm").reset(); say($("pwMsg"), "Contraseña cambiada.", "ok");
   } catch (err) { say($("pwMsg"), err.message, "err"); }
+};
+
+$("news").onchange = async () => {
+  const want = $("news").checked;
+  try {
+    await api("POST", "/api/v1/me/marketing", {accept: want});
+    say($("newsMsg"), want ? "Te avisaremos por correo." : "No te enviaremos más novedades ni ofertas.", "ok");
+  } catch (e) { $("news").checked = !want; say($("newsMsg"), e.message, "err"); }
 };
 
 $("delAccount").onclick = async () => {

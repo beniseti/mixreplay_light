@@ -71,6 +71,8 @@ footer.legal a { color: var(--t2); text-decoration: none; }
       <label>Contraseña (mínimo 8 caracteres) <input type="password" id="rPass" autocomplete="new-password" minlength="8" required></label>
       <label class="check"><input type="checkbox" id="rTerms" required>
         <span>Acepto los <a href="/terminos" target="_blank">términos de uso</a> y la <a href="/privacidad" target="_blank">política de privacidad</a>. Declaro bajo mi responsabilidad que solo subiré grabaciones de mis propias prácticas, que tengo los derechos o licencias de las pistas y que no difundiré enlaces de forma pública ni masiva.</span></label>
+      <label class="check"><input type="checkbox" id="rNews">
+        <span>Quiero recibir por correo novedades y ofertas de MixReplay y Mixlight. Es opcional y puedo dejarlo cuando quiera en «Mi cuenta».</span></label>
       <button class="btn" type="submit">Crear cuenta gratis</button>
       <p class="small">El plan gratis incluye 1 sesión en la nube. La app de escritorio también usa esta cuenta (confirma el correo para entrar).</p>
       <div class="msg" id="rMsg" role="status"></div>
@@ -117,7 +119,7 @@ $("registerForm").onsubmit = async (e) => {
   e.preventDefault();
   try {
     await api("POST", "/api/v1/auth/register", {email: $("rEmail").value, password: $("rPass").value,
-                                                accept_terms: $("rTerms").checked, next: NEXT});
+                                                accept_terms: $("rTerms").checked, marketing: $("rNews").checked, next: NEXT});
     location.href = NEXT || "/cuenta";
   } catch (err) { say($("rMsg"), err.message, "err"); }
 };

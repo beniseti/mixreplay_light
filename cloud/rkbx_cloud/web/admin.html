@@ -82,7 +82,7 @@
       <input id="q" placeholder="Buscar por correo…">
       <select id="role">
         <option value="">Todos</option><option value="paid">De pago</option><option value="admin">Administradores</option>
-        <option value="calibrator">Calibradores</option><option value="lights">Probaron las luces</option><option value="unconfirmed">Sin confirmar</option>
+        <option value="calibrator">Calibradores</option><option value="marketing">Aceptan correos</option><option value="lights">Probaron las luces</option><option value="unconfirmed">Sin confirmar</option>
       </select>
     </div>
     <div class="table-wrap">
@@ -164,7 +164,7 @@ async function loadMetrics() {
     tile("Altas 7 días", m.signups_7d), tile("Altas 30 días", m.signups_30d),
     tile("Plan Gratis", m.by_plan.free || 0), tile("Plan Normal", m.by_plan.normal || 0), tile("Plan Pro", m.by_plan.pro || 0),
     tile("Suscripciones activas", m.active_subscriptions), tile("Ingresos al mes", fmtEur(m.mrr_eur)),
-    tile("Demos de luces", m.light_demos), tile("Usuarios que han probado las luces", m.light_demo_users),
+    tile("Aceptan correos comerciales", m.marketing), tile("Demos de luces", m.light_demos), tile("Usuarios que han probado las luces", m.light_demo_users),
     tile("Sesiones en la nube", m.sessions), tile("Subidas 7 días", m.uploads_7d),
     tile("Almacenamiento", fmtBytes(m.storage_bytes)), tile("Horas de audio", m.audio_hours),
     tile("Equipos con la app", m.app_devices), tile("Enlaces activos", m.active_links),
@@ -193,7 +193,7 @@ async function loadUsers() {
   $("pageInfo").textContent = `${d.total} · ${PAGE + 1}/${pages}`;
   $("prev").disabled = PAGE === 0; $("next").disabled = PAGE + 1 >= pages;
   $("userRows").innerHTML = !d.users.length ? `<tr><td colspan="8" class="muted">Ningún usuario.</td></tr>` : d.users.map((u) => `<tr>
-    <td>${esc(u.email)}${u.promo_plan ? ` <span class="pill on">Fundador ${esc(PLAN_NAMES[u.promo_plan])}</span>` : ""}${u.confirmed ? "" : ` <span class="pill warn">sin confirmar</span>`}${u.over_limit ? ` <span class="pill warn">excede el plan</span>` : ""}${u.light_demos ? ` <span class="pill on">Luces: ${u.light_demos}</span>` : ""}</td>
+    <td>${esc(u.email)}${u.promo_plan ? ` <span class="pill on">Fundador ${esc(PLAN_NAMES[u.promo_plan])}</span>` : ""}${u.confirmed ? "" : ` <span class="pill warn">sin confirmar</span>`}${u.over_limit ? ` <span class="pill warn">excede el plan</span>` : ""}${u.marketing ? ` <span class="pill on">correos</span>` : ""}${u.light_demos ? ` <span class="pill on">Luces: ${u.light_demos}</span>` : ""}</td>
     <td>${esc(fmtDate(u.created_at))}</td>
     <td><select data-plan="${u.id}">
       <option value="auto"${u.plan_override ? "" : " selected"}>Automático (${esc(PLAN_NAMES[u.plan] || u.plan)})</option>

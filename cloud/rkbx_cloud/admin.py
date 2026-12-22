@@ -69,6 +69,7 @@ def metrics(s: Settings, db: Session, now=None) -> dict:
         "by_plan": by_plan,
         "active_subscriptions": active_subs,
         "mrr_eur": round(mrr, 2),            # aproximado: usuarios con plan de pago por Paddle × precio (IVA incluido)
+        "marketing": sum(u.marketing_at is not None and u.email_confirmed_at is not None for u in users),
         "light_demos": db.scalar(select(func.count()).select_from(LightDemo).where(LightDemo.generated.is_(True))) or 0,
         "light_demo_users": db.scalar(select(func.count(func.distinct(LightDemo.user_id)))
                                       .where(LightDemo.generated.is_(True))) or 0,
@@ -140,6 +141,7 @@ def _user_row(s: Settings, db: Session, u: User) -> dict:
         "id": u.id, "email": u.email,
         "created_at": aware(u.created_at).isoformat(),
         "confirmed": u.email_confirmed_at is not None,
+        "marketing": u.marketing_at is not None,
         "plan": service.effective_plan(s, u), "plan_override": u.plan_override,
         "is_admin": bool(u.is_admin), "is_calibrator": bool(u.is_calibrator),
         "sessions": service.session_count(db, u),
@@ -165,6 +167,8 @@ def list_users(s: Settings, db: Session, q: str = "", role: str = "", page: int 
         stmt = stmt.where(User.is_calibrator.is_(True))
     elif role == "unconfirmed":
         stmt = stmt.where(User.email_confirmed_at.is_(None))
+    elif role == "marketing":                    # a quién se puede escribir: lo aceptó y el correo es suyo
+        stmt = stmt.where(User.marketing_at.is_not(None), User.email_confirmed_at.is_not(None))
     elif role == "lights":                       # probaron las luces con su sesión: posibles clientes
         stmt = stmt.where(User.id.in_(select(LightDemo.user_id).where(LightDemo.generated.is_(True))))
     elif role == "paid":

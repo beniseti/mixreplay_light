@@ -243,6 +243,20 @@ class LoginWindow(QWidget):
         terms.setMinimumWidth(320)
         row.addWidget(terms, 1)
         lay.addLayout(row)
+        # Correos comerciales: casilla aparte, opcional y sin marcar (consentimiento propio)
+        row = QHBoxLayout()
+        row.setSpacing(10)
+        self.r_news = QCheckBox()
+        self.r_news.setCursor(Qt.PointingHandCursor)
+        row.addWidget(self.r_news, 0, Qt.AlignTop)
+        news = QLabel(tr("Quiero recibir por correo novedades y ofertas de MixReplay y Mixlight. Es opcional y puedo "
+                         "dejarlo cuando quiera en la web, en «Mi cuenta»."))
+        news.setWordWrap(True)
+        news.setProperty("role", "soft")
+        news.setMinimumWidth(320)
+        news.setBuddy(self.r_news)
+        row.addWidget(news, 1)
+        lay.addLayout(row)
         self.r_btn = QPushButton(tr("Crear cuenta gratis"))
         self.r_btn.setProperty("role", "primary")
         _big(self.r_btn)
@@ -428,7 +442,7 @@ class LoginWindow(QWidget):
 
         def fail(exc):
             _say(self.reg_msg, tr("No se pudo crear la cuenta: {error}", error=exc))
-        self._run(client.register, email, password, ok=ok, fail=fail)
+        self._run(client.register, email, password, self.r_news.isChecked(), ok=ok, fail=fail)
 
     def _confirmed(self) -> None:
         email, password = self._pending

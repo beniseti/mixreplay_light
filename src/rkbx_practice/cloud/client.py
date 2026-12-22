@@ -174,13 +174,15 @@ class CloudClient:
         self.token = res["token"]
         return res
 
-    def register(self, email: str, password: str) -> dict:
-        """Crea la cuenta (aceptando términos, privacidad y la declaración de derechos).
+    def register(self, email: str, password: str, marketing: bool = False) -> dict:
+        """Crea la cuenta (aceptando términos, privacidad y la declaración de derechos). ``marketing``:
+        aceptó aparte recibir novedades y ofertas por correo.
 
         Devuelve ``{"ok": True, "confirm_email": bool}``: con ``confirm_email`` hay que abrir el enlace
         del correo antes de poder conectar la app (`login` da 403 ``email_unconfirmed``)."""
         return self._request("POST", "/api/v1/auth/register",
-                             {"email": email, "password": password, "accept_terms": True}, auth=False)
+                             {"email": email, "password": password, "accept_terms": True,
+                              "marketing": bool(marketing), "from_app": True}, auth=False)
 
     def resend_confirmation(self, email: str, password: str) -> dict:
         """Vuelve a enviar el correo de confirmación (sin token: con correo y contraseña).
