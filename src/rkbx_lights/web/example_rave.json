@@ -1,147 +1,150 @@
 {
  "strips": [
   {
-   "leds": 52,
+   "leds": 88,
    "segments": 2,
    "pin": 25,
-   "x": 0.3154,
-   "y": 0.0825,
+   "x": 0.1815,
+   "y": 0.2975,
    "angle": 0.0,
    "reverse": false,
-   "length_cm": 260,
+   "length_cm": 440,
    "shape": "vline",
    "controller": 0,
-   "z": 1.3
+   "z": 0.1
   },
   {
-   "leds": 68,
+   "leds": 88,
    "segments": 2,
    "pin": 26,
-   "x": 0.3654,
-   "y": 0.0825,
+   "x": 0.3077,
+   "y": 0.27,
    "angle": 0.0,
    "reverse": false,
-   "length_cm": 340,
+   "length_cm": 440,
    "shape": "vline",
    "controller": 0,
-   "z": 1.3
+   "z": 0.1
   },
   {
-   "leds": 84,
+   "leds": 64,
    "segments": 2,
    "pin": 27,
-   "x": 0.4154,
-   "y": 0.0825,
+   "x": 0.3212,
+   "y": 0.26,
    "angle": 0.0,
    "reverse": false,
-   "length_cm": 420,
+   "length_cm": 320,
    "shape": "vline",
    "controller": 0,
-   "z": 1.3
+   "z": 0.1
   },
   {
-   "leds": 98,
+   "leds": 64,
    "segments": 2,
    "pin": 14,
-   "x": 0.4654,
-   "y": 0.0825,
+   "x": 0.4327,
+   "y": 0.26,
    "angle": 0.0,
    "reverse": false,
-   "length_cm": 490,
+   "length_cm": 320,
    "shape": "vline",
    "controller": 0,
-   "z": 1.3
-  },
-  {
-   "leds": 98,
-   "segments": 2,
-   "pin": 32,
-   "x": 0.5346,
-   "y": 0.0825,
-   "angle": 0.0,
-   "reverse": false,
-   "length_cm": 490,
-   "shape": "vline",
-   "controller": 0,
-   "z": 1.3
-  },
-  {
-   "leds": 84,
-   "segments": 2,
-   "pin": 33,
-   "x": 0.5846,
-   "y": 0.0825,
-   "angle": 0.0,
-   "reverse": false,
-   "length_cm": 420,
-   "shape": "vline",
-   "controller": 0,
-   "z": 1.3
+   "z": 0.1
   },
   {
    "leds": 68,
    "segments": 2,
-   "pin": 13,
-   "x": 0.6346,
-   "y": 0.0825,
+   "pin": 32,
+   "x": 0.5673,
+   "y": 0.26,
    "angle": 0.0,
    "reverse": false,
    "length_cm": 340,
    "shape": "vline",
    "controller": 0,
-   "z": 1.3
+   "z": 0.1
   },
   {
-   "leds": 52,
+   "leds": 68,
    "segments": 2,
-   "pin": 4,
-   "x": 0.6846,
-   "y": 0.0825,
+   "pin": 33,
+   "x": 0.6788,
+   "y": 0.26,
    "angle": 0.0,
    "reverse": false,
-   "length_cm": 260,
+   "length_cm": 340,
    "shape": "vline",
    "controller": 0,
-   "z": 1.3
+   "z": 0.1
   },
   {
-   "leds": 276,
+   "leds": 84,
+   "segments": 2,
+   "pin": 13,
+   "x": 0.6923,
+   "y": 0.27,
+   "angle": 0.0,
+   "reverse": false,
+   "length_cm": 420,
+   "shape": "vline",
+   "controller": 0,
+   "z": 0.1
+  },
+  {
+   "leds": 84,
+   "segments": 2,
+   "pin": 4,
+   "x": 0.8185,
+   "y": 0.2975,
+   "angle": 0.0,
+   "reverse": false,
+   "length_cm": 420,
+   "shape": "vline",
+   "controller": 0,
+   "z": 0.1
+  },
+  {
+   "leds": 180,
    "segments": 6,
    "pin": 25,
    "x": 0.5,
-   "y": 0.32,
+   "y": 0.2875,
    "angle": 0.0,
    "reverse": false,
-   "length_cm": 1380,
+   "length_cm": 900,
    "shape": "line",
    "controller": 1,
-   "z": 5.35
+   "z": 0.05
   },
   {
-   "leds": 216,
+   "leds": 192,
    "segments": 6,
    "pin": 26,
    "x": 0.5,
-   "y": 0.292,
+   "y": 0.225,
    "angle": 0.0,
    "reverse": false,
-   "length_cm": 1080,
-   "shape": "line",
+   "length_cm": 960,
+   "shape": "arc",
    "controller": 1,
-   "z": 1.0999999999999999
+   "z": 6.3,
+   "upright": true,
+   "bend": -90
   },
   {
-   "leds": 214,
+   "leds": 176,
    "segments": 6,
    "pin": 27,
    "x": 0.5,
-   "y": 0.32,
+   "y": 0.201,
    "angle": 0.0,
    "reverse": false,
-   "length_cm": 1070,
+   "length_cm": 880,
    "shape": "circle",
    "controller": 1,
-   "z": 4.8
+   "z": 4.9,
+   "upright": true
   },
   {
    "leds": 192,
@@ -376,14 +379,14 @@
  },
  "controllers": [
   {
-   "name": "Tarima",
-   "x": 0.36,
-   "y": 0.03
+   "name": "Torres",
+   "x": 0.3615,
+   "y": 0.15
   },
   {
-   "name": "Pórtico",
-   "x": 0.64,
-   "y": 0.03
+   "name": "Tótem",
+   "x": 0.6385,
+   "y": 0.15
   },
   {
    "name": "Árboles",
@@ -398,96 +401,163 @@
  ],
  "objects": [
   {
-   "kind": "platform",
-   "x": 0.5,
-   "y": 0.18,
-   "angle": 0.0,
-   "width_m": 11,
-   "depth_m": 4.4,
-   "height_m": 1.2
-  },
-  {
-   "kind": "stairs",
-   "x": 0.2577,
-   "y": 0.21,
-   "angle": 90.0,
-   "width_m": 1.2,
-   "depth_m": 1.8,
-   "height_m": 1.2
-  },
-  {
-   "kind": "stairs",
-   "x": 0.7423,
-   "y": 0.21,
-   "angle": -90.0,
-   "width_m": 1.2,
-   "depth_m": 1.8,
-   "height_m": 1.2
-  },
-  {
    "kind": "booth",
    "x": 0.5,
-   "y": 0.195,
+   "y": 0.115,
    "angle": 0.0,
-   "width_m": 3.2,
-   "depth_m": 0.9,
-   "z": 1.2
+   "width_m": 2.2,
+   "depth_m": 0.8,
+   "height_m": 1.05
   },
   {
    "kind": "truss",
    "x": 0.5,
-   "y": 0.095,
+   "y": 0.1775,
    "angle": 0.0,
-   "width_m": 12.4,
+   "width_m": 4.6,
    "depth_m": 0.6,
-   "height_m": 6.4
+   "height_m": 7.2
   },
   {
-   "kind": "truss",
+   "kind": "stack",
    "x": 0.5,
-   "y": 0.32,
+   "y": 0.225,
    "angle": 0.0,
-   "width_m": 14.4,
-   "depth_m": 0.6,
-   "height_m": 5.6
+   "width_m": 3.3,
+   "depth_m": 1.1,
+   "height_m": 1.3
   },
   {
-   "kind": "speaker",
-   "x": 0.3308,
-   "y": 0.215,
+   "kind": "stack",
+   "x": 0.375,
+   "y": 0.2275,
+   "angle": 0.0,
+   "width_m": 3.1,
+   "depth_m": 1.1,
+   "height_m": 3.5
+  },
+  {
+   "kind": "stack",
+   "x": 0.625,
+   "y": 0.2275,
+   "angle": 0.0,
+   "width_m": 3.1,
+   "depth_m": 1.1,
+   "height_m": 3.7
+  },
+  {
+   "kind": "stack",
+   "x": 0.2481,
+   "y": 0.2475,
    "angle": -10.0,
-   "width_m": 1.1,
-   "depth_m": 1,
-   "height_m": 2.6,
-   "z": 1.2
+   "width_m": 3.3,
+   "depth_m": 1.2,
+   "height_m": 4.7
   },
   {
-   "kind": "speaker",
-   "x": 0.6692,
-   "y": 0.215,
+   "kind": "stack",
+   "x": 0.7519,
+   "y": 0.2475,
    "angle": 10.0,
-   "width_m": 1.1,
+   "width_m": 3.3,
+   "depth_m": 1.2,
+   "height_m": 4.5
+  },
+  {
+   "kind": "net",
+   "x": 0.5,
+   "y": 0.215,
+   "angle": 0.0,
+   "width_m": 3.4,
+   "depth_m": 0.1,
+   "height_m": 1.35,
+   "z": 1.3
+  },
+  {
+   "kind": "totem",
+   "x": 0.5,
+   "y": 0.2125,
+   "angle": 0.0,
+   "width_m": 8.4,
+   "depth_m": 0.3,
+   "height_m": 4.3,
+   "z": 2.6
+  },
+  {
+   "kind": "plant",
+   "x": 0.4077,
+   "y": 0.225,
+   "angle": 0.0,
+   "width_m": 1,
    "depth_m": 1,
-   "height_m": 2.6,
-   "z": 1.2
+   "height_m": 0.8,
+   "z": 3.5
   },
   {
-   "kind": "speaker",
-   "x": 0.1692,
-   "y": 0.36,
-   "angle": -14.0,
-   "width_m": 1.3,
+   "kind": "plant",
+   "x": 0.5846,
+   "y": 0.225,
+   "angle": 0.0,
+   "width_m": 1.1,
    "depth_m": 1.1,
-   "height_m": 3.2
+   "height_m": 0.85,
+   "z": 3.7
   },
   {
-   "kind": "speaker",
-   "x": 0.8308,
-   "y": 0.36,
-   "angle": 14.0,
-   "width_m": 1.3,
+   "kind": "plant",
+   "x": 0.2154,
+   "y": 0.24,
+   "angle": 0.0,
+   "width_m": 1.2,
+   "depth_m": 1.2,
+   "height_m": 0.9,
+   "z": 4.7
+  },
+  {
+   "kind": "plant",
+   "x": 0.7846,
+   "y": 0.24,
+   "angle": 0.0,
+   "width_m": 1,
+   "depth_m": 1,
+   "height_m": 0.8,
+   "z": 4.5
+  },
+  {
+   "kind": "plant",
+   "x": 0.4346,
+   "y": 0.275,
+   "angle": 0.0,
+   "width_m": 1,
+   "depth_m": 1,
+   "height_m": 0.8
+  },
+  {
+   "kind": "plant",
+   "x": 0.5692,
+   "y": 0.275,
+   "angle": 0.0,
+   "width_m": 1.1,
    "depth_m": 1.1,
-   "height_m": 3.2
+   "height_m": 0.9
+  },
+  {
+   "kind": "plant",
+   "x": 0.3115,
+   "y": 0.29,
+   "angle": 0.0,
+   "width_m": 1.2,
+   "depth_m": 1.2,
+   "height_m": 1.0
+  },
+  {
+   "kind": "plant",
+   "x": 0.6923,
+   "y": 0.29,
+   "angle": 0.0,
+   "width_m": 1.1,
+   "depth_m": 1.1,
+   "height_m": 0.95
   },
   {
    "kind": "tree",
@@ -632,60 +702,6 @@
    "width_m": 2.9,
    "depth_m": 2.9,
    "height_m": 7
-  },
-  {
-   "kind": "plant",
-   "x": 0.3038,
-   "y": 0.31,
-   "angle": 0.0,
-   "width_m": 1,
-   "depth_m": 1,
-   "height_m": 0.95
-  },
-  {
-   "kind": "plant",
-   "x": 0.3615,
-   "y": 0.315,
-   "angle": 0.0,
-   "width_m": 1.2,
-   "depth_m": 1.2,
-   "height_m": 1.14
-  },
-  {
-   "kind": "plant",
-   "x": 0.4231,
-   "y": 0.31,
-   "angle": 0.0,
-   "width_m": 0.9,
-   "depth_m": 0.9,
-   "height_m": 0.85
-  },
-  {
-   "kind": "plant",
-   "x": 0.5769,
-   "y": 0.31,
-   "angle": 0.0,
-   "width_m": 1,
-   "depth_m": 1,
-   "height_m": 0.95
-  },
-  {
-   "kind": "plant",
-   "x": 0.6385,
-   "y": 0.315,
-   "angle": 0.0,
-   "width_m": 1.2,
-   "depth_m": 1.2,
-   "height_m": 1.14
-  },
-  {
-   "kind": "plant",
-   "x": 0.6962,
-   "y": 0.31,
-   "angle": 0.0,
-   "width_m": 0.9,
-   "depth_m": 0.9,
-   "height_m": 0.85
   },
   {
    "kind": "plant",

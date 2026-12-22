@@ -28,6 +28,8 @@ from urllib.parse import quote
 LANGS = ("es", "en")
 DEFAULT = "es"
 COOKIE = "lang"
+# Botón «Cerrar sesión» de todas las páginas (web/logout.js)
+LOGOUT = '<script src="/static/logout.js" defer></script>\n'
 _lang: ContextVar[str] = ContextVar("lang", default=DEFAULT)
 _prefixed: ContextVar[bool] = ContextVar("lang_prefixed", default=False)
 

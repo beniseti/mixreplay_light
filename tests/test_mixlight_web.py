@@ -336,6 +336,7 @@ def test_example_stages_fit_the_limits():
         assert all(s["pin"] in SAFE_PINS and s["leds"] <= 1000 for s in strips)
         kinds[name] = Counter(o["kind"] for o in lay["objects"])
     assert kinds["example_club.json"]["stairs"] == 2 and kinds["example_club.json"]["platform"] >= 3
+    assert kinds["example_rave.json"]["stack"] >= 4 and not kinds["example_rave.json"]["platform"]      # torres, sin escenario
     assert kinds["example_rave.json"]["tree"] and kinds["example_rave.json"]["plant"]
     assert kinds["example_room.json"]["booth"] == 1 and kinds["example_room.json"]["speaker"] == 2 and kinds["example_room.json"]["shelf"] and kinds["example_room.json"]["bed"] and kinds["example_room.json"]["poster"]
     assert kinds["example_layout.json"]["platform"] and kinds["example_layout.json"]["plant"]
@@ -368,7 +369,7 @@ def test_pick_an_example_stage(client):
             page.wait_for_function(f"window.mixlightStage.getLayout().stage.width_m === {width}")
             fresh = lay()
             page.click('[data-pov="dj"]')
-            assert page.evaluate("window.mixlightStage.eye.y") > 2            # la cabina va sobre la tarima
+            assert (page.evaluate("window.mixlightStage.eye.y") > 2) == (name == "club")     # sobre la tarima; en la rave, en el suelo
             page.click('[data-pov="exit"]')
             page.click("#addSpeaker")                                         # nada se sale: la sala no crece
             assert lay()["stage"] == fresh["stage"] and len(lay()["objects"]) == len(fresh["objects"]) + 1
@@ -389,3 +390,11 @@ def test_landing_shows_no_configuration():
     html = (Path(__file__).parents[1] / "cloud/rkbx_cloud/web/mixlight.html").read_text(encoding="utf-8")
     for bad in ("ESP32", "cat.pins", "paramsText", "esc(e.id)"):
         assert bad not in html
+
+
+def test_logout_button_everywhere(client):
+    """El botón «Cerrar sesión» (logout.js) va en todas las páginas de la web."""
+    for path in ("/", "/entrar", "/terminos", "/mixlight/", "/mixlight/escenario/", "/mixlight/vista-previa/",
+                 "/mixlight/prueba/", "/mixlight/tienda/", "/en/mixlight/"):
+        assert client.get(path).text.count("/static/logout.js") == 1, path
+    assert "/api/v1/auth/logout" in client.get("/static/logout.js").text

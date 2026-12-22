@@ -216,7 +216,7 @@ def register(app: FastAPI) -> None:
         html = html.replace("{{LANGS}}", i18n.lang_switch(i18n.prefix() + request.url.path))
         if noindex:
             html = html.replace("<head>", '<head>\n<meta name="robots" content="noindex, nofollow">', 1)
-        html = html.replace("</head>", ICON_LINKS + "</head>", 1)
+        html = html.replace("</head>", ICON_LINKS + i18n.LOGOUT + "</head>", 1)
         resp = HTMLResponse(html.replace("{{BRAND}}", escape(s.brand_name)))
         resp.headers["Content-Language"] = i18n.current()
         if noindex:

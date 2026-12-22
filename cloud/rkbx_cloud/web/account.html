@@ -10,7 +10,7 @@
 <body>
 <header class="top">
   <a class="brand" href="/"><span class="logo" aria-hidden="true"><i style="height:40%;background:var(--d1)"></i><i style="height:100%;background:var(--d2)"></i><i style="height:65%;background:var(--d1)"></i><i style="height:85%;background:var(--d2)"></i></span>{{BRAND}}</a>
-  <span class="row">{{LANGS}}<a class="btn" id="adminLink" href="/admin" hidden>Administración</a><span class="muted" id="who"></span><button id="logout">Salir</button></span>
+  <span class="row">{{LANGS}}<a class="btn" id="adminLink" href="/admin" hidden>Administración</a><span class="muted" id="who"></span></span>
 </header>
 <main>
   <section class="card" id="confirmBox" hidden style="border-color:var(--warn)">
@@ -370,7 +370,6 @@ $("delAccount").onclick = async () => {
   catch (e) { say($("delMsg"), e.message, "err"); }
 };
 
-$("logout").onclick = async () => { await api("POST", "/api/v1/auth/logout"); location.href = "/"; };
 
 
 (async () => {

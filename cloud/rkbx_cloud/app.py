@@ -145,7 +145,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
             html = html.replace("</head>", i18n.hreflang_links(s.base_url, es_path) + "</head>", 1)
         if noindex:      # textos legales con los datos del titular: fuera de los buscadores (usuario)
             html = html.replace("<head>", '<head>\n<meta name="robots" content="noindex, nofollow">', 1)
-        html = html.replace("</head>", ICON_LINKS + "</head>", 1)
+        html = html.replace("</head>", ICON_LINKS + i18n.LOGOUT + "</head>", 1)
         resp = HTMLResponse(html.replace("{{BRAND}}", escape(s.brand_name)), status_code=status)
         resp.headers["Content-Language"] = i18n.current()
         if noindex:
@@ -577,6 +577,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
     def static(name: str):
         types = {"style.css": "text/css; charset=utf-8", "common.js": "text/javascript; charset=utf-8",
                  "legal.js": "text/javascript; charset=utf-8",
+                 "logout.js": "text/javascript; charset=utf-8",
                  "icon.png": "image/png", "apple-touch-icon.png": "image/png",
                  "demo_sessions.json": "application/json"}
         if name not in types:
@@ -690,9 +691,10 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
                                 + "</head>", 1)
         banner = ('<div style="padding:8px 16px;background:#0E0C16;border-bottom:1px solid #2A2638;display:flex;'
                   'flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between">'
-                  f'{banner}{i18n.lang_switch(here(request))}</div>')
+                  f'{banner}<span id="logoutSlot" style="display:flex;align-items:center;gap:12px">'
+                  f'{i18n.lang_switch(here(request))}</span></div>')
         html = re.sub(r"(<body[^>]*>)", lambda m: m.group(1) + banner, html, count=1)
-        html = html.replace("</head>", ICON_LINKS + "</head>", 1)
+        html = html.replace("</head>", ICON_LINKS + i18n.LOGOUT + "</head>", 1)
         resp = HTMLResponse(html)
         resp.headers["Content-Language"] = i18n.current()
         return resp

@@ -25,7 +25,10 @@
   #empty[hidden] { display: none; }
   #empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ml-muted); text-align: center; padding: 20px; }
   footer { padding: 10px 20px 14px; border-top: 1px solid var(--ml-line); display: grid; gap: 8px; }
-  .bar { display: flex; gap: 10px; align-items: center; }
+  #scrubTip[hidden] { display: none; }
+  #scrubTip { position: absolute; bottom: calc(100% + 6px); transform: translateX(-50%); padding: 6px 10px; border: 1px solid var(--ml-line); border-radius: var(--ml-radius);
+    background: #1C1C21; color: var(--ml-text); font-size: 13px; line-height: 1.2; white-space: nowrap; pointer-events: none; z-index: 5; }
+  .bar { position: relative; display: flex; gap: 10px; align-items: center; }
   #clock { font-family: var(--ml-font-mono); color: var(--ml-amber); min-width: 110px; }
   #scrub { position: relative; height: 34px; background: var(--ml-bg-2); border: 1px solid var(--ml-line); border-radius: var(--ml-radius); cursor: pointer; overflow: hidden; flex: 1; }
   #scrub canvas { width: 100%; height: 100%; display: block; }
@@ -64,6 +67,7 @@
     <button id="play" disabled>▶</button>
     <span id="clock">0:00</span>
     <div id="scrub"><canvas id="scrubCv"></canvas></div>
+    <div id="scrubTip" role="tooltip" hidden></div>
   </div>
   <div class="decks" id="decks"></div>
 </footer>

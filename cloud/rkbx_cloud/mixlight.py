@@ -101,7 +101,7 @@ def lang_switch(here: str) -> str:
 
 
 def _send(html: str, status: int = 200) -> HTMLResponse:
-    resp = HTMLResponse(html, status_code=status)
+    resp = HTMLResponse(html.replace("</head>", i18n.LOGOUT + "</head>", 1), status_code=status)
     resp.headers["Content-Language"] = i18n.current()
     return resp
 
@@ -184,7 +184,8 @@ def register(app: FastAPI, auth: Callable) -> None:
         ctype = STATIC_TYPES.get(f.suffix.lower())
         if ctype is None or root not in f.parents or not f.is_file():
             raise ServiceError(404, "No existe")
-        return Response(f.read_bytes(), media_type=ctype, headers={"Cache-Control": "public, max-age=3600"})
+        age = 3600 if "vendor" in f.parts or "fonts" in f.parts else 300     # lo nuestro cambia: poca caché
+        return Response(f.read_bytes(), media_type=ctype, headers={"Cache-Control": f"public, max-age={age}"})
 
     # -------------------------------------------------------- editores (páginas compartidas con el PC)
     def editor(slug: str):

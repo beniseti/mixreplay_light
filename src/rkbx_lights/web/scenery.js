@@ -8,6 +8,9 @@
 //   tree · pine · plant   árbol de hoja, pino y mata
 //   shelf     estantería con libros, discos y cajas (de frente hacia +Z)
 //   bed       cama individual (cabecero detrás, -Z)
+//   stack     torre de altavoces de rave: bafles de distintos tamaños apilados, de frente hacia +Z
+//   net       red de camuflaje con hojas: tapa la cabina y deja ver desde dentro
+//   totem     figura pintada con sombrero de seta y alas, para encima de las torres
 //   poster    lámina colgada (z = altura del borde de abajo), de frente hacia +Z
 // `stage.look: "outdoor"` = al aire libre (hierba, cielo, bosque); `stage.height_m` = alto de las paredes.
 
@@ -15,7 +18,7 @@ import * as THREE from "three";
 import { objectCorners, objectSize } from "./layout.js";
 
 const AMBER = 0xf0632f;
-const HEIGHT = { platform: 3, stairs: 3, truss: 5, tree: 5, pine: 7, plant: 0.8, shelf: 1.8, bed: 0.9, poster: 0.9 };
+const HEIGHT = { platform: 3, stairs: 3, truss: 5, tree: 5, pine: 7, plant: 0.8, shelf: 1.8, bed: 0.9, poster: 0.9, stack: 3.5, net: 1.3, totem: 4 };
 export const isScenery = (o) => o.kind in HEIGHT;
 export const isFixed = (o) => o.kind === "platform" || o.kind === "stairs";     // no se arrastran: taparían la sala
 export const sceneryHeight = (o) => Number(o.height_m) || HEIGHT[o.kind];
@@ -232,6 +235,84 @@ function poster(w, h, seed) {                          // lámina en la pared: m
   return s;
 }
 
+// --- sound system de rave ---------------------------------------------------------------------------
+const flat = (rgb) => () => rgb;
+const disc = (s, r, x, y, z, rgb) => s.add(new THREE.CircleGeometry(r, 18).translate(x, y, z), flat(rgb));
+function cone(s, r, x, y, z) {
+  disc(s, r, x, y, z, [0.16, 0.16, 0.175]); disc(s, r * 0.88, x, y, z + 0.004, [0.035, 0.035, 0.042]);
+  disc(s, r * 0.34, x, y, z + 0.008, [0.13, 0.13, 0.145]);
+}
+function stack(w, d, h, seed) {
+  const s = new Soup(), rand = rng(seed + 41), f = d / 2;
+  const wood = [0.27, 0.165, 0.08], pale = [0.36, 0.35, 0.32], black = [0.05, 0.05, 0.058], dark = [0.012, 0.012, 0.015];
+  const rows = h < 1.6 ? [h] : [1.0, 0.95], left = h - (h < 1.6 ? h : 1.95);
+  if (left > 0) { const n = Math.max(1, Math.round(left / 0.8)); for (let i = 0; i < n; i++) rows.push(left / n); }
+  let y = 0;
+  rows.forEach((rh, k) => {
+    const sub = k < 2, n = Math.max(1, Math.round(w / (sub ? 1.05 : k === rows.length - 1 ? 0.62 : 0.8))), cw = w / n;
+    const tone = sub ? (rand() < 0.5 ? wood : pale) : rand() < 0.65 ? black : wood;
+    for (let i = 0; i < n; i++) {
+      const x = -w / 2 + cw * (i + 0.5), cy = y + rh / 2, bw = cw - 0.03, bh = rh - 0.03, back = rand() * 0.08;
+      const z = f - back, shade = 0.8 + rand() * 0.4, rgb = (sub && rand() < 0.25 ? black : tone).map((c) => c * shade);
+      s.box(bw, bh, d - back, x, cy, -back / 2, rgb);
+      const plate = (pw, ph, px, py, c) => s.box(pw, ph, 0.012, px, py, z + 0.004, c);
+      if (sub) {                                       // graves de bocina: boca oscura, cono y tabique
+        plate(bw * 0.86, bh * 0.84, x, cy, dark);
+        cone(s, Math.min(bw, bh) * 0.29, x, cy + bh * 0.09, z + 0.014);
+        for (const sx of [-1, 1]) s.box(0.035, bh * 0.84, 0.05, x + sx * bw * 0.3, cy, z + 0.012, rgb.map((c) => c * 0.75));
+        s.box(bw * 0.86, 0.035, 0.05, x, cy - bh * 0.27, z + 0.012, rgb.map((c) => c * 0.75));
+      } else if (k === rows.length - 1) {              // agudos: dos bocinas anchas
+        for (const sy of [-1, 1]) { plate(bw * 0.8, bh * 0.32, x, cy + sy * bh * 0.22, dark); plate(bw * 0.22, bh * 0.14, x, cy + sy * bh * 0.22, [0.2, 0.2, 0.22]); }
+      } else {                                         // medios: dos conos
+        for (const sy of [-1, 1]) cone(s, Math.min(bw * 0.4, bh * 0.21), x, cy + sy * bh * 0.235, z + 0.006);
+      }
+    }
+    y += rh;
+  });
+  return s;
+}
+function net(w, h, seed) {
+  const s = new Soup(), rand = rng(seed + 53), nx = Math.round(w / 0.17), ny = Math.round(h / 0.17), cord = [0.06, 0.075, 0.045];
+  const p = Array.from({ length: ny + 1 }, (_, j) => Array.from({ length: nx + 1 }, (_, i) =>
+    [-w / 2 + w * i / nx + (rand() - 0.5) * 0.05, h * j / ny + (j && j < ny ? (rand() - 0.5) * 0.05 : 0), Math.sin(i * 0.7) * 0.05]));
+  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
+    if (i < nx) s.bar(p[j][i], p[j][i + 1], 0.007, cord);
+    if (j < ny) s.bar(p[j][i], p[j + 1][i], 0.007, cord);
+    if (i < nx && j < ny && rand() < 0.42) {           // retales de tela
+      const [x, y, z] = p[j][i], q = 0.13 + rand() * 0.1, c = [[0.06, 0.13, 0.04], [0.13, 0.11, 0.05], [0.035, 0.07, 0.03]][Math.floor(rand() * 3)];
+      s.quad([x, y, z + 0.02], [x + q, y + q * 0.3, z + 0.04], [x + q * 0.8, y + q, z + 0.02], [x - q * 0.2, y + q * 0.75, z + 0.05], c);
+    }
+  }
+  return s;
+}
+function totem(w, h) {                                 // tablero pintado: cara, sombrero de seta y alas de plumas
+  const s = new Soup();
+  let layer = 0;
+  const poly = (pts, rgb) => {                         // polígono convexo, cada uno un poco por delante del anterior
+    const z = 0.03 + layer++ * 0.004;
+    for (let i = 1; i < pts.length - 1; i++) s.tri([pts[0][0], pts[0][1] * h, z], [pts[i][0], pts[i][1] * h, z], [pts[i + 1][0], pts[i + 1][1] * h, z], rgb);
+  };
+  const both = (pts, rgb) => { poly(pts, rgb); poly(pts.map(([x, y]) => [-x, y]), rgb); };
+  const oval = (x, y, rx, ry, rgb, from = 0, to = 1) => poly(Array.from({ length: 21 }, (_, i) => { const a = (from + (to - from) * i / 20) * Math.PI * 2; return [x + Math.cos(a) * rx, y + Math.sin(a) * ry]; }), rgb);
+  const pink = [0.8, 0.1, 0.4], orange = [0.85, 0.33, 0.06], violet = [0.34, 0.14, 0.72], teal = [0.05, 0.55, 0.55], lime = [0.42, 0.72, 0.1], cream = [0.85, 0.78, 0.62], ink = [0.02, 0.015, 0.03];
+  for (let i = 0; i < 9; i++) {                        // plumas, de fuera adentro
+    const t = i / 8, len = (w / 2) * (1 - t * 0.62), top = 0.72 - t * 0.3, c = i % 2 ? violet : teal;
+    both([[0.35, top - 0.12], [len * 0.7, top - 0.02], [len, top + 0.07 - t * 0.1], [len * 0.72, top + 0.055], [0.35, top - 0.03]], c.map((v) => v * (0.75 + t * 0.35)));
+  }
+  poly([[-0.62, 0], [0.62, 0], [0.85, 0.3], [0.8, 0.62], [-0.8, 0.62], [-0.85, 0.3]], orange);
+  poly([[-0.5, 0.02], [0.5, 0.02], [0.62, 0.2], [-0.62, 0.2]], violet);
+  for (let i = -1; i <= 1; i++) poly([[i * 0.32 - 0.1, 0.05], [i * 0.32, 0.015], [i * 0.32 + 0.1, 0.05], [i * 0.32, 0.17]], lime);
+  oval(0, 0.3, 0.52, 0.075, ink);                      // boca con dientes
+  for (let i = -2; i <= 2; i++) { poly([[i * 0.17 - 0.07, 0.355], [i * 0.17, 0.3], [i * 0.17 + 0.07, 0.355]], cream); }
+  both([[0.09, 0.39], [0, 0.39], [0, 0.55], [0.05, 0.55]], pink);
+  for (const sx of [-1, 1]) { oval(sx * 0.4, 0.5, 0.27, 0.075, cream); oval(sx * 0.4, 0.5, 0.17, 0.05, teal); oval(sx * 0.4, 0.5, 0.07, 0.03, ink); }
+  oval(0, 0.63, 1.35, 0.3, pink, 0, 0.5);              // sombrero
+  poly([[-1.35, 0.63], [1.35, 0.63], [1.05, 0.59], [-1.05, 0.59]], cream);
+  for (const [x, y, r] of [[-0.75, 0.72, 0.17], [0, 0.82, 0.22], [0.72, 0.73, 0.18], [-0.3, 0.69, 0.1], [0.36, 0.68, 0.11]]) oval(x, y, r, r / h, cream);
+  s.box(0.08, h * 0.9, 0.05, -0.5, h * 0.45, 0, [0.09, 0.07, 0.05]); s.box(0.08, h * 0.9, 0.05, 0.5, h * 0.45, 0, [0.09, 0.07, 0.05]);
+  return s;
+}
+
 // Sombra de contacto: mancha oscura de borde suave en el suelo, justo debajo del objeto.
 let blobTex = null;
 export function contactShadow(w, d, opacity = 0.75) {
@@ -271,6 +352,9 @@ export function sceneryGroup(o, index, objects, st, chosen, spill) {
   else if (o.kind === "truss") mesh(truss(w, h).geometry());
   else if (o.kind === "shelf") mesh(cached(`shelf|${w}|${d}|${h}|${index}`, () => shelf(w, d, h, index).geometry()));
   else if (o.kind === "bed") mesh(cached(`bed|${w}|${d}|${h}|${index}`, () => bed(w, d, h, index).geometry()));
+  else if (o.kind === "stack") mesh(cached(`stack|${w}|${d}|${h}|${index}`, () => stack(w, d, h, index).geometry()));
+  else if (o.kind === "net") mesh(cached(`net|${w}|${h}|${index}`, () => net(w, h, index).geometry()));
+  else if (o.kind === "totem") mesh(cached(`totem|${w}|${h}`, () => totem(w, h).geometry()));
   else if (o.kind === "poster") mesh(cached(`poster|${w}|${h}|${index}`, () => poster(w, h, index).geometry()));
   else {
     const make = { tree: treeGeometry, pine: pineGeometry, plant: plantGeometry }[o.kind];
@@ -278,7 +362,7 @@ export function sceneryGroup(o, index, objects, st, chosen, spill) {
   }
   if (o.kind === "truss") for (const sx of [-1, 1]) { const c = contactShadow(0.7, 0.7); c.position.x = sx * w / 2; grp.add(c); }
   else if (o.kind === "tree" || o.kind === "pine") grp.add(contactShadow(w * 0.55, w * 0.55, 0.6));
-  else if (o.kind !== "poster") grp.add(contactShadow(w, d, o.kind === "platform" && h > 1.5 ? 0.45 : 0.75));
+  else if (!["poster", "net", "totem"].includes(o.kind) && !baseZ(o)) grp.add(contactShadow(w, d, o.kind === "platform" && h > 1.5 ? 0.45 : 0.75));
   if (chosen && o.kind !== "platform") {
     const r = Math.max(w, d) / 2 + 0.1, ring = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.06, 40), new THREE.MeshBasicMaterial({ color: AMBER, side: THREE.DoubleSide }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; grp.add(ring);

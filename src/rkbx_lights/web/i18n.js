@@ -38,6 +38,9 @@ export const EN = {
   "Árbol": "Tree",
   "Pino": "Pine",
   "Planta": "Plant",
+  "Torre de altavoces": "Speaker stack",
+  "Red de camuflaje": "Camo net",
+  "Tótem": "Totem",
   "Esto es una demo: mueve, gira y cambia lo que quieras, no se guarda nada. Con la app en tu PC, este mismo editor guarda tu sala y la manda a las luces.":
     "This is a demo: move, turn and change whatever you like, nothing is saved. With the app on your PC, this same editor saves your room and sends it to the lights.",
   "Empezar de nuevo": "Start again",

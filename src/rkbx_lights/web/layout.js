@@ -11,7 +11,7 @@ export const MAX_STRIPS = 8, MAX_SEGMENTS = 8, MAX_LEDS = 1000, MAX_ZONES = 64, 
 export const CHANNEL_PINS = [25, 26, 27, 14, 32, 33, 13, 4];
 export const SAFE_PINS = [4, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33];
 export const OBJECT_SIZE = { booth: [1.6, 0.7], speaker: [0.4, 0.4],
-  platform: [4, 4], stairs: [2, 5], truss: [6, 0.6], tree: [3.5, 3.5], pine: [3, 3], plant: [0.9, 0.9], shelf: [1.0, 0.35], bed: [0.9, 1.9], poster: [0.6, 0.02] };      // decorado: scenery.js
+  platform: [4, 4], stairs: [2, 5], truss: [6, 0.6], tree: [3.5, 3.5], pine: [3, 3], plant: [0.9, 0.9], shelf: [1.0, 0.35], bed: [0.9, 1.9], poster: [0.6, 0.02], stack: [3, 1.1], net: [3, 0.1], totem: [6, 0.3] };      // decorado: scenery.js
 // Escenarios de ejemplo de la web de demostración: [id, nombre, archivo en static/].
 export const EXAMPLE_STAGES = [["discoteca", "Discoteca", "example_layout.json"], ["club", "Club grande", "example_club.json"],
                                ["rave", "Rave", "example_rave.json"], ["habitacion", "Habitación", "example_room.json"]];

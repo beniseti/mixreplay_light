@@ -24,7 +24,7 @@ const EN = {
   "Subir mi sesión": "Upload my set", "Así queda tu sesión.": "This is your set.",
   "Las luces han salido solas del audio. Con Mixlight siguen lo que pinchas en directo.":
     "The lights came straight from the audio. With Mixlight they follow what you play live.",
-  "Subir otra": "Upload another", "Configurar el controlador": "Configure the controller",
+  "Sin música": "No music", "Subir otra": "Upload another", "Configurar el controlador": "Configure the controller",
 };
 let LANG = "es";
 const t = (s) => (LANG === "en" && EN[s]) || s;
@@ -116,17 +116,49 @@ function fire(e, bpm, label) {
   else P.lastFx = `${e.fx}${cmd.color ? " · " + cmd.color : ""}${cmd.zones && cmd.zones !== "all" ? " · " + cmd.zones : ""}`;
   if (label) P.lastFx += ` — ${label}`;
 }
-function step() {
-  if (!P.data) return;
-  const tnow = Math.max(0, Math.min(P.data.duration, now()));
-  const decks = Array.from({ length: P.data.decks }, (_, i) => deckAt(i + 1, tnow));
-  // Manda el deck que suena con el fader más alto (empate: el que ya mandaba).
+// Manda el deck que suena con el fader más alto (empate: el que ya mandaba).
+function pickLead(decks, prev) {
   const vol = (d) => (d.playing ? d.fader : 0);
   let lead = null;
   for (const d of decks) {
     if (vol(d) <= 0.05) continue;
-    if (!lead || vol(d) > vol(lead) + 1e-6 || (Math.abs(vol(d) - vol(lead)) <= 1e-6 && d.n === P.lead)) lead = d;
+    if (!lead || vol(d) > vol(lead) + 1e-6 || (Math.abs(vol(d) - vol(lead)) <= 1e-6 && d.n === prev)) lead = d;
   }
+  return lead;
+}
+// Qué efecto hay en cada momento de la sesión: [{t, fx}], una entrada por cambio (la misma lógica que `step`).
+const CLEARS = new Set(["strobe", "rainbow", "build", "build_light", "prebuild", "follow"]);     // al acabar, a oscuras
+function effectPlan() {
+  const D = P.data, dt = 0.2, raw = [];
+  let prev = null, key0, last = null;
+  for (let s = 0; s <= D.duration; s += dt) {
+    const lead = pickLead(Array.from({ length: D.decks }, (_, i) => deckAt(i + 1, s)), prev);
+    const key = lead ? `${lead.n}|${lead.load ? lead.load.path : ""}` : null, tr = lead && lead.load ? D.tracks[lead.load.path] : null;
+    if (tr && tr.timeline.length && tr.beats.length && lead.pos != null) {
+      const b = timeBeat(tr.beats, lead.pos);
+      if (key !== key0 || last == null || b < last || b - last > 8) raw.push({ t: s, e: tr.timeline.filter((e) => e.beat <= b && BG.has(e.fx)).at(-1) || FALLBACK });
+      else for (const e of tr.timeline) if (e.beat > last && e.beat <= b) raw.push({ t: s - dt * (b - e.beat) / (b - last), e });
+      last = b;
+    } else { if (key !== key0) raw.push({ t: s, e: lead ? FALLBACK : null }); last = null; }
+    prev = lead ? lead.n : null; key0 = key;
+  }
+  const plan = [], add = (time, fx) => { if (!plan.length || plan.at(-1).fx !== fx) plan.push({ t: time, fx }); };
+  let base = null;
+  raw.forEach(({ t: at, e }, i) => {
+    const fx = e ? e.fx : null;
+    if (!fx || BG.has(fx)) base = fx;
+    add(at, fx);
+    const ms = fx && !BG.has(fx) ? Number(e.params && e.params.dur_ms) : 0, end = at + ms / 1000;     // temporal: qué queda al acabar
+    if (CLEARS.has(fx)) base = "off";
+    if (ms > 0 && end + 0.15 < (raw[i + 1] ? raw[i + 1].t : D.duration)) add(end, base);
+  });
+  return plan;
+}
+function step() {
+  if (!P.data) return;
+  const tnow = Math.max(0, Math.min(P.data.duration, now()));
+  const decks = Array.from({ length: P.data.decks }, (_, i) => deckAt(i + 1, tnow));
+  const lead = pickLead(decks, P.lead);
   const tr = lead && lead.load ? P.data.tracks[lead.load.path] : null;
   const key = lead ? `${lead.n}|${lead.load ? lead.load.path : ""}` : null;
   if (tr && tr.timeline.length && tr.beats.length && lead.pos != null) {
@@ -208,9 +240,26 @@ function drawScrub(tnow) {
   }
   sctx.fillStyle = "rgba(240,99,47,.35)";
   for (const tr of D.transitions) sctx.fillRect(X(tr.a), 0, Math.max(2, X(tr.b) - X(tr.a)), h);
+  for (const c of D.plan) {                               // cambios de efecto
+    sctx.fillStyle = "rgba(237,237,239,.22)"; sctx.fillRect(Math.round(X(c.t)), 0, 1, h);
+    sctx.fillStyle = "rgba(237,237,239,.9)"; sctx.fillRect(Math.round(X(c.t)), h - 9, 1, 9);
+  }
   sctx.fillStyle = "#ff3b30"; sctx.fillRect(X(tnow) - 1, 0, 2, h);
 }
 $("#scrub").addEventListener("click", (ev) => { const r = sc.getBoundingClientRect(); seek(((ev.clientX - r.left) / r.width) * P.data.duration); });
+
+// Al pasar por encima: el minuto y el efecto que hay en ese punto
+const tip = $("#scrubTip");
+$("#scrub").addEventListener("pointermove", (ev) => {
+  if (!P.data) return;
+  const r = sc.getBoundingClientRect(), x = Math.max(0, Math.min(r.width, ev.clientX - r.left)), at = x / r.width * P.data.duration;
+  const cur = P.data.plan.filter((c) => c.t <= at).at(-1), fx = cur && cur.fx;
+  tip.textContent = `${Math.floor(at / 60)}:${String(Math.floor(at % 60)).padStart(2, "0")} · ${fx ? NAMES[fx] || fx : t("Sin música")}`;
+  tip.hidden = false;
+  const left = r.left - tip.parentElement.getBoundingClientRect().left + x, half = tip.offsetWidth / 2;
+  tip.style.left = `${Math.max(half, Math.min(tip.parentElement.clientWidth - half, left))}px`;
+});
+$("#scrub").addEventListener("pointerleave", () => { tip.hidden = true; });
 
 // --- arranque ----------------------------------------------------------------------------------
 async function openSession(id) {
@@ -218,6 +267,7 @@ async function openSession(id) {
   $("#empty").hidden = false; $("#empty").textContent = t("Cargando…");
   const payload = await api("session/" + encodeURIComponent(id));
   P.data = prepare(payload);
+  P.data.plan = effectPlan();
   P.audioOk = false; P.pos0 = 0;
   if (P.data.audio_url) {
     audio.src = P.data.audio_url;
@@ -246,7 +296,7 @@ async function init() {
   const demo = info.mode !== "local";
   WEB = demo;
   if (demo) invite(false);
-  if (demo) api("catalog").then((c) => { for (const e of c.effects) NAMES[e.id] = e.name[LANG] || e.name.es; }).catch(() => {});
+  api("catalog").then((c) => { for (const e of c.effects) NAMES[e.id] = e.name[LANG] || e.name.es; }).catch(() => {});
   const layout = demo ? await loadStage(pickedStage()).catch(() => null) : await api("layout").catch(() => null);
   const lay = fillDefaults((layout && layout.layout ? layout.layout : layout) || {});
   if (lay) P.stage = createStage($("#stage"), lay, { view: "3d", editable: false, showBoards: false, labels: false,

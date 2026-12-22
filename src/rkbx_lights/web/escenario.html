@@ -298,7 +298,7 @@ function showPanel() {
 
 function objectName(kind) {
   return { booth: t("Cabina DJ"), speaker: t("Altavoz"), platform: t("Planta alta"), stairs: t("Escalera"), truss: t("Pórtico de focos"),
-           tree: t("Árbol"), pine: t("Pino"), plant: t("Planta") }[kind] || "";
+           tree: t("Árbol"), pine: t("Pino"), plant: t("Planta"), stack: t("Torre de altavoces"), net: t("Red de camuflaje"), totem: t("Tótem") }[kind] || "";
 }
 const num = (el) => Number($(el).value);
 function onStrip(fn) { const i = focusStrip(); if (i !== null) { fn(L.strips[i]); commit(); } }

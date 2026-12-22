@@ -293,7 +293,7 @@ def register(app: FastAPI, auth, require_confirmed) -> None:
         html = i18n.translate_html((WEB / "mixlight_try.html").read_text(encoding="utf-8"),
                                    i18n.load_pairs(WEB / "i18n" / "mixlight_try.en.json"))
         html = html.replace("{{LANGS}}", lang_switch(i18n.prefix() + request.url.path))
-        html = html.replace("</head>", i18n.hreflang_links(s.base_url, PAGE) + "</head>", 1)
+        html = html.replace("</head>", i18n.hreflang_links(s.base_url, PAGE) + i18n.LOGOUT + "</head>", 1)
         resp = HTMLResponse(html.replace("{{BRAND}}", escape(s.brand_name)))
         resp.headers["Content-Language"] = i18n.current()
         return resp

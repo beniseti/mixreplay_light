@@ -166,6 +166,7 @@ def test_upload_generate_watch_delete(tmp_path, monkeypatch, audio):
 
 
 def test_limits_and_bad_files(tmp_path, monkeypatch, audio):
+    pytest.importorskip("fastapi")
     from rkbx_cloud import mixlight_demo as md
     from rkbx_cloud.db import LightDemo, User, utcnow
     s, app, client = web(tmp_path, monkeypatch, light_demo_max=1, light_demo_max_bytes=len(audio))
@@ -215,6 +216,7 @@ def test_long_recording_keeps_only_the_end(tmp_path, monkeypatch, audio):
 
 
 def test_gone_after_two_hours(tmp_path, monkeypatch, audio):
+    pytest.importorskip("fastapi")
     from rkbx_cloud import mixlight_demo as md
     from rkbx_cloud.db import LightDemo, utcnow
     s, app, client = web(tmp_path, monkeypatch)
@@ -254,6 +256,7 @@ def test_needs_confirmed_email_and_comes_back(tmp_path, monkeypatch):
 
 
 def test_interrupted_analysis_resumes(tmp_path, monkeypatch, audio):
+    pytest.importorskip("fastapi")
     from rkbx_cloud.db import LightDemo, User
     from fastapi.testclient import TestClient
     s, app, client = web(tmp_path, monkeypatch)
