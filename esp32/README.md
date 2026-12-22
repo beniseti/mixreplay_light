@@ -67,7 +67,7 @@ lleve) y, si hace falta, mantén pulsado **BOOT** al empezar la subida.
 
 Con **Arduino IDE**: placa «ESP32 Dev Module», instala *FastLED* y *ArduinoJson* desde el
 gestor de librerías, crea un sketch `rkbx_lights` y copia dentro `src/main.cpp` (renombrado a
-`rkbx_lights.ino`), `src/lights_core.cpp`, `include/lights_core.h`, `include/config.h` y, si la usas,
+`rkbx_lights.ino`), `src/lights_core.cpp`, `include/lights_core.h`, `include/mic_core.h`, `include/web_page.h`, `src/mic_core.cpp`, `include/config.h` y, si la usas,
 `include/secrets.h`.
 
 ## Uso
@@ -90,6 +90,13 @@ gestor de librerías, crea un sketch `rkbx_lights` y copia dentro `src/main.cpp`
    python -m rkbx_practice lights send chase color=naranja bpm=128 zones=odd
    ```
 4. En la ventana de la app marca **Luces** y calibra con **Latencia…**.
+
+**Página web de la placa:** abre `http://<IP de la placa>/` en el navegador del PC o del móvil, en la
+misma Wi-Fi (en la Wi-Fi propia, `http://192.168.4.1/`; la IP sale en el monitor serie y en «Buscar
+placas»). Tiene un botón por efecto, como el simulador, más BPM, zonas, intensidad, micrófono y un
+cuadro para escribir el JSON. Manda solo a esa placa. Si la app está enviando efectos, el siguiente
+que mande sustituye al tuyo; con el micrófono en `on` los efectos se ignoran, y en `auto` el micrófono
+vuelve a mandar a los 15 s.
 
 Sin Wi-Fi también se puede probar por USB: en `pio device monitor` escribe un JSON por línea, por
 ejemplo `{"fx":"wave","color":"azul","color2":"morado","bpm":128}`.

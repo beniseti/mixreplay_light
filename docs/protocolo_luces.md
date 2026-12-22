@@ -9,6 +9,10 @@ Por defecto al puerto 4210 de `rkbx-luces.local` (ESP32 en la Wi-Fi de casa, mDN
 {"fx": "flash", "color": "blanco", "dur_ms": 400, "zones": "odd"}
 ```
 
+Los mismos JSON se pueden mandar por HTTP: `POST http://<IP de la placa>/send` con
+`Content-Type: application/json` (200 si se acepta, 400 si no es válido). `GET /info` devuelve los
+datos de la placa y `GET /` es la página para probar los efectos.
+
 ## Montaje y zonas
 
 El montaje se cambia sin reprogramar (página **Mis tiras** de Mixlight, `lights.layout` en

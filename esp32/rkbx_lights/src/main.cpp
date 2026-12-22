@@ -6,6 +6,7 @@
 //     FastLED lo envía por RMT a las 3 tiras.
 //   · Red: Wi-Fi de casa si está configurada y conecta; si no, Wi-Fi propia (config.h).
 //   · Wi-Fi sin ahorro de energía (el ahorro añade decenas de ms de latencia).
+// Página web en http://<IP de la placa>/ para mandar los mismos comandos desde un navegador.
 // También acepta los mismos JSON por el puerto serie (una línea por comando) para probar sin Wi-Fi.
 #include <Arduino.h>
 #include <ArduinoJson.h>
@@ -14,12 +15,14 @@
 #include <Preferences.h>
 #include <FastLED.h>
 #include <WiFi.h>
+#include <esp_http_server.h>
 #include <esp_wifi.h>
 #include <esp_system.h>
 
 #include "config.h"
 #include "lights_core.h"
 #include "mic_core.h"
+#include "web_page.h"
 #include <driver/adc.h>
 #include <driver/i2s.h>
 
@@ -180,16 +183,21 @@ static void logPacket(const char* data, size_t len, bool ok, const rl::Command& 
   xQueueSend(logQueue, &l, 0);                // si la cola está llena se pierde la línea, no el comando
 }
 
-static void enqueue(const char* data, size_t len) {
+// false = JSON inválido o cola llena (la red y el puerto serie lo ignoran; la página web lo enseña).
+static bool enqueue(const char* data, size_t len) {
   rl::Command c;
   ++packetsReceived;
   bool ok = parseCommand(data, len, c);
   logPacket(data, len, ok, c);
   if (!ok) {
     ++packetsInvalid;
-    return;
+    return false;
   }
-  if (xQueueSend(commandQueue, &c, 0) != pdTRUE) ++packetsDropped;
+  if (xQueueSend(commandQueue, &c, 0) != pdTRUE) {
+    ++packetsDropped;
+    return false;
+  }
+  return true;
 }
 
 static void printLog() {
@@ -240,17 +248,88 @@ static bool isHello(const uint8_t* data, size_t len) {
   return false;
 }
 
-static void replyHello(AsyncUDPPacket& packet) {
-  char buf[200];
+// Intensidades guardadas (%), para enseñarlas en la página web.
+static int savedPercent(const char* key) {
+  uint8_t v = prefs.getUChar(key, 100);
+  return v <= 100 ? v : 100;
+}
+
+static int boardInfo(char* buf, size_t size) {
   IPAddress ip = stationMode ? WiFi.localIP() : WiFi.softAPIP();
-  int n = snprintf(buf, sizeof(buf),
+  int n = snprintf(buf, size,
                    "{\"rkbx\":\"luces\",\"id\":\"%s\",\"host\":\"%s.local\",\"ip\":\"%u.%u.%u.%u\","
-                   "\"strips\":%d,\"zones\":%d,\"zone0\":%d,\"ap\":%s,\"net\":\"%s\",\"mic\":%s}",
+                   "\"strips\":%d,\"zones\":%d,\"zone0\":%d,\"ap\":%s,\"net\":\"%s\",\"mic\":%s,"
+                   "\"level\":%d,\"flash\":%d}",
                    boardId, hostName, ip[0], ip[1], ip[2], ip[3], engine.stripCount(),
                    engine.localZoneCount(), engine.zone0(), stationMode ? "false" : "true",
                    netMode == NetMode::Home ? "home" : netMode == NetMode::Master ? "master" : "client",
-                   micPresent ? "true" : "false");
+                   micPresent ? "true" : "false", savedPercent("bright"), savedPercent("flashb"));
+  return n > 0 && n < (int)size ? n : 0;
+}
+
+static void replyHello(AsyncUDPPacket& packet) {
+  char buf[256];
+  int n = boardInfo(buf, sizeof(buf));
   if (n > 0) packet.write(reinterpret_cast<const uint8_t*>(buf), (size_t)n);
+}
+
+// ---------------------------------------------------------------------------
+// Página web (web_page.h) para probar los efectos sin la app. Servidor HTTP del propio ESP-IDF, en su
+// tarea y en el núcleo de la red: no frena el dibujo de las luces. Los comandos van a la misma cola.
+// ---------------------------------------------------------------------------
+static esp_err_t webPage(httpd_req_t* req) {
+  httpd_resp_set_type(req, "text/html; charset=utf-8");
+  httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
+  return httpd_resp_send(req, WEB_PAGE, sizeof(WEB_PAGE) - 1);
+}
+
+static esp_err_t webInfo(httpd_req_t* req) {
+  char buf[256];
+  int n = boardInfo(buf, sizeof(buf));
+  httpd_resp_set_type(req, "application/json");
+  return httpd_resp_send(req, buf, n);
+}
+
+static esp_err_t webError(httpd_req_t* req, const char* text) {
+  httpd_resp_set_status(req, "400 Bad Request");
+  httpd_resp_set_type(req, "text/plain; charset=utf-8");
+  return httpd_resp_sendstr(req, text);
+}
+
+static esp_err_t webSend(httpd_req_t* req) {
+  static char body[2048];                     // solo lo usa la tarea del servidor web
+  // Exigir JSON impide que otra web abierta en el navegador mande comandos a la placa.
+  char type[40] = "";
+  httpd_req_get_hdr_value_str(req, "Content-Type", type, sizeof(type));
+  if (strncmp(type, "application/json", 16) != 0) return webError(req, "falta Content-Type: application/json");
+  if (req->content_len == 0 || req->content_len > sizeof(body)) return webError(req, "comando vacío o demasiado largo");
+  size_t used = 0;
+  while (used < req->content_len) {
+    int got = httpd_req_recv(req, body + used, req->content_len - used);
+    if (got <= 0) return ESP_FAIL;            // se cortó la conexión
+    used += (size_t)got;
+  }
+  if (!enqueue(body, used)) return webError(req, "comando no válido");
+  httpd_resp_set_type(req, "application/json");
+  return httpd_resp_sendstr(req, "{\"ok\":true}");
+}
+
+static void startWeb() {
+  httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
+  cfg.core_id = 0;                            // las luces se dibujan en el núcleo 1
+  cfg.stack_size = 8192;
+  cfg.lru_purge_enable = true;                // los navegadores dejan conexiones abiertas
+  httpd_handle_t server = nullptr;
+  if (httpd_start(&server, &cfg) != ESP_OK) {
+    Serial.println("ERROR: no se pudo abrir la página web");
+    return;
+  }
+  const httpd_uri_t routes[] = {{"/", HTTP_GET, webPage, nullptr},
+                                {"/info", HTTP_GET, webInfo, nullptr},
+                                {"/send", HTTP_POST, webSend, nullptr}};
+  for (const httpd_uri_t& route : routes) httpd_register_uri_handler(server, &route);
+  Serial.printf("Página web: http://%s/\n",
+                (stationMode ? WiFi.localIP() : WiFi.softAPIP()).toString().c_str());
 }
 
 static bool connectStation() {
@@ -407,6 +486,7 @@ static void startNetwork() {
   } else {
     Serial.println("ERROR: no se pudo abrir el puerto UDP");
   }
+  startWeb();
 }
 
 // ---------------------------------------------------------------------------
