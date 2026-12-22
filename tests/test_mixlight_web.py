@@ -471,3 +471,46 @@ def test_download_without_installer(tmp_path):
     c = make_client(tmp_path)
     r = c.get("/mixlight/descargar", follow_redirects=False)
     assert r.status_code == 302 and r.headers["location"] == "/mixlight/" and _clicks(c) == []
+
+
+def test_preview_controls_fit_on_a_phone(tmp_path):
+    """El play y la barra de tiempo se ven sin desplazar en el móvil, también con la barra del navegador (dvh)."""
+    from tests.test_cloud import app_token, register, upload, H
+    from rkbx_cloud.db import User
+    from pathlib import Path
+    web = Path(__file__).parents[1] / "src/rkbx_lights/web"
+    sync_api = pytest.importorskip("playwright.sync_api")
+    for name in ("vista-previa", "escenario"):      # 100vh cuenta el alto SIN la barra de Chrome: tapa lo de abajo
+        assert "height: 100vh; height: 100dvh;" in (web / f"{name}.html").read_text(encoding="utf-8")
+    c = make_client(tmp_path)
+    register(c)
+    sid = upload(c, app_token(c)).json()["id"]
+    with c.app.state.sessionmaker() as db:
+        db.query(User).one().is_admin = True
+        db.commit()
+    assert c.post(f"/api/v1/sessions/{sid}/demo", headers=H).status_code == 200
+    guest = type(c)(c.app)
+
+    def relay(route):
+        req = route.request
+        r = guest.request(req.method, req.url.replace("http://mix.test", ""), content=req.post_data_buffer)
+        route.fulfill(status=r.status_code, body=r.content, content_type=r.headers.get("content-type", ""))
+
+    with sync_api.sync_playwright() as p:
+        try:
+            b = p.chromium.launch()
+        except Exception as exc:  # noqa: BLE001 - sin Chromium instalado
+            pytest.skip(f"sin Chromium para Playwright: {exc}")
+        page = b.new_page(viewport={"width": 390, "height": 664}, has_touch=True, is_mobile=True)
+        page.route("**/*", relay)
+        page.goto("http://mix.test/mixlight/vista-previa/")
+        page.wait_for_selector("#invite:not([hidden])")
+        for w, h in ((390, 664), (360, 560), (320, 480), (740, 320), (1280, 720)):
+            page.set_viewport_size({"width": w, "height": h})
+            page.wait_for_timeout(200)
+            for sel in ("#play", "#scrub", "#clock"):
+                box = page.locator(sel).bounding_box()
+                assert box["y"] >= 0 and box["y"] + box["height"] <= h, (w, h, sel, box)
+                assert box["x"] >= 0 and box["x"] + box["width"] <= w, (w, h, sel, box)
+            assert page.locator("#stage").bounding_box()["height"] >= 110, (w, h)
+        b.close()

@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="../static/mixlight-ui.css">
 <script type="importmap">{"imports": {"three": "../static/vendor/three/three.module.min.js"}}</script>
 <style>
-  body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+  body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; }
   .bar { display: flex; gap: 6px; align-items: center; padding: 8px 20px; flex-wrap: wrap; }
   .bar .sep { width: 1px; height: 26px; background: var(--ml-line); margin: 0 6px; }
   .bar .grow { flex: 1; }
@@ -62,7 +62,7 @@
   @media (max-width: 860px) {
     body { height: auto; overflow: auto; }
     .work { grid-template-columns: 1fr; }
-    #view { height: 60vh; }
+    #view { height: 60vh; height: 60dvh; }
     aside { border-left: 0; }
   }
 </style>

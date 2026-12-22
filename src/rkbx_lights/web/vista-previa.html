@@ -9,7 +9,7 @@
 <script type="importmap">{"imports": {"three": "../static/vendor/three/three.module.min.js"}}</script>
 <style>
   * { box-sizing: border-box; }
-  body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+  body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; }
   header { display: flex; align-items: center; gap: 14px; padding: 12px 20px; border-bottom: 1px solid var(--ml-line); flex-wrap: wrap; }
   .brand { font-family: var(--ml-font-display); font-size: 22px; letter-spacing: 0; color: var(--ml-warm-white); text-decoration: none; }
   .brand b { color: var(--ml-amber); }
@@ -42,6 +42,23 @@
   #invite b { color: var(--ml-warm-white); font-weight: 600; }
   #invite .txt { color: var(--ml-muted); }
   #invite .btn { padding: 8px 14px; font-size: 14px; }
+  footer { flex: none; }
+  /* Móvil: el play y la barra de tiempo siempre a la vista (100dvh descuenta la barra del navegador) */
+  @media (max-width: 700px), (max-height: 480px) {
+    header { flex-wrap: nowrap; gap: 8px; padding: 8px 12px; }
+    header .grow { display: none; }
+    header select { flex: 1 1 0; min-width: 0; }
+    header button { flex: none; }
+    #stage { min-height: 110px; }
+    #invite { padding: 8px 12px; font-size: 14px; }
+    #invite .txt { display: none; }
+    #invite p { flex-basis: 100%; }
+    footer { padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); }
+    #play { min-width: 44px; min-height: 40px; }
+    #clock { min-width: 0; font-size: 13px; white-space: nowrap; }
+    .decks { flex-wrap: nowrap; overflow: hidden; white-space: nowrap; }
+  }
+  @media (max-height: 480px) { #invite, .decks { display: none; } }
 </style>
 <script type="module" src="../static/nav.js"></script>
 </head>

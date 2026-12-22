@@ -93,3 +93,8 @@ a { color: var(--ml-amber); }
   .ml-bar .right .btn { padding: 8px 10px; }
   .ml-bar #navAdmin { display: none; }                    /* en el móvil se entra desde Administración */
 }
+@media (min-width: 600px) and (max-width: 900px) and (max-height: 480px) {   /* móvil tumbado: una sola fila */
+  .ml-bar .ml-wrap, .ml-bar.wide .ml-wrap { flex-wrap: nowrap; min-height: 0; padding-block: 6px; }
+  .ml-bar .ml-nav { order: 0; width: auto; margin: 0; }
+  .ml-bar .right { flex-wrap: nowrap; flex: none; }
+}
