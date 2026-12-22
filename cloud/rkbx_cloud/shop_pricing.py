@@ -699,16 +699,26 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
             own_cart = _Cart(settings, lang)
             fill(own_cart, chunk, psu, mic)
             fill(cart, chunk, psu, mic)
-            count = {f["id"]: sum(r["finish"] == f["id"] for r in chunk) for f in settings["finishes"]}
+            own_total = sum(line["total"] for line in own_cart.result())
+            # Cada texto se desglosa aparte (decisión del usuario): lo que baja el precio al quitarlo
+            # (sus letras, su tira LED, su cable y su preparación)
+            texts = []
+            for r in chunk:
+                if r["shape"] == "text":
+                    rest = _Cart(settings, lang)
+                    fill(rest, [x for x in chunk if x is not r], psu, mic)
+                    texts.append({"text": r["text"], "letters": r["letters"],
+                                  "price": _r2(own_total - sum(line["total"] for line in rest.result()))})
+            count = {f["id"]: sum(r["finish"] == f["id"] and r["shape"] != "text" for r in chunk) for f in settings["finishes"]}
             controllers.append({"index": n, "strips": [r["index"] for r in chunk], "meters": round(metres, 3),
                                 "watts": round(watts, 1), "needed_w": round(needed, 1), "max_w": round(max_w, 1),
-                                "max_m": max_m, "mic": mic,
+                                "max_m": max_m, "mic": mic, "texts": texts,
                                 "amps": round(watts / volts, 2), "psu": psu["id"] if psu else None,
                                 "psu_watts": psu["watts"] if psu else None,
                                 "psu_label": _label(psu, lang) if psu else None,
                                 "profiles": [{"id": f["id"], "label": _label(f, lang), "qty": count[f["id"]]}
                                              for f in settings["finishes"] if count[f["id"]]],
-                                "price": _r2(sum(line["total"] for line in own_cart.result()))})
+                                "price": _r2(own_total)})
     boards = len(controllers)
     if boards > MAX_BOARDS:
         warn("too_many_boards", "Hacen falta {boards} controladores y Mixlight usa como mucho {max} a la vez",
@@ -724,6 +734,8 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
     # Los céntimos que se pierden al redondear por separado, al último: la suma es siempre el total
     controllers[-1]["price"] = _r2(tot["total"] - sum(e["price"] for e in extras)
                                    - sum(c["price"] for c in controllers[:-1]))
+    for c in controllers:                               # el controlador sin sus textos
+        c["base_price"] = _r2(c["price"] - sum(t["price"] for t in c["texts"]))
     used = [f for f in settings["finishes"] if f["id"] in fin_m]
     return {
         "currency": settings["currency"], "vat_pct": settings["vat_pct"],
@@ -747,7 +759,8 @@ def _fmt(v: float) -> str:
 
 
 PUBLIC_STRIP = ("index", "shape", "length_cm", "pixels", "controller", "finish")
-PUBLIC_CONTROLLER = ("index", "strips", "meters", "max_m", "watts", "max_w", "psu_watts", "profiles", "mic", "price")
+PUBLIC_CONTROLLER = ("index", "strips", "meters", "max_m", "watts", "max_w", "psu_watts", "profiles", "mic", "texts",
+                     "base_price", "price")
 
 
 def public_density(leds_per_m: float, lang: str | None = None) -> str:
@@ -759,15 +772,29 @@ def public_density(leds_per_m: float, lang: str | None = None) -> str:
 
 def public_view(result: dict) -> dict:
     """Lo que ve el cliente (decisión del usuario): solo el precio final de cada controlador, con su
-    fuente, sus tiras y sus perfiles, y el envío. Ni artículos, ni precios por metro, ni costes."""
+    fuente, sus tiras y sus perfiles, el de cada texto y el envío. Ni artículos, ni precios por metro, ni costes."""
     out = {k: result[k] for k in ("currency", "vat_pct", "strip_type", "finish", "boards", "meters", "pixels",
                                   "warnings") if k in result}
     if "strip_type" in out:                         # sin datos técnicos (tipo de chip, tensión)
         out["strip_type"] = {**out["strip_type"], "label": public_density(out["strip_type"]["leds_per_m"])}
     out["strips"] = [{k: s[k] for k in PUBLIC_STRIP if k in s} for s in result.get("strips", [])]
     out["controllers"] = [{k: c[k] for k in PUBLIC_CONTROLLER if k in c} for c in result.get("controllers", [])]
-    out["extras"] = result.get("extras", [])
+    out["extras"] = [dict(e) for e in result.get("extras", [])]
     out["total"] = result["totals"]["total"]
+    # Líneas sin IVA y el IVA aparte (decisión del usuario, 23 diciembre 2026). `amount` = sin IVA; el céntimo
+    # del redondeo va a la primera línea, así las líneas suman el subtotal y subtotal + IVA = total
+    vat = 1 + result.get("vat_pct", 0.0) / 100
+    out["subtotal"] = _r2(out["total"] / vat)
+    out["vat"] = _r2(out["total"] - out["subtotal"])
+    rows = []
+    for c in out["controllers"]:
+        c["texts"] = [dict(t) for t in c.get("texts", [])]
+        rows += [(c, c.get("base_price", c.get("price", 0.0)))] + [(t, t["price"]) for t in c["texts"]]
+    rows += [(e, e["price"]) for e in out["extras"]]
+    for row, price in rows:
+        row["amount"] = _r2(price / vat)
+    if rows:
+        rows[0][0]["amount"] = _r2(out["subtotal"] - sum(r["amount"] for r, _p in rows[1:]))
     return out
 
 

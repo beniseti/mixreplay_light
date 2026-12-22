@@ -320,7 +320,7 @@ def test_dj_and_crowd_views_only_turn_the_camera(client):
         page.wait_for_timeout(150)
         assert page.locator(".stage-pov:visible").count() == 0
         # en la web: sin «Mis tiras», «Efectos» ni «Guardar» del PC; el botón del ejemplo vuelve a él
-        assert page.locator(".ml-nav a").all_inner_texts() == ["Inicio", "Escenario", "Vista previa", "Con tu sesión",
+        assert page.locator(".ml-nav a").all_inner_texts() == ["Inicio", "Vista previa", "Configurador", "Con tu sesión",
                                                                "Controlador", "MixReplay"]
         assert not page.locator("#save").is_visible() and not page.locator("#cancel").is_visible()
         page.on("dialog", lambda d: d.accept())

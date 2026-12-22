@@ -67,7 +67,7 @@ TEXTS = {
     "Mixlight, inicio": "Mixlight, home",
     "Páginas de Mixlight": "Mixlight pages",
     "Inicio": "Home",
-    "Escenario": "Stage",
+    "Configurador": "Configurator",
     "Vista previa": "Preview",
     "Con tu sesión": "With your set",
     "Controlador": "Controller",
@@ -116,7 +116,7 @@ def lang_switch(here: str) -> str:
 
 LOGO = '<span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Mixlight'
 # Menú de la cabecera común: (dirección tras /mixlight/, texto)
-MENU = (("", "Inicio"), ("escenario/", "Escenario"), ("vista-previa/", "Vista previa"), ("prueba/", "Con tu sesión"),
+MENU = (("", "Inicio"), ("vista-previa/", "Vista previa"), ("escenario/", "Configurador"), ("prueba/", "Con tu sesión"),
         ("tienda/", "Controlador"))
 
 

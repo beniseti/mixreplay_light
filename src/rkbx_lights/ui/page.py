@@ -141,7 +141,7 @@ class LightsPage(QWidget):
              ui.show_lights_editor),
             ("💡  " + tr("Mis tiras"), tr("Cuántas tiras tienes, sus luces y en cuántas partes se dividen."),
              ui.show_layout),
-            ("🗺  " + tr("Escenario"), tr("Dónde está cada tira en la sala, en 3D o desde arriba."),
+            ("🗺  " + tr("Configurador"), tr("Dónde está cada tira en la sala, en 3D o desde arriba."),
              ui.show_stage),
             ("🖥  " + tr("Simulador"), tr("Ver las luces en el navegador, sin el ESP32."), ui.open_simulator),
             ("🎬  " + tr("Vista previa"), tr("Una sesión grabada con sus luces, en tu escenario 3D."), ui.show_preview),

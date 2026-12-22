@@ -134,7 +134,7 @@ EN: dict[str, str] = {
     "Guardado: {ms} ms en {path}": "Saved: {ms} ms to {path}",
     "Cancelar": "Cancel",
     "Es&cenario… (navegador)": "S&tage… (browser)",
-    "Escenario": "Stage",
+    "Configurador": "Configurator",
     "Dónde está cada tira en la sala, en 3D o desde arriba.": "Where each strip is in the room, in 3D or from above.",
     "unida a la maestra": "joined to the master",
     "No se pudo abrir la página: {error}": "Couldn't open the page: {error}",

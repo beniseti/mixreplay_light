@@ -54,8 +54,10 @@
     </div>
 
     <aside class="panel sticky" id="cart">
-      <div class="row" style="justify-content:space-between"><h2>Presupuesto</h2><span class="tag" id="vatTag">IVA incl.</span></div>
+      <div class="row" style="justify-content:space-between"><h2>Presupuesto</h2><span class="tag">Precios sin IVA</span></div>
       <div id="lines" class="bill"></div>
+      <div class="sums"><span>Subtotal</span><span class="mono" id="subtotal">–</span>
+        <span id="vatLabel">IVA</span><span class="mono" id="vat">–</span></div>
       <div class="total"><span>Total</span><b id="total">–</b></div>
       <div id="warnings" style="margin-top:8px"></div>
       <div class="note" style="margin-top:12px">El pago aún no está disponible: guarda el presupuesto y te escribiremos cuando se pueda encargar.</div>
@@ -79,7 +81,7 @@
 
 <dialog id="pasteDlg">
   <h2 style="margin-bottom:8px">Pegar el montaje</h2>
-  <p class="muted small">El JSON de «lights.layout» (Escenario o «Mis tiras»): «strips», «controllers», «stage»…</p>
+  <p class="muted small">El JSON de «lights.layout» (Configurador o «Mis tiras»): «strips», «controllers», «stage»…</p>
   <textarea id="pasteText" rows="14" spellcheck="false"></textarea>
   <div class="row" style="justify-content:flex-end;margin-top:10px">
     <button id="pasteCancel" type="button">Cancelar</button>
@@ -326,8 +328,7 @@ function drawStage() {
 // ------------------------------------------------------------ opciones
 function renderOptions() {
   CUR = OPTS.currency || "EUR";
-  $("vatTag").textContent = `IVA incl. (${OPTS.vat_pct} %)`;
-  // (IVA incluido en el total)
+  $("vatLabel").textContent = `IVA (${OPTS.vat_pct.toLocaleString(LOCALE)} %)`;
   const def = OPTS.strip_types.find((t) => t.default) || OPTS.strip_types[0];
   state.strip_type = state.strip_type || def.id;
   state.finish = OPTS.finishes[0].id;                 // el impreso; el aluminio se elige tira a tira
@@ -361,11 +362,18 @@ function render() {
   // Solo el precio final de cada controlador, con lo que lleva dentro; el desglose solo lo ve el administrador
   const profile = (f) => f.id === "printed" ? `${f.qty} ${f.qty === 1 ? "perfil impreso en 3D" : "perfiles impresos en 3D"}`
     : f.id === "aluminium" ? `${f.qty} ${f.qty === 1 ? "perfil de aluminio" : "perfiles de aluminio"}` : `${f.qty} × ${esc(f.label)}`;
-  $("lines").innerHTML = r.controllers.map((c) => `<div class="item"><b>${r.boards > 1 ? `Controlador ${c.index}` : "Controlador"}</b><b class="mono">${money(c.price)}</b>
+  // Los textos van en su propia línea, con su precio (decisión del usuario)
+  const bars = (c) => r.strips.filter((s) => s.controller === c.index && s.shape !== "text");
+  const barLen = (c) => bars(c).reduce((a, s) => a + s.length_cm, 0) / 100;
+  $("lines").innerHTML = r.controllers.map((c) => `<div class="item"><b>${r.boards > 1 ? `Controlador ${c.index}` : "Controlador"}</b><b class="mono">${money(c.amount)}</b>
     <ul>${c.psu_watts ? `<li>Fuente de ${c.psu_watts} W</li>` : ""}
       ${c.mic ? `<li>Micrófono</li>` : ""}
-      ${c.strips.length ? `<li>${c.strips.length} ${c.strips.length === 1 ? "tira" : "tiras"} (${len(c.meters)})<ul>${c.profiles.map((f) => `<li>${profile(f)}</li>`).join("")}</ul></li>` : ""}</ul></div>`).join("")
-    + r.extras.map((e) => `<div class="item"><b>${esc(e.label)}</b><b class="mono">${money(e.price)}</b></div>`).join("");
+      ${bars(c).length ? `<li>${bars(c).length} ${bars(c).length === 1 ? "tira" : "tiras"} (${len(barLen(c))})<ul>${c.profiles.map((f) => `<li>${profile(f)}</li>`).join("")}</ul></li>` : ""}</ul></div>`
+    + c.texts.map((x) => `<div class="item"><b>Texto «${esc(x.text)}»</b><b class="mono">${money(x.amount)}</b>
+      <ul><li>${x.letters} ${x.letters === 1 ? "letra impresa en 3D" : "letras impresas en 3D"}, con su tira LED</li></ul></div>`).join("")).join("")
+    + r.extras.map((e) => `<div class="item"><b>${esc(e.label)}</b><b class="mono">${money(e.amount)}</b></div>`).join("");
+  $("subtotal").textContent = money(r.subtotal);
+  $("vat").textContent = money(r.vat);
   $("total").textContent = money(r.total);
   r.controllers.forEach((c, i) => {
     const el = $("builder").querySelector(`[data-power="${i}"]`);

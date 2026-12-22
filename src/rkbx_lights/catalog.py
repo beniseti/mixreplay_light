@@ -200,7 +200,10 @@ SHAPES: dict[str, dict[str, str]] = {
 }
 
 MODULES: list[dict[str, str]] = [
-    {"id": "escenario", "path": "escenario/", "name_es": "Escenario", "name_en": "Stage",
+    {"id": "vista-previa", "path": "vista-previa/", "name_es": "Vista previa", "name_en": "Preview",
+     "es": "Las luces de tu montaje con una sesión grabada.",
+     "en": "Your setup's lights with a recorded session."},
+    {"id": "escenario", "path": "escenario/", "name_es": "Configurador", "name_en": "Configurator",
      "es": "Coloca las tiras en la sala, vista desde arriba, con su forma y su sentido.",
      "en": "Place the strips in the room, seen from above, with their shape and direction."},
     {"id": "tiras", "path": "tiras/", "name_es": "Mis tiras", "name_en": "My strips",
@@ -209,9 +212,6 @@ MODULES: list[dict[str, str]] = [
     {"id": "efectos", "path": "efectos/", "name_es": "Efectos", "name_en": "Effects",
      "es": "Los efectos de cada tema, por compás, sobre su estructura.",
      "en": "Each track's effects, bar by bar, on top of its structure."},
-    {"id": "vista-previa", "path": "vista-previa/", "name_es": "Vista previa", "name_en": "Preview",
-     "es": "Las luces de tu montaje con una sesión grabada.",
-     "en": "Your setup's lights with a recorded session."},
 ]
 
 

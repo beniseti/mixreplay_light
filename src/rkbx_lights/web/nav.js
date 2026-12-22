@@ -6,10 +6,10 @@
 // el servidor (rkbx_cloud/mixlight.py, top_bar) y aquí no se hace nada.
 
 const PAGES = [
-  ["escenario", "Escenario", "Stage"],
+  ["vista-previa", "Vista previa", "Preview"],
+  ["escenario", "Configurador", "Configurator"],
   ["tiras", "Mis tiras", "My strips"],
   ["efectos", "Efectos", "Effects"],
-  ["vista-previa", "Vista previa", "Preview"],
   ["simulador", "Simulador", "Simulator"],
 ];
 

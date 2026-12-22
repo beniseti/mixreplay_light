@@ -113,7 +113,7 @@
     </section>
     <section class="panel" id="simOut" hidden>
       <div class="tablewrap"><table>
-        <thead><tr><th>Artículo</th><th class="num">Cant.</th><th class="num">Coste ud.</th><th class="num">Coste</th><th class="num">Precio (IVA incl.)</th><th class="num">Neto</th><th class="num">Margen</th><th class="num">Margen %</th></tr></thead>
+        <thead><tr><th>Artículo</th><th class="num">Cant.</th><th class="num">Coste ud.</th><th class="num">Coste</th><th class="num">Precio (IVA incl.)</th><th class="num">Neto</th><th class="num">Beneficio</th><th class="num">Margen %</th></tr></thead>
         <tbody id="simRows"></tbody>
       </table></div>
       <div id="simInfo" class="muted small" style="margin-top:10px"></div>
@@ -146,8 +146,9 @@
   <section id="quotes" class="pane panel" hidden>
     <h2>Presupuestos guardados</h2>
     <p class="muted small">Solicitudes de clientes (el pago aún no está activo). Clic en una fila para abrirla en el simulador.</p>
+    <p class="muted small">Beneficio = precio sin IVA menos el coste de los artículos, antes de tus impuestos y de la comisión de cobro.</p>
     <div class="tablewrap"><table>
-      <thead><tr><th>Fecha</th><th>Cliente</th><th>Tiras</th><th>Densidad</th><th>Perfil</th><th class="num">Total</th><th class="num">Coste</th><th class="num">Margen</th><th>Versión</th></tr></thead>
+      <thead><tr><th>Fecha</th><th>Cliente</th><th>Tiras</th><th>Densidad</th><th>Perfil</th><th class="num">Total</th><th class="num">Coste</th><th class="num">Beneficio</th><th>Versión</th></tr></thead>
       <tbody id="quoteRows"></tbody>
     </table></div>
   </section>
@@ -352,14 +353,14 @@ async function runSim() {
     showStrips(r);
   } catch (e) { if (run === SIM_RUN) { $("simOut").hidden = $("stripsOut").hidden = true; say($("simMsg"), e.message, "bad"); } }
 }
-const SHAPE_NAMES = {line: "Recta", arc: "Arco", circle: "Círculo", corner: "Esquina", rect: "Marco", vline: "Vertical", path: "Personalizada", chain: "Compuesta"};
+const SHAPE_NAMES = {line: "Recta", arc: "Arco", circle: "Círculo", corner: "Esquina", rect: "Marco", vline: "Vertical", path: "Personalizada", chain: "Compuesta", text: "Texto"};
 const PIECE = {line: "Recta", curve: "Curva", corner: "Esquina", length: "Largo", remove: "Quitar",
   tight: "Cerrada · 45°", wide: "Abierta · 22,5°", angle: "Giro"};
 const num = (v) => Number(v).toLocaleString(LOCALE);
 function showStrips(r) {
   $("ctrlRows").innerHTML = r.controllers.map((c) => `<tr class="${c.meters > c.max_m ? "neg" : ""}"><td>${c.index}</td><td>${c.strips.join(", ") || "–"}</td><td class="num">${num(c.meters)} m</td>
     <td class="num">${num(c.watts)} W · ${num(c.amps)} A</td><td class="num">${num(c.needed_w)} W</td><td>${esc(c.psu_label || "–")}</td></tr>`).join("");
-  $("stripRows").innerHTML = r.strips.map((s) => `<tr><td>${s.index} · ${esc(SHAPE_NAMES[s.shape] || s.shape)}</td><td class="num">${s.controller}</td>
+  $("stripRows").innerHTML = r.strips.map((s) => `<tr><td>${s.index} · ${esc(SHAPE_NAMES[s.shape] || s.shape)}${s.text ? ` «${esc(s.text)}»` : ""}</td><td class="num">${s.controller}</td>
     <td class="small">${s.tramos.length > 1 ? s.tramos.map(num).join(" + ") + " cm" : "–"}</td><td class="num">${num(s.length_cm)} cm</td><td>${esc(s.finish_label)}</td>
     <td class="num">${s.grams ? num(s.grams) + " g" : "–"}</td><td class="num">${s.grams ? money(s.print_cost) : "–"}</td>
     <td><button type="button" class="danger" data-del="${s.index - 1}" title="Quitar">✕</button></td></tr>`).join("")

@@ -525,3 +525,44 @@ def test_microphone_in_settings_saved_before():
     st = sp.validate_settings(st)
     assert sp.public_options(st)["mic"] is False
     assert not sp.quote({"strips": [{}], "controllers": [{"mic": True}]}, None, st)["controllers"][0]["mic"]
+
+
+def test_texts_have_their_own_line():
+    """Cada texto se desglosa con su precio; el resto del controlador, sin él. La suma no cambia."""
+    st = settings()
+    bars = [{"length_cm": 75}, {"length_cm": 75}]
+    lay = {"strips": bars + [{"shape": "text", "text": "SELLOS"}], "controllers": [{}]}
+    full = sp.quote(lay, None, st)
+    c = sp.public_view(full)["controllers"][0]
+    assert [(t["text"], t["letters"]) for t in c["texts"]] == [("SELLOS", 6)]
+    assert c["texts"][0]["price"] > line(full, "printed_letters")["total"]          # letras + su tira LED, cable…
+    assert round(c["base_price"] + c["texts"][0]["price"], 2) == c["price"]
+    assert c["profiles"] == [{"id": "printed", "label": "Perfil con difusor impreso en 3D", "qty": 2}]
+    plain = sp.quote({"strips": bars, "controllers": [{}]}, None, st)
+    if plain["controllers"][0]["psu"] == full["controllers"][0]["psu"]:
+        assert abs(plain["controllers"][0]["price"] - c["base_price"]) < 0.02
+    assert plain["controllers"][0]["texts"] == [] and plain["controllers"][0]["base_price"] == plain["controllers"][0]["price"]
+
+
+def test_margin_is_applied_once():
+    """El margen del artículo sustituye al general: nunca se suman los dos."""
+    st = settings(vat_pct=0.0, default_margin_pct=60.0)
+    assert sp.unit_prices(10, None, None, st)[1] == 16 and sp.unit_prices(10, 30, None, st)[1] == 13
+    assert sp.unit_prices(10, 30, 20, st)[1] == 20
+
+
+def test_public_quote_shows_vat_apart():
+    """Líneas sin IVA, subtotal, IVA y total: cuadran al céntimo y el total es el de siempre."""
+    st = settings()
+    for n in range(1, 5):
+        lay = {"strips": [{"length_cm": 45 * n, "controller": k % 2} for k in range(n)]
+               + [{"shape": "text", "text": "DJ" * n, "controller": 0}], "controllers": [{"mic": True}, {}]}
+        full = sp.quote(lay, None, st)
+        r = sp.public_view(full)
+        rows = [x["amount"] for c in r["controllers"] for x in [c, *c["texts"]]] + [e["amount"] for e in r["extras"]]
+        assert round(sum(rows), 2) == r["subtotal"] and round(r["subtotal"] + r["vat"], 2) == r["total"]
+        assert r["total"] == full["totals"]["total"] and abs(r["vat"] - r["subtotal"] * 0.21) < 0.011
+        assert "amount" not in json.dumps(full)                     # el cálculo guardado no se toca
+    for c in full["controllers"]:                                   # presupuestos guardados antes de este desglose
+        del c["texts"], c["base_price"]
+    assert sp.public_view(full)["total"] == full["totals"]["total"]
