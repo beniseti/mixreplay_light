@@ -282,7 +282,46 @@ export function createStage(target, layout, opts = {}) {
   }
   const point3 = (s, t, st) => { const [x, y] = stripPoint(s, t, st); return new THREE.Vector3(x, stripHeight(s, t), y); };
 
+  let faces = [];                          // difusores de las letras: se pintan en cada fotograma
+  // Letras impresas: caja negra con el contorno de Archivo Black, zócalo que las une y difusor blanco
+  // delante, que se tiñe con la luz de los píxeles de su letra. first = primer píxel de la tira en `leds`.
+  const LETTER_DEPTH = 0.02, PLINTH_H = 0.014;
+  function textGroup(s, tx, st, chosen, first) {
+    const g = new THREE.Group(), black = new THREE.MeshLambertMaterial({ color: chosen ? AMBER : 0x1b1b20 });
+    g.position.set(s.x * st[0], Number(s.z) || 0, s.y * st[1]);
+    g.rotation.y = -(Number(s.angle) || 0) * Math.PI / 180;
+    for (const ch of tx.chars) {
+      const path = new THREE.ShapePath();
+      for (const pts of ch.outline) {
+        path.moveTo(...pts[0]);
+        for (const p of pts.slice(1)) path.lineTo(...p);
+      }
+      const shapes = path.toShapes();
+      const box = new THREE.Mesh(new THREE.ExtrudeGeometry(shapes, { depth: LETTER_DEPTH, bevelEnabled: false }), black);
+      box.position.set(ch.u0, 0, -LETTER_DEPTH / 2);
+      const face = new THREE.Mesh(new THREE.ShapeGeometry(shapes), new THREE.MeshBasicMaterial({ vertexColors: true }));
+      face.position.set(ch.u0, 0, LETTER_DEPTH / 2 + 0.001);
+      // cada vértice del difusor: cuánto le llega de cada píxel de la letra (más cerca, más)
+      const pos = face.geometry.attributes.position, near = [];
+      for (let v = 0; v < pos.count; v++) {
+        const w = [];
+        for (let i = ch.a; i < ch.b; i++) w.push(1 / (Math.hypot(tx.leds[i][0] - ch.u0 - pos.getX(v), tx.leds[i][1] - pos.getY(v)) ** 2 + 1e-4));
+        const sum = w.reduce((a, b) => a + b, 0) || 1;
+        near.push(w.map((x) => x / sum));
+      }
+      face.geometry.setAttribute("color", new THREE.BufferAttribute(new Float32Array(pos.count * 3), 3));
+      faces.push({ color: face.geometry.attributes.color, near,
+                   leds: near.length ? near[0].map((_, j) => first + (s.reverse ? s.leds - 1 - (ch.a + j) : ch.a + j)) : [] });
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(ch.w, PLINTH_H, LETTER_DEPTH), black);
+      plinth.position.set(ch.u0 + ch.w / 2, -PLINTH_H / 2, 0);
+      g.add(box, face, plinth);
+    }
+    g.updateMatrixWorld(true);
+    return g;
+  }
+
   function buildStrips() {
+    faces = [];
     disposeGroup(stripGroup);
     disposeGroup(itemGroup);
     itemSpill.length = 0;
@@ -294,15 +333,10 @@ export function createStage(target, layout, opts = {}) {
       // cuerpo de la tira (perfil de aluminio): un tubo fino que sigue la forma en cada parte; entre
       // partes, el cable (pedido del usuario: las partes van separadas por un cable de largo gap_cm)
       const base = stripSamples(s);
-      // texto LED: cada letra es un canal que sigue sus trazos, de pie sobre su altura z
+      // texto LED: las letras de caja que se imprimen, de pie sobre su altura z
       const tx = s.shape === "text" ? textShape(s) : null;
-      const tp = (u, h) => { const [x, y] = stripPoint(s, u / tx.length + 0.5, st); return new THREE.Vector3(x, (Number(s.z) || 0) + h, y); };
-      if (tx) for (const ch of tx.chars) for (const stroke of ch.strokes) {
-        const curve = new THREE.CurvePath();
-        for (let k = 0; k + 1 < stroke.length; k++) curve.add(new THREE.LineCurve3(tp(...stroke[k]), tp(...stroke[k + 1])));
-        stripGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, stroke.length * 4, chosen ? 0.016 : 0.012, 6, false),
-                                      new THREE.MeshBasicMaterial({ color: chosen ? AMBER : 0x2b2119, transparent: chosen, opacity: chosen ? 0.55 : 1 })));
-      }
+      const txG = tx && textGroup(s, tx, st, chosen, leds.length);
+      if (tx) { txG.userData.text = si; stripGroup.add(txG); }
       for (const pc of tx ? [] : pieces(s)) {
         const ts = [pc.t0, ...base.filter(t => t > pc.t0 + 1e-6 && t < pc.t1 - 1e-6), pc.t1];
         const path = ts.map(t => point3(s, t, st));
@@ -322,13 +356,14 @@ export function createStage(target, layout, opts = {}) {
         const cone = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.14, 12), new THREE.MeshBasicMaterial({ color: 0xffe7c2 }));
         cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
         cone.position.copy(a);
+        if (tx) cone.scale.setScalar(0.35);
         stripGroup.add(cone);
       }
       for (let i = 0; i < s.leds; i++) {
         const t = ledT(s, i + 0.5);
         let z = zone;
         for (let c = 0; c < s.segments; c++) if (i >= Math.floor(c * s.leds / s.segments)) z = zone + c;
-        leds.push({ strip: si, led: i, zone: z, pos: tx ? tp(...tx.leds[i]) : point3(s, t, st) });
+        leds.push({ strip: si, led: i, zone: z, pos: tx ? txG.localToWorld(new THREE.Vector3(...tx.leds[s.reverse ? s.leds - 1 - i : i], 0.01)) : point3(s, t, st), text: tx ? 0.3 * tx.chars.length / s.leds : 0 });
       }
       zone += s.segments;
       if (o.labels) {
@@ -674,6 +709,8 @@ export function createStage(target, layout, opts = {}) {
     if (boards.length) return ["board", boards[0].object.userData.index];
     const s = hitStrip(ev);
     if (s !== null) return ["strip", s];
+    const text = ray.intersectObjects(stripGroup.children.filter(m => m.userData.text !== undefined), true);      // en la propia letra
+    if (text.length) return ["strip", text[0].object.parent.userData.text];
     const objs = ray.intersectObjects(itemGroup.children.filter(m => m.userData.kind === "object" && !isFixed(L.objects[m.userData.index])), true);
     if (objs.length) {
       let obj = objs[0].object;
@@ -856,8 +893,20 @@ export function createStage(target, layout, opts = {}) {
       const c = rgb[k] || [0, 0, 0];
       const m = Math.max(c[0], c[1], c[2]);
       tmp.setRGB(c[0] / 255, c[1] / 255, c[2] / 255, THREE.SRGBColorSpace);
-      if (m < 10) { cc.setXYZ(k, 0.09, 0.075, 0.06); hc.setXYZ(k, 0, 0, 0); }      // apagado: se ve el LED
+      if (leds[k].text) cc.setXYZ(k, 0, 0, 0);
+      if (m < 10 && leds[k].text) hc.setXYZ(k, 0, 0, 0);
+      else if (m < 10) { cc.setXYZ(k, 0.09, 0.075, 0.06); hc.setXYZ(k, 0, 0, 0); }      // apagado: se ve el LED
+      else if (leds[k].text) hc.setXYZ(k, tmp.r * leds[k].text, tmp.g * leds[k].text, tmp.b * leds[k].text);      // detrás del difusor: solo resplandor
       else { cc.setXYZ(k, Math.min(1, tmp.r * 1.4 + 0.15), Math.min(1, tmp.g * 1.4 + 0.15), Math.min(1, tmp.b * 1.4 + 0.15)); hc.setXYZ(k, tmp.r, tmp.g, tmp.b); }
+    }
+    for (const f of faces) {                          // difusor de las letras: gris apagado + la luz que le llega
+      f.near.forEach((w, v) => {
+        let r = 0, g = 0, b = 0;
+        w.forEach((x, j) => { const c = rgb[f.leds[j]] || [0, 0, 0]; r += c[0] * x; g += c[1] * x; b += c[2] * x; });
+        tmp.setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace);
+        f.color.setXYZ(v, Math.min(1, 0.03 + tmp.r * 1.1), Math.min(1, 0.03 + tmp.g * 1.1), Math.min(1, 0.03 + tmp.b * 1.1));
+      });
+      f.color.needsUpdate = true;
     }
     cc.needsUpdate = true; hc.needsUpdate = true;
     // la luz de las tiras tiñe un poco el suelo y las paredes (en un club no hay otra luz)

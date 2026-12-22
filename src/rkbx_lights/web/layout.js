@@ -84,13 +84,14 @@ export const textUnitM = () => LETTERS.LETTER_H_M / LETTERS.GRID_H;
 export const textLengthM = (t) => [...(cleanText(t) || "I")].reduce((a, c) => a + LETTERS.ADV[c], 0) * textUnitM();
 export const textLetters = (t) => [...cleanText(t)].filter((c) => c !== " ");
 // Letras del texto en coordenadas de la tira: u a lo largo (centrado, m) y h hacia arriba (m).
-// Devuelve los trazos de cada carácter y la posición de cada píxel (repartidos letra a letra y, dentro
+// Devuelve cada carácter con el contorno de su pieza impresa (Archivo Black, el mismo que los STL), dónde
+// empieza (u0) y cuáles son sus píxeles [a, b); y la posición de cada píxel (repartidos letra a letra y, dentro
 // de cada letra, por el recorrido de sus trazos).
 export function textShape(s) {
   const txt = cleanText(s.text), u = textUnitM(), half = textLengthM(txt) / 2;
   let x0 = 0;
   const chars = [...txt].map((c) => { const o = x0; x0 += LETTERS.ADV[c];
-    return { c, strokes: LETTERS.FONT[c].map((st) => st.map(([x, y]) => [(o + x) * u - half, y * u])) }; })
+    return { c, u0: o * u - half, w: LETTERS.ADV[c] * u, outline: LETTERS.OUTLINE[c].map((p) => p.map(([x, y]) => [x * u, y * u])), strokes: LETTERS.FONT[c].map((st) => st.map(([x, y]) => [(o + x) * u - half, y * u])) }; })
     .filter((ch) => ch.c !== " ");
   const leds = [], n = Math.max(1, Number(s.leds) || 1), nl = Math.max(1, chars.length);
   for (let i = 0; i < n; i++) {
@@ -107,6 +108,7 @@ export function textShape(s) {
     }
     leds.push(pt);
   }
+  chars.forEach((ch, i) => { ch.a = Math.floor(i * n / nl); ch.b = Math.floor((i + 1) * n / nl); });
   return { chars, leds, length: 2 * half };
 }
 

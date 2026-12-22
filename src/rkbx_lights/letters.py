@@ -77,7 +77,8 @@ def strip_length_m(text: str) -> float:
 
 def js_source() -> str:
     data = json.dumps({"LETTER_H_M": LETTER_H_M, "GRID_H": GRID_H, "ADV": ADV,
-                       "MAX_CHARS": MAX_CHARS, "LEDS_PER_LETTER": LEDS_PER_LETTER, "FONT": FONT},
+                       "MAX_CHARS": MAX_CHARS, "LEDS_PER_LETTER": LEDS_PER_LETTER, "FONT": FONT,
+                       "OUTLINE": OUTLINE},
                       separators=(",", ":"), ensure_ascii=False)
     return ("// Generado con `python -m rkbx_lights.letters` desde rkbx_lights/letters.py: no editar a mano.\n"
             f"export const LETTERS = {data};\n")

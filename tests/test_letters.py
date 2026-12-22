@@ -16,6 +16,14 @@ def test_web_font_is_generated_from_python():
     assert L.JS_PATH.read_text(encoding="utf-8") == L.js_source()
 
 
+def test_web_draws_the_printed_letters():
+    """La escena dibuja el mismo contorno que los STL (Archivo Black), no otra tipografía."""
+    js = L.JS_PATH.read_text(encoding="utf-8")
+    data = json.loads(js[js.index("{"):js.rindex("}") + 1])
+    assert data["OUTLINE"] == L.OUTLINE and set(L.OUTLINE) == set(L.FONT)
+    assert "LETTERS.OUTLINE" in (L.JS_PATH.parent / "layout.js").read_text(encoding="utf-8")
+
+
 def test_shop_letters_match():
     sp = pytest.importorskip("rkbx_cloud.shop_pricing")
     assert sp.LETTER_H_CM == pytest.approx(L.LETTER_H_M * 100)
