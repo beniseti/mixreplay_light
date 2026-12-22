@@ -63,11 +63,13 @@ Con diez salas o colectivos de tu zona basta para empezar. Mejor los que ya sigu
 
 > Hi, I'm [name]. I'm building Mixlight: LED strips that follow the track the DJ is playing and go dark right before the drop. It works with Rekordbox and nobody has to run the lights. I'm looking for a small venue to try it for one night. Could I come by and show you?
 
+Adjunta la hoja `salas/mixlight_salas_es.pdf` (o la inglesa) cuando te contesten, o llévala impresa. Su QR cuenta las visitas como `cartel`.
+
 A cambio de la prueba, pide permiso para grabar y publicar. Los mensajes ofrecen montarlo tú: si no quieres hacerlo gratis, cámbialo antes de enviarlos. Lleva solo material que ya hayas probado en casa varias horas seguidas.
 
 ## Anuncios (opcional)
 
-No pagues nada durante las dos primeras semanas. En la tercera, coge el reel con mejor retención y promociónalo con poco dinero (5 € al día durante 7 días es una prueba razonable), a DJs de 20 a 45 años de tu país. Compara luego lo que cuesta cada cuenta creada, que sale en la tabla de campañas de `/admin`.
+No pagues nada durante las dos primeras semanas. En la tercera, promociona el reel con mejor retención: 5 € al día durante 7 días. Los textos y el público están en [otras_redes.md](otras_redes.md).
 
 ## Cómo saber si funciona
 

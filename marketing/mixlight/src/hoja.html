@@ -1,0 +1,31 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/web/mixlight.css">
+<style>
+@page{size:A4;margin:0}*{box-sizing:border-box;margin:0}
+html,body{background:#0D0D0F!important;-webkit-print-color-adjust:exact}
+.a4{width:210mm;height:297mm;background:#0D0D0F;color:#B4B4BC;font:11.5pt/1.45 Geist;overflow:hidden;position:relative}
+.top{height:128mm;background:url(build/stills/club_drop.jpg) 50% 58%/cover;padding:14mm 15mm}
+h1{font-weight:600;font-size:33pt;line-height:1.24;letter-spacing:-.035em;color:#F5F5F2;max-width:150mm}
+h1 span{background:#0D0D0F;padding:.02em .18em .08em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.b{padding:11mm 15mm 0;display:grid;grid-template-columns:1fr 1fr;column-gap:13mm;row-gap:7mm}
+h2{font-weight:600;font-size:14pt;letter-spacing:-.015em;color:#F5F5F2;margin-bottom:1.5mm}
+.ft{position:absolute;left:15mm;right:15mm;bottom:13mm;display:flex;gap:8mm;align-items:center;border-top:.3mm solid #26262B;padding-top:7mm}
+.ft img{width:34mm;height:34mm;border-radius:1.5mm}.ft b{display:block;font-weight:600;font-size:14pt;color:#F5F5F2;margin-bottom:1mm}
+.ft .c{flex:1}.lg{display:flex;align-items:center;gap:2mm;font:600 17pt Geist;letter-spacing:-.03em;color:#F5F5F2}
+.bars{display:flex;align-items:center;gap:.8mm;height:7mm}.bars i{width:1mm;border-radius:.6mm;background:#F0632F}
+small{position:absolute;right:15mm;top:117mm;font:500 8pt "Geist Mono";color:#C9C9CF;background:#0D0D0F;padding:1mm 2mm}
+</style></head><body><div class="a4" id="a"></div><script>
+const T={es:{h:"Luces que siguen al DJ, sin técnico de luces",sim:"Simulación 3D",b:[
+["Qué hace","Tiras LED que cambian con el tema que suena: se atenúan en el breakdown, aceleran en la subida y se apagan justo antes del drop."],
+["Qué necesita la sala","Un enchufe junto a la cabina y pared o truss donde colgar las tiras. Llevamos nosotros las tiras, los controladores y las fuentes."],
+["Qué necesita el DJ","Pinchar con Rekordbox 7 en un portátil con Windows. No tiene que programar nada."],
+["Buscamos salas para probarlo","Una noche en una sala pequeña o en vuestra próxima fiesta. A cambio pedimos permiso para grabar las luces."]],
+f:"Mira cómo se vería",p:"Escanea el código y mueve las luces en 3D desde el móvil.<br>soporte@mixreplay.com"},
+en:{h:"Lights that follow the DJ, with no lighting tech",sim:"3D simulation",b:[
+["What it does","LED strips that change with the track that's playing: dim in the breakdown, faster in the build-up, dark right before the drop."],
+["What the venue needs","A socket by the booth and a wall or truss to hang the strips on. We bring the strips, controllers and power supplies."],
+["What the DJ needs","To play with Rekordbox 7 on a Windows laptop. There's nothing to program."],
+["We're looking for places to try it","One night in a small club or at your next party. In return we ask for permission to film the lights."]],
+f:"See what it looks like",p:"Scan the code and move the lights around in 3D on your phone.<br>soporte@mixreplay.com"}};
+window.draw=(l)=>{const t=T[l];document.documentElement.lang=l;document.getElementById("a").innerHTML=`<div class="top"><h1><span>${t.h}</span></h1></div><small>${t.sim}</small><div class="b">${t.b.map(([a,b])=>`<div><h2>${a}</h2>${b}</div>`).join("")}</div><div class="ft"><img src="qr_${l}.svg"><div class="c"><b>${t.f}</b>${t.p}</div><span class="lg"><span class="bars"><i style="height:46%"></i><i style="height:100%"></i><i style="height:66%"></i><i style="height:34%"></i></span>Mixlight</span></div>`;
+return document.fonts.ready.then(()=>Promise.all([...document.images].map(i=>i.decode())).then(()=>{const i=new Image();i.src="build/stills/club_drop.jpg";return i.decode()}).then(()=>1));};
+</script></body></html>

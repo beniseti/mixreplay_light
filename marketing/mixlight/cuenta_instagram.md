@@ -39,6 +39,8 @@ Es corto a propósito y apunta solo a Mixlight en el idioma del visitante. Cuent
 
 ## Historias destacadas
 
+Portadas en `perfil/destacada_*.png`.
+
 | Nombre | Qué guardar |
 |---|---|
 | Try it | Historia 2, con el sticker de enlace |

@@ -58,7 +58,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 assert text.count(a) == 1, "stage3d.js ha cambiado: revisa PATCH en render.py"
                 text = text.replace(a, b)
             body = text.encode("utf-8")
-        kind = {".js": "text/javascript", ".html": "text/html", ".css": "text/css", ".json": "application/json"}
+        kind = {".js": "text/javascript", ".html": "text/html", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml"}
         self.send_response(200)
         self.send_header("Content-Type", kind.get(f.suffix, "application/octet-stream"))
         self.send_header("Content-Length", str(len(body)))

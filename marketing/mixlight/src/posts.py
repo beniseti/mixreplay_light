@@ -105,6 +105,24 @@ def main():
         p.set_viewport_size({"width": 1080, "height": 1080})
         p.set_content("<style>*{margin:0}</style>" + bars % ("#0D0D0F", "".join(bar % h for h in (230, 500, 330, 170))))
         (OUT / "perfil").mkdir(exist_ok=True); p.screenshot(path=str(OUT / "perfil" / "perfil.png"))
+        # Portadas de las destacadas: se ven en un círculo pequeño, así que solo un dibujo
+        O = 'fill="none" stroke="#F0632F" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"'
+        icons = {"try_it": f'<path d="M-62 -92 L92 0 L-62 92 Z" {O}/>',
+                 "real_strips": f'<path d="M-90 -60V100M0 -100V100M90 -60V100" {O}/>',
+                 "clubs": f'<circle r="98" {O}/><path d="M-70 150H70" {O}/>',
+                 "faq": f'<path d="M-58 -52A58 58 0 1 1 22 8Q0 20 0 48" {O}/><circle cy="108" r="17" fill="#F0632F"/>'}
+        p.set_viewport_size({"width": 1080, "height": 1920})
+        for n, d in icons.items():
+            p.set_content(f'<style>*{{margin:0}}</style><svg width="1080" height="1920" viewBox="-540 -960 1080 1920" style="display:block;background:#0D0D0F">{d}</svg>')
+            p.screenshot(path=str(OUT / "perfil" / f"destacada_{n}.png"))
+        b.close()
+        b = pw.chromium.launch(); p = b.new_page()                      # hoja A4 para salas (solo en modo normal hay PDF)
+        p.goto(render.serve().replace("scene.html", "hoja.html"))
+        (OUT / "salas").mkdir(exist_ok=True)
+        for lang in ("es", "en"):
+            p.evaluate("l => draw(l)", lang)
+            p.pdf(path=str(OUT / "salas" / f"mixlight_salas_{lang}.pdf"), prefer_css_page_size=True, print_background=True)
+            p.set_viewport_size({"width": 794, "height": 1123}); p.screenshot(path=str(HERE / "build" / f"hoja_{lang}.png"))
         b.close()
     print(len(POSTS), "imágenes y la foto de perfil")
 
