@@ -83,7 +83,7 @@ def text(value, most: int) -> str:
 def clean_layout(data, cat: dict) -> dict:
     """Montaje nuevo con solo los campos que dibuja la web. Lo demás (direcciones y nombres de red de las
     placas de un montaje de casa, claves desconocidas) no se guarda: el enlace lo ve cualquiera."""
-    if not isinstance(data, dict):
+    if not isinstance(data, dict) or not isinstance(data.get("strips"), list):       # [] vale: solo la sala
         raise ServiceError(400, BAD)
     lim, shapes = cat["limits"], {x["id"] for x in cat["shapes"]}
     room = data.get("stage") or {}
@@ -125,8 +125,6 @@ def clean_layout(data, cat: dict) -> dict:
         if s.get("pin") in cat["pins"]["safe"]:
             out["pin"] = s["pin"]
         strips.append(out)
-    if not strips:
-        raise ServiceError(400, BAD)
     objects = []
     for o in _list(data, "objects", MAX_OBJECTS):
         if o.get("kind") not in OBJECT_KINDS:

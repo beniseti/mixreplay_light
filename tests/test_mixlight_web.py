@@ -305,14 +305,15 @@ def test_dj_and_crowd_views_only_turn_the_camera(client):
         page.click("#vtop")
         page.wait_for_timeout(150)
         assert page.locator(".stage-pov:visible").count() == 0
-        # en la web: sin «Mis tiras», «Efectos» ni «Guardar» del PC; «Reiniciar escenario» vuelve al ejemplo
+        # en la web: sin «Mis tiras», «Efectos» ni «Guardar» del PC; el botón del ejemplo vuelve a él
         assert page.locator(".ml-nav a").all_inner_texts() == ["Escenario", "Vista previa", "Con tu sesión"]
         assert not page.locator("#save").is_visible() and not page.locator("#cancel").is_visible()
         page.on("dialog", lambda d: d.accept())
         page.fill("#length", "100")
         page.dispatch_event("#length", "change")
         assert page.evaluate(layout) != before
-        page.click("#reset")
+        page.click('[data-stage="discoteca"]')
+        page.wait_for_function("n => window.mixlightStage.getLayout().strips[0].length_cm === n", arg=json.loads(before)["strips"][0]["length_cm"])
         assert page.evaluate(layout) == before
         assert not errors
         b.close()
@@ -343,7 +344,7 @@ def test_example_stages_fit_the_limits():
 
 
 def test_pick_an_example_stage(client):
-    """Selector de la web: cambia de escenario, «Reiniciar escenario» vuelve al elegido y Vista previa lo recuerda."""
+    """Selector de la web: cambia de escenario, su botón vuelve al elegido y Vista previa lo recuerda."""
     sync_api = pytest.importorskip("playwright.sync_api")
 
     def relay(route):
@@ -374,7 +375,8 @@ def test_pick_an_example_stage(client):
             page.click('[data-pov="exit"]')
             page.click("#addSpeaker")                                         # nada se sale: la sala no crece
             assert lay()["stage"] == fresh["stage"] and len(lay()["objects"]) == len(fresh["objects"]) + 1
-            page.click("#reset")
+            page.click(f'[data-stage="{name}"]')
+            page.wait_for_function("n => window.mixlightStage.getLayout().objects.length === n", arg=len(fresh["objects"]))
             assert lay() == fresh
         page.goto("http://mix.test/en/mixlight/vista-previa/")
         page.wait_for_function("document.querySelector('#stages').value === 'rave'")

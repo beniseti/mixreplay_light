@@ -417,7 +417,7 @@ export function createStage(target, layout, opts = {}) {
     });
 
     // placas ESP32 y su cable (discontinuo) hasta la entrada de datos de cada tira
-    if (o.showBoards) {
+    if (o.showBoards && L.strips.length) {             // sala vacía: tampoco hay placas a la vista
       L.controllers.forEach((c, i) => {
         const [bx, by] = boardPos(L, i), col = new THREE.Color(BOARD_COLORS[i % BOARD_COLORS.length]);
         const chosen = sel.board.has(i);
@@ -913,7 +913,7 @@ export function createStage(target, layout, opts = {}) {
     get zoom() { return zoomLevel(); },
     get view() { return o.view; },
     select, selection, focus: () => focus,
-    selectAll: () => select([...L.strips.map((_, i) => ["strip", i]), ...L.controllers.map((_, i) => ["board", i]), ...L.objects.map((_, i) => ["object", i])]),
+    selectAll: () => select([...L.strips.map((_, i) => ["strip", i]), ...(L.strips.length ? L.controllers : []).map((_, i) => ["board", i]), ...L.objects.map((_, i) => ["object", i])]),
     rotateSelection, resize,
     fx,
     canvas,

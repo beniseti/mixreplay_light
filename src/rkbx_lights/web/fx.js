@@ -172,7 +172,7 @@ export class LightFx {
     if (Array.isArray(objects)) this.objects = objects.filter(o => o && (o.kind === "booth" || o.kind === "speaker"));
     const raw = (Array.isArray(strips) ? strips : []).slice(0, 32);
     const ok = raw.map((s, i) => normStrip(s, i, raw.length));
-    if (ok.length) this.strips = ok;
+    if (ok.length || (Array.isArray(strips) && !strips.length)) this.strips = ok;      // [] = sala vacía (web)
     if (aspect && Number(aspect) > 0) this.aspect = Number(aspect);
     this.owner = []; this.total = 0;
     this.strips.forEach((s, si) => {

@@ -67,7 +67,7 @@
   <span class="dim small" id="stagesLabel" data-i18n>Escenario de ejemplo</span>
   <span id="stages" class="row"></span>
   <span class="grow"></span>
-  <button class="btn" id="reset" data-i18n-title="Quita tus cambios y vuelve a ver la sala entera" data-i18n>Reiniciar escenario</button>
+  <button class="btn" id="reset" data-i18n-title="Quita todo y deja la sala vacía para poner tus cosas" data-i18n>Reiniciar escenario</button>
   <button class="btn primary" id="share" data-i18n>Guardar y compartir</button>
 </div>
 <p class="only-cloud small" id="sharedInfo" hidden></p>
@@ -79,6 +79,7 @@
   <span class="dim small" data-i18n>Forma</span>
   <span id="shapes" class="row"></span>
   <span class="sep"></span>
+  <button class="btn only-cloud" id="addStrip" data-i18n-title="Añadir una tira LED" data-i18n>＋ Tira</button>
   <button class="btn" id="addBooth" data-i18n-title="Añadir la cabina del DJ (solo de referencia)" data-i18n>＋ Cabina DJ</button>
   <button class="btn" id="addSpeaker" data-i18n-title="Añadir un altavoz (solo de referencia)" data-i18n>＋ Altavoz</button>
   <button class="btn icon danger" id="delObj" data-i18n-title="Quitar la cabina o los altavoces elegidos (Supr)" data-i18n-aria="Quitar la cabina o los altavoces elegidos (Supr)">🗑</button>
@@ -104,6 +105,7 @@
     </div>
     <div id="stripBox">
       <p class="dim small" id="boardInfo" data-i18n-title="Se cambia en «Mis tiras»"></p>
+      <button class="btn danger only-cloud" id="stripDel" data-i18n>Quitar la tira</button>
       <button class="btn" id="flip" data-i18n-title="El cable de datos entra por el otro extremo (la flecha cambia de lado)" data-i18n>⇄ Cambiar el sentido</button>
       <label class="field" id="bendField"><span id="bendLabel"></span>
         <span class="row"><input type="number" id="bend" min="10" max="350" step="5"><span class="unit">°</span></span></label>
@@ -281,7 +283,7 @@ async function openExample(id) {
   document.querySelectorAll("#stages .btn").forEach(b => b.setAttribute("aria-pressed", b.dataset.stage === id ? "true" : "false"));
   await restart();
 }
-// Vuelve al escenario tal como se abrió, con la sala entera a la vista.
+// Deja el escenario recién abierto, con la sala entera a la vista.
 async function restart() {
   saved = shared && shared.own ? { id: shared.id, name: shared.name } : null;
   setView("3d");
@@ -289,7 +291,23 @@ async function restart() {
   stage.partColors();
   stage.fit();
 }
-$("reset").onclick = () => { if (canLose()) restart(); };
+// «Reiniciar escenario» (pedido del usuario): solo queda la sala, con su forma y su tamaño, para montar lo propio.
+$("reset").onclick = () => {
+  if (!canLose()) return;
+  L = { stage: L.stage, controllers: [{ name: t("Placa {n}", { n: 1 }), x: 0.5, y: 0.04 }], strips: [], objects: [] };
+  shared = saved = null;                     // lo que se guarde ahora es otro escenario
+  history.replaceState(null, "", location.pathname);
+  showShared();
+  document.querySelectorAll("#stages .btn").forEach(b => b.setAttribute("aria-pressed", "false"));
+  setView("3d");
+  stage.setPov(null);
+  stage.setLayout(L);
+  stage.select([], ["strip", 0]);
+  stage.partColors();
+  stage.fit();
+  changed = false;
+  showPanel();
+};
 window.mixlightStage = stage;            // (para las pruebas automáticas)
 
 // --- cambios ----------------------------------------------------------------------------------
@@ -317,7 +335,12 @@ function targets() {
   return f === null ? [] : [f];
 }
 function setShape(shape) {
-  targets().forEach(i => {
+  if (!local && !targets().length) { addStrip(shape); return; }      // nada elegido: una tira nueva con esa forma
+  applyShape(targets(), shape);
+  commit();
+}
+function applyShape(list, shape) {
+  list.forEach(i => {
     const s = L.strips[i];
     if (shape === "text" && s.shape !== "text") {      // texto LED: una zona por letra y 10 luces por letra
       s.text = s.text || "MIX";
@@ -326,8 +349,33 @@ function setShape(shape) {
     }
     s.shape = shape; s.bend = null;
   });
+}
+// Tira nueva (solo en la web; en el PC las tiras se ponen en «Mis tiras»): en el hueco libre más cerca del centro.
+function addStrip(shape = "line") {
+  const [W, D] = stageSize(L), zones = LY.MAX_ZONES - LY.totalZones(L);
+  let board = L.controllers.findIndex((_, i) => LY.stripsOnBoard(L, i) < 4);      // un controlador lleva 4 tiras
+  if (board < 0 && L.controllers.length < LY.MAX_BOARDS) {
+    board = L.controllers.length;
+    L.controllers.push({ name: t("Placa {n}", { n: board + 1 }), x: [0.5, 0.04, 0.96, 0.5][board], y: [0.04, 0.5, 0.5, 0.96][board] });
+  }
+  if (board < 0) board = L.controllers.findIndex((_, i) => LY.stripsOnBoard(L, i) < LY.MAX_STRIPS);
+  if (board < 0 || zones < 1) { toast(t("Has llegado al máximo de tiras"), "bad"); return; }
+  const spots = [];
+  for (const y of [1, 2, 3, 4, 5, 6, 7]) for (const x of [1, 2, 3, 4, 5]) spots.push([x / 6, y / 8]);
+  spots.sort((a, b) => Math.hypot(a[0] - .5, a[1] - .5) - Math.hypot(b[0] - .5, b[1] - .5));
+  const free = spots.find(([x, y]) => !L.strips.some(s => Math.hypot((s.x - x) * W, (s.y - y) * D) < 0.25)) || [0.5, 0.5];
+  const cm = (W >= 6 ? 150 : 75) * (shape === "circle" || shape === "rect" ? 2 : 1);
+  L.strips.push({ leds: cm / 5, segments: Math.min(3, zones), length_cm: cm, x: free[0], y: free[1], z: 0, angle: 0, reverse: false,
+                  shape: "line", split: 0.5, ratio: 2, controller: board, pin: LY.freePin(L, board) });
+  const i = L.strips.length - 1;
+  applyShape([i], shape);
+  if (LY.totalZones(L) > LY.MAX_ZONES) L.strips[i].segments = 1;       // un texto pide una parte por letra
+  stage.setLayout(L);
+  stage.select([["strip", i]], ["strip", i]);
+  stage.partColors();
   commit();
 }
+$("addStrip").onclick = () => addStrip();
 
 // --- panel lateral ---------------------------------------------------------------------------
 function showPanel() {
@@ -340,12 +388,15 @@ function showPanel() {
   const isObj = fk === "object" && L.objects[fi] && sel.some(([k, i]) => k === "object" && i === fi);
   $("stripBox").hidden = !isStrip;
   $("objBox").hidden = !isObj;
-  $("delObj").disabled = !sel.some(([k]) => k === "object");
+  $("delObj").disabled = !sel.some(([k]) => k === "object" || (!local && k === "strip"));
   document.querySelectorAll("#shapes .btn").forEach(b => {
-    b.disabled = !targets().length;
+    b.disabled = local && !targets().length;
     b.setAttribute("aria-pressed", isStrip && L.strips[fi].shape === b.dataset.shape ? "true" : "false");
   });
-  if (!sel.length && !isStrip) {
+  if (!L.strips.length && !L.objects.length) {
+    $("selTitle").textContent = t("Sala vacía");
+    $("selHint").textContent = t("Pulsa «＋ Tira» o una forma para poner tu primera tira. Luego arrástrala a su sitio.");
+  } else if (!sel.length && !isStrip) {
     $("selTitle").textContent = t("Nada elegido");
     $("selHint").textContent = t("Toca una tira, una placa, la cabina o un altavoz.");
   } else if (sel.length > 1) {
@@ -401,7 +452,14 @@ $("sideFlip").onclick = () => onStrip(s => { s.bend = -LY.bendDeg(s); });
 $("bend").onchange = () => onStrip(s => { const v = Math.max(10, Math.min(350, num("bend") || 90)); s.bend = LY.bendDeg(s) < 0 ? -v : v; });
 $("split").onchange = () => onStrip(s => { s.split = Math.max(5, Math.min(95, num("split") || 50)) / 100; });
 $("ratio").onchange = () => onStrip(s => { s.ratio = Math.max(0.2, Math.min(5, num("ratio") || 2)); });
-$("length").onchange = () => onStrip(s => { s.length_cm = Math.max(5, Math.min(2000, num("length") || 70)); });
+$("length").onchange = () => onStrip(s => {
+  const cm = Math.max(5, Math.min(2000, num("length") || 70));
+  if (!local) {                              // en la web no se cuentan los puntos de luz: misma separación entre ellos
+    s.leds = Math.max(1, Math.min(LY.MAX_LEDS, Math.round(s.leds * cm / (s.length_cm || s.leds * 5))));
+    s.segments = Math.min(s.segments, s.leds);
+  }
+  s.length_cm = cm;
+});
 $("text").onchange = () => onStrip(s => {
   const old = LY.textLetters(s.text).length;
   s.text = LY.cleanText($("text").value) || "MIX";
@@ -419,13 +477,26 @@ function onObjSize() {
   commit({ send: false });
 }
 $("objW").onchange = onObjSize; $("objD").onchange = onObjSize;
-function removeObjects() {
-  const gone = new Set(stage.selection().filter(([k]) => k === "object").map(([, i]) => i));
-  if (!gone.size) return;
+// Quita lo elegido. Las tiras, solo en la web (en el PC son las de verdad: «Mis tiras»).
+function removeObjects(_ev, extra = []) {
+  const sel = [...stage.selection(), ...extra], of = (kind) => new Set(sel.filter(([k]) => k === kind).map(([, i]) => i));
+  const gone = of("object"), strips = local ? new Set() : of("strip");
+  if (!gone.size && !strips.size) return;
   L.objects = L.objects.filter((_, i) => !gone.has(i));
+  if (strips.size) {
+    L.strips = L.strips.filter((_, i) => !strips.has(i));
+    const used = L.controllers.map((_, i) => i).filter(i => LY.stripsOnBoard(L, i));      // sin placas sueltas
+    if (!used.length) used.push(0);
+    L.controllers = used.map(i => L.controllers[i]);
+    L.strips.forEach(s => { s.controller = used.indexOf(s.controller || 0); });
+    stage.setLayout(L);
+    stage.partColors();
+  }
   stage.select([], ["strip", 0]);
   commit({ send: false });
 }
+if (!local) for (const a of ["title", "aria-label"]) $("delObj").setAttribute(a, t("Quitar lo elegido (Supr)"));
+$("stripDel").onclick = () => { const i = focusStrip(); if (i !== null) { stage.select([], ["strip", i]); removeObjects(null, [["strip", i]]); } };
 $("objDel").onclick = removeObjects;
 $("delObj").onclick = removeObjects;
 function addObject(kind) {

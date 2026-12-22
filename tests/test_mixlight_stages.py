@@ -102,7 +102,7 @@ def test_every_example_survives_unchanged():
 
 
 @pytest.mark.parametrize("bad", [
-    {"layout": None}, {"layout": {"strips": []}}, {"layout": {"strips": [1]}}, {"layout": {"strips": [{"leds": "x"}]}},
+    {"layout": None}, {"layout": {}}, {"layout": {"strips": [1]}}, {"layout": {"strips": [{"leds": "x"}]}},
     {"layout": {"strips": [{}] * 33}}, {"layout": {"strips": [{}], "objects": [{"kind": "bomba"}]}}, {"name": " \x00 "},
     {"image": "data:image/svg+xml;base64,AAAA"}, {"image": "data:image/jpeg;base64,PHN2Zz4="}])
 def test_bad_stages_are_rejected(client, bad):
@@ -176,11 +176,32 @@ def test_buttons_in_the_browser(client):
         page.goto("http://mix.test/mixlight/escenario/")
         ready()
         fresh = lay()
+        # «Reiniciar» deja solo la sala, con su forma; sin cambios no pregunta
         page.click("#reset")
-        assert not asked                                   # sin cambios no pregunta
-        page.click("#addSpeaker")
+        empty = lay()
+        assert not asked and empty["strips"] == [] and empty["objects"] == [] and empty["stage"] == fresh["stage"]
+        assert page.inner_text("#selTitle").lower() == "sala vacía"
+        page.click("#testWave")                            # sin tiras no se rompe nada
+        for _ in range(5):
+            page.click("#addStrip")
+        page.click('[data-shape="circle"]')                # hay una elegida: le cambia la forma
+        page.fill("#length", "300")
+        page.press("#length", "Enter")
+        got = lay()
+        assert len(got["strips"]) == 5 and len(got["controllers"]) == 2 and got["strips"][4]["shape"] == "circle"
+        assert got["strips"][4]["leds"] == 60 and len({(s["x"], s["y"]) for s in got["strips"]}) == 5
+        page.click("#stripDel")                            # su placa se va con ella
+        assert len(lay()["strips"]) == 4 and len(lay()["controllers"]) == 1
+        page.click("#selAll")
+        page.click("#delObj")
+        assert lay()["strips"] == [] and not asked
+        page.click('[data-shape="text"]')                  # nada elegido: añade una con esa forma
+        assert lay()["strips"][0]["text"] == "MIX"
         page.click("#reset")
-        assert len(asked) == 1 and lay() == fresh
+        assert len(asked) == 1 and lay()["strips"] == []
+        page.click('[data-stage="discoteca"]')             # el ejemplo vuelve con su botón
+        page.wait_for_function("window.mixlightStage.getLayout().strips.length > 5")
+        assert lay() == fresh and len(asked) == 1
         page.click("#addSpeaker")
         mine = lay()
         page.click("#share")
