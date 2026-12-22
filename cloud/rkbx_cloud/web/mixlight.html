@@ -52,6 +52,11 @@
   .steps h3 { margin: 14px 0 8px; }
   .steps p { margin: 0; color: var(--ml-muted); }
 
+  .mic { display: grid; grid-template-columns: 1fr 2fr; gap: 16px 32px; margin-top: 16px; padding: clamp(24px, 2vw, 36px);
+         border: 1px solid var(--ml-line); border-radius: var(--ml-radius); background: var(--ml-panel); }
+  .mic p { margin: 0 0 10px; color: var(--ml-muted); max-width: 52em; }
+  .mic p:last-child { margin-bottom: 0; }
+
   .note { margin-top: 20px; font-size: 14px; color: var(--ml-muted); max-width: 52em; }
 
   /* Efectos */
@@ -97,7 +102,7 @@
   @media (max-width: 900px) {
     .hero .wrap, section > .wrap > header { grid-template-columns: minmax(0, 1fr); }
     section > .wrap > header { gap: 16px; margin-bottom: 28px; }
-    .steps { grid-template-columns: 1fr; }
+    .steps, .mic { grid-template-columns: 1fr; }
     .steps > div { border-right: 0; border-bottom: 1px solid var(--ml-line); }
     .steps > div:last-child { border-bottom: 0; }
     .limits { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -149,6 +154,10 @@
       <div><span class="n">02</span><h3>Dónde está</h3><p>Con la rejilla de beats, las frases y la energía de graves, medios y agudos del análisis del tema, cada parte del tema recibe un papel: intro, groove, subida, drop…</p></div>
       <div><span class="n">03</span><h3>A tiempo</h3><p>Cada efecto sale por Wi-Fi a los controladores en su beat. Los efectos rítmicos se resincronizan en cada compás, aunque muevas el pitch.</p></div>
     </div>
+    <div class="mic" id="microfono">
+      <h3>Modo micrófono</h3>
+      <div><p>Si no hay un programa compatible, el controlador puede escuchar la música con un micrófono. En unos segundos calcula los BPM y elige efectos que van con lo que suena: movimiento al ritmo mientras hay bombo, una ola lenta en los breakdowns y un destello cuando vuelven los graves.</p><p>Es una aproximación: el micrófono oye el tema a la vez que tú, así que no puede preparar la subida antes del drop. Con un programa compatible, las luces salen del análisis del tema y son más precisas.</p><p>El micrófono es un accesorio opcional que se enchufa en el controlador.</p></div>
+    </div>
   </div>
 </section>
 
@@ -190,7 +199,7 @@
       <p>Mixlight es un programa independiente: no necesita nada más que tu programa de DJ y una cuenta gratis.</p>
     </header>
     <div class="need">
-      <div><h3>Tu programa de DJ</h3><p>Funciona con versiones concretas de Rekordbox, Serato DJ, Mixxx y VirtualDJ. Si tu mesa o controladora se sincroniza con el programa, pinchas como siempre y las luces se ejecutan desde el ordenador.</p><p>Mixlight necesita leer la posición y el fader de los decks. Si tu versión no los da, funciona en modo limitado con una sesión de ejemplo.</p><p><a href="/?web=1#compatibilidad">Ver las versiones compatibles</a></p></div>
+      <div><h3>Tu programa de DJ</h3><p>Funciona con versiones concretas de Rekordbox, Serato DJ, Mixxx y VirtualDJ. Si tu mesa o controladora se sincroniza con el programa, pinchas como siempre y las luces se ejecutan desde el ordenador.</p><p>Mixlight necesita leer la posición y el fader de los decks. Si tu versión no los da, las luces pueden seguir la música con el <a href="#microfono">modo micrófono</a>, que calcula los BPM de lo que suena.</p><p><a href="/?web=1#compatibilidad">Ver las versiones compatibles</a></p></div>
       <div><h3>El controlador Mixlight</h3><p>La placa montada, probada y con el programa cargado. Hasta 4 controladores en la misma red; cada uno con sus tiras.</p><p>Se une a la Wi-Fi de casa o, si no la encuentra, crea la suya.</p></div>
       <div><h3>Tiras LED</h3><p>Tiras de 12 V cortadas a la medida de tu escenario, con su fuente. En el configurador eliges las tiras, el acabado y ves el precio.</p><p><a href="/mixlight/tienda/">Configurar el controlador</a></p></div>
     </div>
