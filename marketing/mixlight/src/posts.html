@@ -1,0 +1,58 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/web/mixlight.css">
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#0D0D0F;color:#EDEDEF;font-family:Geist;overflow:hidden}
+.p{position:relative;width:1080px;height:1440px;background:#0D0D0F;overflow:hidden;padding:84px 80px}
+.p.st{height:1920px;padding:300px 80px}
+.bg{position:absolute;inset:0;background-size:cover;background-position:50% 60%}
+.bg+.in{position:relative}
+.in{height:100%;display:flex;flex-direction:column}
+h1{font-weight:600;font-size:98px;line-height:1.08;letter-spacing:-.04em;color:#F5F5F2}
+h2{font-weight:600;font-size:74px;line-height:1.12;letter-spacing:-.03em;color:#F5F5F2}
+p{font-size:40px;line-height:1.42;color:#B4B4BC;margin-top:30px}
+.bx{display:inline}.bx span{background:#0D0D0F;padding:.03em .18em .08em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+h1.bx,h2.bx{line-height:1.24}
+.ph{border-radius:14px;border:1px solid #26262B;background-size:cover;background-position:50% 55%;flex:1;margin-top:52px}
+.ft{display:flex;justify-content:space-between;align-items:center;margin-top:auto;padding-top:44px;font:500 27px "Geist Mono";color:#8A8A93}
+.bg+.in .ft span{background:#0D0D0F;padding:8px 13px;color:#C9C9CF}
+.bars{display:flex;align-items:center;gap:.1em;height:1em}.bars i{width:.145em;border-radius:.08em;background:#F0632F}
+.lg{display:flex;align-items:center;gap:.26em;font:600 38px Geist;letter-spacing:-.03em;color:#F5F5F2}
+.bg+.in .ft .lg{background:#0D0D0F;padding:8px 14px}
+ul{list-style:none;padding:0;margin-top:50px}li{border-top:1px solid #26262B;padding:32px 0;font-size:40px;line-height:1.35;color:#B4B4BC}
+li b{display:block;font-weight:600;font-size:46px;color:#F5F5F2;letter-spacing:-.02em;margin-bottom:6px}
+.map{margin-top:52px}
+.map svg{width:100%;display:block}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:22px;flex:1;margin-top:52px}.two .ph{margin:0;flex:none}
+.two div>em{display:block;font:500 28px "Geist Mono";color:#B4B4BC;margin-top:18px}
+.two>div{display:flex;flex-direction:column}.two .ph{flex:1}
+</style></head><body><div id="r"></div>
+<script>
+const LOGO = `<span class="lg"><span class="bars"><i style="height:46%"></i><i style="height:100%"></i><i style="height:66%"></i><i style="height:34%"></i></span>Mixlight</span>`;
+const ph = (n) => `<div class="ph" style="background-image:url(build/stills/${n}.jpg)"></div>`;
+const ROLE = { intro: "Intro", groove: "Groove", breakdown: "Breakdown", buildup: "Build-up", drop: "Drop", outro: "Outro" };
+function map(D) {                                       // un trozo del tema: energía por beat y secciones detectadas
+  const W = 920, H = 640, a = 65, z = 225, x = (b) => (b - a) / (z - a) * W;
+  let s = "";
+  for (const c of D.sections) {
+    if (c.end <= a || c.start >= z) continue;
+    const hot = c.role === "drop", b0 = Math.max(a, c.start);
+    for (let b = b0; b < Math.min(z, c.end); b++) { const v = Math.max(.04, D.level[b - 1] || 0) * 540; s += `<rect x="${x(b)}" y="${560 - v}" width="${W / (z - a) - 1.4}" height="${v}" fill="${hot ? "#F0632F" : "#4A4A52"}"/>`; }
+    s += `<rect x="${x(b0) - 3}" y="0" width="4" height="622" fill="#0D0D0F"/><text x="${x(b0) + 2}" y="612" font-family="Geist" font-size="29" font-weight="600" fill="${hot ? "#F0632F" : "#B4B4BC"}">${ROLE[c.role]}</text>`;
+  }
+  return `<div class="map"><svg viewBox="0 0 ${W} ${H}">${s}</svg></div>`;
+}
+window.draw = (x, D) => {
+  const mono = x.n ? `<span>${x.n}</span>` : `<span>${x.foot || ""}</span>`;
+  const T = x.big ? "h1" : "h2", box = x.bg ? ` class="bx"` : "", w = (t) => x.bg ? `<span>${t}</span>` : t;
+  let h = "";
+  if (x.logo) h += `<div style="margin:auto 0 0"><div class="lg" style="font-size:150px;margin-bottom:70px">${LOGO.replace(/^<span class="lg">/, "").replace(/<\/span>$/, "")}</div></div>`;
+  h += `<div><${T}${box}>${w(x.t)}</${T}></div>`;
+  if (x.p) h += `<p${box}>${w(x.p)}</p>`;
+  if (x.map !== undefined) h += map(D);
+  if (x.list) h += `<ul>${x.list.map(([a, b]) => `<li><b>${a}</b>${b}</li>`).join("")}</ul>`;
+  if (x.ph) h += ph(x.ph);
+  if (x.two) h += `<div class="two">${x.two.map(([n, t]) => `<div>${ph(n)}<em>${t}</em></div>`).join("")}</div>`;
+  document.getElementById("r").innerHTML = `<div class="p ${x.story ? "st" : ""}">${x.bg ? `<div class="bg" style="background-image:url(build/stills/${x.bg}.jpg)"></div>` : ""}<div class="in">${h}<div class="ft">${mono}${x.logo ? "" : LOGO}</div></div></div>`;
+};
+</script></body></html>

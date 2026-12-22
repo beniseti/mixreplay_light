@@ -72,7 +72,10 @@
       <div><div class="hint">Controladoras más usadas</div><div id="ctl"></div></div>
     </div>
     <div style="margin-top:14px"><div class="hint">Origen de las visitas (utm_source; «directo» = sin enlace con UTM)</div>
-      <table><thead><tr><th>Origen</th><th>Descargas</th><th>Cuentas</th><th>Confirmadas</th><th>Con sesiones</th></tr></thead><tbody id="srcRows"></tbody></table></div>
+      <table><thead><tr><th>Origen</th><th>Descargas MixReplay</th><th>Descargas Mixlight</th><th>Cuentas</th><th>Confirmadas</th><th>Con sesiones</th><th>Con luces</th></tr></thead><tbody id="srcRows"></tbody></table></div>
+    <div style="margin-top:14px"><div class="hint">Por campaña y publicación (utm_campaign y utm_content)</div>
+      <table><thead><tr><th>Origen</th><th>Campaña</th><th>Publicación</th><th>Descargas MixReplay</th><th>Descargas Mixlight</th><th>Cuentas</th><th>Con luces</th></tr></thead><tbody id="campRows"></tbody></table></div>
+    <p class="hint">Las descargas cuentan con el último enlace que abrió la persona; las cuentas, con el primero.</p>
     <p class="hint">Ingresos al mes: aproximados, usuarios con plan de pago por Paddle × precio con IVA (sin comisiones; los planes puestos a mano no cuentan).</p>
   </section>
 
@@ -181,7 +184,8 @@ async function loadMetrics() {
   $("ctl").innerHTML = list(m.controllers);
   $("sw").innerHTML = list(m.software || {});
   $("mus").innerHTML = list(m.music || {}, {energia: "Energía", ambiente: "Ambiente"});
-  $("srcRows").innerHTML = (m.sources || []).map((r) => `<tr><td>${esc(r.source || "directo")}</td><td>${r.downloads}</td><td>${r.signups}</td><td>${r.confirmed}</td><td>${r.active}</td></tr>`).join("") || `<tr><td colspan="5" class="muted">—</td></tr>`;
+  $("srcRows").innerHTML = (m.sources || []).map((r) => `<tr><td>${esc(r.source || "directo")}</td><td>${r.downloads}</td><td>${r.downloads_mixlight}</td><td>${r.signups}</td><td>${r.confirmed}</td><td>${r.active}</td><td>${r.lights}</td></tr>`).join("") || `<tr><td colspan="7" class="muted">—</td></tr>`;
+  $("campRows").innerHTML = (m.campaigns || []).map((r) => `<tr><td>${esc(r.source)}</td><td>${esc(r.campaign || "—")}</td><td>${esc(r.content || "—")}</td><td>${r.downloads}</td><td>${r.downloads_mixlight}</td><td>${r.signups}</td><td>${r.lights}</td></tr>`).join("") || `<tr><td colspan="7" class="muted">—</td></tr>`;
   bars($("chartSignups"), m.signups_per_day);
   bars($("chartUploads"), m.uploads_per_day);
 }

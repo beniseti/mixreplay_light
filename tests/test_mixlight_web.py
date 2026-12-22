@@ -162,7 +162,7 @@ def test_landing_download_buttons(tmp_path):
     c = make_client(tmp_path, mixlight_download_url="https://dl.example.com/ml.exe",
                     download_url="https://dl.example.com/mr.exe")
     r = c.get("/mixlight/")
-    assert 'href="https://dl.example.com/ml.exe"' in r.text
+    assert 'href="/mixlight/descargar"' in r.text
     assert "https://dl.example.com/mr.exe" not in r.text      # Mixlight es independiente: no pide instalar MixReplay
     assert "btn-off" not in r.text
 
@@ -398,3 +398,58 @@ def test_logout_button_everywhere(client):
                  "/mixlight/prueba/", "/mixlight/tienda/", "/en/mixlight/"):
         assert client.get(path).text.count("/static/logout.js") == 1, path
     assert "/api/v1/auth/logout" in client.get("/static/logout.js").text
+
+
+# ------------------------------------------------------------------ descargas por origen
+def _clicks(c):
+    from rkbx_cloud.db import DownloadClick
+    with c.app.state.sessionmaker() as db:
+        return [(d.product, d.source, d.campaign, d.content) for d in db.query(DownloadClick).order_by(DownloadClick.id)]
+
+
+def test_download_counts_origin(tmp_path):
+    c = make_client(tmp_path, mixlight_download_url="https://dl.example.com/ml.exe",
+                    download_url="https://dl.example.com/mr.exe")
+    # Enlace corto de Instagram → portada con UTM, en el idioma del navegador
+    r = c.get("/mixlight/ig/reel1", headers={"Accept-Language": "en-GB"}, follow_redirects=False)
+    assert r.status_code == 302
+    assert r.headers["location"] == "/en/mixlight/?utm_source=mixlight_ig&utm_campaign=lanzamiento&utm_content=reel1"
+    assert c.get(r.headers["location"]).status_code == 200
+    r = c.get("/mixlight/descargar", follow_redirects=False)
+    assert r.status_code == 302 and r.headers["location"] == "https://dl.example.com/ml.exe"
+    # Cualquier página de Mixlight recoge el origen; la descarga de MixReplay también lo lleva
+    c.get("/mixlight/prueba/?utm_source=mixlight_ig&utm_campaign=lanzamiento&utm_content=story-prueba")
+    c.get("/descargar", follow_redirects=False)
+    # Los UTM no se pierden sin la barra final
+    r = c.get("/mixlight?utm_source=x1", follow_redirects=False)
+    assert r.headers["location"] == "/mixlight/?utm_source=x1"
+    # Ni bots ni comprobadores de enlaces cuentan
+    c.get("/mixlight/descargar", headers={"User-Agent": "facebookexternalhit/1.1"}, follow_redirects=False)
+    c.head("/mixlight/descargar", follow_redirects=False)
+    assert _clicks(c) == [("mixlight", "mixlight_ig", "lanzamiento", "reel1"),
+                          ("mixreplay", "mixlight_ig", "lanzamiento", "story-prueba")]
+
+
+def test_download_uses_account_origin_on_another_device(tmp_path):
+    from rkbx_cloud.db import User
+    c = make_client(tmp_path, mixlight_download_url="https://dl.example.com/ml.exe")
+    c.get(c.get("/mixlight/ig", headers={"Accept-Language": "es"}).headers["location"])     # biografía, en el móvil
+    r = c.post("/api/v1/auth/register", json={"email": "dj@example.com", "password": "contraseña-1", "accept_terms": True},
+               headers={"X-Requested-With": "rkbx"})
+    assert r.status_code == 201
+    for name in ("rkbx_src", "rkbx_last"):                      # en el PC no hay cookies de origen, pero entra
+        c.cookies.delete(name)
+    c.get("/mixlight/descargar", follow_redirects=False)
+    assert _clicks(c) == [("mixlight", "mixlight_ig", "lanzamiento", "bio")]
+    with c.app.state.sessionmaker() as db:
+        db.query(User).one().is_admin = True
+        db.commit()
+    m = c.get("/api/v1/admin/metrics").json()
+    row = next(x for x in m["campaigns"] if x["content"] == "bio")
+    assert row["downloads_mixlight"] == 1 and row["signups"] == 1 and row["campaign"] == "lanzamiento"
+
+
+def test_download_without_installer(tmp_path):
+    c = make_client(tmp_path)
+    r = c.get("/mixlight/descargar", follow_redirects=False)
+    assert r.status_code == 302 and r.headers["location"] == "/mixlight/" and _clicks(c) == []

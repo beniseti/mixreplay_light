@@ -1,6 +1,6 @@
 # Enlaces con UTM por foro
 
-Cada enlace guarda su origen en una cookie de 30 días. Las descargas («Descargar para Windows» pasa por `/descargar`) y las cuentas creadas se cuentan por origen en **/admin → Métricas → Origen de las visitas**. Usa siempre el enlace de su foro y no cambies `utm_source`.
+Cada enlace guarda su origen en una cookie de 30 días (la cuenta se apunta al primer enlace; la descarga, al último). Las descargas («Descargar para Windows» pasa por `/descargar`) y las cuentas creadas se cuentan por origen en **/admin → Métricas → Origen de las visitas**. Usa siempre el enlace de su foro y no cambies `utm_source`.
 
 | Dónde | Enlace |
 |---|---|
@@ -19,4 +19,6 @@ Cada enlace guarda su origen en una cookie de 30 días. Las descargas («Descarg
 | Discord | `https://mixreplay.com/en/?utm_source=discord&utm_campaign=lanzamiento` |
 | Dossier / prensa | `https://mixreplay.com/en/?utm_source=dossier&utm_campaign=lanzamiento` |
 
-Para una publicación concreta (p. ej. un Reel), añade `&utm_content=reel1`: no cambia el origen, solo sirve para leerlo en el enlace.
+Para una publicación concreta (p. ej. un Reel), añade `&utm_content=reel1`: sale aparte en la tabla «Por campaña y publicación» del panel.
+
+**Los foros no funcionaron** (dicho por el usuario, diciembre 2026). Los enlaces de Mixlight están en [mixlight/enlaces.md](mixlight/enlaces.md).

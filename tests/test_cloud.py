@@ -926,9 +926,9 @@ def test_utm_sources(tmp_path):
     app = create_app(s)
     c = TestClient(app)
     r = c.get("/?utm_source=Reddit&utm_campaign=lanzamiento", headers={"Accept-Language": "es"})
-    assert r.status_code == 200 and c.cookies.get("rkbx_src") == "reddit"
-    c.get("/?utm_source=otro")                                  # el primero se queda
-    assert c.cookies.get("rkbx_src") == "reddit"
+    assert r.status_code == 200 and c.cookies.get("rkbx_src").strip('"') == "reddit:lanzamiento"
+    c.get("/?utm_source=otro")                                  # para la cuenta, el primero se queda
+    assert c.cookies.get("rkbx_src").strip('"') == "reddit:lanzamiento" and c.cookies.get("rkbx_last") == "otro"
     r = c.get("/descargar", follow_redirects=False)
     assert r.status_code == 302 and r.headers["location"] == "https://dl.example.com/setup.exe"
     register(c)
@@ -940,7 +940,8 @@ def test_utm_sources(tmp_path):
         db.commit()
     m = c.get("/api/v1/admin/metrics", headers=app_token(c)).json()
     rows = {r["source"]: r for r in m["sources"]}
-    assert rows["reddit"]["downloads"] == 1 and rows["reddit"]["signups"] == 1
+    assert rows["reddit"]["signups"] == 1 and rows["reddit"]["downloads"] == 0
+    assert rows["otro"]["downloads"] == 1                       # la descarga, el último enlace
     assert rows[""]["downloads"] == 1 and rows[""]["signups"] == 1
 
 

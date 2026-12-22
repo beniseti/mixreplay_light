@@ -1,0 +1,89 @@
+# Plan de campaña de Mixlight
+
+Seis semanas, desde el lunes 4 de enero de 2027. Instagram es el canal principal. Los foros quedan fuera: con MixReplay no funcionaron.
+
+## A quién va
+
+| Público | Qué le pasa | Qué le enseñamos | Piezas |
+|---|---|---|---|
+| **DJ que pincha en casa** | Tiene tiras LED que parpadean con el micrófono y no siguen el tema | Tres tiras detrás de la mesa que se apagan justo antes del drop | Reels 02 y 01, carrusel C |
+| **Club pequeño o bar con cabina** | No hay técnico de luces, o solo viene los días grandes | Las luces siguen al DJ que pincha esa noche, sin programar nada | Reel 03, imagen G |
+| **Fiesta alternativa** (nave, bosque, local alquilado) | Montan en una tarde con lo que cabe en un coche | Ocho tiras y dos controladores; el montaje se prueba antes en 3D | Reel 04, carrusel B |
+
+El DJ de casa es quien más rápido puede probarlo. Los clubs y las fiestas traen vídeos reales, que ahora mismo es lo que más falta hace.
+
+## Qué se le pide a la gente
+
+La descarga de Mixlight aún sale como «Próximamente» y la tienda no cobra. Hasta que eso cambie, todo lleva a lo mismo: **subir una sesión grabada y ver sus luces en 3D** (`/mixlight/prueba/`). Funciona hoy, es gratis y deja una cuenta creada.
+
+Quien marca la casilla de correos al registrarse queda como lista de espera: `/admin` → Usuarios → filtro «Aceptan correos». Solo se puede escribir a esos.
+
+Cuando pongas `MIXLIGHT_DOWNLOAD_URL` en el servidor, cambia la bio y publica el pie de descarga que está al final del [calendario](calendario.md). El botón ya cuenta de dónde viene cada descarga.
+
+## Qué decir y qué no
+
+- Compatibilidad: se habla de **Rekordbox 7 en Windows**. Mixxx y VirtualDJ no están probados en real, así que no se anuncian.
+- Todo lo hecho en 3D lleva «3D simulation» en la imagen. No lo quites.
+- El controlador se enseña, sin precio y con «not on sale yet».
+- Sin cifras de usuarios ni opiniones hasta que las haya.
+- Si alguien pregunta por las luces con micrófono: van bien para seguir el bombo, pero no saben lo que viene después.
+
+## Semana a semana
+
+| Semana | Objetivo |
+|---|---|
+| 1 | Que se entienda qué es: presentación, reel 01 y carrusel A |
+| 2 | DJ de casa |
+| 3 | Clubs pequeños, y primer vídeo con tiras reales |
+| 4 | Fiestas alternativas |
+| 5 | Cómo funciona y qué hace falta |
+| 6 | Repetir lo que mejor haya ido, con otro gancho |
+
+Tres publicaciones por semana (lunes, miércoles y viernes, hacia las 19:00) y una historia los días que hay reel. Los reels con tiras de verdad deberían ir ganando sitio a los 3D: si grabas uno, publícalo en lugar del que toque.
+
+## Cada día (15 minutos)
+
+1. Contestar todos los comentarios y mensajes.
+2. Comentar en cinco cuentas de DJs, salas pequeñas o colectivos, hablando de lo que han publicado y sin enlace.
+3. Compartir en historias a quien enseñe sus luces, con permiso.
+
+## Clubs pequeños y fiestas: ir a por ellos
+
+Con diez salas o colectivos de tu zona basta para empezar. Mejor los que ya sigues o conoces. Primero un comentario en algo suyo y, unos días después, el mensaje.
+
+**Sala o bar**
+
+> Hola, soy [nombre]. Estoy haciendo Mixlight, unas luces LED que siguen el tema que pincha el DJ y se apagan justo antes del drop. Va con Rekordbox y no hace falta nadie en la mesa de luces. Busco una sala pequeña para probarlo una noche. ¿Os interesaría que me pasara a enseñároslo?
+
+**Colectivo o fiesta**
+
+> Hola, estuve viendo lo de [su última fiesta]. Hago Mixlight: tiras LED que siguen el tema que suena, con todo el montaje en una bolsa. ¿Tenéis alguna fecha próxima en la que os apetezca probarlo? Lo monto y lo desmonto yo.
+
+**In English**
+
+> Hi, I'm [name]. I'm building Mixlight: LED strips that follow the track the DJ is playing and go dark right before the drop. It works with Rekordbox and nobody has to run the lights. I'm looking for a small venue to try it for one night. Could I come by and show you?
+
+A cambio de la prueba, pide permiso para grabar y publicar. Los mensajes ofrecen montarlo tú: si no quieres hacerlo gratis, cámbialo antes de enviarlos. Lleva solo material que ya hayas probado en casa varias horas seguidas.
+
+## Anuncios (opcional)
+
+No pagues nada durante las dos primeras semanas. En la tercera, coge el reel con mejor retención y promociónalo con poco dinero (5 € al día durante 7 días es una prueba razonable), a DJs de 20 a 45 años de tu país. Compara luego lo que cuesta cada cuenta creada, que sale en la tabla de campañas de `/admin`.
+
+## Cómo saber si funciona
+
+Cada lunes, diez minutos:
+
+| Qué | Dónde |
+|---|---|
+| Retención a los 3 segundos y compartidos de cada reel | Instagram → Estadísticas |
+| Descargas, cuentas, cuentas confirmadas y sesiones subidas («Con luces») por publicación | `/admin` → Métricas → «Por campaña y publicación» |
+| Conversaciones abiertas con salas y colectivos | A mano |
+
+Decisiones para la semana 6:
+
+- **Muchas visualizaciones y pocas cuentas:** el fallo está en la bio o en la página. Prueba otra bio antes de grabar más.
+- **Pocas visualizaciones y buena proporción de cuentas:** cambia el gancho (la primera frase y el primer plano) y deja el resto.
+- **Un público claramente por delante:** las seis semanas siguientes van para él.
+- **Los reels reales ganan a los 3D:** deja de publicar 3D.
+
+No hay datos anteriores de Mixlight con los que fijar un objetivo de seguidores. Las dos primeras semanas dan la referencia.

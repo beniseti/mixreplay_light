@@ -93,6 +93,7 @@ def metrics(s: Settings, db: Session, now=None) -> dict:
         "controllers": dict(sorted(_count((u.profile.get("controller") or "?") for u in users
                                           if isinstance(u.profile, dict)).items(), key=lambda kv: -kv[1])[:10]),
         "sources": _sources(db, users, sessions),
+        "campaigns": _sources(db, users, sessions, detail=True),
         "signups_per_day": signups,
         "uploads_per_day": uploads,
     }
@@ -109,22 +110,33 @@ def _software_label(profile: dict) -> str:
     return SOFTWARE_NAMES.get(sw, sw)
 
 
-def _sources(db: Session, users, sessions) -> list[dict]:
-    """Por origen UTM: descargas, cuentas, confirmadas y con alguna sesión subida."""
-    rows: dict[str, dict] = {}
+def _sources(db: Session, users, sessions, detail: bool = False) -> list[dict]:
+    """Por origen UTM: descargas de MixReplay (``downloads``) y de Mixlight, cuentas, confirmadas, con
+    alguna sesión subida y que han probado las luces. ``detail``: por campaña y publicación (solo lo que
+    vino con campaña o contenido)."""
+    rows: dict[tuple, dict] = {}
 
-    def row(src):
-        return rows.setdefault(src or "", {"source": src or "", "downloads": 0, "signups": 0,
-                                           "confirmed": 0, "active": 0})
-    for src, n in db.execute(select(DownloadClick.source, func.count()).group_by(DownloadClick.source)):
-        row(src)["downloads"] += n
+    def row(src, campaign, content):
+        key = (src or "", campaign or "", content or "") if detail else (src or "",)
+        return rows.setdefault(key, {
+            "source": src or "", **({"campaign": key[1], "content": key[2]} if detail else {}),
+            "downloads": 0, "downloads_mixlight": 0, "signups": 0, "confirmed": 0, "active": 0, "lights": 0})
+    D = DownloadClick
+    for product, src, camp, cont, n in db.execute(
+            select(D.product, D.source, D.campaign, D.content, func.count())
+            .group_by(D.product, D.source, D.campaign, D.content)):
+        row(src, camp, cont)["downloads_mixlight" if product == "mixlight" else "downloads"] += n
     with_sessions = {cs.user_id for cs in sessions}
+    tried = set(db.scalars(select(LightDemo.user_id).where(LightDemo.generated.is_(True)).distinct()))
     for u in users:
-        r = row(u.signup_source)
+        r = row(u.signup_source, u.signup_campaign, u.signup_content)
         r["signups"] += 1
+        r["lights"] += u.id in tried
         r["confirmed"] += u.email_confirmed_at is not None
         r["active"] += u.id in with_sessions
-    return sorted(rows.values(), key=lambda r: (-r["signups"], -r["downloads"], r["source"]))
+    out = [r for r in rows.values() if not detail or r["campaign"] or r["content"]]
+    return sorted(out, key=lambda r: (-r["signups"], -r["downloads"] - r["downloads_mixlight"], r["source"],
+                                      r.get("campaign", ""), r.get("content", "")))
 
 
 def _count(values) -> dict:

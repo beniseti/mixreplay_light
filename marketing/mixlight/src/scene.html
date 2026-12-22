@@ -1,0 +1,111 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<script type="importmap">{"imports": {"three": "/web/vendor/three/three.module.min.js"}}</script>
+<link rel="stylesheet" href="/web/mixlight.css">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#0D0D0F;color:#F5F5F2;font-family:Geist}
+.stage{position:absolute;inset:0;visibility:hidden}.stage.on{visibility:visible}.stage button{display:none!important}
+#ov{position:absolute;inset:0;pointer-events:none}
+.tx{position:absolute;left:72px;right:130px;font-weight:600;letter-spacing:-.025em;line-height:1.22;font-size:82px}
+.tx span{background:#0D0D0F;padding:.04em .2em .09em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.tx.sm{font-size:50px;letter-spacing:-.015em;line-height:1.36}
+.tx.cover{font-size:112px;right:72px;line-height:1.2}
+.tx.ac span{background:#F0632F;color:#0D0D0F}
+#tag{position:absolute;left:72px;font:500 25px/1 "Geist Mono";color:#C9C9CF;background:#0D0D0F;padding:9px 13px}
+#map{position:absolute;left:72px;width:878px;height:190px}
+#card{position:absolute;inset:0;background:rgba(13,13,15,.86);padding:0 72px;display:none;flex-direction:column;justify-content:center;gap:34px}
+.mark{display:flex;align-items:center;gap:26px;font-weight:600;font-size:104px;letter-spacing:-.04em}
+.bars{display:flex;align-items:center;gap:10px;height:104px}.bars i{width:15px;border-radius:8px;background:#F0632F}
+#card h2{font-weight:600;font-size:64px;line-height:1.16;letter-spacing:-.025em;max-width:14em}
+#card p{font:500 36px/1.4 "Geist Mono";color:#C9C9CF}#card b{color:#F0632F;font-weight:500}
+</style></head><body>
+<div id="stages"></div>
+<div id="ov"><div id="txs"></div><canvas id="map" hidden></canvas><div id="tag">3D simulation</div>
+<div id="card"><div class="mark"><span class="bars"><i style="height:46%"></i><i style="height:100%"></i><i style="height:66%"></i><i style="height:34%"></i></span>Mixlight</div><h2 id="cta"></h2><p id="url"></p></div></div>
+<script type="module">
+import { createStage } from "/web/stage3d.js";
+import { fillDefaults } from "/web/layout.js";
+const J = (u) => fetch(u).then((r) => r.json()), $ = (s) => document.querySelector(s);
+const LAYOUTS = { club: "stage_club.json", rave: "stage_rave.json", room: "/web/example_room.json" };
+const ROLE = { intro: "Intro", groove: "Groove", breakdown: "Breakdown", buildup: "Build-up", drop: "Drop", outro: "Outro", peak: "Peak" };
+const BG = new Set(["color", "off", "pulse", "breathe", "alternate", "chase", "wave", "twinkle"]);
+const lerp = (a, b, k) => a + (b - a) * k, ease = (k) => k * k * (3 - 2 * k);
+let R, D, stages = {}, cur = -1, lastBeat = 0;
+
+// Los vídeos van sin estrobos (personas fotosensibles): el resto de los efectos, tal como salen de Mixlight.
+function command(e) {
+  const c = { fx: e.fx };
+  for (const [k, v] of Object.entries(e.params || {})) c[k] = v === "live" ? D.bpm : v;
+  if (c.fx === "strobe") { c.fx = "build"; c.color = "blanco"; }
+  if (c.fx === "follow") c.strobe_beats = 0;
+  return c;
+}
+window.setup = async (reel) => {
+  R = reel; D = await J(`build/${R.track}.json`);
+  if (R.colors) for (const e of D.timeline) if (R.colors[e.params.color]) e.params.color = R.colors[e.params.color];
+  await Promise.all(["600 80px Geist", "500 30px 'Geist Mono'"].map((f) => document.fonts.load(f)));
+  for (const id of new Set(R.segments.map((s) => s.stage))) {
+    const el = document.createElement("div"); el.className = "stage"; $("#stages").append(el);
+    const lay = fillDefaults(await J(LAYOUTS[id]));
+    lay.objects = lay.objects.filter((o) => o.kind !== "bed");        // tapaba el plano
+    if (R.sign === false) lay.strips = lay.strips.filter((s) => s.shape !== "text");
+    stages[id] = { el, st: createStage(el, lay, { view: "3d", editable: false, showBoards: false, labels: false }) };
+    stages[id].st.resize();
+  }
+  $("#cta").textContent = R.cta || ""; $("#url").innerHTML = R.url || "";
+  if (R.map) { $("#map").hidden = false; $("#map").style.top = R.map + "px"; }
+  $("#tag").style.top = (R.tag || 270) + "px";
+  const b = 60 / D.bpm; let t = 0;
+  for (const s of R.segments) { s.t0 = t; t += (s.beats[1] - s.beats[0]) * b; s.t1 = t; }
+  return t;
+};
+function fire(st, e, beat, now) { st.fx.apply(command(e), now - (beat - e.beat) * 60000 / D.bpm); }
+function dumb(st, b0, b1, now, start) {          // tira que reacciona al sonido: un golpe de luz con cada bombo
+  if (start) st.fx.apply({ fx: "color", color: "#1c1650" }, now);
+  for (let b = Math.floor(b0) + 1; b <= b1; b++) if ((D.low[b - 1] || 0) > 0.5)
+    st.fx.apply({ fx: "flash", color: ["#3060ff", "#00ff60", "#ff00c0"][b % 3], dur_ms: 260 }, now - (b1 - b) * 60000 / D.bpm);
+}
+window.frame = (t) => {
+  const now = 1e6 + t * 1000; window.__now = now;
+  let i = R.segments.findIndex((s) => t < s.t1); if (i < 0) i = R.segments.length - 1;
+  const s = R.segments[i], beat = s.beats[0] + (t - s.t0) * D.bpm / 60, { st, el } = stages[s.stage];
+  if (i !== cur) {
+    for (const o of Object.values(stages)) { const on = o.el === el; o.el.classList.toggle("on", on); o.st.pause(!on); }
+    st.fx.apply({ fx: "off" }, now - 5000);
+    if (!s.dumb) { const past = D.timeline.filter((e) => e.beat <= beat + 1e-3), k = past.findLastIndex((e) => BG.has(e.fx)); past.slice(Math.max(0, k)).forEach((e) => fire(st, e, beat, now)); }
+    else dumb(st, beat - 0.01, beat, now, true);
+    cur = i;
+  } else if (s.dumb) dumb(st, lastBeat, beat, now);
+  else for (const e of D.timeline) if (e.beat > lastBeat + 1e-3 && e.beat <= beat + 1e-3) fire(st, e, beat, now);
+  lastBeat = beat;
+  const k = ease(Math.max(0, Math.min(1, (t - s.t0) / (s.t1 - s.t0)))), [A, B] = s.cam;
+  st.cam(A.p.map((v, j) => lerp(v, B.p[j], k)), A.t.map((v, j) => lerp(v, B.t[j], k)), lerp(A.f || 60, B.f || A.f || 60, k));
+  const q = window.__raf; window.__raf = []; q.forEach((f) => f(now));
+  // textos
+  if (R.coverText) R.texts = [{ at: [0, 1e9], y: 620, text: R.coverText, cls: "cover" }];
+  $("#txs").replaceChildren(...R.texts.filter((x) => t >= x.at[0] && t < x.at[1]).map((x) => {
+    const d = document.createElement("div"); d.className = "tx " + (x.cls || ""); d.style.top = x.y + "px";
+    const p = document.createElement("span"); p.innerHTML = x.text; d.append(p); return d;
+  }));
+  if (R.map) drawMap(beat);
+  $("#card").style.display = R.card != null && t >= R.card ? "flex" : "none";
+  return beat;
+};
+function drawMap(beat) {
+  const c = $("#map"), w = c.width = c.clientWidth, h = c.height = c.clientHeight, g = c.getContext("2d");
+  const a = R.mapBeats[0], z = R.mapBeats[1], X = (b) => (b - a) / (z - a) * w;
+  g.fillStyle = "#0D0D0F"; g.fillRect(0, 0, w, h);
+  for (const s of D.sections) {
+    if (s.end <= a || s.start >= z) continue;
+    const on = beat >= s.start && beat < s.end, x0 = Math.max(0, X(s.start)), x1 = Math.min(w, X(s.end));
+    for (let b = Math.max(a, s.start); b < Math.min(z, s.end); b++) {
+      const v = Math.max(0.08, D.level[b - 1] || 0) * (h - 62);
+      g.fillStyle = on ? "#F0632F" : "#4A4A52"; g.fillRect(X(b) + 1, h - 52 - v, Math.max(1.5, w / (z - a) - 2), v);
+    }
+    g.fillStyle = on ? "#F5F5F2" : "#8A8A93"; g.font = `${on ? 600 : 500} 27px Geist`;
+    if (x1 - x0 > g.measureText(ROLE[s.role]).width + 8) g.fillText(ROLE[s.role], x0 + 4, h - 14);
+  }
+  g.fillStyle = "#F5F5F2"; g.fillRect(X(beat) - 2, 0, 4, h - 46);
+}
+window.ready = true;
+</script></body></html>

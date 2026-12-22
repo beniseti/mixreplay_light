@@ -51,6 +51,8 @@ class User(Base):
     profile: Mapped[dict | None] = mapped_column(JSON)
     # De dónde vino (utm_source del primer enlace con UTM que abrió, guardado en una cookie)
     signup_source: Mapped[str | None] = mapped_column(String(40))
+    signup_campaign: Mapped[str | None] = mapped_column(String(40))
+    signup_content: Mapped[str | None] = mapped_column(String(40))
     promo_plan: Mapped[str | None] = mapped_column(String(16))
     promo_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     plan_override: Mapped[str | None] = mapped_column(String(16))   # puesto a mano (admin)
@@ -105,11 +107,14 @@ class WebhookEvent(Base):
 
 
 class DownloadClick(Base):
-    """Clic en «Descargar para Windows» (``/descargar``), con el origen UTM si lo hay."""
+    """Clic en «Descargar» (``/descargar`` y ``/mixlight/descargar``), con su origen (:mod:`.sources`)."""
     __tablename__ = "download_clicks"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    product: Mapped[str | None] = mapped_column(String(16))      # mixreplay (o vacío, los de antes) | mixlight
     source: Mapped[str | None] = mapped_column(String(40))
+    campaign: Mapped[str | None] = mapped_column(String(40))
+    content: Mapped[str | None] = mapped_column(String(40))
 
 
 class SiteSetting(Base):
@@ -283,6 +288,12 @@ def _migrate(engine) -> None:
             conn.execute(text(f"ALTER TABLE users ADD COLUMN promo_until {ts}"))
         if "signup_source" not in cols("users"):
             conn.execute(text("ALTER TABLE users ADD COLUMN signup_source VARCHAR(40)"))
+        if "signup_campaign" not in cols("users"):
+            conn.execute(text("ALTER TABLE users ADD COLUMN signup_campaign VARCHAR(40)"))
+            conn.execute(text("ALTER TABLE users ADD COLUMN signup_content VARCHAR(40)"))
+        if "product" not in cols("download_clicks"):
+            for col, size in (("product", 16), ("campaign", 40), ("content", 40)):
+                conn.execute(text(f"ALTER TABLE download_clicks ADD COLUMN {col} VARCHAR({size})"))
         if "is_calibrator" not in cols("users"):
             conn.execute(text("ALTER TABLE users ADD COLUMN is_calibrator BOOLEAN DEFAULT FALSE"))
         if "marketing_at" not in cols("users"):    # las cuentas que ya existían: sin consentimiento

@@ -1,5 +1,7 @@
 # Plan de lanzamiento de MixReplay — fase 1: gratis en foros
 
+> **Resultado (diciembre 2026):** los foros no funcionaron. Este plan queda como referencia; la campaña de Mixlight va por Instagram ([mixlight/plan_campana.md](mixlight/plan_campana.md)).
+
 **Objetivo de la fase (8 semanas):** conseguir los primeros 100-200 DJs que usen la app de verdad, encontrar fallos en PCs reales (versiones de Rekordbox, controladoras, audio) y sacar testimonios y sesiones de ejemplo antes de empezar a cobrar la nube.
 
 **Qué se ofrece:** la app gratis (todo en local: sesiones de práctica, tachado en vivo, grabación y revisión) y la nube con el plan gratis. **Código «Fundador»** (decisión del usuario) como recompensa, sin rebajar los precios de los planes:

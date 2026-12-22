@@ -13,6 +13,9 @@ cuenta (cookie de MixReplay). Rutas:
 - ``/mixlight/escenario/`` y ``vista-previa/``: demo para probar, no guarda nada
   (``<MIXLIGHT_WEB_DIR>/<nombre>.html``; 404 si no existe). «Mis tiras» y «Efectos» solo están en el
   PC; aquí sus direcciones llevan al escenario.
+- ``/mixlight/descargar``: cuenta el clic con su origen (:mod:`.sources`) y lleva a ``MIXLIGHT_DOWNLOAD_URL``.
+- ``/mixlight/ig`` (``tt``, ``yt``, ``fb``) y ``/mixlight/ig/<publicación>``: enlaces cortos de las redes; ponen
+  los UTM y llevan a la portada.
 - ``/mixlight/prueba/``: subir la grabación de una sesión y verla con luces (:mod:`.mixlight_demo`).
 - API: ``GET api/info``, ``GET api/layout`` (siempre el escenario de ejemplo), ``GET api/catalog``.
 """
@@ -29,7 +32,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from starlette.exceptions import HTTPException
 
-from . import i18n, mixlight_demo
+from . import i18n, mixlight_demo, sources
 from .service import ServiceError
 
 WEB = Path(__file__).with_name("web")
@@ -127,11 +130,11 @@ def register(app: FastAPI, auth: Callable) -> None:
 
     def download_values() -> dict[str, str]:
         if s.mixlight_download_url:
-            ml = (f'<a class="btn btn-primary" href="{escape(s.mixlight_download_url)}">'
+            ml = (f'<a class="btn btn-primary" href="{BASE}/descargar">'
                   f'{tx("Descargar Mixlight para Windows")}</a>')
         else:
             ml = f'<span class="btn btn-off" aria-disabled="true">{tx("Próximamente")}</span>'
-        mr_href = s.download_url or i18n.url("/")
+        mr_href = "/descargar" if s.download_url else i18n.url("/")
         mr = f'<a href="{escape(mr_href)}">{escape(tx("Descargar {brand}", brand=s.brand_name))}</a>'
         return {"ML_DOWNLOAD": ml, "MR_DOWNLOAD": mr, "MR_HOME": i18n.url("/")}
 
@@ -140,12 +143,36 @@ def register(app: FastAPI, auth: Callable) -> None:
 
     # -------------------------------------------------------- landing y planos
     @app.get(BASE)
-    def ml_redirect():
-        return RedirectResponse(i18n.prefix() + BASE + "/", status_code=301)
+    def ml_redirect(request: Request):
+        q = request.url.query                   # los UTM no se pierden por faltar la barra final
+        return RedirectResponse(i18n.prefix() + BASE + "/" + (f"?{q}" if q else ""), status_code=301)
 
     @app.get(BASE + "/", response_class=HTMLResponse)
     def ml_landing(request: Request):
         return render("mixlight.html", request, download_values())
+
+    @app.get(BASE + "/descargar")
+    def ml_download(request: Request):
+        """Lleva al instalador de Mixlight y cuenta el clic con su origen."""
+        if not s.mixlight_download_url:
+            return RedirectResponse(i18n.prefix() + BASE + "/", status_code=302)
+        with Session_() as db:
+            sources.count_download(db, request, "mixlight", auth(request, db, required=False))
+        return RedirectResponse(s.mixlight_download_url, status_code=302, headers={"Cache-Control": "no-store"})
+
+    def short_link(code: str):
+        def go(request: Request, content: str = "bio"):
+            lang = "en" if i18n.is_en() else i18n.detect({k.lower(): v for k, v in request.headers.items()})
+            q = f"utm_source={sources.SHORT_LINKS[code]}&utm_campaign={sources.SHORT_CAMPAIGN}"
+            if sources.clean(content):
+                q += f"&utm_content={sources.clean(content)}"
+            return RedirectResponse(f"{i18n.url(BASE + '/', lang)}?{q}", status_code=302,
+                                    headers={"Cache-Control": "no-store", "Vary": "Accept-Language, Cookie"})
+        app.add_api_route(f"{BASE}/{code}", go, methods=["GET"], name=f"ml_short_{code}")
+        app.add_api_route(f"{BASE}/{code}/{{content}}", go, methods=["GET"], name=f"ml_short_{code}_content")
+
+    for code in sources.SHORT_LINKS:
+        short_link(code)
 
     @app.get(BASE + "/diy")
     def ml_diy_redirect():
@@ -189,8 +216,9 @@ def register(app: FastAPI, auth: Callable) -> None:
 
     # -------------------------------------------------------- editores (páginas compartidas con el PC)
     def editor(slug: str):
-        def redirect():
-            return RedirectResponse(f"{i18n.prefix()}{BASE}/{slug}/", status_code=301)
+        def redirect(request: Request):
+            q = request.url.query
+            return RedirectResponse(f"{i18n.prefix()}{BASE}/{slug}/" + (f"?{q}" if q else ""), status_code=301)
 
         def show(request: Request):
             src = Path(s.mixlight_web_dir) / EDITOR_PAGES[slug]
