@@ -41,6 +41,7 @@ input:focus { outline: none; border-color: var(--acc); }
 .msg { min-height: 22px; font-size: 14px; }
 .msg.err { color: var(--bad); } .msg.ok { color: var(--ok); }
 .small { font-size: 13px; color: var(--t3); }
+.note { margin: 0; font-size: 14px; color: var(--t2); }
 footer.legal { color: var(--t3); font-size: 13px; text-align: center; padding: 16px; }
 footer.legal a { color: var(--t2); text-decoration: none; }
 </style>
@@ -67,6 +68,7 @@ footer.legal a { color: var(--t2); text-decoration: none; }
     </form>
 
     <form id="registerForm" hidden>
+      <p class="note">Pedimos registrarse para evitar los bots.</p>
       <label>Correo <input type="email" id="rEmail" autocomplete="email" required></label>
       <label>Contraseña (mínimo 8 caracteres) <input type="password" id="rPass" autocomplete="new-password" minlength="8" required></label>
       <label class="check"><input type="checkbox" id="rTerms" required>
