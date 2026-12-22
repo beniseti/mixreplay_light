@@ -127,3 +127,14 @@ table.edit td { padding: 3px 4px; }
 table.edit input, table.edit select { padding: 5px 6px; font-size: 13px; }
 table.edit input[type=checkbox] { width: auto; }
 td.pos { color: var(--ml-ok, #7BD88F); } td.neg { color: var(--ml-red, #FF3B30); }
+/* desglose de un presupuesto (panel de costes) */
+.qrow > td { background: var(--ml-bg-2, #111114); padding: 18px; }
+.qdetail { display: grid; gap: 12px; }
+.qdetail p { margin: 0; } .qdetail h3 { margin: 10px 0 0; font-size: 16px; }
+.qsums { display: flex; flex-wrap: wrap; gap: 12px 36px; }
+.qsums div { display: grid; gap: 2px; } .qsums b { font-size: 18px; }
+.qsums .pos { color: var(--ml-ok, #7BD88F); } .qsums .neg { color: var(--ml-red, #FF3B30); }
+/* en el móvil la tabla se desplaza de lado; el desglose se queda a lo ancho de la pantalla */
+#quotes > .tablewrap { container-type: inline-size; }
+.qdetail { grid-template-columns: minmax(0, 1fr); position: sticky; left: 18px; max-width: calc(100cqw - 36px); }
+#quoteRows > [data-q] > td { vertical-align: middle; }

@@ -145,10 +145,10 @@
   <!-- presupuestos -->
   <section id="quotes" class="pane panel" hidden>
     <h2>Presupuestos guardados</h2>
-    <p class="muted small">Solicitudes de clientes (el pago aún no está activo). Clic en una fila para abrirla en el simulador.</p>
+    <p class="muted small">Solicitudes de clientes (el pago aún no está activo). Clic en una fila para ver su desglose.</p>
     <p class="muted small">Beneficio = precio sin IVA menos el coste de los artículos, antes de tus impuestos y de la comisión de cobro.</p>
     <div class="tablewrap"><table>
-      <thead><tr><th>Fecha</th><th>Cliente</th><th>Tiras</th><th>Densidad</th><th>Perfil</th><th class="num">Total</th><th class="num">Coste</th><th class="num">Beneficio</th><th>Versión</th></tr></thead>
+      <thead><tr><th>Fecha</th><th>Cliente</th><th>Tiras</th><th>Densidad</th><th>Perfil</th><th class="num">Total</th><th class="num">Coste</th><th class="num">Beneficio</th><th>Versión</th><th></th></tr></thead>
       <tbody id="quoteRows"></tbody>
     </table></div>
   </section>
@@ -325,6 +325,11 @@ function fillSimSelects() {
   if (f) $("simFinish").value = f;
 }
 $("simRun").onclick = runSim;
+const pct = (v) => v === null || v === undefined ? "–" : v.toLocaleString(LOCALE) + " %";
+const lineRow = (l, b) => `<tr class="${l.margin_total < 0 ? "neg" : ""}">${b ? "<td><b>Total</b></td><td></td><td></td>" :
+  `<td>${/^https?:/i.test(l.url || "") ? `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)} ↗</a>` : esc(l.label)}</td><td class="num">${l.qty.toLocaleString(LOCALE)} ${esc(l.unit)}</td><td class="num">${money(l.unit_cost)}</td>`}
+  <td class="num">${money(l.cost_total)}</td><td class="num">${money(l.total)}</td><td class="num">${money(l.net_total)}</td>
+  <td class="num ${l.margin_total < 0 ? "neg" : "pos"}">${money(l.margin_total)}</td><td class="num">${pct(l.margin_pct)}</td></tr>`;
 async function runSim() {
   let layout;
   drawStage();
@@ -341,12 +346,7 @@ async function runSim() {
     const r = await api("POST", "../api/shop/admin/simulate", body);
     if (run !== SIM_RUN) return;      // ya se ha pedido otro cálculo más nuevo
     say($("simMsg"), "");
-    const pct = (v) => v === null || v === undefined ? "–" : v.toLocaleString(LOCALE) + " %";
-    const row = (l, b) => `<tr class="${l.margin_total < 0 ? "neg" : ""}">${b ? "<td><b>Total</b></td><td></td><td></td>" :
-      `<td>${/^https?:/i.test(l.url || "") ? `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)} ↗</a>` : esc(l.label)}</td><td class="num">${l.qty.toLocaleString(LOCALE)} ${esc(l.unit)}</td><td class="num">${money(l.unit_cost)}</td>`}
-      <td class="num">${money(l.cost_total)}</td><td class="num">${money(l.total)}</td><td class="num">${money(l.net_total)}</td>
-      <td class="num ${l.margin_total < 0 ? "neg" : "pos"}">${money(l.margin_total)}</td><td class="num">${pct(l.margin_pct)}</td></tr>`;
-    $("simRows").innerHTML = r.lines.map((l) => row(l)).join("") + row(r.totals, true);
+    $("simRows").innerHTML = r.lines.map((l) => lineRow(l)).join("") + lineRow(r.totals, true);
     $("simInfo").textContent = `${r.strips.length} tiras · ${r.meters} m · ${r.pixels} puntos de luz · ${r.boards} controladores con su fuente · ${r.power.watts} W · IVA ${r.vat_pct} %`;
     $("simWarn").innerHTML = r.warnings.map((w) => `<div class="warn">${esc(w.text)}</div>`).join("");
     $("simOut").hidden = false;
@@ -498,20 +498,69 @@ function renderVersions(list) {
     catch (e) { alert(e.message); }
   });
 }
+// Desglose de un presupuesto: tal como se calculó al guardarlo (sus precios y costes de ese día)
+const LINES_HEAD = document.querySelector("#simOut thead").outerHTML;
+function measures(s, raw) {
+  const cm = (v) => num(Math.round(Number(v) || 0)) + " cm", deg = (v) => num(Number(v) || 0) + "°";
+  if (s.shape === "text") return `${num(s.letters)} letras · ${s.segments > 1 ? "letra a letra" : "todo a la vez"}`;
+  if (s.shape === "chain") return (Array.isArray(raw.pieces) ? raw.pieces : []).map((p) =>
+    p.kind === "corner" ? `${PIECE.corner} ${deg(p.deg)}` : p.kind === "curve" ? `${PIECE.curve} ${deg(p.deg)} (${cm(p.cm)})` : `${PIECE.line} ${cm(p.cm)}`).join(" + ");
+  if (s.shape === "corner") { const k = Number(raw.split) || .5; return `${cm(s.length_cm * k)} + ${cm(s.length_cm * (1 - k))}`; }
+  if (s.shape === "rect") { const k = Number(raw.ratio) || 2, h = s.length_cm / (2 * (k + 1)); return `${cm(h * k)} × ${cm(h)}`; }
+  const parts = s.tramos.length > 1 ? s.tramos.map(cm).join(" + ") : cm(s.length_cm);
+  return parts + (s.shape === "arc" ? ` · ${deg(raw.bend || 180)}` : "");
+}
+function quoteDetail(q) {
+  const r = q.result, t = r.totals, c = q.client, strips = (q.layout && q.layout.strips) || [];
+  const cell = (label, v, cls) => `<div><span class="muted small">${label}</span><b class="mono ${cls || ""}">${v}</b></div>`;
+  return `<div class="qdetail">
+    <div class="qsums">${cell("Subtotal", money(c.subtotal))}${cell(`IVA (${num(r.vat_pct)} %)`, money(c.vat))}${cell("Total", money(c.total))}
+      ${cell("Coste", money(t.cost_total))}${cell("Beneficio", money(t.margin_total), t.margin_total < 0 ? "neg" : "pos")}</div>
+    ${q.note ? `<p><b>Nota del cliente:</b> ${esc(q.note)}</p>` : ""}
+    <h3>Lo que ha pedido</h3>
+    ${r.controllers.map((k) => `<p><b>Controlador ${k.index}</b> <span class="muted">${esc(k.psu_label || "Sin fuente")} · ${num(k.meters)} m · ${num(k.watts)} W${k.mic ? " · con micrófono" : ""}</span></p>
+    <div class="tablewrap"><table><thead><tr><th>Tira</th><th>Medidas</th><th class="num">Puntos de luz</th><th>Perfil</th></tr></thead><tbody>
+      ${r.strips.filter((s) => s.controller === k.index).map((s) => `<tr><td>${s.index} · ${esc(SHAPE_NAMES[s.shape] || s.shape)}${s.text ? ` «${esc(s.text)}»` : ""}</td>
+        <td>${esc(measures(s, strips[s.index - 1] || {}))}</td><td class="num">${num(s.pixels)}</td><td>${s.shape === "text" ? "–" : esc(s.finish_label)}</td></tr>`).join("")}
+    </tbody></table></div>`).join("")}
+    <h3>Lo que ve el cliente (sin IVA)</h3>
+    <div class="tablewrap"><table><tbody>
+      ${c.controllers.map((k) => `<tr><td>Controlador ${k.index}</td><td class="num">${money(k.amount)}</td></tr>`
+        + k.texts.map((x) => `<tr><td>Texto «${esc(x.text)}»</td><td class="num">${money(x.amount)}</td></tr>`).join("")).join("")}
+      ${c.extras.map((e) => `<tr><td>${esc(e.label)}</td><td class="num">${money(e.amount)}</td></tr>`).join("")}
+    </tbody></table></div>
+    <h3>Artículos, coste y beneficio</h3>
+    <div class="tablewrap"><table>${LINES_HEAD}<tbody>${r.lines.map((l) => lineRow(l)).join("") + lineRow(t, true)}</tbody></table></div>
+    ${(r.warnings || []).map((w) => `<div class="warn">${esc(w.text)}</div>`).join("")}
+    <div class="row"><button type="button" data-sim>Abrir en el simulador</button>
+      <span class="muted small">El simulador lo calcula con los costes de ahora; este desglose, con los del día en que se guardó (v${q.settings_version}).</span></div></div>`;
+}
+function openInSim(q) {
+  document.querySelector('#tabs [data-tab="sim"]').click();
+  $("simLayout").value = JSON.stringify(q.layout || {}, null, 2);
+  $("simStrip").value = q.result.choices.strip_type; $("simFinish").value = q.result.choices.finish;
+  $("simDraft").checked = $("simMic").checked = false;
+  runSim();
+}
 async function loadQuotes() {
   const d = await api("GET", "../api/shop/admin/quotes");
   $("quoteRows").innerHTML = d.quotes.length ? d.quotes.map((q, i) => `<tr data-q="${i}" style="cursor:pointer">
     <td>${new Date(q.created_at).toLocaleString(LOCALE, {dateStyle: "medium", timeStyle: "short"})}</td>
     <td>${esc(q.email || "")}</td><td>${q.strips}</td><td>${esc(q.result.strip_type.label)}</td><td>${esc(q.result.finish.label)}</td>
     <td class="num">${money(q.total)}</td><td class="num">${money(q.result.totals.cost_total)}</td><td class="num">${money(q.result.totals.margin_total)}</td>
-    <td class="mono">v${q.settings_version}</td></tr>`).join("") : `<tr><td colspan="9" class="muted">Todavía no hay presupuestos.</td></tr>`;
-  $("quoteRows").querySelectorAll("[data-q]").forEach((tr) => tr.onclick = () => {
-    const q = d.quotes[+tr.dataset.q];
-    document.querySelector('#tabs [data-tab="sim"]').click();
-    $("simLayout").value = JSON.stringify(q.layout || {}, null, 2);
-    $("simStrip").value = q.result.choices.strip_type; $("simFinish").value = q.result.choices.finish;
-    $("simDraft").checked = $("simMic").checked = false;
-    runSim();
+    <td class="mono">v${q.settings_version}</td><td><button type="button" aria-expanded="false">Ver desglose</button></td></tr>
+    <tr class="qrow" hidden><td colspan="10"></td></tr>`).join("") : `<tr><td colspan="10" class="muted">Todavía no hay presupuestos.</td></tr>`;
+  $("quoteRows").querySelectorAll("[data-q]").forEach((tr) => tr.onclick = async () => {
+    const box = tr.nextElementSibling, btn = tr.querySelector("button"), host = box.firstElementChild;
+    box.hidden = !box.hidden;
+    btn.setAttribute("aria-expanded", String(!box.hidden));
+    btn.textContent = box.hidden ? "Ver desglose" : "Cerrar";
+    if (box.hidden || host.childElementCount) return;
+    try {
+      const q = await api("GET", "../api/shop/admin/quotes/" + d.quotes[+tr.dataset.q].id);
+      host.innerHTML = quoteDetail(q);
+      host.querySelector("[data-sim]").onclick = () => openInSim(q);
+    } catch (e) { host.textContent = e.message; }
   });
 }
 

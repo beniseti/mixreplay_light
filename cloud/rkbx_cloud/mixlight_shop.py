@@ -14,7 +14,7 @@ Rutas (``/en/…`` delante para inglés, ver :mod:`.i18n`):
 - API ``/mixlight/api/shop/…``: ``options``, ``example-layout``, ``quote`` (POST), ``quotes``
   (GET mías / POST guardar presupuesto), ``checkout`` (POST: 503, pago no disponible) y, para
   administradores, ``admin/settings`` (GET/PUT), ``admin/settings/<versión>/restore``,
-  ``admin/simulate`` y ``admin/quotes``.
+  ``admin/simulate``, ``admin/quotes`` y ``admin/quotes/<id>`` (uno entero, con su montaje).
 """
 
 from __future__ import annotations
@@ -75,6 +75,7 @@ EN = {
     "El montaje es demasiado grande": "The layout is too large",
     "Opción no válida: {value}": "Invalid option: {value}",
     "Has llegado al máximo de {n} presupuestos guardados": "You've reached the maximum of {n} saved quotes",
+    "Ese presupuesto no existe": "That quote doesn't exist",
     "Esa versión de los ajustes no existe": "That settings version doesn't exist",
     "Ajustes no válidos: {detail}": "Invalid settings: {detail}",
     "Los ajustes deben ser un objeto JSON": "Settings must be a JSON object",
@@ -374,6 +375,18 @@ def register(app: FastAPI) -> None:
             except shop_pricing.SettingsError as exc:
                 raise _settings_error(exc)
         return api(run_quote(data.get("layout"), data.get("choices"), st))
+
+    @app.get("/mixlight/api/shop/admin/quotes/{quote_id}")
+    def admin_quote(quote_id: str, request: Request):
+        """Un presupuesto entero: el montaje que mandó el cliente, el cálculo guardado y lo que vio él."""
+        with Session_() as db:
+            require_admin(request, db)
+            q = db.get(ShopQuote, quote_id)
+            if q is None:
+                raise ServiceError(404, "Ese presupuesto no existe")
+            user = db.get(User, q.user_id)
+            return api({**quote_json(q, admin=True, email=user.email if user else None), "layout": q.layout,
+                        "client": shop_pricing.public_view(q.result)})
 
     @app.get("/mixlight/api/shop/admin/quotes")
     def admin_quotes(request: Request, days: int = 365):

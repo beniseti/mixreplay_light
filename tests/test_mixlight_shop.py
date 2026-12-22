@@ -566,3 +566,19 @@ def test_public_quote_shows_vat_apart():
     for c in full["controllers"]:                                   # presupuestos guardados antes de este desglose
         del c["texts"], c["base_price"]
     assert sp.public_view(full)["total"] == full["totals"]["total"]
+
+
+def test_admin_sees_a_quote_in_full(env):
+    """Un presupuesto de un cliente, entero: su montaje, el cálculo de ese día y lo que vio él. Solo administradores."""
+    app, c = env
+    login(app, c, "cliente@example.com")
+    lay = {"strips": [{"length_cm": 75}, {"shape": "text", "text": "SELLOS"}], "controllers": [{"mic": True}]}
+    qid = c.post("/mixlight/api/shop/quotes", json={"layout": lay, "note": "Para abril"}, headers=H).json()["id"]
+    assert c.get(f"/mixlight/api/shop/admin/quotes/{qid}").status_code == 403
+    login(app, c, "boss@example.com", admin=True)
+    q = c.get(f"/mixlight/api/shop/admin/quotes/{qid}").json()
+    assert q["layout"] == lay and q["email"] == "cliente@example.com" and q["note"] == "Para abril"
+    t = q["result"]["totals"]
+    assert q["client"]["total"] == t["total"] == q["total"] and abs(t["net_total"] - t["cost_total"] - t["margin_total"]) < 0.05
+    assert "part:mic" in [x["key"] for x in q["result"]["lines"]]
+    assert c.get("/mixlight/api/shop/admin/quotes/nada").status_code == 404
