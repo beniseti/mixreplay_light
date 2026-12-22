@@ -7,7 +7,7 @@ envía al ESP32 con el comando `layout`, que lo guarda en su memoria.
 Formato en config.json:
 
 ```json
-"layout": {"strips": [{"leds": 14, "segments": 3, "pin": 25}, {"leds": 14, "segments": 3, "pin": 26}]}
+"layout": {"strips": [{"leds": 14, "segments": 3, "pin": 32}, {"leds": 14, "segments": 3, "pin": 33}]}
 ```
 
 - `leds`: píxeles direccionables de la tira (en WS2811 de 12 V, 1 píxel = grupo de 3 LEDs).
@@ -52,7 +52,7 @@ MAX_LEDS = 1000
 MAX_ZONES = 64           # zonas de todas las placas juntas
 MAX_BOARDS = 4
 MAX_TOTAL_STRIPS = 32    # tiras de todas las placas (MAX_GLOBAL_STRIPS del firmware)
-CHANNEL_PINS = (25, 26, 27, 14, 32, 33, 13, 4)          # pin de fábrica de cada tira
+CHANNEL_PINS = (32, 33, 27, 14, 25, 26, 13, 4)          # pin de fábrica de cada tira (1-4: los de la PCB)
 # Pines que se pueden elegir (seguros como salida en un ESP32-WROOM-32D; igual que main.cpp).
 SAFE_PINS = (4, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33)
 SHAPES = ("line", "arc", "circle", "corner", "rect", "vline", "text")

@@ -18,6 +18,8 @@ La lógica de los efectos (`src/lights_core.cpp`) no depende de Arduino y se pru
 
 ![Esquema de montaje](../docs/montaje_luces.png)
 
+(El dibujo es del primer montaje, con los GPIO 25 y 26: ahora la tira 1 va en el **32** y la 2 en el **33**, como en la PCB.)
+
 **Placa de puntos** (5 × 7 cm, ESP32 de 38 pines, conversor IIC, 330 Ω; tiras en GPIO 32/33/27/14 y +12 V/GND en dos empalmes) con lista de material y
 comprobaciones con el polímetro: [`docs/placa_luces.md`](../docs/placa_luces.md).
 
@@ -26,8 +28,8 @@ Fuente 12 V ──┬──────────── +12 V tira 1, tira 2, 
               ├─ conversor DC-DC 12 V → 5 V ── pin 5V (VIN) del ESP32
               └─ GND ────── GND de las 3 tiras y GND del ESP32  (MASA COMÚN, imprescindible)
 
-ESP32 GPIO 25 ── 330 Ω ── DIN tira 1
-ESP32 GPIO 26 ── 330 Ω ── DIN tira 2
+ESP32 GPIO 32 ── 330 Ω ── DIN tira 1
+ESP32 GPIO 33 ── 330 Ω ── DIN tira 2
 ESP32 GPIO 27 ── 330 Ω ── DIN tira 3
 ```
 
@@ -35,7 +37,7 @@ ESP32 GPIO 27 ── 330 Ω ── DIN tira 3
   5V/VIN, o por USB mientras pruebas (con la masa unida a la de la fuente igualmente).
 - Los datos entran por el extremo **DIN** de la tira (flecha impresa en la tira).
 - Conversor de nivel del usuario: módulo **IIC/I2C bidireccional** (4 canales): LV = 3,3 V (pin 3V3
-  del ESP32), HV = 5 V (regulador), GND común; GPIO 25/26/27 → LV1-3, HV1-3 → 330 Ω → DIN.
+  del ESP32), HV = 5 V (regulador), GND común; GPIO 32/33/27 → LV1-3, HV1-3 → 330 Ω → DIN.
   Es un conversor lento (MOSFET + resistencias de 10 kΩ): suele valer para WS2811 con cables
   cortos; si alguna tira parpadea, prueba el GPIO directo a DIN o un 74AHCT125.
 - Condensador de 100–1000 µF (16 V o más) entre +12 V y GND en la entrada de cada tira (opcional; ver `docs/placa_luces.md`).

@@ -407,12 +407,12 @@
         {
           "leds": 14,
           "segments": 3,
-          "pin": 25
+          "pin": 32
         },
         {
           "leds": 14,
           "segments": 3,
-          "pin": 26
+          "pin": 33
         },
         {
           "leds": 14,

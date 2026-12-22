@@ -12,9 +12,10 @@
 #define DEFAULT_SEGMENTS 3
 #define DEFAULT_PIXELS 14
 
-// Pin de fábrica de cada tira (1..8) y pines que se pueden elegir en la app. Seguros para salida
-// en un ESP32-WROOM-32D: sin 0, 2, 5, 12 y 15 (arranque), 1 y 3 (USB), 6-11 (flash), 34-39 (entrada).
-#define DEFAULT_PINS {25, 26, 27, 14, 32, 33, 13, 4}
+// Pin de fábrica de cada tira (1..8). Los 4 primeros son las salidas T1-T4 de la PCB (docs/pcb_luces*.md).
+// Los que se pueden elegir en la app son seguros para salida en un ESP32-WROOM-32D:
+// sin 0, 2, 5, 12 y 15 (arranque), 1 y 3 (USB), 6-11 (flash), 34-39 (entrada).
+#define DEFAULT_PINS {32, 33, 27, 14, 25, 26, 13, 4}
 // (la lista de pines elegibles está en main.cpp, función addStrip: un caso por pin)
 
 // Tipo de LED (FastLED). WS2811 a 800 kHz (si parpadea o no responde, prueba WS2811_400).

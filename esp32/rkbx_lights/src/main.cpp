@@ -550,7 +550,7 @@ static bool validPin(uint8_t pin) {
 
 // Pines válidos y sin repetir (si no, el de fábrica de ese canal o el primero libre).
 static void fixPins(rl::StripLayout* l, int n) {
-  static const uint8_t ok[] = {25, 26, 27, 14, 32, 33, 13, 4, 16, 17, 18, 19, 21, 22, 23};
+  static const uint8_t ok[] = {32, 33, 27, 14, 25, 26, 13, 4, 16, 17, 18, 19, 21, 22, 23};
   for (int s = 0; s < n; ++s) {
     auto used = [&](uint8_t p) {
       for (int k = 0; k < s; ++k)

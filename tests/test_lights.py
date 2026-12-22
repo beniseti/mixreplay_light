@@ -1,4 +1,5 @@
 import json
+import re
 import socket
 from pathlib import Path
 import time
@@ -783,7 +784,7 @@ def test_up_down_up_is_not_a_prebuild_chain():
 def test_layout_normalize_limits_and_old_format():
     from rkbx_lights.layout import StripLayout, normalize_layout, total_zones, zone_table
     old = normalize_layout({"strips": 3, "sections_per_strip": 3, "leds_per_section": 5})
-    assert [(s.leds, s.segments, s.pin) for s in old] == [(15, 3, 25), (15, 3, 26), (15, 3, 27)]
+    assert [(s.leds, s.segments, s.pin) for s in old] == [(15, 3, 32), (15, 3, 33), (15, 3, 27)]
     lay = normalize_layout({"strips": [{"leds": 20, "segments": 4}, {"leds": 2, "segments": 5},
                                        {"leds": 9999, "segments": 1}, {"leds": 10, "segments": 2}]})
     assert [(s.leds, s.segments) for s in lay] == [(20, 4), (2, 2), (1000, 1), (10, 2)]
@@ -791,6 +792,23 @@ def test_layout_normalize_limits_and_old_format():
     assert zone_table([StripLayout(14, 3)]) == [(1, 1, 1, 4), (2, 1, 2, 5), (3, 1, 3, 5)]   # como el ESP32
     many = normalize_layout({"strips": [{"leds": 300, "segments": 8}] * 9})
     assert len(many) == 8 and total_zones(many) == 64                    # hasta 8 tiras
+
+
+def test_factory_pins_match_the_pcb_everywhere():
+    """Salidas T1-T4 de la PCB (docs/pcb_luces*.md): 32, 33, 27 y 14, iguales en app, web y firmware."""
+    from rkbx_lights.config import LightsConfig
+    from rkbx_lights.layout import CHANNEL_PINS
+    root = Path(__file__).resolve().parents[1]
+    assert CHANNEL_PINS[:4] == (32, 33, 27, 14)
+
+    def numbers(path, pattern):
+        found = re.search(pattern, (root / path).read_text(encoding="utf-8"))
+        return tuple(int(n) for n in found.group(1).split(","))
+    assert numbers("esp32/rkbx_lights/include/config.h", r"#define DEFAULT_PINS \{([^}]*)\}") == CHANNEL_PINS
+    assert numbers("src/rkbx_lights/web/layout.js", r"CHANNEL_PINS = \[([^\]]*)\]") == CHANNEL_PINS
+    shipped = json.loads((root / "config/config.json").read_text(encoding="utf-8"))["lights"]["layout"]
+    for layout in (shipped, LightsConfig().layout):
+        assert [s["pin"] for s in layout["strips"]] == list(CHANNEL_PINS[:3])
 
 
 def test_layout_pins_are_valid_and_unique():
@@ -801,7 +819,7 @@ def test_layout_pins_are_valid_and_unique():
                                        {"leds": 10, "segments": 1}]})
     pins = [s.pin for s in lay]
     assert pins[0] == 32 and len(set(pins)) == 4 and all(p in SAFE_PINS for p in pins)
-    assert pins[1] == 26 and pins[2] == 27 and pins[3] == 14             # los de fábrica de su posición
+    assert pins[1] == 33 and pins[2] == 27 and pins[3] == 14             # los de fábrica de su posición
     assert 32 not in free_pins(lay, 1) and 32 in free_pins(lay, 0)
     assert not needs_restart(lay, [StripLayout(50, 4, s.pin) for s in lay])   # luces/partes: al momento
     assert needs_restart(lay, lay[:3])                                    # menos tiras: reinicia
@@ -836,16 +854,16 @@ def test_set_layout_saves_config_and_sends_command(library, tmp_path):
     assert mgr.set_layout([StripLayout(20, 4), StripLayout(14, 3)]) is True
     assert sent[-1].fx == "layout"
     sent_strips = json.loads(sent[-1].to_json())["strips"]
-    assert [(s["leds"], s["segments"], s["pin"]) for s in sent_strips] == [(20, 4, 25), (14, 3, 26)]
+    assert [(s["leds"], s["segments"], s["pin"]) for s in sent_strips] == [(20, 4, 32), (14, 3, 33)]
     assert sent_strips[0]["x"] == 0.5 and sent_strips[0]["len"] == 0.25        # 20 × 5 cm en sala de 4 m
     saved = json.loads((tmp_path / "config.local.json").read_text(encoding="utf-8"))
     assert {k: saved["lights"]["layout"]["strips"][0][k] for k in ("leds", "segments", "pin")} == {
-        "leds": 20, "segments": 4, "pin": 25}
+        "leds": 20, "segments": 4, "pin": 32}
     assert saved["lights"]["layout"]["stage"] == {"width_m": 4.0, "depth_m": 3.0}
     original = json.loads(cfg_path.read_text(encoding="utf-8"))
     assert original == {"lights": {"events_dir": str(tmp_path / "l")}}   # config.json no se toca
     assert load_config(cfg_path).lights.layout["strips"][0]["leds"] == 20
-    assert [(s.leds, s.segments, s.pin) for s in mgr.layout] == [(20, 4, 25), (14, 3, 26)]
+    assert [(s.leds, s.segments, s.pin) for s in mgr.layout] == [(20, 4, 32), (14, 3, 33)]
 
 
 def test_set_brightness_sends_and_saves(library, tmp_path):
@@ -959,7 +977,7 @@ def test_several_boards_group_strips_and_number_zones():
     assert ctls[0].address == ["rkbx-luces.local"] and ctls[1].address == ["192.168.1.60"]
     lay = normalize_layout(raw)
     assert [(s.controller, s.segments) for s in lay] == [(0, 3), (0, 2), (0, 1), (1, 3)]
-    assert [s.pin for s in lay] == [25, 26, 27, 25]          # cada placa con sus pines
+    assert [s.pin for s in lay] == [32, 33, 27, 25]          # cada placa con sus pines
     cmds = dict(board_commands(lay, (4.0, 3.0), 2))
     b1, b2 = cmds[0].params, cmds[1].params
     assert len(b1["strips"]) == 3 and b1["zone0"] == 0 and len(b2["strips"]) == 1 and b2["zone0"] == 6
