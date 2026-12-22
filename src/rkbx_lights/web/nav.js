@@ -2,7 +2,7 @@
 // opciones deben ser accesibles desde la misma página»). Se incluye con
 // <script type="module" src="../static/nav.js"></script>; rellena el `.ml-nav` de la página o, si no
 // hay, lo pone en su <header>. Conserva el token del PC (?t=) y el idioma (?lang=). «Mis tiras»,
-// «Efectos» y el simulador solo salen en el PC: la web es una demo para probar, que no guarda nada.
+// «Efectos» y el simulador solo salen en el PC: en la web se prueba (y el escenario se puede guardar y compartir).
 // «Con tu sesión» (subir una grabación y verla con luces) solo está en la web.
 
 const PAGES = [

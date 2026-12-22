@@ -54,6 +54,7 @@
     <a href="#offsets" data-tab="offsets">Offsets enviados <i class="badge" id="bOffsets"></i></a>
     <a href="#takedowns" data-tab="takedowns">Retiradas <i class="badge" id="bTakedowns"></i></a>
     <h2 class="sep">Mixlight</h2>
+    <a href="#stages" data-tab="stages">Escenarios</a>
     <a href="/mixlight/admin/costes">Costes y presupuestos</a>
   </nav>
   <div class="panes">
@@ -142,6 +143,14 @@
     <div id="tdList" class="hint">…</div>
     <div class="msg" id="tdMsg"></div>
   </section>
+
+  <section class="card" id="stages">
+    <h2>Escenarios de los usuarios</h2>
+    <p class="hint">Los que han guardado en la web de Mixlight. Los marcados «Enviado» te los han mandado a ti. Cualquiera
+      con el enlace puede verlos; si uno no debe estar, bórralo.</p>
+    <div id="stList" class="hint">…</div>
+    <div class="msg" id="stMsg"></div>
+  </section>
   </div>
   </div>
 </main>
@@ -167,7 +176,7 @@ async function loadMetrics() {
     tile("Altas 7 días", m.signups_7d), tile("Altas 30 días", m.signups_30d),
     tile("Plan Gratis", m.by_plan.free || 0), tile("Plan Normal", m.by_plan.normal || 0), tile("Plan Pro", m.by_plan.pro || 0),
     tile("Suscripciones activas", m.active_subscriptions), tile("Ingresos al mes", fmtEur(m.mrr_eur)),
-    tile("Aceptan correos comerciales", m.marketing), tile("Demos de luces", m.light_demos), tile("Usuarios que han probado las luces", m.light_demo_users),
+    tile("Aceptan correos comerciales", m.marketing), tile("Demos de luces", m.light_demos), tile("Usuarios que han probado las luces", m.light_demo_users), tile("Escenarios guardados", m.stages),
     tile("Sesiones en la nube", m.sessions), tile("Subidas 7 días", m.uploads_7d),
     tile("Almacenamiento", fmtBytes(m.storage_bytes)), tile("Horas de audio", m.audio_hours),
     tile("Equipos con la app", m.app_devices), tile("Enlaces activos", m.active_links),
@@ -284,6 +293,23 @@ async function loadTakedowns() {
   };
 }
 
+async function loadStages() {
+  const d = await api("GET", "/api/v1/admin/stages");
+  $("stList").innerHTML = !d.stages.length ? "Todavía no hay ninguno." : d.stages.map((x) => `<div class="plan row" style="margin-bottom:8px;align-items:flex-start">
+    ${x.image ? `<img src="${esc(x.image)}" alt="" loading="lazy" style="width:200px;border-radius:6px">` : ""}
+    <div style="flex:1;min-width:220px"><b>${esc(x.name)}</b> ${x.sent ? `<span class="warn">Enviado</span>` : ""}
+      <div>${esc(x.email)}</div>
+      <div class="hint">${esc(fmtDate(x.updated_at))} · ${x.views} ${x.views === 1 ? "visita" : "visitas"}</div>
+      ${x.message ? `<div style="white-space:pre-wrap">${esc(x.message)}</div>` : ""}
+      <div class="row" style="margin-top:6px"><a class="btn" href="${esc(x.url)}" target="_blank" rel="noopener">Abrir</a>
+        <button class="danger" data-stage="${esc(x.id)}">Borrar</button></div></div></div>`).join("");
+  for (const b of $("stList").querySelectorAll("[data-stage]")) b.onclick = async () => {
+    if (!confirm("¿Borrar este escenario? El enlace dejará de funcionar. No se puede deshacer.")) return;
+    try { await api("DELETE", `/api/v1/admin/stages/${b.dataset.stage}`); await loadStages(); loadMetrics(); }
+    catch (e) { say($("stMsg"), e.message, "err"); }
+  };
+}
+
 const SW_SHORT = {rekordbox: "Rekordbox", serato: "Serato DJ", mixxx: "Mixxx", virtualdj: "VirtualDJ", other: "Otro"};
 const LV_SHORT = {beginner: "Principiante", amateur: "Amateur", pro: "Profesional"};
 const REASONS = {feedback: "Opiniones", calibration: "Calibración", other: "Otro"};
@@ -321,7 +347,7 @@ $("prev").onclick = () => { PAGE = Math.max(0, PAGE - 1); loadUsers(); };
 $("next").onclick = () => { PAGE += 1; loadUsers(); };
 $("reload").onclick = () => loadMetrics();
 
-const TABS = ["metrics", "users", "founder", "offsets", "takedowns"];
+const TABS = ["metrics", "users", "founder", "offsets", "takedowns", "stages"];
 function showTab() {
   const t = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "metrics";
   TABS.forEach(x => $(x).classList.toggle("on", x === t));
@@ -334,7 +360,7 @@ showTab();
 (async () => {
   try {
     ME = await api("GET", "/api/v1/me");
-    await Promise.all([loadMetrics(), loadUsers(), loadFounder(), loadOffsets(), loadTakedowns()]);
+    await Promise.all([loadMetrics(), loadUsers(), loadFounder(), loadOffsets(), loadTakedowns(), loadStages()]);
   } catch (e) {
     if (e.status === 401) location.href = "/entrar";
     else say($("userMsg"), e.message, "err");

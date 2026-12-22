@@ -260,7 +260,7 @@ def _js_dict_keys(src: str) -> set[str]:
 def test_every_page_text_has_english_translation():
     en = _js_dict_keys((WEB / "i18n.js").read_text(encoding="utf-8"))
     missing = []
-    for page in ("escenario.html", "tiras.html", "common.js"):
+    for page in ("escenario.html", "tiras.html", "common.js", "share-stage.js"):
         src = (WEB / page).read_text(encoding="utf-8")
         for m in re.finditer(r"<(\w+)[^>]*\sdata-i18n(?=[\s>=])(?:=\"([^\"]*)\")?[^>]*>([^<]*)<", src):
             key = (m.group(2) or m.group(3)).strip()

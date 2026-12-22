@@ -26,6 +26,23 @@
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .grid3 .btn { font-size: 16px; }
+  .bar .btn.primary { margin-left: 2px; }
+  #sharedInfo { padding: 0 20px 4px; margin: 0; }
+  #shareDlg .body { display: grid; gap: 14px; }
+  #shareDlg .body > * { margin: 0; min-width: 0; }
+  #shareDlg p { margin: 0; line-height: 1.5; }
+  #shareDlg section, #shareDlg form { display: grid; gap: 12px; }
+  #shareDlg textarea { font: inherit; color: inherit; width: 100%; min-height: 76px; resize: vertical; padding: 8px 10px;
+                       background: var(--ml-bg); border: 1px solid var(--ml-line); border-radius: var(--ml-radius); }
+  #shareDlg input[type=text] { width: 100%; }
+  #shareDlg .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  #shareDlg .actions input { flex: 1 1 220px; }
+  #shareDlg a.btn { text-decoration: none; display: inline-block; }
+  #shareDlg .check { display: flex; gap: 8px; align-items: flex-start; }
+  #shList { list-style: none; margin: 0; padding: 0; }
+  #shList li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--ml-line); }
+  #shList a { color: var(--ml-text); overflow-wrap: anywhere; }
+  #shList span { flex: 1; }
   @media (max-width: 860px) {
     body { height: auto; overflow: auto; }
     .work { grid-template-columns: 1fr; }
@@ -44,12 +61,16 @@
 <div class="ml-head">
   <h1 data-i18n>Dónde está cada tira</h1>
   <p data-i18n>Tu sala en 3D o vista desde arriba. Arrastra cada tira a su sitio, gírala y dile por qué extremo entra el cable (la flecha). Así la ola y la persecución cruzan la sala de izquierda a derecha.</p>
-  <p class="only-cloud small dim" data-i18n>Esto es una demo: mueve, gira y cambia lo que quieras, no se guarda nada. Con la app en tu PC, este mismo editor guarda tu sala y la manda a las luces.</p>
+  <p class="only-cloud small dim" data-i18n>Mueve, gira y cambia lo que quieras. Luego guárdalo para compartirlo o enviárnoslo. Con la app en tu PC, este mismo editor manda tu sala a las luces.</p>
 </div>
 <div class="bar only-cloud" role="group" aria-labelledby="stagesLabel">
   <span class="dim small" id="stagesLabel" data-i18n>Escenario de ejemplo</span>
   <span id="stages" class="row"></span>
+  <span class="grow"></span>
+  <button class="btn" id="reset" data-i18n-title="Quita tus cambios y vuelve a ver la sala entera" data-i18n>Reiniciar escenario</button>
+  <button class="btn primary" id="share" data-i18n>Guardar y compartir</button>
 </div>
+<p class="only-cloud small" id="sharedInfo" hidden></p>
 <div class="bar" role="toolbar">
   <span class="dim small" data-i18n>Vista</span>
   <button class="btn" id="v3d" aria-pressed="true" data-i18n>3D</button>
@@ -136,26 +157,83 @@
   <button class="btn" id="testChase" data-i18n>➜ Probar la persecución</button>
   <button class="btn" id="showParts" data-i18n>Ver las partes</button>
   <span class="grow dim small" id="dirty"></span>
-  <button class="btn" id="cancel" data-i18n>Cancelar</button>
+  <button class="btn only-local" id="cancel" data-i18n>Cancelar</button>
   <button class="btn primary only-local" id="save" data-i18n>Guardar</button>
 </footer>
+<dialog id="shareDlg" aria-labelledby="shTitle">
+  <header id="shTitle" data-i18n>Guardar y compartir</header>
+  <div class="body">
+    <section id="shOut" hidden>
+      <p data-i18n>Para guardar tu escenario hace falta una cuenta gratis. No pierdes lo que has hecho: te espera aquí al volver.</p>
+      <div class="actions"><button type="button" class="btn primary" id="shSignup" data-i18n>Crear cuenta gratis</button>
+        <button type="button" class="btn" id="shSignin" data-i18n>Ya tengo cuenta</button></div>
+    </section>
+    <section id="shUnconfirmed" hidden>
+      <p data-i18n>Confirma tu correo para guardarlo: abre el enlace que te hemos enviado y vuelve aquí. Si no lo ves, mira en la carpeta de spam.</p>
+      <div class="actions"><button type="button" class="btn primary" id="shRecheck" data-i18n>Ya lo he confirmado</button></div>
+    </section>
+    <form id="shForm" hidden>
+      <label class="field"><span data-i18n>Nombre del escenario</span><input type="text" id="shName" maxlength="60" autocomplete="off"></label>
+      <p class="dim small" data-i18n>Cualquiera que tenga el enlace podrá verlo y hacer su propia copia. No sale tu correo.</p>
+      <label class="check"><input type="checkbox" id="shSend"><span data-i18n>Enviárselo también al equipo de Mixlight</span></label>
+      <label class="field" id="shMsgField" hidden><span data-i18n>Cuéntanos qué quieres montar (opcional)</span>
+        <textarea id="shMessage" maxlength="1000"></textarea><small class="dim" id="shReply"></small></label>
+      <div class="actions"><button type="submit" class="btn primary" id="shSave" data-i18n>Guardar</button>
+        <button type="button" class="btn" id="shSaveNew" data-i18n hidden>Guardar como otro</button></div>
+    </form>
+    <section id="shDone" hidden>
+      <p data-i18n>Guardado. Este es su enlace:</p>
+      <div class="actions"><input type="text" id="shUrl" readonly data-i18n-aria="Enlace del escenario"><button type="button" class="btn primary" id="shCopy" data-i18n>Copiar enlace</button></div>
+      <p id="shSent" data-i18n hidden>También nos ha llegado a nosotros. Te contestaremos por correo.</p>
+      <div class="actions">
+        <a class="btn" id="shWa" target="_blank" rel="noopener">WhatsApp</a>
+        <a class="btn" id="shX" target="_blank" rel="noopener">X</a>
+        <a class="btn" id="shFb" target="_blank" rel="noopener">Facebook</a>
+        <a class="btn" id="shTg" target="_blank" rel="noopener">Telegram</a>
+        <a class="btn" id="shMail" data-i18n>Correo</a>
+        <button type="button" class="btn" id="shMore" data-i18n hidden>Más opciones</button>
+      </div>
+      <div class="actions"><button type="button" class="btn" id="shAgain" data-i18n>Cambiar el nombre o enviárnoslo</button></div>
+    </section>
+    <section>
+      <div class="actions"><button type="button" class="btn" id="shImage" data-i18n>Descargar imagen</button>
+        <span class="dim small" data-i18n>Para Instagram o TikTok, donde no se puede pegar un enlace.</span></div>
+    </section>
+    <section id="shMine" hidden>
+      <h3 data-i18n>Tus escenarios</h3>
+      <ul id="shList"></ul>
+    </section>
+  </div>
+  <footer><button type="button" class="btn" id="shClose" data-i18n>Cerrar</button></footer>
+</dialog>
 <script type="module">
 import { boot, api, toast, t } from "../static/common.js";
 import { createStage } from "../static/stage3d.js";
 import { stageSize } from "../static/fx.js";
 import * as LY from "../static/layout.js";
+import { setupShare, takeDraft } from "../static/share-stage.js";
 
 const $ = (id) => document.getElementById(id);
 const info = await boot();
 const local = info.mode === "local";
 $("modeInfo").textContent = local ? "PC" : "";
-if (!local) $("cancel").textContent = t("Empezar de nuevo");      // la web es una demo: no se guarda nada
 
+const params = new URLSearchParams(location.search);
+const draft = !local && params.has("guardar") ? takeDraft() : null;      // vuelve de entrar o registrarse
 let original, example = LY.pickedStage();
-try { original = local ? LY.fillDefaults(await api("layout")) : await LY.loadStage(example); }
+let shared = null;                       // escenario abierto con un enlace: {id, name, own}
+let saved = null;                        // el mío que se está tocando: {id, name}
+if (draft && LY.EXAMPLE_STAGES.some(([id]) => id === draft.example)) example = draft.example;
+if (!local && params.get("s")) {
+  try { shared = await api("stages/" + encodeURIComponent(params.get("s"))); original = LY.fillDefaults(shared.layout); }
+  catch (e) { toast(e.status === 404 ? t("Ese escenario ya no existe. Te enseñamos uno de ejemplo.") : t("No se pudo cargar el montaje: {error}", { error: e.message }), "bad"); }
+  if (shared && shared.own) saved = { id: shared.id, name: shared.name };
+}
+try { original = original || (local ? LY.fillDefaults(await api("layout")) : await LY.loadStage(example)); }
 catch (e) { toast(t("No se pudo cargar el montaje: {error}", { error: e.message }), "bad"); original = LY.fillDefaults({}); }
-let L = LY.clone(original);
+let L = draft ? LY.fillDefaults(draft.layout) : LY.clone(original);
 let dirty = false;
+let changed = !!draft;                   // en la web: hay algo hecho que se perdería
 
 const SHAPES = [["line", "━", "Recta"], ["arc", "◠", "Arco"], ["circle", "◯", "Círculo"], ["corner", "┗", "Esquina en L"],
                 ["rect", "▭", "Rectángulo"], ["vline", "┃", "Vertical"], ["text", "A", "Texto"]];
@@ -179,23 +257,39 @@ stage.partColors();
 if (!local) LY.EXAMPLE_STAGES.forEach(([id, name]) => {
   const b = document.createElement("button");
   b.className = "btn"; b.dataset.stage = id; b.textContent = t(name);
-  b.setAttribute("aria-pressed", id === example ? "true" : "false");
+  b.setAttribute("aria-pressed", id === example && !shared ? "true" : "false");
   b.onclick = () => openExample(id);
   $("stages").appendChild(b);
 });
+const canLose = () => !changed || confirm(t("¿Seguro? Se pierden los cambios que has hecho."));
+function showShared() {
+  $("sharedInfo").hidden = !shared;
+  if (shared) $("sharedInfo").textContent = shared.own ? t("Tu escenario «{name}».", { name: shared.name })
+    : t("Escenario «{name}». Tócalo sin miedo: trabajas en una copia.", { name: shared.name });
+}
+showShared();
 async function openExample(id) {
+  if (!canLose()) return;
   let next;
   example = id;
   try { next = await LY.loadStage(id); }
   catch (e) { toast(t("No se pudo cargar el montaje: {error}", { error: e.message }), "bad"); return; }
   if (example !== id) return;                // se pulsó otro mientras cargaba
-  original = next;
+  original = next; shared = null;
+  history.replaceState(null, "", location.pathname);
+  showShared();
   document.querySelectorAll("#stages .btn").forEach(b => b.setAttribute("aria-pressed", b.dataset.stage === id ? "true" : "false"));
-  stage.setPov(null);
-  $("cancel").onclick();
+  await restart();
+}
+// Vuelve al escenario tal como se abrió, con la sala entera a la vista.
+async function restart() {
+  saved = shared && shared.own ? { id: shared.id, name: shared.name } : null;
+  setView("3d");
+  await $("cancel").onclick();
   stage.partColors();
   stage.fit();
 }
+$("reset").onclick = () => { if (canLose()) restart(); };
 window.mixlightStage = stage;            // (para las pruebas automáticas)
 
 // --- cambios ----------------------------------------------------------------------------------
@@ -203,7 +297,7 @@ let previewTimer = 0;
 function commit({ send = true } = {}) {
   LY.growRoom(L);
   stage.setLayout(L);
-  dirty = local;
+  dirty = local; changed = true;
   if (local) $("dirty").textContent = t("Hay cambios sin guardar");
   showPanel();
   if (local && send) { clearTimeout(previewTimer); previewTimer = setTimeout(preview, 250); }
@@ -400,13 +494,25 @@ $("cancel").onclick = async () => {
   L = LY.clone(original);
   stage.setLayout(L);
   stage.select([], ["strip", 0]);
-  dirty = false; $("dirty").textContent = "";
+  dirty = changed = false; $("dirty").textContent = "";
   showPanel();
   if (local) await preview();                 // las luces vuelven a donde estaban
 };
 window.addEventListener("beforeunload", (ev) => { if (dirty) { ev.preventDefault(); ev.returnValue = ""; } });
 stage.select([], ["strip", 0]);
 showPanel();
+if (!local) {
+  const openShare = setupShare({
+    stage, layout: () => L, example: () => example, current: () => saved,
+    saved: (x) => { saved = x; changed = false; if (shared && shared.id === x.id) { shared.name = x.name; original = LY.clone(L); showShared(); } },
+    removed: (id) => { if (saved && saved.id === id) { saved = null; changed = true; } if (shared && shared.id === id) { shared = null; history.replaceState(null, "", location.pathname); showShared(); } },
+  });
+  $("share").onclick = () => openShare();
+  if (params.has("guardar")) {
+    history.replaceState(null, "", location.pathname);
+    openShare(draft ? draft.name : "");
+  }
+}
 </script>
 </body>
 </html>

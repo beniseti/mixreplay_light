@@ -938,7 +938,8 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
                    "created_at": aware(user.created_at).isoformat(),
                    "sessions": [json.loads(cs.data or "{}") | {"cloud_id": cs.id}
                                 for cs in user.sessions if cs.status == "ready"],
-                   "light_demos": mixlight_demo.export(s, db, user)}
+                   "light_demos": mixlight_demo.export(s, db, user),
+                   "stages": mixlight_stages.export(s, db, user)}
             return JSONResponse(out, headers={"Content-Disposition": 'attachment; filename="mi-cuenta.json"'})
 
     @app.post("/api/v1/account/delete")
@@ -1461,7 +1462,9 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
     mixlight_shop.register(app)
     from . import mixlight_demo                 # demo «pon luces a tu sesión» (/mixlight/prueba/)
     mixlight_demo.register(app, auth, require_confirmed)
-    from . import mixlight; mixlight.register(app, auth)   # web de Mixlight (/mixlight), CLAUDE.md §19
+    from . import mixlight, mixlight_stages     # web de Mixlight (/mixlight), CLAUDE.md §19
+    mixlight_stages.register(app, auth, require_confirmed, mixlight.catalog)   # escenarios compartidos
+    mixlight.register(app, auth)
     app.add_middleware(i18n.LangMiddleware)     # el más externo: fija el idioma de toda la petición
     return app
 

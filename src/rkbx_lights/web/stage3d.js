@@ -28,6 +28,7 @@
 //                           gira la mirada (también con los botones que flotan en la escena)
 //   select(selection, focus), selection(), focus()
 //   rotateSelection(deg)    gira lo elegido (tiras, cabina, altavoces)
+//   snapshot(w, h)          foto de la sala en 3D (un <canvas>), sin rótulos ni placas
 //   resize()                recalcular el tamaño (también se hace solo con ResizeObserver)
 //   fx                      el LightFx interno (estado de los efectos)
 //   dispose()               libera WebGL y quita los eventos
@@ -442,9 +443,9 @@ export function createStage(target, layout, opts = {}) {
   }
 
   // Desde los ojos de alguien solo se ve la sala: fuera rótulos, placas y cables.
-  function hideExtras() {
-    itemGroup.children.forEach((m) => { m.visible = !pov || m.userData.kind === "object"; });
-    for (const g of [stripGroup, itemGroup]) g.traverse((m) => { if (m.isSprite) m.visible = !pov; });
+  function hideExtras(hide = !!pov) {
+    itemGroup.children.forEach((m) => { m.visible = !hide || m.userData.kind === "object"; });
+    for (const g of [stripGroup, itemGroup]) g.traverse((m) => { if (m.isSprite) m.visible = !hide; });
   }
 
   function setLayout(layout2) {
@@ -853,6 +854,45 @@ export function createStage(target, layout, opts = {}) {
     placeButtons();
   }
 
+  // Foto de la sala entera en 3D, sin rótulos ni placas: un <canvas> 2D de w × h (para compartirla).
+  function snapshot(w, h) {
+    const cam = new THREE.PerspectiveCamera(45, w / h, 0.05, 300), [W, D] = stageSize(L);
+    // lo más cerca que se puede sin que se salga nada: suelo, pared del fondo y media altura delante
+    const top = Math.max(2.4, Number(L.stage && L.stage.height_m) || 3.2), eye = new THREE.Vector3(W / 2, top * 0.3, D / 2);
+    const corners = [[0, 0, 0], [W, 0, 0], [0, 0, D], [W, 0, D], [0, top, 0], [W, top, 0], [0, top / 2, D], [W, top / 2, D]];
+    for (let m = 1; m < 200; m *= 1.04) {
+      cam.position.set(W / 2, eye.y + m * 0.55, eye.z + m * 0.84);
+      cam.lookAt(eye);
+      cam.updateMatrixWorld();
+      if (corners.every((c) => { const v = new THREE.Vector3(...c), q = v.clone().applyMatrix4(cam.matrixWorldInverse); v.project(cam); return q.z < 0 && Math.max(Math.abs(v.x), Math.abs(v.y)) < 0.96; })) break;
+    }
+    const walls = roomGroup.getObjectByName("walls"), grid = roomGroup.getObjectByName("grid"), front = roomGroup.getObjectByName("front");
+    const was = [walls, grid, front].map((g) => g && g.visible), ratio = renderer.getPixelRatio();
+    if (walls) walls.visible = true;
+    if (grid) grid.visible = false;
+    if (front) front.visible = false;
+    hideExtras(true);
+    coreMat.sizeAttenuation = haloMat.sizeAttenuation = true;
+    coreMat.size = 0.1; haloMat.size = 0.75;
+    coreMat.needsUpdate = haloMat.needsUpdate = true;
+    const out = document.createElement("canvas");
+    out.width = w; out.height = h;
+    try {
+      paint(performance.now());
+      renderer.setPixelRatio(1);
+      renderer.setSize(w, h, false);
+      renderer.render(scene, cam);
+      out.getContext("2d").drawImage(canvas, 0, 0, w, h);      // en el mismo fotograma: el búfer no se conserva
+    } finally {
+      [walls, grid, front].forEach((g, i) => { if (g) g.visible = was[i]; });
+      hideExtras();
+      coreMat.needsUpdate = haloMat.needsUpdate = true;
+      renderer.setPixelRatio(ratio);
+      resize();
+    }
+    return out;
+  }
+
   const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => resize()) : null;
   if (ro) ro.observe(container); else window.addEventListener("resize", resize);
 
@@ -867,7 +907,7 @@ export function createStage(target, layout, opts = {}) {
     applyCommand: (cmd) => fx.apply(cmd),
     setColors: (fn) => { colorFn = fn || null; },
     partColors: () => { colorFn = (_s, _l, z) => { const h = partColor(z); return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }; },
-    setView, fit, zoomBy, setPov,
+    setView, fit, zoomBy, setPov, snapshot,
     get pov() { return pov; },
     get eye() { return { x: persp.position.x, y: persp.position.y, z: persp.position.z, yaw, pitch }; },
     get zoom() { return zoomLevel(); },

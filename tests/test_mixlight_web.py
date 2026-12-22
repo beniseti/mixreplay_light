@@ -224,8 +224,8 @@ def test_info_catalog_and_demo_api(client):
     assert client.get("/mixlight/api/info").json()["logged_in"] is True
 
 
-def test_web_is_a_demo_that_saves_nothing(client):
-    """Decisión del usuario: la web es para toquetear. Mismo escenario para todos, sin guardar."""
+def test_web_starts_from_the_example_stage(client):
+    """La web es para toquetear: todos empiezan en el mismo escenario (guardar y compartir: test_mixlight_stages)."""
     from rkbx_lights.layout import normalize_layout
     example = mixlight.catalog()["default_layout"]
     login(client)
@@ -305,14 +305,14 @@ def test_dj_and_crowd_views_only_turn_the_camera(client):
         page.click("#vtop")
         page.wait_for_timeout(150)
         assert page.locator(".stage-pov:visible").count() == 0
-        # la web es una demo: sin «Mis tiras», «Efectos» ni «Guardar»; «Empezar de nuevo» vuelve al ejemplo
-        assert page.locator(".ml-nav a").all_inner_texts() == ["Escenario", "Vista previa"]
-        assert not page.locator("#save").is_visible()
-        assert page.inner_text("#cancel") == "Empezar de nuevo"
+        # en la web: sin «Mis tiras», «Efectos» ni «Guardar» del PC; «Reiniciar escenario» vuelve al ejemplo
+        assert page.locator(".ml-nav a").all_inner_texts() == ["Escenario", "Vista previa", "Con tu sesión"]
+        assert not page.locator("#save").is_visible() and not page.locator("#cancel").is_visible()
+        page.on("dialog", lambda d: d.accept())
         page.fill("#length", "100")
         page.dispatch_event("#length", "change")
         assert page.evaluate(layout) != before
-        page.click("#cancel")
+        page.click("#reset")
         assert page.evaluate(layout) == before
         assert not errors
         b.close()
@@ -343,7 +343,7 @@ def test_example_stages_fit_the_limits():
 
 
 def test_pick_an_example_stage(client):
-    """Selector de la web: cambia de escenario, «Empezar de nuevo» vuelve al elegido y Vista previa lo recuerda."""
+    """Selector de la web: cambia de escenario, «Reiniciar escenario» vuelve al elegido y Vista previa lo recuerda."""
     sync_api = pytest.importorskip("playwright.sync_api")
 
     def relay(route):
@@ -359,6 +359,7 @@ def test_pick_an_example_stage(client):
         page = b.new_page()
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("dialog", lambda d: d.accept())
         page.route("**/*", relay)
         page.goto("http://mix.test/mixlight/escenario/")
         page.wait_for_function("window.mixlightStage !== undefined")
@@ -373,11 +374,11 @@ def test_pick_an_example_stage(client):
             page.click('[data-pov="exit"]')
             page.click("#addSpeaker")                                         # nada se sale: la sala no crece
             assert lay()["stage"] == fresh["stage"] and len(lay()["objects"]) == len(fresh["objects"]) + 1
-            page.click("#cancel")
+            page.click("#reset")
             assert lay() == fresh
         page.goto("http://mix.test/en/mixlight/vista-previa/")
         page.wait_for_function("document.querySelector('#stages').value === 'rave'")
-        assert page.locator("#stages option").all_inner_texts() == ["Club", "Big club", "Rave"]
+        assert page.locator("#stages option").all_inner_texts() == ["Club", "Big club", "Rave", "Bedroom"]
         page.select_option("#stages", "club")
         page.wait_for_timeout(500)
         b.close()

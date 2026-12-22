@@ -263,6 +263,11 @@ EN: dict[str, str] = {
     "El archivo ocupa demasiado (máximo {gb} GB). Prueba en FLAC o MP3.":
         "The file is too big (maximum {gb} GB). Try FLAC or MP3.",
     "Ya has probado {n} sesiones en los últimos {days} días.": "You have already tried {n} sets in the last {days} days.",
+    "El escenario no es válido": "The stage isn't valid",
+    "La imagen no es válida": "The image isn't valid",
+    "Ponle un nombre al escenario": "Give the stage a name",
+    "Ya tienes {n} escenarios guardados. Borra alguno para guardar otro.":
+        "You already have {n} saved stages. Delete one to save another.",
     "La subida no ha terminado. Vuelve a intentarlo.": "The upload didn't finish. Please try again.",
     "Correo no válido": "Invalid email address",
     "La contraseña debe tener al menos {n} caracteres": "The password must be at least {n} characters long",

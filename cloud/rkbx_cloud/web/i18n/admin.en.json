@@ -125,5 +125,15 @@
  ">Luces: ${": ">Lights: ${",
  "\">Aceptan correos<": "\">Accept emails<",
  "tile(\"Aceptan correos comerciales\"": "tile(\"Accept marketing emails\"",
- "<span class=\"pill on\">correos<": "<span class=\"pill on\">emails<"
+ "<span class=\"pill on\">correos<": "<span class=\"pill on\">emails<",
+ "Escenarios de los usuarios": "Users' stages",
+ "data-tab=\"stages\">Escenarios</a>": "data-tab=\"stages\">Stages</a>",
+ "Los que han guardado en la web de Mixlight. Los marcados «Enviado» te los han mandado a ti. Cualquiera\n      con el enlace puede verlos; si uno no debe estar, bórralo.": "The ones saved on the Mixlight website. Those marked “Sent” were sent to you. Anyone\n      with the link can see them; if one shouldn't be there, delete it.",
+ "Todavía no hay ninguno.": "None yet.",
+ "¿Borrar este escenario? El enlace dejará de funcionar. No se puede deshacer.": "Delete this stage? Its link will stop working. This can't be undone.",
+ "Escenarios guardados": "Saved stages",
+ "<span class=\"warn\">Enviado</span>": "<span class=\"warn\">Sent</span>",
+ "\"visita\" : \"visitas\"": "\"visit\" : \"visits\"",
+ "rel=\"noopener\">Abrir</a>": "rel=\"noopener\">Open</a>",
+ "data-stage=\"${esc(x.id)}\">Borrar</button>": "data-stage=\"${esc(x.id)}\">Delete</button>"
 }

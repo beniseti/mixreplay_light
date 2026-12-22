@@ -1,0 +1,224 @@
+"""Escenarios guardados y compartidos en la web de Mixlight (rkbx_cloud.mixlight_stages)."""
+
+from __future__ import annotations
+
+import base64
+import copy
+import json
+
+import pytest
+
+pytest.importorskip("fastapi")
+
+from rkbx_cloud import mail, mixlight, mixlight_stages  # noqa: E402
+from rkbx_cloud.db import SharedStage, User  # noqa: E402
+from test_mixlight_web import CSRF, login, make_client  # noqa: E402
+
+API = "/mixlight/api/stages"
+JPEG = b"\xff\xd8\xff\xe0" + b"x" * 200
+IMAGE = "data:image/jpeg;base64," + base64.b64encode(JPEG).decode()
+
+
+@pytest.fixture
+def client(tmp_path):
+    return make_client(tmp_path)
+
+
+def layout():
+    return copy.deepcopy(mixlight.catalog()["default_layout"])
+
+
+def save(c, **kw):
+    return c.post(API, json={"name": "Mi sala", "layout": layout(), "image": IMAGE, **kw}, headers=CSRF)
+
+
+def test_save_needs_a_confirmed_account(client):
+    assert client.get(API).json()["logged_in"] is False
+    assert save(client).status_code == 401
+    login(client)
+    with client.app.state.sessionmaker() as db:
+        db.query(User).one().email_confirmed_at = None
+        db.commit()
+    assert save(client).json()["code"] == "email_unconfirmed"
+    assert client.post(API, json={"name": "x", "layout": layout()}).status_code == 403          # sin la cabecera CSRF
+
+
+def test_share_link_open_edit_and_delete(client, tmp_path):
+    login(client)
+    st = save(client).json()
+    assert st["url"] == f"http://testserver/mixlight/e/{st['id']}" and st["image"].split("?")[0] == st["url"] + ".jpg"
+    guest, other = type(client)(client.app, follow_redirects=False), type(client)(client.app)
+    r = guest.get(f"/mixlight/e/{st['id']}")
+    assert r.status_code == 302 and r.headers["location"].startswith(f"/mixlight/escenario/?s={st['id']}")
+    assert guest.get(f"/mixlight/e/{st['id']}", headers={"accept-language": "en-GB"}).headers["location"].startswith("/en/")
+    img = guest.get(f"/mixlight/e/{st['id']}.jpg")
+    assert img.content == JPEG and img.headers["content-type"] == "image/jpeg"
+    page = guest.get(f"/mixlight/escenario/?s={st['id']}").text
+    assert 'property="og:title" content="Mi sala · Mixlight"' in page and st["image"] in page
+    got = guest.get(f"{API}/{st['id']}").json()
+    assert got["own"] is False and got["name"] == "Mi sala" and len(got["layout"]["strips"]) == len(layout()["strips"])
+    assert "email" not in json.dumps(got)
+    assert client.get(f"{API}/{st['id']}").json()["own"] is True
+    assert client.get(API).json()["stages"][0]["views"] == 1                     # las del dueño no cuentan
+    # otro usuario no puede cambiarlo ni borrarlo
+    login(other, "otra@example.com")
+    body = {"name": "Hackeado", "layout": layout()}
+    assert other.put(f"{API}/{st['id']}", json=body, headers=CSRF).status_code == 404
+    assert other.delete(f"{API}/{st['id']}", headers=CSRF).status_code == 404
+    r = client.put(f"{API}/{st['id']}", json=body | {"name": "Sala 2"}, headers=CSRF).json()
+    assert r["name"] == "Sala 2" and r["image"] is None and guest.get(f"/mixlight/e/{st['id']}.jpg").status_code == 404
+    assert client.get("/api/v1/account/export").json()["stages"][0]["name"] == "Sala 2"
+    assert client.delete(f"{API}/{st['id']}", headers=CSRF).status_code == 200
+    assert guest.get(f"{API}/{st['id']}").status_code == 404 and "og:title" not in guest.get(f"/mixlight/escenario/?s={st['id']}").text
+    assert not list((tmp_path / "files").rglob("*.jpg"))
+
+
+def test_only_drawable_fields_are_kept(client):
+    """El enlace lo ve cualquiera: fuera direcciones de las placas y claves desconocidas."""
+    login(client)
+    lay = layout()
+    lay["controllers"][0] |= {"address": "192.168.1.50", "id": "a1b2c3", "name": "<b>Casa</b>\x00"}
+    lay["strips"][0] |= {"nota": "secreto", "x": 99, "shape": "rara"}
+    lay["stage"]["look"] = "otro"
+    lay["extra"] = {"a": 1}
+    sid = save(client, layout=lay, name="<script>alert(1)</script>").json()["id"]
+    out = client.get(f"{API}/{sid}").json()["layout"]
+    assert set(out) == {"strips", "stage", "controllers", "objects"}
+    assert set(out["controllers"][0]) <= {"name", "x", "y"} and "192.168" not in json.dumps(out)
+    assert out["strips"][0]["x"] == 1 and out["strips"][0]["shape"] == "line" and "nota" not in out["strips"][0]
+    assert "look" not in out["stage"]
+    assert "<script>alert(1)" not in client.get(f"/mixlight/escenario/?s={sid}").text
+
+
+def test_every_example_survives_unchanged():
+    from pathlib import Path
+    web = Path(mixlight.__file__).parents[2] / "src/rkbx_lights/web"
+    for f in web.glob("example_*.json"):
+        lay = json.loads(f.read_text(encoding="utf-8"))
+        out = mixlight_stages.clean_layout(lay, mixlight.catalog())
+        assert out["objects"] == lay["objects"] and out["stage"] == lay["stage"] and out["controllers"] == lay["controllers"]
+        for a, b in zip(lay["strips"], out["strips"], strict=True):
+            assert a.items() <= (b | {"reverse": b["reverse"]}).items(), f.name
+
+
+@pytest.mark.parametrize("bad", [
+    {"layout": None}, {"layout": {"strips": []}}, {"layout": {"strips": [1]}}, {"layout": {"strips": [{"leds": "x"}]}},
+    {"layout": {"strips": [{}] * 33}}, {"layout": {"strips": [{}], "objects": [{"kind": "bomba"}]}}, {"name": " \x00 "},
+    {"image": "data:image/svg+xml;base64,AAAA"}, {"image": "data:image/jpeg;base64,PHN2Zz4="}])
+def test_bad_stages_are_rejected(client, bad):
+    login(client)
+    assert save(client, **bad).status_code == 400
+    raw = '{"name": "x", "layout": {"strips": [{"x": NaN}]}}'
+    assert client.post(API, content=raw, headers=CSRF).status_code == 400
+    assert client.get(API).json()["stages"] == []
+
+
+def test_limits(client, monkeypatch):
+    login(client)
+    monkeypatch.setattr(mixlight_stages, "MAX_PER_USER", 2)
+    assert [save(client).status_code for _ in range(3)] == [201, 201, 409]
+    assert client.post(API, content=b" " * (mixlight_stages.MAX_BODY + 1), headers=CSRF).status_code == 413
+
+
+def test_send_to_mixlight_and_admin_panel(client, monkeypatch):
+    sent = []
+    monkeypatch.setattr(mail, "send", lambda s, to, subject, body: sent.append((to, subject, body)) or True)
+    login(client)
+    save(client)
+    assert not sent                                                              # guardar no avisa
+    sid = save(client, name="Para el bar", send=True, message="Son 40 m²\n¿Precio?").json()["id"]
+    to, subject, text = sent[-1]
+    assert to == client.app.state.settings.support_email and "Para el bar" in subject
+    assert "dj@example.com" in text and f"/mixlight/e/{sid}" in text and "40 m²\n¿Precio?" in text
+    assert client.get("/api/v1/admin/stages").status_code == 403
+    assert client.delete(f"/api/v1/admin/stages/{sid}", headers=CSRF).status_code == 403
+    with client.app.state.sessionmaker() as db:
+        db.query(User).one().is_admin = True
+        db.commit()
+    rows = {r["name"]: r for r in client.get("/api/v1/admin/stages").json()["stages"]}
+    assert rows["Para el bar"]["sent"] and rows["Para el bar"]["email"] == "dj@example.com" and not rows["Mi sala"]["sent"]
+    assert client.get("/api/v1/admin/metrics").json()["stages"] == 2
+    assert client.delete(f"/api/v1/admin/stages/{sid}", headers=CSRF).status_code == 200
+    assert client.get(f"{API}/{sid}").status_code == 404
+
+
+def test_deleted_with_the_account(client, tmp_path):
+    login(client)
+    save(client)
+    assert client.post("/api/v1/account/delete", json={"password": "secreto123"}, headers=CSRF).status_code == 200
+    with client.app.state.sessionmaker() as db:
+        assert db.query(SharedStage).count() == 0
+    assert not list((tmp_path / "files").rglob("*.jpg"))
+
+
+def test_buttons_in_the_browser(client):
+    """Reiniciar; guardar sin cuenta conserva lo hecho al volver; el enlace guardado se abre con todo."""
+    sync_api = pytest.importorskip("playwright.sync_api")
+
+    def relay(route):
+        req = route.request
+        headers = {k: v for k, v in req.headers.items() if k in ("content-type", "x-requested-with", "accept")}
+        r = client.request(req.method, req.url.replace("http://mix.test", ""), content=req.post_data_buffer, headers=headers)
+        route.fulfill(status=r.status_code, body=r.content, headers={"content-type": r.headers.get("content-type", "")})
+
+    with sync_api.sync_playwright() as p:
+        try:
+            b = p.chromium.launch()
+        except Exception as exc:  # noqa: BLE001 - sin Chromium instalado
+            pytest.skip(f"sin Chromium para Playwright: {exc}")
+        page = b.new_page(viewport={"width": 1280, "height": 860})
+        errors, asked = [], []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("dialog", lambda d: (asked.append(d.message), d.accept()))
+        page.route("**/*", relay)
+        ready = lambda: page.wait_for_function("window.mixlightStage !== undefined")  # noqa: E731
+        lay = lambda: page.evaluate("window.mixlightStage.getLayout()")  # noqa: E731
+        page.goto("http://mix.test/mixlight/escenario/")
+        ready()
+        fresh = lay()
+        page.click("#reset")
+        assert not asked                                   # sin cambios no pregunta
+        page.click("#addSpeaker")
+        page.click("#reset")
+        assert len(asked) == 1 and lay() == fresh
+        page.click("#addSpeaker")
+        mine = lay()
+        page.click("#share")
+        page.wait_for_selector("#shOut:visible")
+        page.click("#shSignup")
+        page.wait_for_url("**/entrar?registro=1&next=*")
+        assert "guardar%3D1" in page.url
+        login(client)
+        page.goto("http://mix.test/mixlight/escenario/?guardar=1")
+        ready()
+        page.wait_for_selector("#shForm:visible")
+        assert lay() == mine
+        page.wait_for_selector("#logout", state="attached")
+        assert page.inner_text("#shTitle").lower() == "guardar y compartir"        # «Cerrar sesión» va arriba, no aquí
+        page.fill("#shName", "Mi garaje")
+        page.click("#shSave")
+        page.wait_for_selector("#shDone:visible")
+        url = page.input_value("#shUrl")
+        assert "wa.me" in page.get_attribute("#shWa", "href") and page.inner_text("#shList a") == "Mi garaje"
+        sid = url.rsplit("/", 1)[1]
+        img = client.get(f"/mixlight/e/{sid}.jpg").content
+        assert img[:3] == b"\xff\xd8\xff" and len(img) > 10_000
+        with page.expect_download() as d:
+            page.click("#shImage")
+        assert d.value.suggested_filename == "mixlight.jpg"
+        page.click("#shClose")
+        page.goto(f"http://mix.test/mixlight/escenario/?s={sid}")
+        ready()
+        assert len(lay()["objects"]) == len(mine["objects"]) and "Mi garaje" in page.inner_text("#sharedInfo")
+        page.click("#share")
+        page.wait_for_selector("#shForm:visible")
+        assert page.inner_text("#shSave") == "Guardar cambios"
+        page.click("#shClose")
+        page.click('[data-stage="rave"]')
+        page.wait_for_function("window.mixlightStage.getLayout().stage.width_m === 26")
+        assert "?" not in page.url and not page.locator("#sharedInfo").is_visible()
+        page.goto("http://mix.test/mixlight/escenario/?s=000000000000")
+        ready()
+        assert lay()["strips"] and "ya no existe" in page.inner_text("#ml-toast")
+        b.close()
+    assert not errors

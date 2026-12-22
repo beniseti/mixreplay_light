@@ -248,6 +248,21 @@ class LightDemo(Base):
     result: Mapped[str | None] = mapped_column(Text)                     # {"mix", "show"} de rkbx_lights.set_show
 
 
+class SharedStage(Base):
+    """Escenario hecho en la web (/mixlight/escenario/) y guardado para compartirlo con un enlace."""
+    __tablename__ = "shared_stages"
+    id: Mapped[str] = mapped_column(String(24), primary_key=True)        # va en el enlace: /mixlight/e/<id>
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(60))
+    layout: Mapped[str] = mapped_column(Text)
+    has_image: Mapped[bool] = mapped_column(Boolean, default=False)
+    views: Mapped[int] = mapped_column(Integer, default=0)
+    message: Mapped[str | None] = mapped_column(Text)                    # lo que escribe al enviárnoslo
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
 def make_engine(url: str):
     kw = {}
     if url.startswith("sqlite"):

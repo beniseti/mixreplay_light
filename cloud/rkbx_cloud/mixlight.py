@@ -10,7 +10,8 @@ cuenta (cookie de MixReplay). Rutas:
   que enlazan esos documentos (``/mixlight/diy/files/…``).
 - ``/mixlight/static/…``: archivos compartidos con la página local del PC (``src/rkbx_lights/web``,
   ``MIXLIGHT_WEB_DIR``): solo extensiones permitidas y sin salir de la carpeta.
-- ``/mixlight/escenario/`` y ``vista-previa/``: demo para probar, no guarda nada
+- ``/mixlight/escenario/`` y ``vista-previa/``: demo para probar; el escenario se puede guardar y compartir
+  con un enlace (:mod:`.mixlight_stages`)
   (``<MIXLIGHT_WEB_DIR>/<nombre>.html``; 404 si no existe). «Mis tiras» y «Efectos» solo están en el
   PC; aquí sus direcciones llevan al escenario.
 - ``/mixlight/descargar``: cuenta el clic con su origen (:mod:`.sources`) y lleva a ``MIXLIGHT_DOWNLOAD_URL``.
@@ -32,7 +33,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from starlette.exceptions import HTTPException
 
-from . import i18n, mixlight_demo, sources
+from . import i18n, mixlight_demo, mixlight_stages, sources
 from .service import ServiceError
 
 WEB = Path(__file__).with_name("web")
@@ -227,6 +228,9 @@ def register(app: FastAPI, auth: Callable) -> None:
             html = i18n.translate_html(src.read_text(encoding="utf-8"),
                                        i18n.load_pairs(src.parent / "i18n" / f"{src.stem}.en.json"))
             html = html.replace("{{LANGS}}", lang_switch(here(request))).replace("{{BRAND}}", escape(s.brand_name))
+            if slug == "escenario" and request.query_params.get("s"):      # escenario compartido: vista previa en redes
+                with Session_() as db:
+                    html = html.replace("</head>", mixlight_stages.og_tags(s, db, request.query_params["s"]) + "</head>", 1)
             resp = _send(html)
             resp.headers["Cache-Control"] = "no-store"
             return resp
@@ -311,7 +315,7 @@ def register(app: FastAPI, auth: Callable) -> None:
             return api_json({"session": service.session_json_for_review(cs), "mix": mix,
                              "audio_url": f"/demo/audio/{cs.id}" if "audio" in (cs.files or {}) else None})
 
-    # La web es una demo (decisión del usuario): todos ven el escenario de ejemplo y no se guarda nada.
+    # Todos empiezan en el escenario de ejemplo; los guardados están en api/stages (mixlight_stages.py).
     @app.get(BASE + "/api/layout")
     def ml_get_layout():
         return api_json({"layout": catalog()["default_layout"], "saved": False})

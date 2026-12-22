@@ -3,7 +3,7 @@
 "use strict";
 (async function () {
   const head = ["#logoutSlot", "header .right", "header .row", "header .wrap", "header", ".ml-top"]
-    .map((q) => document.querySelector(q)).find(Boolean);
+    .map((q) => [...document.querySelectorAll(q)].find((e) => !e.closest("dialog"))).find(Boolean);
   if (!head || /\/(entrar|login)$/.test(location.pathname)) return;
   let s = null;
   try { s = await (await fetch("/api/v1/session", {credentials: "same-origin"})).json(); } catch (e) { return; }
