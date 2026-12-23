@@ -14,7 +14,7 @@
   <section class="hero">
     <span class="kicker">Tienda · controladores a medida</span>
     <h1>Tu escenario, listo para encender</h1>
-    <p>Cada controlador lleva su propia fuente y hasta 4 tiras. Elige el largo y la forma de cada tira y calculamos el resto: cuántos controladores, la potencia de cada fuente y el precio.</p>
+    <p>Cada controlador lleva su propia fuente y tiene 4 salidas, una tira en cada una. Las tiras rectas se pueden dividir en partes, cada una con su efecto. Añade los controladores que necesites; calculamos la potencia de cada fuente y el precio.</p>
   </section>
   <section class="print3d">
     <span class="tag on">Impreso en 3D</span>
@@ -106,7 +106,7 @@ const PIECE = {line: "Recta", curve: "Curva", corner: "Esquina", length: "Largo"
 const P = 15;                                       // cm de cada pieza impresa (10.4-10.5: siempre múltiplos de 15)
 const snap = (cm) => Math.max(P, Math.round((Number(cm) || P) / P) * P);
 const STRAIGHT = ["line", "vline"];
-const MAX_PARTS = 8, MAX_ZONES = 64;                // como layout.js: partes por tira y en todo el montaje
+const MAX_PARTS = 8;                                // como layout.js: partes por tira
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const partsOf = (s) => clamp(Math.round(Number(s.segments) || 1), 1, MAX_PARTS);
 
@@ -159,7 +159,7 @@ function renderBuilder() {
   $("builder").innerHTML = LAYOUT.controllers.map((_, c) => {
     const own = LAYOUT.strips.map((s, i) => [s, i]).filter(([s]) => s.controller === c);
     return `<div class="ctrl"><div class="row" style="justify-content:space-between">
-        <h3>Controlador ${c + 1}</h3><span class="small muted">${own.length} de ${max} tiras</span></div>
+        <h3>Controlador ${c + 1}</h3><span class="small muted">${own.length} de ${max} salidas ocupadas</span></div>
       <div class="small" data-power="${c}"></div>
       ${OPTS.mic ? `<label class="micopt"><input type="checkbox" data-mic="${c}" ${LAYOUT.controllers[c].mic === true ? "checked" : ""}>
         <span><b>Con micrófono</b> <span class="muted">Se encaja en la placa. Las luces siguen lo que suena en la sala, sin conectarse a tu programa de DJ. <a href="${PFX}/mixlight/#microfono">Cómo funciona</a></span></span></label>` : ""}
@@ -174,7 +174,6 @@ function renderBuilder() {
       <div class="row">${own.length < max ? `<button type="button" data-addstrip="${c}">＋ Añadir tira</button>` : ""}
         ${LAYOUT.controllers.length > 1 ? `<button type="button" class="danger" data-delctrl="${c}">Quitar controlador</button>` : ""}</div></div>`;
   }).join("");
-  $("addCtrl").disabled = LAYOUT.controllers.length >= 4;
   const redo = () => { renderBuilder(); recalc(); };
   $("builder").querySelectorAll("[data-i]").forEach((el) => {
     const i = +el.dataset.i, s = LAYOUT.strips[i], get = (f) => el.querySelector(`[data-f="${f}"]`);
@@ -192,7 +191,7 @@ function renderBuilder() {
     const num = (f) => Math.min(2000, snap(get(f).value));
     const set = (f, fn) => { if (get(f)) get(f).onchange = () => { fn(); delete s.leds; delete s.pixels; fitStrip(s); redo(); }; };
     set("length", () => { s.length_cm = num("length"); });
-    set("parts", () => { s.segments = clamp(Math.round(Number(get("parts").value)) || 1, 1, maxParts(s)); });
+    set("parts", () => { s.segments = clamp(Math.round(Number(get("parts").value)) || 1, 1, MAX_PARTS); });
     set("gap", () => { s.gap_cm = Number(get("gap").value) || 0; });
     set("piece", () => { s.piece_deg = Number(get("piece").value); });
     set("angle", () => { s.bend = Number(get("angle").value); });
@@ -265,7 +264,6 @@ function fitStrip(s) {
   return s;
 }
 // Partes que aún caben en esta tira: 8 como mucho y 64 en todo el montaje
-const maxParts = (s) => clamp(MAX_ZONES - LAYOUT.strips.reduce((n, x) => n + (x === s ? 0 : partsOf(x)), 0), 1, MAX_PARTS);
 function partsLine(s) {
   const n = partsOf(s), gap = Number(s.gap_cm) || 0, L = lengthOf(s);
   if (n < 2 || !gap || s.shape === "text" || s.shape === "chain") return "";
@@ -293,7 +291,7 @@ function sizeFields(s) {
   }
   if (shape === "rect") { const [w, h] = rectSides(s); return n("rect_w", "Largo (cm)", w) + n("rect_h", "Alto (cm)", h) + total; }
   return `<label class="f">Largo (cm)<input type="number" data-f="length" min="${P}" max="2000" step="${s.gap_cm ? P * partsOf(s) : P}" value="${lengthOf(s)}"></label>`
-    + `<label class="f">Partes<input type="number" data-f="parts" min="1" max="${maxParts(s)}" step="1" value="${partsOf(s)}" title="Trozos iguales; cada uno puede llevar su propio efecto"></label>`
+    + `<label class="f">Partes<input type="number" data-f="parts" min="1" max="${MAX_PARTS}" step="1" value="${partsOf(s)}" title="Trozos iguales; cada uno puede llevar su propio efecto"></label>`
     + (partsOf(s) > 1 ? `<label class="f">Cable entre partes (cm)<input type="number" data-f="gap" min="0" max="1000" step="5" value="${Number(s.gap_cm) || 0}" title="0 = van pegadas"></label>` : "");
 }
 

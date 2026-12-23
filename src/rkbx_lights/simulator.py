@@ -97,7 +97,7 @@ class LightSimulator:
         assert self._udp is not None
         while not self._stop.is_set():
             try:
-                data, _ = self._udp.recvfrom(4096)
+                data, _ = self._udp.recvfrom(65535)       # el montaje entero de muchas placas
             except socket.timeout:
                 continue
             except OSError:

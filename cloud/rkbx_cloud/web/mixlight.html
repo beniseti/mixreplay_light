@@ -70,7 +70,8 @@
   .tags span.t2 { color: var(--ml-warm-white); }
 
   /* Montaje */
-  .limits { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 24px 16px; margin-bottom: 48px; }
+  .limits { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px 16px; }
+  .limits + .note { margin-bottom: 48px; }
   .limits div b { display: block; font: 600 clamp(44px, 3.6vw, 64px)/1.1 var(--ml-font-display); letter-spacing: -.02em; color: var(--ml-amber); }
   .limits div span { font-size: 14px; color: var(--ml-muted); }
   .shapes { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 16px; }
@@ -89,6 +90,11 @@
   .need { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; }
   .need h3 { margin-bottom: 10px; }
   .need p { margin: 0 0 10px; color: var(--ml-muted); font-size: 15px; }
+  .vers summary { cursor: pointer; font-size: 15px; color: var(--ml-amber); }
+  .vers dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 20px; margin: 12px 0 0; padding: 16px;
+             border: 1px solid var(--ml-line); border-radius: var(--ml-radius); background: var(--ml-panel); font-size: 14px; }
+  .vers dt { font-weight: 500; } .vers dd { margin: 0; color: var(--ml-muted); }
+
 
   .download { text-align: left; }
   .download .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 24px; }
@@ -105,7 +111,7 @@
     .steps, .mic { grid-template-columns: 1fr; }
     .steps > div { border-right: 0; border-bottom: 1px solid var(--ml-line); }
     .steps > div:last-child { border-bottom: 0; }
-    .limits { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .limits { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .shapes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .mods, .need { grid-template-columns: minmax(0, 1fr); }
   }
@@ -115,7 +121,7 @@
     section { padding: 56px 0; } .hero { padding: 32px 0 48px; }
     .rig { padding: 12px; } .rig canvas { height: 200px; }
     .cta .btn { flex: 1 1 100%; justify-content: center; }
-    .fx, .limits { gap: 12px; } .limits { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .fx, .limits { gap: 12px; }
     .fx article { padding: 12px; } .fx h3 { font-size: 17px; } .fx p { font-size: 13px; line-height: 1.5; }
     .shapes { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
   }
@@ -178,6 +184,7 @@
       <p>Cada tira se divide en partes (zonas) y se coloca en un plano de la sala visto desde arriba. La ola y la persecución cruzan la sala de izquierda a derecha según esa posición.</p>
     </header>
     <div class="limits" id="limits"></div>
+    <p class="note">Cada controlador tiene 4 salidas, con una tira en cada una. Esa tira se puede dividir en partes, seguidas o separadas con cable, y cada parte hace su propio efecto. Añade los controladores que necesites: todos trabajan juntos, como si fueran uno.</p>
     <div class="shapes" id="shapes"></div>
   </div>
 </section>
@@ -199,8 +206,12 @@
       <p>Mixlight es un programa independiente: no necesita nada más que tu programa de DJ y una cuenta gratis.</p>
     </header>
     <div class="need">
-      <div><h3>Tu programa de DJ</h3><p>Funciona con versiones concretas de Rekordbox, Serato DJ y Mixxx. VirtualDJ está en pruebas y necesita su licencia Pro. Si tu mesa o controladora se sincroniza con el programa, pinchas como siempre y las luces se ejecutan desde el ordenador.</p><p>Mixlight necesita leer la posición y el fader de los decks. Si tu versión no los da, las luces pueden seguir la música con el <a href="#microfono">modo micrófono</a>, que calcula los BPM de lo que suena.</p><p><a href="/?web=1#compatibilidad">Ver las versiones compatibles</a></p></div>
-      <div><h3>El controlador Mixlight</h3><p>La placa montada, probada y con el programa cargado. Hasta 4 controladores en la misma red; cada uno con sus tiras.</p><p>Se une a la Wi-Fi de casa o, si no la encuentra, crea la suya.</p></div>
+      <div><h3>Tu programa de DJ</h3><p>Funciona con versiones concretas de Rekordbox, Serato DJ y Mixxx. VirtualDJ está en pruebas y necesita su licencia Pro. Si tu mesa o controladora se sincroniza con el programa, pinchas como siempre y las luces se ejecutan desde el ordenador.</p><p>Mixlight necesita leer la posición y el fader de los decks. Si tu versión no los da, las luces pueden seguir la música con el <a href="#microfono">modo micrófono</a>, que calcula los BPM de lo que suena.</p><details class="vers" id="vers"><summary>Versiones compatibles</summary><dl>
+        <dt>Rekordbox</dt><dd id="vRekordbox">Cargando…</dd>
+        <dt>Serato DJ</dt><dd id="vSerato">Cargando…</dd>
+        <dt>Mixxx</dt><dd>Todas las versiones</dd>
+        <dt>VirtualDJ</dt><dd>En pruebas, con licencia Pro</dd></dl></details></div>
+      <div><h3>El controlador Mixlight</h3><p>La placa montada, probada y con el programa cargado. Tiene 4 salidas para tiras y puedes juntar los controladores que necesites en la misma red.</p><p>Se une a la Wi-Fi de casa o, si no la encuentra, crea la suya, que admite hasta 8 controladores.</p></div>
       <div><h3>Tiras LED</h3><p>Tiras de 12 V cortadas a la medida de tu escenario, con su fuente. En la tienda eliges las tiras, el acabado y ves el precio.</p><p><a href="/mixlight/tienda/">Configurar el controlador</a></p></div>
     </div>
   </div>
@@ -236,8 +247,8 @@
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const T = {
     background: "De fondo", temporary: "Temporal", beat: "Al beat", open: "Abrir",
-    none: "ninguno", boards: "controladores", perBoard: "tiras por controlador", strips: "tiras en total",
-    zones: "zonas", pixels: "puntos de luz por tira", parts: "partes por tira",
+    none: "ninguno", outputs: "salidas por controlador", parts: "partes por salida",
+    zones: "zonas por controlador", pixels: "puntos de luz por salida",
   };
 
   // Tamaño del lienzo según su caja (nitidez en pantallas de alta densidad)
@@ -268,6 +279,14 @@
   }
 
 
+  // ---- Versiones compatibles: las que tienen offsets publicados, de la más nueva a la más antigua
+  const newest = (vs) => (vs || []).slice().sort((a, b) => b.localeCompare(a, undefined, {numeric: true}));
+  fetch("/api/v1/offsets").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((d) => {
+    const show = (id, vs) => { $(id).textContent = newest(vs).join(", ") || "Ninguna todavía"; };
+    show("vRekordbox", d.versions);
+    show("vSerato", ((d.software || {}).serato || {}).versions);
+  }).catch(() => { for (const id of ["vRekordbox", "vSerato"]) $(id).textContent = "No se pudo cargar la lista"; });
+
   fetch("/mixlight/api/catalog").then((r) => r.json()).then((cat) => {
     const fxById = Object.fromEntries(cat.effects.map((e) => [e.id, e]));
     const fxName = (id) => id ? L((fxById[id] || {}).name) || id : T.none;
@@ -297,8 +316,8 @@
 
     // ---- Montaje: límites y formas
     const lim = cat.limits;
-    $("limits").innerHTML = [[lim.boards, T.boards], [lim.strips_per_board, T.perBoard], [lim.strips, T.strips],
-      [lim.zones, T.zones], [lim.pixels_per_strip, T.pixels], [lim.segments_per_strip, T.parts]]
+    $("limits").innerHTML = [[lim.strips_per_board, T.outputs], [lim.segments_per_strip, T.parts],
+      [lim.strips_per_board * lim.segments_per_strip, T.zones], [lim.pixels_per_strip, T.pixels]]
       .map(([n, t]) => `<div><b>${n}</b><span>${esc(t)}</span></div>`).join("");
     $("shapes").innerHTML = cat.shapes.map((s) => `<figure title="${esc(L(s.description))}"><canvas data-shape="${esc(s.id)}"></canvas><figcaption>${esc(L(s.name))}</figcaption></figure>`).join("");
     const WORD = [[[.1, .66], [.1, .34], [.2, .5], [.3, .34], [.3, .66]], [[.42, .34], [.42, .66]],       // M I X

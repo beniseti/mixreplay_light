@@ -150,7 +150,10 @@ def test_boards_split_and_warnings():
     assert r["strips"][5]["controller"] == 3
     assert sum(x["qty"] for x in r["lines"] if x["kind"] == "psu") == 4      # cada controlador, su fuente
     many = sp.quote({"strips": [{"length_cm": 30}] * 40}, None, st)
-    assert len(many["strips"]) == 32 and "too_many_strips" in {w["code"] for w in many["warnings"]}
+    assert len(many["strips"]) == 40 and many["boards"] == 10      # 4 por controlador, los que hagan falta
+    assert {w["code"] for w in many["warnings"]} == {"board_split"}
+    many = sp.quote({"strips": [{"length_cm": 30}] * 260}, None, st)
+    assert len(many["strips"]) == 256 and "too_many_strips" in {w["code"] for w in many["warnings"]}
 
 
 def test_each_controller_has_its_own_supply():

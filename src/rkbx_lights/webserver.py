@@ -158,7 +158,7 @@ class LightsWebServer:
         from .commands import LightCommand
         if not isinstance(cmd, dict) or not isinstance(cmd.get("fx"), str) or not cmd["fx"].strip():
             raise ValueError("falta «fx»")
-        if cmd["fx"] in ("layout", "hello"):
+        if cmd["fx"] in ("layout", "map", "hello"):
             raise ValueError("el montaje se cambia con api/layout")
         params = {k: v for k, v in cmd.items() if k != "fx"}
         return bool(self.lights.sender.send(LightCommand(cmd["fx"].strip(), params)))

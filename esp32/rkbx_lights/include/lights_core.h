@@ -14,9 +14,39 @@ struct RGB {
 constexpr int MAX_STRIPS = 8;           // tiras (una salida RMT y un pin cada una)
 constexpr int MAX_SECTIONS = 8;         // segmentos por tira
 constexpr int MAX_PIXELS = 1000;        // píxeles direccionables por tira
-constexpr int MAX_ZONES = 64;           // máscara de 64 bits (zonas de TODAS las placas)
-constexpr int MAX_GLOBAL_STRIPS = 32;   // tiras de todas las placas juntas (varios ESP32)
-constexpr uint64_t ALL_ZONES = ~(uint64_t)0;
+constexpr int MAX_LOCAL_ZONES = MAX_STRIPS * MAX_SECTIONS;   // zonas de esta placa
+// Todas las placas juntas (pedido del usuario, 23 diciembre 2026: sin límite de 4 controladores). El tope es
+// solo memoria: 256 tiras y 2048 zonas = 64 controladores con sus 4 salidas y 8 partes en cada una.
+constexpr int MAX_GLOBAL_STRIPS = 256;
+constexpr int MAX_ZONES = 2048;
+// Un comando no lleva el montaje de tantas tiras: los datos comunes llegan en trozos (Fx::Map).
+constexpr int CHUNK_STRIPS = 32;
+constexpr int CHUNK_ZONES = 64;
+
+// Conjunto de zonas (numeración común a todas las placas, bit 0 = zona 1).
+struct ZoneSet {
+  uint32_t w[MAX_ZONES / 32];
+  ZoneSet(uint64_t first64 = 0) {
+    for (uint32_t& v : w) v = 0;
+    w[0] = (uint32_t)first64;
+    w[1] = (uint32_t)(first64 >> 32);
+  }
+  static ZoneSet all() {
+    ZoneSet z;
+    for (uint32_t& v : z.w) v = 0xFFFFFFFFu;
+    return z;
+  }
+  bool test(int i) const { return i >= 0 && i < MAX_ZONES && ((w[i >> 5] >> (i & 31)) & 1u); }
+  void set(int i) { if (i >= 0 && i < MAX_ZONES) w[i >> 5] |= 1u << (i & 31); }
+  bool any() const {
+    for (uint32_t v : w) if (v) return true;
+    return false;
+  }
+  bool operator==(const ZoneSet& o) const {
+    for (int i = 0; i < MAX_ZONES / 32; ++i) if (w[i] != o.w[i]) return false;
+    return true;
+  }
+};
 
 // Montaje de una tira (pedido del usuario: poder cambiar tiras, segmentos y LEDs sin reprogramar).
 struct StripLayout {
@@ -62,6 +92,7 @@ enum class Fx : uint8_t {
   Follow,                                                              // se persigue a sí misma y acaba en strobe
   Sync,                                                                // re-alinear el beat
   Layout,                                                              // cambiar el montaje
+  Map,                                                                 // más datos comunes de un montaje grande (trozos)
   Brightness,                                                          // intensidad máxima
   Mic,                                                                 // modo micrófono (on / off / auto)
   Jump                                                                 // luces fijas que saltan a izquierda y derecha (prueba)
@@ -83,7 +114,7 @@ struct Command {
   float floor = -1;     // <0 = no indicado; 0..1 brillo de la parte «apagada» (0 = oscuridad total)
   uint32_t durMs = 0;
   uint32_t periodMs = 0;
-  uint64_t zoneMask = ALL_ZONES;
+  ZoneSet zoneMask = ZoneSet::all();
   float level = -1;     // Fx::Brightness: intensidad máxima 0..100 %
   float flash = -1;     // Fx::Brightness: intensidad de los destellos (flash, strobe) 0..100 %; <0 = no indicada
   float boost = -1;     // flash / strobe: intensidad propia de este destello 0..100 %; <0 = la de los destellos
@@ -105,11 +136,13 @@ struct Command {
   bool hasGeometry = false;
   StripGeometry geometry[MAX_STRIPS] = {};
   // Varias placas: numeración común de zonas. globalCount = 0 → esta placa sola.
-  uint8_t globalCount = 0;                       // tiras de todas las placas
-  uint8_t globalSegs[MAX_GLOBAL_STRIPS] = {};    // partes de cada una
-  uint8_t zone0 = 0;                             // 1.ª zona (desde 0) de esta placa
+  uint8_t globalCount = 0;                       // tiras (de todas las placas) que trae este comando
+  uint8_t globalSegs[CHUNK_STRIPS] = {};         // partes de cada una
+  uint16_t zone0 = 0;                            // 1.ª zona (desde 0) de esta placa
   uint8_t cxCount = 0;
-  uint16_t cx[MAX_ZONES] = {};                   // x del centro de cada zona (‰ del ancho)
+  uint16_t cx[CHUNK_ZONES] = {};                 // x del centro de cada zona (‰ del ancho)
+  uint16_t totalStrips = 0, totalZones = 0;      // totales si no caben en este comando (0 = son estos)
+  uint16_t stripAt = 0, zoneAt = 0;              // Fx::Map: dónde empieza este trozo
 };
 
 Fx parseFx(const char* name);
@@ -127,13 +160,13 @@ bool parseColor(const char* text, RGB& out);           // nombre (es/en) o #rrgg
 // "all", "odd"/"impares", "even"/"pares", "strip:N"/"tira:N", "section:N"/"seccion:N", "1,5,9".
 // Las zonas se numeran tira a tira (tira 1: 1..s1, tira 2: s1+1..). «section:N» = el segmento N
 // de cada tira que lo tenga. Devuelve 0 si no hay ninguna zona válida.
-uint64_t parseZones(const char* spec, const StripLayout* strips, int n);
+ZoneSet parseZones(const char* spec, const StripLayout* strips, int n);
 // Igual, con solo las partes de cada tira (las de todas las placas, en orden).
-uint64_t parseZones(const char* spec, const uint8_t* segments, int n);
-uint64_t zonesFromList(const int* list, int n, int totalZones);
+ZoneSet parseZones(const char* spec, const uint8_t* segments, int n);
+ZoneSet zonesFromList(const int* list, int n, int totalZones);
 // Atajos para montajes uniformes (n tiras × s segmentos).
-uint64_t parseZones(const char* spec, int strips, int sections);
-uint64_t zonesFromList(const int* list, int n, int strips, int sections);
+ZoneSet parseZones(const char* spec, int strips, int sections);
+ZoneSet zonesFromList(const int* list, int n, int strips, int sections);
 // Normaliza un montaje (límites) y devuelve el nº de tiras válidas.
 int sanitizeLayout(StripLayout* strips, int n);
 
@@ -147,7 +180,11 @@ class Engine {
   void setGeometry(const StripGeometry* g, int n);
   // Varias placas: partes de todas las tiras, 1.ª zona de esta placa y centro (‰) de cada zona.
   // n = 0 → esta placa sola (zonas desde 1 y centros calculados aquí).
-  void setGlobal(const uint8_t* segments, int n, int zone0, const uint16_t* cx, int ncx);
+  // totalStrips / totalZones: los de todo el montaje si aquí solo viene el primer trozo (0 = son estos).
+  void setGlobal(const uint8_t* segments, int n, int zone0, const uint16_t* cx, int ncx,
+                 int totalStrips = 0, int totalZones = 0);
+  // Otro trozo de un montaje grande (Fx::Map): partes desde la tira `stripAt` y centros desde la zona `zoneAt`.
+  void addGlobal(int stripAt, const uint8_t* segments, int n, int zoneAt, const uint16_t* cx, int ncx);
   // Montaje + posición + numeración común de un comando «layout».
   void applyLayout(const Command& c);
   int zone0() const { return zone0_; }
@@ -178,7 +215,7 @@ class Engine {
 
   // Para pruebas y diagnóstico.
   enum class Mode : uint8_t { Solid, Pulse, Breathe, Alternate, Chase, Wave, Twinkle, Jump };
-  Mode baseMode(int zone) const { return zones_[zone].base.mode; }
+  Mode baseMode(int zone) const { return zones_[zone - zone0_].base.mode; }   // zona de esta placa (común, desde 0)
   bool hasOverlay(int zone, uint32_t nowMs) const;
 
  private:
@@ -189,7 +226,7 @@ class Engine {
     float floor = -1;        // brillo de la parte apagada (pulse/alternate/chase/wave); <0 = el de siempre
     uint32_t periodMs = 4000;
     uint32_t since = 0;      // inicio del reloj de beats (ms)
-    uint8_t pos = 0, count = 1;   // chase: posición de la zona en la lista y nº de zonas
+    uint16_t pos = 0, count = 1;  // chase: posición de la zona en la lista y nº de zonas
     bool orbit = false;      // chase dentro de un círculo o arco: la luz da vueltas luz a luz
     uint8_t split = 0;       // alternate (Command::split)
     float maxPct = -1, stripsPct = -1;
@@ -226,7 +263,7 @@ class Engine {
   StripLayout layout_[MAX_STRIPS] = {{60, 3, 0}, {60, 3, 0}, {60, 3, 0}};
   int strips_ = 3, zones_n_ = 9, totalPixels_ = 180;
   int zoneStart_[MAX_STRIPS + 1] = {0, 3, 6, 9, 9, 9, 9, 9, 9};
-  Zone zones_[MAX_ZONES];
+  Zone zones_[MAX_LOCAL_ZONES];                   // solo las de esta placa
   StripGeometry geom_[MAX_STRIPS] = {};
   bool geomSet_ = false;
   float cos_[MAX_STRIPS] = {}, sin_[MAX_STRIPS] = {};

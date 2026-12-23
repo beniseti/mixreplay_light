@@ -111,7 +111,7 @@ Do you run a small room? Send us a message, we're looking for places to try it.
 
 ## G · Club
 ```
-23 strips and four controllers in a 14 × 10 m room.
+23 strips and six controllers in a 14 × 10 m room.
 
 No lighting desk. The controllers get their orders over Wi-Fi from the computer the DJ is playing on.
 

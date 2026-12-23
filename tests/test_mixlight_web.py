@@ -60,7 +60,7 @@ def test_catalog_contents():
     assert {"wave", "chase", "build", "prebuild", "off"} <= ids
     for e in cat["effects"]:
         assert e["background"] == (e["id"] in BACKGROUND_FX) and e["beat"] == (e["id"] in BEAT_FX)
-    assert cat["limits"]["zones"] == 64 and cat["limits"]["boards"] == 4
+    assert cat["limits"]["strips_per_board"] == 4 and cat["limits"]["boards"] >= 64
     assert [r["id"] for r in cat["roles"]][0] == "intro"
     assert cat["default_layout"]["strips"]
 
@@ -337,6 +337,7 @@ def test_dj_and_crowd_views_only_turn_the_camera(client):
 def test_example_stages_fit_the_limits():
     """Discoteca, club grande (dos plantas) y rave: dentro de los límites y la app entiende sus tiras."""
     from collections import Counter
+    from rkbx_lights import layout as LY
     from rkbx_lights.layout import SAFE_PINS, normalize_layout
     web = ROOT / "src" / "rkbx_lights" / "web"
     js = (web / "layout.js").read_text(encoding="utf-8")
@@ -345,9 +346,9 @@ def test_example_stages_fit_the_limits():
         assert f'"{name}"' in js
         lay = json.loads((web / name).read_text(encoding="utf-8"))
         strips = lay["strips"]
-        assert len(normalize_layout(lay)) == len(strips) <= 32 and len(lay["objects"]) <= 64
-        assert sum(s["segments"] for s in strips) <= 64
-        assert max(Counter(s.get("controller", 0) for s in strips).values()) <= 8 and len(lay["controllers"]) <= 4
+        assert len(normalize_layout(lay)) == len(strips) and len(lay["objects"]) <= 64
+        assert max(Counter(s.get("controller", 0) for s in strips).values()) <= 4 == LY.MAX_STRIPS
+        assert {s.get("controller", 0) for s in strips} == set(range(len(lay["controllers"])))
         assert len({(s.get("controller", 0), s["pin"]) for s in strips}) == len(strips)
         assert all(s["pin"] in SAFE_PINS and s["leds"] <= 1000 for s in strips)
         kinds[name] = Counter(o["kind"] for o in lay["objects"])
@@ -514,3 +515,11 @@ def test_preview_controls_fit_on_a_phone(tmp_path):
                 assert box["x"] >= 0 and box["x"] + box["width"] <= w, (w, h, sel, box)
             assert page.locator("#stage").bounding_box()["height"] >= 110, (w, h)
         b.close()
+
+
+def test_supported_versions_open_below_and_do_not_leave_the_page():
+    """«Versiones compatibles» es un desplegable con las versiones de cada programa, no un enlace (usuario)."""
+    html = (ROOT / "cloud/rkbx_cloud/web/mixlight.html").read_text(encoding="utf-8")
+    box = re.search(r'<details class="vers".*?</details>', html, re.S).group(0)
+    assert "<summary>Versiones compatibles</summary>" in box and "href" not in box
+    assert all(f"<dt>{name}</dt>" in box for name in ("Rekordbox", "Serato DJ", "Mixxx", "VirtualDJ"))

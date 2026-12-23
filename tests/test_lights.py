@@ -792,7 +792,8 @@ def test_layout_normalize_limits_and_old_format():
     assert total_zones(lay) == 9
     assert zone_table([StripLayout(14, 3)]) == [(1, 1, 1, 4), (2, 1, 2, 5), (3, 1, 3, 5)]   # como el ESP32
     many = normalize_layout({"strips": [{"leds": 300, "segments": 8}] * 9})
-    assert len(many) == 8 and total_zones(many) == 64                    # hasta 8 tiras
+    assert len(many) == 9 and total_zones(many) == 72                    # 4 por placa y las demás, en placas nuevas
+    assert [s.controller for s in many] == [0] * 4 + [1] * 4 + [2]
 
 
 def test_factory_pins_match_the_pcb_everywhere():
@@ -1155,6 +1156,40 @@ def test_discover_boards_and_send_by_id():
     tx.close()
 
 
+def test_each_board_has_4_outputs_and_the_rest_go_to_new_boards():
+    from rkbx_lights.layout import controllers_from, normalize_layout
+    raw = {"controllers": [{"name": "A"}, {"name": "B"}],
+           "strips": [{"leds": 10, "segments": 8 if i == 0 else 1} for i in range(9)] + [{"leds": 10, "controller": 1}]}
+    lay = normalize_layout(raw)
+    assert [s.controller for s in lay] == [0] * 4 + [1] + [2] * 4 + [3] and lay[0].segments == 8
+    assert [c.name for c in controllers_from(raw)] == ["A", "B", "Placa 3", "Placa 4"]
+    assert all(len({s.pin for s in lay if s.controller == b}) == sum(s.controller == b for s in lay) for b in range(4))
+
+
+def test_many_boards_get_the_common_numbering_in_chunks():
+    """64 controladores llenos: cada comando cabe en un paquete y entre todos llevan todas las tiras y zonas."""
+    from rkbx_lights.layout import board_commands, controllers_from, normalize_layout
+    raw = {"controllers": [{"name": f"P{i}"} for i in range(64)],
+           "strips": [{"leds": 40, "segments": 8, "controller": i // 4} for i in range(256)]}
+    lay = normalize_layout(raw)
+    assert len(lay) == 256 and len(controllers_from(raw)) == 64
+    cmds = board_commands(lay, (30.0, 20.0), 64)
+    last = [c for b, c in cmds if b == 63]
+    assert [c.fx for c in last] == ["layout"] + ["map"] * 31
+    head = last[0].params
+    assert head["zone0"] == 2016 and head["total_strips"] == 256 and head["total_zones"] == 2048
+    segs, cx = list(head["segs"]), list(head["cx"])
+    for c in last[1:]:
+        assert c.params["strip_at"] == len(segs) or not c.params["segs"]
+        assert c.params["zone_at"] == len(cx)
+        segs += c.params["segs"]
+        cx += c.params["cx"]
+    assert len(segs) == 256 and len(cx) == 2048
+    assert all(len(c.to_json()) < 1400 for _b, c in cmds)
+    few = board_commands(lay[:8], (30.0, 20.0), 2)                  # montajes normales: como siempre
+    assert [c.fx for _b, c in few] == ["layout"] * 2 and "total_zones" not in few[0][1].params
+
+
 def test_found_boards_are_assigned_to_app_boards():
     from rkbx_lights.layout import NEW_BOARD, Controller, apply_assignment, suggest_assignment
     ctls = [Controller("Cabina", ["rkbx-luces.local"]), Controller("Pared", [], board_id="bbbbbb")]
@@ -1167,7 +1202,7 @@ def test_found_boards_are_assigned_to_app_boards():
     out2 = apply_assignment(out, [("aaaaaa", 1)])
     assert [c.board_id for c in out2] == [None, "aaaaaa", "cccccc"]
     full = [Controller(f"P{i}", [], board_id=f"{i:06d}") for i in range(4)]
-    assert suggest_assignment(full, ["zzzzzz"]) == [None]                 # ya hay 4 placas
+    assert suggest_assignment(full, ["zzzzzz"]) == [NEW_BOARD]            # sin límite de 4 placas
 
 
 def test_simulator_test_buttons_also_go_to_the_lights():

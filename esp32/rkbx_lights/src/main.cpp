@@ -122,11 +122,12 @@ static bool parseCommand(const char* data, size_t len, rl::Command& c) {
   if (z.is<const char*>()) {
     c.zoneMask = rl::parseZones(z.as<const char*>(), zoneSegs, zoneSegsN);
   } else if (z.is<JsonArrayConst>()) {
-    int list[rl::MAX_ZONES];
-    int n = 0;
-    for (JsonVariantConst v : z.as<JsonArrayConst>())
-      if (n < rl::MAX_ZONES) list[n++] = v | 0;
-    c.zoneMask = rl::zonesFromList(list, n, engine.zoneCount());
+    c.zoneMask = rl::ZoneSet();
+    int total = engine.zoneCount();
+    for (JsonVariantConst v : z.as<JsonArrayConst>()) {
+      int one = v | 0;
+      if (one >= 1 && one <= total) c.zoneMask.set(one - 1);
+    }
   } else if (z.is<int>()) {
     int one = z.as<int>();
     c.zoneMask = rl::zonesFromList(&one, 1, engine.zoneCount());
@@ -143,8 +144,9 @@ static bool parseCommand(const char* data, size_t len, rl::Command& c) {
     if (!doc["flash"].isNull()) c.flash = doc["flash"] | -1.0f;
     return c.level >= 0;
   }
-  if (c.fx == rl::Fx::Layout) {
+  if (c.fx == rl::Fx::Layout || c.fx == rl::Fx::Map) {
     // {"fx":"layout","strips":[{"leds":14,"segments":3}, …]}
+    // {"fx":"map","strip_at":32,"segs":[…],"zone_at":64,"cx":[…]}  resto de un montaje de muchas placas
     JsonArrayConst arr = doc["strips"].as<JsonArrayConst>();
     for (JsonVariantConst v : arr) {
       if (c.layoutCount >= rl::MAX_STRIPS) break;
@@ -162,13 +164,17 @@ static bool parseCommand(const char* data, size_t len, rl::Command& c) {
     // Varias placas: partes de las tiras de todas las placas, 1.ª zona de esta y centros (‰).
     JsonArrayConst segs = doc["segs"].as<JsonArrayConst>();
     for (JsonVariantConst v : segs)
-      if (c.globalCount < rl::MAX_GLOBAL_STRIPS) c.globalSegs[c.globalCount++] = (uint8_t)(v | 1);
-    c.zone0 = (uint8_t)(doc["zone0"] | 0);
+      if (c.globalCount < rl::CHUNK_STRIPS) c.globalSegs[c.globalCount++] = (uint8_t)(v | 1);
+    c.zone0 = (uint16_t)(doc["zone0"] | 0);
+    c.totalStrips = (uint16_t)(doc["total_strips"] | 0);
+    c.totalZones = (uint16_t)(doc["total_zones"] | 0);
+    c.stripAt = (uint16_t)(doc["strip_at"] | 0);
+    c.zoneAt = (uint16_t)(doc["zone_at"] | 0);
     for (JsonVariantConst v : doc["cx"].as<JsonArrayConst>())
-      if (c.cxCount < rl::MAX_ZONES) c.cx[c.cxCount++] = (uint16_t)(v | 500);
-    return c.layoutCount > 0;
+      if (c.cxCount < rl::CHUNK_ZONES) c.cx[c.cxCount++] = (uint16_t)(v | 500);
+    return c.layoutCount > 0 || (c.fx == rl::Fx::Map && (c.globalCount > 0 || c.cxCount > 0));
   }
-  return c.zoneMask != 0;
+  return c.zoneMask.any();
 }
 
 static void logPacket(const char* data, size_t len, bool ok, const rl::Command& c) {
@@ -695,6 +701,12 @@ static bool needsRestart(const rl::StripLayout* l, int n) {
   return false;
 }
 
+static void copyZoneSegs() {
+  int gn = engine.globalStripCount();
+  for (int s = 0; s < rl::MAX_GLOBAL_STRIPS; ++s) zoneSegs[s] = s < gn ? engine.globalSegments()[s] : 0;
+  zoneSegsN = gn;
+}
+
 // Aplica píxeles y partes al momento (los pines no cambian hasta reiniciar).
 static void useLayout() {
   int n = engine.stripCount();
@@ -703,9 +715,7 @@ static void useLayout() {
     fill_solid(leds[s], rl::MAX_PIXELS, CRGB::Black);
     if (s < hwStrips && controllers[s]) controllers[s]->setLeds(leds[s], s < n ? l[s].pixels : 1);
   }
-  int gn = engine.globalStripCount();
-  for (int s = 0; s < rl::MAX_GLOBAL_STRIPS; ++s) zoneSegs[s] = s < gn ? engine.globalSegments()[s] : 0;
-  zoneSegsN = gn;
+  copyZoneSegs();
   showLeds();
 }
 
@@ -783,33 +793,56 @@ static void loadGeometry() {
   engine.setGeometry(g, n);
 }
 
-// Varias placas: numeración común de zonas. NVS «glob»: n, partes de cada tira, 1.ª zona, nº de
-// centros y centros (‰, 2 bytes). n = 0 → esta placa sola.
-static void saveGlobal(const rl::Command& c) {
-  uint8_t buf[3 + rl::MAX_GLOBAL_STRIPS + 2 * rl::MAX_ZONES];
-  size_t k = 0;
-  buf[k++] = c.globalCount;
-  for (int i = 0; i < c.globalCount; ++i) buf[k++] = c.globalSegs[i];
-  buf[k++] = c.zone0;
-  buf[k++] = c.cxCount;
-  for (int i = 0; i < c.cxCount; ++i) {
-    buf[k++] = c.cx[i] & 0xFF;
-    buf[k++] = c.cx[i] >> 8;
+// Varias placas: numeración común de zonas. NVS «glob2»: tiras y zonas de todas las placas y 1.ª zona de
+// esta (0 tiras = esta placa sola); las partes («sgN») y los centros («cxN») van en trozos, y solo se
+// escribe el que cambia (la memoria flash se gasta).
+static void putIfChanged(const char* key, const void* data, size_t len) {
+  uint8_t old[2 * rl::CHUNK_ZONES];
+  if (prefs.isKey(key) && prefs.getBytesLength(key) == len && prefs.getBytes(key, old, sizeof(old)) == len &&
+      !memcmp(old, data, len))
+    return;
+  prefs.putBytes(key, data, len);
+}
+
+static void saveChunk(int stripAt, const uint8_t* segs, int n, int zoneAt, const uint16_t* cx, int ncx) {
+  char key[12];
+  if (n > 0) {
+    snprintf(key, sizeof(key), "sg%d", stripAt / rl::CHUNK_STRIPS);
+    putIfChanged(key, segs, n);
   }
-  prefs.putBytes("glob", buf, k);
+  if (ncx > 0) {
+    snprintf(key, sizeof(key), "cx%d", zoneAt / rl::CHUNK_ZONES);
+    putIfChanged(key, cx, ncx * sizeof(uint16_t));
+  }
+}
+
+static void saveGlobal(const rl::Command& c) {
+  int zones = 0;
+  for (int i = 0; i < c.globalCount; ++i) zones += c.globalSegs[i];
+  uint16_t head[3] = {(uint16_t)(c.totalStrips > c.globalCount ? c.totalStrips : c.globalCount),
+                      (uint16_t)(c.totalZones > zones ? c.totalZones : zones), c.zone0};
+  putIfChanged("glob2", head, sizeof(head));
+  saveChunk(0, c.globalSegs, c.globalCount, 0, c.cx, c.cxCount);
 }
 
 static void loadGlobal() {
-  uint8_t buf[3 + rl::MAX_GLOBAL_STRIPS + 2 * rl::MAX_ZONES];
-  size_t got = prefs.getBytes("glob", buf, sizeof(buf));
-  if (got < 3 || buf[0] == 0 || buf[0] > rl::MAX_GLOBAL_STRIPS) return;
-  int n = buf[0];
-  if (got < (size_t)(n + 3)) return;
-  int zone0 = buf[1 + n], ncx = buf[2 + n];
-  if (ncx > rl::MAX_ZONES || got < (size_t)(n + 3 + 2 * ncx)) ncx = 0;
-  uint16_t cx[rl::MAX_ZONES];
-  for (int i = 0; i < ncx; ++i) cx[i] = buf[3 + n + 2 * i] | (buf[4 + n + 2 * i] << 8);
-  engine.setGlobal(buf + 1, n, zone0, cx, ncx);
+  uint16_t head[3];
+  if (prefs.getBytes("glob2", head, sizeof(head)) != sizeof(head) || head[0] == 0) return;
+  for (int k = 0; k * rl::CHUNK_STRIPS < head[0] || k * rl::CHUNK_ZONES < head[1]; ++k) {
+    uint8_t segs[rl::CHUNK_STRIPS];
+    uint16_t cx[rl::CHUNK_ZONES];
+    char key[12];
+    snprintf(key, sizeof(key), "sg%d", k);
+    int n = k * rl::CHUNK_STRIPS < head[0] ? (int)prefs.getBytes(key, segs, sizeof(segs)) : 0;
+    snprintf(key, sizeof(key), "cx%d", k);
+    int ncx = k * rl::CHUNK_ZONES < head[1] ? (int)(prefs.getBytes(key, cx, sizeof(cx)) / sizeof(uint16_t)) : 0;
+    if (k == 0) {
+      if (n == 0) return;
+      engine.setGlobal(segs, n, head[2], cx, ncx, head[0], head[1]);
+    } else {
+      engine.addGlobal(k * rl::CHUNK_STRIPS, segs, n, k * rl::CHUNK_ZONES, cx, ncx);
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -879,7 +912,7 @@ static void applyCommand(const rl::Command& c, uint32_t now) {
     Serial.printf("Modo micrófono: %s\n", micMode == 1 ? "on" : micMode == 0 ? "off" : "auto");
     return;
   }
-  if (c.fx != rl::Fx::Brightness && c.fx != rl::Fx::Layout) {
+  if (c.fx != rl::Fx::Brightness && c.fx != rl::Fx::Layout && c.fx != rl::Fx::Map) {
     if (c.fx != rl::Fx::Sync) lastAppFxMs = now;
     if (micActive && micMode == 1) return;    // manda el micrófono: los efectos de la app se ignoran
     if (micActive && c.fx == rl::Fx::Sync) return;
@@ -914,6 +947,12 @@ static void applyCommand(const rl::Command& c, uint32_t now) {
     engine.applyLayout(fixed);
     useLayout();
     printLayout("nuevo, guardado");
+    return;
+  }
+  if (c.fx == rl::Fx::Map) {                  // otro trozo de la numeración común
+    saveChunk(c.stripAt, c.globalSegs, c.globalCount, c.zoneAt, c.cx, c.cxCount);
+    engine.apply(c, now);
+    copyZoneSegs();
     return;
   }
   engine.apply(c, now);
@@ -958,7 +997,7 @@ static void solidColor(const char* name) {
   rl::Command c;
   c.fx = rl::Fx::Color;
   c.hasColor = rl::parseColor(name, c.color);
-  c.zoneMask = rl::ALL_ZONES;
+  c.zoneMask = rl::ZoneSet::all();
   engine.apply(c, millis());
   Serial.printf("Toda la tira: %s\n", name);
 }
@@ -1136,7 +1175,7 @@ void setup() {
   micMode = prefs.getUChar("mic", 2);
   micReady = micBegin();
   Serial.println(micReady ? "Micrófono: ADC en marcha (GPIO34)" : "Micrófono: no se pudo iniciar el ADC");
-  commandQueue = xQueueCreate(32, sizeof(rl::Command));   // ~600 bytes por comando
+  commandQueue = xQueueCreate(32, sizeof(rl::Command));   // ~900 bytes por comando
   logQueue = xQueueCreate(32, sizeof(LogLine));
 
   bootAnimation();

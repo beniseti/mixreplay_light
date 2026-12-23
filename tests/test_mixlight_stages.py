@@ -103,7 +103,7 @@ def test_every_example_survives_unchanged():
 
 @pytest.mark.parametrize("bad", [
     {"layout": None}, {"layout": {}}, {"layout": {"strips": [1]}}, {"layout": {"strips": [{"leds": "x"}]}},
-    {"layout": {"strips": [{}] * 33}}, {"layout": {"strips": [{}], "objects": [{"kind": "bomba"}]}}, {"name": " \x00 "},
+    {"layout": {"strips": [{}] * 257}}, {"layout": {"strips": [{}], "objects": [{"kind": "bomba"}]}}, {"name": " \x00 "},
     {"image": "data:image/svg+xml;base64,AAAA"}, {"image": "data:image/jpeg;base64,PHN2Zz4="}])
 def test_bad_stages_are_rejected(client, bad):
     login(client)

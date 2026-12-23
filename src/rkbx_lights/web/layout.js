@@ -7,7 +7,10 @@
 import { shapeLocal, shapeHeight, stageSize, CM_PER_LED, SHAPES, ledT as ledTg, segBounds } from "./fx.js";
 import { LETTERS } from "./letters.js";
 
-export const MAX_STRIPS = 8, MAX_SEGMENTS = 8, MAX_LEDS = 1000, MAX_ZONES = 64, MAX_BOARDS = 4, MAX_TOTAL_STRIPS = 32;
+// Cada controlador tiene 4 salidas: una tira en cada una, que se puede dividir en partes. Los topes de todo el
+// montaje son solo lo que cabe en la memoria del ESP32 (como layout.py).
+export const MAX_STRIPS = 4, MAX_SEGMENTS = 8, MAX_LEDS = 1000, MAX_BOARDS = 64, MAX_TOTAL_STRIPS = MAX_BOARDS * MAX_STRIPS,
+  MAX_ZONES = MAX_TOTAL_STRIPS * MAX_SEGMENTS;
 export const CHANNEL_PINS = [32, 33, 27, 14, 25, 26, 13, 4];
 export const SAFE_PINS = [4, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33];
 export const OBJECT_SIZE = { booth: [1.6, 0.7], speaker: [0.4, 0.4],
@@ -71,7 +74,24 @@ export function fillDefaults(layout) {
     s.z = clamp(Number(s.z) || 0, 0, MAX_HEIGHT_M);
     s.controller = clamp(Math.round(Number(s.controller) || 0), 0, L.controllers.length - 1);
   });
-  return L;
+  return spreadStrips(L);
+}
+
+// Más tiras que salidas en una placa (montajes de antes): las que sobran, a placas nuevas (layout.py _spread).
+export function spreadStrips(L) {
+  const used = {};
+  let next = L.controllers.length, moved = false;
+  L.strips.forEach((s) => {
+    if ((used[s.controller] || 0) >= MAX_STRIPS) {
+      if ((used[next] || 0) >= MAX_STRIPS) next++;
+      if (next >= MAX_BOARDS) return;
+      while (L.controllers.length <= next) L.controllers.push({ name: `Placa ${L.controllers.length + 1}` });
+      s.controller = next; moved = true;
+      s.pin = freePin({ strips: L.strips.filter((x) => x !== s) }, next);
+    }
+    used[s.controller] = (used[s.controller] || 0) + 1;
+  });
+  return moved ? sortByBoard(L) : L;
 }
 
 // --- texto LED (fuente de rkbx_lights/letters.py) ---------------------------------------------------

@@ -37,10 +37,10 @@ from typing import Any
 
 # Límites del firmware (los mismos que src/rkbx_lights/layout.py; el servidor no importa el
 # complemento de luces: un test comprueba que coinciden).
-MAX_STRIPS = 8            # tiras por placa
-MAX_BOARDS = 4
+MAX_STRIPS = 4            # salidas (tiras) por controlador
+MAX_BOARDS = 64           # lo que cabe en la memoria del ESP32; para el cliente no hay límite
 MAX_PARTS = 8             # partes por tira (como layout.js)
-MAX_TOTAL_STRIPS = 32
+MAX_TOTAL_STRIPS = 256
 # Avisos de que un controlador pasa de lo que admite: con uno de estos no se puede guardar el presupuesto
 # (decisión del usuario, 23 diciembre 2026). `power_limited` no: el firmware se limita solo.
 OVER_LIMIT = ("board_length", "strip_power", "no_psu", "too_many_pixels", "too_many_strips", "too_many_boards")

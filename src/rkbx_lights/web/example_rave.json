@@ -10,7 +10,6 @@
    "reverse": false,
    "length_cm": 440,
    "shape": "vline",
-   "controller": 0,
    "z": 0.1
   },
   {
@@ -23,7 +22,6 @@
    "reverse": false,
    "length_cm": 440,
    "shape": "vline",
-   "controller": 0,
    "z": 0.1
   },
   {
@@ -36,7 +34,6 @@
    "reverse": false,
    "length_cm": 320,
    "shape": "vline",
-   "controller": 0,
    "z": 0.1
   },
   {
@@ -49,60 +46,59 @@
    "reverse": false,
    "length_cm": 320,
    "shape": "vline",
-   "controller": 0,
    "z": 0.1
   },
   {
    "leds": 68,
    "segments": 2,
-   "pin": 25,
+   "pin": 32,
    "x": 0.5673,
    "y": 0.26,
    "angle": 0.0,
    "reverse": false,
    "length_cm": 340,
    "shape": "vline",
-   "controller": 0,
-   "z": 0.1
+   "z": 0.1,
+   "controller": 1
   },
   {
    "leds": 68,
    "segments": 2,
-   "pin": 26,
+   "pin": 33,
    "x": 0.6788,
    "y": 0.26,
    "angle": 0.0,
    "reverse": false,
    "length_cm": 340,
    "shape": "vline",
-   "controller": 0,
-   "z": 0.1
+   "z": 0.1,
+   "controller": 1
   },
   {
    "leds": 84,
    "segments": 2,
-   "pin": 13,
+   "pin": 27,
    "x": 0.6923,
    "y": 0.27,
    "angle": 0.0,
    "reverse": false,
    "length_cm": 420,
    "shape": "vline",
-   "controller": 0,
-   "z": 0.1
+   "z": 0.1,
+   "controller": 1
   },
   {
    "leds": 84,
    "segments": 2,
-   "pin": 4,
+   "pin": 14,
    "x": 0.8185,
    "y": 0.2975,
    "angle": 0.0,
    "reverse": false,
    "length_cm": 420,
    "shape": "vline",
-   "controller": 0,
-   "z": 0.1
+   "z": 0.1,
+   "controller": 1
   },
   {
    "leds": 180,
@@ -114,8 +110,8 @@
    "reverse": false,
    "length_cm": 900,
    "shape": "line",
-   "controller": 1,
-   "z": 0.05
+   "z": 0.05,
+   "controller": 2
   },
   {
    "leds": 192,
@@ -127,10 +123,10 @@
    "reverse": false,
    "length_cm": 960,
    "shape": "arc",
-   "controller": 1,
    "z": 6.3,
    "upright": true,
-   "bend": -90
+   "bend": -90,
+   "controller": 2
   },
   {
    "leds": 176,
@@ -142,35 +138,9 @@
    "reverse": false,
    "length_cm": 880,
    "shape": "circle",
-   "controller": 1,
    "z": 4.9,
-   "upright": true
-  },
-  {
-   "leds": 192,
-   "segments": 4,
-   "pin": 14,
-   "x": 0.2077,
-   "y": 0.66,
-   "angle": 90.0,
-   "reverse": false,
-   "length_cm": 960,
-   "shape": "line",
-   "controller": 1,
-   "z": 0.04
-  },
-  {
-   "leds": 192,
-   "segments": 4,
-   "pin": 25,
-   "x": 0.7923,
-   "y": 0.66,
-   "angle": 90.0,
-   "reverse": false,
-   "length_cm": 960,
-   "shape": "line",
-   "controller": 1,
-   "z": 0.04
+   "upright": true,
+   "controller": 2
   },
   {
    "leds": 60,
@@ -182,8 +152,8 @@
    "reverse": false,
    "length_cm": 300,
    "shape": "vline",
-   "controller": 2,
-   "z": 0.15
+   "z": 0.15,
+   "controller": 3
   },
   {
    "leds": 52,
@@ -195,8 +165,8 @@
    "reverse": false,
    "length_cm": 260,
    "shape": "vline",
-   "controller": 2,
-   "z": 0.15
+   "z": 0.15,
+   "controller": 3
   },
   {
    "leds": 62,
@@ -208,8 +178,8 @@
    "reverse": false,
    "length_cm": 310,
    "shape": "vline",
-   "controller": 2,
-   "z": 0.15
+   "z": 0.15,
+   "controller": 3
   },
   {
    "leds": 50,
@@ -221,73 +191,73 @@
    "reverse": false,
    "length_cm": 250,
    "shape": "vline",
-   "controller": 2,
-   "z": 0.15
+   "z": 0.15,
+   "controller": 3
   },
   {
    "leds": 59,
    "segments": 1,
-   "pin": 25,
+   "pin": 32,
    "x": 0.8946,
    "y": 0.2225,
    "angle": 0.0,
    "reverse": false,
    "length_cm": 295,
    "shape": "vline",
-   "controller": 2,
-   "z": 0.15
+   "z": 0.15,
+   "controller": 4
   },
   {
    "leds": 54,
    "segments": 1,
-   "pin": 26,
+   "pin": 33,
    "x": 0.91,
    "y": 0.4625,
    "angle": 0.0,
    "reverse": false,
    "length_cm": 270,
    "shape": "vline",
-   "controller": 2,
-   "z": 0.15
+   "z": 0.15,
+   "controller": 4
   },
   {
    "leds": 60,
    "segments": 1,
-   "pin": 13,
+   "pin": 27,
    "x": 0.8831,
    "y": 0.6725,
    "angle": 0.0,
    "reverse": false,
    "length_cm": 300,
    "shape": "vline",
-   "controller": 2,
-   "z": 0.15
+   "z": 0.15,
+   "controller": 4
   },
   {
    "leds": 52,
    "segments": 1,
-   "pin": 4,
+   "pin": 14,
    "x": 0.9023,
    "y": 0.8925,
    "angle": 0.0,
    "reverse": false,
    "length_cm": 260,
    "shape": "vline",
-   "controller": 2,
-   "z": 0.15
+   "z": 0.15,
+   "controller": 4
   },
   {
-   "leds": 503,
-   "segments": 8,
+   "leds": 192,
+   "segments": 4,
    "pin": 32,
-   "x": 0.5,
-   "y": 0.63,
-   "angle": 0.0,
+   "x": 0.2077,
+   "y": 0.66,
+   "angle": 90.0,
    "reverse": false,
-   "length_cm": 2515,
-   "shape": "circle",
-   "controller": 3,
-   "z": 0.04
+   "length_cm": 960,
+   "shape": "line",
+   "z": 0.04,
+   "controller": 5
   },
   {
    "leds": 52,
@@ -299,8 +269,8 @@
    "reverse": false,
    "length_cm": 260,
    "shape": "vline",
-   "controller": 3,
-   "z": 0.05
+   "z": 0.05,
+   "controller": 5
   },
   {
    "leds": 52,
@@ -312,8 +282,8 @@
    "reverse": false,
    "length_cm": 260,
    "shape": "vline",
-   "controller": 3,
-   "z": 0.05
+   "z": 0.05,
+   "controller": 5
   },
   {
    "leds": 52,
@@ -325,47 +295,73 @@
    "reverse": false,
    "length_cm": 260,
    "shape": "vline",
-   "controller": 3,
-   "z": 0.05
+   "z": 0.05,
+   "controller": 5
+  },
+  {
+   "leds": 192,
+   "segments": 4,
+   "pin": 32,
+   "x": 0.7923,
+   "y": 0.66,
+   "angle": 90.0,
+   "reverse": false,
+   "length_cm": 960,
+   "shape": "line",
+   "z": 0.04,
+   "controller": 6
   },
   {
    "leds": 52,
    "segments": 1,
-   "pin": 25,
+   "pin": 33,
    "x": 0.6923,
    "y": 0.46,
    "angle": 0.0,
    "reverse": false,
    "length_cm": 260,
    "shape": "vline",
-   "controller": 3,
-   "z": 0.05
+   "z": 0.05,
+   "controller": 6
   },
   {
    "leds": 52,
    "segments": 1,
-   "pin": 26,
+   "pin": 27,
    "x": 0.6923,
    "y": 0.63,
    "angle": 0.0,
    "reverse": false,
    "length_cm": 260,
    "shape": "vline",
-   "controller": 3,
-   "z": 0.05
+   "z": 0.05,
+   "controller": 6
   },
   {
    "leds": 52,
    "segments": 1,
-   "pin": 13,
+   "pin": 14,
    "x": 0.6923,
    "y": 0.8,
    "angle": 0.0,
    "reverse": false,
    "length_cm": 260,
    "shape": "vline",
-   "controller": 3,
-   "z": 0.05
+   "z": 0.05,
+   "controller": 6
+  },
+  {
+   "leds": 503,
+   "segments": 8,
+   "pin": 32,
+   "x": 0.5,
+   "y": 0.63,
+   "angle": 0.0,
+   "reverse": false,
+   "length_cm": 2515,
+   "shape": "circle",
+   "z": 0.04,
+   "controller": 7
   }
  ],
  "stage": {
@@ -379,24 +375,44 @@
  },
  "controllers": [
   {
-   "name": "Torres",
+   "name": "Torres izquierda",
    "x": 0.3615,
    "y": 0.15
   },
   {
-   "name": "Tótem",
+   "name": "Torres derecha",
    "x": 0.6385,
    "y": 0.15
   },
   {
-   "name": "Árboles",
+   "name": "Tótem",
+   "x": 0.5,
+   "y": 0.15
+  },
+  {
+   "name": "Árboles izquierda",
    "x": 0.04,
    "y": 0.4
   },
   {
-   "name": "Claro",
+   "name": "Árboles derecha",
    "x": 0.96,
    "y": 0.4
+  },
+  {
+   "name": "Claro izquierda",
+   "x": 0.25,
+   "y": 0.63
+  },
+  {
+   "name": "Claro derecha",
+   "x": 0.75,
+   "y": 0.63
+  },
+  {
+   "name": "Pista",
+   "x": 0.5,
+   "y": 0.84
   }
  ],
  "objects": [

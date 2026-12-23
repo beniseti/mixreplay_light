@@ -35,6 +35,9 @@ no lo usa); la altura sirve para la vista 3D del escenario.
 Varias placas ESP32 (pedido del usuario): `"controllers": [{"name": "Placa 1", "address": [...]}, …]`
 y cada tira lleva `controller` (índice). Las zonas se numeran placa a placa (primero todas las de la
 placa 1…) y cada placa recibe solo sus tiras, con la numeración común (`zone0`, `segs`, `cx`).
+Cada placa tiene 4 salidas (decisión del usuario, 23 diciembre 2026), una tira en cada una, que se puede
+dividir en partes. Las tiras que no caben en su placa pasan a placas nuevas. No hay un límite de placas
+pensado para el usuario: `MAX_BOARDS` es solo lo que cabe en la memoria del ESP32.
 
 También se acepta el formato antiguo `{"strips": 3, "sections_per_strip": 3, "leds_per_section": 20}`.
 """
@@ -46,12 +49,14 @@ from dataclasses import dataclass, field, replace
 
 from .letters import clean_text, text_length_m
 
-MAX_STRIPS = 8           # tiras por placa (mismos límites que el firmware, lights_core.h)
-MAX_SEGMENTS = 8
+MAX_STRIPS = 4           # salidas de cada controlador: una tira en cada una
+MAX_SEGMENTS = 8         # partes en que se puede dividir cada tira
 MAX_LEDS = 1000
-MAX_ZONES = 64           # zonas de todas las placas juntas
-MAX_BOARDS = 4
-MAX_TOTAL_STRIPS = 32    # tiras de todas las placas (MAX_GLOBAL_STRIPS del firmware)
+# Todas las placas juntas: lo que cabe en la memoria del ESP32 (lights_core.h, MAX_GLOBAL_STRIPS y MAX_ZONES).
+MAX_BOARDS = 64
+MAX_TOTAL_STRIPS = MAX_BOARDS * MAX_STRIPS
+MAX_ZONES = MAX_TOTAL_STRIPS * MAX_SEGMENTS
+CHUNK_STRIPS, CHUNK_ZONES = 32, 64      # lo que lleva cada comando (CHUNK_STRIPS / CHUNK_ZONES del firmware)
 CHANNEL_PINS = (32, 33, 27, 14, 25, 26, 13, 4)          # pin de fábrica de cada tira (1-4: los de la PCB)
 # Pines que se pueden elegir (seguros como salida en un ESP32-WROOM-32D; igual que main.cpp).
 SAFE_PINS = (4, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33)
@@ -130,7 +135,28 @@ def controllers_from(raw, esp32_ip=None) -> list[Controller]:
         bid = str(c.get("id") or "").strip().lower() or None
         out.append(Controller(str(c.get("name") or f"Placa {i + 1}"), addr or default_address(i, esp32_ip),
                               x, y, bid))
-    return out or [Controller("Placa 1", default_address(0, esp32_ip))]
+    out = out or [Controller("Placa 1", default_address(0, esp32_ip))]
+    if any(n > MAX_STRIPS for n in _strips_per_board(raw).values()):
+        out = add_missing(out, normalize_layout(raw))
+    return out
+
+
+def _strips_per_board(raw) -> dict[int, int]:
+    count: dict[int, int] = {}
+    for s in (raw.get("strips") if isinstance(raw, dict) and isinstance(raw.get("strips"), list) else []):
+        if isinstance(s, dict):
+            try:
+                c = int(float(s.get("controller") or 0))
+            except (TypeError, ValueError):
+                c = 0
+            count[c] = count.get(c, 0) + 1
+    return count
+
+
+def add_missing(controllers: list[Controller], strips) -> list[Controller]:
+    """Placas nuevas para las tiras que no cabían en la suya (`normalize_layout` las reparte)."""
+    need = max((s.controller for s in strips), default=0) + 1
+    return list(controllers) + [Controller(f"Placa {i + 1}", []) for i in range(len(controllers), need)]
 
 
 OBJECT_KINDS = ("booth", "speaker")
@@ -208,7 +234,7 @@ NEW_BOARD = -1
 def suggest_assignment(controllers: list[Controller], ids: list[str]) -> list[int | None]:
     """Para cada placa encontrada: a qué placa de la app va (índice), NEW_BOARD (nueva) o None.
     Las ya enlazadas por identificador se quedan donde están; las demás van a las placas de la app
-    que aún no tienen identificador, en orden, y luego a placas nuevas (hasta MAX_BOARDS)."""
+    que aún no tienen identificador, en orden, y luego a placas nuevas."""
     out: list[int | None] = []
     free = [i for i, c in enumerate(controllers) if not c.board_id]   # sin enlazar todavía
     room = MAX_BOARDS - len(controllers)
@@ -273,7 +299,8 @@ def stage_size(raw) -> tuple[float, float]:
 
 def normalize_layout(raw) -> list[StripLayout]:
     """Lista de tiras válida (con los límites del firmware) a partir de config.json. Las tiras
-    quedan agrupadas por placa (así las zonas de cada placa van seguidas)."""
+    quedan agrupadas por placa (así las zonas de cada placa van seguidas) y las que no caben en las
+    4 salidas de la suya pasan a placas nuevas, detrás de las que hay (`add_missing`)."""
     strips: list[StripLayout] = []
     if isinstance(raw, dict) and isinstance(raw.get("strips"), list):
         for s in raw["strips"]:
@@ -308,6 +335,9 @@ def normalize_layout(raw) -> list[StripLayout]:
     if isinstance(raw, dict) and isinstance(raw.get("controllers"), list) and raw["controllers"]:
         boards = min(MAX_BOARDS, len(raw["controllers"]))
     strips = [replace(s, controller=s.controller if 0 <= s.controller < boards else 0) for s in strips]
+    known = max([s.controller for s in strips]
+                + [len(raw["controllers"]) - 1 if isinstance(raw, dict) and isinstance(raw.get("controllers"), list) else 0]) + 1
+    strips = _spread(strips, known)
     strips.sort(key=lambda s: s.controller)          # estable: conserva el orden dentro de cada placa
     out, zones, per_board = [], 0, {}
     for s in strips:
@@ -323,6 +353,21 @@ def normalize_layout(raw) -> list[StripLayout]:
         per_board[s.controller] = per_board.get(s.controller, 0) + 1
         zones += seg
     return _fill_geometry(_fix_pins(out))
+
+
+def _spread(strips: list[StripLayout], known: int) -> list[StripLayout]:
+    """Como mucho `MAX_STRIPS` tiras por placa: las demás, a placas nuevas (de la `known` en adelante)."""
+    out, used, new = [], {}, known
+    for s in strips:
+        c = s.controller
+        if used.get(c, 0) >= MAX_STRIPS:
+            if used.get(new, 0) >= MAX_STRIPS:
+                new += 1
+            c = new
+            s = replace(s, controller=c)
+        used[c] = used.get(c, 0) + 1
+        out.append(s)
+    return [s for s in out if s.controller < MAX_BOARDS]
 
 
 def _fill_geometry(strips: list[StripLayout]) -> list[StripLayout]:
@@ -627,13 +672,24 @@ def board_commands(strips: list[StripLayout], stage: tuple[float, float],
     """(placa, comando) para cada placa con tiras. Con una sola placa, el montaje completo; con
     varias, cada una recibe sus tiras y la numeración común: `zone0` (su primera zona, desde 0),
     `segs` (partes de todas las tiras) y `cx` (x de cada zona, ‰) para que la persecución recorra
-    todas las placas en orden."""
+    todas las placas en orden. Si las tiras o las zonas no caben en un comando, `layout` lleva las
+    primeras (con `total_strips` y `total_zones`) y el resto va detrás en comandos `map`."""
     from .commands import LightCommand
     if boards <= 1:
         return [(0, layout_command(strips, stage))]
     w, d = stage
     segs = [s.segments for s in strips]
     cx = zone_centers(strips, stage)
+    head = {"segs": segs[:CHUNK_STRIPS], "cx": cx[:CHUNK_ZONES]}
+    rest = []
+    if len(segs) > CHUNK_STRIPS or len(cx) > CHUNK_ZONES:
+        head.update(total_strips=len(segs), total_zones=len(cx))
+        k = 1
+        while k * CHUNK_STRIPS < len(segs) or k * CHUNK_ZONES < len(cx):
+            sa, za = k * CHUNK_STRIPS, k * CHUNK_ZONES
+            rest.append(LightCommand("map", {"strip_at": sa, "segs": segs[sa:sa + CHUNK_STRIPS],
+                                             "zone_at": za, "cx": cx[za:za + CHUNK_ZONES]}))
+            k += 1
     out = []
     for b in range(boards):
         own = [s for s in strips if s.controller == b]
@@ -641,5 +697,7 @@ def board_commands(strips: list[StripLayout], stage: tuple[float, float],
         if own:
             out.append((b, LightCommand("layout", {
                 "strips": [_strip_params(s, w) for s in own], "aspect": round(d / w, 4),
-                "zone0": first, "segs": segs, "cx": cx})))
-    return out
+                "zone0": first, **head})))
+    # trozo a trozo y no placa a placa: así cada una tiene tiempo de guardar el anterior
+    boards_used = [b for b, _cmd in out]
+    return out + [(b, cmd) for cmd in rest for b in boards_used]

@@ -52,9 +52,9 @@ POSTS = {
     # Carrusel B: cuatro sitios (los escenarios de la web)
     "posts/B_four_places_1": {"t": "Four places you could light with LED strips", "bg": "p_rave", "big": 1, "n": "1/5"},
     "posts/B_four_places_2": {"t": "Your bedroom", "p": "4 strips, 1 controller", "bg": "p_room", "n": "2/5"},
-    "posts/B_four_places_3": {"t": "A small club", "p": "23 strips, 4 controllers", "bg": "p_disco", "n": "3/5"},
-    "posts/B_four_places_4": {"t": "A club with two floors", "p": "24 strips, 4 controllers", "bg": "p_club", "n": "4/5"},
-    "posts/B_four_places_5": {"t": "A party in the woods", "p": "28 strips, 4 controllers", "bg": "p_rave", "n": "5/5"},
+    "posts/B_four_places_3": {"t": "A small club", "p": "23 strips, 6 controllers", "bg": "p_disco", "n": "3/5"},
+    "posts/B_four_places_4": {"t": "A club with two floors", "p": "24 strips, 7 controllers", "bg": "p_club", "n": "4/5"},
+    "posts/B_four_places_5": {"t": "A party in the woods", "p": "28 strips, 8 controllers", "bg": "p_rave", "n": "5/5"},
     # Carrusel C: qué necesitas
     "posts/C_what_you_need_1": {"t": "What you need to run Mixlight", "big": 1, "p": "Read this before you buy anything.", "bg": "p_room", "n": "1/4"},
     "posts/C_what_you_need_2": {"t": "What you already have", "n": "2/4", "list": [["A Windows computer", "It runs the lights while you play."], ["Your DJ software", "Rekordbox, Serato DJ or Mixxx. Specific versions, listed on our site."], ["Your mixer or controller", "If it syncs with the software, keep playing the way you do now."]]},

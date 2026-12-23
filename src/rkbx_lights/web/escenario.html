@@ -389,15 +389,19 @@ function applyShape(list, shape) {
     s.shape = shape; s.bend = null;
   });
 }
+// Sitio de una placa nueva: junto a las paredes, repartidas (las 4 primeras, una en el centro de cada pared).
+function boardSpot(n) {
+  const side = n % 4, k = Math.floor(n / 4), at = [0.5, 0.25, 0.75, 0.125, 0.375, 0.625, 0.875][k % 7];
+  return [{ x: at, y: 0.04 }, { x: 0.04, y: at }, { x: 0.96, y: at }, { x: at, y: 0.96 }][side];
+}
 // Tira nueva (solo en la web; en el PC las tiras se ponen en «Mis tiras»): en el hueco libre más cerca del centro.
 function addStrip(shape = "line") {
   const [W, D] = stageSize(L), zones = LY.MAX_ZONES - LY.totalZones(L);
-  let board = L.controllers.findIndex((_, i) => LY.stripsOnBoard(L, i) < 4);      // un controlador lleva 4 tiras
+  let board = L.controllers.findIndex((_, i) => LY.stripsOnBoard(L, i) < LY.MAX_STRIPS);
   if (board < 0 && L.controllers.length < LY.MAX_BOARDS) {
     board = L.controllers.length;
-    L.controllers.push({ name: t("Placa {n}", { n: board + 1 }), x: [0.5, 0.04, 0.96, 0.5][board], y: [0.04, 0.5, 0.5, 0.96][board] });
+    L.controllers.push({ name: t("Placa {n}", { n: board + 1 }), ...boardSpot(board) });
   }
-  if (board < 0) board = L.controllers.findIndex((_, i) => LY.stripsOnBoard(L, i) < LY.MAX_STRIPS);
   if (board < 0 || zones < 1) { toast(t("Has llegado al máximo de tiras"), "bad"); return; }
   const spots = [];
   for (const y of [1, 2, 3, 4, 5, 6, 7]) for (const x of [1, 2, 3, 4, 5]) spots.push([x / 6, y / 8]);

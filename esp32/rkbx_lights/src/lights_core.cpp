@@ -91,7 +91,7 @@ Fx parseFx(const char* n) {
       {"wave", Fx::Wave},     {"twinkle", Fx::Twinkle}, {"flash", Fx::Flash},
       {"strobe", Fx::Strobe}, {"rainbow", Fx::Rainbow}, {"build", Fx::Build}, {"prebuild", Fx::Prebuild},
       {"build_light", Fx::BuildLight}, {"buildlight", Fx::BuildLight}, {"follow", Fx::Follow}, {"jump", Fx::Jump},
-      {"identify", Fx::Identify}, {"identificar", Fx::Identify}, {"layout", Fx::Layout},
+      {"identify", Fx::Identify}, {"identificar", Fx::Identify}, {"layout", Fx::Layout}, {"map", Fx::Map},
       {"last", Fx::Last}, {"ultimo", Fx::Last},
       {"brightness", Fx::Brightness}, {"brillo", Fx::Brightness},
       {"sync", Fx::Sync},
@@ -134,14 +134,12 @@ int sanitizeLayout(StripLayout* strips, int n) {
     if (l.segments < 1) l.segments = 1;
     if (l.segments > MAX_SECTIONS) l.segments = MAX_SECTIONS;
     if (l.segments > l.pixels) l.segments = (uint8_t)l.pixels;
-    if (zones + l.segments > MAX_ZONES) l.segments = (uint8_t)(MAX_ZONES - zones);
+    if (zones + l.segments > MAX_LOCAL_ZONES) l.segments = (uint8_t)(MAX_LOCAL_ZONES - zones);
     if (l.segments == 0) return i;   // no caben más zonas
     zones += l.segments;
   }
   return n;
 }
-
-static uint64_t bit(int z) { return (uint64_t)1 << (z - 1); }
 
 uint8_t brightnessFromPercent(float pct) {
   if (pct <= 0) return 0;
@@ -162,65 +160,58 @@ uint8_t powerScale(const RGB* const* out, const StripLayout* strips, int n, floa
   return (uint8_t)(k < 0 ? 0 : k);
 }
 
-uint64_t parseZones(const char* spec, const StripLayout* strips, int n) {
-  uint8_t segs[MAX_GLOBAL_STRIPS];
-  if (n > MAX_GLOBAL_STRIPS) n = MAX_GLOBAL_STRIPS;
+ZoneSet parseZones(const char* spec, const StripLayout* strips, int n) {
+  uint8_t segs[MAX_STRIPS];
+  if (n > MAX_STRIPS) n = MAX_STRIPS;
   for (int i = 0; i < n; ++i) segs[i] = strips[i].segments;
   return parseZones(spec, segs, n);
 }
 
-uint64_t parseZones(const char* spec, const uint8_t* segments, int n) {
+ZoneSet parseZones(const char* spec, const uint8_t* segments, int n) {
   int total = 0;
   for (int i = 0; i < n; ++i) total += segments[i];
   if (total > MAX_ZONES) total = MAX_ZONES;
-  uint64_t all = total >= 64 ? ~(uint64_t)0 : (((uint64_t)1 << total) - 1);
-  if (!spec || !*spec || ieq(spec, "all") || ieq(spec, "todas")) return all;
-  if (ieq(spec, "odd") || ieq(spec, "impares")) {
-    uint64_t m = 0;
-    for (int z = 1; z <= total; z += 2) m |= bit(z);
-    return m;
-  }
-  if (ieq(spec, "even") || ieq(spec, "pares")) {
-    uint64_t m = 0;
-    for (int z = 2; z <= total; z += 2) m |= bit(z);
+  ZoneSet m;                                   // aquí las zonas van desde 1; en el conjunto, desde 0
+  bool odd = spec && (ieq(spec, "odd") || ieq(spec, "impares"));
+  bool even = spec && (ieq(spec, "even") || ieq(spec, "pares"));
+  if (odd || even || !spec || !*spec || ieq(spec, "all") || ieq(spec, "todas")) {
+    for (int z = even ? 2 : 1; z <= total; z += odd || even ? 2 : 1) m.set(z - 1);
     return m;
   }
   const char* colon = strchr(spec, ':');
   if (colon) {
     char kind[16] = {0};
     size_t len = (size_t)(colon - spec);
-    if (len >= sizeof(kind)) return 0;
+    if (len >= sizeof(kind)) return m;
     memcpy(kind, spec, len);
     int k = atoi(colon + 1);
     bool strip = ieq(kind, "strip") || ieq(kind, "tira");
     bool section = ieq(kind, "section") || ieq(kind, "seccion") || ieq(kind, "sección") ||
                    ieq(kind, "segment") || ieq(kind, "segmento");
-    if (!strip && !section) return 0;
-    uint64_t m = 0;
+    if (!strip && !section) return m;
     int z = 1;
     for (int s = 0; s < n; ++s)
       for (int c = 1; c <= segments[s]; ++c, ++z)
-        if (z <= MAX_ZONES && ((strip && s + 1 == k) || (section && c == k))) m |= bit(z);
+        if ((strip && s + 1 == k) || (section && c == k)) m.set(z - 1);
     return m;
   }
-  uint64_t m = 0;   // lista "1,5,9"
-  const char* p = spec;
+  const char* p = spec;   // lista "1,5,9"
   while (*p) {
     while (*p == ' ' || *p == ',') ++p;
     if (!*p) break;
     char* end = nullptr;
     long z = strtol(p, &end, 10);
-    if (end == p) return 0;
-    if (z >= 1 && z <= total) m |= bit((int)z);
+    if (end == p) return ZoneSet();
+    if (z >= 1 && z <= total) m.set((int)z - 1);
     p = end;
   }
   return m;
 }
 
-uint64_t zonesFromList(const int* list, int n, int total) {
-  uint64_t m = 0;
+ZoneSet zonesFromList(const int* list, int n, int total) {
+  ZoneSet m;
   for (int i = 0; i < n; ++i)
-    if (list[i] >= 1 && list[i] <= total && list[i] <= MAX_ZONES) m |= bit(list[i]);
+    if (list[i] >= 1 && list[i] <= total) m.set(list[i] - 1);
   return m;
 }
 
@@ -230,13 +221,13 @@ static int uniform(StripLayout* out, int strips, int sections, int pixels) {
   return strips;
 }
 
-uint64_t parseZones(const char* spec, int strips, int sections) {
+ZoneSet parseZones(const char* spec, int strips, int sections) {
   StripLayout l[MAX_STRIPS];
   int n = uniform(l, strips, sections, MAX_PIXELS);
   return parseZones(spec, l, n);
 }
 
-uint64_t zonesFromList(const int* list, int n, int strips, int sections) {
+ZoneSet zonesFromList(const int* list, int n, int strips, int sections) {
   return zonesFromList(list, n, strips * sections);
 }
 
@@ -370,16 +361,18 @@ void Engine::setGeometry(const StripGeometry* g, int n) {
   computeCenters();
 }
 
-void Engine::setGlobal(const uint8_t* segments, int n, int zone0, const uint16_t* cx, int ncx) {
+void Engine::setGlobal(const uint8_t* segments, int n, int zone0, const uint16_t* cx, int ncx,
+                       int totalStrips, int totalZones) {
   globalSet_ = n > 0 && segments;
   if (globalSet_) {
     if (n > MAX_GLOBAL_STRIPS) n = MAX_GLOBAL_STRIPS;
-    gStrips_ = n;
+    gStrips_ = totalStrips > n ? (totalStrips > MAX_GLOBAL_STRIPS ? MAX_GLOBAL_STRIPS : totalStrips) : n;
     gZones_ = 0;
-    for (int i = 0; i < n; ++i) {
-      gSegs_[i] = segments[i];
-      gZones_ += segments[i];
+    for (int i = 0; i < MAX_GLOBAL_STRIPS; ++i) {      // las que faltan llegan con addGlobal
+      gSegs_[i] = i < n ? segments[i] : 0;
+      gZones_ += gSegs_[i];
     }
+    if (totalZones > gZones_) gZones_ = totalZones;
     if (gZones_ > MAX_ZONES) gZones_ = MAX_ZONES;
     zone0_ = zone0 < 0 ? 0 : zone0;
     if (zone0_ + zones_n_ > gZones_) zone0_ = gZones_ - zones_n_ < 0 ? 0 : gZones_ - zones_n_;
@@ -391,10 +384,16 @@ void Engine::setGlobal(const uint8_t* segments, int n, int zone0, const uint16_t
       gCx_[z] = (cx && z < ncx) ? cx[z] : (z >= zone0_ && z < zone0_ + zones_n_ ? gCx_[z] : 500);
 }
 
+void Engine::addGlobal(int stripAt, const uint8_t* segments, int n, int zoneAt, const uint16_t* cx, int ncx) {
+  if (!globalSet_ || stripAt < 0 || zoneAt < 0) return;
+  for (int i = 0; i < n && stripAt + i < gStrips_; ++i) gSegs_[stripAt + i] = segments[i];
+  for (int i = 0; i < ncx && zoneAt + i < gZones_; ++i) gCx_[zoneAt + i] = cx[i];
+}
+
 void Engine::applyLayout(const Command& c) {
   if (c.layoutCount) setLayout(c.layout, c.layoutCount);
   if (c.hasGeometry) setGeometry(c.geometry, c.layoutCount);
-  setGlobal(c.globalSegs, c.globalCount, c.zone0, c.cx, c.cxCount);
+  setGlobal(c.globalSegs, c.globalCount, c.zone0, c.cx, c.cxCount, c.totalStrips, c.totalZones);
 }
 
 float Engine::pathLen(int strip) const {
@@ -452,7 +451,7 @@ void Engine::computeCenters() {
 }
 
 bool Engine::hasOverlay(int zone, uint32_t now) const {
-  const Overlay& o = zones_[zone].ov;
+  const Overlay& o = zones_[zone - zone0_].ov;
   return o.fx != Fx::None && (uint32_t)(now - o.start) < o.durMs;
 }
 
@@ -461,7 +460,7 @@ void Engine::applySync(const Command& c, uint32_t now) {
   float bpm = c.bpm > 1 ? c.bpm : 128.0f;
   float newBeat = beatMs(bpm);
   int64_t anchor = (int64_t)now - (int64_t)((c.phase > 0 ? c.phase : 0) * newBeat);
-  for (int zi = 0; zi < zoneCount(); ++zi) {
+  for (int zi = 0; zi < zones_n_; ++zi) {
     Base& b = zones_[zi].base;
     if (b.mode == Mode::Solid || b.mode == Mode::Breathe) continue;
     float oldBeat = beatMs(b.bpm);
@@ -482,17 +481,18 @@ void Engine::apply(const Command& c, uint32_t now) {
     applyLayout(c);
     return;
   }
+  if (c.fx == Fx::Map) {
+    addGlobal(c.stripAt, c.globalSegs, c.globalCount, c.zoneAt, c.cx, c.cxCount);
+    return;
+  }
   if (c.fx == Fx::Brightness || c.fx == Fx::Mic) return;     // los aplica main.cpp
   float bpm = c.bpm > 1 ? c.bpm : 128.0f;
   // `phase`: punto del beat (0..1) en que se aplica → el reloj de beats empieza antes.
   uint32_t t0 = c.phase >= 0 ? now - (uint32_t)(c.phase * beatMs(bpm)) : now;
   int total = zoneCount();
-  int allCount = 0;
-  for (int zi = 0; zi < total; ++zi)
-    if (c.zoneMask & ((uint64_t)1 << zi)) ++allCount;
-  for (int zi = 0; zi < total; ++zi) {
-    int count = allCount;
-    if (!(c.zoneMask & ((uint64_t)1 << zi))) continue;
+  for (int local = 0; local < zones_n_; ++local) {         // solo las zonas de esta placa
+    int zi = zone0_ + local;
+    if (!c.zoneMask.test(zi)) continue;
     // Persecución: orden de las zonas de izquierda a derecha en la sala (diseñador de escenario),
     // contando las de todas las placas (cada placa calcula lo mismo y dibuja solo las suyas).
     // `scope` (decisión del usuario): 1 = solo las zonas de esta placa, 2 = solo las de la misma tira.
@@ -502,14 +502,13 @@ void Engine::apply(const Command& c, uint32_t now) {
       if (c.scope == 2) return myStrip >= 0 && localStripOf(zj) == myStrip;
       return true;
     };
-    int pos = 0, cnt = 0;
-    for (int zj = 0; zj < total; ++zj) {
-      if (!(c.zoneMask & ((uint64_t)1 << zj)) || !same(zj)) continue;
-      ++cnt;
+    int pos = 0, count = 0;
+    for (int zj = 0; c.fx == Fx::Chase && zj < total; ++zj) {
+      if (!c.zoneMask.test(zj) || !same(zj)) continue;
+      ++count;
       if (c.scope == 2 ? zj < zi : (gCx_[zj] < gCx_[zi] || (gCx_[zj] == gCx_[zi] && zj < zi))) ++pos;
     }
-    if (c.scope) count = cnt;
-    Zone& z = zones_[zi];
+    Zone& z = zones_[local];
     auto setBase = [&](Base b) {
       z.prev = z.base;
       b.since = t0;
@@ -567,8 +566,8 @@ void Engine::apply(const Command& c, uint32_t now) {
         b.mode = Mode::Chase;
         if (!c.hasColor) b.color = RGB{255, 120, 0};
         b.beats = c.beats > 0 ? c.beats : 1;
-        b.pos = (uint8_t)pos;
-        b.count = (uint8_t)(count ? count : 1);
+        b.pos = (uint16_t)pos;
+        b.count = (uint16_t)(count ? count : 1);
         // Dentro de un círculo o un arco, la luz da vueltas (punto 1 de «Next Step»)
         b.orbit = c.scope == 2 && myStrip >= 0 &&
                   (geom_[myStrip].shape == (uint8_t)Shape::Circle || geom_[myStrip].shape == (uint8_t)Shape::Arc);
@@ -852,8 +851,7 @@ void Engine::render(uint32_t now, RGB* const* out) const {
     if (strip) {
       for (int c = 0; c < l.segments; ++c) {
         int zone = zone0_ + zoneStart_[s] + c;               // numeración común a todas las placas
-        if (zone >= MAX_ZONES) break;
-        const Zone& z = zones_[zone];
+        const Zone& z = zones_[zoneStart_[s] + c];
         int a = segmentStart(s, c), n = segmentStart(s, c + 1) - a;
         for (int i = 0; i < n; ++i) {
           float x = (a + i + 0.5f) / (float)l.pixels;        // posición a lo largo de la tira

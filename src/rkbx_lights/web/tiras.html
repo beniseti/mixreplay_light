@@ -181,7 +181,7 @@ function renderBoards() {
   });
   const add = document.createElement("button");
   add.className = "btn"; add.textContent = t("＋ Añadir placa");
-  add.title = t("Otra placa ESP32 con sus propias tiras (hasta {n})", { n: LY.MAX_BOARDS });
+  add.title = t("Otra placa ESP32, con sus 4 salidas para tiras. Puedes poner las que necesites.");
   add.disabled = L.controllers.length >= LY.MAX_BOARDS;
   add.onclick = () => { L.controllers.push({ name: t("Placa {n}", { n: L.controllers.length + 1 }) }); changed(false); };
   box.appendChild(add);
@@ -216,9 +216,15 @@ $("bOk").onclick = () => {
 };
 $("bRemove").onclick = () => {
   // sus tiras pasan a la placa anterior (o a la 1); las de placas posteriores bajan un número
-  const dest = Math.max(0, editing - 1);
-  L.strips.forEach(s => { const c = s.controller || 0; s.controller = c === editing ? dest : c > editing ? c - 1 : c; });
+  // (o a otra con salidas libres; si no queda ninguna, spreadStrips añade una placa)
+  const order = [editing - 1, ...L.controllers.keys()].filter(b => b >= 0 && b !== editing);
+  L.strips.filter(s => (s.controller || 0) === editing).forEach(s => {
+    s.controller = order.find(b => LY.stripsOnBoard(L, b) < LY.MAX_STRIPS) ?? order[0];
+    s.pin = LY.freePin({ strips: L.strips.filter(x => x !== s) }, s.controller);
+  });
+  L.strips.forEach(s => { if ((s.controller || 0) > editing) s.controller--; });
   L.controllers.splice(editing, 1);
+  LY.spreadStrips(L);
   LY.sortByBoard(L);
   $("boardDlg").close();
   changed();
@@ -371,7 +377,11 @@ function render() {
     if (L.controllers.length > 1) {
       const lab = document.createElement("label"); lab.textContent = t("Va en la placa");
       const sel = document.createElement("select");
-      L.controllers.forEach((_, k) => sel.add(new Option(boardName(k), String(k))));
+      L.controllers.forEach((_, k) => {
+        const o = new Option(boardName(k), String(k));
+        o.disabled = k !== (s.controller || 0) && LY.stripsOnBoard(L, k) >= LY.MAX_STRIPS;      // sus 4 salidas, ocupadas
+        sel.add(o);
+      });
       sel.value = String(s.controller || 0);
       sel.onchange = () => { s.controller = Number(sel.value); s.pin = LY.freePin({ strips: L.strips.filter(x => x !== s) }, s.controller); changed(); };
       lab.appendChild(sel); bottom.appendChild(lab);
@@ -402,9 +412,10 @@ function render() {
     requestAnimationFrame(() => drawStrip(cv, s, LY.firstZone(L, i), scale));
   });
   const n = L.strips.length;
-  const full = n >= LY.MAX_TOTAL_STRIPS || L.controllers.every((_, b) => LY.stripsOnBoard(L, b) >= LY.MAX_STRIPS);
-  $("add").disabled = full;
-  $("add").textContent = full ? t("Máximo {n} tiras por placa", { n: LY.MAX_STRIPS }) : t("＋ Añadir tira");
+  const full = L.controllers.every((_, b) => LY.stripsOnBoard(L, b) >= LY.MAX_STRIPS);
+  $("add").disabled = n >= LY.MAX_TOTAL_STRIPS;
+  $("add").textContent = full ? t("＋ Añadir tira (en otra placa)") : t("＋ Añadir tira");
+  $("add").title = full ? t("Cada placa tiene {n} salidas y están todas ocupadas: la tira nueva va en una placa más.", { n: LY.MAX_STRIPS }) : "";
   let text = t(n === 1 ? "{n} tira · {parts} partes con efecto propio" : "{n} tiras · {parts} partes con efecto propio", { n, parts: used });
   if (L.controllers.length > 1) text += " · " + t("{n} placas", { n: L.controllers.length });
   if (LY.needsRestart(original, L)) text += "\n" + t("⚠ Pulsa «Guardar» para que las luces usen las tiras o pines nuevos (se reinician un momento). Hasta entonces, probar no las enciende.");
@@ -416,7 +427,11 @@ $("add").onclick = () => {
   let board = last.controller || 0;
   if (LY.stripsOnBoard(L, board) >= LY.MAX_STRIPS) {
     board = L.controllers.findIndex((_, b) => LY.stripsOnBoard(L, b) < LY.MAX_STRIPS);
-    if (board < 0) return;
+    if (board < 0) {
+      if (L.controllers.length >= LY.MAX_BOARDS) return;
+      board = L.controllers.length;
+      L.controllers.push({ name: t("Placa {n}", { n: board + 1 }) });
+    }
   }
   const s = { leds: last.leds, segments: Math.min(last.segments, LY.MAX_ZONES - LY.totalZones(L)) || 1, controller: board,
               pin: LY.freePin(L, board) };

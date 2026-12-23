@@ -253,7 +253,7 @@ int main() {
   lv.apply(zc, 100);
   lv.render(1000, wout);
   CHECK(m1[0].r == 255 && m1[19].r == 255 && m0[0].r == 0 && m3[7].r == 0);
-  // límites: demasiadas zonas → se recorta a 32
+  // límites: como mucho 8 partes por tira
   StripLayout big[8] = {{300, 8, 0}, {300, 8, 0}, {300, 8, 0}, {300, 8, 0}, {300, 8, 0}, {300, 8, 0}, {300, 8, 0}, {300, 9, 0}};
   CHECK(sanitizeLayout(big, 8) == 8 && big[7].segments == 8);
   Command idc;
@@ -453,6 +453,59 @@ int main() {
   CHECK(p2[0].r > 150 && p2[4].r < 40);
   b2.render(1500, p2out);                                        // paso 1 → otra placa
   CHECK(p2[0].r < 40);
+
+  // --- 64 controladores con sus 4 salidas y 8 partes: 256 tiras y 2048 zonas, en trozos (Fx::Map)
+  {
+    static Engine big;                                           // la última placa: tiras 253-256, zonas 2017-2048
+    Command bl;
+    bl.fx = Fx::Layout;
+    bl.layoutCount = 4;
+    for (int i = 0; i < 4; ++i) bl.layout[i] = StripLayout{8, 8, 0};
+    bl.zone0 = 2016;
+    bl.totalStrips = 256;
+    bl.totalZones = 2048;
+    bl.globalCount = CHUNK_STRIPS;
+    bl.cxCount = CHUNK_ZONES;
+    for (int i = 0; i < CHUNK_STRIPS; ++i) bl.globalSegs[i] = 8;
+    for (int i = 0; i < CHUNK_ZONES; ++i) bl.cx[i] = (uint16_t)(i * 1000 / 2048);
+    big.apply(bl, 0);
+    for (int k = 1; k * CHUNK_ZONES < 2048; ++k) {
+      Command mp;
+      mp.fx = parseFx("map");
+      mp.stripAt = (uint16_t)(k * CHUNK_STRIPS);
+      mp.zoneAt = (uint16_t)(k * CHUNK_ZONES);
+      if (mp.stripAt < 256) {
+        mp.globalCount = CHUNK_STRIPS;
+        for (int i = 0; i < CHUNK_STRIPS; ++i) mp.globalSegs[i] = 8;
+      }
+      mp.cxCount = CHUNK_ZONES;
+      for (int i = 0; i < CHUNK_ZONES; ++i) mp.cx[i] = (uint16_t)((mp.zoneAt + i) * 1000 / 2048);
+      big.apply(mp, 0);
+    }
+    CHECK(big.zoneCount() == 2048 && big.localZoneCount() == 32 && big.zone0() == 2016 && big.globalStripCount() == 256);
+    RGB g0[8], g1[8], g2[8], g3[8];
+    RGB* gout[4] = {g0, g1, g2, g3};
+    Command st;
+    st.fx = Fx::Color;
+    st.hasColor = parseColor("rojo", st.color);
+    st.zoneMask = parseZones("strip:256", big.globalSegments(), big.globalStripCount());
+    big.apply(st, 10);
+    big.render(500, gout);
+    CHECK(g3[0].r == 255 && g3[7].r == 255 && g2[7].r == 0);
+    CHECK(big.baseMode(2016) == Engine::Mode::Solid && !big.hasOverlay(2047, 500));
+    Command cz;                                                  // 60 BPM: un paso por segundo
+    cz.fx = Fx::Chase;
+    cz.bpm = 60;
+    cz.beats = 1;
+    cz.hasColor = parseColor("blanco", cz.color);
+    big.apply(cz, 0);
+    big.render(2047100, gout);                                   // paso 2047 → la última zona de todas
+    CHECK(g3[7].r > 150 && g3[6].r < 40);
+    big.render(300100, gout);                                    // paso 300 → otra placa (no se repite cada 256)
+    int litHere = 0;
+    for (RGB* r : gout) for (int i = 0; i < 8; ++i) litHere += r[i].r > 100;
+    CHECK(litHere == 0);
+  }
 
   // --- «floor»: la parte apagada de los efectos (0 = oscuridad total; pedido para los drops)
   Engine fe;

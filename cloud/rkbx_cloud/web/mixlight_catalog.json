@@ -1062,11 +1062,11 @@
   "speaker"
  ],
  "limits": {
-  "boards": 4,
-  "strips_per_board": 8,
-  "strips": 32,
+  "boards": 64,
+  "strips_per_board": 4,
+  "strips": 256,
   "segments_per_strip": 8,
-  "zones": 64,
+  "zones": 2048,
   "pixels_per_strip": 1000,
   "objects": 64
  },
@@ -1116,7 +1116,6 @@
     "reverse": false,
     "length_cm": 140,
     "shape": "vline",
-    "controller": 0,
     "z": 0.1
    },
    {
@@ -1129,7 +1128,6 @@
     "reverse": false,
     "length_cm": 200,
     "shape": "vline",
-    "controller": 0,
     "z": 0.1
    },
    {
@@ -1142,7 +1140,6 @@
     "reverse": false,
     "length_cm": 250,
     "shape": "vline",
-    "controller": 0,
     "z": 0.1
    },
    {
@@ -1155,60 +1152,59 @@
     "reverse": false,
     "length_cm": 290,
     "shape": "vline",
-    "controller": 0,
     "z": 0.1
    },
    {
     "leds": 58,
     "segments": 2,
-    "pin": 25,
+    "pin": 32,
     "x": 0.5857,
     "y": 0.012,
     "angle": 0.0,
     "reverse": false,
     "length_cm": 290,
     "shape": "vline",
-    "controller": 0,
-    "z": 0.1
+    "z": 0.1,
+    "controller": 1
    },
    {
     "leds": 50,
     "segments": 2,
-    "pin": 26,
+    "pin": 33,
     "x": 0.6714,
     "y": 0.012,
     "angle": 0.0,
     "reverse": false,
     "length_cm": 250,
     "shape": "vline",
-    "controller": 0,
-    "z": 0.1
+    "z": 0.1,
+    "controller": 1
    },
    {
     "leds": 40,
     "segments": 2,
-    "pin": 13,
+    "pin": 27,
     "x": 0.7571,
     "y": 0.012,
     "angle": 0.0,
     "reverse": false,
     "length_cm": 200,
     "shape": "vline",
-    "controller": 0,
-    "z": 0.1
+    "z": 0.1,
+    "controller": 1
    },
    {
     "leds": 28,
     "segments": 2,
-    "pin": 4,
+    "pin": 14,
     "x": 0.8429,
     "y": 0.012,
     "angle": 0.0,
     "reverse": false,
     "length_cm": 140,
     "shape": "vline",
-    "controller": 0,
-    "z": 0.1
+    "z": 0.1,
+    "controller": 1
    },
    {
     "leds": 251,
@@ -1220,8 +1216,8 @@
     "reverse": false,
     "length_cm": 1255,
     "shape": "circle",
-    "controller": 1,
-    "z": 3.0
+    "z": 3.0,
+    "controller": 2
    },
    {
     "leds": 170,
@@ -1233,8 +1229,8 @@
     "reverse": false,
     "length_cm": 850,
     "shape": "circle",
-    "controller": 1,
-    "z": 2.6
+    "z": 2.6,
+    "controller": 2
    },
    {
     "leds": 88,
@@ -1246,38 +1242,66 @@
     "reverse": false,
     "length_cm": 440,
     "shape": "circle",
-    "controller": 1,
-    "z": 2.2
+    "z": 2.2,
+    "controller": 2
    },
    {
     "leds": 80,
     "segments": 2,
-    "pin": 14,
+    "pin": 32,
     "x": 0.25,
     "y": 0.69,
     "angle": 45.0,
     "reverse": false,
     "length_cm": 400,
     "shape": "corner",
-    "controller": 1,
     "z": 2.9,
     "bend": 90.0,
-    "split": 0.5
+    "split": 0.5,
+    "controller": 3
    },
    {
     "leds": 80,
     "segments": 2,
-    "pin": 25,
+    "pin": 33,
     "x": 0.75,
     "y": 0.69,
     "angle": 225.0,
     "reverse": false,
     "length_cm": 400,
     "shape": "corner",
-    "controller": 1,
     "z": 2.9,
     "bend": 90.0,
-    "split": 0.5
+    "split": 0.5,
+    "controller": 3
+   },
+   {
+    "leds": 480,
+    "segments": 8,
+    "pin": 27,
+    "x": 0.5,
+    "y": 0.65,
+    "angle": 0.0,
+    "reverse": false,
+    "length_cm": 2400,
+    "shape": "rect",
+    "z": 0.03,
+    "ratio": 1.4,
+    "controller": 3
+   },
+   {
+    "leds": 192,
+    "segments": 4,
+    "pin": 14,
+    "x": 0.5,
+    "y": 0.175,
+    "angle": 0.0,
+    "reverse": false,
+    "length_cm": 960,
+    "shape": "rect",
+    "z": 0.03,
+    "ratio": 2.0,
+    "controller": 3
    },
    {
     "leds": 48,
@@ -1289,8 +1313,8 @@
     "reverse": false,
     "length_cm": 240,
     "shape": "vline",
-    "controller": 2,
-    "z": 0.2
+    "z": 0.2,
+    "controller": 4
    },
    {
     "leds": 48,
@@ -1302,8 +1326,8 @@
     "reverse": false,
     "length_cm": 240,
     "shape": "vline",
-    "controller": 2,
-    "z": 0.2
+    "z": 0.2,
+    "controller": 4
    },
    {
     "leds": 48,
@@ -1315,8 +1339,8 @@
     "reverse": false,
     "length_cm": 240,
     "shape": "vline",
-    "controller": 2,
-    "z": 0.2
+    "z": 0.2,
+    "controller": 4
    },
    {
     "leds": 48,
@@ -1328,88 +1352,60 @@
     "reverse": false,
     "length_cm": 240,
     "shape": "vline",
-    "controller": 2,
-    "z": 0.2
+    "z": 0.2,
+    "controller": 4
    },
    {
     "leds": 48,
     "segments": 1,
-    "pin": 25,
+    "pin": 32,
     "x": 0.9914,
     "y": 0.22,
     "angle": 0.0,
     "reverse": false,
     "length_cm": 240,
     "shape": "vline",
-    "controller": 2,
-    "z": 0.2
+    "z": 0.2,
+    "controller": 5
    },
    {
     "leds": 48,
     "segments": 1,
-    "pin": 26,
+    "pin": 33,
     "x": 0.9914,
     "y": 0.44,
     "angle": 0.0,
     "reverse": false,
     "length_cm": 240,
     "shape": "vline",
-    "controller": 2,
-    "z": 0.2
+    "z": 0.2,
+    "controller": 5
    },
    {
     "leds": 48,
     "segments": 1,
-    "pin": 13,
+    "pin": 27,
     "x": 0.9914,
     "y": 0.66,
     "angle": 0.0,
     "reverse": false,
     "length_cm": 240,
     "shape": "vline",
-    "controller": 2,
-    "z": 0.2
+    "z": 0.2,
+    "controller": 5
    },
    {
     "leds": 48,
     "segments": 1,
-    "pin": 4,
+    "pin": 14,
     "x": 0.9914,
     "y": 0.88,
     "angle": 0.0,
     "reverse": false,
     "length_cm": 240,
     "shape": "vline",
-    "controller": 2,
-    "z": 0.2
-   },
-   {
-    "leds": 480,
-    "segments": 8,
-    "pin": 32,
-    "x": 0.5,
-    "y": 0.65,
-    "angle": 0.0,
-    "reverse": false,
-    "length_cm": 2400,
-    "shape": "rect",
-    "controller": 3,
-    "z": 0.03,
-    "ratio": 1.4
-   },
-   {
-    "leds": 192,
-    "segments": 4,
-    "pin": 33,
-    "x": 0.5,
-    "y": 0.175,
-    "angle": 0.0,
-    "reverse": false,
-    "length_cm": 960,
-    "shape": "rect",
-    "controller": 3,
-    "z": 0.03,
-    "ratio": 2.0
+    "z": 0.2,
+    "controller": 5
    }
   ],
   "stage": {
@@ -1419,8 +1415,13 @@
   },
   "controllers": [
    {
-    "name": "Fondo",
-    "x": 0.36,
+    "name": "Fondo izquierda",
+    "x": 0.29,
+    "y": 0.03
+   },
+   {
+    "name": "Fondo derecha",
+    "x": 0.71,
     "y": 0.03
    },
    {
@@ -1429,14 +1430,19 @@
     "y": 0.04
    },
    {
-    "name": "Laterales",
-    "x": 0.96,
-    "y": 0.04
+    "name": "Suelo y esquinas",
+    "x": 0.5,
+    "y": 0.03
    },
    {
-    "name": "Suelo",
-    "x": 0.64,
-    "y": 0.03
+    "name": "Lateral izquierdo",
+    "x": 0.04,
+    "y": 0.55
+   },
+   {
+    "name": "Lateral derecho",
+    "x": 0.96,
+    "y": 0.55
    }
   ],
   "objects": [

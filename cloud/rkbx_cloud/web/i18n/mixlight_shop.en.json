@@ -38,14 +38,12 @@
  "\"El JSON no es válido: \"": "\"The JSON isn't valid: \"",
  "\"tira\" : \"tiras\"": "\"strip\" : \"strips\"",
  "Controladores de luces Mixlight hechos a medida de tu escenario: cada uno con su fuente y hasta 4 tiras con la forma que quieras.": "Mixlight lighting controllers made to measure for your stage: each with its own power supply and up to 4 strips in the shape you want.",
- "Cada controlador lleva su propia fuente y hasta 4 tiras. Elige el largo y la forma de cada tira y calculamos el resto: cuántos controladores, la potencia de cada fuente y el precio.": "Each controller has its own power supply and up to 4 strips. Choose the length and shape of each strip and we work out the rest: how many controllers, the power of each supply and the price.",
  "＋ Añadir controlador": "＋ Add controller",
  "＋ Añadir tira": "＋ Add strip",
  ">Quitar controlador<": ">Remove controller<",
  "Traer un montaje de Mixlight (JSON)": "Bring in a Mixlight layout (JSON)",
  "<th>Perfil</th>": "<th>Profile</th>",
  "<h3>Controlador ${c + 1}": "<h3>Controller ${c + 1}",
- "} de ${max} tiras<": "} of ${max} strips<",
  "<b>Tira ${i + 1}": "<b>Strip ${i + 1}",
  ">Forma<select": ">Shape<select",
  ">Largo (cm)<input": ">Length (cm)<input",
@@ -89,5 +87,7 @@
  ">Partes<input": ">Parts<input",
  "Trozos iguales; cada uno puede llevar su propio efecto": "Equal sections; each one can have its own effect",
  ">Cable entre partes (cm)<input": ">Cable between parts (cm)<input",
- "0 = van pegadas": "0 = joined together"
+ "0 = van pegadas": "0 = joined together",
+ "Cada controlador lleva su propia fuente y tiene 4 salidas, una tira en cada una. Las tiras rectas se pueden dividir en partes, cada una con su efecto. Añade los controladores que necesites; calculamos la potencia de cada fuente y el precio.": "Each controller has its own power supply and 4 outputs, with one strip on each. Straight strips can be split into parts, each with its own effect. Add as many controllers as you need; we work out the power of each supply and the price.",
+ "} de ${max} salidas ocupadas<": "} of ${max} outputs in use<"
 }

@@ -10,7 +10,6 @@
    "reverse": false,
    "length_cm": 180,
    "shape": "vline",
-   "controller": 0,
    "z": 3.35
   },
   {
@@ -23,7 +22,6 @@
    "reverse": false,
    "length_cm": 230,
    "shape": "vline",
-   "controller": 0,
    "z": 3.35
   },
   {
@@ -36,7 +34,6 @@
    "reverse": false,
    "length_cm": 280,
    "shape": "vline",
-   "controller": 0,
    "z": 3.35
   },
   {
@@ -49,60 +46,59 @@
    "reverse": false,
    "length_cm": 330,
    "shape": "vline",
-   "controller": 0,
    "z": 3.35
   },
   {
    "leds": 66,
    "segments": 2,
-   "pin": 25,
+   "pin": 32,
    "x": 0.5682,
    "y": 0.0075,
    "angle": 0.0,
    "reverse": false,
    "length_cm": 330,
    "shape": "vline",
-   "controller": 0,
-   "z": 3.35
+   "z": 3.35,
+   "controller": 1
   },
   {
    "leds": 56,
    "segments": 2,
-   "pin": 26,
+   "pin": 33,
    "x": 0.6818,
    "y": 0.0075,
    "angle": 0.0,
    "reverse": false,
    "length_cm": 280,
    "shape": "vline",
-   "controller": 0,
-   "z": 3.35
+   "z": 3.35,
+   "controller": 1
   },
   {
    "leds": 46,
    "segments": 2,
-   "pin": 13,
+   "pin": 27,
    "x": 0.7955,
    "y": 0.0075,
    "angle": 0.0,
    "reverse": false,
    "length_cm": 230,
    "shape": "vline",
-   "controller": 0,
-   "z": 3.35
+   "z": 3.35,
+   "controller": 1
   },
   {
    "leds": 36,
    "segments": 2,
-   "pin": 4,
+   "pin": 14,
    "x": 0.9091,
    "y": 0.0075,
    "angle": 0.0,
    "reverse": false,
    "length_cm": 180,
    "shape": "vline",
-   "controller": 0,
-   "z": 3.35
+   "z": 3.35,
+   "controller": 1
   },
   {
    "leds": 208,
@@ -114,8 +110,8 @@
    "reverse": false,
    "length_cm": 1040,
    "shape": "line",
-   "controller": 1,
-   "z": 3.06
+   "z": 3.06,
+   "controller": 2
   },
   {
    "leds": 208,
@@ -127,8 +123,8 @@
    "reverse": false,
    "length_cm": 1040,
    "shape": "line",
-   "controller": 1,
-   "z": 3.06
+   "z": 3.06,
+   "controller": 2
   },
   {
    "leds": 168,
@@ -140,34 +136,8 @@
    "reverse": false,
    "length_cm": 840,
    "shape": "line",
-   "controller": 1,
-   "z": 3.06
-  },
-  {
-   "leds": 78,
-   "segments": 1,
-   "pin": 14,
-   "x": 0.0909,
-   "y": 0.8788,
-   "angle": 0.0,
-   "reverse": false,
-   "length_cm": 390,
-   "shape": "line",
-   "controller": 1,
-   "z": 3.06
-  },
-  {
-   "leds": 78,
-   "segments": 1,
-   "pin": 25,
-   "x": 0.9091,
-   "y": 0.8788,
-   "angle": 0.0,
-   "reverse": false,
-   "length_cm": 390,
-   "shape": "line",
-   "controller": 1,
-   "z": 3.06
+   "z": 3.06,
+   "controller": 2
   },
   {
    "leds": 415,
@@ -179,8 +149,8 @@
    "reverse": false,
    "length_cm": 2075,
    "shape": "circle",
-   "controller": 2,
-   "z": 6.2
+   "z": 6.2,
+   "controller": 3
   },
   {
    "leds": 276,
@@ -192,8 +162,8 @@
    "reverse": false,
    "length_cm": 1380,
    "shape": "circle",
-   "controller": 2,
-   "z": 5.5
+   "z": 5.5,
+   "controller": 3
   },
   {
    "leds": 138,
@@ -205,8 +175,8 @@
    "reverse": false,
    "length_cm": 690,
    "shape": "circle",
-   "controller": 2,
-   "z": 4.8
+   "z": 4.8,
+   "controller": 3
   },
   {
    "leds": 560,
@@ -218,100 +188,126 @@
    "reverse": false,
    "length_cm": 2800,
    "shape": "rect",
-   "controller": 3,
    "z": 0.03,
-   "ratio": 1.5
+   "ratio": 1.5,
+   "controller": 4
   },
   {
-   "leds": 126,
-   "segments": 2,
+   "leds": 56,
+   "segments": 1,
    "pin": 33,
-   "x": 0.5,
-   "y": 0.4275,
+   "x": 0.1845,
+   "y": 0.3875,
    "angle": 0.0,
    "reverse": false,
-   "length_cm": 630,
-   "shape": "line",
-   "controller": 3,
-   "z": 0.5
+   "length_cm": 280,
+   "shape": "vline",
+   "z": 0.1,
+   "controller": 4
   },
   {
    "leds": 56,
    "segments": 1,
    "pin": 27,
    "x": 0.1845,
-   "y": 0.3875,
+   "y": 0.625,
    "angle": 0.0,
    "reverse": false,
    "length_cm": 280,
    "shape": "vline",
-   "controller": 3,
-   "z": 0.1
+   "z": 0.1,
+   "controller": 4
   },
   {
    "leds": 56,
    "segments": 1,
    "pin": 14,
    "x": 0.1845,
-   "y": 0.625,
-   "angle": 0.0,
-   "reverse": false,
-   "length_cm": 280,
-   "shape": "vline",
-   "controller": 3,
-   "z": 0.1
-  },
-  {
-   "leds": 56,
-   "segments": 1,
-   "pin": 25,
-   "x": 0.1845,
    "y": 0.8562,
    "angle": 0.0,
    "reverse": false,
    "length_cm": 280,
    "shape": "vline",
-   "controller": 3,
-   "z": 0.1
+   "z": 0.1,
+   "controller": 4
+  },
+  {
+   "leds": 126,
+   "segments": 2,
+   "pin": 32,
+   "x": 0.5,
+   "y": 0.4275,
+   "angle": 0.0,
+   "reverse": false,
+   "length_cm": 630,
+   "shape": "line",
+   "z": 0.5,
+   "controller": 5
   },
   {
    "leds": 56,
    "segments": 1,
-   "pin": 26,
+   "pin": 33,
    "x": 0.8155,
    "y": 0.3875,
    "angle": 0.0,
    "reverse": false,
    "length_cm": 280,
    "shape": "vline",
-   "controller": 3,
-   "z": 0.1
+   "z": 0.1,
+   "controller": 5
   },
   {
    "leds": 56,
    "segments": 1,
-   "pin": 13,
+   "pin": 27,
    "x": 0.8155,
    "y": 0.625,
    "angle": 0.0,
    "reverse": false,
    "length_cm": 280,
    "shape": "vline",
-   "controller": 3,
-   "z": 0.1
+   "z": 0.1,
+   "controller": 5
   },
   {
    "leds": 56,
    "segments": 1,
-   "pin": 4,
+   "pin": 14,
    "x": 0.8155,
    "y": 0.8562,
    "angle": 0.0,
    "reverse": false,
    "length_cm": 280,
    "shape": "vline",
-   "controller": 3,
-   "z": 0.1
+   "z": 0.1,
+   "controller": 5
+  },
+  {
+   "leds": 78,
+   "segments": 1,
+   "pin": 32,
+   "x": 0.0909,
+   "y": 0.8788,
+   "angle": 0.0,
+   "reverse": false,
+   "length_cm": 390,
+   "shape": "line",
+   "z": 3.06,
+   "controller": 6
+  },
+  {
+   "leds": 78,
+   "segments": 1,
+   "pin": 33,
+   "x": 0.9091,
+   "y": 0.8788,
+   "angle": 0.0,
+   "reverse": false,
+   "length_cm": 390,
+   "shape": "line",
+   "z": 3.06,
+   "controller": 6
   }
  ],
  "stage": {
@@ -325,8 +321,13 @@
  },
  "controllers": [
   {
-   "name": "Fondo",
-   "x": 0.4,
+   "name": "Fondo izquierda",
+   "x": 0.27,
+   "y": 0.02
+  },
+  {
+   "name": "Fondo derecha",
+   "x": 0.73,
    "y": 0.02
   },
   {
@@ -340,9 +341,19 @@
    "y": 0.2
   },
   {
-   "name": "Pista",
-   "x": 0.6,
-   "y": 0.02
+   "name": "Pista izquierda",
+   "x": 0.06,
+   "y": 0.62
+  },
+  {
+   "name": "Pista derecha",
+   "x": 0.94,
+   "y": 0.62
+  },
+  {
+   "name": "Fondo de la planta",
+   "x": 0.5,
+   "y": 0.97
   }
  ],
  "objects": [

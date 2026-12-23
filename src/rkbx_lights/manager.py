@@ -414,9 +414,10 @@ class LightsManager:
         """Cambia el montaje (y, si se dan, el tamaño de la sala y las placas): config (si `save`),
         simulador y placas ESP32."""
         from rkbx_practice.config import save_value
-        from .layout import layout_to_config, needs_restart, normalize_layout
+        from .layout import add_missing, layout_to_config, needs_restart, normalize_layout
         controllers = list(controllers) if controllers is not None else self.controllers
         strips = normalize_layout(layout_to_config(strips, controllers=controllers))
+        controllers = add_missing(controllers, strips)      # más de 4 tiras en una placa: placas nuevas
         restart = needs_restart(self.layout, strips)
         objects = list(objects) if objects is not None else self.objects
         self.cfg.lights.layout = layout_to_config(strips, stage or self.stage, controllers, objects)
