@@ -457,3 +457,59 @@ def test_detect_for_profile(tmp_path, monkeypatch):
     cfg.library.master_db_path = str(tmp_path / "master.db")
     running, installed = detect_for_profile(cfg, lambda: {"mixxx.exe"})
     assert running == ["mixxx"] and installed == ["virtualdj"]
+
+
+# --- VirtualDJ visto en real (2026) ------------------------------------------------------
+
+_VDJ_2026 = """<?xml version="1.0" encoding="UTF-8"?>
+<VirtualDJ_Database Version="2026">
+ <Song FilePath="Z:\\Musica\\solo_tags.mp3"><Tags Title="Tags" Bpm="0.387097" /></Song>
+ <Song FilePath="Z:\\Musica\\importado.mp3"><Tags Title="Importado" />
+  <Scan Bpm="0.4" Phase="0.0" Flag="32768" /></Song>
+ <Song FilePath="Z:\\Musica\\analizado.mp3"><Tags Title="Analizado" /><Infos SongLength="100" />
+  <Scan Version="801" Bpm="0.387098" Phase="0.326440" /></Song>
+</VirtualDJ_Database>"""
+
+
+def test_vdj_databases_of_every_drive(tmp_path, monkeypatch):
+    from rkbx_practice.dj import virtualdj as vdj
+    home, disk = tmp_path / "home", tmp_path / "disco"
+    home.mkdir()
+    (disk / "VirtualDJ").mkdir(parents=True)
+    monkeypatch.setattr(vdj, "vdj_home", lambda: home)
+    monkeypatch.setattr(vdj, "_drive_roots", lambda: [disk, tmp_path / "caido"])
+    backend, cfg = get_backend("virtualdj"), AppConfig()
+    # Recién instalado, sin ningún database.xml: antes la app no se abría
+    assert backend.open_library(cfg).all_tracks() == []
+    assert backend.default_library_path(cfg) == home / "database.xml"
+    (disk / "VirtualDJ" / "database.xml").write_text(_VDJ_2026, encoding="utf-8")
+    assert backend.default_library_path(cfg) == disk / "VirtualDJ" / "database.xml"
+    (home / "database.xml").write_text("<VirtualDJ_Database>\n <Song FilePath='C:\\a.mp3'/>", encoding="utf-8")
+    lib = backend.open_library(cfg)                     # el de casa, a medio escribir: el otro sí vale
+    by = {t.title: t for t in lib.all_tracks()}
+    assert by["Tags"].bpm == pytest.approx(155.0, abs=0.01)
+    reader = backend.grid_reader(cfg, lib)
+    assert reader("Z:/Musica/analizado.mp3").times[0] == pytest.approx(0.32644)
+    assert reader("Z:/Musica/importado.mp3") is None    # sin analizar: Phase = 0 no es un dato
+
+
+def test_vdj_loaded_track_not_in_the_library_yet():
+    lib = InMemoryLibrary([], [], {})
+    src = VirtualDjSource(AppConfig(), lib, sock=FakeSock(), clock=Clock())
+    src.connect()
+    src.feed(osc.encode("/vdj/deck/1/get_filepath", "Z:\\Musica\\Nuevo tema.flac"))
+    d = src.read().decks[0]
+    assert d.track_id and lib.track(d.track_id).title == "Nuevo tema"
+    assert src.read().decks[0].track_id == d.track_id and len(lib.all_tracks()) == 1
+
+
+def test_vdj_without_osc_says_what_to_turn_on(monkeypatch):
+    import socket
+    from rkbx_practice.live.sources import SourceError
+    monkeypatch.setattr(VirtualDjSource, "ANSWER_S", 0.3)
+    cfg = AppConfig()
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as vdj:      # un «VirtualDJ» que no contesta
+        vdj.bind(("127.0.0.1", 0))
+        cfg.dj.virtualdj.osc_port, cfg.dj.virtualdj.reply_port = vdj.getsockname()[1], 0
+        with pytest.raises(SourceError, match="oscPort.*Pro"):
+            VirtualDjSource(cfg, None).connect()

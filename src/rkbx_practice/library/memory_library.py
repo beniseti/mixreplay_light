@@ -53,6 +53,13 @@ class InMemoryLibrary:
             if fkey:
                 self._by_file.setdefault(fkey, t.id)
 
+    def add_track(self, track: Track) -> None:
+        """Añade un tema que el programa de DJ tiene cargado y que aún no estaba en su biblioteca."""
+        self._tracks.setdefault(track.id, track)
+        fkey = file_key(track.path)
+        if fkey:
+            self._by_file.setdefault(fkey, track.id)
+
     # --- LibrarySource -------------------------------------------------
     def tree(self) -> list[PlaylistNode]:
         return self._roots

@@ -51,7 +51,9 @@ def check(status: ConnectionStatus | None, disabled=(), capabilities=None) -> Re
     """``capabilities``: lo que declara el programa de DJ (`dj.base.Capabilities`): si dice que no
     da la posición exacta (Serato) o el fader, Mixlight va en acceso limitado aunque esté conectado."""
     if status is None or status.mode == ConnectionMode.DISCONNECTED:
-        return RequirementCheck(WAITING, message="Esperando al programa de DJ…")
+        # Si se sabe el motivo (cerrado, OSC de VirtualDJ apagado…) se dice ese
+        return RequirementCheck(WAITING, message=(status.message if status is not None else "")
+                                or "Esperando al programa de DJ…")
     software = getattr(status, "software", None) or "el programa de DJ"
     # Lo que declara la fuente en esta conexión (p. ej. Serato con la posición calibrada por memoria)
     # manda sobre lo que el programa da en general (`capabilities`).

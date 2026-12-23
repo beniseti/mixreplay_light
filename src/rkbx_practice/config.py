@@ -63,10 +63,10 @@ class SeratoConfig:
 
 @dataclass
 class VirtualDjConfig:
-    db_path: str | None = None            # None = Documentos\VirtualDJ\database.xml
+    db_path: str | None = None            # None = su carpeta de datos y cada disco
     osc_host: str = "127.0.0.1"
-    osc_port: int = 9000                  # puerto OSC de VirtualDJ (Opciones; sin confirmar)
-    reply_port: int = 9001                # puerto al que VirtualDJ envía las respuestas
+    osc_port: int = 9000                  # opción «oscPort» de VirtualDJ (licencia Pro)
+    reply_port: int = 9001                # opción «oscPortBack» de VirtualDJ
     scripts: dict = field(default_factory=dict)   # VDJScript por dato, para corregirlos sin código
 
 

@@ -4,11 +4,15 @@
   se envía ``/vdj/subscribe/deck/N/<vdjscript>`` por cada dato y VirtualDJ manda el valor cada vez
   que cambia al puerto de respuesta (``dj.virtualdj.reply_port``). Si un dato no llega, se
   pregunta con ``/vdj/query/…`` 10 veces por segundo. Los VDJScript de cada dato se pueden
-  corregir en ``dj.virtualdj.scripts`` sin tocar el código. **Sin comprobar en real**: puerto,
-  forma de las respuestas y si hace falta la licencia Pro.
-- Biblioteca: ``Documentos\\VirtualDJ\\database.xml`` (un ``<Song FilePath>`` por tema;
-  ``Scan Bpm`` = segundos por beat → BPM = 60 / valor; rejilla en ``<Poi Type="beatgrid" Pos>``),
-  listas ``Playlists\\*.m3u`` y ``MyLists``/``Playlists`` ``*.vdjfolder``.
+  corregir en ``dj.virtualdj.scripts`` sin tocar el código. VirtualDJ trae el OSC apagado: hay que
+  poner ``oscPort`` y ``oscPortBack`` en sus opciones y **hace falta su licencia Pro** (lista oficial
+  de opciones). Las respuestas están sin comprobar en real.
+- Biblioteca: ``database.xml`` de su carpeta (registro ``HKCU\\Software\\VirtualDJ\\HomeFolder``; visto
+  en real en ``%LOCALAPPDATA%\\VirtualDJ``, antes Documentos) **y uno por cada disco con música**
+  (``Z:\\VirtualDJ\\database.xml``). Un ``<Song FilePath>`` por tema; ``Bpm`` (en ``Scan`` y en ``Tags``) =
+  segundos por beat → BPM = 60 / valor; primer beat en ``Scan Phase`` si VirtualDJ lo ha analizado
+  (``Scan Version``) o en ``<Poi Type="beatgrid" Pos>``. Listas ``Playlists\\*.m3u`` y
+  ``MyLists``/``Playlists`` ``*.vdjfolder``.
 """
 
 from __future__ import annotations
@@ -30,7 +34,7 @@ from ..library.models import NodeKind, PlaylistNode, Track
 from ..memory.deck_reader import ReadResult
 from ..state import ConnectionMode, ConnectionStatus, DeckState, MixerState
 from . import osc
-from .base import Capabilities, DjBackend, DjLibraryError, documents_dir
+from .base import Capabilities, DjBackend, DjLibraryError, documents_dir, env_path
 
 log = logging.getLogger(__name__)
 
@@ -68,6 +72,13 @@ def _float(v) -> float | None:
         return None
 
 
+def _bpm(v: float | None) -> float | None:
+    """VirtualDJ guarda segundos por beat (0,387 = 155 BPM); por si acaso, un valor grande ya es BPM."""
+    if not v or v <= 0:
+        return None
+    return round(60.0 / v, 2) if v < 5 else round(v, 2)
+
+
 def read_database_xml(path: Path) -> tuple[list[Track], dict[str, tuple[float, float, float]]]:
     tracks, grids = [], {}
     for _ev, el in ET.iterparse(path, events=("end",)):
@@ -81,13 +92,16 @@ def read_database_xml(path: Path) -> tuple[list[Track], dict[str, tuple[float, f
         infos = el.find("Infos")
         scan = el.find("Scan")
         spb = _float(scan.get("Bpm")) if scan is not None else None
-        bpm = round(60.0 / spb, 2) if spb else _float(tags.get("Bpm") if tags is not None else None)
+        bpm = _bpm(spb) or _bpm(_float(tags.get("Bpm")) if tags is not None else None)
         key = (scan.get("Key") if scan is not None else None) or (tags.get("Key") if tags is not None else None)
         length = _float(infos.get("SongLength")) if infos is not None else None
         tid = _tid(fpath)
         tracks.append(Track.build(id=tid, title=(tags.get("Title") if tags is not None else None) or Path(fpath).stem,
                                   artist=(tags.get("Author") if tags is not None else "") or "",
                                   path=fpath, bpm=bpm, key=key or None, duration_s=length))
+        # Sin `Version` no lo ha analizado VirtualDJ: son datos de las etiquetas, con Phase = 0
+        if spb and scan.get("Version") and scan.get("Phase") is not None:
+            grids[tid] = (_float(scan.get("Phase")) or 0.0, spb, length or 600.0)
         for poi in el.findall("Poi"):
             if (poi.get("Type") or "").lower() == "beatgrid" and spb:
                 grids[tid] = (_float(poi.get("Pos")) or 0.0, spb, length or 600.0)
@@ -107,14 +121,75 @@ def _list_paths(f: Path) -> list[str]:
     return [s.get("path") or s.get("FilePath") or "" for s in root.iter() if s.tag.lower() == "song"]
 
 
-def open_vdj_library(db: Path) -> VdjLibrary:
+def vdj_home() -> Path:
+    """Carpeta de datos de VirtualDJ: la que dice el registro de Windows o las habituales."""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\VirtualDJ") as key:
+            home = Path(str(winreg.QueryValueEx(key, "HomeFolder")[0]))
+            if home.is_dir():
+                return home
+    except (ImportError, OSError):
+        pass
+    docs = documents_dir() / "VirtualDJ"
+    local = env_path("LOCALAPPDATA", "VirtualDJ")
+    return local if local is not None and local.is_dir() and not docs.is_dir() else docs
+
+
+def _drive_roots() -> list[Path]:
+    import sys
+    if sys.platform != "win32":
+        return []
+    import ctypes
+    k32 = ctypes.windll.kernel32
+    mask = k32.GetLogicalDrives()
+    roots = [f"{chr(65 + i)}:\\" for i in range(26) if mask >> i & 1]
+    return [Path(r) for r in roots if k32.GetDriveTypeW(r) in (2, 3, 4)]      # extraíble, fijo o de red
+
+
+def vdj_databases(home: Path, roots: list[Path] | None = None, wait_s: float = 2.0) -> list[Path]:
+    """Los ``database.xml`` que existen: el de su carpeta y el de cada disco. Un disco de red caído
+    tarda mucho en contestar: se mira cada uno en un hilo y no se espera más de `wait_s`."""
+    cands = [home / "database.xml"] + [r / "VirtualDJ" / "database.xml"
+                                       for r in (_drive_roots() if roots is None else roots)]
+    found: dict[Path, bool] = {}
+
+    def look(p: Path) -> None:
+        try:
+            found[p] = p.is_file()
+        except OSError:
+            found[p] = False
+    threads = [threading.Thread(target=look, args=(p,), daemon=True) for p in cands]
+    for t in threads:
+        t.start()
+    end = time.monotonic() + wait_s
+    for t in threads:
+        t.join(max(0.0, end - time.monotonic()))
+    return [p for p in dict.fromkeys(cands) if found.get(p)]
+
+
+def open_vdj_library(db: Path, home: Path | None = None, others: list[Path] | None = None) -> VdjLibrary:
+    """Biblioteca de `db` y de los demás discos (`others`). Las listas salen de `home`."""
     if not db.exists():
         raise DjLibraryError(f"No existe {db}")
-    tracks, grids = read_database_xml(db)
+    return _build_library([db, *(others or [])], home or db.parent)
+
+
+def _build_library(dbs: list[Path], base: Path) -> VdjLibrary:
+    tracks, grids = [], {}
+    seen: set[str] = set()
+    for db in dbs:
+        try:
+            more, more_grids = read_database_xml(db)
+        except (ET.ParseError, OSError) as exc:          # VirtualDJ lo está escribiendo, disco caído…
+            log.warning("VirtualDJ: no se pudo leer %s: %s", db, exc)
+            continue
+        tracks += [t for t in more if t.id not in seen]
+        seen.update(t.id for t in more)
+        grids.update({k: v for k, v in more_grids.items() if k not in grids})
     by_key = {file_key(t.path): t.id for t in tracks}
     nodes: list[PlaylistNode] = []
     contents: dict[str, list[str]] = {}
-    base = db.parent
     for top in ("Playlists", "MyLists"):
         root = base / top
         if not root.is_dir():
@@ -150,6 +225,7 @@ _DECK_RE = re.compile(r"deck/(\d+)/(.+)$")
 class VirtualDjSource:
     STALE_S = 3.0
     QUERY_EVERY_S = 0.1
+    ANSWER_S = 1.5         # al conectar: sin ninguna respuesta en este tiempo, el OSC está apagado
 
     def __init__(self, cfg: AppConfig, library: InMemoryLibrary | None,
                  sock: socket.socket | None = None, clock: Callable[[], float] = time.monotonic):
@@ -234,11 +310,35 @@ class VirtualDjSource:
         for a in self._addresses("subscribe"):
             self._send(a)
         self._opened_at = self._clock()
+        if self._thread is not None and not self._answers():
+            self.close()
+            raise SourceError(
+                f"VirtualDJ no envía datos. En VirtualDJ, Ajustes → Opciones: oscPort = {self.vcfg.osc_port} y "
+                f"oscPortBack = {self.vcfg.reply_port} (VirtualDJ pide su licencia Pro para esto)")
         return ConnectionStatus(
             ConnectionMode.FULL, None,
             f"OSC con VirtualDJ ({self.vcfg.osc_host}:{self.vcfg.osc_port}, respuestas en el "
-            f"{self.vcfg.reply_port}). Si no llegan datos: en VirtualDJ, Opciones → OSC, activa el "
-            "puerto y el de respuesta.", software="VirtualDJ")
+            f"{self.vcfg.reply_port}).", software="VirtualDJ")
+
+    def _answers(self) -> bool:
+        end = time.monotonic() + self.ANSWER_S
+        while time.monotonic() < end:
+            for script in ("get_bpm", "get_position"):
+                self._send(f"/vdj/query/deck/1/{script}")
+            time.sleep(0.1)
+            if self._last_msg is not None:
+                return True
+        return False
+
+    def _track(self, path: str | None) -> Track | None:
+        """Tema de la biblioteca; si es nuevo (VirtualDJ aún no lo ha guardado) se añade por su ruta."""
+        if not path or self.library is None:
+            return None
+        track = self.library.track_by_file_path(path)
+        if track is None:
+            track = Track.build(id=_tid(path), title=Path(path.replace("\\", "/")).stem, path=path)
+            self.library.add_track(track)
+        return track
 
     def _num(self, deck: int, name: str) -> float | None:
         v = self._values.get((deck, name))
@@ -281,7 +381,7 @@ class VirtualDjSource:
                     path = None
                 frac, length = self._num(n, "position"), self._num(n, "length")
                 pos = frac * length if frac is not None and length else None
-                track = self.library.track_by_file_path(path) if (path and self.library) else None
+                track = self._track(path)
                 decks.append(DeckState(
                     deck=n, track_path=path, track_id=track.id if track else None,
                     bpm=self._num(n, "bpm") or None, position_s=pos, fader=self._num(n, "fader"),
@@ -313,10 +413,18 @@ class VirtualDjBackend(DjBackend):
     def default_library_path(self, cfg: AppConfig) -> Path | None:
         if cfg.dj.virtualdj.db_path:
             return Path(cfg.dj.virtualdj.db_path)
-        return documents_dir() / "VirtualDJ" / "database.xml"
+        home = vdj_home()
+        return next(iter(vdj_databases(home)), home / "database.xml")
 
     def open_library(self, cfg: AppConfig) -> InMemoryLibrary:
-        return open_vdj_library(self.default_library_path(cfg))
+        if cfg.dj.virtualdj.db_path:
+            return open_vdj_library(Path(cfg.dj.virtualdj.db_path))
+        # Recién instalado puede no haber ninguno: biblioteca vacía (los temas se añaden al cargarlos)
+        home = vdj_home()
+        dbs = vdj_databases(home)
+        if not dbs:
+            log.warning("VirtualDJ aún no ha guardado su biblioteca (%s)", home)
+        return _build_library(dbs, home)
 
     def make_source(self, cfg: AppConfig, library: InMemoryLibrary | None):
         return VirtualDjSource(cfg, library)
