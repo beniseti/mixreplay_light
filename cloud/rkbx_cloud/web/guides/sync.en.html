@@ -1,0 +1,26 @@
+<p>Lights can follow music in two ways: by listening to the sound, or by reading data from the DJ software. Listening works with any source, but it only reacts to what has already played. Reading the software tells the lights which part of the track you're in, so they can get ready before the drop arrives.</p>
+
+<h2>Options compared</h2>
+<div class="table"><table>
+<tr><th>Option</th><th>Lights it drives</th><th>What it works with</th><th>Does it know the drop is coming?</th></tr>
+<tr><td>Rekordbox Lighting mode</td><td>DMX fixtures: PARs, bars, moving heads, strobes</td><td>Rekordbox only, with a DMX interface (RB-DMX1, DDJ-FLX10 or the supported ENTTEC ones)</td><td>Yes, with phrases analysed</td></tr>
+<tr><td>SoundSwitch</td><td>DMX fixtures, Philips Hue and Nanoleaf</td><td>Serato DJ, Engine DJ and Rekordbox 7.2.19 or later (Creative or Professional plan). Separate SoundSwitch licence</td><td>Yes, with the track analysed or scripted</td></tr>
+<tr><td>WLED, alone or with LedFx</td><td>Addressable LED strips</td><td>Any sound: a microphone on the board or the computer's audio</td><td>No, it reacts to what it hears</td></tr>
+<tr><td>Mixlight</td><td>Addressable LED strips on its own controller</td><td>Specific versions of Rekordbox, Serato DJ and Mixxx, on Windows</td><td>Yes, from the track's analysis</td></tr>
+</table></div>
+<p class="note">Taken from each product's own pages in December 2026. Check the version and licence before you buy.</p>
+
+<h2>Which one to choose</h2>
+<h3>You own or rent stage lights</h3>
+<p>Use DMX. With Rekordbox you can start with its Lighting mode; with Serato or Engine DJ, with SoundSwitch. Both come with fixture libraries and build scenes from the analysis of each track.</p>
+<h3>You want LED strips and enjoy building things</h3>
+<p>WLED is open-source firmware for ESP32 boards. With a digital microphone, the strips follow volume and frequencies. LedFx does the analysis on your computer and sends the effects to WLED over the network. Neither needs to know which DJ software you use, and for the same reason neither knows the drop is eight bars away.</p>
+<h3>You want LED strips that follow the track</h3>
+<p><a href="/mixlight/">Mixlight</a> reads from the software which deck is playing, which beat it's on and where the fader is. Using the beat grid, the phrases and the energy in each band, it splits the track into intro, groove, breakdown, build-up and drop, and changes the effect on the right beat. Before the drop it turns the strips off, then lights them on the first hit. It doesn't drive DMX fixtures: it's for LED strips only, on its own controller.</p>
+
+<h2>Where you see the difference</h2>
+<p>A light that listens notices the bass going in the breakdown and settles down. When the kick returns, it reacts as fast as it can hear it. A light that knows the track builds up during the build-up, goes dark one beat before the drop and comes on with the hit.</p>
+<p>You can see this in the <a href="/mixlight/vista-previa/">3D preview</a>, with an example set, or <a href="/mixlight/prueba/">upload a recording of yours</a> and watch its lights.</p>
+
+<h2>Latency</h2>
+<p>A few milliseconds pass between sending a command and the light coming on, and sound takes time to leave the speakers too. Programs that follow the track usually let you move the lights earlier or later. Set it with a flash on every beat until it matches the kick from where you'll be standing.</p>

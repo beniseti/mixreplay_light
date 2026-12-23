@@ -1,0 +1,35 @@
+<p>Para un cuarto de DJ bastan entre 4 y 8 metros de tira LED bien colocados. Antes de comprar hay que decidir tres cosas: dónde van, qué tipo de tira y qué fuente la alimenta.</p>
+
+<h2>Dónde ponerlas</h2>
+<ul>
+<li><b>Detrás de la mesa, hacia la pared.</b> Se ve la luz y no los LEDs, y no te deslumbra mientras pinchas.</li>
+<li><b>Dos tiras verticales a los lados.</b> Dan altura y salen bien en los vídeos, porque enmarcan la mesa.</li>
+<li><b>Un círculo o un arco en la pared.</b> Queda detrás de ti si te grabas de frente. Uno de 220 cm de tira mide unos 70 cm de diámetro.</li>
+<li><b>El borde de una estantería o del techo.</b> Va bien para una luz de fondo suave.</li>
+</ul>
+<p>Evita que apunten a la pantalla del portátil o a los ojos. Un difusor encima junta los puntos en una línea de luz.</p>
+
+<h2>Qué tira comprar</h2>
+<p>Las tiras RGB normales cambian de color enteras. Las direccionables (WS2811, WS2812B y parecidas) encienden cada tramo por separado, y son las que permiten olas, persecuciones o que un lado se ilumine y el otro no.</p>
+<div class="table"><table>
+<tr><th>Tipo</th><th>A favor</th><th>En contra</th></tr>
+<tr><td>5 V (WS2812B)</td><td>Cada LED es un punto de luz independiente</td><td>La tensión cae pronto: en tiradas largas hay que dar corriente en varios sitios</td></tr>
+<tr><td>12 V (WS2811)</td><td>Aguanta mejor los metros con un solo cable de corriente</td><td>Se controla en grupos, normalmente de 3 LEDs</td></tr>
+</table></div>
+<p>Con 60 LEDs por metro hay luz de sobra para una habitación. Más densidad se nota en vídeo de cerca y gasta más.</p>
+
+<h2>Cuántos vatios necesita la fuente</h2>
+<p>Una tira WS2811 de 12 V y 60 LEDs por metro gasta unos 14 W por metro con todo en blanco al máximo. Multiplica por los metros y deja un 20 % de margen:</p>
+<ul>
+<li>3 metros: 43 W en blanco, fuente de unos 50 W.</li>
+<li>5 metros: 72 W en blanco, fuente de unos 90 W.</li>
+</ul>
+<p>Un solo color gasta cerca de un tercio, así que en una sesión el consumo normal es mucho más bajo. Algunos controladores limitan el brillo para no pasarse de lo que da la fuente. Compra una de marca, con protección contra cortocircuitos, y no la tapes.</p>
+
+<h2>Un montaje de ejemplo</h2>
+<p>En un cuarto de 3,5 × 3 m, con la mesa contra la pared: dos tiras verticales de 150 cm a los lados y un círculo de 220 cm en la pared, encima de la mesa. En total, 5,2 metros con un controlador.</p>
+<p>Es el escenario «Habitación» del <a href="/mixlight/escenario/">configurador 3D</a>. Ahí puedes mover las tiras, cambiar su forma y verlas encendidas desde la cabina antes de comprar nada. El ejemplo lleva además un texto con letras LED en la estantería.</p>
+
+<h2>Que sigan la música</h2>
+<p>Muchas tiras traen un modo música que reacciona al volumen. Si quieres que cambien con el tema que pinchas, mira la <a href="/mixlight/guias/luces-led-rekordbox-serato/">comparativa de opciones para Rekordbox, Serato y Mixxx</a>.</p>
+<p class="note">Los destellos rápidos pueden provocar crisis en personas con epilepsia fotosensible. Si va a venir gente, avisa o quita los estrobos.</p>

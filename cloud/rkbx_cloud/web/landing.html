@@ -3,11 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{BRAND}} — práctica para DJs</title>
-<meta name="description" content="Genera sesiones de práctica con tu música, graba tus mezclas y revisa cada transición, fader cut y bass swap.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<title>{{BRAND}}: graba, revisa y practica tus mezclas de DJ</title>
+<meta name="description" content="App gratis para Windows que graba tus sesiones de Rekordbox, Serato DJ o Mixxx y marca cada transición, fader cut y bass swap. Con listas por BPM y tonalidad.">
+<link rel="preload" as="font" type="font/woff2" href="/mixlight/static/fonts/Geist-Regular.woff2" crossorigin>
+<link rel="stylesheet" href="/static/fonts.css">
 <style>
 /* Diseño «Cabina» (elegido por el usuario, diciembre 2026, tras pasar el skill unslop): grafito neutro, un solo
    acento cian, botón principal blanco roto; el color de los decks solo dentro de la vista previa de la revisión. */
@@ -148,6 +147,8 @@ ol.tracks li.warnrow .rel { color: var(--warn); }
 .ver li.off { color: var(--t3); } .ver li.off::before { content: "–"; color: var(--t3); }
 .ver.empty { color: var(--t3); font-size: 14px; }
 
+.faq { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 56px; }
+.faq p { color: var(--t2); font-size: 15px; margin-top: 6px; }
 .soon { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .soon > div { background: var(--s1); border: 1px solid var(--line); border-radius: 16px; padding: 24px; display: grid; gap: 8px; align-content: start; }
 .soon .tag { font-size: 13px; color: var(--t3); }
@@ -186,7 +187,7 @@ footer p { max-width: 40em; margin-top: 8px; }
   .hero { padding-block: 32px 64px; } section { padding-block: 64px; }
   .app-body { grid-template-columns: minmax(0, 1fr); } .mixer { display: none; }
   .wv.zm { height: 80px; }
-  .feat, .steps, .plans, .soon { grid-template-columns: minmax(0, 1fr); }
+  .feat, .steps, .plans, .soon, .faq { grid-template-columns: minmax(0, 1fr); }
   .feat > div:nth-child(even) { padding-left: 0; border-left: 0; }
   .cta { grid-template-columns: minmax(0, 1fr); padding: 24px; }
   footer .wrap { grid-template-columns: minmax(0, 1fr); }
@@ -341,6 +342,19 @@ footer p { max-width: 40em; margin-top: 8px; }
   </div>
 </section>
 
+<section id="preguntas">
+  <div class="wrap">
+    <div class="head"><h2>Preguntas frecuentes</h2><p>Si quieres leer más sobre practicar y grabar, están las <a href="/guias/">guías para DJs</a>.</p></div>
+    <div class="faq">
+      <div><h3>¿Es gratis?</h3><p>Sí. La app graba y revisa en tu PC sin pagar, con una cuenta gratis. Los planes de pago son para guardar más sesiones en la nube y compartirlas de forma privada.</p></div>
+      <div><h3>¿Funciona en Mac?</h3><p>No. Hoy solo hay versión para Windows 10 y 11.</p></div>
+      <div><h3>¿En qué se diferencia de grabar con mi programa de DJ?</h3><p>Tu programa guarda el audio. MixReplay guarda además qué tema cargaste en cada deck y cómo se movieron los faders y el ecualizador, y con eso marca cada transición, fader cut y bass swap. También saca el tracklist con el minuto de cada tema.</p></div>
+      <div><h3>¿Toca mi biblioteca de música?</h3><p>No. La lee para ordenar tus playlists por BPM y tonalidad, y nunca escribe en ella.</p></div>
+      <div><h3>¿Se sube mi música a internet?</h3><p>Solo si subes una sesión a tu nube. Las grabaciones se guardan en tu carpeta Música.</p></div>
+    </div>
+  </div>
+</section>
+
 <section id="descargar" style="border-top:0;padding-top:0">
   <div class="wrap">
     <div class="cta">
@@ -358,7 +372,7 @@ footer p { max-width: 40em; margin-top: 8px; }
 <footer>
   <div class="wrap">
     <div><b style="color:var(--t1);font-weight:500">{{BRAND}}</b><p>No está afiliado a ningún fabricante de programas de DJ. Los nombres de los programas son marcas de sus dueños. Necesitas tu propia licencia del programa que uses.</p></div>
-    <div><nav><a href="/privacidad">Privacidad</a><a href="/terminos">Términos</a><a href="https://discord.gg/2ucJTGUGzM" target="_blank" rel="noopener">Comunidad (Discord)</a><a href="mailto:soporte@mixreplay.com">Soporte</a><a href="/retirada">Retirada de contenido</a><a href="/mixlight/">Mixlight</a><a href="/entrar">Entrar</a></nav><p>© 2026 {{BRAND}}</p></div>
+    <div><nav><a href="/guias/">Guías</a><a href="/privacidad">Privacidad</a><a href="/terminos">Términos</a><a href="https://discord.gg/2ucJTGUGzM" target="_blank" rel="noopener">Comunidad (Discord)</a><a href="mailto:soporte@mixreplay.com">Soporte</a><a href="/retirada">Retirada de contenido</a><a href="/mixlight/">Mixlight</a><a href="/entrar">Entrar</a></nav><p>© 2026 {{BRAND}}</p></div>
   </div>
 </footer>
 

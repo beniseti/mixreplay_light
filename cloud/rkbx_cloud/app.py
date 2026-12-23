@@ -35,7 +35,8 @@ from fastapi.responses import (HTMLResponse, JSONResponse, RedirectResponse, Res
                                StreamingResponse)
 from sqlalchemy import select
 
-from . import admin, founder, i18n, mail, paddle, service, sources
+from . import admin, founder, i18n, mail, paddle, seo, service, sources
+from .compress import TextGzip
 from .db import (AuthToken, CloudSession, ShareCode, ShareLink, TakedownRequest, User, make_engine,
                  make_sessionmaker, utcnow, aware)
 from .plans import FREE, ORDER, check_pricing, plans
@@ -130,7 +131,8 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
         return i18n.prefix() + request.url.path
 
     def page(name: str, request: Request, status: int = 200, index: bool = False,
-             noindex: bool = False) -> HTMLResponse:
+             noindex: bool = False, extra: str = "", kind: str = "website",
+             values: dict[str, str] | None = None) -> HTMLResponse:
         """Página de ``web/`` en el idioma de la petición (ver :mod:`.i18n`)."""
         src = WEB / name
         en_file = src.with_name(src.stem + ".en.html")
@@ -140,9 +142,12 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
             html = i18n.translate_html(src.read_text(encoding="utf-8"),
                                        i18n.load_pairs(WEB / "i18n" / f"{src.stem}.en.json"))
         html = html.replace("{{LANGS}}", i18n.lang_switch(here(request)))
+        if "{{TOP}}" in html:                           # guías de Mixlight: su cabecera
+            html = html.replace("{{TOP}}", mixlight.top_bar(here(request), s.brand_name))
+        for k, v in (values or {}).items():
+            html = html.replace("{{" + k + "}}", v)
         if index:
-            es_path = i18n.es_url(here(request))
-            html = html.replace("</head>", i18n.hreflang_links(s.base_url, es_path) + "</head>", 1)
+            html = seo.tag(html, s, i18n.es_url(here(request)), kind, extra)
         if noindex:      # textos legales con los datos del titular: fuera de los buscadores (usuario)
             html = html.replace("<head>", '<head>\n<meta name="robots" content="noindex, nofollow">', 1)
         html = html.replace("</head>", ICON_LINKS + i18n.LOGOUT + "</head>", 1)
@@ -254,7 +259,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
                     resp.headers["Vary"] = "Accept-Language, Cookie"
                     resp.headers["Cache-Control"] = "no-store"
                     return resp
-        resp = page("landing.html", request, index=True)
+        resp = page("landing.html", request, index=True, extra=seo.landing_data(s, service.plans_public(s)))
         resp.headers["Vary"] = "Accept-Language, Cookie"
         return resp
 
@@ -283,7 +288,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
 
     @app.get("/entrar", response_class=HTMLResponse)
     def enter(request: Request):
-        return page("entrar.html", request, index=True)
+        return page("entrar.html", request)
 
     @app.get("/cuenta", response_class=HTMLResponse)
     def account_page(request: Request):
@@ -555,11 +560,13 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
 
     @app.get("/static/{name}")
     def static(name: str):
-        types = {"style.css": "text/css; charset=utf-8", "common.js": "text/javascript; charset=utf-8",
+        types = {"style.css": "text/css; charset=utf-8", "fonts.css": "text/css; charset=utf-8",
+                 "guide.css": "text/css; charset=utf-8", "common.js": "text/javascript; charset=utf-8",
                  "legal.js": "text/javascript; charset=utf-8",
                  "logout.js": "text/javascript; charset=utf-8",
                  "icon.png": "image/png", "apple-touch-icon.png": "image/png",
-                 "demo_sessions.json": "application/json"}
+                 "demo_sessions.json": "application/json",
+                 **{f"social-{b}.{code}.jpg": "image/jpeg" for b in ("mixreplay", "mixlight") for code in i18n.LANGS}}
         if name not in types:
             raise ServiceError(404, "No existe")
         return Response((WEB / name).read_bytes(), media_type=types[name],
@@ -655,20 +662,20 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
 
     @app.get("/robots.txt")
     def robots():
-        return Response("User-agent: *\nDisallow: /s/\nDisallow: /r/\nDisallow: /cuenta\nDisallow: /admin\nDisallow: /lang/\n"
-                        "Disallow: /en/s/\nDisallow: /en/r/\nDisallow: /en/account\nDisallow: /en/admin\n",
-                        media_type="text/plain")
+        return Response(seo.robots(s), media_type="text/plain", headers={"Cache-Control": "public, max-age=3600"})
 
-    def review_page(request: Request, banner: str, index: bool = False) -> HTMLResponse:
+    @app.get("/sitemap.xml")
+    def sitemap():
+        return Response(seo.sitemap(s), media_type="application/xml", headers={"Cache-Control": "public, max-age=3600"})
+
+    def review_page(request: Request, banner: str) -> HTMLResponse:
         """Página de revisión (la misma que en el PC) en el idioma de la petición, con su cabecera."""
         src = Path(s.review_html)
         html = i18n.translate_html(src.read_text(encoding="utf-8"),
                                    i18n.load_pairs(src.with_name(src.stem + ".en.json")))
-        if not index:
-            html = html.replace("<head>", '<head>\n<meta name="robots" content="noindex, nofollow">', 1)
-        else:
-            html = html.replace("</head>", i18n.hreflang_links(s.base_url, i18n.es_url(here(request)))
-                                + "</head>", 1)
+        html = html.replace("<head>", '<head>\n<meta name="robots" content="noindex, nofollow">', 1)
+        # la página es la del PC (pide las letras a Google); aquí las sirve esta web
+        html = re.sub(r"(<link [^>]*fonts\.googleapis\.com[^>]*>\s*)+", '<link rel="stylesheet" href="/static/fonts.css">\n', html)
         logo = "".join(f'<i style="display:block;width:3px;height:{h}%;border-radius:1.5px;background:{c}"></i>'
                        for h, c in ((40, "#22E5FF"), (100, "#FF2BD6"), (65, "#22E5FF"), (85, "#FF2BD6")))
         banner = ('<div style="padding:10px 16px;background:#0D0D0F;border-bottom:1px solid rgba(240,240,245,.08);display:flex;'
@@ -1466,9 +1473,11 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
     mixlight_shop.register(app)
     from . import mixlight_demo                 # demo «pon luces a tu sesión» (/mixlight/prueba/)
     mixlight_demo.register(app, auth, require_confirmed)
-    from . import mixlight, mixlight_stages     # web de Mixlight (/mixlight), CLAUDE.md §19
+    from . import guides, mixlight, mixlight_stages     # web de Mixlight (/mixlight), CLAUDE.md §19
     mixlight_stages.register(app, auth, require_confirmed, mixlight.catalog)   # escenarios compartidos
     mixlight.register(app, auth)
+    guides.register(app, page)                  # guías públicas (/guias/, /mixlight/guias/)
+    app.add_middleware(TextGzip)
     app.add_middleware(i18n.LangMiddleware)     # el más externo: fija el idioma de toda la petición
     return app
 

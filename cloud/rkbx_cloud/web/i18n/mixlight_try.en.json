@@ -1,6 +1,4 @@
 {
- "Mixlight · pon luces a tu sesión": "Mixlight · put lights on your set",
- "Sube la grabación de una sesión de DJ y mírala con sus luces en un escenario 3D. Gratis, con cuenta.": "Upload a recording of a DJ set and watch it with its lights on a 3D stage. Free, with an account.",
  "<h1>Pon luces a tu sesión</h1>": "<h1>Put lights on your set</h1>",
  "Sube la grabación de una sesión. Buscamos el ritmo, las subidas y los drops, y te generamos el archivo de luces. Luego la ves en un escenario 3D con tu música.": "Upload a recording of a set. We find the beat, the build-ups and the drops, and generate the light file. Then you watch it on a 3D stage with your music.",
  "Hace falta una cuenta": "You need an account",
@@ -50,5 +48,7 @@
  "Subida cancelada.": "Upload cancelled.",
  "Subida. En cuanto acabe el análisis la verás aquí debajo.": "Uploaded. As soon as the analysis finishes you'll see it below.",
  "Todavía no está confirmado. Abre el enlace del correo.": "It isn't confirmed yet. Open the link in the email.",
- "Correo enviado. Tarda unos minutos.": "Email sent. It takes a few minutes."
+ "Correo enviado. Tarda unos minutos.": "Email sent. It takes a few minutes.",
+ "Pon luces a tu sesión de DJ, gratis y en 3D · Mixlight": "Add lights to your DJ set, free and in 3D · Mixlight",
+ "Sube la grabación de una sesión de DJ (WAV, FLAC, MP3 u OGG) y mírala con sus luces en un escenario 3D. Gratis, con cuenta. Se borra a las 2 horas.": "Upload a recording of a DJ set (WAV, FLAC, MP3 or OGG) and watch it with its lights on a 3D stage. Free, with an account. Deleted after 2 hours."
 }

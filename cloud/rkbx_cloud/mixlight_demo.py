@@ -33,7 +33,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from sqlalchemy import func, select, update
 
-from . import i18n
+from . import i18n, seo
 from .db import LightDemo, User, aware, utcnow
 from .service import ServiceError
 from .settings import Settings
@@ -293,7 +293,8 @@ def register(app: FastAPI, auth, require_confirmed) -> None:
         html = i18n.translate_html((WEB / "mixlight_try.html").read_text(encoding="utf-8"),
                                    i18n.load_pairs(WEB / "i18n" / "mixlight_try.en.json"))
         html = html.replace("{{TOP}}", top_bar(i18n.prefix() + request.url.path, s.brand_name))
-        html = html.replace("</head>", i18n.hreflang_links(s.base_url, PAGE) + i18n.LOGOUT + "</head>", 1)
+        html = html.replace("</head>", i18n.LOGOUT + "</head>", 1)
+        html = seo.tag(html, s, PAGE)
         resp = HTMLResponse(html.replace("{{BRAND}}", escape(s.brand_name)))
         resp.headers["Content-Language"] = i18n.current()
         return resp

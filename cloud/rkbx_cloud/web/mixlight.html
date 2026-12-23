@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mixlight · luces LED que siguen tu sesión de DJ</title>
-<meta name="description" content="Mixlight: tiras LED que cambian según la sección del tema que suena (intro, subida, drop…), a partir del análisis del tema.">
+<title>Luces LED para DJ sincronizadas con la música · Mixlight</title>
+<meta name="description" content="Tiras LED que siguen el tema que pinchas en Rekordbox, Serato DJ o Mixxx: una ola en la intro, tensión en la subida y un golpe en el drop. Míralo en 3D.">
 <link rel="icon" type="image/svg+xml" href="/mixlight/static/mixlight-icon.svg">
 <link rel="stylesheet" href="/mixlight/static/mixlight.css">
 <style>
@@ -95,6 +95,8 @@
              border: 1px solid var(--ml-line); border-radius: var(--ml-radius); background: var(--ml-panel); font-size: 14px; }
   .vers dt { font-weight: 500; } .vers dd { margin: 0; color: var(--ml-muted); }
 
+  .faq { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 56px; }
+  .faq p { margin: 8px 0 0; color: var(--ml-muted); max-width: 52em; }
 
   .download { text-align: left; }
   .download .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 24px; }
@@ -113,7 +115,7 @@
     .steps > div:last-child { border-bottom: 0; }
     .limits { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .shapes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-    .mods, .need { grid-template-columns: minmax(0, 1fr); }
+    .mods, .need, .faq { grid-template-columns: minmax(0, 1fr); }
   }
   @media (max-width: 760px) { .fx { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .fx article:last-child:nth-child(odd) { grid-column: 1 / -1; } }
@@ -217,6 +219,22 @@
   </div>
 </section>
 
+<section id="preguntas">
+  <div class="wrap">
+    <header>
+      <div><p class="kicker">Dudas</p><h2>Preguntas frecuentes</h2></div>
+      <p>Para elegir entre las opciones que hay y calcular metros y potencia, mira las <a href="/mixlight/guias/">guías de luces para DJs</a>.</p>
+    </header>
+    <div class="faq">
+      <div><h3>¿Necesito focos o una interfaz DMX?</h3><p>No. Mixlight mueve tiras LED con su propio controlador, que recibe los efectos por Wi-Fi. No controla focos DMX.</p></div>
+      <div><h3>¿En qué se diferencia de una tira con modo música?</h3><p>Una tira con micrófono reacciona a lo que ya ha sonado. Mixlight conoce el tema antes de que llegue cada parte, así que puede apagar las tiras un beat antes del drop y encenderlas con el golpe.</p></div>
+      <div><h3>¿Cuántos metros de tira puedo poner?</h3><p>Hasta 10 metros y 4 tiras por controlador. Si necesitas más, puedes juntar varios controladores en la misma red.</p></div>
+      <div><h3>¿Tengo que programar las luces de cada tema?</h3><p>No. Los efectos salen solos del análisis del tema. Si quieres cambiar los de uno en concreto, hay un editor.</p></div>
+      <div><h3>¿Puedo verlo antes de comprar nada?</h3><p>Sí, en el navegador. Hay una sesión de ejemplo en 3D y también puedes subir una grabación tuya.</p></div>
+    </div>
+  </div>
+</section>
+
 <section class="download">
   <div class="wrap">
     <div><p class="kicker">Para Windows</p><h2>Descargar Mixlight</h2><p class="muted">Gratis, con cuenta. Funciona solo.</p></div>
@@ -228,7 +246,7 @@
 <footer>
   <div class="wrap">
     <div>
-      <a href="/?web=1">{{BRAND}}</a><a href="/mixlight/diy/">Planos para expertos</a><a href="/privacidad">Privacidad</a><a href="/terminos">Términos</a><a href="mailto:soporte@mixreplay.com">Soporte</a>
+      <a href="/?web=1">{{BRAND}}</a><a href="/mixlight/guias/">Guías</a><a href="/mixlight/diy/">Planos para expertos</a><a href="/privacidad">Privacidad</a><a href="/terminos">Términos</a><a href="mailto:soporte@mixreplay.com">Soporte</a>
     </div>
     <span>No está afiliado a ningún fabricante de programas de DJ. Los nombres de los programas son marcas de sus dueños.</span>
   </div>

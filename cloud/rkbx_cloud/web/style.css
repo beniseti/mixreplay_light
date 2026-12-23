@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap");
+@import url("/static/fonts.css");
 /* Diseño «Cabina» (el mismo que la landing): grafito neutro, un acento cian usado poco, botón principal blanco roto.
    --d1/--d2 = colores de los decks y del logo; no se usan en el resto del cromo. */
 :root {

@@ -1,6 +1,5 @@
 {
  "// Tienda de Mixlight (configurador). Parejas español → inglés británico": "",
- "Tienda Mixlight · controladores a medida": "Mixlight shop · made-to-measure controllers",
  "Tienda · controladores a medida": "Shop · made-to-measure controllers",
  "Tu escenario, listo para encender": "Your stage, ready to light up",
  "Tu montaje": "Your layout",
@@ -37,13 +36,14 @@
  "Presupuesto guardado. Te avisaremos cuando se pueda encargar.": "Quote saved. We'll let you know when you can order.",
  "\"El JSON no es válido: \"": "\"The JSON isn't valid: \"",
  "\"tira\" : \"tiras\"": "\"strip\" : \"strips\"",
- "Controladores de luces Mixlight hechos a medida de tu escenario: cada uno con su fuente y hasta 4 tiras con la forma que quieras.": "Mixlight lighting controllers made to measure for your stage: each with its own power supply and up to 4 strips in the shape you want.",
+ "Cada controlador lleva su propia fuente y tiene 4 salidas, una tira en cada una. Las tiras rectas se pueden dividir en partes, cada una con su efecto. Añade los controladores que necesites; calculamos la potencia de cada fuente y el precio.": "Each controller has its own power supply and 4 outputs, with one strip on each. Straight strips can be split into parts, each with its own effect. Add as many controllers as you need; we work out the power of each supply and the price.",
  "＋ Añadir controlador": "＋ Add controller",
  "＋ Añadir tira": "＋ Add strip",
  ">Quitar controlador<": ">Remove controller<",
  "Traer un montaje de Mixlight (JSON)": "Bring in a Mixlight layout (JSON)",
  "<th>Perfil</th>": "<th>Profile</th>",
  "<h3>Controlador ${c + 1}": "<h3>Controller ${c + 1}",
+ "} de ${max} salidas ocupadas<": "} of ${max} outputs in use<",
  "<b>Tira ${i + 1}": "<b>Strip ${i + 1}",
  ">Forma<select": ">Shape<select",
  ">Largo (cm)<input": ">Length (cm)<input",
@@ -88,6 +88,6 @@
  "Trozos iguales; cada uno puede llevar su propio efecto": "Equal sections; each one can have its own effect",
  ">Cable entre partes (cm)<input": ">Cable between parts (cm)<input",
  "0 = van pegadas": "0 = joined together",
- "Cada controlador lleva su propia fuente y tiene 4 salidas, una tira en cada una. Las tiras rectas se pueden dividir en partes, cada una con su efecto. Añade los controladores que necesites; calculamos la potencia de cada fuente y el precio.": "Each controller has its own power supply and 4 outputs, with one strip on each. Straight strips can be split into parts, each with its own effect. Add as many controllers as you need; we work out the power of each supply and the price.",
- "} de ${max} salidas ocupadas<": "} of ${max} outputs in use<"
+ "Controlador de tiras LED para DJ, a medida · Mixlight": "LED strip controller for DJs, made to measure · Mixlight",
+ "Calcula el precio de tus luces de DJ: controlador con su fuente y hasta 4 tiras LED rectas, en arco, en círculo o con letras, cortadas a tu medida.": "Work out the price of your DJ lights: a controller with its power supply and up to 4 LED strips, straight, curved, circular or as letters, cut to size."
 }

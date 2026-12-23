@@ -13,7 +13,7 @@
   header { display: flex; align-items: center; gap: 14px; padding: 12px 20px; border-bottom: 1px solid var(--ml-line); flex-wrap: wrap; }
   .brand { font-family: var(--ml-font-display); font-size: 22px; letter-spacing: 0; color: var(--ml-warm-white); text-decoration: none; }
   .brand b { color: var(--ml-amber); }
-  .kicker { font-family: var(--ml-font-mono); font-size: 11px; letter-spacing: 0; color: var(--ml-muted); }
+  .kicker { margin: 0; font: 400 11px/1.4 var(--ml-font-mono); letter-spacing: 0; color: var(--ml-muted); }
   .grow { flex: 1; }
   select, button { font: inherit; color: var(--ml-text); background: var(--ml-bg-2); border: 1px solid var(--ml-line); border-radius: var(--ml-radius); padding: 6px 10px; }
   button { cursor: pointer; } button:hover { border-color: var(--ml-amber); }
@@ -65,7 +65,7 @@
 <body>
 <header>
   <a class="brand" href="../"><b>Mix</b>light</a>
-  <span class="kicker" data-t>Vista previa</span>
+  <h1 class="kicker" data-t>Vista previa</h1>
   <div class="grow"></div>
   <select id="stages" hidden></select>
   <select id="sessions"></select>

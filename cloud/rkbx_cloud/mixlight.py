@@ -34,7 +34,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from starlette.exceptions import HTTPException
 
-from . import i18n, mixlight_demo, mixlight_stages, sources
+from . import i18n, mixlight_demo, mixlight_stages, seo, sources
 from .service import ServiceError
 
 WEB = Path(__file__).with_name("web")
@@ -44,6 +44,23 @@ BASE = "/mixlight"
 
 # Páginas compartidas con el PC que se enseñan en la web: dirección → archivo en MIXLIGHT_WEB_DIR
 EDITOR_PAGES = {"escenario": "escenario.html", "vista-previa": "vista-previa.html"}
+# Lo que ven los buscadores de esas páginas (su <title> es el del PC): idioma → (título, descripción)
+EDITOR_HEAD = {
+    "vista-previa": {
+        "es": ("Simulador 3D de luces LED para DJ, con música · Mixlight",
+               "Mira en 3D cómo unas tiras LED siguen una sesión de DJ: en una habitación, una discoteca, un club o una "
+               "rave. En el navegador, sin instalar nada y sin cuenta."),
+        "en": ("3D LED light show simulator for DJs, with music · Mixlight",
+               "Watch LED strips follow a DJ set in 3D: in a bedroom, a small club, a two-floor club or a rave. In your "
+               "browser, with nothing to install and no account.")},
+    "escenario": {
+        "es": ("Configurador 3D de luces LED para cabina de DJ · Mixlight",
+               "Coloca tiras LED rectas, en arco, en círculo o con letras alrededor de tu cabina de DJ y míralas "
+               "encendidas en 3D. Guarda el escenario y compártelo."),
+        "en": ("3D LED light planner for DJ booths and rooms · Mixlight",
+               "Place straight, curved, circular or lettered LED strips around your DJ booth and see them lit in 3D. Save "
+               "your stage and share it with a link.")},
+}
 LOCAL_PAGES = ("tiras", "efectos")          # solo en el PC: aquí llevan al escenario
 
 STATIC_TYPES = {
@@ -59,6 +76,7 @@ DIY_TYPES = {".png": "image/png", ".svg": "image/svg+xml", ".jpg": "image/jpeg",
 
 # Textos que se generan aquí (el resto de las páginas se traduce con web/i18n/<página>.en.json)
 TEXTS = {
+    "Luces LED en una sesión de DJ, en 3D": "LED lights on a DJ set, in 3D",
     "Descargar Mixlight para Windows": "Download Mixlight for Windows",
     "Descargar {brand}": "Download {brand}",
     "JSON no válido": "Invalid JSON",
@@ -157,7 +175,8 @@ def register(app: FastAPI, auth: Callable) -> None:
     def here(request: Request) -> str:
         return i18n.prefix() + request.url.path
 
-    def render(name: str, request: Request, values: dict[str, str], index: bool = True) -> HTMLResponse:
+    def render(name: str, request: Request, values: dict[str, str], index: bool = True,
+               extra: str = "") -> HTMLResponse:
         src = WEB / name
         html = i18n.translate_html(src.read_text(encoding="utf-8"),
                                    i18n.load_pairs(WEB / "i18n" / f"{src.stem}.en.json"))
@@ -165,7 +184,7 @@ def register(app: FastAPI, auth: Callable) -> None:
         for k, v in values.items():
             html = html.replace("{{" + k + "}}", v)
         if index:
-            html = html.replace("</head>", i18n.hreflang_links(s.base_url, i18n.es_url(here(request))) + "</head>", 1)
+            html = seo.tag(html, s, i18n.es_url(here(request)), extra=extra)
         return _send(html.replace("{{BRAND}}", escape(s.brand_name)))
 
     def download_values() -> dict[str, str]:
@@ -189,7 +208,7 @@ def register(app: FastAPI, auth: Callable) -> None:
 
     @app.get(BASE + "/", response_class=HTMLResponse)
     def ml_landing(request: Request):
-        return render("mixlight.html", request, download_values())
+        return render("mixlight.html", request, download_values(), extra=seo.mixlight_data(s))
 
     @app.get(BASE + "/descargar")
     def ml_download(request: Request):
@@ -269,6 +288,15 @@ def register(app: FastAPI, auth: Callable) -> None:
             html = html.replace("{{BRAND}}", escape(s.brand_name))
             bar = top_bar(here(request), s.brand_name, wide=True)       # las páginas del PC no la llevan
             html = re.sub(r"<body[^>]*>", lambda m: m.group(0) + "\n" + bar, html, count=1)
+            private = any(request.query_params.get(k) for k in ("s", "session"))   # de alguien: con su noindex
+            if not private:
+                title, desc = EDITOR_HEAD[slug][i18n.current()]
+                html = html.replace('<meta name="robots" content="noindex">\n', "", 1)
+                html = re.sub(r"<title>.*?</title>", lambda _m: f"<title>{escape(title)}</title>\n"
+                              f'<meta name="description" content="{escape(desc)}">', html, count=1, flags=re.S)
+                html = html.replace('<h1 class="kicker" data-t>Vista previa</h1>',
+                                    f'<h1 class="ml-h1">{escape(tx("Luces LED en una sesión de DJ, en 3D"))}</h1>', 1)
+                html = seo.tag(html, s, f"{BASE}/{slug}/")
             if slug == "escenario" and request.query_params.get("s"):      # escenario compartido: vista previa en redes
                 with Session_() as db:
                     html = html.replace("</head>", mixlight_stages.og_tags(s, db, request.query_params["s"]) + "</head>", 1)

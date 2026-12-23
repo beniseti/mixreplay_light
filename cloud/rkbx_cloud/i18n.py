@@ -38,6 +38,17 @@ SLUGS = {"entrar": "login", "cuenta": "account", "terminos": "terms", "privacida
          "retirada": "takedown", "admin": "admin"}
 SLUGS_EN = {v: k for k, v in SLUGS.items()}
 ES_PAGES = {"/", *("/" + k for k in SLUGS)}
+# Guías (rkbx_cloud/guides.py): dirección entera en cada idioma, con las palabras que se buscan en él
+GUIDES = {
+    "/guias/": "/guides/",
+    "/guias/practicar-mezclas-dj/": "/guides/dj-mixing-practice/",
+    "/guias/rueda-camelot/": "/guides/camelot-wheel/",
+    "/guias/grabar-sesion-dj/": "/guides/record-a-dj-set/",
+    "/mixlight/guias/": "/mixlight/guides/",
+    "/mixlight/guias/luces-led-rekordbox-serato/": "/mixlight/guides/led-lights-rekordbox-serato/",
+    "/mixlight/guias/luces-habitacion-dj/": "/mixlight/guides/dj-room-led-lights/",
+}
+GUIDES_EN = {v: k for k, v in GUIDES.items()}
 # Mixlight (web propia, /mixlight/…): sus páginas también tienen dirección por idioma (/en/mixlight/…);
 # la API, los estáticos y los archivos de los planos no.
 MIXLIGHT = "/mixlight"
@@ -45,7 +56,7 @@ MIXLIGHT_NO_LANG = ("/mixlight/api/", "/mixlight/static/", "/mixlight/diy/files/
 
 
 def is_es_page(path: str) -> bool:
-    if path in ES_PAGES:
+    if path in ES_PAGES or path in GUIDES:
         return True
     return (path == MIXLIGHT or path.startswith(MIXLIGHT + "/")) and not path.startswith(MIXLIGHT_NO_LANG)
 
@@ -69,6 +80,8 @@ def url(path: str, lang: str | None = None) -> str:
     if lang != "en":
         return path
     base, sep, rest = path.partition("?")
+    if base in GUIDES:
+        return "/en" + GUIDES[base] + sep + rest
     head, slash, tail = base.lstrip("/").partition("/")
     return "/en/" + SLUGS.get(head, head) + slash + tail + sep + rest
 
@@ -78,6 +91,8 @@ def es_url(path_en: str) -> str:
     rest = path_en[3:] if (path_en + "/").startswith("/en/") else path_en
     if not rest or rest == "/":
         return "/"
+    if rest in GUIDES_EN:
+        return GUIDES_EN[rest]
     head, sep, tail = rest.lstrip("/").partition("/")
     return "/" + SLUGS_EN.get(head, head) + (sep + tail if sep else "")
 
@@ -122,7 +137,8 @@ def detect(headers: dict[str, str]) -> str:
 
 def _is_bot(headers: dict[str, str]) -> bool:
     ua = headers.get("user-agent", "").lower()
-    return any(w in ua for w in ("bot", "crawl", "spider", "slurp", "preview"))
+    return any(w in ua for w in ("bot", "crawl", "spider", "slurp", "preview", "google-inspectiontool",
+                               "googleother", "facebookexternalhit", "whatsapp"))
 
 
 class LangMiddleware:
@@ -143,9 +159,9 @@ class LangMiddleware:
             lang, prefixed = "en", True
             rest = path[3:]
             head, sep, tail = rest.lstrip("/").partition("/")
-            if SLUGS.get(head, head) != head:        # /en/entrar → /en/login (una sola dirección)
-                return await _redirect(send, url("/" + head + sep + tail, "en") + _qs(scope))
-            path = "/" + SLUGS_EN.get(head, head) + (sep + tail if sep else "")
+            if rest in GUIDES or SLUGS.get(head, head) != head:        # /en/entrar → /en/login (una sola dirección)
+                return await _redirect(send, url(rest, "en") + _qs(scope))
+            path = GUIDES_EN.get(rest) or "/" + SLUGS_EN.get(head, head) + (sep + tail if sep else "")
             scope = dict(scope, path=path, raw_path=path.encode())
         elif is_es_page(path):
             # Páginas en español: quien eligió inglés en el selector va a la suya; la primera visita
@@ -201,7 +217,7 @@ def load_pairs(path: Path) -> tuple[tuple[str, str], ...]:
 
 
 # Enlaces internos entre comillas: "/entrar", '/cuenta', `/r/?id=…`, "/" …
-_LINK = re.compile(r'''(?P<q>["'`])(?P<p>/(?:entrar|cuenta|admin|terminos|privacidad|r/|demo/|mixlight/admin/costes|mixlight/(?:[a-z-]+/)?)?)(?=["'`?#])''')
+_LINK = re.compile(r'''(?P<q>["'`])(?P<p>/(?:entrar|cuenta|admin|terminos|privacidad|r/|demo/|mixlight/admin/costes|guias/(?:[a-z0-9-]+/)?|mixlight/guias/[a-z0-9-]+/|mixlight/(?:[a-z-]+/)?)?)(?=["'`?#])''')
 
 
 def translate_html(html: str, pairs, lang: str | None = None) -> str:
@@ -234,13 +250,18 @@ def lang_switch(current_path: str) -> str:
             'vertical-align:middle">' + sep.join(items) + "</nav>")
 
 
+def alternates(base_url: str, es_path: str) -> list[tuple[str, str]]:
+    """Direcciones de una página por idioma. Para el resto de idiomas (``x-default``): la portada, que elige
+    según el navegador, y en las demás la inglesa."""
+    base = base_url.rstrip("/")
+    es, en = base + es_path, base + url(es_path, "en")
+    return [("es", es), ("en", en), ("x-default", es if es_path == "/" else en)]
+
+
 def hreflang_links(base_url: str, es_path: str) -> str:
     """``<link rel="alternate" hreflang>`` para que los buscadores indexen los dos idiomas."""
-    base = base_url.rstrip("/")
-    en_path = url(es_path, "en")
-    return (f'<link rel="alternate" hreflang="es" href="{base}{es_path}">\n'
-            f'<link rel="alternate" hreflang="en" href="{base}{en_path}">\n'
-            f'<link rel="alternate" hreflang="x-default" href="{base}{es_path}">\n')
+    return "".join(f'<link rel="alternate" hreflang="{code}" href="{href}">\n'
+                   for code, href in alternates(base_url, es_path))
 
 
 # ------------------------------------------------------------ mensajes del servidor

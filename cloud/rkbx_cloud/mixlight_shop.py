@@ -29,7 +29,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, String, Text, func, select
 from sqlalchemy.orm import Mapped, mapped_column
 
-from . import i18n, shop_pricing
+from . import i18n, seo, shop_pricing
 from .db import AuthToken, Base, User, aware, new_id, utcnow
 from .security import token_hash
 from .service import ServiceError
@@ -218,6 +218,8 @@ def register(app: FastAPI) -> None:
         html = html.replace("{{TOP}}", top_bar(i18n.prefix() + request.url.path, s.brand_name))
         if noindex:
             html = html.replace("<head>", '<head>\n<meta name="robots" content="noindex, nofollow">', 1)
+        else:
+            html = seo.tag(html, s, i18n.es_url(i18n.prefix() + request.url.path))
         html = html.replace("</head>", ICON_LINKS + i18n.LOGOUT + "</head>", 1)
         resp = HTMLResponse(html.replace("{{BRAND}}", escape(s.brand_name)))
         resp.headers["Content-Language"] = i18n.current()
