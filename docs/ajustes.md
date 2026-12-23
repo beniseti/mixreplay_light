@@ -152,15 +152,20 @@ solo: marca a mano los destellos de un tema en el editor y ejecuta `mixreplay li
 | `short` | `0.5` | Lo seco que es (lo que queda de sonido después del golpe). **Subir**: acepta golpes más largos |
 | `max_density` | `0.25` | Si más de esta parte de una sección son golpes, es un ritmo y no se marca ninguno |
 | `roles` | `["intro", "buildup", "breakdown"]` | En qué secciones se buscan |
-| `gap_min`, `gap_ratio` | `0.6`, `0.35` | Golpe seguido de hueco (el golpe en el tiempo 1 y los medios casi desaparecen justo después). **Subir** `gap_ratio`: acepta huecos menos marcados |
+
+Los **bombos sueltos** (cuando el ritmo se corta y quedan golpes aislados con hueco detrás, lo normal antes de un drop) se detectan
+aparte y no tienen ajustes: valen igual para todos los temas.
 
 ### Reglas por sección (`rules`) y efectos (`effects`)
 
 `rules` dice qué efecto se pone en cada parte del tema; `ambient_rules` lo mismo para el estilo «Ambiente» (encima de sus valores
 propios). Cada regla es `{"fx": "<efecto>", "params": {…}}`, o una **lista** de varias que se alternan en las secciones sucesivas del
-tema. Partes: `intro`, `groove` (con bombo), `peak_soft|medium|hard` (picos según intensidad), `breakdown` (sin graves), `buildup`
+tema. Partes: `intro`, `groove` (con bombo, también si Rekordbox dice «Up»), `peak_soft|medium|hard` (picos según intensidad), `breakdown` (sin bombo), `buildup`
 (subida que acaba en drop), `buildup_light` (subida sin drop), `pre_drop` (justo antes del drop, con `beats`), `blackout` (apagón
-antes del drop, con `beats`), `drop_soft|medium|hard`, `outro`, `hit_blackout` y `hit` (golpes sueltos). Pon `"fx": null` para
+antes del drop, con `beats`), `drop_soft|medium|hard`, `outro`, `hit_blackout` y `hit` (golpes sueltos), y los
+huecos cortos del bombo: `mini_blackout` (apagón; si sigue sonando algo, solo el último beat), `mini_fill` (sigue la melodía),
+`mini_roll` (redoble; `"hz": "16th"` = destella en semicorcheas) y `mini_drop` (al volver el bombo). El brillo de `intro`, `groove`,
+`breakdown` y `outro` baja solo en las partes flojas del tema. Pon `"fx": null` para
 que una parte no lleve efecto.
 
 Parámetros más útiles:

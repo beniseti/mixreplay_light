@@ -32,7 +32,7 @@ from pathlib import Path
 from .analysis import TrackAnalysis
 from .commands import LightCommand
 
-FORMAT_VERSION = 19  # 19: los breakdowns alternan de verdad destellos y «follow» lento · 18: el «follow» del pre-drop usa el color del drop y dura 3 compases; antes de un drop suave, sin pre-drop · 17: color muy tenue en los tramos de volumen muy bajo · 16: breakdowns alternan destellos y «follow» lento · 15: «follow» a velocidad constante, acelera al final y strobe · 14: pre-drop alterna strobe y «follow» · 13: Chorus seguidos con un solo efecto (mínimo 32 compases) y sin efectos repetidos · 12: strobe 3 beats + apagón 1, drops que empiezan fuerte (punch), build de trozos y subida suave · 11: golpes sueltos (apagón → destello) · 10: drops con «floor: 0» (oscuridad → luz) · 9: prebuild solo con Up → Up → drop · 8: apagón de 3 beats · 7: subidas encadenadas (prebuild) · 6: minidrops · 2: estructura · 3: apagón + drop en movimiento · 4: siempre en movimiento · 5: paleta por tema e intensidad de drops
+FORMAT_VERSION = 20  # 20: análisis por el bombo de verdad (bandas en su orden), huecos con relleno o redoble, brillo según el volumen y bombos sueltos · 19: los breakdowns alternan de verdad destellos y «follow» lento · 18: el «follow» del pre-drop usa el color del drop y dura 3 compases; antes de un drop suave, sin pre-drop · 17: color muy tenue en los tramos de volumen muy bajo · 16: breakdowns alternan destellos y «follow» lento · 15: «follow» a velocidad constante, acelera al final y strobe · 14: pre-drop alterna strobe y «follow» · 13: Chorus seguidos con un solo efecto (mínimo 32 compases) y sin efectos repetidos · 12: strobe 3 beats + apagón 1, drops que empiezan fuerte (punch), build de trozos y subida suave · 11: golpes sueltos (apagón → destello) · 10: drops con «floor: 0» (oscuridad → luz) · 9: prebuild solo con Up → Up → drop · 8: apagón de 3 beats · 7: subidas encadenadas (prebuild) · 6: minidrops · 2: estructura · 3: apagón + drop en movimiento · 4: siempre en movimiento · 5: paleta por tema e intensidad de drops
 
 
 @dataclass
@@ -300,7 +300,11 @@ DEFAULT_RULES: dict[str, object] = {
     ],
     # Minidrops (pedido del usuario): apagón durante el hueco sin bombo (como mucho `beats` beats)
     # y, al volver el bombo, un efecto distinto cada vez, empezando fuerte.
-    "mini_blackout": {"fx": "off", "params": {}, "beats": 4},
+    "mini_blackout": {"fx": "off", "params": {}, "beats": 7},
+    # Si en el hueco sigue sonando algo, el apagón es solo el último beat: antes, las luces se van
+    # llenando (`mini_fill`) o, si hay un redoble, destellan con él (`mini_roll`; "16th" = semicorcheas).
+    "mini_fill": {"fx": "build", "params": {"color": "$secondary", "dur_ms": "until_next", "bpm": "live"}},
+    "mini_roll": {"fx": "strobe", "params": {"color": "blanco", "dur_ms": "until_next", "hz": "16th"}},
     "mini_drop": [
         {"fx": "pulse", "params": {"color": "$accent", "bpm": "live", "floor": 0, "punch": 1}},
         {"fx": "alternate", "params": {"color": "$accent", "color2": "$primary", "bpm": "live", "floor": 0,
@@ -351,6 +355,8 @@ AMBIENT_RULES: dict[str, object] = {
         {"fx": "wave", "params": {"color": "$accent", "color2": "$primary", "bpm": "live", "beats": 2}},
     ],
     "mini_blackout": {"fx": None, "params": {}, "beats": 4},
+    "mini_fill": {"fx": None, "params": {}},
+    "mini_roll": {"fx": None, "params": {}},
     "mini_drop": {"fx": None, "params": {}},
     "hit_blackout": {"fx": None, "params": {}},
     "hit": {"fx": None, "params": {}},
@@ -404,7 +410,8 @@ def pick_rule(rules: dict[str, list[dict]], key: str, occurrence: int = 0) -> di
     return variants[occurrence % len(variants)] if variants else {}
 
 
-def _resolve(params: dict, ms_to_next: float | None, palette: dict | None = None) -> dict:
+def _resolve(params: dict, ms_to_next: float | None, palette: dict | None = None,
+             beat_ms: float | None = None) -> dict:
     from .palette import apply_palette
     params = apply_palette(params, palette)
     out = {}
@@ -413,6 +420,8 @@ def _resolve(params: dict, ms_to_next: float | None, palette: dict | None = None
             if ms_to_next is None:
                 continue
             v = int(round(ms_to_next))
+        elif v == "16th":                       # destellos por segundo = semicorcheas del tema
+            v = round(4000.0 / beat_ms, 2) if beat_ms else 10
         out[k] = v
     return out
 
@@ -460,11 +469,11 @@ def generate_show(track_id: str, title: str, analysis: TrackAnalysis,
         if not 1 <= beat <= n:
             return
         rule = pick_rule(r, key, occurrence)
-        if rule.get("fx") is None and key in ("pre_drop", "mini_drop"):
+        if rule.get("fx") is None and key in ("pre_drop", "mini_drop", "mini_fill", "mini_roll"):
             return                              # desactivado (estilo «Ambiente»)
         ms = ms_between(beat, until) if until else None
         events[beat] = LightEvent(beat, label, source, rule.get("fx"),
-                                  _resolve(rule.get("params", {}), ms, palette))
+                                  _resolve(rule.get("params", {}), ms, palette, ms_between(beat, beat + 1)))
         keys[beat] = key
 
     sections = analysis.sections
@@ -548,8 +557,16 @@ def generate_show(track_id: str, title: str, analysis: TrackAnalysis,
     # Minidrops: apagón en el hueco y cambio de efecto al volver el bombo.
     for k, md in enumerate(getattr(analysis, "minidrops", []) or []):
         black = pick_rule(r, "mini_blackout")
+        fill = {"fill": "mini_fill", "roll": "mini_roll"}.get(getattr(md, "kind", "quiet"))
+        filled = bool(fill) and md.returns - md.dip_start >= 3 and bool(pick_rule(r, fill).get("fx"))
+        if filled:                               # sigue sonando algo: relleno y apagón de un beat
+            for b in [b for b in events if md.dip_start <= b < md.returns]:
+                events.pop(b)
+                keys.pop(b, None)
+            add(md.dip_start, "Minidrop · redoble" if fill == "mini_roll" else "Minidrop · relleno", fill,
+                md.returns - 1 if black.get("fx") else md.returns)
         if black.get("fx"):
-            dark = max(md.dip_start, md.returns - int(black.get("beats", 4)))
+            dark = md.returns - 1 if filled else max(md.dip_start, md.returns - int(black.get("beats", 7)))
             if dark < md.returns:
                 add(dark, "Minidrop · apagón", "mini_blackout", md.returns)
         sec = next((x for x in sections if x.start <= md.returns < x.end), None)
@@ -561,6 +578,7 @@ def generate_show(track_id: str, title: str, analysis: TrackAnalysis,
         nxt_ev = events.get(drop + 1) if keys.get(drop) == "drop_hit" else events.get(drop)
         if ev is not None and ev.fx == "follow" and nxt_ev is not None and nxt_ev.params.get("color"):
             ev.params["color"] = nxt_ev.params["color"]
+    _shade(analysis, events, keys)
     _add_hits(analysis, events, keys, r, palette, ms_between)
     _add_quiet(analysis, events, keys, r, palette, ms_between)
     if not sections:
@@ -569,6 +587,25 @@ def generate_show(track_id: str, title: str, analysis: TrackAnalysis,
             key = "drop_hit" if c.kind == "drop" else "breakdown"
             add(c.beat, ROLE_NAMES_ES.get(c.kind, c.kind), key, None, "energy")
     return LightShow(track_id, title, simplify(sorted(events.values(), key=lambda e: e.beat)), mode=mode)
+
+
+# Brillo según lo que suena: el fondo de una parte floja va más tenue y el de una parte llena, a tope.
+# Los drops, los picos y lo que lleva a ellos no se tocan.
+SHADE_KEYS = {"intro", "groove", "breakdown", "outro"}
+SHADE_MIN = 0.3
+
+
+def _shade(analysis, events: dict, keys: dict) -> None:
+    from .palette import scale_color
+    from .structure import section_level
+    for sec in analysis.sections:
+        ev = events.get(sec.start)
+        if ev is None or keys.get(sec.start) not in SHADE_KEYS:
+            continue
+        level = max(SHADE_MIN, section_level(analysis, sec))
+        for name in ("color", "color2"):
+            if name in ev.params:
+                ev.params[name] = scale_color(ev.params[name], level)
 
 
 # --- efectos repetidos (pedido del usuario: «si hay dos efectos iguales, simplifica y no mandes dos a la
@@ -692,14 +729,25 @@ def _add_hits(analysis, events: dict, keys: dict, r: dict, palette, ms_between) 
     hits = [h.beat for h in getattr(analysis, "hits", []) or []]
     if not hits or not hit_rule.get("fx"):
         return
-    special = {"pre_drop", "blackout", "mini_blackout", "mini_drop", "drop_hit"}
+    special = {"pre_drop", "blackout", "mini_blackout", "mini_fill", "mini_roll", "mini_drop", "drop_hit"}
+    kicks = {h.beat for h in analysis.hits if getattr(h, "kind", "") == "kick"}
 
     def active(beat: int) -> int | None:
         return max((b for b in events if b <= beat), default=None)
 
+    # Bombos sueltos en el pre-drop o en el relleno de un hueco: mandan los golpes de verdad
+    for e in sorted(events):
+        if keys.get(e) in ("pre_drop", "mini_fill", "mini_roll"):
+            end = min((x for x in events if x > e), default=e)
+            if sum(1 for b in kicks if e <= b < end) >= 2:
+                events.pop(e)
+                keys.pop(e, None)
     usable = []
     for b in hits:
         a = active(b)
+        if b in kicks and a is not None and a != b and keys.get(a) == "mini_blackout":
+            usable.append(b)
+            continue
         if b in events or (a is not None and keys.get(a) in special):
             continue
         usable.append(b)
@@ -711,6 +759,7 @@ def _add_hits(analysis, events: dict, keys: dict, r: dict, palette, ms_between) 
         else:
             groups.append([b])
     black = pick_rule(r, "hit_blackout")
+    kick = getattr(analysis, "kick", None) or []
     for g in groups:
         prev = active(g[0])
         before = dict(events)                      # eventos de la estructura (sin los golpes)
@@ -718,7 +767,8 @@ def _add_hits(analysis, events: dict, keys: dict, r: dict, palette, ms_between) 
             events[b] = LightEvent(b, "Golpe", "structure", hit_rule.get("fx"),
                                    _resolve(hit_rule.get("params", {}), None, palette))
             keys[b] = "hit"
-        if black.get("fx") and g[0] - 1 not in events and (prev is None or g[0] - 1 > prev):
+        thump = 0 < g[0] - 1 <= len(kick) and kick[g[0] - 2]      # nunca a oscuras en un bombo
+        if black.get("fx") and not thump and g[0] - 1 not in events and (prev is None or g[0] - 1 > prev):
             events[g[0] - 1] = LightEvent(g[0] - 1, "Golpes · apagón", "structure", black.get("fx"),
                                           _resolve(black.get("params", {}), None, palette))
             keys[g[0] - 1] = "hit_blackout"

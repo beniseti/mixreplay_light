@@ -484,8 +484,8 @@
     "en": "Hits"
    },
    "description": {
-    "es": "Golpes sueltos marcados en el tema: apagón el beat antes, un destello en cada golpe y luego vuelve el efecto que había.",
-    "en": "Single hits marked in the track: blackout the beat before, a flash on each hit, then the previous effect comes back."
+    "es": "Golpes sueltos del tema (bombos aislados o golpes de medios y agudos): apagón el beat antes, un destello en cada golpe y luego vuelve el efecto que había.",
+    "en": "Single hits in the track (lone kicks or stabs): blackout the beat before, a flash on each hit, then the previous effect comes back."
    },
    "rules": [
     "hit_blackout",
@@ -499,11 +499,13 @@
     "en": "Mini-drop"
    },
    "description": {
-    "es": "Dentro de una parte con bombo, el bombo desaparece de 1 a 8 beats y vuelve al empezar un compás: apagón durante el hueco y otro efecto al volver.",
-    "en": "Within a part with a kick, the kick drops out for 1 to 8 beats and comes back on a bar: blackout during the gap and a different effect when it returns."
+    "es": "Dentro de una parte con bombo, el bombo desaparece de 2 a 7 beats y vuelve al empezar un compás. Si no suena casi nada, apagón; si sigue la melodía, las luces se van llenando; si hay un redoble, destellan con él. Al volver, otro efecto.",
+    "en": "Within a part with a kick, the kick drops out for 2 to 7 beats and comes back on a bar. If almost nothing is playing, blackout; if the melody carries on, the lights fill up; if there is a roll, they strobe with it. A different effect when the kick returns."
    },
    "rules": [
     "mini_blackout",
+    "mini_fill",
+    "mini_roll",
     "mini_drop"
    ]
   }
@@ -837,7 +839,39 @@
     {
      "fx": "off",
      "params": {},
-     "beats": 4
+     "beats": 7
+    }
+   ]
+  },
+  "mini_fill": {
+   "name": {
+    "es": "Hueco sin bombo con melodía",
+    "en": "Gap with no kick, melody playing"
+   },
+   "variants": [
+    {
+     "fx": "build",
+     "params": {
+      "color": "$secondary",
+      "dur_ms": "until_next",
+      "bpm": "live"
+     }
+    }
+   ]
+  },
+  "mini_roll": {
+   "name": {
+    "es": "Hueco sin bombo con redoble",
+    "en": "Gap with no kick, drum roll"
+   },
+   "variants": [
+    {
+     "fx": "strobe",
+     "params": {
+      "color": "blanco",
+      "dur_ms": "until_next",
+      "hz": "16th"
+     }
     }
    ]
   },

@@ -1,8 +1,8 @@
 """Forma de onda de 3 bandas de un tema, sacada del análisis de Rekordbox (para la revisión).
 
 Pedido del usuario: «ver el espectro de cada plato». La grabación solo tiene el audio mezclado,
-así que la onda de cada deck sale del ANLZ del tema: `PWV7` (.2EX, 3 bandas: medios, agudos,
-graves por columna, 150 columnas/s); si no hay, `PWV5` (.EXT, altura total) en las tres bandas.
+así que la onda de cada deck sale del ANLZ del tema: `PWV7` (.2EX, 3 bandas: graves, medios,
+agudos por columna, 150 columnas/s); si no hay, `PWV5` (.EXT, altura total) en las tres bandas.
 Se reduce a `per_s` columnas por segundo (máximo de cada grupo) y se guarda en base64.
 """
 
@@ -31,9 +31,10 @@ def _raw_entries(tag) -> bytes:
 
 
 def bands_from_pwv7(raw: bytes) -> dict[str, bytes]:
-    n = len(raw) // 3
-    return {"mid": bytes(raw[3 * i] for i in range(n)), "high": bytes(raw[3 * i + 1] for i in range(n)),
-            "low": bytes(raw[3 * i + 2] for i in range(n))}
+    """Orden de los bytes: graves, medios, agudos (comprobado con el audio de 40 temas; hasta el
+    23 diciembre 2026 se leía como medios, agudos, graves)."""
+    raw = raw[:len(raw) // 3 * 3]
+    return {"low": raw[0::3], "mid": raw[1::3], "high": raw[2::3]}
 
 
 def heights_from_pwv5(raw: bytes) -> bytes:
@@ -49,7 +50,8 @@ def downsample(col: bytes, factor: int) -> bytes:
 
 def encode(bands: dict[str, bytes], per_s: int, source: str) -> dict:
     factor = max(1, round(SOURCE_PER_S / per_s))
-    out = {"per_s": SOURCE_PER_S / factor, "source": source}
+    out = {"per_s": SOURCE_PER_S / factor, "source": source, "v": 2}   # v 2: bandas en su orden (la página
+    #                                                                    corrige las anteriores al leerlas)
     for k in ("low", "mid", "high"):
         out[k] = base64.b64encode(downsample(bands[k], factor)).decode("ascii")
     return out

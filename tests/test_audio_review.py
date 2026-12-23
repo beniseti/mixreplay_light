@@ -378,10 +378,10 @@ def test_mixer_log_position_only_counts_jumps_and_waveform_encoding():
     assert len(log.samples) == 1
     log.add(snap(1.02, 4.0))                              # salto atrás (loop / hot cue)
     assert len(log.samples) == 2 and log.samples[-1][log.columns.index("d1_pos")] == 4.0
-    raw = bytes([10, 20, 30] * 300)                       # medios, agudos, graves
+    raw = bytes([10, 20, 30] * 300)                       # graves, medios, agudos
     b = bands_from_pwv7(raw)
-    assert b["mid"][0] == 10 and b["high"][0] == 20 and b["low"][0] == 30
+    assert b["low"][0] == 10 and b["mid"][0] == 20 and b["high"][0] == 30
     w = encode(b, 50, "PWV7")
-    assert w["per_s"] == 50 and len(base64.b64decode(w["low"])) == 100
+    assert w["per_s"] == 50 and w["v"] == 2 and len(base64.b64decode(w["low"])) == 100
     log.waves = {"x/ANLZ0000.DAT": w}
     assert log.to_dict()["format_version"] == 3 and "waves" in log.to_dict()

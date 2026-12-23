@@ -406,8 +406,12 @@ function parseMixer(m) {
   // Onda de 3 bandas de cada tema (versión 3 del registro), por ruta ANLZ
   const waves = {};
   const b64 = (x) => Uint8Array.from(atob(x || ""), (ch) => ch.charCodeAt(0));
-  for (const [p, w] of Object.entries(m.waves || {}))
-    waves[p] = {perS: w.per_s, low: b64(w.low), mid: b64(w.mid), high: b64(w.high)};
+  for (const [p, w] of Object.entries(m.waves || {})) {
+    // Las grabadas antes de la v 2 llevan las bandas de PWV7 con el nombre cambiado
+    const old = w.source === "PWV7" && !(w.v >= 2);
+    const [low, mid, high] = (old ? [w.mid, w.high, w.low] : [w.low, w.mid, w.high]).map(b64);
+    waves[p] = {perS: w.per_s, low, mid, high};
+  }
   return rows.length ? {decks: m.decks, rows, has, waves, initial: m.initial || []} : null;
 }
 

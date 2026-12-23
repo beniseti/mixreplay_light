@@ -149,16 +149,18 @@ ROLE_RULES: dict[str, list[str]] = {
 MOMENTS: dict[str, dict] = {
     "hits": {"rules": ["hit_blackout", "hit"],
              "name_es": "Golpes", "name_en": "Hits",
-             "es": "Golpes sueltos marcados en el tema: apagón el beat antes, un destello en cada golpe y luego "
+             "es": "Golpes sueltos del tema (bombos aislados o golpes de medios y agudos): apagón el beat antes, un destello en cada golpe y luego "
                    "vuelve el efecto que había.",
-             "en": "Single hits marked in the track: blackout the beat before, a flash on each hit, then the "
+             "en": "Single hits in the track (lone kicks or stabs): blackout the beat before, a flash on each hit, then the "
                    "previous effect comes back."},
-    "minidrop": {"rules": ["mini_blackout", "mini_drop"],
+    "minidrop": {"rules": ["mini_blackout", "mini_fill", "mini_roll", "mini_drop"],
                  "name_es": "Minidrop", "name_en": "Mini-drop",
-                 "es": "Dentro de una parte con bombo, el bombo desaparece de 1 a 8 beats y vuelve al empezar un compás: "
-                       "apagón durante el hueco y otro efecto al volver.",
-                 "en": "Within a part with a kick, the kick drops out for 1 to 8 beats and comes back on a bar: "
-                       "blackout during the gap and a different effect when it returns."},
+                 "es": "Dentro de una parte con bombo, el bombo desaparece de 2 a 7 beats y vuelve al empezar un compás. "
+                       "Si no suena casi nada, apagón; si sigue la melodía, las luces se van llenando; si hay un "
+                       "redoble, destellan con él. Al volver, otro efecto.",
+                 "en": "Within a part with a kick, the kick drops out for 2 to 7 beats and comes back on a bar. If "
+                       "almost nothing is playing, blackout; if the melody carries on, the lights fill up; if "
+                       "there is a roll, they strobe with it. A different effect when the kick returns."},
 }
 
 RULES: dict[str, dict[str, str]] = {
@@ -177,6 +179,8 @@ RULES: dict[str, dict[str, str]] = {
     "drop_medium": {"es": "Drop medio", "en": "Medium drop"},
     "drop_hard": {"es": "Drop fuerte", "en": "Hard drop"},
     "mini_blackout": {"es": "Hueco sin bombo", "en": "Gap with no kick"},
+    "mini_fill": {"es": "Hueco sin bombo con melodía", "en": "Gap with no kick, melody playing"},
+    "mini_roll": {"es": "Hueco sin bombo con redoble", "en": "Gap with no kick, drum roll"},
     "mini_drop": {"es": "Vuelta del bombo", "en": "Kick returns"},
     "buildup_light": {"es": "Subida sin drop", "en": "Build-up without a drop"},
     "hit_blackout": {"es": "Apagón antes de los golpes", "en": "Blackout before the hits"},

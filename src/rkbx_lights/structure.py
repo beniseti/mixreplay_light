@@ -3,14 +3,17 @@
 Cada sección (una frase de Rekordbox, partida si dentro hay un cambio fuerte de energía) recibe
 un **papel** según su contenido y lo que viene antes:
 
-- ``intro``: al principio, sin el bombo a pleno.
-- ``groove``: bombo sonando (graves al nivel normal del tema).
-- ``peak``: groove con mucha energía (frase Chorus o graves y agudos altos) que no viene de un break.
-- ``breakdown``: sin graves (o muy bajos) y sin subida clara.
-- ``buildup``: sin graves pero con medios/agudos subiendo, o frase **Up**: tensión hacia un drop.
-- ``drop``: vuelven los graves fuertes justo después de un breakdown/buildup. Regla del usuario:
-  **Up → Chorus es casi siempre un drop**.
-- ``outro``: al final, bajando.
+- ``intro``: al principio, antes de que entre el bombo.
+- ``groove``: suena el bombo (también en una frase Up o Intro).
+- ``peak``: bombo y frase Chorus (o graves y agudos altos) sin venir de una parte sin bombo.
+- ``breakdown``: sin bombo y sin subida clara.
+- ``buildup``: sin bombo, en una frase **Up** o con medios y agudos subiendo justo antes de que vuelva.
+- ``drop``: vuelve el bombo después de un breakdown o una subida.
+- ``outro``: al final, cuando el bombo ya no vuelve.
+
+Manda lo que se oye (si hay bombo, `analysis.kick`) y las frases de Rekordbox ayudan: los cortes van
+donde el bombo entra o sale. Sin las 3 bandas (`PWV5` o sin forma de onda) se decide como antes, por la
+frase y la energía media. Los umbrales son los mismos para todos los temas y relativos a cada uno.
 
 Todo sale del análisis de Rekordbox (CLAUDE.md §2): no se analiza el audio.
 """
@@ -64,8 +67,110 @@ def _mean(values: list[float]) -> float:
     return sum(values) / len(values) if values else 0.0
 
 
+def runs(flags: list[bool]) -> list[tuple[int, int, bool]]:
+    """Rachas de un valor por beat: (primer beat, beat donde acaba (no incluido), valor), 1-based."""
+    out, i = [], 0
+    while i < len(flags):
+        j = i
+        while j < len(flags) and flags[j] == flags[i]:
+            j += 1
+        out.append((i + 1, j + 1, bool(flags[i])))
+        i = j
+    return out
+
+
+# Secciones según el bombo de verdad (23 dic 2026). Las frases de Rekordbox van en bloques fijos y a
+# menudo no caen donde entra o se va el bombo: el corte se pone donde se oye.
+KICK_SECTION = 8        # beats sin bombo (o con él) para que cuente como otra sección
+PHRASE_SNAP = 8         # una frase a esta distancia de un corte del bombo se mueve a ese corte
+PART_MIN = 16           # dentro de una parte sin bombo, trozos de al menos estos beats
+
+
+def _snap_bar(numbers: list[int], beat: int) -> int:
+    """El inicio de compás si está a un beat; si no, el mismo beat."""
+    for b in (beat, beat + 1, beat - 1):
+        if 1 <= b <= len(numbers) and numbers[b - 1] == 1:
+            return b
+    return beat
+
+
+def kick_cuts(analysis) -> list[tuple[int, bool]]:
+    """(beat, ¿empieza el bombo?) de los cambios largos: el bombo se va o vuelve durante KICK_SECTION."""
+    long_runs: list[tuple[int, int, bool]] = []
+    for a, b, on in runs(analysis.kick):
+        if b - a < KICK_SECTION and long_runs:          # hueco corto: sigue la racha anterior
+            long_runs[-1] = (long_runs[-1][0], b, long_runs[-1][2])
+        elif long_runs and long_runs[-1][2] == on:
+            long_runs[-1] = (long_runs[-1][0], b, on)
+        else:
+            long_runs.append((a, b, on))
+    numbers = analysis.grid.beat_numbers
+    return [(_snap_bar(numbers, a), on) for a, _b, on in long_runs[1:]]
+
+
+def _kick_segments(analysis) -> list[tuple[int, int, str]]:
+    """Frases de Rekordbox con los cortes puestos donde el bombo entra o se va, y las partes largas sin
+    bombo divididas donde cambia lo que suena (medios y agudos)."""
+    n = len(analysis.grid.times)
+    phrases = sorted((p.beat, p.label) for p in analysis.phrases if 1 <= p.beat <= n)
+    cuts = [b for b, _on in kick_cuts(analysis)]
+    starts: dict[int, str] = {}
+    for beat, label in phrases:
+        near = min(cuts, key=lambda c: abs(c - beat), default=None)
+        if near is not None and abs(near - beat) <= PHRASE_SNAP:
+            starts[near] = label                         # la frase empieza donde cambia el bombo
+        else:
+            starts[beat] = label
+    for c in cuts:                                       # corte sin frase cerca: sigue la etiqueta que había
+        if c not in starts:
+            starts[c] = ""
+    if 1 not in starts:
+        starts[1] = phrases[0][1] if phrases and phrases[0][0] <= PHRASE_SNAP else ""
+    # Partes sin bombo: un breakdown largo no es todo igual
+    mh = _mid_high(analysis)
+    numbers = analysis.grid.beat_numbers
+    if mh:
+        edges = sorted(starts) + [n + 1]
+        for a, b in zip(edges, edges[1:]):
+            if b - a < 2 * PART_MIN or _mean([1.0 if k else 0.0 for k in analysis.kick[a - 1:b - 1]]) > 0.35:
+                continue
+            last = a
+            for x in range(a + PART_MIN, b - PART_MIN + 1):
+                if numbers[x - 1] != 1 or x - last < PART_MIN:
+                    continue
+                before, after = _mean(mh[x - 1 - PART_MIN:x - 1]), _mean(mh[x - 1:x - 1 + PART_MIN])
+                if max(before, after) > 0.15 and (after > 1.6 * before or after < 0.6 * before):
+                    starts[x] = ""
+                    last = x
+    beats = sorted(starts)
+    return [(b, beats[i + 1] if i + 1 < len(beats) else n + 1, starts[b]) for i, b in enumerate(beats)]
+
+
+def _mid_high(analysis) -> list[float]:
+    """Medios y agudos por beat, relativos a lo normal del tema (percentil 80)."""
+    mid, high = (analysis.bands or {}).get("mid") or [], (analysis.bands or {}).get("high") or []
+    if not mid or len(mid) != len(high):
+        return []
+    v = [m + h for m, h in zip(mid, high)]
+    ref = _percentile(v, 0.8) or 1.0
+    return [x / ref for x in v]
+
+
+def section_level(analysis, sec: Section) -> float:
+    """Cuánto suena una sección, 0..1 (1 = lo normal del tema): para el brillo de su efecto."""
+    kick = getattr(analysis, "kick", None)
+    mh = _mid_high(analysis)[sec.start - 1:sec.end - 1]
+    if not kick or not mh:
+        return 1.0
+    beats = kick[sec.start - 1:sec.end - 1]
+    drums = sum(1 for k in beats if k) / max(1, len(beats))
+    return min(1.0, 0.5 * drums + (1.0 - 0.5 * drums) * min(1.0, _mean(mh)))
+
+
 def _segments(analysis) -> list[tuple[int, int, str]]:
     """(inicio, fin, etiqueta): frases de Rekordbox, partidas en cambios fuertes de energía."""
+    if getattr(analysis, "kick", None):
+        return _kick_segments(analysis)
     n = len(analysis.grid.times)
     starts: dict[int, str] = {}
     for p in analysis.phrases:
@@ -103,6 +208,8 @@ def classify_sections(analysis) -> list[Section]:
         trend = (_mean(mh[-q:]) - _mean(mh[:q])) / ref_mh if mh else 0.0
         raw.append((start, end, label, _mean(seg_low) / ref_low, _mean(seg_mid), _mean(seg_high), trend))
 
+    if getattr(analysis, "kick", None):
+        return _classify_by_kick(analysis, raw, high)
     sections: list[Section] = []
     for k, (start, end, label, lo, mi, hi, trend) in enumerate(raw):
         lab = label.lower()
@@ -132,6 +239,45 @@ def classify_sections(analysis) -> list[Section]:
     return sections
 
 
+def _classify_by_kick(analysis, raw: list[tuple], high: list[float]) -> list[Section]:
+    """Papel de cada sección por lo que se oye: primero si hay bombo y luego la etiqueta de Rekordbox.
+
+    - Sin bombo: intro/outro en los extremos; subida si es una frase Up o si medios y agudos crecen justo
+      antes de que vuelva el bombo; si no, breakdown.
+    - Con bombo: drop si viene de una parte sin bombo; pico si es un Chorus; si no, groove. Un «Up» o una
+      intro con el bombo sonando son groove (antes salía una subida blanca con el bombo a tope).
+    """
+    kick = analysis.kick
+    share = [_mean([1.0 if x else 0.0 for x in kick[s - 1:e - 1]]) for s, e, *_ in raw]
+    top_high = _percentile(high, 0.8)
+    sections: list[Section] = []
+    for k, (start, end, label, lo, mi, hi, trend) in enumerate(raw):
+        lab = label.lower()
+        prev = sections[-1] if sections else None
+        has_kick = share[k] >= 0.5
+        kick_next = k + 1 < len(raw) and share[k + 1] >= 0.5
+        kick_ever = any(s >= 0.5 for s in share[:k])
+        if not has_kick:
+            if not kick_ever and not lab.startswith(("up", "down")) and not (kick_next and trend > RISING):
+                role = "intro"
+            elif not any(s >= 0.5 for s in share[k:]):
+                role = "outro"
+            elif lab.startswith("up") or (kick_next and trend > RISING):
+                role = "buildup"
+            else:
+                role = "breakdown"
+        elif prev is not None and prev.role in ("buildup", "breakdown"):
+            role = "drop"
+        elif lab.startswith("chorus") or (lo >= PEAK and hi >= top_high and not lab.startswith(("intro", "outro"))):
+            role = "peak"
+        else:
+            role = "groove"
+        sections.append(Section(start, end, role, label, round(lo, 3), round(mi, 3), round(hi, 3),
+                                round(trend, 3)))
+    _rate_by_level(sections)
+    return sections
+
+
 # Intensidad de drops y picos (pedido del usuario: el Chorus no debe tener siempre el mismo
 # efecto; varía según lo fuerte que sea el drop).
 SOFT_BELOW = 0.50
@@ -140,6 +286,26 @@ HARD_FROM = 0.72
 
 def tier_for(intensity: float) -> str:
     return "soft" if intensity < SOFT_BELOW else "hard" if intensity >= HARD_FROM else "medium"
+
+
+LEVEL_GAIN = 1.5       # cuánto cambia la intensidad con lo que un Chorus suena más o menos que los demás
+DROP_BONUS = 0.10      # un drop pega más que un pico igual de fuerte: viene de una parte sin bombo
+
+
+def _rate_by_level(sections: list[Section]) -> None:
+    """Intensidad de drops y picos comparándolos entre sí. Con el bombo puesto los graves son casi iguales
+    en todo el tema: lo que hace un Chorus más fuerte que otro son los medios y los agudos."""
+    top = [s for s in sections if s.role in ("drop", "peak")]
+    normal = _percentile([s.mid + s.high for s in top], 0.5) if top else 0.0
+    counts: dict[str, int] = {}
+    for sec in top:
+        over = (sec.mid + sec.high) / normal - 1 if normal > 0 else 0.0
+        middle = (SOFT_BELOW + HARD_FROM) / 2
+        intensity = middle + LEVEL_GAIN * over + (DROP_BONUS if sec.role == "drop" else 0.0)
+        sec.intensity = round(min(1.0, max(0.0, intensity)), 3)
+        sec.tier = tier_for(sec.intensity)
+        sec.occurrence = counts.get(sec.role, 0)
+        counts[sec.role] = sec.occurrence + 1
 
 
 def _rate_intensity(sections: list[Section], has_energy: bool) -> None:
@@ -177,22 +343,25 @@ HIT_MAX_DENSITY = 0.25 # si más de esta parte de los beats de la sección son �
 HIT_WINDOW = 8
 
 
-# Golpe seguido de hueco (visto en real, «Wack This MF» 57.1, 58.1, 59.1): el golpe no suena más
-# que los beats de alrededor; lo que lo marca es que justo después los medios casi desaparecen
-# (×0,26) y luego vuelven. Medios del golpe ≥ HIT_GAP_MIN (relativo a lo normal de la banda),
-# en el tiempo 1 del compás, alguno de los 2 beats siguientes ≤ HIT_GAP_RATIO × el golpe, y vuelven a ≥ HIT_GAP_MIN en los 4.
-HIT_GAP_MIN = 0.6
-HIT_GAP_RATIO = 0.35
+# Bombos sueltos: donde el ritmo seguido se corta y quedan golpes sueltos con hueco detrás (lo normal
+# antes de un drop o en un compás roto). Salió de los golpes que marcó el usuario («Wack This MF» 57.1,
+# 58.1, 59.1; «Algorythmic» 73.1, 74.1, 75.1, 75.3, 76.1, 76.3) y vale para cualquier tema en el que se
+# distinga el ataque del bombo (`analysis.kick_attacks`).
+LOOSE_STEADY = 4       # tantos bombos seguidos son ritmo, no golpes sueltos
+LOOSE_TAIL = 16        # solo los últimos 4 compases antes de que vuelva el ritmo: más allá, un compás
+LOOSE_DENSITY = 0.5    # roto que se repite es el ritmo del tema; y como mucho un golpe cada 2 beats
+LOOSE_HOLES = 0.25     # y al menos esta parte de los beats sin graves: si no hay huecos, no está roto
+LOOSE_SPARSE = 0.125   # bombos aislados en un breakdown: como mucho uno cada 2 compases
 
 HIT_DEFAULTS = {"min_peak": HIT_MIN_PEAK, "over_peaks": HIT_OVER_PEAKS, "over_floor": HIT_OVER_FLOOR,
-                "short": HIT_SHORT, "max_density": HIT_MAX_DENSITY, "roles": list(HIT_ROLES),
-                "gap_min": HIT_GAP_MIN, "gap_ratio": HIT_GAP_RATIO}
+                "short": HIT_SHORT, "max_density": HIT_MAX_DENSITY, "roles": list(HIT_ROLES)}
 
 
 @dataclass(frozen=True)
 class Hit:
     beat: int          # beat del golpe (1-based)
     strength: float    # pico / mediana de los picos de alrededor
+    kind: str = "stab"  # "stab" (golpe de medios y agudos) o "kick" (bombo suelto)
 
 
 def hit_params(overrides: dict | None = None) -> dict:
@@ -239,36 +408,55 @@ def detect_hits(analysis, params: dict | None = None) -> list[Hit]:
     if n < 8:
         return []
     found: list[Hit] = []
+    attacks = getattr(analysis, "attacks", None) or []
     for sec in analysis.sections:
         if sec.role not in p["roles"]:
             continue
         cand = []
         for beat in range(sec.start, min(n + 1, sec.end)):
             m = hit_metrics(analysis, beat)
+            if attacks and not attacks[beat - 1]:        # sube poco a poco: no es un golpe
+                continue
             if m is not None and all(hit_checks(m, p).values()):
                 cand.append(Hit(beat, round(m["over_peaks"], 2)))
-            elif _gap_hit(analysis, beat, sec.end, p) and not (cand and cand[-1].beat == beat - 1):
-                cand.append(Hit(beat, 1.0))
         beats = max(1, sec.end - sec.start)
         if cand and len(cand) <= p["max_density"] * beats:
             found.extend(cand)
-    return found
+    loose = loose_kicks(analysis)
+    beats = {b + d for b in loose for d in (-1, 0, 1)}
+    return sorted([h for h in found if h.beat not in beats] + [Hit(b, 1.0, "kick") for b in loose],
+                  key=lambda h: h.beat)
 
 
-def _gap_hit(analysis, beat: int, end: int, p: dict) -> bool:
-    """Golpe seguido de hueco en los medios (ver HIT_GAP_MIN). `beat` 1-based."""
-    mid = (getattr(analysis, "band_peaks", None) or {}).get("mid") or []
-    i = beat - 1
-    if i + 2 >= len(mid) or beat + 2 >= end or mid[i] < p["gap_min"]:
-        return False
-    nums = analysis.grid.beat_numbers
-    if i < len(nums) and nums[i] != 1:      # los golpes de los ejemplos caen en el tiempo 1
-        return False
-    gap = [j for j in (i + 1, i + 2) if mid[j] <= p["gap_ratio"] * mid[i]]
-    if not gap:
-        return False
-    after = mid[gap[0] + 1:min(len(mid), gap[0] + 5)]
-    return any(v >= p["gap_min"] for v in after)
+def loose_kicks(analysis) -> list[int]:
+    """Beats (1-based) con un bombo suelto: ver LOOSE_STEADY."""
+    attack = getattr(analysis, "kick_attack", None) or []
+    numbers = analysis.grid.beat_numbers
+    empty = getattr(analysis, "no_low", None) or []
+    steady = [on and b - a >= LOOSE_STEADY for a, b, on in runs(getattr(analysis, "steady", None) or [])
+              for _ in range(a, b)]
+    out: list[int] = []
+    for a, b, on in runs(steady):
+        if on or a == 1 or b > len(attack):              # antes del primer ritmo o tras el último no cuenta
+            continue
+        beats = [x for x in range(a, b) if attack[x - 1]]
+        while beats and beats[-1] == b - 1:              # el bombo ya vuelve
+            b -= 1
+            beats.pop()
+        if b - a < 4 or not beats:
+            continue
+        if len(beats) > LOOSE_SPARSE * (b - a):
+            a = max(a, b - LOOSE_TAIL)
+            beats = [x for x in beats if x >= a]
+            if not beats or len(beats) > LOOSE_DENSITY * (b - a) or sum(empty[a - 1:b - 1]) < LOOSE_HOLES * (b - a):
+                continue
+        for x in beats:                                  # dos seguidos: cuenta el que cae en el 1
+            if x + 1 in beats and numbers[x] == 1:
+                continue
+            if out and out[-1] == x - 1:
+                continue
+            out.append(x)
+    return out
 
 
 # Límites al aprender: un punto marcado sin ningún pico debajo no puede dejar los umbrales tan
@@ -318,9 +506,48 @@ MINI_MAX_BEATS = 8
 class MiniDrop:
     dip_start: int     # primer beat sin bombo (1-based)
     returns: int       # beat en que vuelve el bombo (inicio de compás)
+    kind: str = "quiet"  # qué suena en el hueco: "quiet" (casi nada), "fill" (voz, melodía) o "roll" (redoble)
+
+
+# Hueco del bombo: medido en 40 temas, en 6 de cada 7 siguen sonando medios y agudos
+FILL_LEVEL = 0.5       # medios y agudos del hueco desde esto (relativo a lo normal): no está en silencio
+ROLL_ATTACKS = 3       # ataques por beat desde los que es un redoble…
+ROLL_OVER = 1.1        # …si además son más que los que lleva el tema de media (unos van siempre a tope)
+
+
+def gap_kind(analysis, start: int, end: int) -> str:
+    """Qué suena entre los beats `start` y `end` (no incluido) mientras falta el bombo."""
+    mh = _mid_high(analysis)[start - 1:end - 1]
+    if not mh or _mean(mh) < FILL_LEVEL:
+        return "quiet"
+    every = [float(a) for a in getattr(analysis, "attacks", None) or []]
+    here = every[start - 1:end - 1]
+    return "roll" if here and _mean(here) >= max(ROLL_ATTACKS, ROLL_OVER * _mean(every)) else "fill"
+
+
+def _kick_minidrops(analysis) -> list[MiniDrop]:
+    """Huecos cortos del bombo (2-7 beats) entre partes con bombo, estén o no dentro de la misma
+    sección: lo normal en techno es que falte el último compás de cada 8 o 16."""
+    numbers = analysis.grid.beat_numbers
+    empty = getattr(analysis, "no_low", None) or []
+    rr = runs(analysis.kick)
+    sections = {s.start: s for s in analysis.sections}
+    out = []
+    for (a0, a, on0), (_a, b, on), (_b, b2, _on2) in zip(rr, rr[1:], rr[2:]):
+        if on or not on0 or not 2 <= b - a < KICK_SECTION or a - a0 < KICK_SECTION or b2 - b < 4:
+            continue
+        if b - a == 2 and empty and not all(empty[a - 1:b - 1]):   # tan corto, solo si se van los graves
+            continue
+        returns = _snap_bar(numbers, b)
+        if returns <= a or (returns in sections and sections[returns].role == "drop"):
+            continue
+        out.append(MiniDrop(a, returns, gap_kind(analysis, a, returns)))
+    return out
 
 
 def detect_minidrops(analysis) -> list[MiniDrop]:
+    if getattr(analysis, "kick", None):
+        return _kick_minidrops(analysis)
     low = (analysis.bands or {}).get("low") or []
     n = len(low)
     if n < 16:

@@ -41,13 +41,27 @@ def palette_for(camelot: str | None = None, track_id: str | None = None) -> dict
     }
 
 
+def scale_color(color: str, factor: float) -> str:
+    """El mismo color con menos brillo. Los marcadores (`$primary`) quedan como `$primary@60`."""
+    if factor >= 0.995 or not isinstance(color, str):
+        return color
+    if color.startswith("$") and "@" not in color:
+        return f"{color}@{max(1, round(factor * 100))}"
+    if len(color) == 7 and color.startswith("#"):
+        rgb = [int(color[i:i + 2], 16) for i in (1, 3, 5)]
+        return "#{:02x}{:02x}{:02x}".format(*(max(1, round(c * factor)) if c else 0 for c in rgb))
+    return color
+
+
 def apply_palette(params: dict, palette: dict[str, str] | None) -> dict:
     """Sustituye `$primary`/`$secondary`/`$accent` por los colores del tema."""
     if not palette:
         return dict(params)
     out = {}
     for k, v in params.items():
-        if isinstance(v, str) and v.startswith("$") and v[1:] in palette:
-            v = palette[v[1:]]
+        if isinstance(v, str) and v.startswith("$"):
+            name, _, pct = v[1:].partition("@")          # «$primary@60» = ese color al 60 %
+            if name in palette:
+                v = scale_color(palette[name], float(pct) / 100.0) if pct else palette[name]
         out[k] = v
     return out

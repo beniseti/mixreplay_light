@@ -49,17 +49,18 @@ def cmd_lights_show(cfg, args) -> int:
                  f"{sec.name_es:<22} graves {sec.low:4.2f}  medios {sec.mid:4.2f}  agudos {sec.high:4.2f}  "
                  f"subida {sec.trend:+.2f}")
         if analysis.minidrops:
-            _out("Minidrops (apagón + cambio de efecto):")
+            _out("Minidrops (hueco sin bombo y cambio de efecto al volver):")
+            kinds = {"quiet": "casi en silencio", "fill": "sigue la melodía", "roll": "redoble"}
             for md in analysis.minidrops:
                 t1 = analysis.beat_time(md.returns) or 0.0
                 _out(f"  hueco desde {analysis.bar_beat(md.dip_start)} · vuelve en "
-                     f"{analysis.bar_beat(md.returns)} ({int(t1 // 60)}:{t1 % 60:05.2f})")
+                     f"{analysis.bar_beat(md.returns)} ({int(t1 // 60)}:{t1 % 60:05.2f}) · {kinds.get(md.kind, '')}")
         if analysis.hits:
             _out("Golpes sueltos (apagón → destello):")
             for h in analysis.hits:
                 t2 = analysis.beat_time(h.beat) or 0.0
                 _out(f"  {analysis.bar_beat(h.beat):>7}  {int(t2 // 60)}:{t2 % 60:05.2f}  "
-                     f"destaca ×{h.strength:.1f} sobre el fondo")
+                     + ("bombo suelto" if h.kind == "kick" else f"destaca ×{h.strength:.1f} sobre el fondo"))
         _out("Eventos:")
     for e in show.sorted_events():
         when = ""

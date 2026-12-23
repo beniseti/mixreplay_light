@@ -120,12 +120,12 @@ def test_up_then_chorus_is_drop_even_without_bands():
 
 
 def test_generate_show_from_structure(tmp_path):
-    from rkbx_lights.palette import palette_for
+    from rkbx_lights.palette import palette_for, scale_color
     a = techno_analysis()
     pal = palette_for("8A", "1001")
     show = generate_show("1001", "A - B", a, LightsConfig().rules, pal)
     ev = {e.beat: e for e in show.events}
-    assert ev[1].fx == "wave" and ev[1].params["color"] == pal["primary"]   # mismos tonos del tema
+    assert ev[1].fx == "wave" and ev[1].params["color"] == scale_color(pal["primary"], 0.392)   # intro floja
     assert ev[33].fx in {"pulse", "alternate", "wave", "chase"} and ev[33].params["bpm"] == "live"
     assert ev[97].fx == "twinkle"
     assert ev[129].fx == "build" and ev[129].params["dur_ms"] == 14000      # 28 beats a 120 BPM
@@ -669,7 +669,8 @@ def test_minidrops_blackout_then_new_effect():
     a = build_analysis(grid, phrases, {"low": low, "mid": mid, "high": high}, "PWV7")
     assert [(m.dip_start, m.returns) for m in a.minidrops] == [(63, 65), (125, 129)]
     ev = {e.beat: e for e in generate_show("1", "", a, {}).events}
-    assert ev[63].fx == "off" and ev[125].fx == "off"                     # apagón en el hueco
+    assert ev[63].fx == "off"                                             # apagón en el hueco
+    assert ev[125].fx == "build" and ev[128].fx == "off"                  # sigue la melodía: relleno y apagón al final
     assert ev[65].fx == "pulse" and ev[129].fx == "alternate"            # efecto distinto cada vez
     assert ev[65].params["punch"] == 1                                    # vuelve fuerte
     assert "Minidrop" in ev[65].label
@@ -1254,18 +1255,8 @@ def test_hits_ignore_rhythm_in_buildup():
     assert weak.hits == [] and a2.hits == []
 
 
-def test_hits_followed_by_a_gap():
-    """Visto en real («Wack This MF» 57.1, 58.1, 59.1): el golpe no suena más que los beats de
-    alrededor, pero justo después los medios casi desaparecen. Solo en el tiempo 1 del compás."""
-    from rkbx_lights.analysis import build_analysis
-    cols = techno_samples()
-    for beat in range(129, 161):
-        level = 0.05 if beat in (138, 139, 142, 143) else 0.8
-        for k in range(75):
-            cols["mid"][(beat - 1) * 75 + k] = level
-    a = build_analysis(BeatGrid.uniform(120.0, n_beats=256), [Phrase(x, l) for l, x, *_ in TECHNO], cols, "PWV7")
-    assert [h.beat for h in a.hits] == [137, 141]    
-
+def test_hits_blackout_flash_and_back():
+    """Apagón, destello en cada golpe y vuelve lo que había; el pre-drop y su apagón mandan."""
     a = stab_analysis([133, 135, 136, 139])
     show = generate_show("1", "", a)
     ev = {e.beat: e for e in show.events}
