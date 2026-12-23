@@ -6,7 +6,8 @@
 //     FastLED lo envía por RMT a las 3 tiras.
 //   · Red: Wi-Fi de casa si está configurada y conecta; si no, Wi-Fi propia (config.h).
 //   · Wi-Fi sin ahorro de energía (el ahorro añade decenas de ms de latencia).
-// Página web en http://<IP de la placa>/ para mandar los mismos comandos desde un navegador.
+// Página web en http://<IP de la placa>/ para mandar los mismos comandos desde un navegador y para
+// actualizar este programa por Wi-Fi con contraseña (ota.cpp).
 // También acepta los mismos JSON por el puerto serie (una línea por comando) para probar sin Wi-Fi.
 #include <Arduino.h>
 #include <ArduinoJson.h>
@@ -22,6 +23,7 @@
 #include "config.h"
 #include "lights_core.h"
 #include "mic_core.h"
+#include "ota.h"
 #include "web_page.h"
 #include <driver/adc.h>
 #include <driver/i2s.h>
@@ -90,7 +92,8 @@ static bool parseCommand(const char* data, size_t len, rl::Command& c) {
   if (deserializeJson(doc, data, len)) return false;
   const char* fx = doc["fx"] | "";
   if (!*fx) return false;
-  c = rl::Command();
+  static const rl::Command blank;            // (un temporal aquí ocuparía ~1 KB de pila)
+  c = blank;
   c.fx = rl::parseFx(fx);
   c.hasColor = readColor(doc["color"], c.color);
   c.hasColor2 = readColor(doc["color2"], c.color2);
@@ -191,8 +194,18 @@ static void logPacket(const char* data, size_t len, bool ok, const rl::Command& 
 }
 
 // false = JSON inválido o cola llena (la red y el puerto serie lo ignoran; la página web lo enseña).
+// Visto en real (24 diciembre 2026): al abrir Mixlight la placa se reiniciaba sin parar. Un rl::Command
+// ocupa ~1 KB y la tarea de AsyncUDP solo tiene 4 KB de pila: el comando va en memoria fija, con un turno
+// porque también entran por la página web y por el puerto serie.
+static SemaphoreHandle_t enqueueMutex;
+static volatile uint32_t udpStackFree = 0;   // lo menos que ha quedado libre en la pila de AsyncUDP
+
 static bool enqueue(const char* data, size_t len) {
-  rl::Command c;
+  static rl::Command c;
+  struct Turn {
+    Turn() { xSemaphoreTake(enqueueMutex, portMAX_DELAY); }
+    ~Turn() { xSemaphoreGive(enqueueMutex); }
+  } turn;
   ++packetsReceived;
   bool ok = parseCommand(data, len, c);
   logPacket(data, len, ok, c);
@@ -266,16 +279,17 @@ static int boardInfo(char* buf, size_t size) {
   int n = snprintf(buf, size,
                    "{\"rkbx\":\"luces\",\"id\":\"%s\",\"host\":\"%s.local\",\"ip\":\"%u.%u.%u.%u\","
                    "\"strips\":%d,\"zones\":%d,\"zone0\":%d,\"ap\":%s,\"net\":\"%s\",\"mic\":%s,"
-                   "\"level\":%d,\"flash\":%d}",
+                   "\"level\":%d,\"flash\":%d,\"build\":\"%s\",\"ota\":\"%s\",\"stack\":%lu,\"up\":%lu}",
                    boardId, hostName, ip[0], ip[1], ip[2], ip[3], engine.stripCount(),
                    engine.localZoneCount(), engine.zone0(), stationMode ? "false" : "true",
                    netMode == NetMode::Home ? "home" : netMode == NetMode::Master ? "master" : "client",
-                   micPresent ? "true" : "false", savedPercent("bright"), savedPercent("flashb"));
+                   micPresent ? "true" : "false", savedPercent("bright"), savedPercent("flashb"),
+                   ota::build(), ota::state(), (unsigned long)udpStackFree, (unsigned long)(millis() / 1000));
   return n > 0 && n < (int)size ? n : 0;
 }
 
 static void replyHello(AsyncUDPPacket& packet) {
-  char buf[256];
+  char buf[384];
   int n = boardInfo(buf, sizeof(buf));
   if (n > 0) packet.write(reinterpret_cast<const uint8_t*>(buf), (size_t)n);
 }
@@ -291,7 +305,7 @@ static esp_err_t webPage(httpd_req_t* req) {
 }
 
 static esp_err_t webInfo(httpd_req_t* req) {
-  char buf[256];
+  char buf[384];
   int n = boardInfo(buf, sizeof(buf));
   httpd_resp_set_type(req, "application/json");
   return httpd_resp_send(req, buf, n);
@@ -321,11 +335,14 @@ static esp_err_t webSend(httpd_req_t* req) {
   return httpd_resp_sendstr(req, "{\"ok\":true}");
 }
 
+static bool webUp = false;
+
 static void startWeb() {
   httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
   cfg.core_id = 0;                            // las luces se dibujan en el núcleo 1
   cfg.stack_size = 8192;
   cfg.lru_purge_enable = true;                // los navegadores dejan conexiones abiertas
+  cfg.max_uri_handlers = 3 + ota::ROUTES;
   httpd_handle_t server = nullptr;
   if (httpd_start(&server, &cfg) != ESP_OK) {
     Serial.println("ERROR: no se pudo abrir la página web");
@@ -335,6 +352,8 @@ static void startWeb() {
                                 {"/info", HTTP_GET, webInfo, nullptr},
                                 {"/send", HTTP_POST, webSend, nullptr}};
   for (const httpd_uri_t& route : routes) httpd_register_uri_handler(server, &route);
+  ota::addRoutes(server);
+  webUp = true;
   Serial.printf("Página web: http://%s/\n",
                 (stationMode ? WiFi.localIP() : WiFi.softAPIP()).toString().c_str());
 }
@@ -473,6 +492,7 @@ static void startNetwork() {
       lastMasterCheck = masterSince;
     }
   }
+  ota::setNetwork((uint8_t)netMode);          // tras actualizar: si no es la red de antes, vuelve atrás
   if (MDNS.begin(hostName)) {
     MDNS.addService("rkbx-luces", "udp", UDP_PORT);
     MDNS.addServiceTxt("rkbx-luces", "udp", "id", (const char*)boardId);   // (const: evita la ambigüedad con la versión char*)
@@ -489,6 +509,7 @@ static void startNetwork() {
         return;
       }
       enqueue(reinterpret_cast<const char*>(packet.data()), packet.length());
+      udpStackFree = uxTaskGetStackHighWaterMark(nullptr);
     });
   } else {
     Serial.println("ERROR: no se pudo abrir el puerto UDP");
@@ -992,6 +1013,7 @@ static void bootAnimation() {
 //                enviar a esa tira hasta reiniciar)
 //   probar N M   sin polímetro: con un cable del pin N al pin M (34 o 35, solo entrada), pone N
 //                alto y bajo y lee M: dice si el pin N sigue funcionando
+//   clave X      contraseña para actualizar el programa por Wi-Fi («clave quitar» la desactiva)
 //   info         estado
 // ---------------------------------------------------------------------------
 static void solidColor(const char* name) {
@@ -1009,10 +1031,14 @@ static bool serialCommand(char* line) {
   int n = 0;
   if (!strcmp(line, "?") || !strcmp(line, "help") || !strcmp(line, "ayuda")) {
     Serial.println("Ordenes: khz 400|800 · fps N · pixels N · rojo|verde|azul|blanco|negro · "
-                   "wifi off|on · tx bajo|medio|alto · vatios N · mic on|off|auto · pin N 1|0 · probar N M · info · v (registro). O un JSON como los de la app.");
+                   "wifi off|on · tx bajo|medio|alto · vatios N · mic on|off|auto · clave CONTRASEÑA · pin N 1|0 · probar N M · info · v (registro). O un JSON como los de la app.");
     return true;
   }
+  if (ota::serialCommand(line)) return true;            // contraseña para actualizar por Wi-Fi
   if (!strcmp(line, "info")) {
+    Serial.printf("Programa %s · actualización por Wi-Fi: %s\n", ota::build(),
+                  !strcmp(ota::state(), "off") ? "desactivada (escribe «clave» y una contraseña)"
+                  : ota::testing() ? "comprobando el programa nuevo" : "activada");
     Serial.printf("Potencia Wi-Fi: %s\n", txLevel == 2 ? "baja" : txLevel == 1 ? "media" : "alta");
     Serial.printf("Placa %s · %s · %d tiras · %d fps · tira a %s kHz · brillo %d\n", boardId,
                   wifiDisabled ? "Wi-Fi apagado" : (stationMode ? WiFi.localIP().toString().c_str()
@@ -1029,6 +1055,8 @@ static bool serialCommand(char* line) {
       Serial.printf("Límite de potencia: %.0f W (%.2f W por luz en blanco)\n", maxWatts, PIXEL_WATTS);
     else
       Serial.println("Límite de potencia: sin límite");
+    Serial.printf("Memoria libre: %lu bytes · pila de la red: %lu de 4096\n", (unsigned long)ESP.getFreeHeap(),
+                  (unsigned long)udpStackFree);
     printLayout("ahora");
     return true;
   }
@@ -1149,7 +1177,9 @@ void setup() {
   Serial.begin(115200);
   pinMode(STATUS_LED_PIN, OUTPUT);
 
+  enqueueMutex = xSemaphoreCreateMutex();
   prefs.begin("rkbx", false);
+  ota::begin(prefs);                          // ¿programa recién actualizado? Queda a prueba
   txLevel = prefs.getUChar("txp", 0);           // potencia del Wi-Fi (orden «tx» del monitor)
   loadLayout();                               // el último montaje enviado desde la app
   loadGeometry();                             // y dónde está cada tira en la sala
@@ -1179,7 +1209,7 @@ void setup() {
   commandQueue = xQueueCreate(32, sizeof(rl::Command));   // ~1 KB por comando
   logQueue = xQueueCreate(32, sizeof(LogLine));
 
-  bootAnimation();
+  if (!ota::testing()) bootAnimation();       // recién actualizado: cuanto antes a la red
 
   // Visto en real: «Brownout detector was triggered» al encender el Wi-Fi → la placa se reinicia
   // sin parar y no da tiempo a escribir en el monitor. Si el último reinicio fue por brownout:
@@ -1215,7 +1245,27 @@ void setup() {
 
 void loop() {
   static uint32_t lastFrameUs = 0, lastStats = 0, frames = 0;
+  static bool dark = false;
   uint32_t now = millis();
+
+  // Recibiendo un programa por Wi-Fi: escribir en la memoria frena el dibujo, así que luces apagadas.
+  if (ota::active()) {
+    if (!dark) {
+      for (int s = 0; s < rl::MAX_STRIPS; ++s) fill_solid(leds[s], rl::MAX_PIXELS, CRGB::Black);
+      showLeds();
+      dark = true;
+      ota::lightsAreOff();
+    }
+    if (ota::restartNeeded()) ESP.restart();
+    printLog();
+    delay(5);
+    return;
+  }
+  if (dark) {                                 // no se completó: sigue como estaba
+    dark = false;
+    xQueueReset(commandQueue);
+  }
+  ota::poll(now, wifiDisabled || (webUp && (!stationMode || WiFi.status() == WL_CONNECTED)));
 
   rl::Command c;
   while (xQueueReceive(commandQueue, &c, 0) == pdTRUE) applyCommand(c, now);
@@ -1223,7 +1273,10 @@ void loop() {
   readSerial();
   printLog();
 
-  if (restartAt && (int32_t)(now - restartAt) >= 0) ESP.restart();   // pines nuevos o red
+  if (restartAt && (int32_t)(now - restartAt) >= 0) {   // pines nuevos o red
+    ota::beforeRestart();
+    ESP.restart();
+  }
   if (!wifiDisabled) {
     checkOtherMaster(now);
     checkClient(now);

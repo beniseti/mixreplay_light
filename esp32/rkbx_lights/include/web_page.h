@@ -52,6 +52,15 @@ textarea{width:100%}
 <h3>JSON</h3>
 <textarea id="raw" rows="3">{"fx":"flash","color":"rojo","dur_ms":500}</textarea>
 <button id="send">Enviar</button>
+<h3>Actualizar el programa</h3>
+<p id="otaoff" hidden>Esta placa todavía no tiene contraseña. Conéctala por USB, abre el monitor serie y escribe <code>clave</code> y tu contraseña (8 letras o más).</p>
+<form id="ota">
+<div class="r"><b>Archivo</b><input id="otafile" type="file" accept=".bin" required></div>
+<div class="r"><b>Contraseña</b><input id="otapass" type="password" autocomplete="current-password" required></div>
+<button id="otago">Actualizar</button>
+<progress id="otabar" max="100" value="0" hidden style="width:100%;margin-top:10px"></progress>
+<p id="otast">Elige el <code>firmware.bin</code>. Las luces se apagan mientras dura.</p>
+</form>
 </div>
 <script>
 const $ = id => document.getElementById(id);
@@ -177,8 +186,101 @@ $("level").onchange = $("flash").onchange = () =>
 document.querySelectorAll("[data-mic]").forEach(b => b.onclick = () => post({fx: "mic", mode: b.dataset.mic}));
 ["identify", "last"].forEach(fx => $(fx).onclick = async () => { if (await post({fx})) mark(null); });
 $("send").onclick = async () => { if (await post($("raw").value)) mark(null); };
-fetch("/info").then(r => r.json()).then(i => {
-  $("info").textContent = `Placa ${i.id} · ${i.ip} · ${i.strips} tiras · ${i.zones} zonas` + (i.mic ? " · con micrófono" : "");
+// Actualizar por Wi-Fi (ota.cpp). La contraseña no sale del navegador: se manda una firma. El navegador solo
+// da crypto.subtle en páginas https, así que el SHA-256 va aquí.
+const K = [], H0 = [];
+for (let n = 2; K.length < 64; n++) {
+  let prime = true;
+  for (let d = 2; d * d <= n; d++) if (n % d === 0) prime = false;
+  if (!prime) continue;
+  if (H0.length < 8) H0.push((Math.sqrt(n) % 1) * 4294967296 | 0);
+  K.push((Math.cbrt(n) % 1) * 4294967296 | 0);
+}
+function sha256(data) {
+  const n = data.length, m = new Uint8Array(((n + 72) >> 6) << 6), v = new DataView(m.buffer);
+  m.set(data); m[n] = 128;
+  v.setUint32(m.length - 8, Math.floor(n / 536870912)); v.setUint32(m.length - 4, n << 3);
+  const h = H0.slice(), w = new Int32Array(64), rot = (x, k) => x >>> k | x << (32 - k);
+  for (let p = 0; p < m.length; p += 64) {
+    for (let i = 0; i < 64; i++) {
+      if (i < 16) { w[i] = v.getInt32(p + i * 4); continue; }
+      const a = w[i - 15], b = w[i - 2];
+      w[i] = w[i - 16] + (rot(a, 7) ^ rot(a, 18) ^ a >>> 3) + w[i - 7] + (rot(b, 17) ^ rot(b, 19) ^ b >>> 10);
+    }
+    let [a, b, c, d, e, f, g, x] = h;
+    for (let i = 0; i < 64; i++) {
+      const t = x + (rot(e, 6) ^ rot(e, 11) ^ rot(e, 25)) + (e & f ^ ~e & g) + K[i] + w[i] | 0;
+      const u = (rot(a, 2) ^ rot(a, 13) ^ rot(a, 22)) + (a & b ^ a & c ^ b & c) | 0;
+      x = g; g = f; f = e; e = d + t | 0; d = c; c = b; b = a; a = t + u | 0;
+    }
+    [a, b, c, d, e, f, g, x].forEach((y, i) => { h[i] = h[i] + y | 0; });
+  }
+  const out = new Uint8Array(32), o = new DataView(out.buffer);
+  h.forEach((y, i) => o.setInt32(i * 4, y));
+  return out;
+}
+const bytes = t => new TextEncoder().encode(t), join = (a, b) => { const c = new Uint8Array(a.length + b.length); c.set(a); c.set(b, a.length); return c; };
+const hex = a => Array.from(a, b => b.toString(16).padStart(2, "0")).join("");
+function hmac(key, msg) {
+  const pad = x => { const k = new Uint8Array(64); k.set(key); return k.map(b => b ^ x); };
+  return sha256(join(pad(0x5c), sha256(join(pad(0x36), msg))));
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const info = () => fetch("/info", {signal: AbortSignal.timeout(4000)}).then(r => r.json());
+async function answer(r) {
+  const j = await r.json();
+  if (j.error) throw new Error(j.text);
+  return j;
+}
+function upload(data, progress) {
+  return new Promise((ok, no) => {
+    const x = new XMLHttpRequest();
+    x.open("POST", "/update");
+    x.setRequestHeader("Content-Type", "application/octet-stream");
+    x.upload.onprogress = e => progress(e.loaded / e.total * 100);
+    x.onerror = () => no(new Error("Se cortó la conexión. La placa sigue con el programa de antes."));
+    x.onload = () => {
+      let j = {};
+      try { j = JSON.parse(x.responseText); } catch (e) {}
+      j.ok ? ok() : no(new Error(j.text || "La placa no ha aceptado el archivo"));
+    };
+    x.send(data);
+  });
+}
+async function update(file, pass, say) {
+  const data = new Uint8Array(await file.arrayBuffer());
+  const text = new TextDecoder("latin1").decode(data);
+  if (data[0] !== 0xe9 || !text.includes("RKBX-LUCES-WIFI-UPDATE-1")) throw new Error("Ese archivo no es el programa de la placa, o es uno sin actualización por Wi-Fi.");
+  const build = hex(data.slice(176, 180)), before = await info();
+  if (before.build === build) return `La placa ya tiene ese programa (${build}).`;
+  const sum = hex(sha256(data)), key = sha256(bytes("rkbx-luces:" + pass));
+  const nonce = (await answer(await fetch("/update/nonce"))).nonce;
+  await answer(await fetch("/update/start", {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({nonce, sha256: sum, size: data.length, auth: hex(hmac(key, bytes(nonce + sum)))})}));
+  await upload(data, p => { $("otabar").value = p; say(`Enviando… ${Math.round(p)} %`); });
+  say("Recibido. La placa se reinicia y comprueba el programa nuevo (medio minuto)…");
+  const start = Date.now();
+  while (Date.now() - start < 240000) {
+    await wait(2000);
+    let i;
+    try { i = await info(); } catch (e) { continue; }
+    if (i.build === build && i.ota !== "testing") return `✓ Actualizada (programa ${build}).`;
+    if (i.build === before.build && i.up * 1000 < Date.now() - start) throw new Error("El programa nuevo no ha funcionado: la placa ha vuelto sola al de antes.");
+  }
+  throw new Error("La placa no responde. Mira si sigue en la misma Wi-Fi.");
+}
+$("ota").onsubmit = async e => {
+  e.preventDefault();
+  const say = t => { $("otast").textContent = t; };
+  $("otago").disabled = true; $("otabar").hidden = false; $("otabar").value = 0;
+  say("Preparando…");
+  try { say(await update($("otafile").files[0], $("otapass").value, say)); mark(null); }
+  catch (err) { say("✗ " + (err instanceof TypeError ? "Sin conexión con la placa" : err.message)); }
+  $("otago").disabled = false; $("otabar").hidden = true;
+};
+info().then(i => {
+  $("info").textContent = `Placa ${i.id} · ${i.ip} · ${i.strips} tiras · ${i.zones} zonas` + (i.mic ? " · con micrófono" : "") + (i.build ? ` · programa ${i.build}` : "");
+  $("otaoff").hidden = i.ota !== "off"; $("ota").hidden = i.ota === "off";
   $("level").value = i.level; $("flash").value = i.flash;
 }).catch(() => { $("info").textContent = $("st").textContent = "✗ sin conexión con la placa"; });
 </script></body></html>

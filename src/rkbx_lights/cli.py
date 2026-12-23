@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import argparse
+import sys
 import time
+from pathlib import Path
 
 from rkbx_practice.cli import _find, _load, _out
 from rkbx_practice.library.memory_library import InMemoryLibrary
@@ -254,7 +256,6 @@ def cmd_lights_send(cfg, args) -> int:
 
 def cmd_lights_stl(cfg, args) -> int:
     """STL de los soportes: módulos de 15 cm (colgados de un cable; la vertical, con base cónica)."""
-    from pathlib import Path
     from .layout import normalize_layout
     from .stl import StlOptions, export, export_modules, sample_strips
     o = StlOptions(bed_mm=args.bed, strip_width=args.strip_width, diffuser=not args.no_diffuser,
@@ -316,6 +317,84 @@ def cmd_lights_find(cfg, args) -> int:
         _out(f"Parpadeo por la ruta normal de la app: {'enviado' if ok else 'NO enviado'}")
     tx.close()
     return 0 if found else 1
+
+
+def _compile_firmware(project: Path) -> None:
+    """Compila el programa de las placas con PlatformIO (el del mismo entorno de Python, o el del PATH)."""
+    import shutil
+    import subprocess
+    pio = shutil.which("pio", path=str(Path(sys.executable).parent)) or shutil.which("pio")
+    if pio is None:
+        raise SystemExit("No está PlatformIO para compilar. Instálalo con «pip install platformio», o usa --file "
+                         "con un firmware.bin ya hecho.")
+    _out("Compilando el programa (la primera vez tarda unos minutos)…")
+    done = subprocess.run([pio, "run", "-e", "esp32dev"], cwd=project, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace")
+    if done.returncode:
+        raise SystemExit((done.stdout + done.stderr)[-3000:] + "\nNo se ha podido compilar: no se actualiza nada.")
+
+
+def cmd_lights_update(cfg, args) -> int:
+    """Actualiza por Wi-Fi el programa de las placas, una a una."""
+    from getpass import getpass
+    from .discovery import discover
+    from .ota import Board, UpdateError, load_firmware
+    project = Path(__file__).resolve().parents[2] / "esp32" / "rkbx_lights"
+    if args.file:
+        path = Path(args.file)
+    else:
+        path = project / ".pio" / "build" / "esp32dev" / "firmware.bin"
+        if not project.is_dir():
+            raise SystemExit("Indica el archivo con --file firmware.bin")
+        _compile_firmware(project)
+    try:
+        fw = load_firmware(path)
+    except UpdateError as e:
+        raise SystemExit(str(e))
+    boards = discover(cfg.lights.esp32_port, timeout=args.timeout)
+    if args.board:
+        want = args.board.lower()
+        boards = [b for b in boards if want in (b.id, b.ip)]
+    if not boards:
+        raise SystemExit("No responde ninguna placa" + (f" «{args.board}»" if args.board else "")
+                         + ". Comprueba que está encendida y en la misma Wi-Fi que el PC.")
+    boards.sort(key=lambda b: b.net == "master")       # la que crea la Wi-Fi, la última: las demás cuelgan de ella
+    _out(f"Programa {fw.build} ({len(fw.data) // 1024} KB). Placas: {', '.join(b.id for b in boards)}")
+    password = None
+    failed = 0
+    for b in boards:
+        board = Board(b.ip)
+        try:
+            old = str(board.info().get("build") or "")
+            if old == fw.build:
+                _out(f"  {b.id} ({b.ip}): ya lo tiene")
+                continue
+            for attempt in range(3):
+                if password is None:
+                    password = getpass(f"Contraseña de la placa {b.id} (no se ve al escribir): ")
+                try:
+                    board.authorize(fw, password)
+                    break
+                except UpdateError as e:
+                    if e.code != "password" or attempt == 2:
+                        raise
+                    _out("  Contraseña incorrecta")
+                    password = None
+
+            def progress(done: float) -> None:
+                print(f"\r  {b.id} ({b.ip}): enviando... {done * 100:3.0f} %", end="", flush=True)
+
+            try:
+                board.upload(fw, progress)
+            finally:
+                print()
+            _out("  Recibido. La placa se reinicia y comprueba el programa nuevo (medio minuto)…")
+            board.wait_confirmed(fw, old)
+            _out(f"  ✓ {b.id}: actualizada")
+        except UpdateError as e:
+            failed += 1
+            _out(f"  ✗ {b.id} ({b.ip}): {e}")
+    return 1 if failed else 0
 
 
 def cmd_lights_debug(cfg, args) -> int:
@@ -470,6 +549,11 @@ def register(sub) -> None:
     sp.add_argument("--blink", action="store_true", help="Hacer parpadear las placas encontradas")
     sp.add_argument("--timeout", type=float, default=1.5, help="Segundos esperando respuestas")
     sp.set_defaults(func=cmd_lights_find)
+    sp = li.add_parser("update", help="Actualiza por Wi-Fi el programa de las placas (pide la contraseña)")
+    sp.add_argument("--board", help="Solo esta placa: su identificador (c03400) o su IP")
+    sp.add_argument("--file", help="firmware.bin ya compilado (por defecto, lo compila)")
+    sp.add_argument("--timeout", type=float, default=2.0, help="Segundos buscando placas")
+    sp.set_defaults(func=cmd_lights_update)
     sp = li.add_parser("debug", help="En vivo: muestra por qué se envían o no los efectos")
     sp.add_argument("--simulator", action="store_true", help="Enviar también al simulador local")
     sp.set_defaults(func=cmd_lights_debug)

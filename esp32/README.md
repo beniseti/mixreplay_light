@@ -67,9 +67,38 @@ pio device monitor              # monitor serie a 115200
 Si no detecta el puerto, instala el driver USB de la placa (CP210x o CH340, según el chip que
 lleve) y, si hace falta, mantén pulsado **BOOT** al empezar la subida.
 
+### Actualizar por Wi-Fi
+
+La primera vez hace falta el USB, para subir un programa que ya lo admita y ponerle la contraseña:
+
+1. Sube el programa por USB (arriba).
+2. Abre el monitor serie (`pio device monitor`), escribe `clave` y tu contraseña (`clave MiContraseña`) y pulsa
+   Intro. No se ve lo que escribes; la placa responde «Contraseña guardada». De 8 a 64 letras o números, sin
+   espacios ni acentos. Se queda en la placa aunque cambies el programa. `clave` a secas dice si está activada y
+   `clave quitar` la desactiva. Si la olvidas, pon otra igual, por USB. Ciérralo con Ctrl+C.
+
+Desde entonces, sin cable:
+
+```powershell
+python -m rkbx_practice lights update                  # compila, busca las placas y las actualiza una a una
+python -m rkbx_practice lights update --board c03400   # solo esa (identificador o IP)
+python -m rkbx_practice lights update --file firmware.bin
+```
+
+O desde el navegador: `http://<IP de la placa>/` → **Ajustes** → **Actualizar el programa**, con el archivo
+`esp32/rkbx_lights/.pio/build/esp32dev/firmware.bin`.
+
+- Las luces se apagan mientras dura. El programa nuevo va al otro hueco de la memoria: si se corta a mitad, la
+  placa sigue con el de antes.
+- Al reiniciarse queda **a prueba**: si no arranca, o en 2 minutos no lleva 20 s seguidos conectada a la misma
+  Wi-Fi de antes, la placa vuelve sola al programa anterior.
+- La contraseña no viaja por la red (se manda una firma que vale una vez). El programa sí va sin cifrar, y lleva
+  dentro la clave de la Wi-Fi de casa de `secrets.h`: no pases tu `firmware.bin` a nadie.
+- Con varias placas sin Wi-Fi de casa, la que crea `RKBX-LUCES` se actualiza la última.
+
 Con **Arduino IDE**: placa «ESP32 Dev Module», instala *FastLED* y *ArduinoJson* desde el
 gestor de librerías, crea un sketch `rkbx_lights` y copia dentro `src/main.cpp` (renombrado a
-`rkbx_lights.ino`), `src/lights_core.cpp`, `include/lights_core.h`, `include/mic_core.h`, `include/web_page.h`, `src/mic_core.cpp`, `include/config.h` y, si la usas,
+`rkbx_lights.ino`), `src/lights_core.cpp`, `include/lights_core.h`, `include/mic_core.h`, `include/ota.h`, `include/web_page.h`, `src/mic_core.cpp`, `src/ota.cpp`, `include/config.h` y, si la usas,
 `include/secrets.h`.
 
 ## Uso
