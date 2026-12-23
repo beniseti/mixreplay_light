@@ -8,7 +8,8 @@
 //    preferencia alrededor de 140 BPM); un tempo nuevo tiene que repetirse 3 veces seguidas con confianza
 //    (en los breakdowns, sin bombo, se mantiene el anterior);
 //  - fase con un peine sobre los ataques; un reloj de beats que se corrige poco a poco;
-//  - secciones: breakdown (graves bajos un rato), drop (vuelven tras un breakdown) y silencio.
+//  - secciones: breakdown (sin graves) y silencio, solo cuando duran más de 8 beats, y sin ritmo, más de 16 (un
+//    minidrop no apaga las luces: el reloj de beats sigue), y drop (vuelven los graves tras 2 s o más).
 #pragma once
 #include <stdint.h>
 
@@ -42,11 +43,12 @@ class MicAnalyzer {
  private:
   void frame(float bass, float all);
   void tempo();
+  float holdFrames() const;                  // lo que aguanta al ritmo sin sonido o sin graves
   float hist(int back) const { return odf_[(t_ - 1 - (uint32_t)back) % NODF]; }   // back < t_
 
   float dc_ = 0, l1_ = 0, l2_ = 0, sb_ = 0, sa_ = 0, acc_ = 0;
   int n_ = 0;
-  float ref_ = 1e-4f, cprev_ = 0, slow_ = 0, long_ = 0, rms_ = 0;
+  float ref_ = 1e-4f, cprev_ = 0, slow_ = 0, fast_ = 0, long_ = 0, rms_ = 0;
   float odf_[NODF] = {};
   float o_[NODF] = {};                       // copia de trabajo para el tempo
   float ac_[3 * LMAX + 3] = {};
@@ -60,7 +62,7 @@ class MicAnalyzer {
   // Volumen (pedido del usuario, 21 dic 2026: apagar y bajar la luz cuando no hay canción o es lenta)
   float lvl_ = 0, peak_ = 0;                 // nivel de toda la señal (~0,2 s) y el más alto reciente (~2 min)
   uint32_t quietFrames_ = 0, weakFrames_ = 0;
-  uint32_t silentFrames_ = 0, lastDropFrame_ = 0, lastBeatFrame_ = 0;
+  uint32_t lastDropFrame_ = 0, lastBeatFrame_ = 0;
 };
 
 // Convierte lo que oye el micrófono en comandos del motor de efectos (los mismos que manda la app).

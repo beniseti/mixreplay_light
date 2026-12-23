@@ -10,11 +10,15 @@ namespace {
 constexpr float PRIOR_BPM = 140.0f, PRIOR_WIDTH = 0.6f;   // preferencia de tempo (octavas)
 constexpr float MIN_CONF = 0.15f;                          // confianza mínima de un tempo
 constexpr float SILENT_RMS = 0.004f;                       // ~8 cuentas del ADC de 12 bits
-constexpr uint32_t SILENT_FRAMES = 300;                    // 3 s callado = silencio
-constexpr int DROP_BEATS = 32;
+constexpr int DROP_BEATS = 32;                             // lo que dura el «drop» tras volver los graves
+// Un minidrop no apaga las luces (pedido del usuario, 23 dic 2026: «mínimo más de 8 beats sin sonido para
+// apagarlos, si no seguimos al ritmo»). 9 = un hueco de 8 beats justos y uno de margen. Vale también para los
+// graves (breakdown); sin tempo claro pero con música, el doble: con bombo a veces se ve poco claro 6 s.
+constexpr float HOLD_BEATS = 9.0f;
+constexpr float WEAK_BEATS = 16.0f;
+constexpr float HOLD_FRAMES_NO_TEMPO = 300;                // sin tempo todavía: 3 s
+constexpr uint32_t DROP_LOW_FRAMES = 200;                  // 2 s sin graves y vuelven = drop
 constexpr float QUIET_RATIO = 0.04f;                       // por debajo del 4 % de lo más alto reciente = sin canción
-constexpr uint32_t QUIET_FRAMES = 200;                     // 2 s así = apagar
-constexpr uint32_t WEAK_FRAMES = 400;                      // 4 s sin tempo claro = sin ritmo (canción lenta)                             // lo que dura el «drop» tras volver los graves
 
 RGB hsvColor(float h, float s, float v) {
   h -= floorf(h);
@@ -60,7 +64,6 @@ void MicAnalyzer::addSample(float x, float fs) {
 
 void MicAnalyzer::frame(float bass, float all) {
   rms_ = all;
-  silentFrames_ = all < SILENT_RMS ? silentFrames_ + 1 : 0;
   // El MAX9814 sube la ganancia solo: el silencio de la sala no llega a SILENT_RMS. Se compara con
   // lo más alto de los últimos minutos.
   lvl_ += (all - lvl_) * 0.05f;
@@ -75,6 +78,7 @@ void MicAnalyzer::frame(float bass, float all) {
   odf_[t_ % NODF] = od > 0 ? od : 0;
   ++t_;
   slow_ += (c - slow_) * 0.01f;
+  fast_ += (c - fast_) * 0.02f;
   long_ += (c - long_) * 0.0005f;
   if (t_ % 50 == 0 && t_ >= 400) tempo();
   if (nextBeat_ >= 0 && (float)t_ >= nextBeat_) {
@@ -82,20 +86,28 @@ void MicAnalyzer::frame(float bass, float all) {
     lastBeatFrame_ = t_;
     nextBeat_ += period_;
   }
-  // Secciones: graves por debajo de la mitad de lo normal = breakdown; vuelven tras 2 s = drop.
-  bool low = slow_ < 0.5f * long_;
-  if (low) {
-    if (lowSince_ < 0) lowSince_ = (int32_t)t_;
-  } else if (lowSince_ >= 0) {
-    if ((int32_t)t_ - lowSince_ > 200 && slow_ > 0.8f * long_) {
+  // Secciones: graves por debajo de la mitad de lo normal más de HOLD_BEATS = breakdown; vuelven tras 2 s = drop.
+  // La vuelta se mira con la media rápida, para reaccionar en ~1 beat.
+  if (lowSince_ < 0) {
+    if (slow_ < 0.5f * long_) lowSince_ = (int32_t)t_;
+  } else if (fast_ > 0.7f * long_) {
+    if (t_ - (uint32_t)lowSince_ > DROP_LOW_FRAMES) {
       ++drops_;
       lastDropFrame_ = t_;
     }
-    if (slow_ > 0.8f * long_ || (int32_t)t_ - lowSince_ < 50) lowSince_ = -1;
+    lowSince_ = -1;
+    weakFrames_ = 0;
+    if (slow_ < 0.8f * long_) slow_ = 0.8f * long_;   // la lenta aún viene del hueco: que no lo repita
   }
 }
 
+float MicAnalyzer::holdFrames() const {
+  return period_ > 0 ? HOLD_BEATS * period_ : HOLD_FRAMES_NO_TEMPO;
+}
+
 void MicAnalyzer::tempo() {
+  // En un hueco no hay bombo que medir: el reloj de beats sigue solo, sin moverse de sitio.
+  if (period_ > 0 && (quietFrames_ > 0 || lowSince_ >= 0)) return;
   int n = t_ < (uint32_t)NODF ? (int)t_ : NODF;
   for (int i = 0; i < n; ++i) {   // suavizado [¼ ½ ¼]; o_[0] = la más reciente
     float a = i > 0 ? hist(i - 1) : 0, b = hist(i), c = i + 1 < n ? hist(i + 1) : 0;
@@ -163,11 +175,12 @@ void MicAnalyzer::tempo() {
 }
 
 MicAnalyzer::Section MicAnalyzer::section() const {
-  if (silentFrames_ >= SILENT_FRAMES || quietFrames_ >= QUIET_FRAMES || t_ < 100) return Section::Silent;
+  const float hold = holdFrames();
+  if (quietFrames_ > hold || t_ < 100) return Section::Silent;
   if (period_ <= 0) return Section::NoBeat;
   if (drops_ && (float)(t_ - lastDropFrame_) < DROP_BEATS * period_) return Section::Drop;
-  if (lowSince_ >= 0 && (int32_t)t_ - lowSince_ > 150) return Section::Breakdown;
-  if (weakFrames_ >= WEAK_FRAMES) return Section::NoBeat;   // canción lenta / sin bombo claro
+  if (lowSince_ >= 0 && (float)(t_ - (uint32_t)lowSince_) > hold) return Section::Breakdown;
+  if (weakFrames_ > WEAK_BEATS * period_) return Section::NoBeat;   // canción lenta / sin bombo claro
   return Section::Groove;
 }
 

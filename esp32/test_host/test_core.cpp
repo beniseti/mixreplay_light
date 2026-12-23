@@ -663,6 +663,42 @@ int main() {
     CHECK(m2.frames() == 0);
   }
 
+  // --- un minidrop no apaga las luces: hueco de 2 a 8 beats (sin sonido o sin bombo) = se sigue al ritmo;
+  // más largo sí; y al volver el bombo se vuelve al ritmo en ~1 beat
+  for (int hat = 0; hat < 2; ++hat) {
+    for (int gap = 2; gap <= 16; gap += 2) {
+      static MicAnalyzer m;
+      static MicShow show;
+      Command out[4];
+      m.reset();
+      show = MicShow();
+      const float fs = 10000, beat = 60.0f / 150;
+      const float g0 = 50 * beat, g1 = g0 + gap * beat;      // empieza y acaba en un beat
+      bool dark = false, backInTime = false;
+      uint32_t b0 = 0, b1 = 0;
+      for (int i = 0; i < (int)((g1 + 6) * fs); ++i) {
+        float t = i / fs;
+        bool in = t >= g0 && t < g1;
+        m.addSample(!in ? micSignal(t, 150, true, true) : hat ? micSignal(t, 150, false, true) : 0.0005f * noise(), fs);
+        if (i % 100) continue;
+        int n = show.update(m, (uint32_t)(t * 1000), out, 4);
+        if (!b0 && t >= g0) b0 = m.beats();
+        if (!b1 && t >= g1 + 2) b1 = m.beats();
+        MicAnalyzer::Section s = m.section();
+        bool rhythm = s == MicAnalyzer::Section::Groove || s == MicAnalyzer::Section::Drop;
+        if (t >= g0 && !rhythm && (gap <= 8 || t < g1)) dark = true;
+        for (int k = 0; k < n; ++k)
+          if (t >= g0 && gap <= 8 && (out[k].fx == Fx::Off || out[k].fx == Fx::Breathe)) dark = true;
+        if (t >= g1 && t < g1 + 1.5f * beat && rhythm) backInTime = true;
+      }
+      if (gap <= 8) CHECK(!dark);
+      if (gap >= 14) CHECK(dark);
+      CHECK(backInTime);
+      CHECK(fabsf(m.bpm() - 150) < 2);
+      CHECK(abs((int)(b1 - b0) - (gap + 5)) <= 1);           // los beats se siguen contando en el hueco
+    }
+  }
+
   // --- límite de potencia: 10 m de 60 LED/m = 200 píxeles en 2 tiras (0,72 W cada uno en blanco)
   {
     static RGB a[100], b2[100];
