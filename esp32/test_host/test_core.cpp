@@ -770,6 +770,77 @@ int main() {
     CHECK(powerScale(out, st, 2, 0.0f, 0.72f) == 255);      // sin límite
   }
 
+  // --- efectos que siguen el tema: mismas cuentas que fx.js (tests/test_light_patterns.py)
+  {
+    Levels l;
+    l.parse("0f8");
+    CHECK(l.n == 3 && l.at(0) == 0 && l.at(1) == 15 && l.at(2) == 8);
+    l.parse("00ff0000");
+    CHECK(fabsf(melodyLevel(l, 0.5f) - 0.5f) < 1e-3f && fabsf(melodyLevel(l, 0.75f) - 1.0f) < 1e-3f);
+    CHECK(melodyLevel(l, 1.5f) == 0 && fabsf(melodyLevel(l, 2.75f) - 1.0f) < 1e-3f);   // al acabar, vuelve a empezar
+    bool off;
+    l.parse("f0000080");
+    CHECK(kickLevel(l, 0, off) == 1 && !off);
+    CHECK(fabsf(kickLevel(l, 0.4f, off) - 0.25f) < 1e-3f && kickLevel(l, 1.2f, off) == 0);
+    CHECK(fabsf(kickLevel(l, 1.5f, off) - 8 / 15.0f) < 1e-3f && off);
+    uint32_t n;
+    l.parse("024");
+    CHECK(rollStroke(l, 0.5f, 3, n) == 0);                                // beat sin golpes
+    CHECK(fabsf(rollStroke(l, 1.5f, 3, n) - 1) < 1e-3f && n == 17);       // 2.º golpe del 2.º beat
+    CHECK(fabsf(rollStroke(l, 2.125f, 3, n) - 0.35355f) < 1e-3f && n == 32);
+
+    Engine e2;
+    e2.begin(1, 2, 20);
+    static RGB px[20];
+    RGB* o2[1] = {px};
+    Command k;
+    k.fx = parseFx("kicks");
+    k.zoneMask = parseZones("all", 1, 2);
+    k.hasColor = parseColor("rojo", k.color);
+    k.hasColor2 = parseColor("verde", k.color2);
+    k.bpm = 120;
+    k.levels.parse("f0000080");
+    e2.apply(k, 10000);
+    e2.render(10160, o2);
+    CHECK(e2.baseMode(0) == Engine::Mode::Kicks && px[0].r > 60 && px[0].g == 0);
+    e2.render(10760, o2);                       // beat 1,5: golpe fuera del beat, con el otro color
+    CHECK(px[0].g > 100 && px[0].r == 0);
+    k.phase = 9.5f;                             // engancharse a mitad: 9 beats y medio después = otra vez el 1,5
+    e2.apply(k, 20000);
+    e2.render(20160, o2);
+    CHECK(px[0].g > 20 && px[0].r == 0);
+    // Muchos dibujos seguidos por zonas: el de la otra zona no se pierde
+    Command m = k;
+    m.fx = Fx::Melody;
+    m.phase = -1;
+    m.levels.parse("ffff");
+    m.zoneMask = parseZones("1", 1, 2);
+    e2.apply(m, 30000);
+    for (int i = 0; i < 12; ++i) {
+      k.zoneMask = parseZones("2", 1, 2);
+      k.levels.parse("0000");
+      e2.apply(k, 31000 + i * 200);
+    }
+    e2.render(34000, o2);
+    CHECK(lum(px[2]) > 200 && lum(px[15]) < 40);
+    // Redoble: apaga el fondo, destella en cada golpe y luego queda a oscuras
+    Command r;
+    r.fx = parseFx("roll");
+    r.zoneMask = parseZones("all", 1, 2);
+    r.bpm = 120;
+    r.durMs = 2000;
+    r.levels.parse("1248");
+    e2.apply(r, 40000);
+    e2.render(40010, o2);
+    int lit = 0;
+    for (RGB& c : px) lit += lum(c) > 0;
+    CHECK(lit > 3 && lit < 18);                 // más o menos la mitad
+    e2.render(40480, o2);
+    CHECK(lum(px[0]) < 30);                     // antes del golpe siguiente, casi apagado
+    e2.render(42500, o2);
+    CHECK(lum(px[0]) == 0 && lum(px[19]) == 0);
+  }
+
   if (failures) {
     printf("%d fallos\n", failures);
     return 1;

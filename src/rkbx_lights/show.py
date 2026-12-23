@@ -31,8 +31,10 @@ from pathlib import Path
 
 from .analysis import TrackAnalysis
 from .commands import LightCommand
+from .patterns import (CHUNK_BEATS, MELODY_SWING, PATTERN_FX, kick_levels, melody_levels, melody_swing,
+                       roll_rates)
 
-FORMAT_VERSION = 20  # 20: análisis por el bombo de verdad (bandas en su orden), huecos con relleno o redoble, brillo según el volumen y bombos sueltos · 19: los breakdowns alternan de verdad destellos y «follow» lento · 18: el «follow» del pre-drop usa el color del drop y dura 3 compases; antes de un drop suave, sin pre-drop · 17: color muy tenue en los tramos de volumen muy bajo · 16: breakdowns alternan destellos y «follow» lento · 15: «follow» a velocidad constante, acelera al final y strobe · 14: pre-drop alterna strobe y «follow» · 13: Chorus seguidos con un solo efecto (mínimo 32 compases) y sin efectos repetidos · 12: strobe 3 beats + apagón 1, drops que empiezan fuerte (punch), build de trozos y subida suave · 11: golpes sueltos (apagón → destello) · 10: drops con «floor: 0» (oscuridad → luz) · 9: prebuild solo con Up → Up → drop · 8: apagón de 3 beats · 7: subidas encadenadas (prebuild) · 6: minidrops · 2: estructura · 3: apagón + drop en movimiento · 4: siempre en movimiento · 5: paleta por tema e intensidad de drops
+FORMAT_VERSION = 21  # 21: breakdowns que siguen la melodía, redobles con los golpes del tema y luz en los golpes de verdad en ritmos rotos · 20: análisis por el bombo de verdad (bandas en su orden), huecos con relleno o redoble, brillo según el volumen y bombos sueltos · 19: los breakdowns alternan de verdad destellos y «follow» lento · 18: el «follow» del pre-drop usa el color del drop y dura 3 compases; antes de un drop suave, sin pre-drop · 17: color muy tenue en los tramos de volumen muy bajo · 16: breakdowns alternan destellos y «follow» lento · 15: «follow» a velocidad constante, acelera al final y strobe · 14: pre-drop alterna strobe y «follow» · 13: Chorus seguidos con un solo efecto (mínimo 32 compases) y sin efectos repetidos · 12: strobe 3 beats + apagón 1, drops que empiezan fuerte (punch), build de trozos y subida suave · 11: golpes sueltos (apagón → destello) · 10: drops con «floor: 0» (oscuridad → luz) · 9: prebuild solo con Up → Up → drop · 8: apagón de 3 beats · 7: subidas encadenadas (prebuild) · 6: minidrops · 2: estructura · 3: apagón + drop en movimiento · 4: siempre en movimiento · 5: paleta por tema e intensidad de drops
 
 
 @dataclass
@@ -185,8 +187,10 @@ class LightShow:
             nxt_auto = any(e.beat == c.end for e in base)
             if bg and not nxt_auto and not covered(c.end):
                 last = bg[-1]
-                out.append(LightEvent(beat=c.end, label=last.label, source="scene_end", fx=last.fx,
-                                      params=dict(last.params)))
+                params = dict(last.params)
+                if last.fx in PATTERN_FX:       # el dibujo del tema sigue por donde iría
+                    params["phase"] = c.end - last.beat
+                out.append(LightEvent(beat=c.end, label=last.label, source="scene_end", fx=last.fx, params=params))
         return sorted(out, key=lambda e: e.beat)
 
     def to_dict(self) -> dict:
@@ -260,6 +264,13 @@ DEFAULT_RULES: dict[str, object] = {
     "breakdown": [{"fx": "twinkle", "params": {"color": "$secondary", "color2": "$primary", "density": 0.15,
                                                "bpm": "live"}},
                   {"fx": "follow", "params": {"color": "$secondary", "dur_ms": "until_next", "bpm": "live", "beats": 4, "accel_beats": 0, "strobe_beats": 0}}],
+    # Si en el breakdown la música sube y baja, el brillo la sigue (`melody`). `levels: "track"` = el dibujo
+    # sale del análisis del tema al generar.
+    "melody": {"fx": "melody", "params": {"color": "$secondary@75", "color2": "$primary@75", "bpm": "live",
+                                          "levels": "track", "floor": 0.08}},
+    # Ritmo roto: en vez del efecto de esa parte (que va en cada beat), la luz salta en los golpes del tema,
+    # con los colores de ese efecto.
+    "broken": {"fx": "kicks", "params": {"bpm": "live", "levels": "track", "floor": 0.05}},
     # Subida que acaba en drop: trozos que se encienden al azar hasta llenarlo todo (luego el strobe).
     "buildup": {"fx": "build", "params": {"color": "blanco", "dur_ms": "until_next", "bpm": "live"}},
     # Subida que NO acaba en drop: la versión ligera (pedido del usuario: «hacer otro build más ligero»).
@@ -276,6 +287,9 @@ DEFAULT_RULES: dict[str, object] = {
                  {"fx": "follow", "params": {"color": "$accent", "dur_ms": "until_next", "bpm": "live",
                                              "beats": 2, "accel_beats": 3, "end_beats": 0.5, "strobe_beats": 1},
                   "beats": 12}],
+    # Si el tema lleva un redoble que acelera, sustituye al strobe o al «follow»: los mismos golpes que se oyen.
+    "roll": {"fx": "roll", "params": {"color": "blanco", "dur_ms": "until_next", "bpm": "live",
+                                      "levels": "track"}},
     "blackout": {"fx": "off", "params": {}, "beats": 1},
     "drop_hit": {"fx": None, "params": {}},
     # Tras strobe → apagón el drop empieza fuerte y luego se relaja (`punch`: destello del color del
@@ -302,9 +316,10 @@ DEFAULT_RULES: dict[str, object] = {
     # y, al volver el bombo, un efecto distinto cada vez, empezando fuerte.
     "mini_blackout": {"fx": "off", "params": {}, "beats": 7},
     # Si en el hueco sigue sonando algo, el apagón es solo el último beat: antes, las luces se van
-    # llenando (`mini_fill`) o, si hay un redoble, destellan con él (`mini_roll`; "16th" = semicorcheas).
+    # llenando (`mini_fill`) o, si hay un redoble, destellan con él (`mini_roll`).
     "mini_fill": {"fx": "build", "params": {"color": "$secondary", "dur_ms": "until_next", "bpm": "live"}},
-    "mini_roll": {"fx": "strobe", "params": {"color": "blanco", "dur_ms": "until_next", "hz": "16th"}},
+    "mini_roll": {"fx": "roll", "params": {"color": "blanco", "dur_ms": "until_next", "bpm": "live",
+                                           "levels": "track"}},
     "mini_drop": [
         {"fx": "pulse", "params": {"color": "$accent", "bpm": "live", "floor": 0, "punch": 1}},
         {"fx": "alternate", "params": {"color": "$accent", "color2": "$primary", "bpm": "live", "floor": 0,
@@ -340,6 +355,10 @@ AMBIENT_RULES: dict[str, object] = {
     "breakdown": [{"fx": "twinkle", "params": {"color": "$secondary", "color2": "$primary", "density": 0.08,
                                                "floor": 0.15, "bpm": "live"}},
                   {"fx": "follow", "params": {"color": "$secondary", "dur_ms": "until_next", "bpm": "live", "beats": 8, "accel_beats": 0, "strobe_beats": 0}}],
+    "melody": {"fx": "melody", "params": {"color": "$secondary@75", "color2": "$primary@75", "bpm": "live",
+                                          "levels": "track", "floor": 0.25}},
+    "broken": {"fx": None, "params": {}},
+    "roll": {"fx": None, "params": {}},
     "buildup": {"fx": "build_light", "params": {"color": "$secondary", "dur_ms": "until_next", "bpm": "live"}},
     "prebuild": {"fx": "build_light", "params": {"color": "$secondary", "dur_ms": "until_next"}},
     "pre_drop": {"fx": None, "params": {}, "beats": 3},
@@ -366,7 +385,7 @@ MODES = ("energia", "ambiente")
 
 HIT_GROUP_GAP = 8        # golpes separados por más beats son grupos distintos (otro apagón)
 HIT_RESTORE_MIN = 4      # tras el último golpe, vuelve el efecto si quedan al menos estos beats
-TEMPORAL_FX = ("build", "build_light", "prebuild", "strobe", "flash", "rainbow", "follow")
+TEMPORAL_FX = ("build", "build_light", "prebuild", "strobe", "flash", "rainbow", "follow", "roll")
 
 
 MIN_BLACKOUT_BEATS = 1   # `lights.rules.blackout.beats` (por defecto 1: strobe 3 beats + apagón 1)
@@ -478,6 +497,7 @@ def generate_show(track_id: str, title: str, analysis: TrackAnalysis,
 
     sections = analysis.sections
     pre_drops = [0]
+    calm = 0                                    # breakdowns sin melodía que seguir: alternan sus efectos
     follow_drops: list[tuple[int, int]] = []    # (pre-drop, inicio del drop)
     # Subidas encadenadas (pedido del usuario): solo frases «Up» seguidas que acaban en un drop
     # (Up → Up → Chorus). Up → Down → Up no es una cadena. Las anteriores a la última son un prebuild.
@@ -552,6 +572,12 @@ def generate_show(track_id: str, title: str, analysis: TrackAnalysis,
                     add(max(dark, chain_start), "Apagón", "blackout", nxt.start)
             else:
                 add(sec.start, sec.name_es, "buildup_light", until)   # no acaba en drop: build ligero
+        elif sec.role == "breakdown":
+            if pick_rule(r, "melody").get("fx") and melody_swing(analysis, sec.start, sec.end) >= MELODY_SWING:
+                add(sec.start, sec.name_es, "melody", until)
+            else:
+                add(sec.start, sec.name_es, "breakdown", until, occurrence=calm)
+                calm += 1
         else:
             add(sec.start, sec.name_es, sec.role, until, occurrence=sec.occurrence)
     # Minidrops: apagón en el hueco y cambio de efecto al volver el bombo.
@@ -572,12 +598,14 @@ def generate_show(track_id: str, title: str, analysis: TrackAnalysis,
         sec = next((x for x in sections if x.start <= md.returns < x.end), None)
         add(md.returns, f"Minidrop ({sec.name_es})" if sec else "Minidrop", "mini_drop",
             sec.end if sec else None, occurrence=k)
+    _add_rolls(analysis, events, keys, r, add, ms_between)
     # El «follow» del pre-drop va del color del efecto que sale en el drop (pedido del usuario, 21 dic 2026).
     for pre, drop in follow_drops:
         ev = events.get(pre)
         nxt_ev = events.get(drop + 1) if keys.get(drop) == "drop_hit" else events.get(drop)
         if ev is not None and ev.fx == "follow" and nxt_ev is not None and nxt_ev.params.get("color"):
             ev.params["color"] = nxt_ev.params["color"]
+    _follow_broken(analysis, events, keys, r)
     _shade(analysis, events, keys)
     _add_hits(analysis, events, keys, r, palette, ms_between)
     _add_quiet(analysis, events, keys, r, palette, ms_between)
@@ -586,12 +614,109 @@ def generate_show(track_id: str, title: str, analysis: TrackAnalysis,
         for c in analysis.changes:
             key = "drop_hit" if c.kind == "drop" else "breakdown"
             add(c.beat, ROLE_NAMES_ES.get(c.kind, c.kind), key, None, "energy")
-    return LightShow(track_id, title, simplify(sorted(events.values(), key=lambda e: e.beat)), mode=mode)
+    out = fill_levels(sorted(events.values(), key=lambda e: e.beat), analysis)
+    return LightShow(track_id, title, simplify(out), mode=mode)
+
+
+# --- efectos que siguen el tema (patterns.py; pedidos por el usuario, 23 dic 2026) ------------------------
+def _add_rolls(analysis, events: dict, keys: dict, r: dict, add, ms_between) -> None:
+    """Redoble que acelera antes de un drop: la luz da los mismos golpes, en lugar del strobe o el «follow».
+    Antes de un drop suave no se pone (decisión del usuario: ahí, ni strobe ni «follow»)."""
+    if not pick_rule(r, "roll").get("fx"):
+        return
+    black = pick_rule(r, "blackout")
+    gap = max(MIN_BLACKOUT_BEATS, int(black.get("beats", MIN_BLACKOUT_BEATS))) if black.get("fx") else 0
+    for roll in getattr(analysis, "rolls", None) or []:
+        drop = next((s for s in analysis.sections if s.start >= roll.end and s.role == "drop"), None)
+        if drop is None or drop.tier == "soft":
+            continue
+        end = min(roll.end, drop.start - gap)
+        if end - roll.start < 4:
+            continue
+        for b in [b for b in events if roll.start <= b < drop.start]:
+            events.pop(b)
+            keys.pop(b, None)
+        prev = max((b for b in events if b < roll.start), default=None)
+        if prev is not None and "dur_ms" in events[prev].params:     # la subida llega hasta el redoble
+            events[prev].params["dur_ms"] = int(round(ms_between(prev, roll.start) or 0))
+        add(roll.start, "Redoble", "roll", end)
+        if gap and end < drop.start:
+            add(end, "Apagón", "blackout", drop.start)
+
+
+def _follow_broken(analysis, events: dict, keys: dict, r: dict) -> None:
+    """Ritmos rotos: los efectos que van en cada beat pasan a ir en los golpes de verdad."""
+    rule = pick_rule(r, "broken")
+    if not rule.get("fx"):
+        return
+    swap = {"pulse", "alternate", "chase", "wave"}
+
+    def broken(ev: LightEvent) -> LightEvent:
+        p = dict(rule.get("params", {}))
+        p["color"] = ev.params.get("color", "#ffffff")
+        p["color2"] = ev.params.get("color2", p["color"])
+        for k in ("punch", "floor"):
+            if k in ev.params:
+                p[k] = ev.params[k]
+        return LightEvent(ev.beat, ev.label, ev.source, rule["fx"], p)
+
+    def cont(beat: int, ev: LightEvent) -> LightEvent:
+        return LightEvent(beat, ev.label, ev.source, ev.fx, {k: v for k, v in ev.params.items() if k != "punch"})
+
+    for start, end in getattr(analysis, "broken", None) or []:
+        before = max((b for b in events if b <= start), default=None)
+        old = events.get(before) if before is not None else None
+        if start not in events and old is not None and old.fx in swap:
+            events[start] = cont(start, old)
+            keys[start] = keys.get(before, "")
+        last = max((b for b in events if b < end), default=None)
+        if end not in events and last is not None and events[last].fx in swap and end <= len(analysis.grid.times):
+            events[end] = cont(end, events[last])
+            keys[end] = keys.get(last, "")
+        for b in [b for b in events if start <= b < end and events[b].fx in swap]:
+            events[b] = broken(events[b])
+
+
+def fill_levels(events: list[LightEvent], analysis) -> list[LightEvent]:
+    """Pone en cada efecto que sigue el tema su dibujo (`levels`), en trozos de 16 compases como mucho para que
+    quepa en un paquete. Los eventos hechos a mano que ya llevan `levels` no se tocan."""
+    n = len(analysis.grid.times)
+    out: list[LightEvent] = []
+    for i, ev in enumerate(events):
+        given = ev.params.get("levels")
+        if ev.fx not in PATTERN_FX or (given not in (None, "", "track")):
+            out.append(ev)
+            continue
+        end = next((e.beat for e in events[i + 1:] if e.beat > ev.beat and _all_zones(e.params)), n + 1)
+        rest = {k: v for k, v in ev.params.items() if k != "levels"}
+        if ev.fx == "roll":
+            ms = rest.get("dur_ms")
+            t0 = analysis.grid.times[ev.beat - 1]
+            while isinstance(ms, (int, float)) and end - 1 > ev.beat and \
+                    analysis.grid.times[min(end, n) - 1] - t0 > ms / 1000.0 + 0.05:
+                end -= 1
+            known = next((x for x in getattr(analysis, "rolls", None) or [] if x.start <= ev.beat < x.end), None)
+            rates = known.rates[ev.beat - known.start:][:end - ev.beat] if known else \
+                roll_rates(analysis, ev.beat, end)
+            out.append(LightEvent(ev.beat, ev.label, ev.source, ev.fx,
+                                  {**rest, **({"levels": rates} if rates else {})}))
+            continue
+        make = melody_levels if ev.fx == "melody" else kick_levels
+        sec = next((s for s in analysis.sections if s.start <= ev.beat < s.end), None)
+        a, b = (sec.start, sec.end) if sec else (ev.beat, end)
+        for at in range(ev.beat, end, CHUNK_BEATS):
+            levels = make(analysis, at, min(end, at + CHUNK_BEATS), a, b)
+            params = rest if at == ev.beat else {k: v for k, v in rest.items() if k != "punch"}
+            out.append(LightEvent(at, ev.label, ev.source, ev.fx,
+                                  {**params, **({"levels": levels} if levels else {})}))
+            if ev.source == "manual":           # a mano: un solo evento, como lo dejó el usuario
+                break
+    return out
 
 
 # Brillo según lo que suena: el fondo de una parte floja va más tenue y el de una parte llena, a tope.
 # Los drops, los picos y lo que lleva a ellos no se tocan.
-SHADE_KEYS = {"intro", "groove", "breakdown", "outro"}
+SHADE_KEYS = {"intro", "groove", "breakdown", "melody", "outro"}
 SHADE_MIN = 0.3
 
 
@@ -611,8 +736,8 @@ def _shade(analysis, events: dict, keys: dict) -> None:
 # --- efectos repetidos (pedido del usuario: «si hay dos efectos iguales, simplifica y no mandes dos a la
 # vez») ------------------------------------------------------------------------------------------------
 # Efectos de fondo (se quedan hasta el siguiente) y los que ponen el fondo en negro al empezar.
-BACKGROUND = {"color", "off", "pulse", "breathe", "alternate", "chase", "wave", "twinkle"}
-CLEARS_BASE = {"strobe", "rainbow", "build", "build_light", "prebuild", "follow"}
+BACKGROUND = {"color", "off", "pulse", "breathe", "alternate", "chase", "wave", "twinkle", "melody", "kicks"}
+CLEARS_BASE = {"strobe", "rainbow", "build", "build_light", "prebuild", "follow", "roll"}
 _NO_SIG = {"phase"}                       # se calcula al enviar: no hace distinto un efecto
 
 
@@ -671,7 +796,7 @@ def simplify(events: list[LightEvent]) -> list[LightEvent]:
 QUIET_LEVEL = 0.35      # nivel de la banda más alta del beat (1 = lo normal del tema); visto en Algorythmic 57.2-61.1
 QUIET_MIN_BEATS = 4     # como poco un compás
 QUIET_DIM = 0.07        # brillo del color tenue
-_QUIET_KEEP = {"pre_drop", "blackout", "mini_blackout", "hit", "hit_blackout", "drop_hit"}
+_QUIET_KEEP = {"pre_drop", "roll", "blackout", "mini_blackout", "hit", "hit_blackout", "drop_hit"}
 
 
 def _dim(color, factor: float):
@@ -706,6 +831,8 @@ def _add_quiet(analysis, events: dict, keys: dict, r: dict, palette, ms_between)
         if any(keys.get(b) in _QUIET_KEEP for b in inside):
             continue                            # momento especial (antes de un drop, golpes)
         before = [b for b in events if b <= start and events[b].fx in BACKGROUND]
+        if before and events[max(before)].fx == "melody" and not [b for b in inside if b > start]:
+            continue                            # la melodía ya baja sola hasta casi nada
         resume = events[max(before)] if before and back not in events else None
         for b in inside:
             if events[b].source != "manual":
@@ -729,7 +856,7 @@ def _add_hits(analysis, events: dict, keys: dict, r: dict, palette, ms_between) 
     hits = [h.beat for h in getattr(analysis, "hits", []) or []]
     if not hits or not hit_rule.get("fx"):
         return
-    special = {"pre_drop", "blackout", "mini_blackout", "mini_fill", "mini_roll", "mini_drop", "drop_hit"}
+    special = {"pre_drop", "roll", "blackout", "mini_blackout", "mini_fill", "mini_roll", "mini_drop", "drop_hit"}
     kicks = {h.beat for h in analysis.hits if getattr(h, "kind", "") == "kick"}
 
     def active(beat: int) -> int | None:

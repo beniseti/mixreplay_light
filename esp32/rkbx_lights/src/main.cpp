@@ -115,6 +115,7 @@ static bool parseCommand(const char* data, size_t len, rl::Command& c) {
   if (!doc["space"].isNull()) c.jumpSpace = doc["space"] | -1.0f;
   if (!doc["accel_beats"].isNull()) c.accelBeats = doc["accel_beats"] | -1.0f;
   if (!doc["strobe_beats"].isNull()) c.strobeBeats = doc["strobe_beats"] | -1.0f;
+  c.levels.parse(doc["levels"] | "");                                // melody, kicks, roll: el dibujo del tema
   c.durMs = doc["dur_ms"] | (doc["duration_ms"] | 0u);
   c.periodMs = doc["period_ms"] | 0u;
   if (doc["phase"].is<float>()) c.phase = doc["phase"].as<float>();
@@ -1175,7 +1176,7 @@ void setup() {
   micMode = prefs.getUChar("mic", 2);
   micReady = micBegin();
   Serial.println(micReady ? "Micrófono: ADC en marcha (GPIO34)" : "Micrófono: no se pudo iniciar el ADC");
-  commandQueue = xQueueCreate(32, sizeof(rl::Command));   // ~900 bytes por comando
+  commandQueue = xQueueCreate(32, sizeof(rl::Command));   // ~1 KB por comando
   logQueue = xQueueCreate(32, sizeof(LogLine));
 
   bootAnimation();

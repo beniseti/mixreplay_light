@@ -81,6 +81,15 @@ EFFECTS: dict[str, dict[str, str]] = {
                "en": "A light with a trail circles each strip at a steady speed, speeds up at the end without "
                      "flickering and ends in a strobe. For the end of some build-ups; with strobe and speed-up "
                      "at 0, slow laps for quiet parts."},
+    "melody": {"name_es": "Melodía", "name_en": "Melody",
+               "es": "El brillo sube y baja con la melodía del tema. Para los breakdowns.",
+               "en": "Brightness rises and falls with the track's melody. For breakdowns."},
+    "kicks": {"name_es": "Golpes del tema", "name_en": "Track's hits",
+              "es": "La luz salta en los golpes que se oyen, no en cada beat. Para ritmos rotos.",
+              "en": "Light jumps on the hits you hear rather than on every beat. For broken rhythms."},
+    "roll": {"name_es": "Redoble", "name_en": "Drum roll",
+             "es": "Da los mismos golpes que el redoble del tema, cada vez con más luces. Antes de un drop.",
+             "en": "Plays the same strokes as the track's drum roll, with more and more lights. Before a drop."},
     "prebuild": {"name_es": "Carga", "name_en": "Charge",
                  "es": "Las luces se van encendiendo una a una al azar hasta llenarlo todo. Para varias subidas seguidas.",
                  "en": "Lights switch on one by one at random until everything is lit. For several build-ups in a row."},
@@ -108,12 +117,14 @@ PARAMS: dict[str, dict[str, str]] = {
     "accel_beats": {"es": "beats del final en que acelera (0 = siempre igual)",
                     "en": "beats at the end spent speeding up (0 = constant)"},
     "strobe_beats": {"es": "strobe final (beats)", "en": "final strobe (beats)"},
+    "levels": {"es": "dibujo sacado del tema", "en": "pattern taken from the track"},
 }
 
 # Valores especiales de los parámetros
 SPECIAL_VALUES: dict[str, dict[str, str]] = {
     "live": {"es": "el BPM real del deck que suena", "en": "the live BPM of the playing deck"},
     "until_next": {"es": "hasta la siguiente sección", "en": "until the next section"},
+    "track": {"es": "lo que suena en ese trozo del tema", "en": "what plays in that part of the track"},
     "$primary": {"es": "color principal del tema (sale de su tonalidad)",
                  "en": "the track's main colour (from its key)"},
     "$secondary": {"es": "segundo color del tema", "en": "the track's second colour"},
@@ -141,8 +152,8 @@ ROLE_RULES: dict[str, list[str]] = {
     "intro": ["intro"],
     "groove": ["groove"],
     "peak": ["peak_soft", "peak_medium", "peak_hard"],
-    "breakdown": ["breakdown"],
-    "buildup": ["buildup", "buildup_light", "prebuild", "pre_drop"],
+    "breakdown": ["melody", "breakdown"],
+    "buildup": ["buildup", "buildup_light", "prebuild", "pre_drop", "roll"],
     "drop": ["blackout", "drop_hit", "drop_soft", "drop_medium", "drop_hard"],
     "outro": ["outro"],
 }
@@ -153,6 +164,12 @@ MOMENTS: dict[str, dict] = {
                    "vuelve el efecto que había.",
              "en": "Single hits in the track (lone kicks or stabs): blackout the beat before, a flash on each hit, then the "
                    "previous effect comes back."},
+    "broken": {"rules": ["broken"],
+               "name_es": "Ritmo roto", "name_en": "Broken rhythm",
+               "es": "Cuando el bombo deja de ir en cada beat y hace un ritmo propio, la luz salta en sus golpes, con los colores del "
+                     "efecto que tocaba.",
+               "en": "When the kick stops landing on every beat and plays a rhythm of its own, light jumps on its hits, in the "
+                     "colours of the effect for that part."},
     "minidrop": {"rules": ["mini_blackout", "mini_fill", "mini_roll", "mini_drop"],
                  "name_es": "Minidrop", "name_en": "Mini-drop",
                  "es": "Dentro de una parte con bombo, el bombo desaparece de 2 a 7 beats y vuelve al empezar un compás. "
@@ -169,7 +186,10 @@ RULES: dict[str, dict[str, str]] = {
     "peak_soft": {"es": "Pico suave", "en": "Soft peak"},
     "peak_medium": {"es": "Pico medio", "en": "Medium peak"},
     "peak_hard": {"es": "Pico fuerte", "en": "Hard peak"},
-    "breakdown": {"es": "Breakdown", "en": "Breakdown"},
+    "breakdown": {"es": "Breakdown sin melodía marcada", "en": "Breakdown without a clear melody"},
+    "melody": {"es": "Breakdown con melodía", "en": "Breakdown with a melody"},
+    "roll": {"es": "Redoble antes del drop", "en": "Drum roll before the drop"},
+    "broken": {"es": "Golpes de un ritmo roto", "en": "Hits of a broken rhythm"},
     "buildup": {"es": "Subida", "en": "Build-up"},
     "prebuild": {"es": "Varias subidas seguidas", "en": "Several build-ups in a row"},
     "pre_drop": {"es": "Último compás antes del apagón", "en": "Last bar before the blackout"},

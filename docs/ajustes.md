@@ -164,8 +164,13 @@ tema. Partes: `intro`, `groove` (con bombo, también si Rekordbox dice «Up»), 
 (subida que acaba en drop), `buildup_light` (subida sin drop), `pre_drop` (justo antes del drop, con `beats`), `blackout` (apagón
 antes del drop, con `beats`), `drop_soft|medium|hard`, `outro`, `hit_blackout` y `hit` (golpes sueltos), y los
 huecos cortos del bombo: `mini_blackout` (apagón; si sigue sonando algo, solo el último beat), `mini_fill` (sigue la melodía),
-`mini_roll` (redoble; `"hz": "16th"` = destella en semicorcheas) y `mini_drop` (al volver el bombo). El brillo de `intro`, `groove`,
-`breakdown` y `outro` baja solo en las partes flojas del tema. Pon `"fx": null` para
+`mini_roll` (redoble) y `mini_drop` (al volver el bombo). El brillo de `intro`, `groove`,
+`melody`, `breakdown` y `outro` baja solo en las partes flojas del tema.
+
+Tres partes siguen lo que suena: `melody` (breakdowns en los que la música sube y baja; en los demás va `breakdown`), `broken` (ritmos rotos: la
+luz salta en los golpes del tema, con los colores del efecto de esa parte) y `roll` (redoble que acelera antes de un drop, en lugar de
+`pre_drop`). `"levels": "track"` quiere decir que el dibujo sale del análisis de cada tema: no lo quites. Con `"fx": null` en
+`melody`, `broken` o `roll` se vuelve a los efectos de siempre. Pon `"fx": null` para
 que una parte no lleve efecto.
 
 Parámetros más útiles:
@@ -174,7 +179,7 @@ Parámetros más útiles:
 |---|---|---|
 | `color`, `color2` | todos | Nombre (`"rojo"`, `"azul"`, `"blanco"`…), `"#ff0080"` o el color del tema: `"$primary"`, `"$secondary"`, `"$accent"` (salen de la tonalidad, así cada tema tiene sus tonos) |
 | `beats` | wave, chase, follow, pre_drop, blackout | Velocidad (beats por vuelta: **menos = más rápido**) o duración en beats |
-| `floor` | pulse, alternate, chase, wave, twinkle | Brillo de la parte «apagada» (0-1). **`0`**: oscuridad → luz → oscuridad, más pegada. **Subir** (0,3): más suave, siempre hay algo de luz |
+| `floor` | pulse, alternate, chase, wave, twinkle, melody, kicks | Brillo de la parte «apagada» (0-1). **`0`**: oscuridad → luz → oscuridad, más pegada. **Subir** (0,3): más suave, siempre hay algo de luz |
 | `punch` | cualquier fondo | Destello al arrancar que se apaga en esos beats. Da fuerza a los drops |
 | `density` | twinkle | Parte de las luces que destellan a la vez. **Subir**: más movido |
 | `max_pct` | twinkle | Tope de luces encendidas a la vez (%) |
@@ -182,7 +187,7 @@ Parámetros más útiles:
 | `scope` | chase | `"room"` (recorre la sala), `"board"` (las tiras de cada placa) o `"strip"` (dentro de cada tira; en círculos, da vueltas) |
 | `split` | alternate | Qué se turna: `"zones"` (pares/impares), `"board"` (mitad de tiras de cada placa) o `"room"` (mitad de la sala) |
 | `hz` | strobe | Destellos por segundo. **Bajar** (8-10) si molesta |
-| `boost` | flash, strobe | Intensidad propia de ese destello (%) |
+| `boost` | flash, strobe, roll | Intensidad propia de ese destello (%) |
 | `dur_ms` | flash, strobe, build… | Duración (ms); `"until_next"` = hasta el siguiente efecto |
 | `accel_beats`, `end_beats`, `strobe_beats` | follow | Cuántos beats acelera al final, la vuelta más rápida y el strobe final |
 

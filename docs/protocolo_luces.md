@@ -73,6 +73,13 @@ luces nunca se quedan estáticas**; los fondos por defecto son siempre efectos e
 | `chase` | `color`, `bpm`, `beats`, `scope` | La luz recorre las zonas, un paso cada `beats` beats. `scope`: `room` (toda la sala, por defecto), `board` (tiras de cada placa) o `strip` (dentro de cada tira; en círculos y arcos da vueltas luz a luz con estela) |
 | `wave` | `color`, `color2`, `bpm`, `beats` | Ola de `color` sobre `color2` que recorre cada tira (una vuelta cada `beats` beats; cada tira algo desfasada) |
 | `twinkle` | `color`, `color2`, `density`, `bpm`, `floor` | Destellos aleatorios de `color` (fracción `density` de LEDs, nuevo reparto cada medio beat) sobre fondo apagado (`color2` × `floor`). `max_pct` (0-100): como mucho ese % de luces encendidas |
+| `melody` | `color`, `color2`, `bpm`, `floor`, `levels` | El brillo sigue la melodía del tema (`levels`); los dos colores se cruzan despacio por la sala. `floor`: brillo mínimo (0,08). Sin `levels`, sube y baja cada 4 beats |
+| `kicks` | `color`, `color2`, `bpm`, `floor`, `levels` | La luz salta en los golpes del tema (`levels`) y se apaga en 0,8 beats: en el beat con `color`, fuera del beat con `color2`. Sin `levels`, un golpe por beat |
+
+`levels` es el dibujo del tema, en cifras hexadecimales (como mucho 256). En `melody` y `kicks`, cuatro por beat (0 = nada, f = lo más fuerte);
+al acabarse, vuelve a empezar, así que la app manda otro trozo cada 64 beats. En `roll`, una por beat: cuántos golpes tiene (0, 1, 2, 4 u 8).
+En estos dos fondos, `phase` son los beats que han pasado desde el principio del dibujo y puede pasar de 1 (la app lo usa al
+engancharse a un tema empezado).
 
 **Temporales** (encima del fondo, durante `dur_ms`; luego vuelve el fondo):
 
@@ -85,6 +92,7 @@ luces nunca se quedan estáticas**; los fondos por defecto son siempre efectos e
 | `build` | `color`, `dur_ms` | Tensión: trozos de 2 luces se encienden al azar (con un chispazo blanco) y se van sumando hasta llenarlo todo al final de `dur_ms` |
 | `build_light` | `color`, `dur_ms` | Subida suave: trozos al azar, tenues, que solo llenan ~60 % |
 | `follow` | `color`, `bpm`, `dur_ms`, `beats`, `end_beats`, `strobe_beats` | Una luz con estela recorre cada tira, cada vez más rápido (de `beats` a `end_beats` beats por vuelta), y acaba en un strobe de `strobe_beats` beats. Apaga el fondo. Se alterna con el strobe antes del drop |
+| `roll` | `color`, `bpm`, `dur_ms`, `levels`, `boost` | Redoble: destella en cada golpe (`levels` = golpes de cada beat), en trozos de 2 luces al azar, cada vez más luces y más fuerte. Apaga el fondo y usa la intensidad de los destellos. Sin `levels`, acelera de 1 a 8 golpes por beat |
 
 Colores: nombre en español o inglés (`rojo`, `verde`, `azul`, `blanco`, `amarillo`, `naranja`,
 `morado`, `rosa`, `cian`, `magenta`, `negro`…), `#rrggbb` o `[r, g, b]`.

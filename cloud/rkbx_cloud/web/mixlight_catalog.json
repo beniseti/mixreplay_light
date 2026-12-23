@@ -253,6 +253,62 @@
    "beat": false
   },
   {
+   "id": "melody",
+   "name": {
+    "es": "Melodía",
+    "en": "Melody"
+   },
+   "description": {
+    "es": "El brillo sube y baja con la melodía del tema. Para los breakdowns.",
+    "en": "Brightness rises and falls with the track's melody. For breakdowns."
+   },
+   "params": {
+    "color": "$secondary",
+    "color2": "$primary",
+    "bpm": "live",
+    "floor": 0.08
+   },
+   "background": true,
+   "beat": true
+  },
+  {
+   "id": "kicks",
+   "name": {
+    "es": "Golpes del tema",
+    "en": "Track's hits"
+   },
+   "description": {
+    "es": "La luz salta en los golpes que se oyen, no en cada beat. Para ritmos rotos.",
+    "en": "Light jumps on the hits you hear rather than on every beat. For broken rhythms."
+   },
+   "params": {
+    "color": "$accent",
+    "color2": "$primary",
+    "bpm": "live",
+    "floor": 0.05
+   },
+   "background": true,
+   "beat": true
+  },
+  {
+   "id": "roll",
+   "name": {
+    "es": "Redoble",
+    "en": "Drum roll"
+   },
+   "description": {
+    "es": "Da los mismos golpes que el redoble del tema, cada vez con más luces. Antes de un drop.",
+    "en": "Plays the same strokes as the track's drum roll, with more and more lights. Before a drop."
+   },
+   "params": {
+    "color": "blanco",
+    "bpm": "live",
+    "dur_ms": 4000
+   },
+   "background": false,
+   "beat": false
+  },
+  {
    "id": "off",
    "name": {
     "es": "Apagón",
@@ -343,6 +399,10 @@
   "strobe_beats": {
    "es": "strobe final (beats)",
    "en": "final strobe (beats)"
+  },
+  "levels": {
+   "es": "dibujo sacado del tema",
+   "en": "pattern taken from the track"
   }
  },
  "special_values": {
@@ -353,6 +413,10 @@
   "until_next": {
    "es": "hasta la siguiente sección",
    "en": "until the next section"
+  },
+  "track": {
+   "es": "lo que suena en ese trozo del tema",
+   "en": "what plays in that part of the track"
   },
   "$primary": {
    "es": "color principal del tema (sale de su tonalidad)",
@@ -423,6 +487,7 @@
     "en": "No lows or almost none, with no clear rise."
    },
    "rules": [
+    "melody",
     "breakdown"
    ]
   },
@@ -440,7 +505,8 @@
     "buildup",
     "buildup_light",
     "prebuild",
-    "pre_drop"
+    "pre_drop",
+    "roll"
    ]
   },
   {
@@ -490,6 +556,20 @@
    "rules": [
     "hit_blackout",
     "hit"
+   ]
+  },
+  {
+   "id": "broken",
+   "name": {
+    "es": "Ritmo roto",
+    "en": "Broken rhythm"
+   },
+   "description": {
+    "es": "Cuando el bombo deja de ir en cada beat y hace un ritmo propio, la luz salta en sus golpes, con los colores del efecto que tocaba.",
+    "en": "When the kick stops landing on every beat and plays a rhythm of its own, light jumps on its hits, in the colours of the effect for that part."
+   },
+   "rules": [
+    "broken"
    ]
   },
   {
@@ -610,8 +690,8 @@
   },
   "breakdown": {
    "name": {
-    "es": "Breakdown",
-    "en": "Breakdown"
+    "es": "Breakdown sin melodía marcada",
+    "en": "Breakdown without a clear melody"
    },
    "variants": [
     {
@@ -632,6 +712,40 @@
       "beats": 4,
       "accel_beats": 0,
       "strobe_beats": 0
+     }
+    }
+   ]
+  },
+  "melody": {
+   "name": {
+    "es": "Breakdown con melodía",
+    "en": "Breakdown with a melody"
+   },
+   "variants": [
+    {
+     "fx": "melody",
+     "params": {
+      "color": "$secondary@75",
+      "color2": "$primary@75",
+      "bpm": "live",
+      "levels": "track",
+      "floor": 0.08
+     }
+    }
+   ]
+  },
+  "broken": {
+   "name": {
+    "es": "Golpes de un ritmo roto",
+    "en": "Hits of a broken rhythm"
+   },
+   "variants": [
+    {
+     "fx": "kicks",
+     "params": {
+      "bpm": "live",
+      "levels": "track",
+      "floor": 0.05
      }
     }
    ]
@@ -709,6 +823,23 @@
       "strobe_beats": 1
      },
      "beats": 12
+    }
+   ]
+  },
+  "roll": {
+   "name": {
+    "es": "Redoble antes del drop",
+    "en": "Drum roll before the drop"
+   },
+   "variants": [
+    {
+     "fx": "roll",
+     "params": {
+      "color": "blanco",
+      "dur_ms": "until_next",
+      "bpm": "live",
+      "levels": "track"
+     }
     }
    ]
   },
@@ -866,11 +997,12 @@
    },
    "variants": [
     {
-     "fx": "strobe",
+     "fx": "roll",
      "params": {
       "color": "blanco",
       "dur_ms": "until_next",
-      "hz": "16th"
+      "bpm": "live",
+      "levels": "track"
      }
     }
    ]

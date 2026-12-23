@@ -67,6 +67,13 @@ class TrackAnalysis:
     kick_attack: list[bool] = field(default_factory=list)     # por beat: golpe nuevo de graves (`kick_attacks`)
     steady: list[bool] = field(default_factory=list)          # por beat: el bombo sigue (golpe o bajo que une)
     no_low: list[bool] = field(default_factory=list)          # por beat: casi no hay graves (un hueco)
+    # Dentro de cada beat (patterns.py), para los efectos que siguen la melodía, los golpes y el redoble
+    melody_steps: list[int] = field(default_factory=list)     # medios y agudos, 4 por beat, 0-255
+    low_hits: list[int] = field(default_factory=list)         # golpes de graves, 4 por beat, 0-255
+    mid_hits: list[int] = field(default_factory=list)         # golpes de medios, 4 por beat, 0-255
+    stroke_steps: list[int] = field(default_factory=list)     # golpes de caja, 8 por beat, 0-255
+    rolls: list = field(default_factory=list)                 # patterns.Roll
+    broken: list = field(default_factory=list)                # (inicio, fin) de los ritmos rotos
     source: str = ""                                          # "PWV7", "PWV5" o ""
 
     def beat_time(self, beat: int) -> float | None:
@@ -442,6 +449,7 @@ def read_track_analysis(anlz_path: str | Path, grid: BeatGrid | None = None) -> 
 def build_analysis(grid: BeatGrid, phrases: list[Phrase], samples: dict[str, list[float]],
                    source: str = "") -> TrackAnalysis:
     """Analysis completo a partir de rejilla, frases y columnas de forma de onda por banda."""
+    from . import patterns
     from .structure import classify_sections, detect_hits, detect_minidrops
     bands = {k: energy_per_beat(v, grid) for k, v in samples.items() if v}
     energy = bands.get("low", [])
@@ -454,7 +462,12 @@ def build_analysis(grid: BeatGrid, phrases: list[Phrase], samples: dict[str, lis
         a.kick = kick_beats(samples["low"], grid)
         a.attacks = attacks_per_beat(samples, grid)
         a.kick_attack, a.steady, a.no_low = kick_attacks(samples["low"], grid, a.kick)
+        a.melody_steps = patterns.melody_steps(samples, grid, WAVEFORM_ENTRIES_PER_SECOND)
+        a.low_hits = patterns.hit_steps(samples["low"], grid, WAVEFORM_ENTRIES_PER_SECOND)
+        a.mid_hits = patterns.hit_steps(samples.get("mid") or [], grid, WAVEFORM_ENTRIES_PER_SECOND)
+        a.stroke_steps = patterns.stroke_steps(samples, grid, WAVEFORM_ENTRIES_PER_SECOND)
     a.sections = classify_sections(a)
+    a.rolls, a.broken = patterns.find_rolls(a), patterns.broken_spans(a)
     a.minidrops = detect_minidrops(a)
     a.hits = detect_hits(a)
     return a
@@ -464,18 +477,24 @@ def build_analysis(grid: BeatGrid, phrases: list[Phrase], samples: dict[str, lis
 # Para la sesión pregrabada de Mixlight (acceso limitado, CLAUDE.md §19) y la vista previa en la
 # web: quien no tiene los ANLZ de esos temas puede rehacer el espectáculo de luces con las reglas
 # actuales. Rejilla en ms, frases y energía por beat de cada banda (2 decimales).
+ANALYSIS_VERSION = 3     # 3: lo que pasa dentro de cada beat (patterns.py) · 2: bandas en su orden y bombo
+_STEP_FIELDS = {"melody_steps": 4, "low_hits": 4, "mid_hits": 4, "stroke_steps": 8}      # por beat
+
+
 def analysis_to_dict(a: TrackAnalysis) -> dict:
-    return {"v": 2, "source": a.source,
+    return {"v": ANALYSIS_VERSION, "source": a.source,
             "beats_ms": [round(t * 1000) for t in a.grid.times],
             "bars": "".join(str(min(9, max(1, n))) for n in a.grid.beat_numbers),
             "phrase_beats": list(a.grid.phrase_start_beats),
             "phrases": [[p.beat, p.label] for p in a.phrases],
             "bands": {k: [round(x, 2) for x in v] for k, v in a.bands.items()},
             "kick": "".join("1" if k else "0" for k in a.kick),
-            "attacks": "".join(str(min(9, k)) for k in a.attacks)}
+            "attacks": "".join(str(min(9, k)) for k in a.attacks),
+            **{k: bytes(getattr(a, k)).hex() for k in _STEP_FIELDS if getattr(a, k)}}
 
 
 def analysis_from_dict(d: dict) -> TrackAnalysis | None:
+    from . import patterns
     from .structure import classify_sections, detect_minidrops
     try:
         times = [float(t) / 1000.0 for t in d["beats_ms"]]
@@ -490,13 +509,18 @@ def analysis_from_dict(d: dict) -> TrackAnalysis | None:
             bands = {"low": bands["mid"], "mid": bands["high"], "high": bands["low"]}
         kick = [c == "1" for c in str(d.get("kick") or "")]
         attacks = [int(c) for c in str(d.get("attacks") or "")]
+        steps = {k: list(bytes.fromhex(str(d.get(k) or ""))) for k in _STEP_FIELDS}
     except (KeyError, TypeError, ValueError):
         return None
     energy = bands.get("low", [])
     a = TrackAnalysis(grid=grid, phrases=phrases, beat_energy=energy,
                       changes=detect_changes(grid, energy) if energy else [], bands=bands,
                       source=str(d.get("source") or ""), kick=kick if len(kick) == len(times) else [], attacks=attacks)
+    for k, per_beat in _STEP_FIELDS.items():
+        if len(steps[k]) == per_beat * len(times):
+            setattr(a, k, steps[k])
     a.sections = classify_sections(a)
+    a.rolls, a.broken = patterns.find_rolls(a), patterns.broken_spans(a)
     a.minidrops = detect_minidrops(a)
     return a
 

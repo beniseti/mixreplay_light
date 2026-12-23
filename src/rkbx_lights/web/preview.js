@@ -30,7 +30,7 @@ let LANG = "es";
 const t = (s) => (LANG === "en" && EN[s]) || s;
 // Efecto básico mientras manda un tema sin efectos guardados (como `lights.fallback` de la app).
 const FALLBACK = { fx: "wave", params: { color: "azul", color2: "morado", beats: 4 } };
-const BG = new Set(["color", "off", "pulse", "breathe", "alternate", "chase", "wave", "twinkle"]);
+const BG = new Set(["color", "off", "pulse", "breathe", "alternate", "chase", "wave", "twinkle", "melody", "kicks"]);
 
 async function api(path) {
   const r = await fetch("../api/" + path, { credentials: "same-origin" });
@@ -109,8 +109,10 @@ function now() {
   if (P.audioOk) return audio.currentTime + P.data.audioOff;
   return P.playing ? P.pos0 + (performance.now() - P.clock0) / 1000 : P.pos0;
 }
-function fire(e, bpm, label) {
+// `at`: beat en el que se manda, si es más tarde que el del evento (engancharse a mitad)
+function fire(e, bpm, label, at) {
   const cmd = { fx: e.fx };
+  if (at != null && e.beat != null && BEAT.has(e.fx)) cmd.phase = LEVELS.has(e.fx) ? Math.max(0, at - e.beat) : at - Math.floor(at);
   for (const [k, v] of Object.entries(e.params || {})) cmd[k] = v === "live" ? Math.round(bpm * 10) / 10 : v;
   if (P.stage) P.stage.applyCommand(cmd);
   if (WEB) P.lastFx = NAMES[e.fx] || e.fx;                  // en la web, solo el nombre del efecto
@@ -132,7 +134,8 @@ function pickLead(decks, prev) {
   return tied.find((d) => d.n === prev) || tied[0];
 }
 // Qué efecto hay en cada momento de la sesión: [{t, fx}], una entrada por cambio (la misma lógica que `step`).
-const CLEARS = new Set(["strobe", "rainbow", "build", "build_light", "prebuild", "follow"]);     // al acabar, a oscuras
+const BEAT = new Set(["pulse", "alternate", "chase", "wave", "twinkle", "melody", "kicks"]), LEVELS = new Set(["melody", "kicks"]);
+const CLEARS = new Set(["strobe", "rainbow", "build", "build_light", "prebuild", "follow", "roll"]);     // al acabar, a oscuras
 function effectPlan() {
   const D = P.data, dt = 0.2, raw = [];
   let prev = null, key0, last = null;
@@ -171,7 +174,7 @@ function step() {
     if (key !== P.leadKey || P.lastBeat == null || b < P.lastBeat || b - P.lastBeat > 8) {
       // Cambio de deck/tema o salto: se engancha con el último efecto de fondo (como engine.py).
       const bg = tr.timeline.filter((e) => e.beat <= b && BG.has(e.fx)).at(-1);
-      fire(bg || FALLBACK, bpm);
+      fire(bg || FALLBACK, bpm, null, b);
     } else if (P.playing) {
       for (const e of tr.timeline) if (e.beat > P.lastBeat && e.beat <= b) fire(e, bpm);
       // Cada compás, BPM y fase reales, como hace la app en directo

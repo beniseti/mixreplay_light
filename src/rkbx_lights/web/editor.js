@@ -149,7 +149,8 @@ function expandTimeline(show) {
     const bg = base.filter((e) => e.beat < c.end && e.fx && e.source !== "manual" && S.bg.has(e.fx));
     if (bg.length && !base.some((e) => e.beat === c.end) && !covered(c.end)) {
       const last = bg.at(-1);
-      out.push({ beat: c.end, label: last.label, source: "scene_end", fx: last.fx, params: { ...last.params } });
+      out.push({ beat: c.end, label: last.label, source: "scene_end", fx: last.fx,
+                 params: ["melody", "kicks"].includes(last.fx) ? { ...last.params, phase: c.end - last.beat } : { ...last.params } });
     }
   }
   return out.filter((e) => e.fx).sort((a, b) => a.beat - b.beat);
@@ -256,8 +257,10 @@ function resolve(params) {
   for (const [k, v] of Object.entries(params || {})) out[k] = v === "live" ? Math.round(bpm() * 10) / 10 : v;
   return out;
 }
-function fire(e) {
+// `at`: beat en el que se manda, si es más tarde que el del evento (los efectos que siguen el tema se ponen en su sitio)
+function fire(e, at) {
   const cmd = { fx: e.fx, ...resolve(e.params) };
+  if (at != null && ["melody", "kicks"].includes(e.fx)) cmd.phase = (cmd.phase || 0) + Math.max(0, at - e.beat);
   if (S.stage) S.stage.applyCommand(cmd);
   if (S.toLights && S.info.can_send) api("send", { method: "POST", body: JSON.stringify(cmd) }).catch(() => {});
 }
@@ -266,14 +269,14 @@ function resync() {
   const b = curBeat(); if (b == null) return;
   const before = S.timeline.filter((e) => e.beat <= b);
   const lastBg = [...before].reverse().find((e) => S.bg.has(e.fx) && e.source !== "scene");
-  if (lastBg) fire(lastBg);
+  if (lastBg) fire(lastBg, b);
   const clip = S.show.clips.find((c) => c.start <= b && b < c.end);
   if (clip) {
     const seen = new Set();
     for (const e of [...before].reverse()) {
       if (e.source !== "scene" || e.beat < clip.start) continue;
       const z = String(e.params.zones);
-      if (!seen.has(z)) { seen.add(z); fire(e); }
+      if (!seen.has(z)) { seen.add(z); fire(e, b); }
     }
   }
   S.lastBeat = b;
@@ -407,7 +410,7 @@ function paramsEditor(fx, params, onChange) {
   for (const k of keys) {
     const cur = params[k] !== undefined ? params[k] : "";
     const inp = el("input", { value: cur === "" ? "" : String(cur), placeholder: def[k] !== undefined ? String(def[k]) : "" });
-    inp.addEventListener("change", () => { const v = parseVal(inp.value.trim()); if (v === undefined) delete params[k]; else params[k] = v; onChange(); });
+    inp.addEventListener("change", () => { const v = k === "levels" ? inp.value.trim() || undefined : parseVal(inp.value.trim()); if (v === undefined) delete params[k]; else params[k] = v; onChange(); });
     box.append(el("label", { class: "f" }, k, inp));
   }
   const zl = el("label", { class: "f", style: "grid-column: 1 / -1" }, t("Zonas"),
@@ -429,11 +432,11 @@ function renderEvent() {
   }
   const e = S.show.events[S.sel.i]; if (!e) { S.sel = null; return renderEvent(); }
   const beat = el("input", { type: "number", min: 1, max: nBeats(), value: e.beat });
-  beat.addEventListener("change", () => { e.beat = Math.max(1, Math.min(nBeats(), parseInt(beat.value) || 1)); e.source = "manual"; changed(); renderEvent(); });
+  beat.addEventListener("change", () => { e.beat = Math.max(1, Math.min(nBeats(), parseInt(beat.value) || 1)); delete e.params.levels; e.source = "manual"; changed(); renderEvent(); });
   const label = el("input", { value: e.label || "" });
   label.addEventListener("change", () => { e.label = label.value; changed(); });
   const fxSel = fxOptions(e.fx);
-  fxSel.addEventListener("change", () => { e.fx = fxSel.value || null; e.source = "manual"; changed(); renderEvent(); });
+  fxSel.addEventListener("change", () => { e.fx = fxSel.value || null; delete e.params.levels; e.source = "manual"; changed(); renderEvent(); });
   pane.append(
     el("h2", {}, t("Evento")),
     el("p", { class: "muted" }, `${t("Compás")} ${barOf(e.beat)} · ${e.source}`),
@@ -443,7 +446,7 @@ function renderEvent() {
   pane.append(el("div", { class: "row", style: "margin-top:12px" },
     el("button", { onclick: () => e.fx && fire(e) }, t("Probar")),
     el("button", { onclick: () => { seekBeat(e.beat); } }, t("Ir")),
-    el("button", { onclick: () => { S.show.events.push({ ...e, params: { ...e.params }, beat: Math.min(nBeats(), e.beat + 4), source: "manual" }); S.sel = { type: "event", i: S.show.events.length - 1 }; changed(); renderEvent(); } }, t("Duplicar")),
+    el("button", { onclick: () => { S.show.events.push({ ...e, params: { ...e.params, levels: undefined }, beat: Math.min(nBeats(), e.beat + 4), source: "manual" }); S.sel = { type: "event", i: S.show.events.length - 1 }; changed(); renderEvent(); } }, t("Duplicar")),
     el("button", { class: "danger", onclick: () => { S.show.events.splice(S.sel.i, 1); S.sel = null; changed(); renderEvent(); } }, t("Borrar"))));
 }
 

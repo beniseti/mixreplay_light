@@ -118,7 +118,7 @@ def test_colours_can_carry_their_brightness():
 def test_saved_sessions_with_the_old_band_order_are_fixed():
     a = track(64, lambda b: 1.0, low=0.2, mid=0.5, high=0.1, phrases=[(1, "Chorus")])
     d = analysis_to_dict(a)
-    assert d["v"] == 2 and analysis_from_dict(d).kick == a.kick
+    assert d["v"] == 3 and analysis_from_dict(d).kick == a.kick
     old = {k: v for k, v in d.items() if k not in ("v", "kick", "attacks")}
     b = d["bands"]
     old["bands"] = {"mid": b["low"], "high": b["mid"], "low": b["high"]}       # como se guardaban antes

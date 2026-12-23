@@ -125,7 +125,7 @@ class LightsManager:
     def audio_analysis(self, track: Track, base: TrackAnalysis | None = None) -> TrackAnalysis | None:
         """Análisis propio del audio (caché en `<events_dir>/_audio/<id>.json`)."""
         import json
-        from .analysis import analysis_from_dict, analysis_to_dict, analyze_audio
+        from .analysis import ANALYSIS_VERSION, analysis_from_dict, analysis_to_dict, analyze_audio
         if not track.path:
             return None
         cache = self.store.dir / "_audio" / (self.store.path(track.id).name)
@@ -136,7 +136,7 @@ class LightsManager:
             stamp = None
         try:
             data = json.loads(cache.read_text(encoding="utf-8"))
-            if data.get("stamp") == stamp:
+            if data.get("stamp") == stamp and data["analysis"].get("v") == ANALYSIS_VERSION:
                 a = analysis_from_dict(data["analysis"])
                 if a is not None:
                     self._remember_audio_grid(track, a.grid, base)

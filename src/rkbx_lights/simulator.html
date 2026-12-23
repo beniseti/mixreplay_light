@@ -237,7 +237,7 @@ function parseParams(text) {
   text.split(/\s+/).filter(Boolean).map(p => p.replace(/[,;]+$/, "")).forEach(part => {
     const i = part.indexOf("="); if (i < 1) return;
     const k = part.slice(0, i), v = part.slice(i + 1);
-    out[k] = v !== "" && !isNaN(Number(v)) ? Number(v) : v;
+    out[k] = v !== "" && k !== "levels" && !isNaN(Number(v)) ? Number(v) : v;
   });
   return out;
 }

@@ -95,8 +95,22 @@ enum class Fx : uint8_t {
   Map,                                                                 // más datos comunes de un montaje grande (trozos)
   Brightness,                                                          // intensidad máxima
   Mic,                                                                 // modo micrófono (on / off / auto)
-  Jump                                                                 // luces fijas que saltan a izquierda y derecha (prueba)
+  Jump,                                                                // luces fijas que saltan a izquierda y derecha (prueba)
+  Melody, Kicks, Roll                                                  // siguen el tema: melodía, golpes de verdad y redoble
 };
+
+// Dibujo de un efecto que sigue el tema (parámetro `levels`): hasta 256 cifras de 0 a 15, dos por byte.
+struct Levels {
+  static constexpr int MAX = 256;
+  uint16_t n = 0;
+  uint8_t v[MAX / 2] = {};
+  void parse(const char* text);                // cifras hexadecimales; lo demás se ignora
+  uint8_t at(uint32_t i) const { return i & 1 ? v[i >> 1] & 15 : v[i >> 1] >> 4; }
+};
+// Las cuentas de los tres (mismas que fx.js). `x` = beats desde el principio del efecto.
+float melodyLevel(const Levels& l, float x);                       // 0..1
+float kickLevel(const Levels& l, float x, bool& offBeat);          // 0..1; offBeat: el golpe no cae en el beat
+float rollStroke(const Levels& l, float x, float total, uint32_t& stroke);   // 0..1 y nº de golpe
 
 // Comando ya interpretado (el JSON se analiza en main.cpp con ArduinoJson).
 struct Command {
@@ -129,6 +143,7 @@ struct Command {
   float strobeBeats = -1;   // follow: beats de strobe al final; <0 = medio beat
   // jump (prueba, 21 dic 2026): luces fijas que en cada beat saltan `left` a la izquierda y luego `right` a la derecha
   float jumpLeft = -1, jumpRight = -1, jumpSize = -1, jumpSpace = -1;
+  Levels levels;            // melody / kicks: 4 cifras por beat; roll: golpes de cada beat (0, 1, 2, 4, 8)
   uint8_t micMode = 2;      // Fx::Mic: 0 = off, 1 = on (manda el micrófono), 2 = auto (si la app no manda nada)
   // Solo para Fx::Layout
   uint8_t layoutCount = 0;
@@ -214,7 +229,7 @@ class Engine {
   uint32_t commandsApplied() const { return applied_; }
 
   // Para pruebas y diagnóstico.
-  enum class Mode : uint8_t { Solid, Pulse, Breathe, Alternate, Chase, Wave, Twinkle, Jump };
+  enum class Mode : uint8_t { Solid, Pulse, Breathe, Alternate, Chase, Wave, Twinkle, Jump, Melody, Kicks };
   Mode baseMode(int zone) const { return zones_[zone - zone0_].base.mode; }   // zona de esta placa (común, desde 0)
   bool hasOverlay(int zone, uint32_t nowMs) const;
 
@@ -231,6 +246,7 @@ class Engine {
     uint8_t split = 0;       // alternate (Command::split)
     float maxPct = -1, stripsPct = -1;
     int16_t jl = 3, jr = 4, js = 2, jg = 4;   // jump: saltos izquierda/derecha, luces encendidas y hueco
+    int8_t pat = -1;         // melody / kicks: su dibujo en pats_ (-1 = sin dibujo)
   };
   struct Overlay {
     Fx fx = Fx::None;
@@ -239,6 +255,7 @@ class Engine {
     float hz = 12, speed = 0.5f;
     int16_t boost = -1;      // flash / strobe: intensidad propia (0..255); <0 = la de los destellos
     float bpm = 128, beats = 2, endBeats = 0.5f, strobeBeats = 0.5f, accelBeats = 2;   // follow
+    int8_t pat = -1;         // roll: su dibujo en pats_
   };
   struct Zone {
     Base base, prev;
@@ -258,6 +275,9 @@ class Engine {
   void computeCenters();
   void computeStrip(int s);
   void applySync(const Command& c, uint32_t now);
+  int storeLevels(const Levels& l);      // guarda un dibujo y devuelve su hueco (-1 = vacío)
+  const Levels& levels(int8_t pat) const { return pat >= 0 ? pats_[pat] : noLevels_; }
+  float rollLight(const Overlay& o, uint32_t el, uint32_t k) const;
 
   int segmentStart(int strip, int seg) const;
   StripLayout layout_[MAX_STRIPS] = {{60, 3, 0}, {60, 3, 0}, {60, 3, 0}};
@@ -273,6 +293,10 @@ class Engine {
   uint8_t gSegs_[MAX_GLOBAL_STRIPS] = {};
   int gStrips_ = 3, gZones_ = 9, zone0_ = 0;
   uint16_t gCx_[MAX_ZONES] = {};                  // x del centro de cada zona global (‰)
+  // Dibujos en uso: uno para todas las zonas de un comando (cabe el que entra, el que se va y varias capas)
+  static constexpr int PATTERNS = 8;
+  Levels pats_[PATTERNS], noLevels_;
+  int nextPat_ = 0;
   float lastSyncBpm_ = 0;
   uint32_t applied_ = 0;
   uint8_t master_ = 255, flash_ = 255;           // intensidad máxima general y de los destellos

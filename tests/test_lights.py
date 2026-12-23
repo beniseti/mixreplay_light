@@ -517,7 +517,7 @@ def test_default_backgrounds_always_move():
     """Pedido del usuario: las luces nunca se quedan estáticas (salvo el apagón antes del drop)."""
     from rkbx_lights.show import effective_rules
     moving = {"wave", "twinkle", "alternate", "chase", "pulse", "build", "build_light", "prebuild", "strobe",
-              "flash", "rainbow", "follow"}
+              "flash", "rainbow", "follow", "melody", "kicks", "roll"}
     r = effective_rules(LightsConfig().rules)
     for key, variants in r.items():
         for rule in variants:
@@ -1414,8 +1414,8 @@ def test_breakdowns_alternate_twinkle_and_slow_follow(mode):
     """Los breakdowns sucesivos del tema alternan destellos y «follow» lento (sin acelerar ni strobe)."""
     from rkbx_lights.structure import Section
     a = techno_analysis()
-    a.sections = [Section(1 + 40 * k, 41 + 40 * k, "breakdown" if k % 2 else "groove", "", 1, 1, 1, 0, occurrence=k // 2)
-                  for k in range(6)]
+    a.sections = [Section(1 + 40 * k, 41 + 40 * k, "breakdown" if k % 2 else "groove", "", 1, 1, 1, 0) for k in range(6)]
+    a.melody_steps = []                                  # sin melodía que seguir
     a.minidrops, a.hits, a.changes = [], [], []
     ev = {e.beat: e for e in generate_show("1001", "A", a, LightsConfig().rules, mode=mode).events}
     assert [ev[b].fx for b in (41, 121, 201)] == ["twinkle", "follow", "twinkle"]

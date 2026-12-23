@@ -81,6 +81,10 @@ class LightsConfig:
         "chase": {"color": "naranja", "bpm": "live", "beats": 1, "scope": "room"},
         "follow": {"color": "blanco", "bpm": "live", "dur_ms": 4000, "beats": 2, "accel_beats": 3,
                    "end_beats": 0.5, "strobe_beats": 1},
+        # Siguen el tema: su dibujo (`levels`) sale del análisis (patterns.py)
+        "melody": {"color": "$secondary", "color2": "$primary", "bpm": "live", "floor": 0.08},
+        "kicks": {"color": "$accent", "color2": "$primary", "bpm": "live", "floor": 0.05},
+        "roll": {"color": "blanco", "bpm": "live", "dur_ms": 4000},
         "off": {},
     })
     # Efecto por papel musical (intro, groove, peak, breakdown, buildup, drop, outro) y momentos

@@ -46,6 +46,34 @@ export function hsv(h, s, v) {
   return r.map(x => x * 255);
 }
 // Pseudoaleatorio estable por LED (para los destellos).
+// Efectos que siguen el tema (`levels`, ver docs/protocolo_luces.md): el dibujo llega en el comando y aquí solo
+// se toca con el reloj de beats. Mismas cuentas que lights_core.cpp. `x` = beats desde el principio.
+const digits = (t) => t === "track" ? [] : typeof t === "string" || typeof t === "number" ? [...String(t)].map((c) => parseInt(c, 16)).filter((v) => v >= 0) : [];
+export function melodyLevel(lv, x) {                 // 4 niveles por beat, unidos con una línea; sin dibujo, sube y baja
+  if (!lv.length) return 0.5 - 0.5 * Math.cos(2 * Math.PI * x / 4);
+  const p = Math.max(0, x * 4 - 0.5), i = Math.floor(p), f = p - i, n = lv.length;
+  return (lv[i % n] * (1 - f) + lv[(i + 1) % n] * f) / 15;
+}
+export function kickLevel(lv, x) {                   // [brillo, ¿golpe fuera del beat?]: el último golpe, que se apaga
+  if (!lv.length) lv = [15, 0, 0, 0];
+  const p = Math.max(0, x * 4), i = Math.floor(p), n = lv.length;
+  for (let k = 0; k < 4 && k <= i; k++) {
+    const v = lv[(i - k) % n];
+    if (v) { const d = Math.max(0, 1 - (p - i + k) / 3.2); return [v / 15 * d * d, (i - k) % 4 !== 0]; }
+  }
+  return [0, false];
+}
+export function rollStroke(lv, x, total) {           // [brillo, nº de golpe]; sin dibujo, acelera de 1 a 8 por beat
+  const b = Math.floor(x), p = total > 0 ? x / total : 0;
+  const r = lv.length ? lv[Math.min(b, lv.length - 1)] : p < 0.4 ? 1 : p < 0.7 ? 2 : p < 0.9 ? 4 : 8;
+  if (!r) return [0, 0];
+  const s = (x - b) * r, k = Math.floor(s), d = 1 - (s - k);
+  return [d * Math.sqrt(d), b * 16 + k];
+}
+function rollLight(o, now, k) {                      // en cada golpe, trozos de 2 luces al azar: cada vez más y más fuertes
+  const bm = 60000 / (o.bpm || 128), [v, n] = rollStroke(o.levels, (now - o.start) / bm, o.dur / bm), p = (now - o.start) / o.dur;
+  return hash(Math.floor(k / 2) * 3.7 + n * 1.91) < 0.5 + 0.5 * p ? v * (0.55 + 0.45 * p) : 0;
+}
 function hash(x) { x = Math.sin(x * 12.9898) * 43758.5453; return x - Math.floor(x); }
 
 export const SHAPES = ["line", "arc", "circle", "corner", "rect", "vline", "text"];   // text: para los efectos, una recta
@@ -281,6 +309,12 @@ export class LightFx {
         case "jump": setBase({ mode: "jump", color: color([0, 200, 255]), color2: parseColor(cmd.color2, [0, 0, 0]), bpm,
                                left: cmd.left != null ? Number(cmd.left) : 3, right: cmd.right != null ? Number(cmd.right) : 4,
                                size: Math.max(1, Number(cmd.size) || 2), space: cmd.space != null ? Number(cmd.space) : 4 }); break;
+        case "melody": setBase({ mode: "melody", color: color([0, 80, 255]), color2: parseColor(cmd.color2, color([0, 80, 255])),
+                                 bpm, levels: digits(cmd.levels) }); break;
+        case "kicks": setBase({ mode: "kicks", color: color([150, 0, 255]), color2: parseColor(cmd.color2, color([150, 0, 255])),
+                                bpm, levels: digits(cmd.levels) }); break;
+        case "roll": clearBase(); over({ fx, dur: dur || 8 * 60000 / bpm, color: color([255, 255, 255]), bpm, boost,
+                                         levels: digits(cmd.levels) }); break;
         case "flash": over({ fx, dur: dur || 200, color: color([255, 255, 255]), boost }); break;
         case "strobe": clearBase(); over({ fx, dur: dur || 1000, color: color([255, 255, 255]), hz: Number(cmd.hz || 12), boost }); break;
         case "rainbow": clearBase(); over({ fx, dur: dur || 4000, speed: Number(cmd.speed || 0.5) }); break;
@@ -297,7 +331,7 @@ export class LightFx {
       }
       // Arranque fuerte: destello del color del efecto que se apaga en `punch` beats (como el ESP32).
       const punch = Number(cmd.punch) || 0;
-      if (punch > 0 && ["color", "pulse", "breathe", "alternate", "chase", "wave", "twinkle"].includes(fx)) {
+      if (punch > 0 && ["color", "pulse", "breathe", "alternate", "chase", "wave", "twinkle", "melody", "kicks"].includes(fx)) {
         const c = st.base.color && st.base.color.some((v) => v > 0) ? st.base.color : [255, 255, 255];
         st.overlay = { fx: "flash", dur: punch * 60000 / bpm, color: c, boost, start: now, pos, count: targets.length };
       }
@@ -312,7 +346,7 @@ export class LightFx {
     const anchor = now - (Number(cmd.phase) || 0) * beatMs;
     this.zones.forEach(st => {
       const b = st.base;
-      if (["pulse", "alternate", "chase", "wave", "twinkle", "jump"].includes(b.mode)) {
+      if (["pulse", "alternate", "chase", "wave", "twinkle", "jump", "melody", "kicks"].includes(b.mode)) {
         const beats = Math.round((anchor - b.since) / (60000 / (b.bpm || bpm)));
         b.since = anchor - beats * beatMs;
         b.bpm = bpm;
@@ -341,7 +375,7 @@ export class LightFx {
       modes[k] = (modes[k] || 0) + 1;
     });
     const names = { solid: "color", pulse: "pulso", breathe: "respiración", alternate: "alterno", chase: "persecución",
-                    wave: "ola", twinkle: "destellos" };
+                    wave: "ola", twinkle: "destellos", melody: "melodía", kicks: "golpes" };
     return Object.entries(modes).map(([k, n]) => `${names[k] || k} ×${n}`).join(" · ");
   }
 
@@ -376,6 +410,15 @@ export class LightFx {
       const ph = ((now - b.since) % cycle) / cycle;
       const v = 0.5 + 0.5 * Math.sin(2 * Math.PI * (x * 1.5 - ph));
       return mix(scale(b.color2, b.floor >= 0 ? b.floor : 0.25), b.color, Math.pow(v, 2));
+    }
+    if (b.mode === "melody") {                      // el brillo sigue la melodía; los dos colores se cruzan despacio por la sala
+      const beat = (now - b.since) / beatMs, v = melodyLevel(b.levels, beat), lo = b.floor >= 0 ? b.floor : 0.08;
+      const w = 0.5 + 0.5 * Math.sin(2 * Math.PI * (x - beat / 16));
+      return scale(mix(b.color2, b.color, w), lo + (1 - lo) * v * v);
+    }
+    if (b.mode === "kicks") {                       // la luz salta en los golpes de verdad (fuera del beat, el otro color)
+      const [v, off] = kickLevel(b.levels, (now - b.since) / beatMs), lo = b.floor >= 0 ? b.floor : 0.05;
+      return scale(off ? b.color2 : b.color, lo + (1 - lo) * v);
     }
     if (b.mode === "jump") {        // luces fijas que en cada beat saltan a la izquierda y luego a la derecha (prueba)
       const n = Math.floor((now - b.since) / beatMs), ph = ((now - b.since) % beatMs) / beatMs;
@@ -416,11 +459,12 @@ export class LightFx {
     const st = this.zones[z - 1];
     const master = this.brightness ?? 1;
     const o = st.overlay;
-    if (o && (o.fx === "flash" || o.fx === "strobe") && (now - o.start) / o.dur < 1) {
+    if (o && (o.fx === "flash" || o.fx === "strobe" || o.fx === "roll") && (now - o.start) / o.dur < 1) {
       const p = (now - o.start) / o.dur;
       const o0 = this.owner[z - 1], x = (o0.a + i + 0.5) / o0.leds, k = o0.k0 + i;
       const b = scale(this.zoneBase(st, now, this.stageX(o0.strip, x), o0.strip, k, x), master);
       const c = scale(o.color, Math.max(master, o.boost ?? this.flash ?? 1));
+      if (o.fx === "roll") return scale(c, rollLight(o, now, k));
       if (o.fx === "flash") return mix(b, c, Math.pow(1 - p, 1.6));
       const on = Math.floor((now - o.start) / (1000 / o.hz / 2)) % 2 === 0;
       return on ? c : scale(b, 0.15);
@@ -443,6 +487,7 @@ export class LightFx {
       const on = Math.floor((now - o.start) / (1000 / o.hz / 2)) % 2 === 0;
       return on ? o.color : scale(base, 0.15);
     }
+    if (o.fx === "roll") return scale(o.color, rollLight(o, now, k));
     if (o.fx === "rainbow") {
       const t = (now - o.start) / 1000 * o.speed;
       const fade = Math.min(1, (1 - p) * 6);

@@ -31,10 +31,13 @@ log = logging.getLogger(__name__)
 
 # Efectos de fondo (se pueden reenviar al engancharse a mitad de una sección); el resto son
 # temporales (flash, strobe, build, rainbow…) y no se repiten a destiempo.
-BACKGROUND_FX = {"color", "off", "pulse", "breathe", "alternate", "chase", "wave", "twinkle"}
+BACKGROUND_FX = {"color", "off", "pulse", "breathe", "alternate", "chase", "wave", "twinkle", "melody", "kicks"}
 # Efectos que siguen el beat en el ESP32: se les manda la fase (`phase`, 0..1 dentro del beat en el
 # momento en que se aplican) y cada compás un `sync` con el BPM y la fase reales.
-BEAT_FX = {"pulse", "alternate", "chase", "wave", "twinkle"}
+BEAT_FX = {"pulse", "alternate", "chase", "wave", "twinkle", "melody", "kicks"}
+# Los que llevan el dibujo del tema (`levels`) necesitan saber cuántos beats han pasado desde su principio:
+# en ellos `phase` puede pasar de 1.
+LEVELS_FX = {"melody", "kicks"}
 
 ShowLookup = Callable[[str | None], LightShow | None]
 GridLookup = Callable[[str | None], BeatGrid | None]
@@ -122,11 +125,14 @@ class LightsEngine:
         return round((pos - g.times[j]) / span, 3) if span > 0 else 0.0
 
     def _make(self, fx: str, params: dict, bpm: float | None, pos: float | None,
-              track_id: str | None = None) -> LightCommand:
+              track_id: str | None = None, since: float | None = None) -> LightCommand:
+        """`since`: beat en que empezó el efecto, si se manda más tarde (engancharse a mitad)."""
         from .palette import apply_palette
         p = resolve_live(apply_palette(dict(params), self.track_palette(track_id)), bpm)
         if fx in BEAT_FX and pos is not None and "phase" not in p:
             ph = self._phase_at(pos)
+            if ph is not None and since is not None and fx in LEVELS_FX and self._grid is not None:
+                ph = round(max(0.0, bisect.bisect_right(self._grid.times, pos) + ph - since), 3)
             if ph is not None:
                 p["phase"] = ph
         return LightCommand(fx, p)
@@ -182,7 +188,7 @@ class LightsEngine:
                 if self._mode != ("show", key, ev.beat):
                     self._mode = ("show", key, ev.beat)
                     params = {k: v for k, v in ev.params.items() if k != "punch"}   # sin arranque fuerte a destiempo
-                    cmd = self._make(ev.fx, params, bpm, ahead, track_id)
+                    cmd = self._make(ev.fx, params, bpm, ahead, track_id, since=ev.beat)
                     self._base.sig = None           # al engancharse se envía siempre
                     self._dispatch(cmd)
                     self.last_sent = (ev, t)

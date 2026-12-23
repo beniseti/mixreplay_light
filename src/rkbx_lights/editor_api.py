@@ -217,6 +217,16 @@ class EditorApi:
         return _json(200, {"session": data, "mix": mix,
                            "audio_url": f"../api/session/{sid}/audio" if apath is not None and apath.is_file() else None})
 
+    def _fill_levels(self, track, show: LightShow) -> None:
+        """Efectos que siguen el tema (melodía, golpes, redoble) puestos a mano: su dibujo sale del análisis."""
+        from .patterns import PATTERN_FX
+        from .show import fill_levels
+        if not any(e.fx in PATTERN_FX and not e.params.get("levels") for e in show.events):
+            return
+        analysis = self._analyze(track)
+        if analysis is not None:
+            show.events = fill_levels(sorted(show.events, key=lambda e: e.beat), analysis)
+
     def _show(self, method: str, track, rest: list[str], body: bytes | None):
         if method == "GET" and not rest:
             old = self.manager.store.load(track.id)
@@ -236,6 +246,7 @@ class EditorApi:
         if method == "PUT" and not rest:
             show = parse_show(track.id, body)
             show.title = show.title or track.display
+            self._fill_levels(track, show)
             self.manager.save(show)
             return _json(200, show_payload(show))
         if method == "POST" and rest == ["regenerate"]:

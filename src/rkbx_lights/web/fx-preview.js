@@ -19,8 +19,11 @@
   };
   // Colores de ejemplo para $primary / $secondary / $accent (en la app salen de la tonalidad del tema)
   const PALETTE = { primary: "#ff6a00", secondary: "#ffb020", accent: "#ff2d55" };
-  const BEAT = new Set(["pulse", "alternate", "chase", "wave", "twinkle"]);
-  const OVERLAY = new Set(["flash", "strobe", "rainbow", "build", "prebuild", "follow"]);
+  const BEAT = new Set(["pulse", "alternate", "chase", "wave", "twinkle", "melody", "kicks"]);
+  const OVERLAY = new Set(["flash", "strobe", "rainbow", "build", "prebuild", "follow", "roll"]);
+  // Dibujo de muestra de los efectos que siguen el tema (en la app sale del análisis de cada uno)
+  const SAMPLE = { melody: "3579bdfdb975468acefeca86432123457acefedca87654321", kicks: "f000000f00f00000f00000f000f000f0" };
+  const digits = (t, fx) => [...String(t && t !== "track" ? t : SAMPLE[fx] || "")].map((c) => parseInt(c, 16)).filter((v) => v >= 0);
 
   function parse(c, dflt, pal) {
     if (Array.isArray(c) && c.length >= 3) return c.slice(0, 3).map(Number);
@@ -74,6 +77,7 @@
       beats: num(p.beats, 0), hz: num(p.hz, 12), period: num(p.period_ms, 4000), density: num(p.density, 0.15),
       speed: num(p.speed, 0.5), endBeats: num(p.end_beats, 0.5),
       accelBeats: p.accel_beats === undefined ? 2 : num(p.accel_beats, 2),
+      levels: digits(p.levels, fx),
       strobeBeats: p.strobe_beats === undefined ? 0.5 : num(p.strobe_beats, 0.5),
     };
   }
@@ -113,6 +117,21 @@
         return step % m.zones.length === zone.rank ? scale(st.color([255, 120, 0]), lo + (1 - lo) * (1 - ph))
                                                     : scale(st.color([255, 120, 0]), off);
       }
+      case "melody": {       // el brillo sigue la melodía
+        const beat = t / beatMs, q = Math.max(0, beat * 4 - 0.5), i = Math.floor(q), lv = st.levels, n = lv.length;
+        const v = (lv[i % n] * (1 - q + i) + lv[(i + 1) % n] * (q - i)) / 15, lo = st.floor >= 0 ? st.floor : 0.08;
+        const c = st.color([0, 80, 255]);
+        return scale(mix(st.color2(c), c, 0.5 + 0.5 * Math.sin(2 * Math.PI * (px.x - beat / 16))), lo + (1 - lo) * v * v);
+      }
+      case "kicks": {        // la luz salta en los golpes de verdad
+        const q = Math.max(0, t / beatMs * 4), i = Math.floor(q), lv = st.levels, lo = st.floor >= 0 ? st.floor : 0.05;
+        const c = st.color([150, 0, 255]);
+        for (let k = 0; k < 4 && k <= i; k++) {
+          const v = lv[(i - k) % lv.length];
+          if (v) return scale((i - k) % 4 ? st.color2(c) : c, lo + (1 - lo) * v / 15 * Math.max(0, 1 - (q - i + k) / 3.2) ** 2);
+        }
+        return scale(c, lo);
+      }
       default: return [0, 0, 0];      // off y desconocidos
     }
   }
@@ -120,7 +139,7 @@
   function color(st, m, px, now) {
     if (!OVERLAY.has(st.fx)) return baseColor(st, m, px, now);
     const base = baseColor(st.base, m, px, now);
-    const dur = st.dur || ({ flash: 200, strobe: 1000, rainbow: 4000, build: 8000, prebuild: 16000 })[st.fx]
+    const dur = st.dur || ({ flash: 200, strobe: 1000, rainbow: 4000, build: 8000, prebuild: 16000, roll: 8 * 60000 / (st.bpm || 124) })[st.fx]
       || 4 * 60000 / (st.bpm || 124);
     const p = (now - st.start) / dur;
     if (p < 0 || p >= 1) return base;
@@ -143,6 +162,14 @@
           : flat / t0 + (Math.abs(T1 - t0) < 1 ? (e - flat) / t0 : acc / (T1 - t0) * Math.log((t0 + (T1 - t0) * (e - flat) / acc) / t0));
         const d = (((laps % 1) - px.x) % 1 + 1) % 1;
         return d < 0.3 ? scale(st.color([255, 255, 255]), Math.pow(1 - d / 0.3, 2)) : [0, 0, 0];
+      }
+      case "roll": {         // redoble: los golpes de cada beat, cada vez más luces
+        const x = (now - st.start) / (60000 / (st.bpm || 124)), b = Math.floor(x), lv = st.levels;
+        const r = lv.length ? lv[Math.min(b, lv.length - 1)] : p < 0.4 ? 1 : p < 0.7 ? 2 : p < 0.9 ? 4 : 8;
+        if (!r) return [0, 0, 0];
+        const s = (x - b) * r, k = Math.floor(s);
+        return hash(Math.floor(px.k / 2) * 3.7 + (b * 16 + k) * 1.91) < 0.5 + 0.5 * p
+          ? scale(st.color([255, 255, 255]), Math.pow(1 - s + k, 1.5) * (0.55 + 0.45 * p)) : [0, 0, 0];
       }
       case "prebuild": {
         const th = hash(px.k * 5.31 + 97) * 0.95;       // luz a luz, al azar

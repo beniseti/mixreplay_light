@@ -75,7 +75,11 @@ const FX = [
   ["prebuild", "Carga", "99696311", "dur_ms=8000", 1, 0, 0],
   ["build", "Subida", "12345689", "dur_ms=8000", 1, 1, 0],
   ["build_light", "Subida suave", "11223344", "dur_ms=8000", 1, 1, 0],
-  ["follow", "Seguir", "11111369", "dur_ms=4000 beats=2 accel_beats=3 end_beats=0.5 strobe_beats=1", 1, 1, 0]];
+  ["follow", "Seguir", "11111369", "dur_ms=4000 beats=2 accel_beats=3 end_beats=0.5 strobe_beats=1", 1, 1, 0],
+  // En la app el dibujo (levels) sale de cada tema; aquí, uno de muestra
+  ["melody", "Melodía", "24688642", "levels=3579bdfdb975468acefeca864321", 2, 1, 1],
+  ["kicks", "Golpes", "91191911", "levels=f000000f00f00000f00000f000f000f0", 2, 1, 1],
+  ["roll", "Redoble", "91919999", "dur_ms=4000 levels=11222244", 1, 1, 0]];
 // Lo elegido se recuerda en este navegador
 let mem = {};
 try { mem = JSON.parse(localStorage.getItem("luces")) || {}; } catch (e) {}
@@ -97,7 +101,7 @@ function params(text) {
   text.split(/\s+/).forEach(p => {
     const i = p.indexOf("="); if (i < 1) return;
     const v = p.slice(i + 1);
-    out[p.slice(0, i)] = v !== "" && !isNaN(v) ? Number(v) : v;
+    out[p.slice(0, i)] = v !== "" && !isNaN(v) && p.slice(0, i) !== "levels" ? Number(v) : v;   // levels: cifras, tal cual
   });
   return out;
 }
