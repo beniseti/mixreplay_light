@@ -43,6 +43,9 @@ class MixxxConfig:
     db_path: str | None = None            # None = %LOCALAPPDATA%\Mixxx\mixxxdb.sqlite
     midi_port: str = "MixReplay"          # puerto MIDI virtual (loopMIDI) al que envía el mapeo
     copy_before_open: bool = True
+    # "memory" (por defecto: lee los controles de la memoria de Mixxx, sin instalar nada) o
+    # "midi" (mapeo MixReplay.js + puerto MIDI virtual, como antes)
+    live_source: str = "memory"
 
 
 @dataclass

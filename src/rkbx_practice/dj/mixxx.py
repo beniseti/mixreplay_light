@@ -351,7 +351,10 @@ class MixxxBackend(DjBackend):
         return open_mixxx_library(path, cfg.dj.mixxx.copy_before_open)
 
     def make_source(self, cfg: AppConfig, library: InMemoryLibrary | None):
-        return MixxxSource(cfg, library)
+        if getattr(cfg.dj.mixxx, "live_source", "memory") == "midi":
+            return MixxxSource(cfg, library)
+        from .mixxx_memory import MixxxMemorySource
+        return MixxxMemorySource(cfg, library)
 
     def grid_key(self, track):
         return f"{TRACK_PREFIX}{track.id}"

@@ -414,6 +414,7 @@ def test_controller_uses_library_backend(tmp_path):
 
     cfg = AppConfig()
     cfg.dj.software = "mixxx"
+    cfg.dj.mixxx.live_source = "midi"            # el mapeo; por defecto se lee la memoria de Mixxx
     cfg.dj.mixxx.db_path = str(_mixxx_db(tmp_path / "mixxxdb.sqlite"))
     cfg.history.dir = str(tmp_path / "history")
     lib = load_library(cfg)
