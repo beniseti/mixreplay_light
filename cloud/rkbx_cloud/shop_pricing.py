@@ -39,6 +39,7 @@ from typing import Any
 # complemento de luces: un test comprueba que coinciden).
 MAX_STRIPS = 8            # tiras por placa
 MAX_BOARDS = 4
+MAX_PARTS = 8             # partes por tira (como layout.js)
 MAX_TOTAL_STRIPS = 32
 # Avisos de que un controlador pasa de lo que admite: con uno de estos no se puede guardar el presupuesto
 # (decisión del usuario, 23 diciembre 2026). `power_limited` no: el firmware se limita solo.
@@ -568,6 +569,9 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
         piece = printing["piece_cm"]
         return math.ceil(real_m * 100 / piece - 1e-6) * piece / 100 if fin["printed"] else real_m
 
+    def strip_profile(real_m: float, parts: int, fin: dict) -> float:
+        return parts * profile_m(real_m / parts, fin)       # cada parte separada, con sus piezas enteras
+
     strips_out: list[dict] = []
     by_ctrl: dict[int, list[dict]] = {c: [] for c in range(n_ctrl)}
     fin_m: dict[str, float] = {}                    # metros de cada perfil
@@ -585,7 +589,11 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
         tramos, curves = ([round(want_cm, 1)], []) if shape == "text" else _segments(shape, s, want_cm)
         if shape in ("path", "chain"):              # manda la figura, no `length_cm`
             want_cm, has_leds = sum(tramos), False
-        n_cuts = max(1, math.ceil(want_cm / 100 / cut_m - 1e-6))
+        # Partes de una recta separadas por cable: cada una se corta y se imprime por su lado
+        segments = max(1, int(_float(s.get("segments"), 1)))
+        gap_cm = max(0.0, _float(s.get("gap_cm"), 0.0)) if segments > 1 and shape != "text" else 0.0
+        parts = min(MAX_PARTS, segments) if gap_cm > 0 and shape in STRAIGHT else 1
+        n_cuts = parts * max(1, math.ceil(want_cm / parts / 100 / cut_m - 1e-6))
         leds = n_cuts * cut
         pixels, real_m = leds // ppx, leds / per_m
         fin = _finish(settings, s.get("finish"), fin_default)
@@ -593,15 +601,14 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
             fin = basic
         # El perfil impreso va en piezas de 15 cm enteras (decisión del usuario, 20 diciembre 2026)
         n_letters = sum(c != " " for c in text)
-        prof_m = 0.0 if shape == "text" else profile_m(real_m, fin)
+        prof_m = 0.0 if shape == "text" else strip_profile(real_m, parts, fin)
         fin_m[fin["id"]] = fin_m.get(fin["id"], 0.0) + prof_m
         grams = ((prof_m * grams_m if fin["printed"] else 0.0) + (printing["base_grams"] if shape == "vline" else 0.0)
                  + n_letters * (printing["letter_grams"] + printing["letter_diffuser_grams"]))
-        segments = max(1, int(_float(s.get("segments"), 1)))
         ctrl = int(_float(s.get("controller"), 0))
         row = {"index": i + 1, "shape": shape, "requested_cm": round(want_cm, 1),
                "length_cm": round(real_m * 100, 1), "leds": leds, "pixels": pixels,
-               "layout_pixels": leds_layout, "segments": segments, "watts": round(real_m * st["watts_per_m"], 1),
+               "layout_pixels": leds_layout, "segments": segments, "parts": parts, "gap_cm": gap_cm, "watts": round(real_m * st["watts_per_m"], 1),
                "tramos": [round(x, 1) for x in tramos], "finish": fin["id"], "finish_label": _label(fin, lang),
                "printed": fin["printed"], "letters": n_letters, "text": text, "profile_cm": round(prof_m * 100, 1), "grams": round(grams, 1), "print_cost": _r2(grams * per_g)}
         strips_out.append(row)
@@ -640,7 +647,7 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
                 cart.add("printed", _label(fin, lang), "m", m, grams_m * per_g, printing["margin_pct"],
                          printing["price_per_m"], kind="finish", url=fin.get("url") or printing.get("url"))
             cart.add_part(fin["part"], m, "finish", fin.get("url"))    # sin enlace propio, el del artículo
-            caps += fin["end_caps_per_strip"] * len(own)
+            caps += fin["end_caps_per_strip"] * sum(r["parts"] for r in own)
             clips += math.ceil(fin["clips_per_m"] * m - 1e-6)
         cart.add("printed_base", "Printed base for the vertical strip" if lang == "en" else
                  "Base impresa de la tira vertical", "ud", sum(r["shape"] == "vline" for r in rows),
@@ -661,10 +668,9 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
         # Cable entre partes (gap_cm): metros de cable y conectores en cada unión
         joints, gap_m = 0, 0.0
         for r in rows:
-            gap = max(0.0, _float(raw[r["index"] - 1].get("gap_cm"), 0.0))
-            if gap > 0 and r["segments"] > 1:
+            if r["gap_cm"] > 0:
                 joints += r["segments"] - 1
-                gap_m += gap / 100 * (r["segments"] - 1)
+                gap_m += r["gap_cm"] / 100 * (r["segments"] - 1)
         cart.add_part(cb["connector_part"], cb["connectors_per_strip"] * len(rows)
                       + cb.get("connectors_per_joint", 2) * joints, "cable")
         cart.add_part(cb["cable_part"], cb["cable_m_per_strip"] * len(rows) + gap_m, "cable")
@@ -723,7 +729,7 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
                     continue
                 sums = {}
                 for f in settings["finishes"]:
-                    alt = {**r, "finish": f["id"], "profile_cm": round(profile_m(r["length_cm"] / 100, f) * 100, 1)}
+                    alt = {**r, "finish": f["id"], "profile_cm": round(strip_profile(r["length_cm"] / 100, r["parts"], f) * 100, 1)}
                     other = _Cart(settings, lang)
                     fill(other, chunk[:k] + [alt] + chunk[k + 1:], psu, mic)
                     sums[f["id"]] = sum(line["total"] for line in other.result())

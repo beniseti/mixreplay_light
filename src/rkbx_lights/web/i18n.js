@@ -162,6 +162,8 @@ export const EN = {
   "La curva o la esquina se dobla hacia el lado contrario": "The curve or corner bends the other way",
   "Largo de la tira": "Strip length",
   "Cable entre partes": "Cable between parts",
+  "{n} partes de {cm} cm": "{n} parts of {cm} cm",
+  "{n} partes de {cm} cm · {total} cm con los cables": "{n} parts of {cm} cm · {total} cm with the cables",
   "Lo que mide el cable que une cada parte con la siguiente (0 = pegadas).": "Length of the cable joining each part to the next (0 = no gap).",
   "Si las partes van separadas, el largo del cable que une cada parte con la siguiente. 0 = las partes van pegadas (es una tira seguida).":
     "If the parts are apart, the length of the cable joining each part to the next. 0 = the parts touch (it's one continuous strip).",

@@ -84,5 +84,10 @@
  "<label class=\"f\">Texto<input": "<label class=\"f\">Text<input",
  "<label class=\"f\">Se ilumina<select": "<label class=\"f\">Lights up<select",
  ">Letra a letra</option>": ">Letter by letter</option>",
- ">Todo el texto a la vez</option>": ">The whole text at once</option>"
+ ">Todo el texto a la vez</option>": ">The whole text at once</option>",
+ "${n} partes de ${cm(L / n)} cm, con ${cm(gap)} cm de cable entre ellas: ${cm(L + gap * (n - 1))} cm en total": "${n} parts of ${cm(L / n)} cm, with ${cm(gap)} cm of cable between them: ${cm(L + gap * (n - 1))} cm in total",
+ ">Partes<input": ">Parts<input",
+ "Trozos iguales; cada uno puede llevar su propio efecto": "Equal sections; each one can have its own effect",
+ ">Cable entre partes (cm)<input": ">Cable between parts (cm)<input",
+ "0 = van pegadas": "0 = joined together"
 }

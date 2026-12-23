@@ -508,7 +508,8 @@ function measures(s, raw) {
   if (s.shape === "corner") { const k = Number(raw.split) || .5; return `${cm(s.length_cm * k)} + ${cm(s.length_cm * (1 - k))}`; }
   if (s.shape === "rect") { const k = Number(raw.ratio) || 2, h = s.length_cm / (2 * (k + 1)); return `${cm(h * k)} × ${cm(h)}`; }
   const parts = s.tramos.length > 1 ? s.tramos.map(cm).join(" + ") : cm(s.length_cm);
-  return parts + (s.shape === "arc" ? ` · ${deg(raw.bend || 180)}` : "");
+  const n = s.segments, gap = s.gap_cm ? ` · ${num(n)} partes de ${cm(s.length_cm / n)} con ${cm(s.gap_cm)} de cable entre ellas` : "";
+  return parts + (s.shape === "arc" ? ` · ${deg(raw.bend || 180)}` : "") + gap;
 }
 function quoteDetail(q) {
   const r = q.result, t = r.totals, c = q.client, strips = (q.layout && q.layout.strips) || [];

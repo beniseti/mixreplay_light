@@ -42,6 +42,25 @@ export function trace(s, W, D) {
   return Array.from({length: n + 1}, (_, i) => place(shapeLocal(g, i / n)));
 }
 
+// Trozos con luces de un recorrido: uno solo o, si las partes van separadas por cable (gap_cm), uno por parte
+export function litParts(s, pts) {
+  const n = Math.max(1, s.segments || 1), gap = Number(s.gap_cm) || 0, lit = Number(s.length_cm) || (Number(s.leds) || 14) * 5;
+  if (n < 2 || gap <= 0 || pts.length < 2 || s.shape === "chain" || s.shape === "path" || s.shape === "text") return [pts];
+  const at = [0];
+  for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const k = at[at.length - 1] / (lit + gap * (n - 1));
+  const point = (d) => {
+    let i = 1;
+    while (i < pts.length - 1 && at[i] < d) i++;
+    const f = at[i] > at[i - 1] ? (d - at[i - 1]) / (at[i] - at[i - 1]) : 0;
+    return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f];
+  };
+  return Array.from({length: n}, (_, j) => {
+    const a = j * (lit / n + gap) * k, b = a + lit / n * k;
+    return [point(a), ...pts.filter((_, i) => at[i] > a && at[i] < b), point(b)];
+  });
+}
+
 // n puntos repartidos por igual a lo largo de un recorrido
 export function along(pts, n) {
   const at = [0];

@@ -150,9 +150,12 @@
         <select id="zones"><option value="1" data-i18n>Letra a letra</option><option value="0" data-i18n>Todo el texto a la vez</option></select></label>
       <label class="field" id="lengthField"><span data-i18n>Largo de la tira</span>
         <span class="row"><input type="number" id="length" min="5" max="2000" step="5"><span class="unit">cm</span></span></label>
+      <label class="field" id="partsField"><span data-i18n>Partes</span>
+        <input type="number" id="parts" min="1" max="8" step="1" data-i18n-title="En cuántos trozos iguales se divide la tira. Cada trozo puede tener su propio efecto."></label>
       <label class="field" id="gapField"><span data-i18n>Cable entre partes</span>
         <span class="row"><input type="number" id="gap" min="0" max="1000" step="5"><span class="unit">cm</span></span>
         <small class="dim" data-i18n>Lo que mide el cable que une cada parte con la siguiente (0 = pegadas).</small></label>
+      <p class="dim small" id="partsInfo"></p>
       <label class="field"><span data-i18n>Altura desde el suelo</span>
         <span class="row"><input type="number" id="height" min="0" max="2000" step="10"><span class="unit">cm</span></span>
         <small class="dim" data-i18n>Para tiras en la pared o el techo. Una tira vertical sube desde aquí.</small></label>
@@ -468,8 +471,14 @@ function showPanel() {
     $("textField").hidden = $("zonesField").hidden = !isText;
     $("lengthField").hidden = isText;
     if (isText) { $("text").value = s.text || ""; $("zones").value = (s.segments || 1) > 1 ? "1" : "0"; }
-    $("gapField").hidden = isText || (s.segments || 1) <= 1;
-    $("gap").value = Math.round(Number(s.gap_cm) || 0);
+    const parts = s.segments || 1, gap = Math.round(Number(s.gap_cm) || 0), lit = Number(s.length_cm) || s.leds * 5;
+    $("partsField").hidden = isText;
+    $("parts").max = maxParts(s);
+    $("parts").value = parts;
+    $("gapField").hidden = $("partsInfo").hidden = isText || parts <= 1;
+    $("gap").value = gap;
+    $("partsInfo").textContent = t(gap ? "{n} partes de {cm} cm · {total} cm con los cables" : "{n} partes de {cm} cm",
+                                   { n: parts, cm: Math.round(lit / parts * 10) / 10, total: Math.round(lit + gap * (parts - 1)) });
   } else if (isObj) {
     const o = L.objects[fi], [w, d] = LY.objectSize(o);
     $("angleInfo").textContent = t("Girada {deg}°", { deg: Math.round((o.angle || 0) * 10) / 10 });
@@ -506,6 +515,8 @@ $("text").onchange = () => onStrip(s => {
   if (n !== old) { s.leds = n * 10; if (s.segments > 1) s.segments = Math.min(8, n); }
 });
 $("zones").onchange = () => onStrip(s => { s.segments = $("zones").value === "1" ? Math.min(8, LY.textLetters(s.text).length) : 1; });
+const maxParts = (s) => Math.max(1, Math.min(LY.MAX_SEGMENTS, s.leds, LY.MAX_ZONES - LY.totalZones(L) + s.segments));
+$("parts").onchange = () => onStrip(s => { s.segments = Math.max(1, Math.min(maxParts(s), Math.round(num("parts")) || 1)); });
 $("gap").onchange = () => onStrip(s => { s.gap_cm = Math.max(0, Math.min(1000, num("gap") || 0)); if (!s.gap_cm) delete s.gap_cm; });
 $("height").onchange = () => onStrip(s => { s.z = Math.max(0, Math.min(2000, num("height") || 0)) / 100; });
 function onObjSize() {

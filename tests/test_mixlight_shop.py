@@ -444,6 +444,21 @@ def test_cable_between_parts_adds_cable_and_connectors():
     assert qty(b, "connector") - qty(a, "connector") == 4
 
 
+def test_separated_parts_are_cut_and_printed_one_by_one():
+    """Pedido del usuario (23 dic 2026): una recta en partes separadas por cable. Cada parte lleva sus piezas."""
+    st = settings()
+
+    def strip(**kw):
+        return sp.quote({"strips": [{"length_cm": 200, **kw}]}, None, st)["strips"][0]
+    whole, joined, apart = strip(), strip(segments=4), strip(segments=4, gap_cm=20)
+    assert whole["profile_cm"] == joined["profile_cm"] == 210 and joined["parts"] == 1
+    assert (apart["parts"], apart["gap_cm"], apart["length_cm"], apart["profile_cm"]) == (4, 20, 200, 240)      # 4 × 60
+    assert strip(gap_cm=20)["gap_cm"] == 0                                 # una sola parte: no hay cable
+    alu = next(f["id"] for f in st["finishes"] if not f["printed"])
+    q = sp.quote({"strips": [{"length_cm": 180, "segments": 4, "gap_cm": 20, "finish": alu}]}, None, st)
+    assert sum(l["qty"] for l in q["lines"] if l["key"] == "part:end_cap") == 8      # dos tapas por parte
+
+
 def test_densities_and_old_120_upgraded():
     """Decisión del usuario (20 dic 2026): no hay tiras de 120 LED/m, son de 144."""
     assert [t["leds_per_m"] for t in sp.DEFAULT_SETTINGS["strip_types"]] == [30, 60, 144]
