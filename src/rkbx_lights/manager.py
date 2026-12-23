@@ -77,24 +77,31 @@ class LightsManager:
 
     # --- rejillas: las del programa de DJ y, si no tiene, las estimadas del audio -------
     def grid_now(self, key: str | None):
-        """Para el bucle en vivo (sin esperar): rejilla del programa o, si no hay, la estimada al
-        analizar el audio del tema (`analyze_audio`)."""
-        if key and self._twin_grids:
-            g = self._twin_grids.get(_norm_key(key))
-            if g is None:
-                finder = getattr(self.library, "track_by_file_path", None)
-                t = finder(key) if finder is not None else None
-                g = self._twin_grids.get(_norm_key(t.id)) if t is not None else None
+        """Para el bucle en vivo (sin esperar). Primero la rejilla con la que se hizo el archivo de
+        efectos (sus eventos van en beats de ESA rejilla): la de otro programa o la estimada del audio,
+        aunque el programa de DJ tenga la suya (p. ej. Mixxx analiza el tema más tarde). Si no, la suya."""
+        for grids in (self._twin_grids, self._audio_grids):
+            g = self._lookup_grid(grids, key)
             if g is not None:
                 return g
-        g = self.grids.get_nowait(key)
-        if g is None and key and self._audio_grids:
-            g = self._audio_grids.get(_norm_key(key))
-            if g is None:                     # rutas de Serato sin letra de unidad, file://…
-                finder = getattr(self.library, "track_by_file_path", None)
-                t = finder(key) if finder is not None else None
-                g = self._audio_grids.get(_norm_key(t.id)) if t is not None else None
+        return self.grids.get_nowait(key)
+
+    def _lookup_grid(self, grids: dict[str, object], key: str | None):
+        if not key or not grids:
+            return None
+        g = grids.get(_norm_key(key))
+        if g is None:                         # rutas de Serato sin letra de unidad, file://…
+            finder = getattr(self.library, "track_by_file_path", None)
+            t = finder(key) if finder is not None else None
+            g = grids.get(_norm_key(t.id)) if t is not None else None
         return g
+
+    def _live_keys(self, track: Track) -> list[str]:
+        """Claves con las que el directo puede pedir la rejilla de un tema. Incluye la del programa de
+        DJ (`mixxx:<id>`): sin ella, con Mixxx no se encontraba nunca (visto en real)."""
+        backend = self._backend()
+        own = backend.grid_key(track) if backend is not None else None
+        return [_norm_key(k) for k in (track.path, track.id, track.analysis_path, own) if k]
 
     def _backend(self):
         from rkbx_practice.dj import get_backend
@@ -156,9 +163,28 @@ class LightsManager:
     def _remember_audio_grid(self, track: Track, grid, base) -> None:
         if base is not None:
             return                                   # ya hay rejilla del programa
-        for key in (track.path, track.id):
-            if key:
-                self._audio_grids[_norm_key(key)] = grid
+        for key in self._live_keys(track):
+            self._audio_grids[key] = grid
+
+    def _cached_audio_grid(self, track_id: str):
+        import json
+        from .analysis import analysis_from_dict
+        try:
+            data = json.loads((self.store.dir / "_audio" / self.store.path(track_id).name)
+                              .read_text(encoding="utf-8"))
+            a = analysis_from_dict(data["analysis"])
+        except (OSError, ValueError, KeyError):
+            return None
+        return a.grid if a is not None else None
+
+    def _restore_audio_grid(self, track: Track) -> None:
+        """Archivo de efectos ya guardado de un tema sin análisis del programa: se recupera la rejilla
+        estimada del audio con la que se hizo (si no, tras reiniciar la app no habría rejilla)."""
+        if self.anlz_path(track) or not self.cfg.lights.audio_fallback:
+            return
+        cache = self.store.dir / "_audio" / self.store.path(track.id).name
+        if cache.exists() or self._backend_grid(track) is None:
+            self.audio_analysis(track)
 
     def analyze(self, track: Track) -> TrackAnalysis | None:
         path = self.anlz_path(track)
@@ -197,18 +223,16 @@ class LightsManager:
         return self.twins
 
     def _use_twin_grid(self, track: Track, twin) -> None:
-        """Los eventos del archivo de otro programa van en beats de SU rejilla: se usa esa."""
-        if not twin.anlz:
-            return
+        """Los eventos del archivo de otro programa van en beats de SU rejilla: se usa esa (la de
+        Rekordbox o, si no, la estimada del audio que se guardó con ese archivo)."""
         from rkbx_practice.library.anlz import read_beat_grid
         try:
-            grid = read_beat_grid(twin.anlz)
+            grid = read_beat_grid(twin.anlz) if twin.anlz else self._cached_audio_grid(str(twin.track.id))
         except Exception:  # noqa: BLE001
             grid = None
         if grid is not None:
-            for key in (track.path, track.id, track.analysis_path):
-                if key:
-                    self._twin_grids[_norm_key(key)] = grid
+            for key in self._live_keys(track):
+                self._twin_grids[key] = grid
 
     def from_other_program(self, track: Track, save: bool = True, files_only: bool = False) -> LightShow | None:
         """Archivo de efectos del mismo tema hecho con otro programa o, si no hay, generado con el
@@ -278,6 +302,8 @@ class LightsManager:
                     self.problems[track.id] = ("el tema no tiene ruta de análisis en master.db" if rekordbox
                                                else "el tema no tiene análisis ni se pudo analizar su audio")
                 log.warning("Luces: %s: %s", track.display, self.problems[track.id])
+        else:
+            self._restore_audio_grid(track)
         with self._lock:
             self._shows[track.id] = show
         return show

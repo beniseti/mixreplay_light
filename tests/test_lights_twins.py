@@ -105,3 +105,57 @@ def test_editor_api_decodes_track_ids_with_colon():
     api._track = lambda tid: seen.append(tid)
     api.handle("GET", "/api/show/s4%3A91")
     assert seen == ["s4:91"]
+
+
+def test_mixxx_track_without_grid_uses_the_grid_of_the_light_show(tmp_path, monkeypatch):
+    """Visto en real: con Mixxx (tema sin analizar allí) las luces se quedaban en «leyendo la rejilla
+    de beats»: la rejilla de Rekordbox se guardaba por la ruta y el directo la pide como `mixxx:<id>`."""
+    from rkbx_lights.show import LightEvent, LightShow
+    from rkbx_lights.twins import TwinFinder
+    path = "Z:/Musica/Hey Baby.wav"
+    mixxx = InMemoryLibrary([Track.build(id="95", title="Hey Baby", path=path)], [], {})
+    mixxx.dj_backend = "mixxx"
+    rekordbox = InMemoryLibrary([Track.build(id="100", title="Hey Baby", path=path, bpm=134.0,
+                                             analysis_path="/PIONEER/USBANLZ/P1/0001/ANLZ0000.DAT")], [], {})
+    cfg, mgr = _manager(tmp_path, mixxx, analyzer=lambda p: None)
+    mgr.twins = TwinFinder(cfg, "mixxx", {"rekordbox": rekordbox})
+    grid = object()
+    monkeypatch.setattr("rkbx_practice.library.anlz.read_beat_grid", lambda p: grid)
+    mgr.store.save(LightShow("100", "Hey Baby", [LightEvent(beat=33, label="drop", fx="chase", params={})]))
+    assert mgr.load_or_generate(mixxx.track("95")) is not None
+    assert mgr.grid_now("mixxx:95") is grid
+    # Aunque Mixxx lo analice después: los eventos van en beats de la rejilla de Rekordbox
+    mgr.grids._cache["mixxx:95"] = object()
+    assert mgr.grid_now("mixxx:95") is grid
+
+
+def test_mixxx_keeps_the_audio_grid_after_restarting(tmp_path):
+    from test_audio_analysis import synth_track
+    wav = synth_track(tmp_path / "Tema.wav")
+    mixxx = InMemoryLibrary([Track.build(id="7", title="Tema", path=str(wav))], [], {})
+    mixxx.dj_backend = "mixxx"
+    for _ in range(2):                                   # la segunda vez, el archivo ya está guardado
+        cfg, mgr = _manager(tmp_path, mixxx, analyzer=lambda p: None)
+        cfg.lights.share_between_programs = False
+        assert mgr.load_or_generate(mixxx.track("7")) is not None
+        assert mgr.grid_now("mixxx:7") is not None
+
+
+def test_empty_deck_with_the_fader_up_does_not_lead():
+    """En Mixxx los faders están arriba al abrir: un deck vacío no puede quitar el mando al que suena."""
+    from datetime import datetime
+    from rkbx_practice.config import load_config
+    from rkbx_practice.state import DeckState, LiveSnapshot
+    from rkbx_lights.config import ensure_config
+    from rkbx_lights.engine import LightsEngine
+    cfg = load_config(None)
+    ensure_config(cfg)
+    eng = LightsEngine(cfg.lights, cfg.mixer, cfg.detection, shows=lambda t: None, grids=lambda p: None,
+                       send=lambda c: True)
+    eng.enabled = True
+    playing = DeckState(deck=1, track_path="mixxx:95", track_id="95", bpm=150.0, position_s=10.0, fader=1.0,
+                        playing=True)
+    empty = [DeckState(deck=n, fader=1.0, eq_low=1.0) for n in (2, 3, 4)]
+    for k in range(3):
+        eng.update(LiveSnapshot(k * 0.02, datetime.now(), (playing, *empty)))
+    assert eng.lead_deck == 1

@@ -195,8 +195,12 @@ class LightsEngine:
             self._mode = None
             return []
         # Solo cuenta lo que suena: un deck parado con el fader arriba no manda (visto en real).
-        volumes = {d.deck: (0.0 if d.playing is False else effective_volume(d, snap.mixer, self.mixer))
-                   for d in snap.decks}
+        # Tampoco un deck vacío: en Mixxx los faders están arriba al abrir y quitaba el mando al que suena.
+        volumes = {d.deck: effective_volume(d, snap.mixer, self.mixer) for d in snap.decks}
+        for d in snap.decks:
+            empty = not (d.track_id or d.track_path) and volumes[d.deck] is not None
+            if d.playing is False or empty:
+                volumes[d.deck] = 0.0
         lead = self.lead.update(snap.t, volumes, snap.decks)
         self.lead_deck = lead
         if lead is None:
