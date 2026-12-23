@@ -196,10 +196,23 @@ def read_mixxx_grid(db_path: Path, track_id: str) -> BeatGrid | None:
 
 class MixxxMatcher:
     """Reconoce el tema cargado: ruta o título+artista si llegan (Mixxx 2.7); si no, duración +
-    BPM del archivo + tonalidad. Si hay varios temas distintos que encajan, no elige ninguno."""
+    BPM del archivo + tonalidad. Con varios que encajan (visto en real: muchos temas duran lo mismo y casi
+    ninguno tiene BPM en Mixxx) manda el archivo que Mixxx tiene abierto (`is_open`, si se da) y, si no se
+    sabe, el que dure exactamente lo mismo. Si aún hay varios temas distintos, no elige ninguno."""
 
-    def __init__(self, library: InMemoryLibrary | None):
+    NEAR_S = 1.5          # la duración guardada de un MP3 puede no ser la real: solo vale si está abierto
+    MAX_CHECKS = 40
+
+    def __init__(self, library: InMemoryLibrary | None,
+                 is_open: Callable[[str], bool | None] | None = None):
         self.library = library
+        self.is_open = is_open
+
+    def _opened(self, cands: list[Track], d: MixxxDeckData) -> list[Track]:
+        if self.is_open is None:
+            return []
+        near = sorted(cands, key=lambda t: abs(t.duration_s - d.duration_s))[:self.MAX_CHECKS]
+        return [t for t in near if t.path and self.is_open(t.path)]
 
     def match(self, d: MixxxDeckData, text: dict[str, str]) -> Track | None:
         lib = self.library
@@ -224,6 +237,14 @@ class MixxxMatcher:
         keys = getattr(lib, "key_ids", {})
         if len(cands) > 1 and d.key_id:
             cands = [t for t in cands if keys.get(t.id) in (None, 0, d.key_id)] or cands
+        if not cands and not text:
+            cands = self._opened([t for t in lib.all_tracks() if t.duration_s is not None
+                                  and abs(t.duration_s - d.duration_s) <= self.NEAR_S], d)
+        elif len(cands) > 1:
+            cands = self._opened(cands, d) or cands
+        if len(cands) > 1:
+            cands = [t for t in cands if t.duration_s is not None
+                     and abs(t.duration_s - d.duration_s) <= 0.001] or cands
         if not cands:
             return None
         names = {(t.title.lower(), t.artist.lower()) for t in cands}

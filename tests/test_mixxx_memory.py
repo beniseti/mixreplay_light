@@ -76,6 +76,7 @@ def _controls(loaded_deck: int = 1) -> dict[tuple[str, str], float]:
 
 class FakeProc:
     version = "2.5.6.0"
+    pid = 42
 
     def __init__(self, access):
         self.access, self.alive = access, True
@@ -87,12 +88,13 @@ class FakeProc:
         self.alive = False
 
 
-def _source(mem):
-    lib = InMemoryLibrary([Track.build(id="95", title="Hey Baby", path="Z:/a.wav", duration_s=220.804)], [], {})
+def _source(mem, tracks=None, users_of=lambda path: None):
+    lib = InMemoryLibrary(tracks or [Track.build(id="95", title="Hey Baby", path="Z:/a.wav",
+                                                 duration_s=220.804)], [], {})
     cfg = AppConfig()
     cfg.rekordbox.decks = 2
     proc = FakeProc(mem)
-    return MixxxMemorySource(cfg, lib, attach=lambda name: proc), proc
+    return MixxxMemorySource(cfg, lib, attach=lambda name: proc, users_of=users_of), proc
 
 
 @pytest.mark.parametrize("offset", [0xB0, 0xC8])      # el de 2.5.6 y otro (versión distinta)
@@ -140,3 +142,64 @@ def test_without_controls_it_says_so():
     with pytest.raises(SourceError):
         src.connect()
     assert not proc.alive
+
+
+def _wait(src, deck=0):
+    import time
+    for _ in range(200):
+        d = src.read().decks[deck]
+        if d.track_path:
+            return d
+        time.sleep(0.01)
+    raise AssertionError("no se ha reconocido el tema")
+
+
+def test_same_length_tracks_are_told_apart_by_the_open_file():
+    """Visto en real: dos temas de la misma duración, sin BPM en Mixxx, y las luces en el efecto básico."""
+    tracks = [Track.build(id="1", title="Uno", path="Z:/uno.mp3", duration_s=220.80),
+              Track.build(id="2", title="Dos", path="Z:/dos.mp3", duration_s=220.80),
+              Track.build(id="3", title="Tres", path="Z:/tres.mp3", duration_s=221.40)]
+    opened = {"Z:/dos.mp3"}
+    mem = FakeMixxx(_controls())
+    src, _ = _source(mem, tracks, users_of=lambda p: {42} if p in opened else {7})
+    src.connect()
+    assert src.read().decks[0].track_id == "2"           # al conectar, en la primera lectura
+    # Mixxx analiza el tema (llega la tonalidad): sigue siendo el mismo, sin huecos
+    mem.set("[Channel1]", "file_key", 6.0)
+    assert src.read().decks[0].track_id == "2"
+    # Otro tema que dura lo mismo: se vuelve a mirar qué archivo está abierto
+    mem.set("[Channel1]", "track_loaded", 0.0)
+    assert src.read().decks[0].track_path is None
+    opened.clear()
+    opened.add("Z:/uno.mp3")
+    mem.set("[Channel1]", "track_loaded", 1.0)
+    assert _wait(src).track_id == "1"
+    # La duración guardada de un MP3 puede no ser exacta: vale si el archivo está abierto
+    opened.clear()
+    opened.add("Z:/tres.mp3")
+    mem.set("[Channel1]", "duration", 221.0)
+    assert _wait(src).track_id == "3"
+
+
+def test_without_open_file_data_the_exact_length_wins():
+    tracks = [Track.build(id="588", title="AEREA", path="Z:/a.wav", duration_s=269.869),
+              Track.build(id="497", title="Avant", path="Z:/b.mp4", duration_s=269.862)]
+    mem = FakeMixxx(_controls())
+    mem.set("[Channel1]", "duration", 269.868639)
+    src, _ = _source(mem, tracks)
+    src.connect()
+    assert src.read().decks[0].track_id == "588"
+
+
+def test_open_files_of_this_process(tmp_path):
+    import os
+    import sys
+    from rkbx_practice.memory.open_files import users_of
+    f = tmp_path / "ñandú 1.wav"
+    f.write_bytes(b"x")
+    if sys.platform != "win32":
+        assert users_of(str(f)) is None
+        return
+    assert os.getpid() not in users_of(str(f))
+    with open(f, "rb"):
+        assert os.getpid() in users_of(str(f))

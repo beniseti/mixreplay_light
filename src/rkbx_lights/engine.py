@@ -233,7 +233,10 @@ class LightsEngine:
         if not self._events:
             # Hasta que se carguen los eventos del tema (o si no tiene): efecto básico.
             self._last_pos = None
+            if d.track_id is None:
+                reason = "unknown"
             self._set_status({
+                "unknown": f"Deck {lead}: no se reconoce el tema (¿está en la biblioteca?) · efecto básico",
                 "no_show": f"Deck {lead}: preparando el archivo de luces (o no hay análisis) · efecto básico",
                 "no_grid": f"Deck {lead}: leyendo la rejilla de beats · efecto básico",
                 "no_fx": f"Deck {lead}: el tema no tiene eventos con efecto · efecto básico",

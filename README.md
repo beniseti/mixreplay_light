@@ -117,7 +117,7 @@ Para Serato (y para Mixxx solo con el mapeo) hace falta el soporte MIDI (depende
   2. `python -m rkbx_practice dj mixxx-install` copia el mapeo a la carpeta de mapeos de Mixxx.
   3. En Mixxx: Preferencias → Controladores → `MixReplay` → Mapeo «MixReplay» → Activado → Aplicar.
      Tu DDJ-FLX4 sigue con su mapeo de siempre.
-  Mixxx 2.5 no da el nombre del tema cargado: la app lo reconoce por duración, BPM y
+  Mixxx 2.5 no da el nombre del tema cargado: la app lo reconoce por el archivo que tiene abierto, su duración, BPM y
   tonalidad; si dos temas distintos coinciden, no tacha ninguno.
 - **Serato DJ 4**: el tema cargado sale del historial (`%APPDATA%\Serato\Library\master.sqlite`,
   ~1 s de retraso) y faders, EQ, TRIM, crossfader, tempo y PLAY de los **mensajes MIDI de la

@@ -24,6 +24,7 @@ from __future__ import annotations
 import logging
 import math
 import struct
+import threading
 import time
 from dataclasses import dataclass
 from typing import Callable, Iterable, Protocol
@@ -260,15 +261,19 @@ class MixxxMemorySource:
     """DeckSource de Mixxx por lectura de memoria: no hay que instalar ni activar nada."""
 
     def __init__(self, cfg: AppConfig, library: InMemoryLibrary | None,
-                 attach: Callable | None = None):
+                 attach: Callable | None = None, users_of: Callable | None = None):
+        from ..memory.open_files import users_of as default_users_of
         from .mixxx import MixxxMatcher
+        self._users_of = users_of or default_users_of
         self.cfg = cfg
         self.decks = cfg.rekordbox.decks
-        self.matcher = MixxxMatcher(library)
+        self.matcher = MixxxMatcher(library, is_open=self._is_open)
         self._attach = attach
         self._proc = None
         self._cmap: ControlMap | None = None
         self._track: dict[int, tuple[tuple, object]] = {}
+        self._matching: dict[int, tuple] = {}      # deck → tema que se está reconociendo (en un hilo)
+        self._first = True
         self.version = "Mixxx"
 
     @property
@@ -294,22 +299,58 @@ class MixxxMemorySource:
             proc.close()
             raise SourceError(f"No se pueden leer los datos de Mixxx: {exc}") from exc
         self._proc = proc
+        self._track.clear()
+        self._matching.clear()
+        self._first = True
         self.version = proc.version or "Mixxx"
         fields = ("track_path", "bpm", "position", "fader", "eq_low", "eq_mid", "eq_high", "gain")
         return ConnectionStatus(ConnectionMode.FULL, proc.version, "Leyendo Mixxx directamente.",
                                 software="Mixxx",
                                 deck_fields=tuple((n, fields) for n in range(1, self.decks + 1)))
 
+    def _is_open(self, path: str) -> bool | None:
+        proc = self._proc
+        users = self._users_of(path) if proc is not None else None
+        return None if users is None else proc.pid in users
+
+    def _recognise(self, d: MixxxDeckData, sig: tuple):
+        """(firma, tema) del deck o None mientras se averigua. Preguntar a Windows qué archivo está
+        abierto tarda decenas de ms: va en un hilo (salvo al conectar) para no frenar el directo."""
+        cached = self._track.get(d.deck)
+        if cached is not None and cached[0] == sig:
+            return cached
+        if self._first:
+            self._track[d.deck] = (sig, self.matcher.match(d, {}))
+            return self._track[d.deck]
+        if self._matching.get(d.deck) != sig:
+            self._matching[d.deck] = sig
+
+            def work() -> None:
+                try:
+                    track = self.matcher.match(d, {})
+                except Exception:  # noqa: BLE001
+                    log.exception("Mixxx: no se pudo reconocer el tema del deck %d", d.deck)
+                    track = None
+                if self._matching.get(d.deck) == sig:        # si ya hay otro tema, no vale
+                    self._track[d.deck] = (sig, track)
+                    self._matching.pop(d.deck, None)
+
+            threading.Thread(target=work, name="mixxx-track", daemon=True).start()
+        # Misma duración: Mixxx acaba de analizar el tema (BPM y tonalidad nuevos), no es otro
+        return cached if cached is not None and cached[0][0] == sig[0] else None
+
     def _deck_state(self, d: MixxxDeckData) -> DeckState:
         from .mixxx import TRACK_PREFIX
         if not d.loaded:
+            self._track.pop(d.deck, None)          # otro tema puede durar lo mismo: se mira otra vez
+            self._matching.pop(d.deck, None)
             return DeckState(deck=d.deck, fader=d.volume, eq_low=d.eq_low, eq_mid=d.eq_mid,
                              eq_high=d.eq_high, gain=d.gain)
         sig = (round(d.duration_s, 3), round(d.file_bpm, 2), d.key_id)
-        cached = self._track.get(d.deck)
-        if cached is None or cached[0] != sig:
-            cached = (sig, self.matcher.match(d, {}))
-            self._track[d.deck] = cached
+        cached = self._recognise(d, sig)
+        if cached is None:                         # unas décimas: como si aún se estuviera cargando
+            return DeckState(deck=d.deck, fader=d.volume, eq_low=d.eq_low, eq_mid=d.eq_mid,
+                             eq_high=d.eq_high, gain=d.gain)
         track = cached[1]
         key = f"{TRACK_PREFIX}{track.id}" if track else f"{TRACK_PREFIX}?{d.deck}:{sig[0]}:{sig[1]}"
         return DeckState(deck=d.deck, track_path=key, track_id=track.id if track else None,
@@ -325,6 +366,7 @@ class MixxxMemorySource:
             raise SourceError("Mixxx se ha cerrado")
         data = [deck_data(self._acc, self._cmap, n) for n in range(1, self.decks + 1)]
         decks = tuple(self._deck_state(d) for d in data)
+        self._first = False
         xf = data[0].crossfader if data else None
         mixer = MixerState(crossfader=xf if self.cfg.mixer.crossfader_enabled else None)
         return ReadResult(decks, mixer, [], len(data))
