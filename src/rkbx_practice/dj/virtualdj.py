@@ -314,7 +314,7 @@ class VirtualDjSource:
             self.close()
             raise SourceError(
                 f"VirtualDJ no envía datos. En VirtualDJ, Ajustes → Opciones: oscPort = {self.vcfg.osc_port} y "
-                f"oscPortBack = {self.vcfg.reply_port} (VirtualDJ pide su licencia Pro para esto)")
+                f"oscPortBack = {self.vcfg.reply_port} (VirtualDJ pide su licencia Pro para esto: con una LE no contesta)")
         return ConnectionStatus(
             ConnectionMode.FULL, None,
             f"OSC con VirtualDJ ({self.vcfg.osc_host}:{self.vcfg.osc_port}, respuestas en el "

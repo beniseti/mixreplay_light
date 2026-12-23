@@ -125,7 +125,7 @@ Para Serato (y para Mixxx solo con el mapeo) hace falta el soporte MIDI (depende
   controladora a la vez hace falta Windows MIDI Services (Windows 11) o un repartidor de MIDI. La
   posición es **estimada** (no ve loops ni hot cues). Serato 3: biblioteca de `_Serato_\database V2`.
 - **VirtualDJ**: la biblioteca sale de los `database.xml` de su carpeta y de cada disco con música; en
-  vivo, por su **OSC**, que **pide la licencia Pro de VirtualDJ** y viene apagado: en Ajustes → Opciones,
+  vivo, por su **OSC**, que **pide la licencia Pro de VirtualDJ** (con una LE recibe los mensajes pero no contesta) y viene apagado: en Ajustes → Opciones,
   pon `oscPort` en `9000` y `oscPortBack` en `9001` (los de `dj.virtualdj.osc_port` y `reply_port`).
 
 ## Audio de las sesiones
