@@ -89,7 +89,7 @@ REELS = {
         "texts": [("0", "249-0", 330, "How do the lights know the drop is coming?", ""),
                   ("1", "269-1", 330, "Mixlight has the whole track, start to finish.", ""),
                   ("2", "288-2", 330, "Your DJ software tells it where you are.", ""),
-                  ("290-3", "305-3", 330, "Rekordbox, Serato DJ, Mixxx or VirtualDJ.", "")],
+                  ("290-3", "305-3", 330, "Rekordbox, Serato DJ or Mixxx.", "")],
         "card": "305-4", "cta": "No programming track by track.",
     },
     # 6 · Cuatro sitios, el mismo tema

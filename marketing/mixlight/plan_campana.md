@@ -22,7 +22,7 @@ Cuando pongas `MIXLIGHT_DOWNLOAD_URL` en el servidor, cambia la bio y publica el
 
 ## Qué decir y qué no
 
-- Compatibilidad: **Rekordbox, Serato DJ, Mixxx y VirtualDJ, en versiones concretas**. Nunca «cualquier versión»: se remite a la lista de la web. Hoy están publicadas Rekordbox 7.2.3, 7.2.14 y 7.3.0, y Serato DJ Pro 5.2.0.
+- Compatibilidad: **Rekordbox, Serato DJ y Mixxx, en versiones concretas**. VirtualDJ está **en pruebas y necesita su licencia Pro**: no va en imágenes ni vídeos y, si alguien pregunta, se le dice así. Nunca «cualquier versión»: se remite a la lista de la web. Hoy están publicadas Rekordbox 7.2.3, 7.2.14 y 7.3.0, y Serato DJ Pro 5.2.0.
 - La idea que hay que repetir: si la mesa o la controladora se sincroniza con el programa, el DJ pincha como siempre y las luces se ejecutan desde el ordenador.
 - Los escenarios de los vídeos son los cuatro de la web. Quien entre los encuentra allí y puede moverlos.
 - Todo lo hecho en 3D lleva «3D simulation» en la imagen. No lo quites.
@@ -55,7 +55,7 @@ Con diez salas o colectivos de tu zona basta para empezar. Mejor los que ya sigu
 
 **Sala o bar**
 
-> Hola, soy [nombre]. Estoy haciendo Mixlight, unas luces LED que siguen el tema que pincha el DJ y se apagan justo antes del drop. El DJ pincha como siempre (Rekordbox, Serato, Mixxx o VirtualDJ) y no hace falta nadie en la mesa de luces. Busco una sala pequeña para probarlo una noche. ¿Os interesaría que me pasara a enseñároslo?
+> Hola, soy [nombre]. Estoy haciendo Mixlight, unas luces LED que siguen el tema que pincha el DJ y se apagan justo antes del drop. El DJ pincha como siempre (Rekordbox, Serato o Mixxx) y no hace falta nadie en la mesa de luces. Busco una sala pequeña para probarlo una noche. ¿Os interesaría que me pasara a enseñároslo?
 
 **Colectivo o fiesta**
 
@@ -63,7 +63,7 @@ Con diez salas o colectivos de tu zona basta para empezar. Mejor los que ya sigu
 
 **In English**
 
-> Hi, I'm [name]. I'm building Mixlight: LED strips that follow the track the DJ is playing and go dark right before the drop. The DJ plays as usual (Rekordbox, Serato, Mixxx or VirtualDJ) and nobody has to run the lights. I'm looking for a small venue to try it for one night. Could I come by and show you?
+> Hi, I'm [name]. I'm building Mixlight: LED strips that follow the track the DJ is playing and go dark right before the drop. The DJ plays as usual (Rekordbox, Serato or Mixxx) and nobody has to run the lights. I'm looking for a small venue to try it for one night. Could I come by and show you?
 
 Adjunta la hoja `salas/mixlight_salas_es.pdf` (o la inglesa) cuando te contesten, o llévala impresa. Su QR cuenta las visitas como `cartel`.
 

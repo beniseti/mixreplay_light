@@ -17,13 +17,13 @@ small{position:absolute;right:15mm;top:117mm;font:500 8pt "Geist Mono";color:#C9
 const T={es:{h:"Luces que siguen al DJ, sin técnico de luces",sim:"Simulación 3D",b:[
 ["Qué hace","Tiras LED que cambian con el tema que suena: se atenúan en el breakdown, aceleran en la subida y se apagan justo antes del drop."],
 ["Qué necesita la sala","Un enchufe junto a la cabina y pared o truss donde colgar las tiras. Llevamos nosotros las tiras, los controladores y las fuentes."],
-["Qué necesita el DJ","Pinchar como siempre con Rekordbox, Serato DJ, Mixxx o VirtualDJ en un ordenador con Windows, que es el que mueve las luces. Consultad antes la versión."],
+["Qué necesita el DJ","Pinchar como siempre con Rekordbox, Serato DJ o Mixxx en un ordenador con Windows, que es el que mueve las luces. Consultad antes la versión."],
 ["Buscamos salas para probarlo","Una noche en una sala pequeña o en vuestra próxima fiesta. A cambio pedimos permiso para grabar las luces."]],
 f:"Mira cómo se vería",p:"Escanea el código y mueve las luces en 3D desde el móvil.<br>soporte@mixreplay.com"},
 en:{h:"Lights that follow the DJ, with no lighting tech",sim:"3D simulation",b:[
 ["What it does","LED strips that change with the track that's playing: dim in the breakdown, faster in the build-up, dark right before the drop."],
 ["What the venue needs","A socket by the booth and a wall or truss to hang the strips on. We bring the strips, controllers and power supplies."],
-["What the DJ needs","To play as usual with Rekordbox, Serato DJ, Mixxx or VirtualDJ on a Windows computer, which also runs the lights. Check the version with us first."],
+["What the DJ needs","To play as usual with Rekordbox, Serato DJ or Mixxx on a Windows computer, which also runs the lights. Check the version with us first."],
 ["We're looking for places to try it","One night in a small club or at your next party. In return we ask for permission to film the lights."]],
 f:"See what it looks like",p:"Scan the code and move the lights around in 3D on your phone.<br>soporte@mixreplay.com"}};
 window.draw=(l)=>{const t=T[l];document.documentElement.lang=l;document.getElementById("a").innerHTML=`<div class="top"><h1><span>${t.h}</span></h1></div><small>${t.sim}</small><div class="b">${t.b.map(([a,b])=>`<div><h2>${a}</h2>${b}</div>`).join("")}</div><div class="ft"><img src="qr_${l}.svg"><div class="c"><b>${t.f}</b>${t.p}</div><span class="lg"><span class="bars"><i style="height:46%"></i><i style="height:100%"></i><i style="height:66%"></i><i style="height:34%"></i></span>Mixlight</span></div>`;

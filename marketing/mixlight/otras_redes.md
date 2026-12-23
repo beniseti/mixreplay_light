@@ -47,7 +47,7 @@ Sound on. 3, 2, 1… 3D simulation. #hardtechno #rave #djlights
 How the lights know the drop is coming
 ```
 ```
-Mixlight has the whole track and follows your deck. Rekordbox, Serato DJ, Mixxx or VirtualDJ. 3D simulation. #rekordbox #seratodj #virtualdj
+Mixlight has the whole track and follows your deck. Rekordbox, Serato DJ or Mixxx. 3D simulation. #rekordbox #seratodj #mixxx
 ```
 **Reel 06**
 ```
@@ -72,7 +72,7 @@ Solo si decides gastar. Usa el reel con mejor retención de las dos primeras sem
 | Campo | Qué poner |
 |---|---|
 | Objetivo | Tráfico al sitio web |
-| Público | 20-45 años, tu país, intereses: Rekordbox, Serato, VirtualDJ, Pioneer DJ, DJ controller, techno |
+| Público | 20-45 años, tu país, intereses: Rekordbox, Serato, Mixxx, Pioneer DJ, DJ controller, techno |
 | Duración y gasto | 7 días, 5 € al día: 35 € en total |
 | Enlace | `https://mixreplay.com/mixlight/ig/ad-r01` (cambia `r01` por el reel que uses) |
 | Botón | Más información |
@@ -100,7 +100,7 @@ Hola:
 
 Mixlight ya está disponible para Windows. Sigue el tema que estás pinchando y mueve tus tiras LED con él. Si tu mesa o controladora se sincroniza con el programa, pinchas como siempre.
 
-Funciona con versiones concretas de Rekordbox, Serato DJ, Mixxx y VirtualDJ. Mira la lista antes de instalarlo: https://mixreplay.com/?web=1#compatibilidad
+Funciona con versiones concretas de Rekordbox, Serato DJ y Mixxx. VirtualDJ está en pruebas y necesita su licencia Pro. Mira la lista antes de instalarlo: https://mixreplay.com/?web=1#compatibilidad
 
 Descárgalo aquí y entra con la cuenta que ya tienes:
 https://mixreplay.com/mixlight/?utm_source=correo&utm_campaign=descarga&utm_content=es
@@ -119,7 +119,7 @@ Hi,
 
 Mixlight for Windows is out. It follows the track you're playing and moves your LED strips with it. If your mixer or controller syncs with the software, you play as usual.
 
-It works with specific versions of Rekordbox, Serato DJ, Mixxx and VirtualDJ. Check the list before you install it: https://mixreplay.com/en/?web=1#compatibilidad
+It works with specific versions of Rekordbox, Serato DJ and Mixxx. VirtualDJ is still in testing and needs its Pro license. Check the list before you install it: https://mixreplay.com/en/?web=1#compatibilidad
 
 Download it here and sign in with the account you already have:
 https://mixreplay.com/en/mixlight/?utm_source=correo&utm_campaign=descarga&utm_content=en

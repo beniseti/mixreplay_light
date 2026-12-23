@@ -22,7 +22,7 @@ Mixlight | LED lights for DJs
 **Biografía** (máx. 150):
 ```
 LED strips that follow the track you're playing
-Rekordbox · Serato DJ · Mixxx · VirtualDJ
+Rekordbox · Serato DJ · Mixxx
 Bedrooms, small clubs, parties
 Upload a set ↓
 ```
@@ -52,7 +52,7 @@ Portadas en `perfil/destacada_*.png`.
 
 **Which DJ software does it work with?**
 ```
-Rekordbox, Serato DJ, Mixxx and VirtualDJ on Windows, in specific versions. Tell me which one you have and I'll check it for you.
+Rekordbox, Serato DJ and Mixxx on Windows, in specific versions. VirtualDJ is still in testing and needs its Pro license. Tell me which one you have and I'll check it for you.
 ```
 **Do I have to change how I play?**
 ```

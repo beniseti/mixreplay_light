@@ -39,13 +39,13 @@ This is Mixlight: LED strips that follow the track you're playing.
 
 It knows where the breakdown starts and when the drop lands. You mix as usual and the lights run from the computer.
 
-Works with specific versions of Rekordbox, Serato DJ, Mixxx and VirtualDJ. The list is on our site.
+Works with specific versions of Rekordbox, Serato DJ and Mixxx. VirtualDJ is still in testing and needs its Pro license. The list is on our site.
 
 We're building it for bedrooms, small clubs and parties without a lighting tech.
 
 Upload one of your sets and watch its lights in 3D. Link in bio.
 
-#djlights #rekordbox #seratodj #virtualdj #mixxx
+#djlights #rekordbox #seratodj #mixxx
 ```
 
 ## Reel 01 · Sonido contra Mixlight
@@ -154,20 +154,20 @@ Mixlight has the whole track, so it knows where each part starts. Your DJ softwa
 
 You don't have to program anything track by track, though you can edit any effect if you want to.
 
-Specific versions of Rekordbox, Serato DJ, Mixxx and VirtualDJ. The list is on our site.
+Specific versions of Rekordbox, Serato DJ and Mixxx. VirtualDJ is still in testing and needs its Pro license. The list is on our site.
 
 What would you like to see in the breakdown?
 
 3D simulation.
 
-#rekordbox #seratodj #virtualdj #mixxx #djlights
+#rekordbox #seratodj #mixxx #djlights
 ```
 
 ## C · Qué necesitas
 ```
 What it takes to run Mixlight, before you spend anything.
 
-You probably have half of it: a Windows computer, your mixer or controller, and Rekordbox, Serato DJ, Mixxx or VirtualDJ. The version matters, so check the list on our site.
+You probably have half of it: a Windows computer, your mixer or controller, and Rekordbox, Serato DJ or Mixxx. The version matters, so check the list on our site.
 
 The other half is LED strips, a power supply and our controller, which isn't on sale yet.
 
@@ -206,7 +206,7 @@ Solo con `MIXLIGHT_DOWNLOAD_URL` puesta en el servidor y tras comprobar el botó
 ```
 Mixlight for Windows is ready to download.
 
-You need a free account and a supported version of Rekordbox, Serato DJ, Mixxx or VirtualDJ. If you don't have the strips yet, you can still see your set in 3D.
+You need a free account and a supported version of Rekordbox, Serato DJ or Mixxx. If you don't have the strips yet, you can still see your set in 3D.
 
 Link in bio. If something breaks, message us and we'll look at it.
 

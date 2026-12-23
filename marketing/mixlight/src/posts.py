@@ -57,11 +57,11 @@ POSTS = {
     "posts/B_four_places_5": {"t": "A party in the woods", "p": "28 strips, 4 controllers", "bg": "p_rave", "n": "5/5"},
     # Carrusel C: qué necesitas
     "posts/C_what_you_need_1": {"t": "What you need to run Mixlight", "big": 1, "p": "Read this before you buy anything.", "bg": "p_room", "n": "1/4"},
-    "posts/C_what_you_need_2": {"t": "What you already have", "n": "2/4", "list": [["A Windows computer", "It runs the lights while you play."], ["Your DJ software", "Rekordbox, Serato DJ, Mixxx or VirtualDJ. Specific versions, listed on our site."], ["Your mixer or controller", "If it syncs with the software, keep playing the way you do now."]]},
+    "posts/C_what_you_need_2": {"t": "What you already have", "n": "2/4", "list": [["A Windows computer", "It runs the lights while you play."], ["Your DJ software", "Rekordbox, Serato DJ or Mixxx. Specific versions, listed on our site."], ["Your mixer or controller", "If it syncs with the software, keep playing the way you do now."]]},
     "posts/C_what_you_need_3": {"t": "What you add", "n": "3/4", "list": [["12 V LED strips", "WS2811, up to 10 m per controller."], ["A Mixlight controller", "Runs up to 4 strips over Wi-Fi. Not on sale yet."], ["A 12 V power supply", "One for each controller."]]},
     "posts/C_what_you_need_4": {"t": "What you can do today, with none of that", "n": "4/4", "p": "Upload a set you have recorded and watch the lights Mixlight makes for it, in 3D. You need a free account.", "ph": "w_drop", "sim": 1},
     # Sueltos
-    "posts/D_hello": {"t": "LED lights that follow the track you're playing.", "p": "Rekordbox, Serato DJ, Mixxx and VirtualDJ", "logo": 1, "foot": WEB},
+    "posts/D_hello": {"t": "LED lights that follow the track you're playing.", "p": "Rekordbox, Serato DJ and Mixxx", "logo": 1, "foot": WEB},
     "posts/E_sound_vs_mixlight": {"t": "One beat before the drop", "p": "The mic still hears the noise riser. Mixlight knows it's time to go dark.", "two": [["v_sound_blackout", "Sound-activated"], ["v_mix_blackout", "Mixlight"]], "foot": SIM},
     "posts/F_try_your_set": {"t": "Got a recorded set? See its lights.", "big": 1, "foot": WEB, "list": [["Create a free account", "Confirm your email and you're in."], ["Upload the recording", "WAV, FLAC, MP3 or OGG. We use the last 15 minutes."], ["Watch it in 3D", "Your audio is deleted after 2 hours."]]},
     "posts/G_small_club": {"t": "Small club, nobody on the light desk", "bg": "p_disco", "foot": SIM},
