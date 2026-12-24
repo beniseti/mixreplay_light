@@ -425,6 +425,197 @@
    "width_m": 0.7,
    "depth_m": 0.7,
    "height_m": 1.4
+  },
+  {
+   "kind": "person",
+   "x": 0.5,
+   "y": 0.105,
+   "angle": 0.0,
+   "height_m": 1.76,
+   "z": 0.4,
+   "outfit": "casual",
+   "pose": "dj",
+   "look": 10
+  },
+  {
+   "kind": "person",
+   "x": 0.7149,
+   "y": 0.3936,
+   "angle": 112.8,
+   "height_m": 1.72,
+   "outfit": "casual",
+   "pose": "groove",
+   "look": 11
+  },
+  {
+   "kind": "person",
+   "x": 0.3624,
+   "y": 0.3291,
+   "angle": -121.2,
+   "height_m": 1.63,
+   "outfit": "casual",
+   "pose": "up",
+   "look": 12
+  },
+  {
+   "kind": "person",
+   "x": 0.6443,
+   "y": 0.3094,
+   "angle": 113.2,
+   "height_m": 1.58,
+   "outfit": "casual",
+   "pose": "one",
+   "look": 13
+  },
+  {
+   "kind": "person",
+   "x": 0.3566,
+   "y": 0.4217,
+   "angle": -127.8,
+   "height_m": 1.85,
+   "outfit": "casual",
+   "pose": "groove",
+   "look": 14
+  },
+  {
+   "kind": "person",
+   "x": 0.4213,
+   "y": 0.3334,
+   "angle": -145.7,
+   "height_m": 1.67,
+   "outfit": "casual",
+   "pose": "jump",
+   "look": 15
+  },
+  {
+   "kind": "person",
+   "x": 0.7308,
+   "y": 0.2932,
+   "angle": 119.8,
+   "height_m": 1.59,
+   "outfit": "casual",
+   "pose": "drink",
+   "look": 16
+  },
+  {
+   "kind": "person",
+   "x": 0.6562,
+   "y": 0.6211,
+   "angle": 140.1,
+   "height_m": 1.59,
+   "outfit": "casual",
+   "pose": "one",
+   "look": 17
+  },
+  {
+   "kind": "person",
+   "x": 0.6388,
+   "y": 0.869,
+   "angle": 160.0,
+   "height_m": 1.69,
+   "outfit": "casual",
+   "pose": "groove",
+   "look": 18
+  },
+  {
+   "kind": "person",
+   "x": 0.4135,
+   "y": 0.7288,
+   "angle": -172.2,
+   "height_m": 1.86,
+   "outfit": "casual",
+   "pose": "up",
+   "look": 19
+  },
+  {
+   "kind": "person",
+   "x": 0.5245,
+   "y": 0.5975,
+   "angle": 166.3,
+   "height_m": 1.6,
+   "outfit": "casual",
+   "pose": "phone",
+   "look": 20
+  },
+  {
+   "kind": "person",
+   "x": 0.3094,
+   "y": 0.7632,
+   "angle": -165.1,
+   "height_m": 1.59,
+   "outfit": "casual",
+   "pose": "groove",
+   "look": 21
+  },
+  {
+   "kind": "person",
+   "x": 0.7642,
+   "y": 0.6948,
+   "angle": 137.2,
+   "height_m": 1.76,
+   "outfit": "casual",
+   "pose": "up",
+   "look": 22
+  },
+  {
+   "kind": "person",
+   "x": 0.6563,
+   "y": 0.5069,
+   "angle": 136.8,
+   "height_m": 1.83,
+   "outfit": "casual",
+   "pose": "one",
+   "look": 23
+  },
+  {
+   "kind": "person",
+   "x": 0.3886,
+   "y": 0.6594,
+   "angle": -152.3,
+   "height_m": 1.87,
+   "outfit": "casual",
+   "pose": "groove",
+   "look": 24
+  },
+  {
+   "kind": "person",
+   "x": 0.4748,
+   "y": 0.6748,
+   "angle": -176.5,
+   "height_m": 1.67,
+   "outfit": "casual",
+   "pose": "jump",
+   "look": 25
+  },
+  {
+   "kind": "person",
+   "x": 0.7651,
+   "y": 0.8823,
+   "angle": 152.3,
+   "height_m": 1.68,
+   "outfit": "casual",
+   "pose": "drink",
+   "look": 26
+  },
+  {
+   "kind": "person",
+   "x": 0.277,
+   "y": 0.5798,
+   "angle": -132.1,
+   "height_m": 1.69,
+   "outfit": "casual",
+   "pose": "one",
+   "look": 27
+  },
+  {
+   "kind": "person",
+   "x": 0.5932,
+   "y": 0.6637,
+   "angle": 169.2,
+   "height_m": 1.82,
+   "outfit": "casual",
+   "pose": "groove",
+   "look": 28
   }
  ]
 }

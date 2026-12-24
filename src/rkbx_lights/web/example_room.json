@@ -154,6 +154,16 @@
    "angle": 90.0,
    "width_m": 0.6,
    "height_m": 0.85
+  },
+  {
+   "kind": "person",
+   "x": 0.4657,
+   "y": 0.3833,
+   "angle": 180.0,
+   "height_m": 1.76,
+   "outfit": "casual",
+   "pose": "dj",
+   "look": 3
   }
  ]
 }

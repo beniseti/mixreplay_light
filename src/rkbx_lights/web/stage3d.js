@@ -153,7 +153,7 @@ export function createStage(target, layout, opts = {}) {
   const itemSpill = [];                    // lo mismo en el decorado (árboles, plantas altas…)
   const spill = new THREE.Color();
   const outdoor = () => !!L.stage && isOutdoor(L.stage.look);
-  // Lo que se mueve solo: nieve, murciélagos y fantasmas.
+  // Lo que se mueve solo: nieve, murciélagos, fantasmas y la gente que baila.
   let roomTicks = [], itemTicks = [];
   const ticksOf = (g) => { const out = []; g.traverse((m) => { if (m.userData.tick) out.push(m.userData.tick); }); return out; };
 
@@ -404,7 +404,7 @@ export function createStage(target, layout, opts = {}) {
         const g = sceneryGroup(ob, i, L.objects, st, sel.object.has(i), (m) => itemSpill.push(m));
         g.position.set(ob.x * st[0], Number(ob.z) || 0, ob.y * st[1]);
         g.rotation.y = -(Number(ob.angle) || 0) * Math.PI / 180;
-        g.userData = { kind: "object", index: i };
+        g.userData = { kind: "object", index: i, person: ob.kind === "person" };
         itemGroup.add(g);
         return;
       }
@@ -492,8 +492,12 @@ export function createStage(target, layout, opts = {}) {
 
   // Desde los ojos de alguien solo se ve la sala: fuera rótulos, placas y cables.
   let filming = false, filmPose = {};                  // film(): la escena solo se dibuja cuando se le pide
-  function hideExtras(hide = !!pov) {
-    itemGroup.children.forEach((m) => { m.visible = !hide || m.userData.kind === "object"; });
+  // `eye` = la cámara de quien mira: la persona que está en ese sitio (el DJ, un espectador) no se dibuja.
+  function hideExtras(hide = !!pov, eye = pov ? persp.position : null) {
+    itemGroup.children.forEach((m) => {
+      m.visible = !hide || m.userData.kind === "object";
+      if (eye && m.userData.person && Math.abs(eye.y - EYE - m.position.y) < 1 && Math.hypot(eye.x - m.position.x, eye.z - m.position.z) < 0.7) m.visible = false;
+    });
     for (const g of [stripGroup, itemGroup]) g.traverse((m) => { if (m.isSprite || m.userData.arrow) m.visible = !hide; });
   }
 
@@ -505,7 +509,7 @@ export function createStage(target, layout, opts = {}) {
     if (fx.owner.map(z => z.n).join(",") === oldShape && old.length === fx.zones.length) fx.zones = old;
     buildRoom();
     buildStrips();
-    if (pov === "dj" && !boothObj()) setPov(null); else if (pov) placePov();
+    if (pov === "dj" && !boothObj()) setPov(null); else if (pov) { placePov(); hideExtras(); }
     filmPose = {};
   }
 
@@ -895,9 +899,20 @@ export function createStage(target, layout, opts = {}) {
   // --- animación -------------------------------------------------------------------------------
   let raf = 0, disposed = false;
   const tmp = new THREE.Color();
+  // El público baila al ritmo de lo que suena: el BPM de los efectos, y el «sync» de cada compás lo cuadra.
+  let pace = { at: 0, beat: 0, bpm: 122 };
+  const beatAt = (now) => pace.beat + (now - pace.at) / 60000 * pace.bpm;
+  function keepPace(cmd, now = performance.now()) {
+    const bpm = Number(cmd && cmd.bpm);
+    if (!(bpm >= 40 && bpm <= 300)) return;
+    let beat = beatAt(now);
+    if (cmd.fx === "sync") { const ph = Number(cmd.phase) || 0; beat = Math.round(beat - ph) + ph; }
+    pace = { at: now, beat, bpm };
+  }
   function paint(now) {
-    for (const tick of roomTicks) tick(now);
-    for (const tick of itemTicks) tick(now);
+    const beat = beatAt(now);
+    for (const tick of roomTicks) tick(now, beat);
+    for (const tick of itemTicks) tick(now, beat);
     if (!corePts) return;
     const cc = corePts.geometry.attributes.color, hc = haloPts.geometry.attributes.color;
     const rgb = new Array(leds.length);
@@ -971,7 +986,7 @@ export function createStage(target, layout, opts = {}) {
     if (walls) walls.visible = true;
     if (grid) grid.visible = false;
     if (front) front.visible = false;
-    hideExtras(true);
+    hideExtras(true, null);
     coreMat.sizeAttenuation = haloMat.sizeAttenuation = true;
     coreMat.size = 0.1; haloMat.size = 0.75;
     coreMat.needsUpdate = haloMat.needsUpdate = true;
@@ -1028,7 +1043,6 @@ export function createStage(target, layout, opts = {}) {
         if (walls) walls.visible = true;
         if (grid) grid.visible = false;
         if (front) front.visible = shot !== "room";
-        hideExtras(true);
         cam.fov = shot === "room" ? 45 : cam.aspect < 0.8 ? 84 : POV_FOV;
         cam.updateProjectionMatrix();
         // el brillo, en proporción a lo lejos que quedan las tiras: ni hilos en una sala grande ni manchas en un cuarto
@@ -1045,6 +1059,7 @@ export function createStage(target, layout, opts = {}) {
           else cam.position.set(c.x, EYE, c.z);
           cam.rotation.set(shot === "dj" ? -0.12 : 0.02, (shot === "dj" ? Math.atan2(-b.fx, -b.fz) : c.b ? Math.atan2(c.x - c.b.x, c.z - c.b.z) : 0) + turn, 0, "YXZ");
         }
+        hideExtras(true, shot === "room" ? null : cam.position);
         paint(now);
         renderer.render(scene, cam);
         return canvas;                                 // copiarlo en el mismo turno: el búfer no se conserva
@@ -1074,7 +1089,7 @@ export function createStage(target, layout, opts = {}) {
   return {
     setLayout,
     getLayout: () => L,
-    applyCommand: (cmd, now) => fx.apply(cmd, now),
+    applyCommand: (cmd, now) => { keepPace(cmd, now); return fx.apply(cmd, now); },
     setColors: (fn) => { colorFn = fn || null; },
     partColors: () => { colorFn = (_s, _l, z) => { const h = partColor(z); return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }; },
     setView, fit, zoomBy, setPov, snapshot, film,

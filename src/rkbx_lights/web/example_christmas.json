@@ -584,6 +584,197 @@
    "width_m": 9.2,
    "depth_m": 0.1,
    "height_m": 4.0
+  },
+  {
+   "kind": "person",
+   "x": 0.5,
+   "y": 0.35,
+   "angle": 0.0,
+   "height_m": 1.76,
+   "z": 0.4,
+   "outfit": "elf",
+   "pose": "dj",
+   "look": 150
+  },
+  {
+   "kind": "person",
+   "x": 0.2167,
+   "y": 0.4214,
+   "angle": 127.9,
+   "height_m": 1.79,
+   "outfit": "jumper",
+   "pose": "drink",
+   "look": 151
+  },
+  {
+   "kind": "person",
+   "x": 0.25,
+   "y": 0.3786,
+   "angle": 117.4,
+   "height_m": 1.72,
+   "outfit": "jumper",
+   "pose": "stand",
+   "look": 152
+  },
+  {
+   "kind": "person",
+   "x": 0.2056,
+   "y": 0.6571,
+   "angle": 100.5,
+   "height_m": 1.82,
+   "outfit": "gift",
+   "pose": "one",
+   "look": 153
+  },
+  {
+   "kind": "person",
+   "x": 0.7833,
+   "y": 0.4214,
+   "angle": -128.7,
+   "height_m": 1.73,
+   "outfit": "reindeer",
+   "pose": "drink",
+   "look": 154
+  },
+  {
+   "kind": "person",
+   "x": 0.75,
+   "y": 0.3714,
+   "angle": -110.4,
+   "height_m": 1.65,
+   "outfit": "jumper",
+   "pose": "groove",
+   "look": 155
+  },
+  {
+   "kind": "person",
+   "x": 0.351,
+   "y": 0.6815,
+   "angle": -157.8,
+   "height_m": 1.82,
+   "outfit": "jumper",
+   "pose": "groove",
+   "look": 156
+  },
+  {
+   "kind": "person",
+   "x": 0.6493,
+   "y": 0.8259,
+   "angle": 159.0,
+   "height_m": 1.59,
+   "outfit": "elf",
+   "pose": "up",
+   "look": 157
+  },
+  {
+   "kind": "person",
+   "x": 0.5953,
+   "y": 0.5848,
+   "angle": 145.2,
+   "height_m": 1.75,
+   "outfit": "reindeer",
+   "pose": "one",
+   "look": 158
+  },
+  {
+   "kind": "person",
+   "x": 0.378,
+   "y": 0.8178,
+   "angle": -159.5,
+   "height_m": 1.73,
+   "outfit": "jumper",
+   "pose": "groove",
+   "look": 159
+  },
+  {
+   "kind": "person",
+   "x": 0.4042,
+   "y": 0.6025,
+   "angle": -136.7,
+   "height_m": 1.68,
+   "outfit": "gift",
+   "pose": "jump",
+   "look": 160
+  },
+  {
+   "kind": "person",
+   "x": 0.4625,
+   "y": 0.8042,
+   "angle": -162.0,
+   "height_m": 1.87,
+   "outfit": "jumper",
+   "pose": "drink",
+   "look": 161
+  },
+  {
+   "kind": "person",
+   "x": 0.4721,
+   "y": 0.9243,
+   "angle": -173.6,
+   "height_m": 1.84,
+   "outfit": "tree",
+   "pose": "one",
+   "look": 162
+  },
+  {
+   "kind": "person",
+   "x": 0.5916,
+   "y": 0.8398,
+   "angle": 174.4,
+   "height_m": 1.6,
+   "outfit": "jumper",
+   "pose": "groove",
+   "look": 163
+  },
+  {
+   "kind": "person",
+   "x": 0.6197,
+   "y": 0.9221,
+   "angle": 163.0,
+   "height_m": 1.66,
+   "outfit": "elf",
+   "pose": "up",
+   "look": 164
+  },
+  {
+   "kind": "person",
+   "x": 0.6377,
+   "y": 0.7422,
+   "angle": 139.4,
+   "height_m": 1.64,
+   "outfit": "reindeer",
+   "pose": "phone",
+   "look": 165
+  },
+  {
+   "kind": "person",
+   "x": 0.6048,
+   "y": 0.6567,
+   "angle": 146.0,
+   "height_m": 1.81,
+   "outfit": "jumper",
+   "pose": "groove",
+   "look": 166
+  },
+  {
+   "kind": "person",
+   "x": 0.648,
+   "y": 0.578,
+   "angle": 121.1,
+   "height_m": 1.82,
+   "outfit": "gift",
+   "pose": "up",
+   "look": 167
+  },
+  {
+   "kind": "person",
+   "x": 0.578,
+   "y": 0.7117,
+   "angle": 148.7,
+   "height_m": 1.77,
+   "outfit": "jumper",
+   "pose": "one",
+   "look": 168
   }
  ]
 }

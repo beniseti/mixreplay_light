@@ -12,16 +12,18 @@
 //   net       red de camuflaje con hojas: tapa la cabina y deja ver desde dentro
 //   totem     figura pintada con sombrero de seta y alas, para encima de las torres
 //   poster    lámina colgada (z = altura del borde de abajo), de frente hacia +Z
+//   person    una persona, con su ropa o disfraz y su postura (people.js)
 // y los de Navidad y Halloween, en seasonal.js.
 // `stage.look: "outdoor"` = al aire libre (hierba, cielo, bosque), y también "snow" y "halloween"; `stage.height_m` = alto de las paredes.
 
 import * as THREE from "three";
 import { objectCorners, objectSize } from "./layout.js";
+import { personGroup } from "./people.js";
 import { LOOKS, SEASONAL, seasonalGroup } from "./seasonal.js";
 import { rng, Soup } from "./soup.js";
 
 const AMBER = 0xf0632f;
-const HEIGHT = { platform: 3, stairs: 3, truss: 5, tree: 5, pine: 7, plant: 0.8, shelf: 1.8, bed: 0.9, poster: 0.9, stack: 3.5, net: 1.3, totem: 4,
+const HEIGHT = { platform: 3, stairs: 3, truss: 5, tree: 5, pine: 7, plant: 0.8, shelf: 1.8, bed: 0.9, poster: 0.9, stack: 3.5, net: 1.3, totem: 4, person: 1.75,
   ...Object.fromEntries(Object.entries(SEASONAL).map(([k, [h]]) => [k, h])) };
 export const isOutdoor = (look) => look === "outdoor" || look in LOOKS;
 export const isScenery = (o) => o.kind in HEIGHT;
@@ -307,6 +309,7 @@ export function sceneryGroup(o, index, objects, st, chosen, spill) {
     spill(m); grp.add(q);
   };
   if (o.kind in SEASONAL) grp.add(seasonalGroup(o, w, d, h, index, spill));
+  else if (o.kind === "person") { grp.add(personGroup(o, h, index, spill)); grp.add(contactShadow(0.28, 0.24, 0.6)); }
   else if (o.kind === "platform") {
     const [s, glass] = platform(o, w, d, h, objects, st);
     mesh(s.geometry());
@@ -327,7 +330,7 @@ export function sceneryGroup(o, index, objects, st, chosen, spill) {
   }
   if (o.kind === "truss") for (const sx of [-1, 1]) { const c = contactShadow(0.7, 0.7); c.position.x = sx * w / 2; grp.add(c); }
   else if (["tree", "pine", "xmastree", "deadtree"].includes(o.kind)) grp.add(contactShadow(w * 0.55, w * 0.55, 0.6));
-  else if (!["poster", "net", "totem", "bulbs", "fence", "cobweb", "ghost"].includes(o.kind) && !baseZ(o)) grp.add(contactShadow(w, d, o.kind === "platform" && h > 1.5 ? 0.45 : 0.75));
+  else if (!["poster", "net", "totem", "bulbs", "fence", "cobweb", "ghost", "person"].includes(o.kind) && !baseZ(o)) grp.add(contactShadow(w, d, o.kind === "platform" && h > 1.5 ? 0.45 : 0.75));
   if (chosen && o.kind !== "platform") {
     const r = Math.max(w, d) / 2 + 0.1, ring = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.06, 40), new THREE.MeshBasicMaterial({ color: AMBER, side: THREE.DoubleSide }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; grp.add(ring);

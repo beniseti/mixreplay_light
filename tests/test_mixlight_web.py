@@ -582,6 +582,8 @@ def test_example_stages_fit_the_limits():
     from collections import Counter
     from rkbx_lights import layout as LY
     from rkbx_lights.layout import SAFE_PINS, normalize_layout
+    from rkbx_cloud.mixlight_stages import OUTFITS, POSES
+    wear = {}
     web = ROOT / "src" / "rkbx_lights" / "web"
     js = (web / "layout.js").read_text(encoding="utf-8")
     kinds = {}
@@ -590,12 +592,23 @@ def test_example_stages_fit_the_limits():
         assert f'"{name}"' in js
         lay = json.loads((web / name).read_text(encoding="utf-8"))
         strips = lay["strips"]
-        assert len(normalize_layout(lay)) == len(strips) and len(lay["objects"]) <= 64
+        assert len(normalize_layout(lay)) == len(strips) and len(lay["objects"]) <= 100
         assert max(Counter(s.get("controller", 0) for s in strips).values()) <= 4 == LY.MAX_STRIPS
         assert {s.get("controller", 0) for s in strips} == set(range(len(lay["controllers"])))
         assert len({(s.get("controller", 0), s["pin"]) for s in strips}) == len(strips)
         assert all(s["pin"] in SAFE_PINS and s["leds"] <= 1000 for s in strips)
         kinds[name] = Counter(o["kind"] for o in lay["objects"])
+        # la gente: su ropa y su postura existen, y siempre hay alguien pinchando en la cabina
+        people = [o for o in lay["objects"] if o["kind"] == "person"]
+        assert all(o["outfit"] in OUTFITS and o["pose"] in POSES for o in people), name
+        assert [o["pose"] for o in people].count("dj") == 1 and len({o["look"] for o in people}) == len(people), name
+        wear[name] = {o["outfit"] for o in people}
+    assert kinds["example_room.json"]["person"] == 1 and kinds["example_layout.json"]["person"] >= 12
+    assert kinds["example_club.json"]["person"] > kinds["example_layout.json"]["person"]
+    assert wear["example_christmas.json"] <= {"jumper", "elf", "reindeer", "gift", "tree"}        # todos disfrazados
+    assert wear["example_halloween.json"] <= {"witch", "vampire", "mummy", "pumpkin", "zombie", "devil", "reaper", "sheet", "jack"}
+    js = (web / "people.js").read_text(encoding="utf-8")
+    assert all(f'"{o}"' in js for o in OUTFITS) and all(f" {k}: [" in js.split("export const POSES")[1].split("};")[0] for k in POSES)
     assert kinds["example_club.json"]["stairs"] == 2 and kinds["example_club.json"]["platform"] >= 3
     assert kinds["example_rave.json"]["stack"] >= 4 and not kinds["example_rave.json"]["platform"]      # torres, sin escenario
     assert kinds["example_rave.json"]["tree"] and kinds["example_rave.json"]["plant"]

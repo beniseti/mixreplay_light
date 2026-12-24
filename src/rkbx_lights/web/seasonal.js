@@ -42,7 +42,7 @@ export function snowyPine(w, h, seed) {
   firLayers(s, w, h, rand, 7, 15, [0.02, 0.06 + rand() * 0.02, 0.045], 0.12, 0.5);
   return s.geometry();
 }
-function star(s, r, y, depth, rgb) {                   // estrella de cinco puntas con relieve
+export function star(s, r, y, depth, rgb) {                   // estrella de cinco puntas con relieve
   const p = (i) => { const a = Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.42 : r; return [Math.cos(a) * q, y + Math.sin(a) * q, 0]; };
   for (let i = 0; i < 10; i++) for (const sz of [-1, 1]) s.tri(p(i), p((i + 1) % 10), [0, y, sz * depth], mul(rgb, i % 2 ? 0.7 : 1));
 }

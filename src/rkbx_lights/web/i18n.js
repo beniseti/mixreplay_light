@@ -35,6 +35,7 @@ export const EN = {
   "Navidad": "Christmas",
   "Halloween": "Halloween",
   "Árbol de Navidad": "Christmas tree",
+  "Persona": "Person",
   "Regalo": "Present",
   "Muñeco de nieve": "Snowman",
   "Bastón de caramelo": "Candy cane",

@@ -43,13 +43,17 @@ API = BASE + "/api/stages"
 MAX_PER_USER = 20
 MAX_BODY = 1_200_000
 MAX_IMAGE = 700_000
-MAX_OBJECTS = 100
+MAX_OBJECTS = 160
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,24}$")
 OBJECT_KINDS = {"booth", "speaker", "platform", "stairs", "truss", "tree", "pine", "plant", "shelf", "bed",
-                "poster", "stack", "net", "totem",
+                "poster", "stack", "net", "totem", "person",
                 # temporada: Navidad y Halloween (web/seasonal.js)
                 "xmastree", "gift", "snowman", "candycane", "stall", "sleigh", "reindeer", "santa", "bulbs",
                 "house", "pumpkin", "tomb", "ghost", "skeleton", "deadtree", "fence", "cobweb", "cauldron"}   # layout.js OBJECT_SIZE
+# Personas (web/people.js): ropa o disfraz y postura.
+OUTFITS = {"casual", "rave", "jumper", "elf", "reindeer", "gift", "tree",
+           "witch", "vampire", "mummy", "pumpkin", "zombie", "devil", "reaper", "sheet", "jack"}
+POSES = {"groove", "up", "one", "jump", "drink", "phone", "stand", "ahead", "dj"}
 _CONTROL = re.compile(r"[\x00-\x1f\x7f\u200b-\u200f\u2028-\u202e\u2066-\u2069]")
 BAD = "El escenario no es válido"
 
@@ -136,6 +140,11 @@ def clean_layout(data, cat: dict) -> dict:
         for key, lo, hi in (("x", 0, 1), ("y", 0, 1), ("angle", -3600, 3600), ("width_m", 0.02, 60),
                             ("depth_m", 0.02, 60), ("height_m", 0.02, 30), ("z", 0, 20)):
             _num(o, out, key, lo, hi)
+        if o["kind"] == "person":
+            out["look"] = _int(o, "look", 0, 9999, 0)
+            for key, known in (("outfit", OUTFITS), ("pose", POSES)):
+                if o.get(key) in known:
+                    out[key] = o[key]
         objects.append(out)
     return {"strips": strips, "stage": stage, "controllers": controllers, "objects": objects}
 

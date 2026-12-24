@@ -790,6 +790,356 @@
    "width_m": 1.2,
    "depth_m": 1.2,
    "height_m": 1.14
+  },
+  {
+   "kind": "person",
+   "x": 0.5,
+   "y": 0.08,
+   "angle": 0.0,
+   "height_m": 1.76,
+   "outfit": "rave",
+   "pose": "dj",
+   "look": 90
+  },
+  {
+   "kind": "person",
+   "x": 0.4203,
+   "y": 0.6995,
+   "angle": -160.2,
+   "height_m": 1.64,
+   "outfit": "rave",
+   "pose": "groove",
+   "look": 91
+  },
+  {
+   "kind": "person",
+   "x": 0.4109,
+   "y": 0.4251,
+   "angle": -153.0,
+   "height_m": 1.62,
+   "outfit": "rave",
+   "pose": "up",
+   "look": 92
+  },
+  {
+   "kind": "person",
+   "x": 0.5104,
+   "y": 0.4591,
+   "angle": 175.8,
+   "height_m": 1.83,
+   "outfit": "casual",
+   "pose": "one",
+   "look": 93
+  },
+  {
+   "kind": "person",
+   "x": 0.5359,
+   "y": 0.3574,
+   "angle": 159.2,
+   "height_m": 1.84,
+   "outfit": "rave",
+   "pose": "groove",
+   "look": 94
+  },
+  {
+   "kind": "person",
+   "x": 0.6025,
+   "y": 0.7611,
+   "angle": 175.2,
+   "height_m": 1.86,
+   "outfit": "rave",
+   "pose": "jump",
+   "look": 95
+  },
+  {
+   "kind": "person",
+   "x": 0.5972,
+   "y": 0.4809,
+   "angle": 160.6,
+   "height_m": 1.81,
+   "outfit": "casual",
+   "pose": "drink",
+   "look": 96
+  },
+  {
+   "kind": "person",
+   "x": 0.5632,
+   "y": 0.6327,
+   "angle": 160.8,
+   "height_m": 1.78,
+   "outfit": "rave",
+   "pose": "one",
+   "look": 97
+  },
+  {
+   "kind": "person",
+   "x": 0.4813,
+   "y": 0.4401,
+   "angle": -175.1,
+   "height_m": 1.66,
+   "outfit": "rave",
+   "pose": "groove",
+   "look": 98
+  },
+  {
+   "kind": "person",
+   "x": 0.3589,
+   "y": 0.6821,
+   "angle": -165.2,
+   "height_m": 1.8,
+   "outfit": "casual",
+   "pose": "up",
+   "look": 99
+  },
+  {
+   "kind": "person",
+   "x": 0.6432,
+   "y": 0.372,
+   "angle": 152.7,
+   "height_m": 1.83,
+   "outfit": "rave",
+   "pose": "phone",
+   "look": 100
+  },
+  {
+   "kind": "person",
+   "x": 0.546,
+   "y": 0.4315,
+   "angle": 179.6,
+   "height_m": 1.85,
+   "outfit": "rave",
+   "pose": "groove",
+   "look": 101
+  },
+  {
+   "kind": "person",
+   "x": 0.6559,
+   "y": 0.6578,
+   "angle": 151.5,
+   "height_m": 1.77,
+   "outfit": "casual",
+   "pose": "up",
+   "look": 102
+  },
+  {
+   "kind": "person",
+   "x": 0.5753,
+   "y": 0.5241,
+   "angle": 157.1,
+   "height_m": 1.79,
+   "outfit": "rave",
+   "pose": "one",
+   "look": 103
+  },
+  {
+   "kind": "person",
+   "x": 0.3475,
+   "y": 0.5742,
+   "angle": -168.0,
+   "height_m": 1.58,
+   "outfit": "rave",
+   "pose": "groove",
+   "look": 104
+  },
+  {
+   "kind": "person",
+   "x": 0.6647,
+   "y": 0.412,
+   "angle": 137.7,
+   "height_m": 1.76,
+   "outfit": "casual",
+   "pose": "jump",
+   "look": 105
+  },
+  {
+   "kind": "person",
+   "x": 0.6106,
+   "y": 0.3529,
+   "angle": 148.7,
+   "height_m": 1.87,
+   "outfit": "rave",
+   "pose": "drink",
+   "look": 106
+  },
+  {
+   "kind": "person",
+   "x": 0.4327,
+   "y": 0.3662,
+   "angle": -149.3,
+   "height_m": 1.8,
+   "outfit": "rave",
+   "pose": "one",
+   "look": 107
+  },
+  {
+   "kind": "person",
+   "x": 0.4201,
+   "y": 0.6499,
+   "angle": -176.2,
+   "height_m": 1.67,
+   "outfit": "casual",
+   "pose": "groove",
+   "look": 108
+  },
+  {
+   "kind": "person",
+   "x": 0.4661,
+   "y": 0.3942,
+   "angle": -168.2,
+   "height_m": 1.58,
+   "outfit": "rave",
+   "pose": "up",
+   "look": 109
+  },
+  {
+   "kind": "person",
+   "x": 0.5181,
+   "y": 0.5198,
+   "angle": 174.9,
+   "height_m": 1.62,
+   "outfit": "rave",
+   "pose": "phone",
+   "look": 110
+  },
+  {
+   "kind": "person",
+   "x": 0.6203,
+   "y": 0.4071,
+   "angle": 144.0,
+   "height_m": 1.67,
+   "outfit": "casual",
+   "pose": "groove",
+   "look": 111
+  },
+  {
+   "kind": "person",
+   "x": 0.454,
+   "y": 0.5754,
+   "angle": -158.9,
+   "height_m": 1.59,
+   "outfit": "rave",
+   "pose": "up",
+   "look": 112
+  },
+  {
+   "kind": "person",
+   "x": 0.5116,
+   "y": 0.416,
+   "angle": 172.2,
+   "height_m": 1.85,
+   "outfit": "rave",
+   "pose": "one",
+   "look": 113
+  },
+  {
+   "kind": "person",
+   "x": 0.5551,
+   "y": 0.827,
+   "angle": 186.0,
+   "height_m": 1.71,
+   "outfit": "casual",
+   "pose": "groove",
+   "look": 114
+  },
+  {
+   "kind": "person",
+   "x": 0.5112,
+   "y": 0.7643,
+   "angle": 173.1,
+   "height_m": 1.87,
+   "outfit": "rave",
+   "pose": "jump",
+   "look": 115
+  },
+  {
+   "kind": "person",
+   "x": 0.5715,
+   "y": 0.7918,
+   "angle": 180.8,
+   "height_m": 1.71,
+   "outfit": "rave",
+   "pose": "drink",
+   "look": 116
+  },
+  {
+   "kind": "person",
+   "x": 0.4232,
+   "y": 0.7503,
+   "angle": -185.0,
+   "height_m": 1.59,
+   "outfit": "casual",
+   "pose": "one",
+   "look": 117
+  },
+  {
+   "kind": "person",
+   "x": 0.4203,
+   "y": 0.5193,
+   "angle": -172.7,
+   "height_m": 1.84,
+   "outfit": "rave",
+   "pose": "groove",
+   "look": 118
+  },
+  {
+   "kind": "person",
+   "x": 0.6169,
+   "y": 0.5622,
+   "angle": 168.6,
+   "height_m": 1.73,
+   "outfit": "rave",
+   "pose": "up",
+   "look": 119
+  },
+  {
+   "kind": "person",
+   "x": 0.4211,
+   "y": 0.5851,
+   "angle": -166.7,
+   "height_m": 1.64,
+   "outfit": "casual",
+   "pose": "phone",
+   "look": 120
+  },
+  {
+   "kind": "person",
+   "x": 0.4363,
+   "y": 0.8014,
+   "angle": -172.5,
+   "height_m": 1.83,
+   "outfit": "rave",
+   "pose": "groove",
+   "look": 121
+  },
+  {
+   "kind": "person",
+   "x": 0.3855,
+   "y": 0.3773,
+   "angle": -138.5,
+   "height_m": 1.66,
+   "outfit": "rave",
+   "pose": "up",
+   "look": 122
+  },
+  {
+   "kind": "person",
+   "x": 0.637,
+   "y": 0.8253,
+   "angle": 175.2,
+   "height_m": 1.78,
+   "outfit": "casual",
+   "pose": "one",
+   "look": 123
+  },
+  {
+   "kind": "person",
+   "x": 0.573,
+   "y": 0.6903,
+   "angle": 163.8,
+   "height_m": 1.62,
+   "outfit": "rave",
+   "pose": "groove",
+   "look": 124
   }
  ]
 }
