@@ -134,6 +134,7 @@
       </table></div>
       <p class="muted small">El coste de imprimir ya está contado arriba, en el perfil.</p>
     </section>
+    <section class="panel" id="printOut" hidden></section>
   </div>
 
   <!-- versiones -->
@@ -340,7 +341,7 @@ async function runSim() {
   drawStage();
   try { layout = JSON.parse($("simLayout").value); } catch (e) { say($("simMsg"), "El JSON no es válido: " + e.message, "bad"); return; }
   const run = ++SIM_RUN, drawn = simLayout();
-  if (drawn && !drawn.strips.length) { $("simOut").hidden = $("stripsOut").hidden = true; say($("simMsg"), ""); return; }
+  if (drawn && !drawn.strips.length) { $("simOut").hidden = $("stripsOut").hidden = $("printOut").hidden = true; say($("simMsg"), ""); return; }
   const body = {layout: layout.layout || layout, choices: {strip_type: $("simStrip").value, finish: $("simFinish").value, only_profiles: $("simOnly").checked}};
   if ($("simMic").checked) {
     const cs = Array.isArray(body.layout.controllers) && body.layout.controllers.length ? body.layout.controllers : [{}];
@@ -356,7 +357,7 @@ async function runSim() {
     $("simWarn").innerHTML = r.warnings.map((w) => `<div class="warn">${esc(w.text)}</div>`).join("");
     $("simOut").hidden = false;
     showStrips(r);
-  } catch (e) { if (run === SIM_RUN) { $("simOut").hidden = $("stripsOut").hidden = true; say($("simMsg"), e.message, "bad"); } }
+  } catch (e) { if (run === SIM_RUN) { $("simOut").hidden = $("stripsOut").hidden = $("printOut").hidden = true; say($("simMsg"), e.message, "bad"); } }
 }
 const SHAPE_NAMES = {line: "Recta", arc: "Arco", circle: "Círculo", corner: "Esquina", rect: "Marco", vline: "Vertical", path: "Personalizada", chain: "Compuesta", text: "Texto", zigzag: "Zigzag"};
 const PIECE = {line: "Recta", curve: "Curva", corner: "Esquina", length: "Largo", remove: "Quitar",
@@ -372,7 +373,8 @@ function showStrips(r) {
     <td><button type="button" class="danger" data-del="${s.index - 1}" title="Quitar">✕</button></td></tr>`).join("")
     + `<tr><td><b>Total</b></td><td></td><td></td><td class="num"><b>${num(r.meters)} m</b></td><td></td><td class="num"><b>${num(r.printing.grams)} g</b></td><td class="num"><b>${money(r.printing.cost)}</b></td><td></td></tr>`;
   $("stripRows").querySelectorAll("[data-del]").forEach((b) => b.onclick = () => editStrips((l) => l.splice(+b.dataset.del, 1)));
-  $("stripsOut").hidden = false;
+  $("stripsOut").hidden = $("printOut").hidden = false;
+  $("printOut").innerHTML = `<h2>Piezas que hay que imprimir</h2>${printTable(r.print)}`;
 }
 
 // ------------------------------------------------------------ dibujo de figuras (vista desde arriba)
@@ -519,6 +521,23 @@ function measures(s, raw) {
   const n = s.segments, gap = s.gap_cm ? ` · ${num(n)} partes de ${cm(s.length_cm / n)} con ${cm(s.gap_cm)} de cable entre ellas` : "";
   return parts + (s.shape === "arc" ? ` · ${deg(raw.bend || 180)}` : "") + gap;
 }
+// Piezas que hay que imprimir (print_plan.py), con lo que tardan en Bambu Studio
+const time = (m) => { const t = Math.max(1, Math.round(m)), h = Math.floor(t / 60); return h ? `${h} h ${t % 60} min` : `${t} min`; };
+function printTable(p) {
+  const notes = p.notes.map((n) => `<div class="warn">${esc(n)}</div>`).join("");
+  if (!p.items.length) return notes || `<p class="muted">Nada que imprimir.</p>`;
+  return `<p><b>${num(p.qty)} piezas · ${time(p.minutes)} · ${num(p.grams)} g</b>
+      <span class="muted">(${num(p.diffuser_grams)} g son de los difusores, en blanco)</span></p>
+    <div class="tablewrap"><table><thead><tr><th>Pieza</th><th>Archivo STL</th><th>Tiras</th><th class="num">Cant.</th>
+      <th class="num">Tiempo ud.</th><th class="num">Tiempo</th><th class="num">Filamento</th></tr></thead><tbody>
+      ${p.items.map((x) => `<tr><td>${esc(x.label)}</td><td class="mono small">${esc(x.id)}</td><td class="small">${x.strips.join(", ")}</td>
+        <td class="num">${num(x.qty)}</td><td class="num">${x.min == null ? "–" : time(x.min)}</td>
+        <td class="num">${x.min == null ? "–" : time(x.total_min)}</td><td class="num">${x.g == null ? "–" : num(x.total_g) + " g"}</td></tr>`).join("")}
+      <tr><td><b>Total</b></td><td></td><td></td><td class="num"><b>${num(p.qty)}</b></td><td></td>
+        <td class="num"><b>${time(p.minutes)}</b></td><td class="num"><b>${num(p.grams)} g</b></td></tr>
+    </tbody></table></div>${notes}
+    <p class="muted small">Tiempo aproximado de una sola impresora, laminado con Bambu Studio: ${esc(p.printer)}, ${esc(p.preset)}, ${esc(p.filament)}. No cuenta lo que tarda en calentarse y nivelar en cada placa.</p>`;
+}
 function quoteDetail(q) {
   const r = q.result, t = r.totals, c = q.client, strips = (q.layout && q.layout.strips) || [];
   const cell = (label, v, cls) => `<div><span class="muted small">${label}</span><b class="mono ${cls || ""}">${v}</b></div>`;
@@ -537,6 +556,8 @@ function quoteDetail(q) {
       ${r.strips.filter((s) => s.controller === k.index).map((s) => `<tr><td>${s.index} · ${esc(SHAPE_NAMES[s.shape] || s.shape)}${s.text ? ` «${esc(s.text)}»` : ""}</td>
         <td>${esc(measures(s, strips[s.index - 1] || {}))}</td><td class="num">${num(s.pixels)}</td><td>${s.shape === "text" ? "–" : esc(s.finish_label)}</td></tr>`).join("")}
     </tbody></table></div>`).join("")}
+    <h3>Piezas que hay que imprimir</h3>
+    ${printTable(q.print)}
     <h3>Lo que ve el cliente (sin IVA)</h3>
     <div class="tablewrap"><table><tbody>
       ${(c.items || []).map((x) => `<tr><td>${x.kind === "text" ? `Texto «${esc(x.text)}»` : "Perfiles impresos en 3D"}</td><td class="num">${money(x.amount)}</td></tr>`).join("")}

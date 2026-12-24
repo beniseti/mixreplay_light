@@ -285,7 +285,7 @@ const local = info.mode === "local";
 $("modeInfo").textContent = local ? "PC" : "";
 
 const params = new URLSearchParams(location.search);
-const draft = !local && ["guardar", "mis", "volver"].some((k) => params.has(k)) ? takeDraft() : null;      // vuelve de entrar, de registrarse o de la tienda
+const draft = !local && (params.has("guardar") || params.has("mis") || params.has("volver")) ? takeDraft() : null;      // vuelve de entrar, de registrarse o de la tienda
 let original, example = LY.pickedStage();
 let shared = null;                       // escenario abierto con un enlace: {id, name, own}
 let saved = null;                        // el mío que se está tocando: {id, name}
