@@ -432,6 +432,16 @@ export const SEASONAL = {
   fence: [1.2, (w, d, h, n) => fence(w, h, n)], cobweb: [1.2, (w, d, h, n) => cobweb(w, h, n)], cauldron: [0.95, (w, d, h, n) => cauldron(w, h, n)],
 };
 
+let flakeTex = null;
+function flakeMap() {                                   // copo: disco blanco de borde suave
+  if (!flakeTex) {
+    const n = 32, data = new Uint8Array(n * n * 4).fill(255);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) data[(y * n + x) * 4 + 3] = 255 * Math.min(1, Math.max(0, 1 - Math.hypot((x + 0.5) / n * 2 - 1, (y + 0.5) / n * 2 - 1)) / 0.55);
+    flakeTex = new THREE.DataTexture(data, n, n); flakeTex.magFilter = flakeTex.minFilter = THREE.LinearFilter;
+    flakeTex.needsUpdate = true; flakeTex.userData.shared = true;
+  }
+  return flakeTex;
+}
 let glowTex = null;
 function glowMap() {
   if (!glowTex) {
@@ -465,6 +475,14 @@ export function seasonalGroup(o, w, d, h, index, spill) {
     const pts = new THREE.Points(g, new THREE.PointsMaterial({ size: p.halo, map: glowMap(), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     pts.raycast = () => {}; grp.add(pts);              // el resplandor no se puede pinchar
   }
+  if (o.kind === "ghost") {                            // flota en su sitio (sin sombra: se quedaría quieta)
+    grp.traverse((m) => { m.castShadow = false; });
+    grp.userData.tick = (now) => {
+      const t = now / 1000 + index * 1.7;
+      grp.position.set(Math.sin(t * 0.6) * 0.3, 0.22 + Math.sin(t * 1.3) * 0.22, Math.cos(t * 0.5) * 0.2);
+      grp.rotation.set(0, Math.sin(t * 0.45) * 0.4, Math.sin(t * 0.8) * 0.1);
+    };
+  }
   return grp;
 }
 
@@ -476,21 +494,50 @@ export const LOOKS = {
           forest: (k, w, h) => snowyPine(w, h, k), air: snowfall },
   halloween: { sky: [[0.012, 0.004, 0.028], [0.13, 0.035, 0.075]], moon: { color: 0xf0a04a, size: 10, at: [64, 40, -78] },
                ground: { base: "#120f0d", mark: (r) => `rgba(${34 + r() * 30},${26 + r() * 20},${14 + r() * 14},.6)` },
-               forest: (k, w, h) => { const s = new Soup(); deadTree(s, w * 1.3, h, k, 4); return s.geometry(); }, air: bats },
+               forest: (k, w, h) => { const s = new Soup(); deadTree(s, w * 1.3, h, k, 4); return s.geometry(); }, air: haunted },
 };
-function snowfall(W, D) {                               // copos: caen despacio y con algo de vaivén
-  const rand = rng(131), n = 1500, top = 11, box = [W + 16, D + 16];
-  const at = Array.from({ length: n }, () => [(rand() - 0.5) * box[0], rand() * top, (rand() - 0.5) * box[1], 0.45 + rand() * 0.55, rand() * TAU]);
-  const g = new THREE.BufferGeometry(), pos = new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3);
-  g.setAttribute("position", pos);
-  const pts = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.13, map: glowMap(), color: 0xdfe8f7, transparent: true, opacity: 0.85, depthWrite: false }));
-  pts.frustumCulled = false; pts.raycast = () => {};
-  pts.userData.tick = (now) => {
+function snowfall(W, D) {                               // nevada: copos pequeños por todas partes y otros grandes, más rápidos
+  const grp = new THREE.Group(), rand = rng(131), top = 17, box = [W + 30, D + 34];
+  const layers = [[2600, 0.15, 0.7], [700, 0.3, 1.15]].map(([n, size, speed]) => {
+    const at = Array.from({ length: n }, () => [(rand() - 0.5) * box[0], rand() * top, (rand() - 0.5) * box[1], speed * (0.75 + rand() * 0.6), rand() * TAU]);
+    const g = new THREE.BufferGeometry(), pos = new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3);
+    g.setAttribute("position", pos);
+    const mat = new THREE.PointsMaterial({ size, map: flakeMap(), color: 0xeef3fb, transparent: true, opacity: 0.9, depthWrite: false });
+    mat.onBeforeCompile = (sh) => {                    // un copo pegado a la cámara no puede tapar la escena
+      sh.vertexShader = sh.vertexShader.replace("#include <logdepthbuf_vertex>", "gl_PointSize = min(gl_PointSize, scale * 0.045);\n#include <logdepthbuf_vertex>");
+    };
+    const pts = new THREE.Points(g, mat);
+    pts.frustumCulled = false; pts.raycast = () => {}; grp.add(pts);
+    return [at, pos];
+  });
+  grp.userData.tick = (now) => {
     const t = now / 1000;
-    at.forEach(([x, y, z, v, a], i) => pos.setXYZ(i, x + Math.sin(t * 0.7 + a) * 0.35, (((y - t * v) % top) + top) % top, z + Math.cos(t * 0.5 + a) * 0.3));
-    pos.needsUpdate = true;
+    for (const [at, pos] of layers) {
+      at.forEach(([x, y, z, v, a], i) => pos.setXYZ(i, x + Math.sin(t * 0.7 + a) * 0.4, (((y - t * v) % top) + top) % top, z + Math.cos(t * 0.5 + a) * 0.35));
+      pos.needsUpdate = true;
+    }
   };
-  return pts;
+  return grp;
+}
+function haunted(W, D) {                                // fantasmas que cruzan por delante de la casa, y los murciélagos
+  const grp = new THREE.Group(), rand = rng(149);
+  grp.add(bats(W));
+  const flying = Array.from({ length: 5 }, (_, i) => {
+    const h = 1.5 + rand() * 0.7, m = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true });
+    const q = new THREE.Mesh(ghost(h * 0.62, h, 40 + i).lit.geometry(), m);
+    q.raycast = () => {}; grp.add(q);
+    return { q, m, a: i / 5 * TAU, v: 0.2 + rand() * 0.1, x: W * (0.36 + rand() * 0.12), y: 4.2 + rand() * 1.6, z: D * (0.04 + rand() * 0.16) };
+  });
+  grp.userData.tick = (now) => {
+    const t = now / 1000;
+    for (const { q, m, a, v, x, y, z } of flying) {      // un ocho tumbado; se inclinan hacia donde van
+      const p = a + t * v, vx = Math.cos(p);
+      q.position.set(Math.sin(p) * x, y + Math.sin(t * 1.1 + a * 3) * 0.45, z + Math.sin(p * 2) * D * 0.13);
+      q.rotation.set(0.12, vx * 0.75, -vx * 0.28);
+      m.opacity = 0.62 + 0.3 * Math.sin(t * 0.6 + a * 2);
+    }
+  };
+  return grp;
 }
 function bats(W) {                                     // bandada dando vueltas por encima del escenario
   const rand = rng(137), n = 16;

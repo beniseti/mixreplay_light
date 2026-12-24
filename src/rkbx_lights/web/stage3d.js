@@ -153,7 +153,9 @@ export function createStage(target, layout, opts = {}) {
   const itemSpill = [];                    // lo mismo en el decorado (árboles, plantas altas…)
   const spill = new THREE.Color();
   const outdoor = () => !!L.stage && isOutdoor(L.stage.look);
-  let ticks = [];                          // lo que se mueve solo en el ambiente: nieve, murciélagos
+  // Lo que se mueve solo: nieve, murciélagos y fantasmas.
+  let roomTicks = [], itemTicks = [];
+  const ticksOf = (g) => { const out = []; g.traverse((m) => { if (m.userData.tick) out.push(m.userData.tick); }); return out; };
 
   function disposeGroup(g) {
     g.traverse(obj => {
@@ -272,8 +274,7 @@ export function createStage(target, layout, opts = {}) {
     gridLines.name = "grid";
     gridLines.visible = o.view === "top";
     roomGroup.add(gridLines);
-    ticks = [];
-    roomGroup.traverse((m) => { if (m.userData.tick) ticks.push(m.userData.tick); });
+    roomTicks = ticksOf(roomGroup);
   }
 
   function stripSamples(s) {
@@ -484,6 +485,7 @@ export function createStage(target, layout, opts = {}) {
         });
       });
     }
+    itemTicks = ticksOf(itemGroup);
     hideExtras();
     placeLight();
   }
@@ -894,7 +896,8 @@ export function createStage(target, layout, opts = {}) {
   let raf = 0, disposed = false;
   const tmp = new THREE.Color();
   function paint(now) {
-    for (const tick of ticks) tick(now);
+    for (const tick of roomTicks) tick(now);
+    for (const tick of itemTicks) tick(now);
     if (!corePts) return;
     const cc = corePts.geometry.attributes.color, hc = haloPts.geometry.attributes.color;
     const rgb = new Array(leds.length);
