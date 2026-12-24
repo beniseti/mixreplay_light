@@ -1,7 +1,7 @@
 # Servidor web (nube)
 
 Servicio de pago para **guardar en la nube** las sesiones grabadas con la app, **revisarlas** en
-cualquier navegador y **compartirlas de forma privada** por enlace. La app de escritorio sigue
+cualquier navegador y **compartirlas con un enlace público**. La app de escritorio sigue
 siendo gratuita y funciona igual sin cuenta: lo que se vende es el almacenamiento y la consulta.
 
 Decisiones del usuario:
@@ -14,7 +14,7 @@ Decisiones del usuario:
 | Pagos | **Paddle** (merchant of record: cobra y declara el IVA de cada país) |
 | Duración | Máximo **1 h** por sesión en el plan gratis y **3 h** en los de pago (como Rekordbox); el servidor lo comprueba con la cabecera del FLAC |
 | Audio | **Sin pérdida** (FLAC; un WAV se convierte a FLAC antes de subir; OGG no se admite) |
-| Privacidad | Almacenamiento **privado**. Compartir solo por **enlace privado con límites** (sin correo), **solo en los planes de pago** |
+| Privacidad | Cada sesión es **privada** hasta que su dueño la comparte: **enlace público**, sin cuenta, contraseña ni caducidad, en todos los planes y sin ánimo de lucro |
 | Equipos | La cuenta se activa en **2 PCs** con la app como mucho; el tercero se rechaza; el navegador no cuenta |
 
 ## Qué hace
@@ -36,14 +36,13 @@ Decisiones del usuario:
 - **Revisión** (`/r/`): la misma página que en el PC (`src/rkbx_practice/review/review.html`, con
   rutas relativas): forma de onda, transiciones, fader cuts, bass swaps, faders y EQ por deck.
   El audio se escucha desde una URL firmada que caduca.
-- **Enlaces privados** (`/s/<token>/`): secretos (256 bits), revocables, caducan (máx. 30 días),
-  máximo de visitas (50 por defecto, máx. 200), como mucho 5 activos por sesión, solo escucha
-  (sin botón de descarga), `noindex`, `Referrer-Policy: no-referrer`. El audio solo se sirve tras
-  una visita contada (cookie firmada), así un enlace agotado no sirve para descargar.
+- **Sesiones compartidas** (`/s/<token>/`): un enlace público por sesión; lo abre cualquiera y funciona hasta
+  que el dueño deja de compartir (o llega una solicitud de retirada). Sin botón de descarga y fuera de los
+  buscadores (`noindex`). Las rutas del PC del DJ se sustituyen por un código (`service.hide_paths`).
 - **RGPD**: descargar mis datos (JSON), borrar la cuenta (borra todos sus archivos; antes hay que
   cancelar la suscripción), descargar el audio propio sesión a sesión.
 - **Seguridad**: protección CSRF (cabecera `X-Requested-With: rkbx` en peticiones con cookie),
-  límite de intentos por IP en login/registro/enlaces, cabeceras `nosniff`, `X-Frame-Options`.
+  límite de intentos por IP en login/registro/sesiones compartidas, cabeceras `nosniff`, `X-Frame-Options`.
 
 ## Landing
 

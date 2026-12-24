@@ -2,21 +2,21 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import re
-import secrets
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from . import paddle
-from .db import (AuthToken, CloudSession, ShareCode, ShareLink, SiteSetting, Subscription, User, WebhookEvent, aware,
+from .db import (AuthToken, CloudSession, ShareLink, SiteSetting, Subscription, User, WebhookEvent, aware,
                  utcnow)
 from .flac import HEADER_BYTES, parse_header
 from .plans import FREE, ORDER, plan_for_price, plans
-from .security import hash_password, new_token
+from .security import new_token
 from .i18n import t
 from .settings import Settings
 from .storage import Storage
@@ -95,7 +95,6 @@ def account_info(s: Settings, db: Session, user: User) -> dict:
         "max_sessions": plan.max_sessions,
         "used_sessions": used,
         "max_session_s": plan.max_session_s,
-        "can_share": plan.can_share,
         "can_upload": used < plan.max_sessions,
         "over_limit": since is not None,
         "delete_after": (since + timedelta(days=s.grace_days)).isoformat() if since else None,
@@ -152,7 +151,7 @@ def set_profile(db: Session, user: User, data: dict) -> dict:
 
 def plans_public(s: Settings) -> list[dict]:
     return [{"key": p.key, "label": t(p.label), "max_sessions": p.max_sessions,
-             "max_session_s": p.max_session_s, "share_links": p.can_share, "price_eur": p.price_eur, "available": p.key == FREE or bool(p.paddle_price_id and s.paddle_env == "production")}
+             "max_session_s": p.max_session_s, "price_eur": p.price_eur, "available": p.key == FREE or bool(p.paddle_price_id and s.paddle_env == "production")}
             for p in plans(s).values()]
 
 
@@ -415,6 +414,18 @@ def session_json_for_review(cs: CloudSession) -> dict:
     return data
 
 
+_PC_PATH = re.compile(r'"(?:[A-Za-z]:(?:\\\\|/)|\\\\\\\\|file:/|/(?:Users|home|Volumes)/)[^"]*"')
+
+
+def hide_paths(text: str) -> str:
+    """JSON de una sesión para enseñarlo en público: las rutas del PC del DJ (llevan su nombre de usuario)
+    pasan a un código. La misma ruta da siempre el mismo, que es para lo que las usan las páginas."""
+    def code(m):
+        path = json.loads(m.group(0)).replace("\\", "/").lower()
+        return f'"tema-{hashlib.sha256(path.encode()).hexdigest()[:16]}"'
+    return _PC_PATH.sub(code, text)
+
+
 def review_list_item(cs: CloudSession) -> dict:
     d = _session_summary(cs)
     return {k: d[k] for k in ("id", "name", "started_at", "ended_at", "source", "tracks", "transitions",
@@ -422,85 +433,32 @@ def review_list_item(cs: CloudSession) -> dict:
 
 
 # ---------------------------------------------------------------- enlaces
-EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$")
-_PW_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"     # sin 0/o, 1/l/i: se dicta y se copia sin errores
+def active_share(cs: CloudSession) -> ShareLink | None:
+    return next((x for x in cs.shares if share_state(x) == "ok"), None)
 
 
-def new_share_password() -> str:
-    """Contraseña del enlace (la genera el servidor; ~60 bits): «k7mq-p2xa-9fdz»."""
-    return "-".join("".join(secrets.choice(_PW_ALPHABET) for _ in range(4)) for _ in range(3))
-
-
-def parse_guests(s: Settings, raw) -> list[str]:
-    if isinstance(raw, str):
-        raw = re.split(r"[\s,;]+", raw)
-    out: list[str] = []
-    for e in raw or []:
-        e = str(e).strip().lower()
-        if not e:
-            continue
-        if not EMAIL_RE.match(e):
-            raise ServiceError(400, "Correo de invitado no válido: {email}", params={"email": e[:80]})
-        if e not in out:
-            out.append(e)
-    if not out:
-        raise ServiceError(400, "Escribe el correo de al menos un invitado")
-    if len(out) > s.share_max_guests:
-        raise ServiceError(400, "Como mucho {n} invitados por enlace", params={"n": s.share_max_guests})
-    return out
-
-
-def create_share(s: Settings, db: Session, cs: CloudSession, days: int | None, guests,
-                 note: str | None = None, max_views: int | None = None, *, declaration: bool = False,
-                 mail_ok: bool = True) -> tuple[ShareLink, str]:
-    """Crea un enlace. Devuelve el enlace y su contraseña (solo se ve aquí: se guarda cifrada)."""
-    if not plans(s)[effective_plan(s, cs.user)].can_share:
-        raise ServiceError(402, "Los enlaces privados son de los planes de pago. Mejora el plan para compartir "
-                                "tus sesiones.", plan=effective_plan(s, cs.user))
+def create_share(db: Session, cs: CloudSession) -> ShareLink:
+    """Hace pública la sesión: un solo enlace, el mismo hasta que su dueño lo quite."""
     if cs.blocked_at is not None:
         raise ServiceError(409, "Esta sesión está en revisión por una solicitud de retirada: no se puede compartir")
-    if not mail_ok:
-        raise ServiceError(503, "Compartir no está disponible: el servidor no tiene correo para enviar "
-                                "los códigos a los invitados")
-    if not declaration:
-        raise ServiceError(400, "Marca la declaración: tienes los derechos de las pistas y solo compartes "
-                                "para una revisión privada")
-    guests = parse_guests(s, guests)
-    now = utcnow()
-    active = [x for x in cs.shares if share_state(x, now) == "ok"]
-    if len(active) >= s.share_max_links_per_session:
-        raise ServiceError(409, "Como mucho {n} enlaces activos por sesión", params={"n": s.share_max_links_per_session})
-    days = max(1, min(int(days or s.share_default_days), s.share_max_days))
-    views = max(1, min(int(max_views or s.share_default_views), s.share_max_views))
-    password = new_share_password()
-    link = ShareLink(token=new_token(), session_id=cs.id, expires_at=now + timedelta(days=days),
-                     max_views=views, note=(note or None) and note[:120],
-                     password_hash=hash_password(password), guests=guests)
-    db.add(link)
-    db.commit()
-    return link, password
+    link = active_share(cs)
+    if link is None:
+        link = ShareLink(token=new_token(), session=cs)
+        db.add(link)
+        db.commit()
+    return link
 
 
-def share_state(link: ShareLink, now: datetime | None = None, s: Settings | None = None) -> str:
-    now = now or utcnow()
-    if link.revoked_at is not None or not link.password_hash:
+def share_state(link: ShareLink) -> str:
+    if link.revoked_at is not None:
         return "revoked"
-    if link.session.blocked_at is not None:
-        return "blocked"          # solicitud de retirada en revisión
-    if s is not None and not plans(s)[effective_plan(s, link.session.user)].can_share:
-        return "paused"           # el dueño pasó al plan gratis: el enlace deja de funcionar
-    if aware(link.expires_at) <= now:
-        return "expired"
-    if link.views >= link.max_views:
-        return "used_up"
-    return "ok"
+    return "blocked" if link.session.blocked_at is not None else "ok"     # retirada en revisión
 
 
-def share_public(s: Settings, link: ShareLink) -> dict:
-    return {"id": link.id, "url": f"{s.base_url}/s/{link.token}/", "created_at": aware(link.created_at).isoformat(),
-            "expires_at": aware(link.expires_at).isoformat(), "max_views": link.max_views,
-            "views": link.views, "state": share_state(link, s=s), "note": link.note,
-            "guests": list(link.guests or [])}
+def share_public(s: Settings, link: ShareLink | None) -> dict | None:
+    return None if link is None else {
+        "url": f"{s.base_url}/s/{link.token}/", "views": link.views or 0,
+        "created_at": aware(link.created_at).isoformat()}
 
 
 # ---------------------------------------------------------------- retirada (takedown)
@@ -628,11 +586,8 @@ def cleanup(s: Settings, db: Session, storage: Storage, now: datetime | None = N
         if aware(tok.expires_at) < now:
             db.delete(tok)
             out["expired_tokens"] += 1
-    for code in db.scalars(select(ShareCode)).all():
-        if aware(code.expires_at) < now:
-            db.delete(code)
-    for link in db.scalars(select(ShareLink)).all():
-        if share_state(link, now) != "ok" and aware(link.expires_at) < now - timedelta(days=90):
+    for link in db.scalars(select(ShareLink).where(ShareLink.revoked_at.is_not(None))).all():
+        if aware(link.revoked_at) < now - timedelta(days=90):
             db.delete(link)
             out["old_links"] += 1
     db.commit()

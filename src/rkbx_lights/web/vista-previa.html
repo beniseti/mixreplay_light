@@ -54,7 +54,7 @@
   .vGrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 24px; align-items: start; }
   .vView { display: grid; place-items: center; height: min(64vh, 620px); background: #08080a; border-radius: var(--ml-radius); overflow: hidden; }
   .vView canvas, .vView video { max-width: 100%; max-height: 100%; min-height: 0; display: block; }
-  .vForm, .vForm fieldset, .vForm form, .vPart, #vResult, #vAccess, #vNoLink, #vHasLink, #lDone, #lPlan { display: grid; gap: 14px; min-width: 0; }
+  .vForm, .vForm fieldset, .vForm form, .vPart, #vResult, #vAccess, #vNoLink, #vHasLink, #lOff, #lOn { display: grid; gap: 14px; min-width: 0; }
   .vPart { gap: 6px; } #vResult { gap: 10px; }
   .vForm fieldset { border: 0; margin: 0; padding: 0; } fieldset:disabled { opacity: .5; }
   .vForm p { margin: 0; font-size: 15px; line-height: 1.5; }
@@ -73,7 +73,6 @@
   .seg input:focus-visible + span { outline: 2px solid var(--ml-amber); outline-offset: -2px; }
   .acts { display: flex; flex-wrap: wrap; gap: 8px; } #vProgress { width: 100%; accent-color: var(--ml-amber); }
   #vMsg, #lMsg { color: #ff9a9d; } #vAccess { gap: 8px; padding-top: 12px; border-top: 1px solid var(--ml-line); } #vNoLink, #vHasLink { gap: 8px; }
-  #lPw, #vPw { font: 500 18px var(--ml-font-mono); }
   @media (max-width: 760px) { dialog { padding: 14px; } .vGrid { grid-template-columns: minmax(0, 1fr); gap: 14px; } .vView { height: 34vh; } }
   /* Móvil: el play y la barra de tiempo siempre a la vista (100dvh descuenta la barra del navegador) */
   @media (max-width: 700px), (max-height: 480px) {
@@ -151,16 +150,14 @@
         <div class="acts"><button class="btn btn-primary" id="vShare" data-t>Compartir vídeo</button><button class="btn" id="vSave" data-t>Descargar</button><button class="btn" id="vAgain" data-t>Hacer otro</button></div>
         <small data-t>Para subirlo a una historia desde el ordenador, descárgalo y pásalo al móvil.</small>
         <div id="vAccess" hidden>
-          <b data-t>Acceso a la sesión con sus luces</b>
+          <b data-t>La sesión entera, con sus luces</b>
           <div id="vNoLink">
-            <small data-t>Crea un enlace privado para que quien tú quieras vea la sesión entera, además del vídeo.</small>
-            <div class="acts"><button class="btn" id="vLinkNew" data-t>Crear enlace de acceso</button></div>
+            <small data-t>Compártela y tendrás un enlace público para poner junto al vídeo.</small>
+            <div class="acts"><button class="btn" id="vLinkNew" data-t>Compartir la sesión</button></div>
           </div>
           <div id="vHasLink" hidden>
             <input id="vUrl" readonly data-tl="Enlace">
-            <span><span data-t>Contraseña:</span> <code id="vPw"></code></span>
-            <div class="acts"><button class="btn" id="vCopy" data-t>Copiar enlace y contraseña</button></div>
-            <small data-t>Solo pueden entrar los invitados que has puesto.</small>
+            <div class="acts"><button class="btn" id="vCopy" data-t>Copiar enlace</button></div>
           </div>
         </div>
       </div>
@@ -172,22 +169,20 @@
 <dialog id="linkDlg" aria-labelledby="lHead">
   <div class="dlgHead"><h2 id="lHead" data-t>Compartir la sesión con sus luces</h2><button id="lClose" data-t>Cerrar</button></div>
   <div class="vForm">
-    <p data-t>Es un enlace privado: cada invitado entra con la contraseña y un código que le llega a su correo. Puede ver y escuchar la sesión, no descargarla.</p>
-    <form id="lForm">
-      <label><span><span data-t>Correos de los invitados, separados por comas. Como mucho</span> <span id="lMax">5</span></span><textarea id="lGuests" rows="2" required></textarea></label>
-      <label><span data-t>Caduca en</span><select id="lDays"></select></label>
-      <label class="check"><input type="checkbox" id="lDecl" required><span data-t>Declaro bajo mi responsabilidad que tengo los derechos o licencias de las pistas de esta sesión y que la comparto solo para una revisión privada, no para difundirla.</span></label>
-      <div class="acts"><button class="btn btn-primary" id="lCreate" data-t>Crear enlace</button></div>
-    </form>
     <p id="lMsg" role="alert" hidden></p>
-    <div id="lPlan" hidden><p data-t>Los enlaces privados son de los planes de pago de MixReplay.</p><a class="btn btn-primary" href="../../cuenta" data-t>Ver los planes</a></div>
-    <div id="lDone" hidden>
-      <p><b data-t>Enlace creado. Envía a cada invitado el enlace y la contraseña.</b> <span data-t>La contraseña solo se enseña ahora.</span></p>
-      <input id="lUrl" readonly data-tl="Enlace">
-      <p><span data-t>Contraseña:</span> <code id="lPw"></code></p>
-      <div class="acts"><button class="btn btn-primary" id="lCopy" data-t>Copiar enlace y contraseña</button></div>
-      <small data-t>Puedes anular el enlace cuando quieras en «Mi cuenta».</small>
+    <div id="lOff" hidden>
+      <p data-t>Cualquiera que tenga el enlace podrá ver y escuchar la sesión, sin cuenta ni contraseña.</p>
+      <div class="acts"><button class="btn btn-primary" id="lCreate" data-t>Compartir la sesión</button></div>
     </div>
+    <div id="lOn" hidden>
+      <input id="lUrl" readonly data-tl="Enlace">
+      <div class="acts"><button class="btn btn-primary" id="lCopy" data-t>Copiar enlace</button>
+        <a class="btn" id="lWa" target="_blank" rel="noopener">WhatsApp</a><a class="btn" id="lTg" target="_blank" rel="noopener">Telegram</a>
+        <a class="btn" id="lX" target="_blank" rel="noopener">X</a><a class="btn" id="lFb" target="_blank" rel="noopener">Facebook</a></div>
+      <p><span data-t>Cualquiera con el enlace puede verla y escucharla.</span> <span id="lViews"></span></p>
+      <div class="acts"><button class="btn" id="lStop" data-t>Dejar de compartir</button></div>
+    </div>
+    <small data-t>No está permitido ganar dinero con las sesiones compartidas.</small>
   </div>
 </dialog>
 <audio id="audio" preload="auto"></audio>

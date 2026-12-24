@@ -66,7 +66,7 @@ Los posts de cada foro están en `posts_foros.md`. Plantilla base:
 | 2 | Corregir lo que salga. Post en r/Beatmatch (inglés) con el vídeo. |
 | 3 | Publicar las versiones de Rekordbox añadidas gracias a los usuarios («gracias a X, ya va con 7.x.y»). Trípticos en Instagram (ES y EN). |
 | 4 | r/DJs y r/Rekordbox (con permiso). Contactar 3-5 escuelas de DJ. |
-| 5 | Reto en el Discord: «sube tu mejor transición de la semana» (con el enlace privado de revisión, planes de pago o código Fundador). |
+| 5 | Reto en el Discord: «sube tu mejor transición de la semana» (con el enlace público de la sesión). |
 | 6 | Product Hunt / Show HN si la instalación ya no da guerra. |
 | 7-8 | Recoger testimonios, decidir precios definitivos y fecha de fin del acceso Fundador. |
 
@@ -91,7 +91,7 @@ Medir con: UTM + registros de cuentas del servidor + sesiones subidas. No añadi
 - **Fallos de instalación o versiones no compatibles** → primera impresión mala. Mitigación: beta cerrada, «Compatibilidad» clara en la web, respuesta rápida.
 - **Normas de foros / baneo por spam** → un post por foro, con aporte real, contestar comentarios; nunca cuentas falsas.
 - **Herramienta externa a Rekordbox:** lee la memoria del programa (solo lectura). Decirlo con transparencia, no usar la marca Rekordbox/Pioneer como si fuera oficial, y estar preparados para preguntas de seguridad («¿es un virus?»). **El instalador irá sin firmar al principio** (decisión del usuario: la firma es cara; se plantea si hay usuarios): Windows SmartScreen avisará «Windows protegió su PC». Mitigación: explicarlo en la web y en los posts con captura de «Más información → Ejecutar de todas formas», publicar la suma SHA-256 del instalador y, si se quiere, el análisis de VirusTotal.
-- **Música con derechos en sesiones compartidas** → los enlaces privados ya tienen límites y retirada; recordarlo en el reto del Discord.
+- **Música con derechos en sesiones compartidas** → solo se comparte sin ánimo de lucro y hay formulario de retirada; recordarlo en el reto del Discord.
 - **Coste de la nube gratis** → limitar el código Fundador en número y tiempo.
 
 ## 7. Al terminar la fase

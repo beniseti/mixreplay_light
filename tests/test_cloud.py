@@ -1,4 +1,4 @@
-"""Servidor web (cloud/): cuentas, cuotas, subida, límite de 3 h, enlaces privados y Paddle."""
+"""Servidor web (cloud/): cuentas, cuotas, subida, límite de 3 h, compartir y Paddle."""
 
 from __future__ import annotations
 
@@ -246,121 +246,107 @@ def test_rejects_non_flac_audio(env):
     assert r.status_code == 415
 
 
-# ------------------------------------------------------------------ enlaces
-GUEST = "ana@example.com"
-
-
+# ------------------------------------------------------------------ compartir (enlace público)
 @pytest.fixture
 def share_env(mail_env):
-    """Dueño con el correo confirmado, plan Normal y una sesión subida (con SMTP de prueba)."""
+    """Dueño con el correo confirmado, en el plan gratis, y una sesión subida (con SMTP de prueba)."""
     s, app, c, sent = mail_env
     register(c)
     c.post("/api/v1/auth/confirm", json={"token": _confirm_token(sent)})
-    _set_plan(app, "dj@example.com", "normal")       # compartir es de los planes de pago
     sid = upload(c, app_token(c)).json()["id"]
     return s, app, c, sent, sid
 
 
-def new_link(c, sid, guests=(GUEST,), **kw):
-    body = {"guests": guests if isinstance(guests, str) else list(guests), "declaration": True, **kw}
-    r = c.post(f"/api/v1/sessions/{sid}/shares", headers=H, json=body)
-    assert r.status_code == 201, r.text
-    return r.json()
-
-
-def guest_enter(guest, url, password, sent, email=GUEST):
-    """Contraseña + correo → código por correo → cookie de invitado."""
-    import re
-    r = guest.post(f"{url}api/code", headers=H, json={"password": password, "email": email})
+def share_link(c, sid):
+    r = c.post(f"/api/v1/sessions/{sid}/share", headers=H)
     assert r.status_code == 200, r.text
-    to, subject, body = sent[-1]
-    assert to == email
-    code = re.search(r"\b(\d{6})\b", body).group(1)
-    r = guest.post(f"{url}api/verify", headers=H, json={"email": email, "code": code})
-    assert r.status_code == 200, r.text
+    return r.json()["share"]
 
 
-def test_share_link_guest_access(share_env):
-    """Decisión del usuario: contraseña generada + invitados en lista que verifican su correo con un código."""
+def test_shared_session_is_public(share_env):
+    """Decisión del usuario: compartir es público y sin restricciones, también en el plan gratis."""
     s, app, c, sent, sid = share_env
-    link = new_link(c, sid, max_views=2)
-    url, pw = link["url"].replace("http://testserver", ""), link["password"]
-    assert len(pw) == 14 and link["guests"] == [GUEST]
-    assert "password" not in c.get(f"/api/v1/sessions/{sid}/shares", headers=H).json()["shares"][0]
-    guest = TestClient(app)
-    gate = guest.get(url)
-    assert gate.status_code == 200 and "Contraseña del enlace" in gate.text and "api/sessions" not in gate.text
-    assert guest.get(f"{url}api/sessions").status_code == 403           # sin verificar, nada
-    assert guest.get(f"{url}audio/{sid}", follow_redirects=False).status_code == 403
-    assert guest.post(f"{url}api/code", headers=H, json={"password": "nope", "email": GUEST}).status_code == 401
-    r = guest.post(f"{url}api/code", headers=H, json={"password": pw, "email": "otro@example.com"})
-    assert r.status_code == 403 and "no está invitado" in r.json()["error"]
-    guest.post(f"{url}api/code", headers=H, json={"password": pw.upper(), "email": GUEST.upper()})
-    assert guest.post(f"{url}api/verify", headers=H, json={"email": GUEST, "code": "000000x"}).status_code == 400
-    guest_enter(guest, url, pw, sent)
-    assert 'fetch("api/sessions")' in guest.get(url).text                # ya dentro: la página de revisión
-    # sin cargar la sesión (visita contada) no hay audio
-    assert guest.get(f"{url}audio/{sid}", follow_redirects=False).status_code == 410
-    assert guest.get(f"{url}api/sessions").json()[0]["id"] == sid
-    assert guest.get(f"{url}api/session/{sid}").status_code == 200          # visita 1
-    assert guest.get(f"{url}audio/{sid}", follow_redirects=False).status_code == 302
-    assert guest.get(f"{url}peaks/{sid}").status_code == 200
-    assert guest.get(f"{url}api/session/{sid}").status_code == 200          # visita 2
-    # agotadas: la página dice que no está disponible, pero quien ya la abrió sigue escuchando
-    assert guest.get(url).status_code == 410
-    assert guest.get(f"{url}audio/{sid}", follow_redirects=False).status_code == 302
-    assert TestClient(app).get(f"{url}audio/{sid}", follow_redirects=False).status_code == 403
-    assert guest.get(f"{url}api/session/otra").status_code in (404, 410)
-    r = guest.get(url)
-    assert r.headers["x-robots-tag"].startswith("noindex") and r.headers["referrer-policy"] == "no-referrer"
+    api = f"/api/v1/sessions/{sid}/share"
+    assert c.get(api).json() == {"share": None}
+    link = share_link(c, sid)
+    url = link["url"].replace("http://testserver", "")
+    assert share_link(c, sid)["url"] == link["url"]                      # un solo enlace por sesión
+    anyone = TestClient(app)                                              # sin cuenta, contraseña ni cookies
+    r = anyone.get(url)
+    assert r.status_code == 200 and 'fetch("api/sessions")' in r.text
+    assert 'property="og:title"' in r.text and f'content="{link["url"]}"' in r.text       # al pegarlo en una red
+    assert r.headers["x-robots-tag"].startswith("noindex")
+    assert "Disallow: /s/" not in anyone.get("/robots.txt").text           # si no, las redes no leen el título
+    assert TestClient(app).get(f"{url}audio/{sid}", follow_redirects=False).status_code == 302
+    assert anyone.get(f"{url}peaks/{sid}").status_code == 200
+    assert anyone.get(f"{url}api/sessions").json()[0]["id"] == sid
+    for _ in range(3):
+        assert anyone.get(f"{url}api/session/{sid}").status_code == 200
+    assert c.get(api).json()["share"]["views"] == 3
+    assert anyone.get(f"{url}api/session/otra").status_code == 404
+    # solo su dueño la comparte o deja de hacerlo
+    assert anyone.post(api, headers=H).status_code == 401
+    other = TestClient(app)
+    register(other, "otra@example.com")
+    assert other.post(api, headers=H).status_code == 404 and other.delete(api, headers=H).status_code == 404
+    assert c.delete(api, headers=H).json() == {"share": None}
+    assert anyone.get(url).status_code == 410
+    assert anyone.get(f"{url}audio/{sid}", follow_redirects=False).status_code == 410
+    assert share_link(c, sid)["url"] != link["url"]                      # el de antes no revive
+    assert anyone.get("/s/no-existe/").status_code == 404
 
 
-def test_share_link_rules(share_env):
-    s, app, c, sent, sid = share_env
-    def post(body):
-        return c.post(f"/api/v1/sessions/{sid}/shares", headers=H, json=body)
-    assert post({"guests": [GUEST]}).status_code == 400                       # sin la declaración
-    assert post({"guests": [], "declaration": True}).status_code == 400
-    assert post({"guests": "a@x.com, b@x.com c@x.com;d@x.com,e@x.com,f@x.com", "declaration": True}).status_code == 400
-    assert post({"guests": ["no-es-correo"], "declaration": True}).status_code == 400
-    link = new_link(c, sid, guests="A@x.com, a@x.com; b@x.com", days=999)       # caducidad máx. 7 días
-    assert link["guests"] == ["a@x.com", "b@x.com"]
-    from rkbx_cloud.db import ShareLink
-    with app.state.sessionmaker() as db:
-        row = db.get(ShareLink, link["id"])
-        assert (row.expires_at.replace(tzinfo=None) - utcnow().replace(tzinfo=None)).days <= 7
-        row.expires_at = utcnow() - timedelta(seconds=1)
-        db.commit()
-    assert TestClient(app).get(link["url"].replace("http://testserver", "")).status_code == 410
-    # anular
-    link2 = new_link(c, sid)
-    assert c.delete(f"/api/v1/shares/{link2['id']}", headers=H).status_code == 200
-    assert TestClient(app).get(link2["url"].replace("http://testserver", "")).status_code == 410
-    assert TestClient(app).get("/s/no-existe/").status_code == 404
+def test_public_json_hides_pc_paths():
+    """Las rutas del PC llevan el nombre de usuario de Windows: en público van como un código estable."""
+    a = "C:\\Users\\Marta\\Pioneer\\USBANLZ\\1\\ANLZ0000.DAT"
+    data = {"tracks": [{"anlz_path": a, "title": "C: el tema"}, {"anlz_path": "/Users/marta/x.mp3"}, {"anlz_path": "mixxx:12"}],
+            "waves": {a.replace("\\", "/"): {"low": "//8A/abc"}}}
+    out = service.hide_paths(json.dumps(data))
+    d = json.loads(out)
+    assert "marta" not in out.lower()
+    assert list(d["waves"]) == [d["tracks"][0]["anlz_path"]] and d["waves"][d["tracks"][0]["anlz_path"]]["low"] == "//8A/abc"
+    assert d["tracks"][0]["title"] == "C: el tema" and d["tracks"][2]["anlz_path"] == "mixxx:12"
+    assert d["tracks"][1]["anlz_path"] != d["tracks"][0]["anlz_path"]
 
 
-def test_share_link_count_limit(share_env):
-    s, app, c, sent, sid = share_env
-    for _ in range(s.share_max_links_per_session):
-        new_link(c, sid)
-    assert c.post(f"/api/v1/sessions/{sid}/shares", headers=H,
-                  json={"guests": [GUEST], "declaration": True}).status_code == 409
-
-
-def test_sharing_needs_mail(env):
-    s, app, c = env
-    register(c)
-    _set_plan(app, "dj@example.com", "normal")
-    sid = upload(c, app_token(c)).json()["id"]
-    r = c.post(f"/api/v1/sessions/{sid}/shares", headers=H, json={"guests": [GUEST], "declaration": True})
-    assert r.status_code == 503
+def test_old_private_links_are_revoked_not_published(tmp_path):
+    """Los enlaces privados de antes no pasan a ser públicos solos, y se borran los correos de sus invitados."""
+    import sqlite3
+    from rkbx_cloud.db import make_engine, make_sessionmaker
+    path = tmp_path / "old.db"
+    engine = make_engine(f"sqlite:///{path.as_posix()}")
+    make_sessionmaker(engine)
+    engine.dispose()
+    con = sqlite3.connect(path)
+    con.executescript("""
+        DROP TABLE share_links;
+        CREATE TABLE share_links (id VARCHAR(32) PRIMARY KEY, token VARCHAR(64) NOT NULL UNIQUE, session_id VARCHAR(32) NOT NULL,
+          created_at DATETIME NOT NULL, expires_at DATETIME NOT NULL, max_views INTEGER NOT NULL, views INTEGER NOT NULL,
+          revoked_at DATETIME, note VARCHAR(120), password_hash VARCHAR(255), guests JSON NOT NULL);
+        CREATE TABLE share_codes (id VARCHAR(32) PRIMARY KEY, email VARCHAR(320));
+        INSERT INTO share_links VALUES ('a','tok','s1','2026-12-20','2026-12-27',50,3,NULL,'nota','hash','["ana@example.com"]');""")
+    con.close()
+    for _ in range(2):                                                    # al arrancar dos veces, lo mismo
+        engine = make_engine(f"sqlite:///{path.as_posix()}")
+        make_sessionmaker(engine)
+        engine.dispose()
+    con = sqlite3.connect(path)
+    cols = {r[1] for r in con.execute("PRAGMA table_info(share_links)")}
+    assert cols == {"id", "token", "session_id", "created_at", "views", "revoked_at"}
+    assert con.execute("SELECT revoked_at FROM share_links").fetchone()[0]
+    assert not con.execute("SELECT 1 FROM sqlite_master WHERE name='share_codes'").fetchone()
+    con.execute("INSERT INTO share_links VALUES ('b','tok2','s1','2026-12-24',0,NULL)")
+    con.commit(); con.close()
+    make_sessionmaker(make_engine(f"sqlite:///{path.as_posix()}"))         # los públicos no se tocan al reiniciar
+    con = sqlite3.connect(path)
+    assert con.execute("SELECT revoked_at FROM share_links WHERE id='b'").fetchone()[0] is None
+    con.close()
 
 
 def test_takedown_blocks_and_admin_resolves(share_env):
     """Decisión del usuario: la solicitud de retirada bloquea al momento; un admin borra o restaura."""
     s, app, c, sent, sid = share_env
-    link = new_link(c, sid)
-    url = link["url"].replace("http://testserver", "")
+    url = share_link(c, sid)["url"].replace("http://testserver", "")
     assert c.get("/retirada").status_code == 200 and c.get("/en/takedown").status_code == 200
     reporter = TestClient(app)
     body = {"name": "Sello X", "email": "legal@sello.example", "url": "https://mixreplay.com" + url,
@@ -373,8 +359,7 @@ def test_takedown_blocks_and_admin_resolves(share_env):
     assert TestClient(app).get(url).status_code == 410                       # enlace anulado al momento
     sess = c.get("/api/v1/sessions", headers=H).json()["sessions"][0]
     assert sess["blocked"] is True                                           # el dueño la sigue viendo
-    assert c.post(f"/api/v1/sessions/{sid}/shares", headers=H,
-                  json={"guests": [GUEST], "declaration": True}).status_code == 409
+    assert c.post(f"/api/v1/sessions/{sid}/share", headers=H).status_code == 409
     assert c.get("/api/v1/admin/takedowns", headers=H).status_code == 403
     with app.state.sessionmaker() as db:
         db.query(User).filter(User.email == "dj@example.com").one().is_admin = True
@@ -383,7 +368,7 @@ def test_takedown_blocks_and_admin_resolves(share_env):
     assert len(reqs) == 1 and reqs[0]["session"]["id"] == sid and reqs[0]["status"] == "open"
     assert c.post(f"/api/v1/admin/takedowns/{reqs[0]['id']}", headers=H, json={"action": "restore"}).status_code == 200
     assert c.get("/api/v1/sessions", headers=H).json()["sessions"][0]["blocked"] is False
-    new_link(c, sid)                                                         # se puede volver a compartir
+    url = share_link(c, sid)["url"].replace("http://testserver", "")         # se puede volver a compartir
     # otra solicitud → borrar la sesión
     reporter.post("/api/v1/takedown", headers=H, json=body | {"url": "https://mixreplay.com" + url})
     r2 = reporter.post("/api/v1/takedown", headers=H, json=body | {"url": "/s/no-existe-aaaaaaaaaaaa/"})
@@ -593,31 +578,6 @@ def test_public_demo(env):
     c.post("/api/v1/auth/login", json={"email": "dj@example.com", "password": "secreto123"})
     assert c.delete("/api/v1/demo", headers=H).status_code == 200
     assert guest.get("/demo/api/sessions").status_code == 404
-
-
-def test_share_links_only_on_paid_plans(mail_env):
-    """Decisión del usuario: los enlaces privados son solo de los planes de pago."""
-    s, app, c, sent = mail_env
-    register(c)
-    c.post("/api/v1/auth/confirm", json={"token": _confirm_token(sent)})
-    auth = app_token(c)
-    sid = upload(c, auth).json()["id"]
-    r = c.post(f"/api/v1/sessions/{sid}/shares", headers=H, json={"guests": [GUEST], "declaration": True})
-    assert r.status_code == 402 and "planes de pago" in r.json()["error"]
-    assert c.get("/api/v1/me", headers=auth).json()["can_share"] is False
-    plans = {p["key"]: p["share_links"] for p in c.get("/api/v1/plans").json()["plans"]}
-    assert plans == {"free": False, "normal": True, "pro": True}
-    # con plan de pago se puede; si vuelve al gratis, el enlace deja de funcionar (y vuelve al pagar)
-    _set_plan(app, "dj@example.com", "pro")
-    link = new_link(c, sid)
-    url = link["url"].replace("http://testserver", "")
-    guest = TestClient(app)
-    assert guest.get(url).status_code == 200
-    _set_plan(app, "dj@example.com", "free")
-    assert guest.get(url).status_code == 410
-    assert c.get(f"/api/v1/sessions/{sid}/shares", headers=H).json()["shares"][0]["state"] == "paused"
-    _set_plan(app, "dj@example.com", "pro")
-    assert guest.get(url).status_code == 200
 
 
 def test_logged_in_home_goes_to_review(env):

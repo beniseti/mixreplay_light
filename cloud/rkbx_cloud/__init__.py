@@ -1,4 +1,4 @@
-"""Servidor web de rkbx-practice: cuentas, sesiones en la nube, revisión y enlaces privados.
+"""Servidor web de rkbx-practice: cuentas, sesiones en la nube, revisión y sesiones compartidas.
 
 Ver `cloud/README.md`.
 """

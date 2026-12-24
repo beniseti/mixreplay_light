@@ -342,9 +342,6 @@ EN: dict[str, str] = {
     "Has llegado al límite de tu plan ({n} sesiones)": "You have reached your plan's limit ({n} sessions)",
     "Falta por subir {kind} (o llegó incompleto)": "{kind} has not been uploaded (or arrived incomplete)",
     "El audio no es válido: {error}": "The audio is not valid: {error}",
-    "Como mucho {n} enlaces activos por sesión": "At most {n} active links per session",
-    "Los enlaces privados son de los planes de pago. Mejora el plan para compartir tus sesiones.":
-        "Private links are part of the paid plans. Upgrade your plan to share your sessions.",
     # nombres de los planes
     "Gratis": "Free",
     # páginas generadas en el servidor
@@ -353,8 +350,10 @@ EN: dict[str, str] = {
     "Sesión de ejemplo grabada con la app, con música sin copyright. Pulsa ▶ Play y mira cómo se mueven los knobs y faders.":
         "Example session recorded with the app, with copyright-free music. Press ▶ Play and watch the knobs and faders move.",
     "Crear cuenta gratis": "Create a free account",
-    "Sesión compartida contigo de forma privada · solo para escuchar · no reenvíes este enlace":
-        "Session shared with you privately · listen only · please do not forward this link",
+    "Sesión compartida": "Shared session",
+    "Sesión de DJ": "DJ set",
+    "Escucha la mezcla y mira cada transición, con los knobs y faders en movimiento.":
+        "Listen to the mix and watch every transition, with the knobs and faders moving.",
     # correo
     "Restablecer la contraseña": "Reset your password",
     "Para elegir una contraseña nueva abre este enlace (caduca en 1 hora):\n\n{link}\n\nSi no lo has pedido tú, ignora este correo.\n\nDudas: {support}":
@@ -371,27 +370,8 @@ EN: dict[str, str] = {
         "Please confirm your email first: open the link we sent you (you can ask for another one in \u201cMy account\u201d).",
     "No se pudo enviar el correo. Inténtalo más tarde o escribe a {email}.":
         "The email could not be sent. Try again later or write to {email}.",
-    "Correo de invitado no válido: {email}": "Invalid guest email: {email}",
-    "Escribe el correo de al menos un invitado": "Enter the email of at least one guest",
-    "Como mucho {n} invitados por enlace": "Up to {n} guests per link",
     "Esta sesión está en revisión por una solicitud de retirada: no se puede compartir":
         "This session is under review following a removal request: it cannot be shared",
-    "Marca la declaración: tienes los derechos de las pistas y solo compartes para una revisión privada":
-        "Tick the declaration: you hold the rights to the tracks and are only sharing for private review",
-    "Compartir no está disponible: el servidor no tiene correo para enviar los códigos a los invitados":
-        "Sharing is not available: the server has no email set up to send codes to guests",
-    "Entra con la contraseña y el código que te llega al correo":
-        "Enter with the password and the code sent to your email",
-    "La contraseña del enlace no es correcta": "The link password is not correct",
-    "Ese correo no está invitado a este enlace. Pide a quien lo compartió que te añada.":
-        "That email is not invited to this link. Ask the person who shared it to add you.",
-    "Tu código para escuchar una sesión de {brand}": "Your code to listen to a {brand} session",
-    "Tu código es: {code}\n\nCaduca en {m} minutos. Si no lo has pedido tú, ignora este correo.\n\nDudas: {support}":
-        "Your code is: {code}\n\nIt expires in {m} minutes. If you did not request it, ignore this email.\n\n"
-        "Questions: {support}",
-    "El código ha caducado. Pide otro.": "The code has expired. Ask for another one.",
-    "Demasiados intentos. Pide otro código.": "Too many attempts. Ask for another code.",
-    "El código no es correcto": "The code is not correct",
     "Rellena tu nombre, la dirección y la obra afectada": "Fill in your name, the address and the affected work",
     "Hay que marcar las dos declaraciones": "You must tick both declarations",
     "Solicitud de retirada sobre una de tus sesiones": "Removal request about one of your sessions",

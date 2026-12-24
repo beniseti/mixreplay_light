@@ -419,10 +419,10 @@ EN: dict[str, str] = {
     "He olvidado la contraseña": "I forgot my password",
     ('Acepto los <a href="{terms}">términos de uso</a> y la <a href="{privacy}">política de privacidad</a>. '
      'Declaro bajo mi responsabilidad que solo subiré grabaciones de mis propias prácticas, que tengo los derechos '
-     'o licencias de las pistas y que no difundiré enlaces de forma pública ni masiva.'):
+     'o licencias de las pistas y que no obtendré ningún beneficio económico al compartirlas.'):
         ('I accept the <a href="{terms}">terms of use</a> and the <a href="{privacy}">privacy policy</a>. '
          'I declare under my own responsibility that I will only upload recordings of my own practice, that I hold '
-         'the rights or licences for the tracks and that I will not spread links publicly or massively.'),
+         'the rights or licences for the tracks and that I will not make any financial gain from sharing them.'),
     ("Quiero recibir por correo novedades y ofertas de MixReplay y Mixlight. Es opcional y puedo "
      "dejarlo cuando quiera en la web, en «Mi cuenta»."):
         ("I want to receive news and offers from MixReplay and Mixlight by email. It is optional and I can stop "

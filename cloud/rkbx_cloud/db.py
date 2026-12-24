@@ -151,34 +151,16 @@ class CloudSession(Base):
 
 
 class ShareLink(Base):
-    """Enlace privado: secreto, con contraseña (generada por el servidor), lista de invitados que
-    entran verificando su correo con un código, revocable, con caducidad corta y máximo de visitas."""
+    """Enlace público de una sesión (decisión del usuario, 24 diciembre 2026): lo abre cualquiera que lo
+    tenga, sin cuenta ni contraseña y sin caducidad; su dueño lo quita cuando quiere."""
     __tablename__ = "share_links"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     token: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     session_id: Mapped[str] = mapped_column(ForeignKey("sessions.id", ondelete="CASCADE"), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    max_views: Mapped[int] = mapped_column(Integer)
     views: Mapped[int] = mapped_column(Integer, default=0)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    note: Mapped[str | None] = mapped_column(String(120))
-    password_hash: Mapped[str | None] = mapped_column(String(255))
-    guests: Mapped[list] = mapped_column(JSON, default=list)        # correos invitados (minúsculas)
     session: Mapped[CloudSession] = relationship(back_populates="shares")
-    codes: Mapped[list["ShareCode"]] = relationship(back_populates="link", cascade="all, delete-orphan")
-
-
-class ShareCode(Base):
-    """Código de 6 cifras enviado al correo de un invitado para entrar en un enlace."""
-    __tablename__ = "share_codes"
-    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
-    link_id: Mapped[str] = mapped_column(ForeignKey("share_links.id", ondelete="CASCADE"), index=True)
-    email: Mapped[str] = mapped_column(String(320))
-    code_hash: Mapped[str] = mapped_column(String(64))
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    attempts: Mapped[int] = mapped_column(Integer, default=0)
-    link: Mapped[ShareLink] = relationship(back_populates="codes")
 
 
 class FounderCode(Base):
@@ -320,15 +302,14 @@ def _migrate(engine) -> None:
             conn.execute(text(f"ALTER TABLE sessions ADD COLUMN blocked_at {ts}"))
         if "has_lights" not in cols("sessions"):
             conn.execute(text("ALTER TABLE sessions ADD COLUMN has_lights BOOLEAN"))
-        have = cols("share_links")
-        if "password_hash" not in have:
-            conn.execute(text("ALTER TABLE share_links ADD COLUMN password_hash VARCHAR(255)"))
-        if "guests" not in have:
-            conn.execute(text("ALTER TABLE share_links ADD COLUMN guests " +
-                              ("JSON" if engine.dialect.name == "postgresql" else "TEXT")))
-        # Enlaces de antes (sin contraseña ni invitados): quedan anulados
-        conn.execute(text("UPDATE share_links SET revoked_at = CURRENT_TIMESTAMP "
-                          "WHERE password_hash IS NULL AND revoked_at IS NULL"))
+        # Los enlaces eran privados (contraseña, invitados y caducidad). Los de entonces se anulan, no pasan a
+        # ser públicos solos, y se borran los correos de los invitados y sus códigos.
+        old = [c for c in ("expires_at", "max_views", "password_hash", "guests", "note") if c in cols("share_links")]
+        if old:
+            conn.execute(text("UPDATE share_links SET revoked_at = CURRENT_TIMESTAMP WHERE revoked_at IS NULL"))
+            for col in old:
+                conn.execute(text(f"ALTER TABLE share_links DROP COLUMN {col}"))
+        conn.execute(text("DROP TABLE IF EXISTS share_codes"))
 
 
 def make_sessionmaker(engine):

@@ -11,7 +11,7 @@ Idioma principal **inglés** (tu público), con un canal en español. Crear desd
 | HELP | #bugs | Fallos: versión de Rekordbox, controladora, qué pasó | Todos |
 | HELP | #rekordbox-versions | «¿Funciona con mi versión?» y calibradores | Todos |
 | COMMUNITY | #ideas | Lo que echan en falta | Todos |
-| COMMUNITY | #my-sessions | Tracklists y enlaces privados de revisión | Todos |
+| COMMUNITY | #my-sessions | Tracklists y enlaces de sesiones compartidas | Todos |
 | COMMUNITY | #español | Para los de habla hispana | Todos |
 
 Roles: **Founder** (quien canjeó un código Fundador), **Calibrator** (ayudó con una versión), **Team** (tú). En #bugs, activa «Foro» en vez de canal de texto: cada fallo es un hilo y se marca resuelto con una etiqueta.

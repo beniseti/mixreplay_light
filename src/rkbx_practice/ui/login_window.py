@@ -236,8 +236,8 @@ class LoginWindow(QWidget):
         row.addWidget(self.r_terms, 0, Qt.AlignTop)
         terms = QLabel(tr('Acepto los <a href="{terms}">términos de uso</a> y la <a href="{privacy}">política de '
                           'privacidad</a>. Declaro bajo mi responsabilidad que solo subiré grabaciones de mis propias '
-                          'prácticas, que tengo los derechos o licencias de las pistas y que no difundiré enlaces de '
-                          'forma pública ni masiva.',
+                          'prácticas, que tengo los derechos o licencias de las pistas y que no obtendré ningún '
+                          'beneficio económico al compartirlas.',
                           terms=self._web_url("/terminos"), privacy=self._web_url("/privacidad")))
         terms.setWordWrap(True)
         terms.setProperty("role", "soft")

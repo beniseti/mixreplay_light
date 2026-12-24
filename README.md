@@ -174,13 +174,13 @@ variable de entorno `RKBX_NO_LOGIN=1` no se pide cuenta (desarrollo). La línea 
 cuenta.
 
 Las sesiones grabadas se pueden subir a la cuenta para revisarlas desde cualquier navegador y
-compartirlas de forma privada por enlace (más sesiones con los planes de pago).
+compartirlas con un enlace público (más sesiones con los planes de pago).
 
 - Ventana: **Archivo → Cuenta en la nube…** (plan, «Salir de la cuenta»; casilla «Subir cada
   sesión al parar la grabación» = `cloud.auto_upload`) y, en el **Histórico, ☁ Subir a la nube**.
 - `cloud.url` en `config/config.json`: dirección del servidor. El token y las sesiones ya subidas
   se guardan en `config/cloud.local.json` (fuera de git).
-- Planes: Gratis 1 sesión, Normal 10 (3,99 €), Pro 30 (9,99 €) (pago mensual). Cada sesión, como mucho 1 h en el plan gratis y 3 h en los de pago. Compartir por enlace, solo en los de pago.
+- Planes: Gratis 1 sesión, Normal 10 (3,99 €), Pro 30 (9,99 €) (pago mensual). Cada sesión, como mucho 1 h en el plan gratis y 3 h en los de pago. Compartir con un enlace público, en todos y sin ánimo de lucro.
 - Una cuenta se puede conectar en **2 PCs** a la vez (el navegador no cuenta); para usar otro PC,
   desconecta uno en «Mi cuenta». Volver a entrar desde el mismo PC no ocupa otro hueco.
 - El audio se sube sin pérdida (FLAC; un WAV se convierte a FLAC al subir; OGG no se admite).

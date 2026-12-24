@@ -10,7 +10,7 @@ const HOT = new Set(["Drop", "Chorus", "Pico"]), RISE = new Set(["Subida", "Up",
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 // ctx: {P, stage(), t, advance, seek, play, pause, now, api, stages (el <select> de la página), reset(),
-//       link (enlace privado, preview-share.js), canLink() (¿es una sesión propia de la nube?)}
+//       link (enlace público, preview-share.js), canLink() (¿es una sesión propia de la nube?)}
 export function setupVideo(ctx) {
   const { P, t } = ctx, dlg = $("videoDlg"), cv = $("vCanvas"), g = cv.getContext("2d");
   let film = null, S = null, start = 0, map = null, job = null, blob = null, url = null, raf = 0, picked = null;
@@ -184,6 +184,7 @@ export function setupVideo(ctx) {
     if (!film) return;                                 // se cerró la ventana mientras tanto
     resize(); busy(false);
     if (blob) { $("vSize").textContent = `MP4 · ${w} × ${h} · ${Math.round(seconds)} s · ${(blob.size / 1e6).toFixed(1)} MB`; $("vShare").hidden = !canShare(); showAccess(); }
+    if (blob && ctx.canLink()) ctx.link.load().then(showAccess).catch(() => {});      // ¿ya estaba compartida?
   }
   const fileName = () => {
     const song = map.songs[songAt(start)], slug = (song ? song.name : "sesion").normalize("NFD").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50).toLowerCase();
@@ -192,21 +193,25 @@ export function setupVideo(ctx) {
   const file = () => new File([blob], fileName(), { type: "video/mp4" });
   function canShare() { try { return !!navigator.canShare && navigator.canShare({ files: [file()] }); } catch (_) { return false; } }
 
-  // Junto al vídeo, el acceso a la sesión entera: el enlace privado de «Compartir», listo para copiar
+  // Junto al vídeo, el enlace público de la sesión entera (el mismo de «Compartir»), listo para copiar
   function showAccess() {
-    const a = ctx.canLink() ? ctx.link.access() : null;
+    const u = ctx.canLink() ? ctx.link.url() : null;
     $("vAccess").hidden = !ctx.canLink();
-    $("vNoLink").hidden = !!a; $("vHasLink").hidden = !a;
-    if (a) { $("vUrl").value = a.url; $("vPw").textContent = a.password; $("vCopy").textContent = t("Copiar enlace y contraseña"); }
+    $("vNoLink").hidden = !!u; $("vHasLink").hidden = !u;
+    if (u) { $("vUrl").value = u; $("vCopy").textContent = t("Copiar enlace"); }
   }
-  $("vLinkNew").onclick = () => ctx.link.open(showAccess);
-  $("vCopy").onclick = () => ctx.link.copy($("vCopy"), $("vUrl"), $("vPw").textContent);
+  $("vLinkNew").onclick = async () => {
+    $("vLinkNew").disabled = true; say("");
+    try { await ctx.link.create(); showAccess(); } catch (e) { say(e.message); }
+    $("vLinkNew").disabled = false;
+  };
+  $("vCopy").onclick = () => ctx.link.copy($("vCopy"), $("vUrl"));
 
   $("vMake").onclick = make;
   $("vCancel").onclick = () => job && job.abort();
   $("vPlay").onclick = () => { if (P.playing) { ctx.pause(); ctx.seek(start); } else { ctx.seek(start); ctx.play(); } S = null; label(); };
   $("vSave").onclick = () => { const a = document.createElement("a"); a.href = url; a.download = fileName(); a.click(); };
-  $("vShare").onclick = () => navigator.share({ files: [file()] }).catch((e) => { if (e.name !== "AbortError") say(t("No se pudo compartir. Descárgalo y súbelo tú.")); });
+  $("vShare").onclick = () => navigator.share({ files: [file()], ...(ctx.canLink() && ctx.link.url() ? { text: ctx.link.url() } : {}) }).catch((e) => { if (e.name !== "AbortError") say(t("No se pudo compartir. Descárgalo y súbelo tú.")); });
   $("vAgain").onclick = () => { blob = null; $("vOut").pause(); $("vOut").removeAttribute("src"); busy(false); };
   $("vSong").onchange = () => move(firstDrop(map.songs[Number($("vSong").value)]));
   for (const el of dlg.querySelectorAll("[name=vLen]")) el.onchange = () => move(start);

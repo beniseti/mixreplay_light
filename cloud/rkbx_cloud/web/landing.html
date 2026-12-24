@@ -239,7 +239,7 @@ footer p { max-width: 40em; margin-top: 8px; }
       <div><h3>Graba tus mezclas</h3><p>Un botón y graba lo que suena por tu controladora en FLAC, sin pérdida, junto con los temas que cargas.</p></div>
       <div><h3>Tu técnica, medida</h3><p>Cada transición con su duración y si los temas eran compatibles. Cada fader cut, a tiempo o fuera, con el desfase en milisegundos. Cada bass swap, con si cayó en compás o en frase.</p></div>
       <div><h3>Faders y EQ en cada momento</h3><p>El fader y los HI, MID y LOW de cada deck a lo largo de la mezcla. Te avisa cuando suenan los graves de dos temas a la vez.</p></div>
-      <div><h3>Revisa y comparte</h3><p>Forma de onda de toda la sesión con sus marcas: clic para escuchar desde ahí y salta de mezcla en mezcla, con los knobs y faders moviéndose como en la mesa. En la nube, desde cualquier navegador, y compártela para una revisión privada: con contraseña y solo con quien invites.</p><a href="/demo/" data-demo hidden>Ver una sesión de ejemplo</a></div>
+      <div><h3>Revisa y comparte</h3><p>Forma de onda de toda la sesión con sus marcas: clic para escuchar desde ahí y salta de mezcla en mezcla, con los knobs y faders moviéndose como en la mesa. En la nube, desde cualquier navegador, y compártela con un enlace que abre cualquiera, sin cuenta.</p><a href="/demo/" data-demo hidden>Ver una sesión de ejemplo</a></div>
     </div>
   </div>
 </section>
@@ -336,7 +336,7 @@ footer p { max-width: 40em; margin-top: 8px; }
 
 <section id="planes">
   <div class="wrap">
-    <div class="head"><h2>La app es gratis. La nube, cuando la quieras</h2><p>Con una cuenta gratis grabas y revisas las sesiones en tu PC. Con un plan de pago guardas más sesiones en la nube para revisarlas desde cualquier sitio y compartirlas de forma privada.</p></div>
+    <div class="head"><h2>La app es gratis. La nube, cuando la quieras</h2><p>Con una cuenta gratis grabas y revisas las sesiones en tu PC. Con un plan de pago guardas más sesiones en la nube para revisarlas desde cualquier sitio. Compartirlas con un enlace es gratis en todos los planes.</p></div>
     <div class="plans" id="plans"></div>
     <p class="plans-note" id="plansNote"></p>
   </div>
@@ -346,7 +346,7 @@ footer p { max-width: 40em; margin-top: 8px; }
   <div class="wrap">
     <div class="head"><h2>Preguntas frecuentes</h2><p>Si quieres leer más sobre practicar y grabar, están las <a href="/guias/">guías para DJs</a>.</p></div>
     <div class="faq">
-      <div><h3>¿Es gratis?</h3><p>Sí. La app graba y revisa en tu PC sin pagar, con una cuenta gratis. Los planes de pago son para guardar más sesiones en la nube y compartirlas de forma privada.</p></div>
+      <div><h3>¿Es gratis?</h3><p>Sí. La app graba y revisa en tu PC sin pagar, con una cuenta gratis. Los planes de pago son para guardar más sesiones en la nube. Compartir con un enlace entra en todos.</p></div>
       <div><h3>¿Funciona en Mac?</h3><p>No. Hoy solo hay versión para Windows 10 y 11.</p></div>
       <div><h3>¿En qué se diferencia de grabar con mi programa de DJ?</h3><p>Tu programa guarda el audio. MixReplay guarda además qué tema cargaste en cada deck y cómo se movieron los faders y el ecualizador, y con eso marca cada transición, fader cut y bass swap. También saca el tracklist con el minuto de cada tema.</p></div>
       <div><h3>¿Toca mi biblioteca de música?</h3><p>No. La lee para ordenar tus playlists por BPM y tonalidad, y nunca escribe en ella.</p></div>
@@ -560,7 +560,7 @@ footer p { max-width: 40em; margin-top: 8px; }
       return `<div class="plan${p.key === "pro" ? " rec" : ""}"><span class="pn">${esc(p.label)}</span>
       <div class="price">${p.price_eur ? eur(p.price_eur) : "0 €"}<small> / mes</small></div>
       <ul><li>${p.max_sessions} ${p.max_sessions === 1 ? "sesión" : "sesiones"} en la nube</li>
-        <li>Hasta ${hours} h por sesión</li><li>Audio sin pérdida (FLAC)</li>${p.share_links === false ? "" : "<li>Enlaces privados para compartir</li>"}</ul>
+        <li>Hasta ${hours} h por sesión</li><li>Audio sin pérdida (FLAC)</li><li>Enlace público para compartir</li></ul>
       <a class="btn${p.key === "pro" ? " main" : ""}" href="/entrar?registro=1">${p.key === "free" ? "Crear cuenta gratis" : p.available ? "Empezar" : "Próximamente"}</a></div>`; }).join("");
     $("plansNote").textContent = `Precios al mes con IVA incluido. Pago mensual, cancela cuando quieras. ` +
       `Tu cuenta se puede usar en ${d.max_app_devices} PCs con la app.`;

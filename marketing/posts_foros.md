@@ -59,7 +59,7 @@ Cómo usarlos:
 >
 > Soy [tu nombre], he desarrollado MixReplay, una app gratuita para Windows que funciona junto a Rekordbox 7 (ahora mismo completa en la 7.3.0, la recién salida). Al alumno le ordena la sesión de práctica por BPM y tonalidad, y graba lo que hace para revisarlo después: cada transición, si los fader cuts caen a tiempo, si los bass swaps van en inicio de frase, cómo tenía los EQ…
 >
-> Creo que puede ayudar a que el alumno vea sus errores entre clase y clase (y el profesor también, si el alumno le comparte la sesión con un enlace privado).
+> Creo que puede ayudar a que el alumno vea sus errores entre clase y clase (y el profesor también, si el alumno le comparte la sesión con un enlace).
 >
 > ¿Te interesaría probarla? Puedo darte códigos para tus alumnos con la nube gratis durante unos meses y estoy abierto a adaptar cosas a lo que necesitéis.
 >

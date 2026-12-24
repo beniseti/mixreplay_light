@@ -4,7 +4,7 @@ Rutas principales:
 
 - Páginas: ``/`` (landing), ``/entrar`` (entrar / crear cuenta / nueva contraseña), ``/cuenta`` (plan, sesiones,
   enlaces, conexiones de la app), ``/r/`` (revisión de mis sesiones), ``/s/<token>/`` (sesión
-  compartida por enlace privado), ``/terminos`` y ``/privacidad``.
+  compartida con su enlace público), ``/terminos`` y ``/privacidad``.
 - API para la app de escritorio y la web: ``/api/v1/…`` (ver README).
 - Webhook de Paddle: ``/api/paddle/webhook``.
 - ``/storage/<clave>``: subidas y descargas firmadas cuando el almacenamiento es local.
@@ -16,11 +16,8 @@ escritorio). Las peticiones que cambian algo con cookie deben llevar ``X-Request
 
 from __future__ import annotations
 
-import base64
-import hmac
 import json
 import logging
-import secrets
 from html import escape
 import re
 import threading
@@ -37,11 +34,10 @@ from sqlalchemy import select
 
 from . import admin, founder, i18n, mail, paddle, seo, service, sources
 from .compress import TextGzip
-from .db import (AuthToken, CloudSession, ShareCode, ShareLink, TakedownRequest, User, make_engine,
+from .db import (AuthToken, CloudSession, ShareLink, TakedownRequest, User, make_engine,
                  make_sessionmaker, utcnow, aware)
 from .plans import FREE, ORDER, check_pricing, plans
-from .security import (MIN_PASSWORD, RateLimiter, check_sign, hash_password, new_token, sign,
-                       token_hash, verify_password)
+from .security import (MIN_PASSWORD, RateLimiter, hash_password, new_token, token_hash, verify_password)
 from .i18n import t as tr
 from .service import ServiceError
 from .settings import Settings
@@ -675,7 +671,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
     def sitemap():
         return Response(seo.sitemap(s), media_type="application/xml", headers={"Cache-Control": "public, max-age=3600"})
 
-    def review_page(request: Request, banner: str) -> HTMLResponse:
+    def review_page(request: Request, banner: str, social: tuple | None = None) -> HTMLResponse:
         """Página de revisión (la misma que en el PC) en el idioma de la petición, con su cabecera."""
         src = Path(s.review_html)
         html = i18n.translate_html(src.read_text(encoding="utf-8"),
@@ -694,7 +690,15 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
                   '<span id="logoutSlot" style="display:flex;align-items:center;gap:12px;margin-left:auto">'
                   f'{i18n.lang_switch(here(request))}</span></div>')
         html = re.sub(r"(<body[^>]*>)", lambda m: m.group(1) + banner, html, count=1)
-        html = html.replace("</head>", ICON_LINKS + i18n.LOGOUT + "</head>", 1)
+        tags = ""
+        if social:                                            # cómo se ve al pegar el enlace en una red
+            title, desc, url = social
+            image = f"{s.base_url}/static/{seo.image_name('/', i18n.current())}"
+            tags = "".join(f'<meta property="{k}" content="{escape(v)}">\n' for k, v in (
+                ("og:type", "website"), ("og:site_name", s.brand_name), ("og:title", title), ("og:description", desc),
+                ("og:url", url), ("og:image", image), ("og:image:width", "1200"), ("og:image:height", "630")))
+            tags += '<meta name="twitter:card" content="summary_large_image">\n'
+        html = html.replace("</head>", tags + ICON_LINKS + i18n.LOGOUT + "</head>", 1)
         resp = HTMLResponse(html)
         resp.headers["Content-Language"] = i18n.current()
         return resp
@@ -1041,41 +1045,29 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
             return RedirectResponse(store.download_url(f["key"], 600, f["content_type"],
                                                        f"{cs.stem}.{ext}"), status_code=302)
 
-    # ------------------------------------------------------------ API: enlaces
-    @app.get("/api/v1/sessions/{cs_id}/shares")
-    def shares(request: Request, cs_id: str):
+    # ------------------------------------------------------------ API: compartir (enlace público)
+    @app.get("/api/v1/sessions/{cs_id}/share")
+    def get_share(request: Request, cs_id: str):
         with Session_() as db:
-            user = auth(request, db)
-            cs = own_session(db, user, cs_id)
-            return {"shares": [service.share_public(s, x) for x in cs.shares],
-                    "limits": {"max_days": s.share_max_days, "default_days": s.share_default_days,
-                               "max_guests": s.share_max_guests,
-                               "default_views": s.share_default_views, "max_views": s.share_max_views,
-                               "max_links": s.share_max_links_per_session}}
+            cs = own_session(db, auth(request, db), cs_id)
+            return {"share": service.share_public(s, service.active_share(cs))}
 
-    @app.post("/api/v1/sessions/{cs_id}/shares")
-    async def create_share(request: Request, cs_id: str):
-        data = await body_json(request)
+    @app.post("/api/v1/sessions/{cs_id}/share")
+    def create_share(request: Request, cs_id: str):
         with Session_() as db:
             user = auth(request, db)
             cs = own_session(db, user, cs_id)
             require_confirmed(user)
-            link, password = service.create_share(s, db, cs, data.get("days"), data.get("guests"),
-                                                  data.get("note"), data.get("max_views"),
-                                                  declaration=data.get("declaration") is True,
-                                                  mail_ok=mail.enabled(s))
-            return JSONResponse(dict(service.share_public(s, link), password=password), status_code=201)
+            return {"share": service.share_public(s, service.create_share(db, cs))}
 
-    @app.delete("/api/v1/shares/{share_id}")
-    def revoke_share(request: Request, share_id: str):
+    @app.delete("/api/v1/sessions/{cs_id}/share")
+    def stop_sharing(request: Request, cs_id: str):
         with Session_() as db:
-            user = auth(request, db)
-            link = db.get(ShareLink, share_id)
-            if link is None or link.session.user_id != user.id:
-                raise ServiceError(404, "No existe")
-            link.revoked_at = utcnow()
+            cs = own_session(db, auth(request, db), cs_id)
+            for link in cs.shares:
+                link.revoked_at = link.revoked_at or utcnow()
             db.commit()
-            return {"ok": True}
+            return {"share": None}
 
     # ------------------------------------------------------------ API: pagos
     @app.get("/api/v1/billing/config")
@@ -1170,14 +1162,20 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
         return {"ok": True}
 
     # ------------------------------------------------------------ revisión (dueño)
-    def serve_asset(cs: CloudSession, kind: str):
+    def public_json(data) -> Response:
+        return Response(service.hide_paths(json.dumps(data)), media_type="application/json")
+
+    def serve_asset(cs: CloudSession, kind: str, public: bool = False):
         f = (cs.files or {}).get(kind)
         if f is None:
             raise ServiceError(404, "No existe")
         if kind == "audio":
             return RedirectResponse(store.download_url(f["key"], s.audio_url_ttl_s, f["content_type"]),
                                     status_code=302)
-        return Response(store.read(f["key"]), media_type=f["content_type"])
+        body = store.read(f["key"])
+        if public and kind == "mixer":
+            body = service.hide_paths(body.decode("utf-8"))
+        return Response(body, media_type=f["content_type"])
 
     @app.get("/r")
     def review_redirect():
@@ -1278,7 +1276,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
             cs = the_demo(request, db)
             if cs_id != cs.id:
                 raise ServiceError(404, "No existe")
-            return JSONResponse(service.session_json_for_review(cs))
+            return public_json(service.session_json_for_review(cs))
 
     @app.get("/demo/{kind}/{cs_id}")
     def demo_asset(request: Request, kind: str, cs_id: str):
@@ -1288,57 +1286,21 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
             cs = the_demo(request, db)
             if cs_id != cs.id:
                 raise ServiceError(404, "No existe")
-            return serve_asset(cs, kind)
+            return serve_asset(cs, kind, public=True)
 
-    # ------------------------------------------------------------ enlaces compartidos
-    def view_cookie(link: ShareLink) -> str:
-        return f"rkbx_view_{link.id}"
-
-    def guest_cookie(link: ShareLink) -> str:
-        return f"rkbx_guest_{link.id}"
-
-    def guest_email(request: Request, link: ShareLink) -> str | None:
-        """Correo del invitado que ya verificó su código en este enlace (cookie firmada)."""
-        v = request.cookies.get(guest_cookie(link), "")
-        parts = v.split(".")
-        if len(parts) != 3 or not parts[1].isdigit() or int(parts[1]) < time.time():
-            return None
-        try:
-            email = base64.urlsafe_b64decode(parts[0] + "==").decode()
-        except (ValueError, UnicodeDecodeError):
-            return None
-        if not check_sign(s.secret_key, parts[2], "guest", link.id, email, parts[1]):
-            return None
-        return email if email in (link.guests or []) else None
-
-    def shared(request: Request, db, token: str, need_view: bool, guest: bool = True) -> ShareLink:
+    # ------------------------------------------------------------ sesiones compartidas
+    def shared(request: Request, db, token: str) -> ShareLink:
         limit(request, "share", 240, 60)
         link = db.scalar(select(ShareLink).where(ShareLink.token == token))
         if link is None or link.session.status != "ready":
             raise ServiceError(404, "Este enlace no existe")
-        if guest and guest_email(request, link) is None:
-            raise ServiceError(403, "Entra con la contraseña y el código que te llega al correo")
-        state = service.share_state(link, s=s)
-        if need_view:
-            # Audio, forma de onda y mezclador: solo con la visita contada (cookie firmada)
-            v = request.cookies.get(view_cookie(link), "")
-            exp, _, sig = v.partition(".")
-            ok = state in ("ok", "used_up") and exp.isdigit() and int(exp) > time.time() and \
-                check_sign(s.secret_key, sig, "view", link.id, exp)
-            if not ok:
-                raise ServiceError(410, "Este enlace ya no está disponible")
-        elif state != "ok":
+        if service.share_state(link) != "ok":
             raise ServiceError(410, "Este enlace ya no está disponible")
         return link
 
-    def count_view(resp: Response, db, link: ShareLink, token: str) -> None:
-        """Una visita = cargar la sesión. La cookie deja pedir el audio y lo demás durante esa visita."""
-        link.views += 1
+    def count_view(db, link: ShareLink) -> None:
+        link.views = ShareLink.views + 1
         db.commit()
-        exp = str(int(time.time()) + s.audio_url_ttl_s)
-        resp.set_cookie(view_cookie(link), f"{exp}.{sign(s.secret_key, 'view', link.id, exp)}",
-                        max_age=s.audio_url_ttl_s, httponly=True, secure=s.secure_cookies,
-                        samesite="lax", path=f"{i18n.prefix()}/s/{token}/")
 
     def lights_link(token: str, stage: str | None = None) -> str:
         ok = stage and re.fullmatch(r"[a-z0-9]{1,20}", stage)
@@ -1353,81 +1315,23 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
     def share_page(request: Request, token: str):
         with Session_() as db:
             try:
-                link = shared(request, db, token, need_view=False, guest=False)
+                link = shared(request, db, token)
             except ServiceError as exc:
                 if exc.status in (404, 410):
                     return page("gone.html", request, status=exc.status)
                 raise
-            if guest_email(request, link) is None:     # contraseña + código del correo
-                return page("share_gate.html", request)
             # ?luces=1: enlace creado en la vista previa de Mixlight → directo a la sesión con sus luces
             if request.query_params.get("luces") and link.session.has_lights:
                 return RedirectResponse(lights_link(token, request.query_params.get("stage")), status_code=303)
-        return review_page(request, '<span style="color:#A9A6BD">' + tr(
-            "Sesión compartida contigo de forma privada · solo para escuchar · no reenvíes este enlace") + "</span>")
-
-    @app.post("/s/{token}/api/code")
-    async def share_code(request: Request, token: str):
-        """Paso 1 del invitado: contraseña del enlace + su correo → le llega un código."""
-        limit(request, "sharecode", 10, 600)
-        data = await body_json(request)
-        with Session_() as db:
-            link = shared(request, db, token, need_view=False, guest=False)
-            if not limiter.allow("sharepw", link.id, 30, 3600):
-                raise ServiceError(429, "Demasiados intentos. Espera un poco.")
-            if not verify_password(str(data.get("password") or "").strip().lower(), link.password_hash or ""):
-                raise ServiceError(401, "La contraseña del enlace no es correcta")
-            email = str(data.get("email") or "").strip().lower()
-            if email not in (link.guests or []):
-                raise ServiceError(403, "Ese correo no está invitado a este enlace. Pide a quien lo compartió que te añada.")
-            for c in [x for x in link.codes if x.email == email]:
-                db.delete(c)
-            code = f"{secrets.randbelow(10 ** 6):06d}"
-            db.add(ShareCode(link_id=link.id, email=email, code_hash=token_hash(link.id + code),
-                             expires_at=utcnow() + timedelta(minutes=s.share_code_minutes)))
-            db.commit()
-            if not mail.send(s, email, tr("Tu código para escuchar una sesión de {brand}", brand=s.brand_name),
-                             tr("Tu código es: {code}\n\nCaduca en {m} minutos. Si no lo has pedido tú, ignora "
-                                "este correo.\n\nDudas: {support}", code=code, m=s.share_code_minutes,
-                                support=s.support_email)):
-                raise ServiceError(503, "No se pudo enviar el correo. Inténtalo más tarde o escribe a {email}.",
-                                   params={"email": s.support_email})
-            return {"ok": True}
-
-    @app.post("/s/{token}/api/verify")
-    async def share_verify(request: Request, token: str):
-        """Paso 2: el código del correo → cookie de invitado para este enlace."""
-        limit(request, "sharecode", 20, 600)
-        data = await body_json(request)
-        with Session_() as db:
-            link = shared(request, db, token, need_view=False, guest=False)
-            email = str(data.get("email") or "").strip().lower()
-            row = next((x for x in link.codes if x.email == email), None)
-            if row is None or aware(row.expires_at) < utcnow():
-                raise ServiceError(400, "El código ha caducado. Pide otro.")
-            row.attempts += 1
-            if row.attempts > 5:
-                db.delete(row)
-                db.commit()
-                raise ServiceError(400, "Demasiados intentos. Pide otro código.")
-            got = token_hash(link.id + str(data.get("code") or "").strip())
-            if not hmac.compare_digest(got, row.code_hash):
-                db.commit()
-                raise ServiceError(400, "El código no es correcto")
-            db.delete(row)
-            db.commit()
-            exp = int(min(aware(link.expires_at).timestamp(), time.time() + s.share_access_hours * 3600))
-            e64 = base64.urlsafe_b64encode(email.encode()).decode().rstrip("=")
-            resp = JSONResponse({"ok": True})
-            resp.set_cookie(guest_cookie(link), f"{e64}.{exp}.{sign(s.secret_key, 'guest', link.id, email, str(exp))}",
-                            max_age=max(60, exp - int(time.time())), httponly=True, secure=s.secure_cookies,
-                            samesite="lax", path="/")
-            return resp
+            title = service._session_name(link.session) or tr("Sesión de DJ")
+        return review_page(request, '<span style="color:#A9A6BD">' + tr("Sesión compartida") + "</span>",
+                           social=(title, tr("Escucha la mezcla y mira cada transición, con los knobs y faders en movimiento."),
+                                   f"{s.base_url}/s/{token}/"))
 
     @app.get("/s/{token}/api/sessions")
     def share_list(request: Request, token: str):
         with Session_() as db:
-            link = shared(request, db, token, need_view=False)
+            link = shared(request, db, token)
             return JSONResponse([service.review_list_item(link.session) | (
                 {"lights_url": lights_link(token)} if link.session.has_lights else {})])
 
@@ -1435,32 +1339,26 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
     def share_lights(request: Request, token: str):
         """La sesión compartida con sus luces (vista previa de Mixlight, ?enlace=<token>)."""
         with Session_() as db:
-            try:                                 # ya la estaba viendo: no gasta otra visita
-                link, seen = shared(request, db, token, need_view=True), True
-            except ServiceError as exc:
-                if exc.status != 410:
-                    raise
-                link, seen = shared(request, db, token, need_view=False), False
+            link = shared(request, db, token)
             cs = link.session
             if not cs.has_lights:
                 raise ServiceError(404, "No existe")
             mix = json.loads(store.read(cs.files["mixer"]["key"]))
             mix.pop("waves", None)
-            resp = JSONResponse({"session": service.session_json_for_review(cs), "mix": mix, "shared": True,
-                                 "title": service._session_name(cs) or cs.source,
-                                 "audio_url": f"{i18n.prefix()}/s/{token}/audio/{cs.id}" if "audio" in cs.files else None})
-            if not seen:
-                count_view(resp, db, link, token)
+            resp = public_json({"session": service.session_json_for_review(cs), "mix": mix, "shared": True,
+                                "title": service._session_name(cs) or cs.source,
+                                "audio_url": f"{i18n.prefix()}/s/{token}/audio/{cs.id}" if "audio" in cs.files else None})
+            count_view(db, link)
             return resp
 
     @app.get("/s/{token}/api/session/{cs_id}")
     def share_session(request: Request, token: str, cs_id: str):
         with Session_() as db:
-            link = shared(request, db, token, need_view=False)
+            link = shared(request, db, token)
             if cs_id != link.session_id:
                 raise ServiceError(404, "No existe")
-            resp = JSONResponse(service.session_json_for_review(link.session))
-            count_view(resp, db, link, token)
+            resp = public_json(service.session_json_for_review(link.session))
+            count_view(db, link)
             return resp
 
     @app.get("/s/{token}/{kind}/{cs_id}")
@@ -1468,10 +1366,10 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
         if kind not in ("audio", "peaks", "mixer"):
             raise ServiceError(404, "No existe")
         with Session_() as db:
-            link = shared(request, db, token, need_view=True)
+            link = shared(request, db, token)
             if cs_id != link.session_id:
                 raise ServiceError(404, "No existe")
-            return serve_asset(link.session, kind)
+            return serve_asset(link.session, kind, public=True)
 
     # ------------------------------------------------------------ almacenamiento local
     if isinstance(store, LocalStorage):

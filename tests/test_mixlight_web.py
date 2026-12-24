@@ -352,7 +352,7 @@ def _read_wav(data):
 
 
 def _lit_session(tmp_path, monkeypatch):
-    """Dueño con plan de pago, correo de prueba y una sesión con luces y un audio de verdad."""
+    """Dueño con correo de prueba y una sesión con luces y un audio de verdad."""
     from tests.test_cloud import _confirm_token, _set_plan, app_token, register, upload
     from rkbx_cloud import mail
     from rkbx_cloud.db import CloudSession
@@ -403,31 +403,25 @@ def test_clip_of_a_session_for_the_video(tmp_path, monkeypatch):
     assert other.get(f"/mixlight/api/session/{sid}/clip").status_code == 404
 
 
-def test_private_link_opens_the_session_with_its_lights(tmp_path, monkeypatch):
-    from tests.test_cloud import guest_enter, new_link
-    c, sid, sent = _lit_session(tmp_path, monkeypatch)
-    link = new_link(c, sid)
-    url, token = link["url"].replace("http://testserver", ""), link["url"].rstrip("/").split("/")[-1]
-    url = url[url.index("/s/"):]
-    guest = type(c)(c.app)
-    assert "Contraseña del enlace" in guest.get(url + "?luces=1&stage=rave").text      # primero, la puerta
-    assert guest.get(f"{url}api/lights").status_code == 403
-    guest_enter(guest, url, link["password"], sent)
-    r = guest.get(url + "?luces=1&stage=rave", follow_redirects=False)
+def test_shared_link_opens_the_session_with_its_lights(tmp_path, monkeypatch):
+    from tests.test_cloud import share_link
+    c, sid, _ = _lit_session(tmp_path, monkeypatch)
+    link = share_link(c, sid)
+    url, token = link["url"][link["url"].index("/s/"):], link["url"].rstrip("/").split("/")[-1]
+    anyone = type(c)(c.app)                                             # sin cuenta ni contraseña
+    r = anyone.get(url + "?luces=1&stage=rave", follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == f"/mixlight/vista-previa/?enlace={token}&stage=rave"
-    r = guest.get(url + "?luces=1&stage=//mal.example", follow_redirects=False)
+    r = anyone.get(url + "?luces=1&stage=//mal.example", follow_redirects=False)
     assert r.headers["location"] == f"/mixlight/vista-previa/?enlace={token}"
-    page = guest.get(f"/mixlight/vista-previa/?enlace={token}").text
-    assert "noindex" in page
-    assert guest.get(f"{url}api/sessions").json()[0]["lights_url"].endswith(f"?enlace={token}")
-    d = guest.get(f"{url}api/lights").json()
+    assert "noindex" in anyone.get(f"/mixlight/vista-previa/?enlace={token}").text
+    assert anyone.get(f"{url}api/sessions").json()[0]["lights_url"].endswith(f"?enlace={token}")
+    d = anyone.get(f"{url}api/lights").json()
     assert d["shared"] and "mine" not in d and "waves" not in d["mix"] and d["audio_url"] == f"/s/{token}/audio/{sid}"
-    guest.get(f"{url}api/lights")                                      # recargar no gasta otra visita
-    assert c.get(f"/api/v1/sessions/{sid}/shares").json()["shares"][0]["views"] == 1
-    assert guest.get(d["audio_url"], follow_redirects=False).status_code == 302
-    assert guest.get(f"/mixlight/api/session/{sid}/clip").status_code == 404            # solo escuchar: sin vídeo
-    c.delete(f"/api/v1/shares/{link['id']}", headers={"X-Requested-With": "rkbx"})
-    assert guest.get(f"{url}api/lights").status_code == 410
+    assert c.get(f"/api/v1/sessions/{sid}/share").json()["share"]["views"] == 1
+    assert anyone.get(d["audio_url"], follow_redirects=False).status_code == 302
+    assert anyone.get(f"/mixlight/api/session/{sid}/clip").status_code == 404          # el vídeo lo hace su dueño
+    c.delete(f"/api/v1/sessions/{sid}/share", headers={"X-Requested-With": "rkbx"})
+    assert anyone.get(f"{url}api/lights").status_code == 410
 
 
 def test_video_and_share_dialogs(tmp_path, monkeypatch):
@@ -435,9 +429,9 @@ def test_video_and_share_dialogs(tmp_path, monkeypatch):
     sync_api = pytest.importorskip("playwright.sync_api")
     c, sid, _ = _lit_session(tmp_path, monkeypatch)
 
-    def relay(route):
+    def relay(route, who=c):
         req = route.request
-        r = c.request(req.method, req.url.replace("https://mix.test", ""), content=req.post_data_buffer,
+        r = who.request(req.method, req.url.replace("https://mix.test", ""), content=req.post_data_buffer,
                       headers={k: v for k, v in req.headers.items() if k in ("content-type", "x-requested-with")})
         route.fulfill(status=r.status_code, body=r.content, content_type=r.headers.get("content-type", ""))
 
@@ -454,7 +448,7 @@ def test_video_and_share_dialogs(tmp_path, monkeypatch):
         page = b.new_page(viewport={"width": 1200, "height": 760})
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
-        page.route("**/*", relay)
+        page.route("**/*", lambda route: relay(route))
         page.goto(f"https://mix.test/mixlight/vista-previa/?session={sid}")
         page.wait_for_function("!document.querySelector('#play').disabled")
         assert page.is_visible("#doShare")
@@ -486,32 +480,39 @@ def test_video_and_share_dialogs(tmp_path, monkeypatch):
         assert page.is_visible("#vResult") or "Chrome" in page.inner_text("#vMsg")
         if page.is_visible("#vResult"):
             assert page.inner_text("#vSize").startswith("MP4 · 1080 × 1080 · 15 s")
-            # Junto al vídeo, el acceso a la sesión: se crea el enlace sin salir y queda listo para copiar
+            # Junto al vídeo, el enlace público de la sesión entera, listo para copiar
             assert page.is_visible("#vNoLink") and not page.is_visible("#vHasLink")
             page.click("#vLinkNew")
-            page.wait_for_function("document.querySelectorAll('#lDays option').length === 3")
-            page.fill("#lGuests", "luis@example.com")
-            page.check("#lDecl")
-            page.click("#lCreate")
-            page.wait_for_selector("#lDone:visible")
-            password = page.inner_text("#lPw")
-            page.click("#lClose")
             page.wait_for_selector("#vHasLink:visible")
-            assert page.is_visible("#vOut") and not page.is_visible("#vNoLink")      # el vídeo sigue ahí
+            assert page.is_visible("#vOut") and not page.is_visible("#vNoLink")
             url = page.input_value("#vUrl")
-            assert "/s/" in url and url.endswith("?luces=1&stage=habitacion") and page.inner_text("#vPw") == password
+            assert "/s/" in url and url.endswith("?luces=1&stage=habitacion")
             page.evaluate("Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (x) => { window.copied = x; } } })")
             page.click("#vCopy")
             page.wait_for_function("window.copied")
-            assert page.evaluate("window.copied") == f"{url}\nContraseña: {password}"
+            assert page.evaluate("window.copied") == url
         page.click("#vClose")
         page.click("#doShare")
-        page.wait_for_function("document.querySelectorAll('#lDays option').length === 3")
-        page.fill("#lGuests", "ana@example.com")
-        page.check("#lDecl")
-        page.click("#lCreate")
-        page.wait_for_selector("#lDone:visible")
+        page.wait_for_selector("#lOff:visible, #lOn:visible")
+        if page.is_visible("#lOff"):                                  # sin H.264 aún no se había compartido
+            page.click("#lCreate")
+            page.wait_for_selector("#lOn:visible")
         assert "?luces=1&stage=habitacion" in page.input_value("#lUrl")
+        assert page.get_attribute("#lWa", "href").startswith("https://wa.me/?text=")
+        shared = page.input_value("#lUrl")
+        shared = shared[shared.index("/s/"):].split("?")[0]
+        visitor = b.new_context().new_page()                          # otra persona, sin cuenta
+        plain = type(c)(c.app)
+        visitor.on("pageerror", lambda e: errors.append(str(e)))
+        visitor.route("**/*", lambda route: relay(route, plain))
+        visitor.goto(f"https://mix.test/mixlight/vista-previa/?enlace={shared.strip('/').split('/')[-1]}&stage=habitacion")
+        visitor.wait_for_function("!document.querySelector('#play').disabled")
+        assert "Sesión compartida" in visitor.inner_text("#inviteTitle")
+        assert not visitor.is_visible("#doShare") and not visitor.is_visible("#doVideo")
+        page.on("dialog", lambda d: d.accept())
+        page.click("#lStop")
+        page.wait_for_selector("#lOff:visible")
+        assert plain.get(shared).status_code == 410
         b.close()
     assert not errors
 

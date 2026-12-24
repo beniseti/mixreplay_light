@@ -399,13 +399,13 @@ def register(app: FastAPI, auth: Callable, client_ip: Callable[[Request], str]) 
                 raise ServiceError(404, "Todavía no hay sesión de demostración")
             store = app.state.storage
             mix = json.loads(store.read(cs.files["mixer"]["key"]).decode("utf-8"))
-            return api_json({"session": service.session_json_for_review(cs), "mix": mix,
-                             "audio_url": f"/demo/audio/{cs.id}" if "audio" in (cs.files or {}) else None})
+            shown = json.loads(service.hide_paths(json.dumps({"session": service.session_json_for_review(cs), "mix": mix})))
+            return api_json({**shown, "audio_url": f"/demo/audio/{cs.id}" if "audio" in (cs.files or {}) else None})
 
     @app.get(BASE + "/api/session/{sid}/clip")
     def ml_clip(request: Request, sid: str, start: float = 0, length: float = 15):
         """Audio del tramo elegido (WAV) para hacer el vídeo en el navegador. Solo sesiones de quien lo pide
-        y la de ejemplo; los invitados de un enlace privado solo pueden escuchar."""
+        y la de ejemplo; quien abre una sesión compartida solo la escucha."""
         from .db import LightDemo
         if not limiter.allow("clip", client_ip(request), 20, 60):
             raise ServiceError(429, "Demasiados intentos. Espera un poco.")

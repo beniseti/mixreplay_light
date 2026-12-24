@@ -1,59 +1,53 @@
-// Mixlight — compartir una sesión propia desde la vista previa (solo en la web; la usa preview.js).
-// Es el mismo enlace privado de «Mi cuenta»: contraseña, invitados con código por correo y caducidad.
-// Con ?luces=1 el invitado llega directamente a la sesión con sus luces.
+// Mixlight — compartir una sesión propia desde la vista previa (solo en la web; la usan preview.js y el vídeo).
+// Es el mismo enlace público de «Mi cuenta»: lo abre cualquiera, sin cuenta ni contraseña, hasta que su dueño
+// deje de compartir. Con ?luces=1 se llega directamente a la sesión con sus luces, en el escenario elegido.
 
 const $ = (id) => document.getElementById(id);
 
-export function setupLink({ t, session, stage }) {
-  const dlg = $("linkDlg");
-  const made = new Map();                              // sesión → {url, password}: el servidor no la vuelve a decir
-  let limits = null, after = null;
-  async function api(method, path, body) {
-    const r = await fetch(path, { method, credentials: "same-origin", headers: { "X-Requested-With": "rkbx", ...(body ? { "Content-Type": "application/json" } : {}) }, body: body && JSON.stringify(body) });
+export function setupLink({ t, session, stage, title }) {
+  const dlg = $("linkDlg"), known = new Map();          // sesión → enlace que tiene, o null
+  async function api(method) {
+    const id = session();
+    const r = await fetch(`/api/v1/sessions/${id}/share`, { method, credentials: "same-origin", headers: { "X-Requested-With": "rkbx" } });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw Object.assign(new Error(d.error || r.statusText), { status: r.status });
-    return d;
+    if (!r.ok) throw new Error(d.error || r.statusText);
+    known.set(id, d.share);
   }
-  const say = (msg) => { $("lMsg").textContent = msg || ""; $("lMsg").hidden = !msg; };
-  $("lForm").onsubmit = async (ev) => {
-    ev.preventDefault(); say(""); $("lCreate").disabled = true;
-    try {
-      const d = await api("POST", `/api/v1/sessions/${session()}/shares`, { days: Number($("lDays").value), guests: $("lGuests").value, declaration: $("lDecl").checked });
-      made.set(session(), { url: d.url, password: d.password });
-      $("lUrl").value = access().url;
-      $("lPw").textContent = d.password;
-      $("lForm").hidden = true; $("lDone").hidden = false;
-      $("lCopy").textContent = t("Copiar enlace y contraseña");
-    } catch (e) { say(e.message); }
-    $("lCreate").disabled = false;
-  };
-  // El último enlace creado para esta sesión, en el escenario elegido ahora
-  function access() {
-    const d = made.get(session()), st = stage();
-    return d ? { url: `${d.url}?luces=1${st ? "&stage=" + encodeURIComponent(st) : ""}`, password: d.password } : null;
+  const load = () => api("GET"), create = () => api("POST");
+  function url() {
+    const d = known.get(session()), st = stage();
+    return d ? `${d.url}?luces=1${st ? "&stage=" + encodeURIComponent(st) : ""}` : null;
   }
-  async function copy(button, field, password) {
-    try { await navigator.clipboard.writeText(`${field.value}\n${t("Contraseña:")} ${password}`); button.textContent = t("Copiado"); }
+  async function copy(button, field) {
+    try { await navigator.clipboard.writeText(field.value); button.textContent = t("Copiado"); }
     catch (_) { field.focus(); field.select(); }
   }
-  $("lCopy").onclick = () => copy($("lCopy"), $("lUrl"), $("lPw").textContent);
-  dlg.addEventListener("close", () => { if (after) after(); after = null; });
-  $("lClose").onclick = () => dlg.close();
-  async function open(done) {
-    after = done || null;
-    say(""); $("lForm").hidden = false; $("lDone").hidden = true; $("lDecl").checked = false; $("lPlan").hidden = true; $("lCreate").disabled = false;
-    dlg.showModal();
-    try {
-      const me = await api("GET", "/api/v1/me");
-      if (me.can_share === false) { $("lPlan").hidden = false; $("lForm").hidden = true; return; }
-      if (!limits) {
-        limits = (await api("GET", `/api/v1/sessions/${session()}/shares`)).limits;
-        const days = [1, 3, 7].filter((n) => n <= limits.max_days);
-        $("lDays").replaceChildren(...days.map((n) => new Option(n === 1 ? t("1 día") : t("{n} días").replace("{n}", n), n)));
-        $("lDays").value = String(Math.min(limits.default_days, days.at(-1)));
-        $("lMax").textContent = limits.max_guests;
-      }
-    } catch (e) { say(e.message); }
+
+  const say = (msg) => { $("lMsg").textContent = msg || ""; $("lMsg").hidden = !msg; };
+  function show() {
+    const u = url(), q = encodeURIComponent, d = known.get(session());
+    $("lOff").hidden = !!u; $("lOn").hidden = !u;
+    if (!u) return;
+    $("lUrl").value = u; $("lCopy").textContent = t("Copiar enlace");
+    $("lWa").href = `https://wa.me/?text=${q(`${title()} ${u}`)}`;
+    $("lX").href = `https://x.com/intent/post?text=${q(title())}&url=${q(u)}`;
+    $("lFb").href = `https://www.facebook.com/sharer/sharer.php?u=${q(u)}`;
+    $("lTg").href = `https://t.me/share/url?url=${q(u)}&text=${q(title())}`;
+    $("lViews").textContent = d.views === 1 ? t("1 visita") : t("{n} visitas").replace("{n}", d.views);
   }
-  return { open, access, copy };
+  const run = (what) => async () => {
+    say(""); $("lCreate").disabled = $("lStop").disabled = true;
+    try { await what(); show(); } catch (e) { say(e.message); }
+    $("lCreate").disabled = $("lStop").disabled = false;
+  };
+  $("lCreate").onclick = run(create);
+  $("lStop").onclick = () => { if (confirm(t("¿Dejar de compartir? El enlace dejará de funcionar para todos."))) run(() => api("DELETE"))(); };
+  $("lCopy").onclick = () => copy($("lCopy"), $("lUrl"));
+  $("lClose").onclick = () => dlg.close();
+  async function open() {
+    $("lOff").hidden = $("lOn").hidden = true;
+    dlg.showModal();
+    await run(load)();
+  }
+  return { open, load, create, url, copy };
 }

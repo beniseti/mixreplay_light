@@ -26,11 +26,11 @@ const EN = {
   "Subir mi sesión": "Upload my set", "Así queda tu sesión.": "This is your set.",
   "Las luces han salido solas del audio. Con Mixlight siguen lo que pinchas en directo.":
     "The lights came straight from the audio. With Mixlight they follow what you play live.",
-  "Son las luces con las que la grabaste. Solo la ves tú y a quien se la compartas.": "These are the lights you recorded it with. Only you and the people you share it with can see it.",
+  "Son las luces con las que la grabaste. Solo la ves tú, salvo que la compartas.": "These are the lights you recorded it with. Only you can see it, unless you share it.",
   "Sin música": "No music", "Subir otra": "Upload another", "Configurar el controlador": "Configure the controller",
   "Tu montaje": "Your setup", "Tus escenarios": "Your stages", "Ejemplos": "Examples",
-  "Sesión compartida contigo.": "A set shared with you.",
-  "Solo para escuchar y ver aquí. No reenvíes el enlace.": "Only to listen to and watch here. Please don't forward the link.",
+  "Sesión compartida.": "Shared set.",
+  "Son las luces con las que se grabó. Con Mixlight, las tuyas siguen lo que pinchas.": "These are the lights it was recorded with. With Mixlight, yours follow what you play.",
   "Ver la revisión de la mezcla": "See the mix review", "Este enlace ya no está disponible": "This link is no longer available",
   // vídeo
   "Crear vídeo": "Create video", "Vídeo para tus historias": "Video for your stories", "Tema": "Track", "Tema sin nombre": "Untitled track",
@@ -40,9 +40,8 @@ const EN = {
   "Arrastra el recuadro para elegir el tramo. Los drops van en naranja.": "Drag the box to choose the part. Drops are in orange.",
   "Se hace en tu navegador: deja esta pestaña a la vista hasta que acabe.": "It is made in your browser: keep this tab visible until it finishes.",
   "Si la música no es tuya, la red social puede silenciar el vídeo.": "If the music isn't yours, the social network may mute the video.",
-  "Acceso a la sesión con sus luces": "Access to the set with its lights", "Crear enlace de acceso": "Create access link",
-  "Crea un enlace privado para que quien tú quieras vea la sesión entera, además del vídeo.": "Create a private link so the people you choose can see the whole set as well as the video.",
-  "Solo pueden entrar los invitados que has puesto.": "Only the guests you added can get in.",
+  "La sesión entera, con sus luces": "The whole set, with its lights",
+  "Compártela y tendrás un enlace público para poner junto al vídeo.": "Share it and you'll get a public link to post with the video.",
   "Compartir vídeo": "Share video", "Descargar": "Download", "Hacer otro": "Make another",
   "Para subirlo a una historia desde el ordenador, descárgalo y pásalo al móvil.": "To post it as a story from a computer, download it and send it to your phone.",
   "Parte del tema": "Part of the track", "Un segundo antes": "One second earlier", "Un segundo después": "One second later",
@@ -52,17 +51,11 @@ const EN = {
   "Chorus": "Chorus", "Up": "Up", "Down": "Down", "Bridge": "Bridge",
   // enlace
   "Compartir": "Share", "Compartir la sesión con sus luces": "Share the set with its lights",
-  "Es un enlace privado: cada invitado entra con la contraseña y un código que le llega a su correo. Puede ver y escuchar la sesión, no descargarla.":
-    "It is a private link: each guest gets in with the password and a code sent to their email. They can watch and listen to the set, not download it.",
-  "Correos de los invitados, separados por comas. Como mucho": "Guests' email addresses, separated by commas. At most", "Caduca en": "Expires in",
-  "1 día": "1 day", "{n} días": "{n} days",
-  "Declaro bajo mi responsabilidad que tengo los derechos o licencias de las pistas de esta sesión y que la comparto solo para una revisión privada, no para difundirla.":
-    "I declare under my own responsibility that I hold the rights or licences for the tracks in this session and that I share it only for a private review, not to distribute it.",
-  "Crear enlace": "Create link", "Enlace creado. Envía a cada invitado el enlace y la contraseña.": "Link created. Send each guest the link and the password.",
-  "La contraseña solo se enseña ahora.": "The password is only shown now.", "Contraseña:": "Password:",
-  "Copiar enlace y contraseña": "Copy link and password", "Copiado": "Copied", "Enlace": "Link",
-  "Puedes anular el enlace cuando quieras en «Mi cuenta».": "You can cancel the link at any time in “My account”.",
-  "Los enlaces privados son de los planes de pago de MixReplay.": "Private links are part of MixReplay's paid plans.", "Ver los planes": "See the plans",
+  "Cualquiera que tenga el enlace podrá ver y escuchar la sesión, sin cuenta ni contraseña.": "Anyone with the link will be able to watch and listen to the set, with no account or password.",
+  "Compartir la sesión": "Share the set", "Enlace": "Link", "Copiar enlace": "Copy link", "Copiado": "Copied",
+  "Cualquiera con el enlace puede verla y escucharla.": "Anyone with the link can watch and listen to it.", "1 visita": "1 view", "{n} visitas": "{n} views",
+  "Dejar de compartir": "Stop sharing", "¿Dejar de compartir? El enlace dejará de funcionar para todos.": "Stop sharing? The link will stop working for everyone.",
+  "No está permitido ganar dinero con las sesiones compartidas.": "Making money from shared sets is not allowed.",
 };
 let LANG = "es";
 const t = (s) => (LANG === "en" && EN[s]) || s;
@@ -333,20 +326,20 @@ async function openSession(id) {
 }
 // En la web: invitar a subir una sesión propia (hace falta cuenta) y, si ya es la suya, al controlador.
 // `own`: audio de la prueba «Con tu sesión»; `mine`: sesión grabada con la app y subida a su cuenta
-// `SHARED`: enlace privado de otra persona (?enlace=…): solo esa sesión, solo para verla y escucharla
+// `SHARED`: sesión compartida por otra persona (?enlace=…): solo esa, para verla y escucharla
 let WEB = false, NAMES = {};
 const SHARED = new URLSearchParams(location.search).get("enlace");
 function invite(own, mine) {
   $("#invite").hidden = false;
   if (SHARED) {
-    $("#inviteTitle").textContent = t("Sesión compartida contigo.");
-    $("#inviteText").textContent = t("Solo para escuchar y ver aquí. No reenvíes el enlace.");
+    $("#inviteTitle").textContent = t("Sesión compartida.");
+    $("#inviteText").textContent = t("Son las luces con las que se grabó. Con Mixlight, las tuyas siguen lo que pinchas.");
     $("#inviteAlt").textContent = t("Ver la revisión de la mezcla"); $("#inviteAlt").href = `../../s/${encodeURIComponent(SHARED)}/`;
     $("#inviteGo").textContent = t("Subir mi sesión");
     return;
   }
   $("#inviteTitle").textContent = t(own || mine ? "Así queda tu sesión." : "¿Cómo quedaría tu sesión?");
-  $("#inviteText").textContent = t(mine ? "Son las luces con las que la grabaste. Solo la ves tú y a quien se la compartas." : own ? "Las luces han salido solas del audio. Con Mixlight siguen lo que pinchas en directo."
+  $("#inviteText").textContent = t(mine ? "Son las luces con las que la grabaste. Solo la ves tú, salvo que la compartas." : own ? "Las luces han salido solas del audio. Con Mixlight siguen lo que pinchas en directo."
     : "Sube una grabación y la ves aquí con sus luces. Gratis, solo necesitas una cuenta.");
   const go = $("#inviteGo"), alt = $("#inviteAlt");
   go.textContent = t(own || mine ? "Configurar el controlador" : "Subir mi sesión"); go.href = own || mine ? "../tienda/" : "../prueba/";
@@ -390,7 +383,7 @@ async function init() {
   }
   let view = "3d";
   $("#view").addEventListener("click", () => { view = view === "3d" ? "top" : "3d"; P.stage && P.stage.setView(view); $("#view").textContent = t(view === "3d" ? "Vista desde arriba" : "Vista 3D"); });
-  const link = setupLink({ t, session: () => P.id, stage: () => $("#stages").value });
+  const link = setupLink({ t, session: () => P.id, stage: () => $("#stages").value, title: () => (list.find((s) => s.id === P.id) || {}).title || t("Mi sesión") });
   const video = setupVideo({ P, t, link, canLink: () => !$("#doShare").hidden, stage: () => P.stage, advance, seek, play, pause, now, web: WEB, stages: $("#stages"),
     reset: () => { P.leadKey = undefined; P.lastBeat = null; } });
   $("#doVideo").addEventListener("click", video);
@@ -416,8 +409,6 @@ async function init() {
     try { await openSession(list.some((s) => s.id === want) ? want : list[0].id); }
     catch (e) {
       if (!SHARED) throw e;
-      // Aún no ha entrado con la contraseña y el código: a la puerta del enlace, que lo devuelve aquí
-      if (e.status === 403) { location.replace(`../../s/${encodeURIComponent(SHARED)}/?luces=1${asked ? "&stage=" + encodeURIComponent(asked) : ""}`); return; }
       $("#empty").textContent = e.status === 410 || e.status === 404 ? t("Este enlace ya no está disponible") : e.message;
     }
   }
