@@ -1,7 +1,8 @@
-// Mixlight — guardar y compartir el escenario (solo en la web; la usa escenario.html).
+// Mixlight — guardar y compartir el escenario, y volver a abrir los guardados para seguir editándolos
+// (solo en la web; la usa escenario.html).
 //
 // Tocar el escenario no pide cuenta; guardarlo sí. Si hay que entrar o registrarse, lo hecho se deja en
-// este navegador y se recupera al volver (?guardar=1). Guardado, el enlace /mixlight/e/<id> lo abre
+// este navegador y se recupera al volver (?guardar=1, o ?mis=1 desde «Mis escenarios»). Guardado, el enlace /mixlight/e/<id> lo abre
 // cualquiera. La imagen de las redes la dibuja la escena 3D aquí mismo (stage.snapshot).
 
 import { api, toast, t } from "./common.js";
@@ -18,22 +19,24 @@ export function takeDraft() {
 }
 const dropDraft = () => { try { localStorage.removeItem(DRAFT); } catch (_) {} };
 
-// ctx: {stage, layout(), example(), current() → {id, name} | null, saved({id, name})}
+// ctx: {stage, layout(), example(), current() → {id, name} | null, changed(), open(id) → ¿abierto?,
+//       saved({id, name}), removed(id)}. Devuelve {openShare(nombre), openMine()}.
 export function setupShare(ctx) {
-  const dlg = $("shareDlg");
+  const dlg = $("shareDlg"), mine = $("mineDlg");
   let state = null, result = null;
 
   function keepDraft() {
     try { localStorage.setItem(DRAFT, JSON.stringify({ layout: ctx.layout(), name: $("shName").value, example: ctx.example(), at: Date.now() })); }
     catch (_) { /* sin sitio en el navegador: se pierde al salir */ }
   }
-  function login(register) {
-    keepDraft();
-    const next = `${en() ? "/en" : ""}/mixlight/escenario/?guardar=1`;
+  function login(register, back = "guardar") {
+    if (back === "guardar" || ctx.changed()) keepDraft(); else dropDraft();
+    const next = `${en() ? "/en" : ""}/mixlight/escenario/?${back}=1`;
     location.href = `${en() ? "/en/login" : "/entrar"}?${register ? "registro=1&" : ""}next=${encodeURIComponent(next)}`;
   }
   $("shSignup").onclick = () => login(true);
   $("shSignin").onclick = () => login(false);
+  $("mineSignin").onclick = () => login(false, "mis");
   $("shRecheck").onclick = async () => {
     await load();
     if (state && !state.email_confirmed) toast(t("Todavía no está confirmado. Abre el enlace del correo."), "bad");
@@ -49,15 +52,34 @@ export function setupShare(ctx) {
     $("shSaveNew").hidden = !cur;
     $("shMsgField").hidden = !$("shSend").checked;
     $("shReply").textContent = t("Te contestamos a {email}.", { email: state.email || "" });
-    $("shMine").hidden = !ready || !state.stages.length;
-    const list = $("shList");
+    if (result) showLinks();
+  }
+  async function load() {
+    try { state = await api("stages"); } catch (e) { toast(e.message, "bad"); return false; }
+    show();
+    showMine();
+    return true;
+  }
+
+  // --- los guardados: abrir para editar o borrar ---------------------------------------------------
+  function showMine() {
+    const cur = ctx.current(), list = $("mineList");
+    const make = (tag, cls, text = "") => { const el = document.createElement(tag); el.className = cls; el.textContent = text; return el; };
+    $("mineOut").hidden = state.logged_in;
+    $("mineEmpty").hidden = !state.logged_in || state.stages.length > 0;
     list.textContent = "";
     for (const x of state.stages) {
-      const li = document.createElement("li"), name = document.createElement("a"), info = document.createElement("span"), del = document.createElement("button");
-      name.href = `?s=${encodeURIComponent(x.id)}`; name.textContent = x.name;
-      info.className = "dim small";
-      info.textContent = (x.views === 1 ? t("1 visita") : t("{n} visitas", { n: x.views })) + (x.sent ? " · " + t("enviado a Mixlight") : "");
-      del.type = "button"; del.className = "btn"; del.textContent = t("Borrar");
+      const li = document.createElement("li"), what = make("div", "what");
+      const pic = make(x.image ? "img" : "div", "pic");
+      if (x.image) { const u = new URL(x.image); pic.src = u.pathname + u.search; pic.alt = ""; }
+      const notes = [new Date(x.updated_at).toLocaleDateString(en() ? "en-GB" : "es-ES", { day: "numeric", month: "short", year: "numeric" }),
+                     x.views === 1 ? t("1 visita") : t("{n} visitas", { n: x.views })];
+      if (x.sent) notes.push(t("enviado a Mixlight"));
+      if (cur && cur.id === x.id) notes.push(t("abierto ahora"));
+      what.append(make("b", "", x.name), make("span", "dim small", notes.join(" · ")));
+      const edit = make("button", "btn primary", t("Editar")), del = make("button", "btn", t("Borrar"));
+      edit.type = del.type = "button";
+      edit.onclick = async () => { if (await ctx.open(x.id)) mine.close(); };
       del.onclick = async () => {
         if (!confirm(t("¿Borrar «{name}»? Su enlace dejará de funcionar.", { name: x.name }))) return;
         try { await api("stages/" + x.id, { method: "DELETE" }); } catch (e) { toast(e.message, "bad"); return; }
@@ -65,14 +87,9 @@ export function setupShare(ctx) {
         ctx.removed(x.id);
         load();
       };
-      li.append(name, info, del);
+      li.append(pic, what, edit, del);
       list.appendChild(li);
     }
-    if (result) showLinks();
-  }
-  async function load() {
-    try { state = await api("stages"); } catch (e) { toast(e.message, "bad"); return; }
-    show();
   }
 
   async function save(asNew) {
@@ -152,13 +169,17 @@ export function setupShare(ctx) {
     a.click();
   };
   $("shClose").onclick = () => dlg.close();
-  dlg.addEventListener("click", (ev) => { if (ev.target === dlg) dlg.close(); });
+  $("mineClose").onclick = () => mine.close();
+  for (const d of [dlg, mine]) d.addEventListener("click", (ev) => { if (ev.target === d) d.close(); });
 
-  return async function open(name) {
-    result = null;
-    const cur = ctx.current();
-    $("shName").value = name || (cur ? cur.name : $("shName").value);
-    await load();
-    if (state && !dlg.open) dlg.showModal();
+  return {
+    async openShare(name) {
+      result = null;
+      const cur = ctx.current();
+      $("shName").value = name || (cur ? cur.name : $("shName").value);
+      await load();
+      if (state && !dlg.open) dlg.showModal();
+    },
+    async openMine() { if (await load() && !mine.open) mine.showModal(); },
   };
 }

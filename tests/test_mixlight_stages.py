@@ -265,8 +265,9 @@ def test_buttons_in_the_browser(client):
         page.click("#shSave")
         page.wait_for_selector("#shDone:visible")
         url = page.input_value("#shUrl")
-        assert "wa.me" in page.get_attribute("#shWa", "href") and page.inner_text("#shList a") == "Mi garaje"
+        assert "wa.me" in page.get_attribute("#shWa", "href")
         sid = url.rsplit("/", 1)[1]
+        assert page.url.endswith(f"?s={sid}") and "Mi garaje" in page.inner_text("#sharedInfo")      # recargar no lo pierde
         img = client.get(f"/mixlight/e/{sid}.jpg").content
         assert img[:3] == b"\xff\xd8\xff" and len(img) > 10_000
         # compartir la imagen: el archivo de verdad va al menú del dispositivo, con el enlace; y copiarla
@@ -292,6 +293,48 @@ def test_buttons_in_the_browser(client):
         page.click('[data-stage="rave"]')
         page.wait_for_function("window.mixlightStage.getLayout().stage.width_m === 26")
         assert "?" not in page.url and not page.locator("#sharedInfo").is_visible()
+        # «Mis escenarios»: cargar el guardado, cambiarlo y guardar sobre él mismo
+        page.click("#addSpeaker")
+        n = len(asked)
+        page.click("#mine")
+        page.wait_for_selector("#mineList li")
+        assert page.inner_text("#mineList b") == "Mi garaje" and "abierto ahora" not in page.inner_text("#mineList")
+        page.wait_for_function("document.querySelector('#mineList img').naturalWidth === 1200")
+        page.click("#mineList .primary")
+        page.wait_for_selector("#mineDlg", state="hidden")
+        assert len(asked) == n + 1 and page.url.endswith(f"?s={sid}")            # había cambios: pregunta antes
+        assert len(lay()["objects"]) == len(mine["objects"]) and "Mi garaje" in page.inner_text("#sharedInfo")
+        page.click("#addSpeaker")
+        page.click("#share")
+        page.wait_for_selector("#shForm:visible")
+        assert page.input_value("#shName") == "Mi garaje"
+        page.click("#shSave")
+        page.wait_for_selector("#shDone:visible")
+        page.click("#shClose")
+        stages = client.get(API).json()["stages"]
+        assert [x["id"] for x in stages] == [sid]
+        assert len(client.get(f"{API}/{sid}").json()["layout"]["objects"]) == len(mine["objects"]) + 1
+        page.reload()
+        ready()
+        assert len(lay()["objects"]) == len(mine["objects"]) + 1
+        page.click("#mine")
+        page.wait_for_selector("#mineList li")
+        assert "abierto ahora" in page.inner_text("#mineList")
+        page.click("#mineList .btn:not(.primary)")         # borrar
+        page.wait_for_selector("#mineEmpty:visible")
+        assert client.get(API).json()["stages"] == [] and "?" not in page.url
+        # sin la sesión iniciada: entrar y volver a la lista
+        client.cookies.clear()
+        page.goto("http://mix.test/mixlight/escenario/")
+        ready()
+        page.click("#mine")
+        page.click("#mineSignin")
+        page.wait_for_url("**/entrar?next=*")
+        assert "mis%3D1" in page.url
+        assert client.post("/api/v1/auth/login", json={"email": "dj@example.com", "password": "secreto123"}).status_code == 200
+        page.goto("http://mix.test/mixlight/escenario/?mis=1")
+        ready()
+        page.wait_for_selector("#mineEmpty:visible")
         page.goto("http://mix.test/mixlight/escenario/?s=000000000000")
         ready()
         assert lay()["strips"] and "ya no existe" in page.inner_text("#ml-toast")

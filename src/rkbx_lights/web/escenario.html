@@ -44,21 +44,23 @@
   .grid3 .btn { font-size: 16px; }
   .bar .btn.primary { margin-left: 2px; }
   #sharedInfo { padding: 0 20px 4px; margin: 0; }
-  #shareDlg .body { display: grid; gap: 14px; }
-  #shareDlg .body > * { margin: 0; min-width: 0; }
-  #shareDlg p { margin: 0; line-height: 1.5; }
+  :is(#shareDlg, #mineDlg) .body { display: grid; gap: 14px; }
+  :is(#shareDlg, #mineDlg) .body > * { margin: 0; min-width: 0; }
+  :is(#shareDlg, #mineDlg) p { margin: 0; line-height: 1.5; }
   #shareDlg section, #shareDlg form { display: grid; gap: 12px; }
   #shareDlg textarea { font: inherit; color: inherit; width: 100%; min-height: 76px; resize: vertical; padding: 8px 10px;
                        background: var(--ml-bg); border: 1px solid var(--ml-line); border-radius: var(--ml-radius); }
   #shareDlg input[type=text] { width: 100%; }
-  #shareDlg .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  :is(#shareDlg, #mineDlg) .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   #shareDlg .actions input { flex: 1 1 220px; }
   #shareDlg a.btn { text-decoration: none; display: inline-block; }
   #shareDlg .check { display: flex; gap: 8px; align-items: flex-start; }
-  #shList { list-style: none; margin: 0; padding: 0; }
-  #shList li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--ml-line); }
-  #shList a { color: var(--ml-text); overflow-wrap: anywhere; }
-  #shList span { flex: 1; }
+  #mineList { list-style: none; margin: 0; padding: 0; }
+  #mineList li { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--ml-line); }
+  #mineList li:first-child { border-top: 0; padding-top: 0; }
+  #mineList .pic { width: 112px; height: 59px; object-fit: cover; border-radius: 6px; background: var(--ml-bg); flex: none; }
+  #mineList .what { flex: 1 1 180px; min-width: 0; display: grid; gap: 2px; }
+  #mineList b { font-weight: 600; overflow-wrap: anywhere; }
   @media (max-width: 860px) {
     body { height: auto; overflow: auto; }
     .work { grid-template-columns: 1fr; }
@@ -84,6 +86,7 @@
   <span id="stages" class="row"></span>
   <span class="grow"></span>
   <button class="btn" id="reset" data-i18n-title="Quita todas las luces y deja la sala para poner las tuyas" data-i18n>Reiniciar escenario</button>
+  <button class="btn" id="mine" data-i18n-title="Abre un escenario que guardaste y sigue editándolo" data-i18n>Mis escenarios</button>
   <button class="btn primary" id="share" data-i18n>Guardar y compartir</button>
 </div>
 <p class="only-cloud small" id="sharedInfo" hidden></p>
@@ -235,12 +238,20 @@
         <button type="button" class="btn" id="shImage" data-i18n>Descargar imagen</button></div>
       <p class="dim small" data-i18n>Para Instagram, TikTok o para mandarla por un chat.</p>
     </section>
-    <section id="shMine" hidden>
-      <h3 data-i18n>Tus escenarios</h3>
-      <ul id="shList"></ul>
-    </section>
   </div>
   <footer><button type="button" class="btn" id="shClose" data-i18n>Cerrar</button></footer>
+</dialog>
+<dialog id="mineDlg" aria-labelledby="mineTitle">
+  <header id="mineTitle" data-i18n>Mis escenarios</header>
+  <div class="body">
+    <section id="mineOut" hidden>
+      <p data-i18n>Entra en tu cuenta para ver los escenarios que has guardado.</p>
+      <div class="actions"><button type="button" class="btn primary" id="mineSignin" data-i18n>Entrar</button></div>
+    </section>
+    <p id="mineEmpty" data-i18n hidden>Todavía no has guardado ninguno. Usa «Guardar y compartir» y lo tendrás aquí para seguir editándolo.</p>
+    <ul id="mineList"></ul>
+  </div>
+  <footer><button type="button" class="btn" id="mineClose" data-i18n>Cerrar</button></footer>
 </dialog>
 <script type="module">
 import { boot, api, toast, t } from "../static/common.js";
@@ -256,7 +267,7 @@ const local = info.mode === "local";
 $("modeInfo").textContent = local ? "PC" : "";
 
 const params = new URLSearchParams(location.search);
-const draft = !local && params.has("guardar") ? takeDraft() : null;      // vuelve de entrar o registrarse
+const draft = !local && (params.has("guardar") || params.has("mis")) ? takeDraft() : null;      // vuelve de entrar o registrarse
 let original, example = LY.pickedStage();
 let shared = null;                       // escenario abierto con un enlace: {id, name, own}
 let saved = null;                        // el mío que se está tocando: {id, name}
@@ -302,25 +313,48 @@ if (!local) LY.EXAMPLE_STAGES.forEach(([id, name]) => {
   b.onclick = () => openExample(id);
   $("stages").appendChild(b);
 });
+const pressExample = (id) => document.querySelectorAll("#stages .btn").forEach(b => b.setAttribute("aria-pressed", b.dataset.stage === id ? "true" : "false"));
 const canLose = () => !changed || confirm(t("¿Seguro? Se pierden los cambios que has hecho."));
 function showShared() {
   $("sharedInfo").hidden = !shared;
-  if (shared) $("sharedInfo").textContent = shared.own ? t("Tu escenario «{name}».", { name: shared.name })
+  if (shared) $("sharedInfo").textContent = shared.own ? t("Estás editando tu escenario «{name}». Para guardar los cambios, pulsa «Guardar y compartir».", { name: shared.name })
     : t("Escenario «{name}». Tócalo sin miedo: trabajas en una copia.", { name: shared.name });
 }
 showShared();
+let opening = 0;                           // si se pulsa otro mientras carga, gana el último
 async function openExample(id) {
   if (!canLose()) return;
+  const turn = ++opening;
   let next;
   example = id;
   try { next = await LY.loadStage(id); }
   catch (e) { toast(t("No se pudo cargar el montaje: {error}", { error: e.message }), "bad"); return; }
-  if (example !== id) return;                // se pulsó otro mientras cargaba
+  if (turn !== opening) return;
   original = next; shared = null;
   history.replaceState(null, "", location.pathname);
   showShared();
-  document.querySelectorAll("#stages .btn").forEach(b => b.setAttribute("aria-pressed", b.dataset.stage === id ? "true" : "false"));
+  pressExample(id);
   await restart();
+}
+// Uno guardado por mí: se abre aquí mismo y «Guardar cambios» lo cambia a él. Devuelve si se ha abierto.
+async function openSaved(id) {
+  if (!canLose()) return false;
+  const turn = ++opening;
+  let got;
+  try { got = await api("stages/" + encodeURIComponent(id)); }
+  catch (e) { toast(t("No se pudo cargar el montaje: {error}", { error: e.message }), "bad"); return false; }
+  if (turn !== opening) return false;
+  original = LY.fillDefaults(got.layout);
+  editing(got);
+  await restart();
+  return true;
+}
+// El escenario abierto es este; la dirección lo lleva, así sigue abierto al recargar la página.
+function editing({ id, name, own }) {
+  shared = { id, name, own };
+  history.replaceState(null, "", "?s=" + encodeURIComponent(id));
+  showShared();
+  pressExample(null);
 }
 // Deja el escenario recién abierto, con la sala entera a la vista.
 async function restart() {
@@ -333,11 +367,12 @@ async function restart() {
 // «Reiniciar escenario» (pedido del usuario): se quitan las luces; la sala y el decorado se quedan.
 $("reset").onclick = () => {
   if (!canLose()) return;
+  opening++;
   L = { stage: L.stage, controllers: [{ name: t("Placa {n}", { n: 1 }), x: 0.5, y: 0.04 }], strips: [], objects: L.objects };
   shared = saved = null;                     // lo que se guarde ahora es otro escenario
   history.replaceState(null, "", location.pathname);
   showShared();
-  document.querySelectorAll("#stages .btn").forEach(b => b.setAttribute("aria-pressed", "false"));
+  pressExample(null);
   setView("3d");
   stage.setPov(null);
   stage.setLayout(L);
@@ -635,7 +670,7 @@ $("zoomIn").onclick = () => stage.zoomBy(1.25);
 $("zoomOut").onclick = () => stage.zoomBy(1 / 1.25);
 $("zoomFit").onclick = () => stage.fit();
 document.addEventListener("keydown", (ev) => {
-  if (ev.target.closest("input, select, textarea") || $("shareDlg").open) return;
+  if (ev.target.closest("input, select, textarea") || document.querySelector("dialog[open]")) return;
   const mod = ev.ctrlKey || ev.metaKey;
   if (mod && ev.key.toLowerCase() === "a") { ev.preventDefault(); stage.selectAll(); showPanel(); }
   else if (mod && ev.key === "0") { ev.preventDefault(); stage.fit(); }
@@ -682,15 +717,19 @@ window.addEventListener("beforeunload", (ev) => { if (dirty) { ev.preventDefault
 stage.select([], ["strip", 0]);
 showPanel();
 if (!local) {
-  const openShare = setupShare({
-    stage, layout: () => L, example: () => example, current: () => saved,
-    saved: (x) => { saved = x; changed = false; if (shared && shared.id === x.id) { shared.name = x.name; original = LY.clone(L); showShared(); } },
+  const { openShare, openMine } = setupShare({
+    stage, layout: () => L, example: () => example, current: () => saved, changed: () => changed, open: openSaved,
+    saved: (x) => { saved = x; changed = false; original = LY.clone(L); editing({ ...x, own: true }); },
     removed: (id) => { if (saved && saved.id === id) { saved = null; changed = true; } if (shared && shared.id === id) { shared = null; history.replaceState(null, "", location.pathname); showShared(); } },
   });
   $("share").onclick = () => openShare();
+  $("mine").onclick = () => openMine();
   if (params.has("guardar")) {
     history.replaceState(null, "", location.pathname);
     openShare(draft ? draft.name : "");
+  } else if (params.has("mis")) {
+    history.replaceState(null, "", location.pathname);
+    openMine();
   }
 }
 </script>
