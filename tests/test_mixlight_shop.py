@@ -693,3 +693,100 @@ def test_over_the_limit_cannot_be_saved(env):
     over, r = save([{"length_cm": 240}] * 4)                              # 140 W en blanco: se limita solo
     assert over == [] and r.status_code == 201
     assert len(c.get("/mixlight/api/shop/quotes").json()["quotes"]) == 1
+
+
+ONLY = {"only_profiles": True}
+
+
+def test_only_printed_profiles():
+    """Solo los perfiles impresos: sin nada eléctrico y con 20 puntos de margen más (decisión del usuario)."""
+    st = settings(vat_pct=0.0, default_margin_pct=60.0)
+    lay = {"strips": [{"length_cm": 75, "finish": "aluminium"}, {"shape": "vline", "length_cm": 80, "controller": 1},
+                      {"shape": "text", "text": "MIX"}], "controllers": [{"mic": True}, {}]}
+    full, r = sp.quote(lay, None, st), sp.quote(lay, ONLY, st)
+    assert [x["key"] for x in r["lines"]] == ["printed", "printed_base", "printed_letters", "part:shipping"]
+    assert line(r, "printed")["qty"] == 1.65                       # 5 + 6 piezas de 15 cm, también la de aluminio
+    for key, cost in (("printed", 25 / 15 * 100 * 0.02), ("printed_base", 2.0), ("printed_letters", 2.9)):
+        assert line(r, key)["unit_price"] == round(cost * 1.8, 2)
+        assert line(full, key)["unit_price"] == round(cost * 1.6, 2)       # el montaje completo no cambia
+    assert line(r, "part:shipping")["total"] == line(full, "part:shipping")["total"] == 6.9
+    assert r["controllers"] == [] and r["boards"] == 0 and r["choices"]["only_profiles"] is True
+    # el margen extra también se suma a un PVP fijo, y se puede cambiar
+    st["printing"].update(price_per_m=10.0, letter_price=7.5, only_margin_pct=50.0)
+    r = sp.quote(lay, ONLY, sp.validate_settings(st))
+    assert line(r, "printed")["unit_price"] == round(10 + 25 / 15 * 100 * 0.02 * 0.5, 2)
+    assert line(r, "printed_letters")["unit_price"] == 7.5 + 1.45
+
+
+def test_only_profiles_ignore_electrical_limits_and_density():
+    st = settings()
+    lay = {"strips": [{"length_cm": 510}] * 5 + [{"length_cm": 75}, {"length_cm": 90, "segments": 3, "gap_cm": 20}]}
+    assert sp.public_view(sp.quote(lay, None, st))["over_limit"]
+    totals = set()
+    for t in st["strip_types"]:
+        r = sp.quote(lay, {**ONLY, "strip_type": t["id"]}, st)
+        assert r["warnings"] == [] and [s["length_cm"] for s in r["strips"][5:]] == [75.0, 90.0]
+        totals.add(r["totals"]["total"])
+    assert len(totals) == 1
+    tight = {"strips": [{"shape": "arc", "bend": 180, "length_cm": 15}]}
+    assert [w["code"] for w in sp.quote(tight, ONLY, st)["warnings"]] == ["tight_curve"]     # esa no se puede imprimir
+
+
+def test_only_profiles_with_zigzag_and_mounts():
+    """El zigzag y los ganchos también se venden sueltos, con los mismos 20 puntos de más."""
+    st = settings(vat_pct=0.0, default_margin_pct=60.0)
+    lay = {"strips": [{"shape": "zigzag", "length_cm": 75, "mount": "tilt30"},
+                      {"length_cm": 120, "mount": "hook", "finish": "aluminium"}, {"shape": "vline", "length_cm": 75, "mount": "tie"}]}
+    full, r = sp.quote(lay, None, st), sp.quote(lay, ONLY, st)
+    assert [x["key"] for x in r["lines"]] == ["printed", "printed_base", "mount:tilt30", "mount:hook", "part:shipping"]
+    zig = 5 * sp.ZIGZAG_CM * sp.ZIGZAG_RUN / 100                         # el recorrido de la ola, no de punta a punta
+    assert line(r, "printed")["qty"] == pytest.approx(zig + 1.2 + .75, abs=.001)
+    assert r["strips"][0]["modules"] == full["strips"][0]["modules"] == 5
+    assert r["strips"][0]["requested_cm"] == 75 and r["strips"][0]["profile_cm"] == full["strips"][0]["profile_cm"]
+    tilt, hook = line(r, "mount:tilt30"), line(r, "mount:hook")
+    assert (tilt["qty"], hook["qty"]) == (3, 3) and tilt["kind"] == hook["kind"] == "finish"
+    assert tilt["unit_price"] == round(6.0 * .02 * 1.8, 2) and line(full, "mount:tilt30")["unit_price"] == round(6.0 * .02 * 1.6, 2)
+    assert "mount:hook" not in [x["key"] for x in full["lines"]]         # ahí es de aluminio: lleva sus clips
+    assert r["strips"][0]["grams"] == round(zig * 100 * 25 / 15 + 3 * 6.0, 1) == full["strips"][0]["grams"]
+    item = sp.public_view(r)["items"][0]
+    assert [(m["id"], m["qty"]) for m in item["mounts"]] == [("tilt30", 3), ("hook", 3)]
+    assert sp.public_view(r)["total"] == r["totals"]["total"]
+
+
+def test_only_profiles_public_view():
+    st = settings()
+    lay = {"strips": [{"length_cm": 75}, {"shape": "text", "text": "DJ"}, {"shape": "text", "text": "SELLOS"}]}
+    full = sp.quote(lay, ONLY, st)
+    r = sp.public_view(full)
+    assert r["only_profiles"] and [x["kind"] for x in r["items"]] == ["profiles", "text", "text"]
+    rows = r["items"] + r["extras"]
+    assert round(sum(x["amount"] for x in rows), 2) == r["subtotal"] and round(r["subtotal"] + r["vat"], 2) == r["total"]
+    assert round(sum(x["price"] for x in rows), 2) == r["total"] == full["totals"]["total"]
+    assert not [w for w in ("cost", "margin", "grams", "lines") if w in json.dumps(r)]
+    just_text = sp.quote({"strips": lay["strips"][1:]}, ONLY, st)
+    assert [x["kind"] for x in just_text["items"]] == ["text", "text"]
+    assert sp.public_view(sp.quote(lay, None, st))["items"] == []
+
+
+def test_only_profiles_need_a_printed_finish():
+    st = settings()
+    assert sp.public_options(st)["only_profiles"] is True
+    old = copy.deepcopy(sp.DEFAULT_SETTINGS)
+    del old["printing"]["only_margin_pct"]                          # ajustes guardados antes
+    assert sp.validate_settings(old)["printing"]["only_margin_pct"] == 20.0
+    st["finishes"][0]["printed"] = False
+    assert sp.public_options(st)["only_profiles"] is False
+    with pytest.raises(sp.ShopError):
+        sp.quote({"strips": [{}]}, ONLY, st)
+
+
+def test_only_profiles_can_be_saved(env):
+    """Se guarda aunque el montaje pase de lo que admite un controlador, y el administrador ve lo pedido."""
+    app, c = env
+    login(app, c, "boss@example.com", admin=True)
+    lay = {"strips": [{"length_cm": 510}, {"shape": "text", "text": "DJ"}]}
+    assert c.post("/mixlight/api/shop/quotes", json={"layout": lay}, headers=H).status_code == 400
+    r = c.post("/mixlight/api/shop/quotes", json={"layout": lay, "choices": ONLY}, headers=H)
+    assert r.status_code == 201 and r.json()["result"]["only_profiles"] is True
+    q = c.get(f"/mixlight/api/shop/admin/quotes/{r.json()['id']}").json()
+    assert q["result"]["choices"]["only_profiles"] is True and len(q["client"]["items"]) == 2

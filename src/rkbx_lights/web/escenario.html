@@ -61,6 +61,12 @@
   #mineList .pic { width: 112px; height: 59px; object-fit: cover; border-radius: 6px; background: var(--ml-bg); flex: none; }
   #mineList .what { flex: 1 1 180px; min-width: 0; display: grid; gap: 2px; }
   #mineList b { font-weight: 600; overflow-wrap: anywhere; }
+  #priceBox { display: grid; gap: 4px; padding: 0 0 12px; margin: 0 0 14px; border-bottom: 1px solid var(--ml-line); }
+  #priceBox h3 { margin: 0; }
+  #priceBox b { font-size: 24px; font-variant-numeric: tabular-nums; }
+  #priceBox.old b { opacity: .5; }                            /* calculando el nuevo */
+  #priceBox p { margin: 0; }
+  #priceBox .btn { margin-top: 6px; justify-self: start; }
   @media (max-width: 860px) {
     body { height: auto; overflow: auto; }
     .work { grid-template-columns: 1fr; }
@@ -124,6 +130,12 @@
     </div>
   </div>
   <aside>
+    <div id="priceBox" class="only-cloud">
+      <h3 data-i18n>Precio de estas luces</h3>
+      <b id="price" aria-live="polite">–</b>
+      <p class="dim small" id="priceInfo"></p>
+      <button class="btn primary" id="toShop" data-i18n>Ver el presupuesto</button>
+    </div>
     <h2 id="selTitle"></h2>
     <p class="dim small" id="selHint"></p>
     <div id="rotBox">
@@ -265,7 +277,7 @@ import { createStage } from "../static/stage3d.js";
 import { stageSize, ZIGZAG_CM, ZIGZAG_RUN } from "../static/fx.js";
 import * as LY from "../static/layout.js";
 import { isFixed, sceneryHeight } from "../static/scenery.js";
-import { setupShare, takeDraft } from "../static/share-stage.js";
+import { saveDraft, setupShare, takeDraft } from "../static/share-stage.js";
 
 const $ = (id) => document.getElementById(id);
 const info = await boot();
@@ -273,7 +285,7 @@ const local = info.mode === "local";
 $("modeInfo").textContent = local ? "PC" : "";
 
 const params = new URLSearchParams(location.search);
-const draft = !local && (params.has("guardar") || params.has("mis")) ? takeDraft() : null;      // vuelve de entrar o registrarse
+const draft = !local && ["guardar", "mis", "volver"].some((k) => params.has(k)) ? takeDraft() : null;      // vuelve de entrar, de registrarse o de la tienda
 let original, example = LY.pickedStage();
 let shared = null;                       // escenario abierto con un enlace: {id, name, own}
 let saved = null;                        // el mío que se está tocando: {id, name}
@@ -387,6 +399,7 @@ $("reset").onclick = () => {
   stage.fit();
   changed = false;
   showPanel();
+  showPrice();
 };
 window.mixlightStage = stage;            // (para las pruebas automáticas)
 
@@ -396,6 +409,7 @@ function commit({ send = true } = {}) {
   LY.growRoom(L);
   stage.setLayout(L);
   dirty = local; changed = true;
+  showPrice();
   if (local) $("dirty").textContent = t("Hay cambios sin guardar");
   showPanel();
   if (local && send) { clearTimeout(previewTimer); previewTimer = setTimeout(preview, 250); }
@@ -728,11 +742,66 @@ $("cancel").onclick = async () => {
   stage.select([], ["strip", 0]);
   dirty = changed = false; $("dirty").textContent = "";
   showPanel();
+  showPrice();
   if (local) await preview();                 // las luces vuelven a donde estaban
 };
 window.addEventListener("beforeunload", (ev) => { if (dirty) { ev.preventDefault(); ev.returnValue = ""; } });
+
+// --- precio (solo en la web) -------------------------------------------------------------------------
+// Lo calcula la tienda con las mismas medidas que usará al abrirla (figures.js), así sale el mismo total.
+let priceTimer = 0, priceTurn = 0, shop = null;
+const forShop = () => {                      // sin los puntos de luz: en la tienda salen del largo y la densidad
+  const l = LY.clone(L);
+  l.strips.forEach(s => { delete s.leds; if (s.shape === "text") s.letter_zones = s.segments > 1; });
+  return l;
+};
+function showPrice() {
+  if (local) return;
+  clearTimeout(priceTimer);
+  const turn = ++priceTurn, box = $("priceBox"), some = L.strips.length > 0;
+  $("toShop").disabled = !some;
+  box.classList.toggle("old", some);
+  if (!some) { $("price").textContent = "–"; $("priceInfo").textContent = t("Pon tu primera tira para ver lo que cuesta."); return; }
+  priceTimer = setTimeout(async () => {
+    try {
+      shop = shop || await Promise.all([import("../tienda/figures.js"), api("shop/options")]);
+      const [fig, opts] = shop;
+      const r = await api("shop/quote", { method: "POST", body: { layout: fig.shopLayout(forShop(), opts.max_strips_per_board), choices: {} } });
+      if (turn !== priceTurn) return;
+      const n = r.boards, vals = { n, m: (Math.round(r.controllers.reduce((a, c) => a + c.meters, 0) * 10) / 10).toLocaleString(document.documentElement.lang) };
+      $("price").textContent = r.total.toLocaleString(document.documentElement.lang === "en" ? "en-GB" : "es-ES", { style: "currency", currency: r.currency });
+      $("priceInfo").textContent = t(n === 1 ? "Con IVA y envío. 1 controlador y {m} m de tira." : "Con IVA y envío. {n} controladores y {m} m de tira.", vals)
+        + (r.over_limit.length ? " " + t("Hay tiras demasiado largas para una salida o un controlador: el presupuesto dice cuáles.") : "");
+    } catch (e) {
+      if (turn !== priceTurn) return;
+      shop = null;
+      $("price").textContent = "–";
+      $("priceInfo").textContent = t("No se pudo calcular el precio: {error}", { error: e.message });
+    }
+    box.classList.remove("old");
+  }, 350);
+}
+// A la tienda con lo diseñado. Lo hecho se queda aquí para seguir al volver, también con «Atrás».
+function goShop() {
+  const back = "?" + (shared ? "s=" + encodeURIComponent(shared.id) + "&" : "") + "volver=1";
+  saveDraft(L, shared ? shared.name : "", example);
+  try {
+    sessionStorage.setItem("mixlight.cart_layout", JSON.stringify(forShop()));
+    sessionStorage.setItem("mixlight.cart_back", back);
+  } catch (_) {}
+  history.replaceState(null, "", back);
+  location.href = "../tienda/?from=escenario";
+}
+$("toShop").onclick = goShop;
+// El enlace «Controlador» del menú también lleva lo que se ha tocado.
+if (!local) document.querySelectorAll('a[href$="/mixlight/tienda/"]').forEach(a => a.addEventListener("click", (ev) => {
+  if (!changed || !L.strips.length || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button) return;
+  ev.preventDefault(); goShop();
+}));
+
 stage.select([], ["strip", 0]);
 showPanel();
+showPrice();
 if (!local) {
   const { openShare, openMine } = setupShare({
     stage, layout: () => L, example: () => example, current: () => saved, changed: () => changed, open: openSaved,
@@ -747,7 +816,7 @@ if (!local) {
   } else if (params.has("mis")) {
     history.replaceState(null, "", location.pathname);
     openMine();
-  }
+  } else if (params.has("volver")) history.replaceState(null, "", shared ? "?s=" + encodeURIComponent(shared.id) : location.pathname);
 }
 </script>
 </body>

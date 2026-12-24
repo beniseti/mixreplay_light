@@ -5,7 +5,7 @@
 // (bloque `lights` → `timeline`, con las subescenas del usuario). Con el audio de la sesión si lo hay.
 
 import { createStage } from "./stage3d.js";
-import { EXAMPLE_STAGES, fillDefaults, loadStage, pickedStage } from "./layout.js";
+import { LIT_STAGES, fillDefaults, loadStage, pickedStage } from "./layout.js";
 import { setupVideo } from "./preview-video.js";
 import { setupLink } from "./preview-share.js";
 
@@ -358,9 +358,9 @@ async function init() {
   if (demo) invite(false);
   api("catalog").then((c) => { for (const e of c.effects) NAMES[e.id] = e.name[LANG] || e.name.es; }).catch(() => {});
   // En el PC, tu montaje; en la web, el de ejemplo elegido o uno guardado (?stage=<id>)
-  const example = (id) => EXAMPLE_STAGES.some(([k]) => k === id), asked = new URLSearchParams(location.search).get("stage");
+  const example = (id) => LIT_STAGES.some(([k]) => k === id), asked = new URLSearchParams(location.search).get("stage");
   const getStage = async (id) => (id === "mio" ? api("layout") : example(id) ? loadStage(id) : fillDefaults((await api("stages/" + encodeURIComponent(id))).layout));
-  let first = demo ? pickedStage() : "mio", layout = null;
+  let first = demo ? pickedStage(LIT_STAGES) : "mio", layout = null;
   if (demo && asked && !example(asked)) { layout = await getStage(asked).catch(() => null); if (layout) first = asked; }
   if (!layout) layout = await getStage(first).catch(() => null);
   const lay = fillDefaults((layout && layout.layout ? layout.layout : layout) || {});
@@ -373,7 +373,7 @@ async function init() {
     const saved = demo && !SHARED ? (await api("stages").catch(() => ({}))).stages || [] : [];
     if (demo && !example(first) && !saved.some((x) => x.id === first)) saved.push({ id: first, name: t("Escenario") });
     if (saved.length) pick.append(group(t("Tus escenarios"), saved.map((x) => [x.id, x.name || t("Escenario")])));
-    const examples = EXAMPLE_STAGES.map(([id, n]) => [id, t(n)]);
+    const examples = LIT_STAGES.map(([id, n]) => [id, t(n)]);
     if (saved.length) pick.append(group(t("Ejemplos"), examples)); else pick.append(...examples.map(([id, n]) => new Option(n, id)));
     pick.value = first;
     pick.addEventListener("change", async () => {

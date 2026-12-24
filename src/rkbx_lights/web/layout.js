@@ -30,7 +30,10 @@ const ALL_YEAR = typeof document !== "undefined" && !!document.querySelector('me
 // Escenarios de ejemplo de la web de demostración: [id, nombre, archivo en static/].
 export const EXAMPLE_STAGES = [["discoteca", "Discoteca", "example_layout.json"], ["club", "Club grande", "example_club.json"],
                                ["rave", "Rave", "example_rave.json"], ["habitacion", "Habitación", "example_room.json"],
+                               ["vacia", "Sala vacía", "example_empty.json"],
                                ["navidad", "Navidad", "example_christmas.json"], ["halloween", "Halloween", "example_halloween.json"]].filter(([id]) => ALL_YEAR || inSeason(id));
+// Los que tienen luces: la sala vacía (una mesa y dos altavoces) es solo para empezar a montar en el Configurador.
+export const LIT_STAGES = EXAMPLE_STAGES.filter(([id]) => id !== "vacia");
 export const BOARD_W_M = 0.30, BOARD_H_M = 0.16, ROOM_MARGIN = 0.2;
 export const MAX_HEIGHT_M = 20;
 export const MAX_GAP_CM = 1000;          // cable entre partes: como mucho 10 m (como layout.py)
@@ -41,10 +44,10 @@ export const canMount = (s) => s.shape !== "vline" && s.shape !== "text"; // la 
 export { SHAPES };
 
 // Escenario elegido en la web (?stage=… o el último de esta pestaña) y su montaje.
-export function pickedStage() {
+export function pickedStage(stages = EXAMPLE_STAGES) {
   let id = new URLSearchParams(location.search).get("stage");
   try { id = id || sessionStorage.getItem("mixlight.stage"); } catch (_) {}
-  return EXAMPLE_STAGES.some(([k]) => k === id) ? id : EXAMPLE_STAGES[0][0];
+  return stages.some(([k]) => k === id) ? id : stages[0][0];
 }
 export async function loadStage(id) {
   const ex = EXAMPLE_STAGES.find(([k]) => k === id) || EXAMPLE_STAGES[0];

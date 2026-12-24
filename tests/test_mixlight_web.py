@@ -745,12 +745,12 @@ def test_seasonal_stages_only_show_up_in_their_dates(client):
         }""")
         assert got == [{"navidad": ["2026-11-25", "2026-12-31", "2027-01-01", "2027-01-06"],
                         "halloween": ["2026-10-01", "2026-10-31", "2026-11-01"]}, True]
-        assert page.locator("#stages [data-stage]").count() == 4
+        assert page.locator("#stages [data-stage]").count() == 5
         for day, stage, name, look in (("2026-12-24", "navidad", "Christmas", "snow"), ("2026-10-20", "halloween", "Halloween", "halloween")):
             page = visit(day, f"/en/mixlight/escenario/?stage={stage}")
             page.wait_for_function("window.mixlightStage !== undefined")
             assert page.evaluate("window.mixlightStage.getLayout().stage.look") == look
-            assert page.locator("#stages [data-stage]").all_inner_texts()[4:] == [name]
+            assert page.locator("#stages [data-stage]").all_inner_texts()[5:] == [name]
             page = visit(day, f"/en/mixlight/vista-previa/?stage={stage}")
             page.wait_for_function(f"document.querySelector('#stages').value === '{stage}'")
             page = visit("2026-07-15", f"/mixlight/vista-previa/?stage={stage}")
@@ -765,7 +765,7 @@ def test_seasonal_stages_only_show_up_in_their_dates(client):
                 db.commit()
             page = visit("2026-07-15", "/mixlight/escenario/?stage=halloween")
             page.wait_for_function("window.mixlightStage !== undefined")
-            assert page.locator("#stages [data-stage]").count() == (6 if admin else 4)
+            assert page.locator("#stages [data-stage]").count() == (7 if admin else 5)
             assert page.evaluate("window.mixlightStage.getLayout().stage.look === 'halloween'") is admin
         page = visit("2026-07-15", "/mixlight/vista-previa/?stage=navidad")
         page.wait_for_function("document.querySelector('#stages').value === 'navidad'")
@@ -814,6 +814,76 @@ def test_pick_an_example_stage(client):
         assert page.locator("#stages option").all_inner_texts() == ["Club", "Big club", "Rave", "Bedroom"]
         page.select_option("#stages", "club")
         page.wait_for_timeout(500)
+        b.close()
+    assert not errors
+
+
+def test_design_from_an_empty_room_and_see_its_price(client):
+    """Sala vacía (mesa y dos altavoces) → una tira → su precio, el mismo en la tienda → y vuelta sin perder nada."""
+    sync_api = pytest.importorskip("playwright.sync_api")
+
+    def relay(route):
+        req = route.request
+        r = client.request(req.method, req.url.replace("http://mix.test", ""), content=req.post_data_buffer, headers=req.headers)
+        route.fulfill(status=r.status_code, body=r.content, content_type=r.headers.get("content-type", ""))
+
+    with sync_api.sync_playwright() as p:
+        try:
+            b = p.chromium.launch()
+        except Exception as exc:  # noqa: BLE001 - sin Chromium instalado
+            pytest.skip(f"sin Chromium para Playwright: {exc}")
+        page = b.new_page(device_scale_factor=0.25)              # sin tarjeta gráfica, dibujar la sala entera tarda demasiado
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.route("**/*", relay)
+        page.goto("http://mix.test/mixlight/escenario/?stage=vacia")
+        page.wait_for_function("window.mixlightStage !== undefined")
+        assert page.locator('[data-stage="vacia"][aria-pressed="true"]').count() == 1
+        lay = lambda: page.evaluate("window.mixlightStage.getLayout()")  # noqa: E731
+        assert sorted(o["kind"] for o in lay()["objects"]) == ["booth", "speaker", "speaker"]
+        assert page.inner_text("#price") == "–" and page.is_disabled("#toShop")
+        page.click("#addStrip")
+        price = "document.querySelector('#price').textContent.includes('€') && !document.querySelector('#priceBox').classList.contains('old')"
+        page.wait_for_function(price)
+        one = page.inner_text("#price")
+        page.click('#shapes [data-shape="circle"]')
+        page.wait_for_function(price)
+        assert page.inner_text("#price") != one
+        page.click("#addStrip")
+        page.wait_for_function(price)
+        before = page.inner_text("#price")
+        page.click('#shapes [data-shape="zigzag"]')                         # un zigzag con ganchos también cuenta
+        page.wait_for_function(price)
+        wave = page.inner_text("#price")
+        page.select_option("#mount", "tilt30")
+        page.wait_for_function(price)
+        assert len({before, wave, page.inner_text("#price")}) == 3
+        design, total = lay(), page.inner_text("#price")
+        assert [(s["shape"], s.get("mount")) for s in design["strips"]][-1] == ("zigzag", "tilt30")
+        page.click('.ml-bar a[href$="/mixlight/tienda/"]')                  # el enlace del menú, igual que el botón
+        page.wait_for_function("document.querySelector('#total').textContent.includes('€')")
+        assert page.inner_text("#total") == total and page.inner_text("#srcTag") == "Del Configurador"
+        assert page.locator("#builder .strip").count() == 2
+        assert page.locator('#builder [data-f="shape"]').last.input_value() == "zigzag"
+        assert page.locator('#builder [data-f="mount"]').last.input_value() == "tilt30"
+        assert "× Gancho inclinado 30°" in page.inner_text("#lines")
+        page.click('label:has(input[name=what][value=profiles])')                 # y al comprar solo los perfiles
+        page.wait_for_function("document.querySelector('#lines').textContent.includes('Perfiles impresos en 3D')")
+        assert "× Gancho inclinado 30°" in page.inner_text("#lines") and page.inner_text("#total") != total
+        page.click('label:has(input[name=what][value=full])')
+        page.wait_for_function("document.querySelector('#lines').textContent.includes('Fuente de')")
+        assert page.inner_text("#total") == total
+        page.click("#backLink")
+        page.wait_for_function("window.mixlightStage !== undefined")
+        assert lay() == design and "volver" not in page.url
+        page.click("#toShop")
+        page.wait_for_function("document.querySelector('#total').textContent.includes('€')")
+        page.go_back()                                                    # «Atrás» tampoco lo pierde
+        page.wait_for_function("window.mixlightStage !== undefined")
+        assert lay() == design
+        got = page.evaluate("""async () => { const LY = await import("../static/layout.js");
+          return [LY.pickedStage(), LY.pickedStage(LY.LIT_STAGES), LY.LIT_STAGES.map(([id]) => id)]; }""")
+        assert got[:2] == ["vacia", "discoteca"] and "vacia" not in got[2]      # sin luces no hay vista previa
         b.close()
     assert not errors
 

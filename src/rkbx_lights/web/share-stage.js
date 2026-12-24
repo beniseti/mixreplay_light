@@ -17,6 +17,10 @@ export function takeDraft() {
     return d && d.layout && Date.now() - d.at < DRAFT_DAYS * 86400e3 ? d : null;
   } catch (_) { return null; }
 }
+export function saveDraft(layout, name, example) {
+  try { localStorage.setItem(DRAFT, JSON.stringify({ layout, name, example, at: Date.now() })); }
+  catch (_) { /* sin sitio en el navegador: se pierde al salir */ }
+}
 const dropDraft = () => { try { localStorage.removeItem(DRAFT); } catch (_) {} };
 
 // ctx: {stage, layout(), example(), current() → {id, name} | null, changed(), open(id) → ¿abierto?,
@@ -25,10 +29,7 @@ export function setupShare(ctx) {
   const dlg = $("shareDlg"), mine = $("mineDlg");
   let state = null, result = null;
 
-  function keepDraft() {
-    try { localStorage.setItem(DRAFT, JSON.stringify({ layout: ctx.layout(), name: $("shName").value, example: ctx.example(), at: Date.now() })); }
-    catch (_) { /* sin sitio en el navegador: se pierde al salir */ }
-  }
+  const keepDraft = () => saveDraft(ctx.layout(), $("shName").value, ctx.example());
   function login(register, back = "guardar") {
     if (back === "guardar" || ctx.changed()) keepDraft(); else dropDraft();
     const next = `${en() ? "/en" : ""}/mixlight/escenario/?${back}=1`;
