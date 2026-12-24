@@ -88,7 +88,8 @@ const FX = [
   // En la app el dibujo (levels) sale de cada tema; aquí, uno de muestra
   ["melody", "Melodía", "24688642", "levels=3579bdfdb975468acefeca864321", 2, 1, 1],
   ["kicks", "Golpes", "91191911", "levels=f000000f00f00000f00000f000f000f0", 2, 1, 1],
-  ["roll", "Redoble", "91919999", "dur_ms=4000 levels=11222244", 1, 1, 0]];
+  ["roll", "Redoble", "91919999", "dur_ms=4000 levels=11222244", 1, 1, 0],
+  ["rise", "Cierre", "97533579", "dur_ms=8000 levels=42218321422183214421a3216421a321642ba3216421a32b852bb42b852bb43b", 2, 1, 0]];
 // Lo elegido se recuerda en este navegador
 let mem = {};
 try { mem = JSON.parse(localStorage.getItem("luces")) || {}; } catch (e) {}

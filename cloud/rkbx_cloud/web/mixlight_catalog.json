@@ -309,6 +309,26 @@
    "beat": false
   },
   {
+   "id": "rise",
+   "name": {
+    "es": "Cierre",
+    "en": "Closing in"
+   },
+   "description": {
+    "es": "La luz entra por las dos puntas de cada tira y se cierra en el centro. Avanza en cada beat, y lo que suena la empuja. Para las subidas antes de un drop.",
+    "en": "Light comes in from both ends of each strip and closes in the middle. It moves on every beat, and what plays pushes it further. For build-ups before a drop."
+   },
+   "params": {
+    "color": "$secondary",
+    "color2": "blanco",
+    "bpm": "live",
+    "dur_ms": 8000,
+    "floor": 0.2
+   },
+   "background": false,
+   "beat": false
+  },
+  {
    "id": "off",
    "name": {
     "es": "Apagón",
@@ -399,6 +419,14 @@
   "strobe_beats": {
    "es": "strobe final (beats)",
    "en": "final strobe (beats)"
+  },
+  "start_pct": {
+   "es": "avance al empezar (%)",
+   "en": "progress at the start (%)"
+  },
+  "end_pct": {
+   "es": "avance al acabar (%)",
+   "en": "progress at the end (%)"
   },
   "levels": {
    "es": "dibujo sacado del tema",
@@ -775,11 +803,13 @@
    },
    "variants": [
     {
-     "fx": "build",
+     "fx": "rise",
      "params": {
-      "color": "blanco",
+      "color": "$secondary",
+      "color2": "blanco",
       "dur_ms": "until_next",
-      "bpm": "live"
+      "bpm": "live",
+      "levels": "track"
      }
     }
    ]
@@ -807,10 +837,12 @@
    },
    "variants": [
     {
-     "fx": "prebuild",
+     "fx": "rise",
      "params": {
       "color": "$secondary",
-      "dur_ms": "until_next"
+      "dur_ms": "until_next",
+      "bpm": "live",
+      "levels": "track"
      }
     }
    ]

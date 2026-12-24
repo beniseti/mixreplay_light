@@ -839,6 +839,32 @@ int main() {
     CHECK(lum(px[0]) < 30);                     // antes del golpe siguiente, casi apagado
     e2.render(42500, o2);
     CHECK(lum(px[0]) == 0 && lum(px[19]) == 0);
+    // Subida que se cierra hacia el centro: mismas cuentas que fx.js
+    float fr;
+    l.parse("f000");
+    CHECK(riseLevel(l, 0) == 1 && fabsf(riseLevel(l, 0.125f) - 0.5f) < 1e-3f && riseLevel(l, 0.5f) == 0);
+    l.parse("0000");
+    CHECK(fabsf(riseLight(l, 4.5f, 10, 0, 1, 0.2f, 0.3f, fr) - 0.2465f) < 1e-3f && fr == 0);
+    CHECK(riseLight(l, 4.5f, 10, 0, 1, 0.2f, 0.7f, fr) == 0);             // todavía no ha llegado ahí
+    CHECK(fabsf(riseLight(l, 4.5f, 10, 0, 1, 0.2f, 0.45f, fr) - 0.2465f) < 1e-3f && fabsf(fr - 0.15f) < 1e-3f);
+    l.parse("ffff");
+    CHECK(riseLight(l, 4.5f, 10, 0, 1, 0.2f, 0.7f, fr) > 0.7f);           // lo que suena la empuja
+    CHECK(riseLight(l, 9.9f, 10, 0, 0.5f, 0.2f, 1, fr) == 0);             // primera parte de una cadena
+    Command u;
+    u.fx = parseFx("rise");
+    u.zoneMask = parseZones("all", 1, 2);
+    u.bpm = 120;
+    u.durMs = 9999;
+    u.hasColor = parseColor("rojo", u.color);
+    u.hasColor2 = parseColor("blanco", u.color2);
+    u.levels.parse("f000f000f000f000");
+    e2.apply(u, 50000);
+    e2.render(50300, o2);
+    CHECK(lum(px[0]) > 0 && lum(px[19]) > 0 && lum(px[10]) == 0);         // por las dos puntas
+    e2.render(51760, o2);
+    CHECK(lum(px[10]) > 60 && px[10].g > 20);                             // cerrada y casi blanca
+    e2.render(52100, o2);
+    CHECK(lum(px[0]) == 0 && lum(px[10]) == 0);                           // dura lo que su dibujo, no dur_ms
   }
 
   if (failures) {

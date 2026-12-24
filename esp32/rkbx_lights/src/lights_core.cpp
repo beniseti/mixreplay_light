@@ -91,7 +91,7 @@ Fx parseFx(const char* n) {
       {"wave", Fx::Wave},     {"twinkle", Fx::Twinkle}, {"flash", Fx::Flash},
       {"strobe", Fx::Strobe}, {"rainbow", Fx::Rainbow}, {"build", Fx::Build}, {"prebuild", Fx::Prebuild},
       {"build_light", Fx::BuildLight}, {"buildlight", Fx::BuildLight}, {"follow", Fx::Follow}, {"jump", Fx::Jump},
-      {"melody", Fx::Melody}, {"kicks", Fx::Kicks}, {"roll", Fx::Roll},
+      {"melody", Fx::Melody}, {"kicks", Fx::Kicks}, {"roll", Fx::Roll}, {"rise", Fx::Rise},
       {"identify", Fx::Identify}, {"identificar", Fx::Identify}, {"layout", Fx::Layout}, {"map", Fx::Map},
       {"last", Fx::Last}, {"ultimo", Fx::Last},
       {"brightness", Fx::Brightness}, {"brillo", Fx::Brightness},
@@ -152,6 +152,25 @@ float rollStroke(const Levels& l, float x, float total, uint32_t& stroke) {
   float d = 1 - (s - k);
   stroke = b * 16 + k;
   return d * sqrtf(d);
+}
+
+float riseLevel(const Levels& l, float x) {            // sube de golpe y baja con una línea; sin dibujo, late en cada beat
+  static const uint8_t beat[4] = {12, 6, 3, 1};
+  float p = x > 0 ? x * 4 : 0;
+  uint32_t i = (uint32_t)p;
+  float a = l.n ? l.at(i % l.n) : beat[i % 4], b = l.n ? l.at((i + 1) % l.n) : beat[(i + 1) % 4];
+  return (a - (b < a ? (a - b) * (p - i) : 0)) / 15.0f;
+}
+
+float riseLight(const Levels& l, float x, float beats, float from, float to, float floor, float d, float& fresh) {
+  if (x < 0) x = 0;
+  float cur = floorf(x), ph = x - cur, v = riseLevel(l, x);
+  auto step = [&](float k) { return from + (to - from) * clamp01(k / beats); };
+  float done = step(cur + clamp01(ph * 4)), reach = done + 0.45f * v * (1 - done);   // lo que suena empuja el avance
+  float k = clamp01((reach * 1.1f - d) / 0.1f);
+  fresh = d > step(cur) ? 0.6f * (1 - ph) * (1 - ph) : 0;
+  float lo = floor + 0.35f * done * (1 - floor);         // cuanto más cerrada, menos se apaga entre golpes
+  return k * (lo + (1 - lo) * v) * (0.45f + 0.55f * done);
 }
 
 bool parseColor(const char* t, RGB& out) {
@@ -558,7 +577,8 @@ void Engine::apply(const Command& c, uint32_t now) {
   // `phase`: punto del beat (0..1) en que se aplica → el reloj de beats empieza antes.
   uint32_t t0 = c.phase >= 0 ? now - (uint32_t)(c.phase * beatMs(bpm)) : now;
   int total = zoneCount();
-  bool follows = c.fx == Fx::Melody || c.fx == Fx::Kicks || c.fx == Fx::Roll;
+  bool follows = c.fx == Fx::Melody || c.fx == Fx::Kicks || c.fx == Fx::Roll ||
+                 c.fx == Fx::Rise;
   int8_t pat = follows ? (int8_t)storeLevels(c.levels) : (int8_t)-1;
   for (int local = 0; local < zones_n_; ++local) {         // solo las zonas de esta placa
     int zi = zone0_ + local;
@@ -600,7 +620,11 @@ void Engine::apply(const Command& c, uint32_t now) {
       z.ov.endBeats = c.endBeats > 0 ? c.endBeats : 0.5f;
       z.ov.accelBeats = c.accelBeats >= 0 ? c.accelBeats : 2;
       z.ov.strobeBeats = c.strobeBeats >= 0 ? c.strobeBeats : 0.5f;
-      z.ov.pat = fx == Fx::Roll ? pat : (int8_t)-1;
+      z.ov.pat = fx == Fx::Roll || fx == Fx::Rise ? pat : (int8_t)-1;
+      z.ov.color2 = c.hasColor2 ? c.color2 : z.ov.color;
+      z.ov.from = clamp01(c.startPct / 100);
+      z.ov.to = clamp01(c.endPct / 100);
+      z.ov.floor = c.floor >= 0 ? clamp01(c.floor) : 0.2f;
     };
     auto clearBase = [&]() {
       Base off;
@@ -672,6 +696,11 @@ void Engine::apply(const Command& c, uint32_t now) {
         setBase(b);
         break;
       case Fx::Roll: clearBase(); over(Fx::Roll, (uint32_t)(8 * beatMs(bpm)), RGB{255, 255, 255}); break;
+      case Fx::Rise:                              // con dibujo, dura lo que él al BPM de verdad
+        clearBase();
+        over(Fx::Rise, 8000, RGB{0, 80, 255});
+        if (c.levels.n >= 4) z.ov.durMs = (uint32_t)(c.levels.n / 4.0f * beatMs(bpm));
+        break;
       case Fx::Flash: over(Fx::Flash, 200, RGB{255, 255, 255}); break;
       // Strobe, subidas y arcoíris ocupan las luces: el efecto de fondo anterior se apaga (visto por
       // el usuario: «cuando se hacen algunos efectos el efecto anterior no se apaga»).
@@ -864,6 +893,12 @@ RGB Engine::ledColorRaw(const Zone& z, uint32_t now, int zone, int i, int n, flo
       return on ? o.color : scale(base, 0.15f);
     }
     case Fx::Roll: return scale(o.color, rollLight(o, el, k));
+    case Fx::Rise: {       // la luz entra por las dos puntas de cada tira y se cierra en el centro
+      float bm = beatMs(o.bpm), b = (float)el / bm, nb = (float)o.durMs / bm, fresh;
+      if (nb < 1) nb = 1;
+      float lvl = riseLight(levels(o.pat), b, nb, o.from, o.to, o.floor, 1 - fabsf(2 * x - 1), fresh);
+      return scale(mix(mix(o.color, o.color2, clamp01(b / nb)), RGB{255, 255, 255}, fresh), lvl);
+    }
     case Fx::Rainbow: {
       float t = el / 1000.0f * o.speed;
       float fade = clamp01((1 - p) * 6);

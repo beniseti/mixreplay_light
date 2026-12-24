@@ -135,7 +135,7 @@ function pickLead(decks, prev) {
 }
 // Qué efecto hay en cada momento de la sesión: [{t, fx}], una entrada por cambio (la misma lógica que `step`).
 const BEAT = new Set(["pulse", "alternate", "chase", "wave", "twinkle", "melody", "kicks"]), LEVELS = new Set(["melody", "kicks"]);
-const CLEARS = new Set(["strobe", "rainbow", "build", "build_light", "prebuild", "follow", "roll"]);     // al acabar, a oscuras
+const CLEARS = new Set(["strobe", "rainbow", "build", "build_light", "prebuild", "follow", "roll", "rise"]);     // al acabar, a oscuras
 function effectPlan() {
   const D = P.data, dt = 0.2, raw = [];
   let prev = null, key0, last = null;

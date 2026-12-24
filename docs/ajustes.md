@@ -173,6 +173,10 @@ luz salta en los golpes del tema, con los colores del efecto de esa parte) y `ro
 `melody`, `broken` o `roll` se vuelve a los efectos de siempre. Pon `"fx": null` para
 que una parte no lleve efecto.
 
+**Subidas antes de un drop** (`buildup`, y `prebuild` para las primeras cuando hay varias seguidas): llevan `rise`, la luz que entra
+por las dos puntas de cada tira y se cierra en el centro, empujada por lo que suena. Varias seguidas son una sola subida, sin volver a
+empezar. Para las de antes, `"buildup": {"fx": "build", …}` y `"prebuild": {"fx": "prebuild", …}`.
+
 **Estilo de cada drop** (`style_…`): los drops, y los picos que los siguen, llevan el efecto de lo que suena en ellos: `style_kick`
 (bombo y casi nada más), `style_riff` (un dibujo que se repite cada compás), `style_offbeat` (a contratiempo), `style_clap` (la caja
 del 2 y el 4 manda) y `style_melody` (una melodía llena). Los colores y el golpe de entrada salen de `drop_soft|medium|hard` y

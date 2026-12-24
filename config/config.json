@@ -276,11 +276,13 @@
         }
       ],
       "buildup": {
-        "fx": "build",
+        "fx": "rise",
         "params": {
-          "color": "blanco",
+          "color": "$secondary",
+          "color2": "blanco",
           "dur_ms": "until_next",
-          "bpm": "live"
+          "bpm": "live",
+          "levels": "track"
         }
       },
       "buildup_light": {

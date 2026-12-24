@@ -85,6 +85,7 @@ class LightsConfig:
         "melody": {"color": "$secondary", "color2": "$primary", "bpm": "live", "floor": 0.08},
         "kicks": {"color": "$accent", "color2": "$primary", "bpm": "live", "floor": 0.05},
         "roll": {"color": "blanco", "bpm": "live", "dur_ms": 4000},
+        "rise": {"color": "$secondary", "color2": "blanco", "bpm": "live", "dur_ms": 8000, "floor": 0.2},
         "off": {},
     })
     # Efecto por papel musical (intro, groove, peak, breakdown, buildup, drop, outro) y momentos

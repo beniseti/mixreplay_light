@@ -128,7 +128,7 @@ def test_generate_show_from_structure(tmp_path):
     assert ev[1].fx == "wave" and ev[1].params["color"] == scale_color(pal["primary"], 0.392)   # intro floja
     assert ev[33].fx in {"pulse", "alternate", "wave", "chase"} and ev[33].params["bpm"] == "live"
     assert ev[97].fx == "twinkle"
-    assert ev[129].fx == "build" and ev[129].params["dur_ms"] == 14000      # 28 beats a 120 BPM
+    assert ev[129].fx == "rise" and ev[129].params["dur_ms"] == 14000      # 28 beats a 120 BPM
     assert ev[157].fx == "strobe" and ev[157].params["dur_ms"] == 1500      # strobe los 3 últimos beats
     assert ev[160].fx == "off" and ev[160].label == "Apagón"                # apagón 1 beat antes del drop
     drop = next(x for x in a.sections if x.role == "drop")
@@ -442,7 +442,7 @@ def test_old_show_files_are_regenerated_keeping_manual(library, tmp_path):
     (tmp_path / "1001.json").write_text(json.dumps(old))
     mgr = LightsManager(cfg, library, BeatGridCache(), sender=Sender(), analyzer=lambda p: techno_analysis())
     show = mgr.load_or_generate(library.track("1001"))
-    assert show.format_version == FORMAT_VERSION and any(e.fx == "build" for e in show.events)
+    assert show.format_version == FORMAT_VERSION and any(e.fx == "rise" for e in show.events)
     old["events"].append({"beat": 9, "label": "manual", "source": "manual", "fx": "flash", "params": {}})
     (tmp_path / "1001.json").write_text(json.dumps(old))
     mgr._shows.clear()
@@ -516,7 +516,7 @@ def test_drop_hit_can_be_reenabled():
 def test_default_backgrounds_always_move():
     """Pedido del usuario: las luces nunca se quedan estáticas (salvo el apagón antes del drop)."""
     from rkbx_lights.show import effective_rules
-    moving = {"wave", "twinkle", "alternate", "chase", "pulse", "build", "build_light", "prebuild", "strobe",
+    moving = {"wave", "twinkle", "alternate", "chase", "pulse", "build", "build_light", "prebuild", "rise", "strobe",
               "flash", "rainbow", "follow", "melody", "kicks", "roll"}
     r = effective_rules(LightsConfig().rules)
     for key, variants in r.items():
@@ -750,7 +750,7 @@ def test_udp_sender_broadcasts_when_board_not_found():
     tx.close()
 
 
-def test_chained_buildups_use_one_prebuild_then_final_build():
+def test_chained_buildups_are_one_single_rise():
     """Pedido del usuario: varias subidas seguidas → un «prebuild» que carga los LEDs hasta la
     última subida, que hace el «build»; luego strobe (3 beats) y apagón (1 beat)."""
     from rkbx_lights.analysis import build_analysis
@@ -759,9 +759,11 @@ def test_chained_buildups_use_one_prebuild_then_final_build():
     a = build_analysis(grid, phrases, {}, "")
     assert [s.role for s in a.sections] == ["intro", "buildup", "buildup", "buildup", "drop"]
     ev = {e.beat: e for e in generate_show("1", "", a, {}).events}
-    assert ev[17].fx == "prebuild" and ev[17].params["dur_ms"] == 32000     # 64 beats hasta la última subida
+    assert ev[17].fx == "rise" and ev[17].params["dur_ms"] == 32000     # 64 beats hasta la última subida
     assert 49 not in ev                                                     # sin builds repetidos
-    assert ev[81].fx == "build" and ev[81].params["dur_ms"] == 14000        # build final hasta el pre-drop
+    assert ev[17].params["start_pct"] == 0 and ev[17].params["end_pct"] == ev[81].params["start_pct"] == 69.6
+    assert ev[81].params["end_pct"] == 100 and "color2" in ev[81].params and "color2" not in ev[17].params
+    assert ev[81].fx == "rise" and ev[81].params["dur_ms"] == 14000        # build final hasta el pre-drop
     assert ev[109].fx == "strobe" and ev[112].fx == "off"                   # strobe 3 beats y apagón 1
     assert ev[113].fx is not None and ev[113].fx != "off"                   # drop en movimiento
 
@@ -774,7 +776,7 @@ def test_up_down_up_is_not_a_prebuild_chain():
     a = build_analysis(grid, phrases, {}, "")
     ev = {e.beat: e for e in generate_show("1", "", a, {}).events}
     assert all(e.fx != "prebuild" for e in ev.values())
-    assert ev[81].fx == "build" and ev[109].fx == "strobe" and ev[112].fx == "off"   # la última, completa
+    assert ev[81].fx == "rise" and "start_pct" not in ev[81].params and ev[109].fx == "strobe" and ev[112].fx == "off"   # la última, completa
     assert ev[17].fx == "build_light"                                   # la que no acaba en drop: build ligero
     # Up → Up sin drop detrás: tampoco es cadena
     phrases = [Phrase(1, "Intro"), Phrase(17, "Up"), Phrase(49, "Up"), Phrase(81, "Down"), Phrase(113, "Outro")]
@@ -1297,7 +1299,7 @@ def test_hits_blackout_flash_and_back():
     ev = {e.beat: e for e in show.events}
     assert ev[132].fx == "off"                                  # apagón el beat antes
     assert all(ev[b].fx == "flash" for b in (133, 135, 136, 139))
-    assert ev[140].fx == "build" and 0 < ev[140].params["dur_ms"] < ev[129].params["dur_ms"]  # vuelve la subida
+    assert ev[140].fx == "rise" and 0 < ev[140].params["dur_ms"] < ev[129].params["dur_ms"]  # vuelve la subida
     # No pisan el strobe ni el apagón antes del drop (beats 157-160).
     late = stab_analysis([158, 159])
     ev2 = {e.beat: e for e in generate_show("1", "", late).events}

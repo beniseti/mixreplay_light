@@ -96,7 +96,8 @@ enum class Fx : uint8_t {
   Brightness,                                                          // intensidad máxima
   Mic,                                                                 // modo micrófono (on / off / auto)
   Jump,                                                                // luces fijas que saltan a izquierda y derecha (prueba)
-  Melody, Kicks, Roll                                                  // siguen el tema: melodía, golpes de verdad y redoble
+  Melody, Kicks, Roll,                                                 // siguen el tema: melodía, golpes de verdad y redoble
+  Rise                                                                 // subida que se cierra hacia el centro y sigue el tema
 };
 
 // Dibujo de un efecto que sigue el tema (parámetro `levels`): hasta 256 cifras de 0 a 15, dos por byte.
@@ -107,10 +108,13 @@ struct Levels {
   void parse(const char* text);                // cifras hexadecimales; lo demás se ignora
   uint8_t at(uint32_t i) const { return i & 1 ? v[i >> 1] & 15 : v[i >> 1] >> 4; }
 };
-// Las cuentas de los tres (mismas que fx.js). `x` = beats desde el principio del efecto.
+// Las cuentas de estos efectos (mismas que fx.js). `x` = beats desde el principio del efecto.
 float melodyLevel(const Levels& l, float x);                       // 0..1
 float kickLevel(const Levels& l, float x, bool& offBeat);          // 0..1; offBeat: el golpe no cae en el beat
 float rollStroke(const Levels& l, float x, float total, uint32_t& stroke);   // 0..1 y nº de golpe
+float riseLevel(const Levels& l, float x);                         // 0..1: empuje de lo que suena
+// rise: brillo (0..1) de una luz; `d`: 0 = punta de la tira, 1 = centro; `fresh`: chispazo de lo recién encendido.
+float riseLight(const Levels& l, float x, float beats, float from, float to, float floor, float d, float& fresh);
 
 // Comando ya interpretado (el JSON se analiza en main.cpp con ArduinoJson).
 struct Command {
@@ -143,7 +147,8 @@ struct Command {
   float strobeBeats = -1;   // follow: beats de strobe al final; <0 = medio beat
   // jump (prueba, 21 dic 2026): luces fijas que en cada beat saltan `left` a la izquierda y luego `right` a la derecha
   float jumpLeft = -1, jumpRight = -1, jumpSize = -1, jumpSpace = -1;
-  Levels levels;            // melody / kicks: 4 cifras por beat; roll: golpes de cada beat (0, 1, 2, 4, 8)
+  float startPct = 0, endPct = 100;   // rise: por dónde empieza y acaba la subida (varios seguidos son una sola)
+  Levels levels;            // melody / kicks / rise: 4 cifras por beat; roll: golpes de cada beat (0, 1, 2, 4, 8)
   uint8_t micMode = 2;      // Fx::Mic: 0 = off, 1 = on (manda el micrófono), 2 = auto (si la app no manda nada)
   // Solo para Fx::Layout
   uint8_t layoutCount = 0;
@@ -255,7 +260,9 @@ class Engine {
     float hz = 12, speed = 0.5f;
     int16_t boost = -1;      // flash / strobe: intensidad propia (0..255); <0 = la de los destellos
     float bpm = 128, beats = 2, endBeats = 0.5f, strobeBeats = 0.5f, accelBeats = 2;   // follow
-    int8_t pat = -1;         // roll: su dibujo en pats_
+    int8_t pat = -1;         // roll / rise: su dibujo en pats_
+    RGB color2{255, 255, 255};           // rise: color en el que acaba
+    float from = 0, to = 1, floor = 0.2f;
   };
   struct Zone {
     Base base, prev;

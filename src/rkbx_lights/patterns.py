@@ -1,11 +1,12 @@
-"""Lo que hace el tema dentro de cada beat, para los tres efectos que lo siguen (pedidos por el usuario, 23 dic 2026):
+"""Lo que hace el tema dentro de cada beat, para los efectos que lo siguen (pedidos por el usuario, 23-24 dic 2026):
 
 - ``melody``: en las partes sin bombo el brillo sube y baja con los medios y agudos.
 - ``kicks``: en los ritmos rotos la luz salta en los golpes de verdad y no en cada beat.
 - ``roll``: el redoble de antes de un drop, con los mismos golpes por beat que el del tema.
+- ``rise``: la subida. La luz entra por las dos puntas de cada tira y se cierra en el centro; lo que suena la empuja.
 
-Los tres llevan el dibujo en el propio comando (`levels`), y la placa lo toca con su reloj de beats:
-así va a tiempo aunque un paquete llegue tarde. En ``melody`` y ``kicks`` es una cifra hexadecimal (0-f)
+Todos llevan el dibujo en el propio comando (`levels`), y la placa lo toca con su reloj de beats:
+así va a tiempo aunque un paquete llegue tarde. En ``melody``, ``kicks`` y ``rise`` es una cifra hexadecimal (0-f)
 cada cuarto de beat; en ``roll``, los golpes de cada beat (0, 1, 2, 4 u 8).
 
 Los umbrales son los mismos para todos los temas y relativos a cada uno.
@@ -18,7 +19,7 @@ from dataclasses import dataclass
 STEPS = 4               # niveles por beat
 CHUNK_BEATS = 64        # como mucho estos beats en un comando (256 cifras)
 RATES = (1, 2, 4, 8)    # golpes por beat de un redoble
-PATTERN_FX = {"melody", "kicks", "roll"}
+PATTERN_FX = {"melody", "kicks", "roll", "rise"}
 
 
 def _pct(values, q: float) -> float:
@@ -263,3 +264,27 @@ def kick_levels(analysis, start: int, end: int, sec_start: int, sec_end: int) ->
         return ""
     v = [min(1.0, a / normal) for a in _hits(analysis, start, end)]
     return _hex([0.0 if a < BROKEN_HIT or (i and v[i - 1] > a) else a for i, a in enumerate(v)])
+
+
+RISE_HIT = 0.45         # un golpe de la subida cuenta desde esta parte de los golpes fuertes de ella
+RISE_SWING = 0.5        # lo que suena se reparte, como poco, en esta parte de su nivel más alto
+
+
+def rise_levels(analysis, start: int, end: int, first: int, last: int) -> str:
+    """Empuje de `start` a `end` en una subida que va de `first` a `last` (toda la cadena de «Up»): la mitad es lo
+    fuerte que suena y la otra mitad, los golpes de caja o de redoble."""
+    x = getattr(analysis, "melody_steps", None) or []
+    whole = x[STEPS * (first - 1):STEPS * (last - 1)]
+    top = _pct(whole, 0.95)
+    if top <= 0:
+        return ""
+    low = min(_pct(whole, 0.05), (1 - RISE_SWING) * top)
+    strokes = getattr(analysis, "stroke_steps", None) or []
+    hits = [max(strokes[i:i + 2]) for i in range(8 * (first - 1), min(len(strokes), 8 * (last - 1)) - 1, 2)]
+    strong = _pct(hits, 0.95)
+    out = []
+    for i in range(STEPS * (start - first), STEPS * (end - first)):
+        loud = min(1.0, max(0.0, (whole[i] - low) / (top - low))) if i < len(whole) else 0.0
+        hit = min(1.0, hits[i] / strong) if strong > 0 and i < len(hits) else 0.0
+        out.append(0.5 * loud + 0.5 * (hit if hit >= RISE_HIT else 0.0))
+    return _hex(out)

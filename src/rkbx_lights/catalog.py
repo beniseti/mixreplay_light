@@ -90,6 +90,11 @@ EFFECTS: dict[str, dict[str, str]] = {
     "roll": {"name_es": "Redoble", "name_en": "Drum roll",
              "es": "Da los mismos golpes que el redoble del tema, cada vez con más luces. Antes de un drop.",
              "en": "Plays the same strokes as the track's drum roll, with more and more lights. Before a drop."},
+    "rise": {"name_es": "Cierre", "name_en": "Closing in",
+             "es": "La luz entra por las dos puntas de cada tira y se cierra en el centro. Avanza en cada beat, y lo "
+                   "que suena la empuja. Para las subidas antes de un drop.",
+             "en": "Light comes in from both ends of each strip and closes in the middle. It moves on every beat, and "
+                   "what plays pushes it further. For build-ups before a drop."},
     "prebuild": {"name_es": "Carga", "name_en": "Charge",
                  "es": "Las luces se van encendiendo una a una al azar hasta llenarlo todo. Para varias subidas seguidas.",
                  "en": "Lights switch on one by one at random until everything is lit. For several build-ups in a row."},
@@ -117,6 +122,8 @@ PARAMS: dict[str, dict[str, str]] = {
     "accel_beats": {"es": "beats del final en que acelera (0 = siempre igual)",
                     "en": "beats at the end spent speeding up (0 = constant)"},
     "strobe_beats": {"es": "strobe final (beats)", "en": "final strobe (beats)"},
+    "start_pct": {"es": "avance al empezar (%)", "en": "progress at the start (%)"},
+    "end_pct": {"es": "avance al acabar (%)", "en": "progress at the end (%)"},
     "levels": {"es": "dibujo sacado del tema", "en": "pattern taken from the track"},
 }
 

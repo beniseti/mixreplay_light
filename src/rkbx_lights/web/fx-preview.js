@@ -20,9 +20,10 @@
   // Colores de ejemplo para $primary / $secondary / $accent (en la app salen de la tonalidad del tema)
   const PALETTE = { primary: "#ff6a00", secondary: "#ffb020", accent: "#ff2d55" };
   const BEAT = new Set(["pulse", "alternate", "chase", "wave", "twinkle", "melody", "kicks"]);
-  const OVERLAY = new Set(["flash", "strobe", "rainbow", "build", "prebuild", "follow", "roll"]);
+  const OVERLAY = new Set(["flash", "strobe", "rainbow", "build", "prebuild", "follow", "roll", "rise"]);
   // Dibujo de muestra de los efectos que siguen el tema (en la app sale del análisis de cada uno)
-  const SAMPLE = { melody: "3579bdfdb975468acefeca86432123457acefedca87654321", kicks: "f000000f00f00000f00000f000f000f0" };
+  const SAMPLE = { melody: "3579bdfdb975468acefeca86432123457acefedca87654321", kicks: "f000000f00f00000f00000f000f000f0",
+    rise: "42218321422183214421a3216421a321642ba3216421a32b852bb42b852bb43b" };
   const digits = (t, fx) => [...String(t && t !== "track" ? t : SAMPLE[fx] || "")].map((c) => parseInt(c, 16)).filter((v) => v >= 0);
 
   function parse(c, dflt, pal) {
@@ -77,7 +78,7 @@
       beats: num(p.beats, 0), hz: num(p.hz, 12), period: num(p.period_ms, 4000), density: num(p.density, 0.15),
       speed: num(p.speed, 0.5), endBeats: num(p.end_beats, 0.5),
       accelBeats: p.accel_beats === undefined ? 2 : num(p.accel_beats, 2),
-      levels: digits(p.levels, fx),
+      levels: digits(p.levels, fx), from: num(p.start_pct, 0) / 100, to: num(p.end_pct, 100) / 100,
       strobeBeats: p.strobe_beats === undefined ? 0.5 : num(p.strobe_beats, 0.5),
     };
   }
@@ -136,10 +137,23 @@
     }
   }
 
+  // Subida: la luz entra por las dos puntas de cada tira y lo que suena la empuja (como riseLight en fx.js)
+  function rise(st, px, x, beats) {
+    const q = Math.max(0, x * 4), i = Math.floor(q), lv = st.levels, a = lv[i % lv.length], b = lv[(i + 1) % lv.length];
+    const v = (a - (b < a ? (a - b) * (q - i) : 0)) / 15, cur = Math.floor(x), d = 1 - Math.abs(2 * px.x - 1);
+    const step = (k) => st.from + (st.to - st.from) * Math.min(1, k / beats), low = st.floor >= 0 ? st.floor : 0.2;
+    const done = step(cur + Math.min(1, (x - cur) * 4)), reach = done + 0.45 * v * (1 - done);
+    const k = Math.max(0, Math.min(1, (reach * 1.1 - d) / 0.1)), c = st.color([0, 80, 255]);
+    const lo = low + 0.35 * done * (1 - low);
+    const fresh = d > step(cur) ? 0.6 * (1 - x + cur) ** 2 : 0;
+    return scale(mix(mix(c, st.color2(c), Math.min(1, x / beats)), [255, 255, 255], fresh),
+                 k * (lo + (1 - lo) * v) * (0.45 + 0.55 * done));
+  }
+
   function color(st, m, px, now) {
     if (!OVERLAY.has(st.fx)) return baseColor(st, m, px, now);
     const base = baseColor(st.base, m, px, now);
-    const dur = st.dur || ({ flash: 200, strobe: 1000, rainbow: 4000, build: 8000, prebuild: 16000, roll: 8 * 60000 / (st.bpm || 124) })[st.fx]
+    const dur = st.dur || ({ flash: 200, strobe: 1000, rainbow: 4000, build: 8000, rise: 8000, prebuild: 16000, roll: 8 * 60000 / (st.bpm || 124) })[st.fx]
       || 4 * 60000 / (st.bpm || 124);
     const p = (now - st.start) / dur;
     if (p < 0 || p >= 1) return base;
@@ -171,6 +185,7 @@
         return hash(Math.floor(px.k / 2) * 3.7 + (b * 16 + k) * 1.91) < 0.5 + 0.5 * p
           ? scale(st.color([255, 255, 255]), Math.pow(1 - s + k, 1.5) * (0.55 + 0.45 * p)) : [0, 0, 0];
       }
+      case "rise": { const bm = 60000 / (st.bpm || 124); return rise(st, px, (now - st.start) / bm, Math.max(1, dur / bm)); }
       case "prebuild": {
         const th = hash(px.k * 5.31 + 97) * 0.95;       // luz a luz, al azar
         if (p < th) return base;

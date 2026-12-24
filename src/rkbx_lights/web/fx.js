@@ -74,6 +74,26 @@ function rollLight(o, now, k) {                      // en cada golpe, trozos de
   const bm = 60000 / (o.bpm || 128), [v, n] = rollStroke(o.levels, (now - o.start) / bm, o.dur / bm), p = (now - o.start) / o.dur;
   return hash(Math.floor(k / 2) * 3.7 + n * 1.91) < 0.5 + 0.5 * p ? v * (0.55 + 0.45 * p) : 0;
 }
+// Subida que se cierra hacia el centro (`rise`): [cuánto está encendido (0..1), brillo (0..1)]. El avance nunca
+// retrocede (un paso en cada beat) y lo que suena lo empuja un poco más allá. `d`: 0 = punta de la tira, 1 = centro.
+export function riseLevel(lv, x) {                   // sube de golpe y baja con una línea; sin dibujo, late en cada beat
+  if (!lv.length) lv = [12, 6, 3, 1];
+  const p = Math.max(0, x * 4), i = Math.floor(p), n = lv.length, a = lv[i % n], b = lv[(i + 1) % n];
+  return (a - (b < a ? (a - b) * (p - i) : 0)) / 15;
+}
+export function riseLight(lv, x, beats, from, to, floor, d) {
+  const cur = Math.floor(x), v = riseLevel(lv, x), step = (k) => from + (to - from) * Math.min(1, Math.max(0, k) / beats);
+  const done = step(cur + Math.min(1, (x - cur) * 4)), reach = done + 0.45 * v * (1 - done);
+  const k = Math.max(0, Math.min(1, (reach * 1.1 - d) / 0.1));
+  const fresh = d > step(cur) ? (1 - x + cur) ** 2 : 0;                // lo que se enciende en este beat, con chispazo
+  const lo = floor + 0.35 * done * (1 - floor);                        // cuanto más cerrada, menos se apaga entre golpes
+  return [k * (lo + (1 - lo) * v) * (0.45 + 0.55 * done), 0.6 * fresh];
+}
+function riseColor(o, now, t) {
+  const bm = 60000 / (o.bpm || 128), x = (now - o.start) / bm, beats = Math.max(1, o.dur / bm);
+  const [l, w] = riseLight(o.levels, x, beats, o.from, o.to, o.floor, 1 - Math.abs(2 * t - 1));
+  return scale(mix(mix(o.color, o.color2, Math.min(1, x / beats)), [255, 255, 255], w), l);
+}
 function hash(x) { x = Math.sin(x * 12.9898) * 43758.5453; return x - Math.floor(x); }
 
 export const SHAPES = ["line", "arc", "circle", "corner", "rect", "vline", "text"];   // text: para los efectos, una recta
@@ -315,6 +335,11 @@ export class LightFx {
                                 bpm, levels: digits(cmd.levels) }); break;
         case "roll": clearBase(); over({ fx, dur: dur || 8 * 60000 / bpm, color: color([255, 255, 255]), bpm, boost,
                                          levels: digits(cmd.levels) }); break;
+        case "rise": { const lv = digits(cmd.levels), c = color([0, 80, 255]);       // con dibujo, dura lo que él
+          clearBase(); over({ fx, dur: lv.length >= 4 ? lv.length / 4 * 60000 / bpm : dur || 8000, color: c,
+                              color2: parseColor(cmd.color2, c), bpm, levels: lv, floor: floor >= 0 ? floor : 0.2,
+                              from: Math.max(0, Math.min(100, pct(cmd.start_pct))) / 100,
+                              to: pct(cmd.end_pct) >= 0 ? Math.min(100, Number(cmd.end_pct)) / 100 : 1 }); break; }
         case "flash": over({ fx, dur: dur || 200, color: color([255, 255, 255]), boost }); break;
         case "strobe": clearBase(); over({ fx, dur: dur || 1000, color: color([255, 255, 255]), hz: Number(cmd.hz || 12), boost }); break;
         case "rainbow": clearBase(); over({ fx, dur: dur || 4000, speed: Number(cmd.speed || 0.5) }); break;
@@ -488,6 +513,7 @@ export class LightFx {
       return on ? o.color : scale(base, 0.15);
     }
     if (o.fx === "roll") return scale(o.color, rollLight(o, now, k));
+    if (o.fx === "rise") return riseColor(o, now, x);
     if (o.fx === "rainbow") {
       const t = (now - o.start) / 1000 * o.speed;
       const fade = Math.min(1, (1 - p) * 6);

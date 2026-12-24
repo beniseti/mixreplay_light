@@ -25,6 +25,7 @@ Formato (`data/lights/<track_id>.json`):
 
 from __future__ import annotations
 
+import bisect
 import json
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -33,9 +34,9 @@ from .analysis import TrackAnalysis
 from .commands import LightCommand
 from .drops import STYLE_NAMES_ES, drop_parts, melody_kick_levels, riff_levels
 from .patterns import (CHUNK_BEATS, MELODY_SWING, PATTERN_FX, kick_levels, melody_levels, melody_swing,
-                       roll_rates)
+                       rise_levels, roll_rates)
 
-FORMAT_VERSION = 22  # 22: un efecto para cada estilo de drop y la luz cambia cuando cambia el sonido · 21: breakdowns que siguen la melodía, redobles con los golpes del tema y luz en los golpes de verdad en ritmos rotos · 20: análisis por el bombo de verdad (bandas en su orden), huecos con relleno o redoble, brillo según el volumen y bombos sueltos · 19: los breakdowns alternan de verdad destellos y «follow» lento · 18: el «follow» del pre-drop usa el color del drop y dura 3 compases; antes de un drop suave, sin pre-drop · 17: color muy tenue en los tramos de volumen muy bajo · 16: breakdowns alternan destellos y «follow» lento · 15: «follow» a velocidad constante, acelera al final y strobe · 14: pre-drop alterna strobe y «follow» · 13: Chorus seguidos con un solo efecto (mínimo 32 compases) y sin efectos repetidos · 12: strobe 3 beats + apagón 1, drops que empiezan fuerte (punch), build de trozos y subida suave · 11: golpes sueltos (apagón → destello) · 10: drops con «floor: 0» (oscuridad → luz) · 9: prebuild solo con Up → Up → drop · 8: apagón de 3 beats · 7: subidas encadenadas (prebuild) · 6: minidrops · 2: estructura · 3: apagón + drop en movimiento · 4: siempre en movimiento · 5: paleta por tema e intensidad de drops
+FORMAT_VERSION = 23  # 23: subidas con un solo efecto que se cierra hacia el centro y sigue el tema · 22: un efecto para cada estilo de drop y la luz cambia cuando cambia el sonido · 21: breakdowns que siguen la melodía, redobles con los golpes del tema y luz en los golpes de verdad en ritmos rotos · 20: análisis por el bombo de verdad (bandas en su orden), huecos con relleno o redoble, brillo según el volumen y bombos sueltos · 19: los breakdowns alternan de verdad destellos y «follow» lento · 18: el «follow» del pre-drop usa el color del drop y dura 3 compases; antes de un drop suave, sin pre-drop · 17: color muy tenue en los tramos de volumen muy bajo · 16: breakdowns alternan destellos y «follow» lento · 15: «follow» a velocidad constante, acelera al final y strobe · 14: pre-drop alterna strobe y «follow» · 13: Chorus seguidos con un solo efecto (mínimo 32 compases) y sin efectos repetidos · 12: strobe 3 beats + apagón 1, drops que empiezan fuerte (punch), build de trozos y subida suave · 11: golpes sueltos (apagón → destello) · 10: drops con «floor: 0» (oscuridad → luz) · 9: prebuild solo con Up → Up → drop · 8: apagón de 3 beats · 7: subidas encadenadas (prebuild) · 6: minidrops · 2: estructura · 3: apagón + drop en movimiento · 4: siempre en movimiento · 5: paleta por tema e intensidad de drops
 
 
 @dataclass
@@ -272,14 +273,16 @@ DEFAULT_RULES: dict[str, object] = {
     # Ritmo roto: en vez del efecto de esa parte (que va en cada beat), la luz salta en los golpes del tema,
     # con los colores de ese efecto.
     "broken": {"fx": "kicks", "params": {"bpm": "live", "levels": "track", "floor": 0.05}},
-    # Subida que acaba en drop: trozos que se encienden al azar hasta llenarlo todo (luego el strobe).
-    "buildup": {"fx": "build", "params": {"color": "blanco", "dur_ms": "until_next", "bpm": "live"}},
+    # Subida que acaba en drop (decisión del usuario, 24 dic 2026: «B y C»): la luz entra por las dos puntas de
+    # cada tira y se cierra en el centro justo antes del strobe; lo que suena la empuja. Acaba en `color2`.
+    "buildup": {"fx": "rise", "params": {"color": "$secondary", "color2": "blanco", "dur_ms": "until_next",
+                                         "bpm": "live", "levels": "track"}},
     # Subida que NO acaba en drop: la versión ligera (pedido del usuario: «hacer otro build más ligero»).
     "buildup_light": {"fx": "build_light", "params": {"color": "$secondary", "dur_ms": "until_next", "bpm": "live"}},
-    # Varias subidas seguidas (pedido del usuario: varios «build» seguidos no lucen): las primeras
-    # son un solo «prebuild» que va cargando los LEDs a lo largo de las tiras hasta la última,
-    # que hace el «build» final.
-    "prebuild": {"fx": "prebuild", "params": {"color": "$secondary", "dur_ms": "until_next"}},
+    # Varias subidas seguidas (Up → Up → drop): las primeras llevan el mismo efecto en su color y la última
+    # sigue desde donde iban (`start_pct` y `end_pct` los pone `_join_rises`), sin volver a empezar.
+    "prebuild": {"fx": "rise", "params": {"color": "$secondary", "dur_ms": "until_next", "bpm": "live",
+                                          "levels": "track"}},
     # Strobe los 3 últimos beats y apagón de 1 beat antes del drop (pedido del usuario, diciembre 2026).
     # Se alterna con «follow» (20 diciembre 2026, rehecho a petición del usuario): 2 compases antes del
     # apagón (3 compases desde el 21 dic 2026: con 2 apenas se veía) la luz da vueltas por cada tira a velocidad constante (2 beats por vuelta), acelera los
@@ -399,7 +402,7 @@ MODES = ("energia", "ambiente")
 
 HIT_GROUP_GAP = 8        # golpes separados por más beats son grupos distintos (otro apagón)
 HIT_RESTORE_MIN = 4      # tras el último golpe, vuelve el efecto si quedan al menos estos beats
-TEMPORAL_FX = ("build", "build_light", "prebuild", "strobe", "flash", "rainbow", "follow", "roll")
+TEMPORAL_FX = ("build", "build_light", "prebuild", "strobe", "flash", "rainbow", "follow", "roll", "rise")
 
 
 MIN_BLACKOUT_BEATS = 1   # `lights.rules.blackout.beats` (por defecto 1: strobe 3 beats + apagón 1)
@@ -477,9 +480,9 @@ def generate_show(track_id: str, title: str, analysis: TrackAnalysis,
     - Al inicio de cada sección, el efecto de su papel.
     - En un drop: «drop_hit» en el primer beat y el efecto de «drop» en el segundo.
     - Varias subidas seguidas (frases «Up» de Rekordbox una tras otra y luego el drop/«Chorus»):
-      un «prebuild» (carga los LEDs) hasta la última, que hace el «build». Si entre medias hay otra
-      frase (Up → Down → Up) no se encadenan: cada subida hace su propio build.
-    - Subida que acaba en drop: «build» → «pre_drop» (un compás) → apagón (3 beats) → drop.
+      la regla «prebuild» hasta la última y «buildup» en ella; con «rise», una sola subida que no vuelve a
+      empezar. Si entre medias hay otra frase (Up → Down → Up) no se encadenan.
+    - Subida que acaba en drop: «buildup» → «pre_drop» → apagón → drop.
     """
     from .palette import scale_color
     from .structure import ROLE_NAMES_ES
@@ -694,7 +697,7 @@ def generate_show(track_id: str, title: str, analysis: TrackAnalysis,
         for c in analysis.changes:
             key = "drop_hit" if c.kind == "drop" else "breakdown"
             add(c.beat, ROLE_NAMES_ES.get(c.kind, c.kind), key, None, "energy")
-    out = fill_levels(sorted(events.values(), key=lambda e: e.beat), analysis)
+    out = fill_levels(_join_rises(sorted(events.values(), key=lambda e: e.beat), analysis), analysis)
     return LightShow(track_id, title, simplify(out), mode=mode)
 
 
@@ -757,6 +760,68 @@ def _follow_broken(analysis, events: dict, keys: dict, r: dict) -> None:
             events[b] = broken(events[b])
 
 
+RISE_BREAK = {"off", "flash", "color"}  # golpes sueltos o volumen bajo en medio: la subida sigue después
+
+
+def _rise_end(ev: LightEvent, times: list[float]) -> int:
+    """Beat en que acaba una subida (no incluido), según su duración."""
+    ms = ev.params.get("dur_ms")
+    if not isinstance(ms, (int, float)):
+        return len(times) + 1
+    return max(ev.beat + 1, bisect.bisect_left(times, times[ev.beat - 1] + ms / 1000.0 - 0.05) + 1)
+
+
+def _join_rises(events: list[LightEvent], analysis) -> list[LightEvent]:
+    """Varios «rise» seguidos son una sola subida: cada uno empieza donde acaba el anterior."""
+    times = analysis.grid.times
+    groups: list[list[LightEvent]] = []
+    going = False
+    for ev in events:
+        if ev.fx == "rise" and ev.source != "manual":
+            if going:
+                groups[-1].append(ev)
+            else:
+                groups.append([ev])
+            going = True
+        elif ev.fx not in RISE_BREAK or (ev.fx == "off" and not ev.label.startswith("Golpes")):
+            going = False
+    for g in groups:
+        first, last = g[0].beat, _rise_end(g[-1], times)
+        for ev in g if len(g) > 1 else []:
+            ev.params["start_pct"] = round(100 * (ev.beat - first) / (last - first), 1)
+            ev.params["end_pct"] = round(100 * (_rise_end(ev, times) - first) / (last - first), 1)
+    return events
+
+
+def _rise_events(ev: LightEvent, rest: dict, end: int, analysis) -> list[LightEvent]:
+    """Un «rise» con su dibujo. Si no cabe en un comando, en trozos iguales: cada uno sigue donde acaba el
+    anterior y el paso a `color2` va en el último."""
+    times = analysis.grid.times
+    end = min(end, _rise_end(ev, times))
+    a, b = float(rest.get("start_pct", 0)), float(rest.get("end_pct", 100))
+    whole = max(1.0, (end - ev.beat) * 100 / (b - a)) if b > a else float(end - ev.beat)     # beats de toda la cadena
+    first = max(1, int(round(ev.beat - whole * a / 100)))
+    last = min(len(times) + 1, int(round(first + whole)))
+    total = end - ev.beat
+    size = 4 * -(-total // (4 * -(-total // CHUNK_BEATS))) if total > CHUNK_BEATS else CHUNK_BEATS
+    cuts = list(range(ev.beat, end, size))
+    if len(cuts) == 1 or ev.source == "manual":
+        levels = rise_levels(analysis, ev.beat, min(end, ev.beat + CHUNK_BEATS), first, last)
+        return [LightEvent(ev.beat, ev.label, ev.source, ev.fx, {**rest, **({"levels": levels} if levels else {})})]
+    out = []
+    for at in cuts:
+        to = min(end, at + size)
+        p, q = ((x - ev.beat) / (end - ev.beat) for x in (at, to))
+        params = {**rest, "start_pct": round(a + (b - a) * p, 1), "end_pct": round(a + (b - a) * q, 1)}
+        if isinstance(rest.get("dur_ms"), (int, float)):
+            params["dur_ms"] = int(round((times[min(to, len(times)) - 1] - times[at - 1]) * 1000))
+        if to < end:
+            params.pop("color2", None)
+        levels = rise_levels(analysis, at, to, first, last)
+        out.append(LightEvent(at, ev.label, ev.source, ev.fx, {**params, **({"levels": levels} if levels else {})}))
+    return out
+
+
 def fill_levels(events: list[LightEvent], analysis) -> list[LightEvent]:
     """Pone en cada efecto que sigue el tema su dibujo (`levels`), en trozos de 16 compases como mucho para que
     quepa en un paquete. Los eventos hechos a mano que ya llevan `levels` no se tocan."""
@@ -769,6 +834,9 @@ def fill_levels(events: list[LightEvent], analysis) -> list[LightEvent]:
             continue
         end = next((e.beat for e in events[i + 1:] if e.beat > ev.beat and _all_zones(e.params)), n + 1)
         rest = {k: v for k, v in ev.params.items() if k != "levels"}
+        if ev.fx == "rise":
+            out += _rise_events(ev, rest, end, analysis)
+            continue
         if ev.fx == "roll":
             ms = rest.get("dur_ms")
             t0 = analysis.grid.times[ev.beat - 1]
@@ -822,7 +890,7 @@ def _shade(analysis, events: dict, keys: dict) -> None:
 # vez») ------------------------------------------------------------------------------------------------
 # Efectos de fondo (se quedan hasta el siguiente) y los que ponen el fondo en negro al empezar.
 BACKGROUND = {"color", "off", "pulse", "breathe", "alternate", "chase", "wave", "twinkle", "melody", "kicks"}
-CLEARS_BASE = {"strobe", "rainbow", "build", "build_light", "prebuild", "follow", "roll"}
+CLEARS_BASE = {"strobe", "rainbow", "build", "build_light", "prebuild", "follow", "roll", "rise"}
 _NO_SIG = {"phase"}                       # se calcula al enviar: no hace distinto un efecto
 
 
@@ -919,9 +987,15 @@ def _add_quiet(analysis, events: dict, keys: dict, r: dict, palette, ms_between)
         if before and events[max(before)].fx == "melody" and not [b for b in inside if b > start]:
             continue                            # la melodía ya baja sola hasta casi nada
         resume = events[max(before)] if before and back not in events else None
+        rises = [b for b in events if b < back and events[b].fx not in RISE_BREAK]
+        rise = events[max(rises)] if rises and events[max(rises)].fx == "rise" else None
+        if rise is not None and back not in events:
+            left = _rise_end(rise, analysis.grid.times) - back
+            resume = None if left < QUIET_MIN_BEATS else LightEvent(
+                back, f"{rise.label} (sigue)", rise.source, rise.fx, {**rise.params, "dur_ms": int(round(ms_between(back, back + left)))})
         for b in inside:
             if events[b].source != "manual":
-                if b > start and events[b].fx in BACKGROUND and back not in events:
+                if b > start and events[b].fx in BACKGROUND and back not in events and rise is None:
                     resume = events[b]
                 events.pop(b, None)
                 keys.pop(b, None)
