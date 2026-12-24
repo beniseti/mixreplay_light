@@ -49,6 +49,7 @@
       <button type="button" data-add="strip_types">＋ Añadir tipo de tira</button></section>
     <section class="panel"><h2>Perfil impreso en 3D</h2>
       <p class="muted small">Se calcula por metro: gramos de una pieza ÷ su largo × precio por kilo. Solo cuenta el filamento: ni luz ni horas de impresora. La base es la de las tiras verticales. Las letras van por unidad: gramos de la letra y su difusor × precio por kilo, o el «PVP fijo por letra» (con IVA) si lo pones; la tira LED de dentro se cobra aparte, por metro.</p>
+      <p class="muted small">Quien compra solo los perfiles paga ese margen extra, que se suma al de siempre: con un 60 % y 20 puntos más, un 80 %. También se suma a los precios fijos.</p>
       <div class="grid4" id="printing"></div>
       <p class="small" id="printPerM"></p></section>
     <section class="panel"><h2>Perfiles</h2>
@@ -106,6 +107,7 @@
           <label class="f">Perfil de las rectas y verticales<select id="simFinish"></select></label>
           <label class="row small"><input type="checkbox" id="simDraft" checked style="width:auto"> Con los cambios sin guardar</label>
           <label class="row small"><input type="checkbox" id="simMic" style="width:auto"> Micrófono en todos los controladores</label>
+          <label class="row small"><input type="checkbox" id="simOnly" style="width:auto"> Solo los perfiles impresos</label>
           <button class="primary" type="button" id="simRun">Calcular</button>
         </div>
       </div>
@@ -196,7 +198,7 @@ const GENERAL = [
 ];
 const PRINTING = [["piece_grams", "Gramos de una pieza"], ["piece_cm", "Largo de la pieza (cm)"], ["cost_per_kg", "Filamento, precio por kg"],
   ["base_grams", "Gramos de la base vertical"], ["letter_grams", "Gramos de una letra"],
-  ["letter_diffuser_grams", "Gramos del difusor de una letra"], ["letter_price", "PVP fijo por letra"], ["margin_pct", "Margen %"], ["price_per_m", "PVP fijo/m"], ["url", "Dónde se compra"]];
+  ["letter_diffuser_grams", "Gramos del difusor de una letra"], ["letter_price", "PVP fijo por letra"], ["margin_pct", "Margen %"], ["price_per_m", "PVP fijo/m"], ["only_margin_pct", "Margen extra al vender solo los perfiles (puntos)"], ["url", "Dónde se compra"]];
 const PARTREF = [["board.part", "Artículo de la placa"], ["board.mic_part", "Artículo del micrófono (vacío: no se ofrece)"], ["cables.connector_part", "Artículo del conector"],
   ["cables.cable_part", "Artículo del cable"], ["labour.part", "Artículo de la preparación"]];
 const getp = (o, path) => path.split(".").reduce((a, k) => a && a[k], o);
@@ -336,7 +338,7 @@ async function runSim() {
   try { layout = JSON.parse($("simLayout").value); } catch (e) { say($("simMsg"), "El JSON no es válido: " + e.message, "bad"); return; }
   const run = ++SIM_RUN, drawn = simLayout();
   if (drawn && !drawn.strips.length) { $("simOut").hidden = $("stripsOut").hidden = true; say($("simMsg"), ""); return; }
-  const body = {layout: layout.layout || layout, choices: {strip_type: $("simStrip").value, finish: $("simFinish").value}};
+  const body = {layout: layout.layout || layout, choices: {strip_type: $("simStrip").value, finish: $("simFinish").value, only_profiles: $("simOnly").checked}};
   if ($("simMic").checked) {
     const cs = Array.isArray(body.layout.controllers) && body.layout.controllers.length ? body.layout.controllers : [{}];
     body.layout = {...body.layout, controllers: cs.map((c) => ({...c, mic: true}))};
@@ -347,7 +349,7 @@ async function runSim() {
     if (run !== SIM_RUN) return;      // ya se ha pedido otro cálculo más nuevo
     say($("simMsg"), "");
     $("simRows").innerHTML = r.lines.map((l) => lineRow(l)).join("") + lineRow(r.totals, true);
-    $("simInfo").textContent = `${r.strips.length} tiras · ${r.meters} m · ${r.pixels} puntos de luz · ${r.boards} controladores con su fuente · ${r.power.watts} W · IVA ${r.vat_pct} %`;
+    $("simInfo").textContent = r.only_profiles ? `Solo los perfiles · ${r.strips.length} · ${r.meters} m · IVA ${r.vat_pct} %` : `${r.strips.length} tiras · ${r.meters} m · ${r.pixels} puntos de luz · ${r.boards} controladores con su fuente · ${r.power.watts} W · IVA ${r.vat_pct} %`;
     $("simWarn").innerHTML = r.warnings.map((w) => `<div class="warn">${esc(w.text)}</div>`).join("");
     $("simOut").hidden = false;
     showStrips(r);
@@ -358,9 +360,10 @@ const PIECE = {line: "Recta", curve: "Curva", corner: "Esquina", length: "Largo"
   tight: "Cerrada · 45°", wide: "Abierta · 22,5°", angle: "Giro"};
 const num = (v) => Number(v).toLocaleString(LOCALE);
 function showStrips(r) {
+  $("ctrlRows").closest(".tablewrap").hidden = !!r.only_profiles;
   $("ctrlRows").innerHTML = r.controllers.map((c) => `<tr class="${c.meters > c.max_m ? "neg" : ""}"><td>${c.index}</td><td>${c.strips.join(", ") || "–"}</td><td class="num">${num(c.meters)} m</td>
     <td class="num">${num(c.watts)} W · ${num(c.amps)} A</td><td class="num">${num(c.needed_w)} W</td><td>${esc(c.psu_label || "–")}</td></tr>`).join("");
-  $("stripRows").innerHTML = r.strips.map((s) => `<tr><td>${s.index} · ${esc(SHAPE_NAMES[s.shape] || s.shape)}${s.text ? ` «${esc(s.text)}»` : ""}</td><td class="num">${s.controller}</td>
+  $("stripRows").innerHTML = r.strips.map((s) => `<tr><td>${s.index} · ${esc(SHAPE_NAMES[s.shape] || s.shape)}${s.text ? ` «${esc(s.text)}»` : ""}</td><td class="num">${s.controller ?? "–"}</td>
     <td class="small">${s.tramos.length > 1 ? s.tramos.map(num).join(" + ") + " cm" : "–"}</td><td class="num">${num(s.length_cm)} cm</td><td>${esc(s.finish_label)}</td>
     <td class="num">${s.grams ? num(s.grams) + " g" : "–"}</td><td class="num">${s.grams ? money(s.print_cost) : "–"}</td>
     <td><button type="button" class="danger" data-del="${s.index - 1}" title="Quitar">✕</button></td></tr>`).join("")
@@ -478,7 +481,7 @@ $("drawEnd").onclick = () => endPath(false);
 $("drawUndo").onclick = () => { if (POINTS.length) { POINTS.pop(); TO = null; drawStage(); } else editStrips((l) => l.pop()); };
 $("drawClear").onclick = () => { POINTS = []; editStrips((l) => l.splice(0)); };
 $("simLayout").onchange = runSim;
-["simStrip", "simFinish", "simDraft", "simMic"].forEach((id) => $(id).onchange = runSim);
+["simStrip", "simFinish", "simDraft", "simMic", "simOnly"].forEach((id) => $(id).onchange = runSim);
 import("../tienda/figures.js").then((m) => { FX = m; CHAIN = m.exampleChain(); m.chainEditor($("chainEd"), CHAIN, PIECE, drawStage); setTool("line"); }, () => say($("simMsg"), "No se ha podido cargar el dibujo", "bad"));
 
 // ------------------------------------------------------------ versiones y presupuestos
@@ -519,6 +522,11 @@ function quoteDetail(q) {
       ${cell("Coste", money(t.cost_total))}${cell("Beneficio", money(t.margin_total), t.margin_total < 0 ? "neg" : "pos")}</div>
     ${q.note ? `<p><b>Nota del cliente:</b> ${esc(q.note)}</p>` : ""}
     <h3>Lo que ha pedido</h3>
+    ${r.only_profiles ? `<p><b>Solo los perfiles impresos</b> <span class="muted">${num(r.meters)} m · ${num(r.printing.grams)} g de filamento</span></p>
+    <div class="tablewrap"><table><thead><tr><th>Perfil</th><th>Medidas</th><th class="num">Filamento</th></tr></thead><tbody>
+      ${r.strips.map((s) => `<tr><td>${s.index} · ${esc(SHAPE_NAMES[s.shape] || s.shape)}${s.text ? ` «${esc(s.text)}»` : ""}</td>
+        <td>${s.shape === "text" ? `${num(s.letters)} letras` : esc(measures(s, strips[s.index - 1] || {}))}</td><td class="num">${num(s.grams)} g</td></tr>`).join("")}
+    </tbody></table></div>` : ""}
     ${r.controllers.map((k) => `<p><b>Controlador ${k.index}</b> <span class="muted">${esc(k.psu_label || "Sin fuente")} · ${num(k.meters)} m · ${num(k.watts)} W${k.mic ? " · con micrófono" : ""}</span></p>
     <div class="tablewrap"><table><thead><tr><th>Tira</th><th>Medidas</th><th class="num">Puntos de luz</th><th>Perfil</th></tr></thead><tbody>
       ${r.strips.filter((s) => s.controller === k.index).map((s) => `<tr><td>${s.index} · ${esc(SHAPE_NAMES[s.shape] || s.shape)}${s.text ? ` «${esc(s.text)}»` : ""}</td>
@@ -526,6 +534,7 @@ function quoteDetail(q) {
     </tbody></table></div>`).join("")}
     <h3>Lo que ve el cliente (sin IVA)</h3>
     <div class="tablewrap"><table><tbody>
+      ${(c.items || []).map((x) => `<tr><td>${x.kind === "text" ? `Texto «${esc(x.text)}»` : "Perfiles impresos en 3D"}</td><td class="num">${money(x.amount)}</td></tr>`).join("")}
       ${c.controllers.map((k) => `<tr><td>Controlador ${k.index}</td><td class="num">${money(k.amount)}</td></tr>`
         + k.texts.map((x) => `<tr><td>Texto «${esc(x.text)}»</td><td class="num">${money(x.amount)}</td></tr>`).join("")).join("")}
       ${c.extras.map((e) => `<tr><td>${esc(e.label)}</td><td class="num">${money(e.amount)}</td></tr>`).join("")}
@@ -541,13 +550,14 @@ function openInSim(q) {
   $("simLayout").value = JSON.stringify(q.layout || {}, null, 2);
   $("simStrip").value = q.result.choices.strip_type; $("simFinish").value = q.result.choices.finish;
   $("simDraft").checked = $("simMic").checked = false;
+  $("simOnly").checked = !!q.result.only_profiles;
   runSim();
 }
 async function loadQuotes() {
   const d = await api("GET", "../api/shop/admin/quotes");
   $("quoteRows").innerHTML = d.quotes.length ? d.quotes.map((q, i) => `<tr data-q="${i}" style="cursor:pointer">
     <td>${new Date(q.created_at).toLocaleString(LOCALE, {dateStyle: "medium", timeStyle: "short"})}</td>
-    <td>${esc(q.email || "")}</td><td>${q.strips}</td><td>${esc(q.result.strip_type.label)}</td><td>${esc(q.result.finish.label)}</td>
+    <td>${esc(q.email || "")}</td><td>${q.strips}</td><td>${q.result.only_profiles ? "–" : esc(q.result.strip_type.label)}</td><td>${q.result.only_profiles ? "Solo los perfiles" : esc(q.result.finish.label)}</td>
     <td class="num">${money(q.total)}</td><td class="num">${money(q.result.totals.cost_total)}</td><td class="num">${money(q.result.totals.margin_total)}</td>
     <td class="mono">v${q.settings_version}</td><td><button type="button" aria-expanded="false">Ver desglose</button></td></tr>
     <tr class="qrow" hidden><td colspan="10"></td></tr>`).join("") : `<tr><td colspan="10" class="muted">Todavía no hay presupuestos.</td></tr>`;
