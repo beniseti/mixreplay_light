@@ -323,6 +323,7 @@ EN: dict[str, str] = {
     "Todavía no hay sesión de demostración": "There is no demo session yet",
     "Este enlace no existe": "This link does not exist",
     "Este enlace ya no está disponible": "This link is no longer available",
+    "No se pudo leer el audio de ese tramo": "Could not read the audio of that part",
     "URL no válida o caducada": "Invalid or expired URL",
     "Content-Type distinto del firmado": "Content-Type differs from the signed one",
     "Tamaño distinto del declarado ({got} ≠ {expected})": "Size differs from the declared one ({got} ≠ {expected})",

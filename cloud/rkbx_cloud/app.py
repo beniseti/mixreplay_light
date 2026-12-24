@@ -1199,7 +1199,6 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
             rows = db.scalars(select(CloudSession).where(CloudSession.user_id == user.id,
                                                          CloudSession.status == "ready")
                               .order_by(CloudSession.started_at.desc(), CloudSession.created_at.desc())).all()
-            # lights_url: solo para el dueño (los invitados y /demo no lo reciben)
             return JSONResponse([service.review_list_item(cs) | (
                 {"lights_url": i18n.url(f"/mixlight/vista-previa/?session={cs.id}")} if cs.has_lights else {})
                 for cs in rows])
@@ -1332,9 +1331,23 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
             raise ServiceError(410, "Este enlace ya no está disponible")
         return link
 
+    def count_view(resp: Response, db, link: ShareLink, token: str) -> None:
+        """Una visita = cargar la sesión. La cookie deja pedir el audio y lo demás durante esa visita."""
+        link.views += 1
+        db.commit()
+        exp = str(int(time.time()) + s.audio_url_ttl_s)
+        resp.set_cookie(view_cookie(link), f"{exp}.{sign(s.secret_key, 'view', link.id, exp)}",
+                        max_age=s.audio_url_ttl_s, httponly=True, secure=s.secure_cookies,
+                        samesite="lax", path=f"{i18n.prefix()}/s/{token}/")
+
+    def lights_link(token: str, stage: str | None = None) -> str:
+        ok = stage and re.fullmatch(r"[a-z0-9]{1,20}", stage)
+        return i18n.url(f"/mixlight/vista-previa/?enlace={token}" + (f"&stage={stage}" if ok else ""))
+
     @app.get("/s/{token}")
-    def share_redirect(token: str):
-        return RedirectResponse(f"{i18n.prefix()}/s/{token}/", status_code=301)
+    def share_redirect(request: Request, token: str):
+        q = request.url.query
+        return RedirectResponse(f"{i18n.prefix()}/s/{token}/" + (f"?{q}" if q else ""), status_code=301)
 
     @app.get("/s/{token}/", response_class=HTMLResponse)
     def share_page(request: Request, token: str):
@@ -1347,6 +1360,9 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
                 raise
             if guest_email(request, link) is None:     # contraseña + código del correo
                 return page("share_gate.html", request)
+            # ?luces=1: enlace creado en la vista previa de Mixlight → directo a la sesión con sus luces
+            if request.query_params.get("luces") and link.session.has_lights:
+                return RedirectResponse(lights_link(token, request.query_params.get("stage")), status_code=303)
         return review_page(request, '<span style="color:#A9A6BD">' + tr(
             "Sesión compartida contigo de forma privada · solo para escuchar · no reenvíes este enlace") + "</span>")
 
@@ -1412,7 +1428,30 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
     def share_list(request: Request, token: str):
         with Session_() as db:
             link = shared(request, db, token, need_view=False)
-            return JSONResponse([service.review_list_item(link.session)])
+            return JSONResponse([service.review_list_item(link.session) | (
+                {"lights_url": lights_link(token)} if link.session.has_lights else {})])
+
+    @app.get("/s/{token}/api/lights")
+    def share_lights(request: Request, token: str):
+        """La sesión compartida con sus luces (vista previa de Mixlight, ?enlace=<token>)."""
+        with Session_() as db:
+            try:                                 # ya la estaba viendo: no gasta otra visita
+                link, seen = shared(request, db, token, need_view=True), True
+            except ServiceError as exc:
+                if exc.status != 410:
+                    raise
+                link, seen = shared(request, db, token, need_view=False), False
+            cs = link.session
+            if not cs.has_lights:
+                raise ServiceError(404, "No existe")
+            mix = json.loads(store.read(cs.files["mixer"]["key"]))
+            mix.pop("waves", None)
+            resp = JSONResponse({"session": service.session_json_for_review(cs), "mix": mix, "shared": True,
+                                 "title": service._session_name(cs) or cs.source,
+                                 "audio_url": f"{i18n.prefix()}/s/{token}/audio/{cs.id}" if "audio" in cs.files else None})
+            if not seen:
+                count_view(resp, db, link, token)
+            return resp
 
     @app.get("/s/{token}/api/session/{cs_id}")
     def share_session(request: Request, token: str, cs_id: str):
@@ -1420,13 +1459,8 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
             link = shared(request, db, token, need_view=False)
             if cs_id != link.session_id:
                 raise ServiceError(404, "No existe")
-            link.views += 1                  # una visita = cargar la sesión
-            db.commit()
             resp = JSONResponse(service.session_json_for_review(link.session))
-            exp = str(int(time.time()) + s.audio_url_ttl_s)
-            resp.set_cookie(view_cookie(link), f"{exp}.{sign(s.secret_key, 'view', link.id, exp)}",
-                            max_age=s.audio_url_ttl_s, httponly=True, secure=s.secure_cookies,
-                            samesite="lax", path=f"{i18n.prefix()}/s/{token}/")
+            count_view(resp, db, link, token)
             return resp
 
     @app.get("/s/{token}/{kind}/{cs_id}")
@@ -1485,7 +1519,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
     mixlight_demo.register(app, auth, require_confirmed)
     from . import guides, mixlight, mixlight_stages     # web de Mixlight (/mixlight), CLAUDE.md §19
     mixlight_stages.register(app, auth, require_confirmed, mixlight.catalog)   # escenarios compartidos
-    mixlight.register(app, auth)
+    mixlight.register(app, auth, client_ip)
     guides.register(app, page)                  # guías públicas (/guias/, /mixlight/guias/)
     app.add_middleware(TextGzip)
     app.add_middleware(i18n.LangMiddleware)     # el más externo: fija el idioma de toda la petición

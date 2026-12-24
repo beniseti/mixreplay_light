@@ -73,6 +73,21 @@ def parse_show(track_id: str, body: bytes) -> LightShow:
     return show
 
 
+def wav_clip(path: Path, start_s: float, length_s: float) -> bytes:
+    """Trozo del audio en WAV de 16 bits (60 s como mucho). El mismo de `cloud/rkbx_cloud/clip.py`."""
+    import io
+    import soundfile as sf
+    with sf.SoundFile(str(path)) as f:
+        f.seek(min(f.frames, int(max(0.0, start_s) * f.samplerate)))
+        data = f.read(int(max(0.0, min(length_s, 60.0)) * f.samplerate), dtype="int16", always_2d=True)[:, :2]
+        rate = f.samplerate
+    if not len(data):
+        raise ValueError("ahí no hay audio")
+    out = io.BytesIO()
+    sf.write(out, data, rate, format="WAV", subtype="PCM_16")
+    return out.getvalue()
+
+
 class EditorApi:
     def __init__(self, manager, library):
         self.manager = manager
@@ -131,7 +146,7 @@ class EditorApi:
             if head == "sessions" and method == "GET" and not rest:
                 return _json(200, self.sessions())
             if head == "session" and method == "GET" and rest:
-                return self._session(rest[0], rest[1:])
+                return self._session(rest[0], rest[1:], query)
             if head in ("analysis", "show", "audio") and rest:
                 track = self._track(rest[0])
                 if track is None:
@@ -200,13 +215,18 @@ class EditorApi:
                         "started_at": data.get("started_at"), "has_audio": bool(audio) and sid != "demo"})
         return out
 
-    def _session(self, sid: str, rest: list[str]):
+    def _session(self, sid: str, rest: list[str], query: dict):
         pair = self._session_files(sid)
         if pair is None:
             return _error(404, "No existe esa sesión")
         data = json.loads(pair[0].read_text(encoding="utf-8"))
         audio = (data.get("audio") or {}).get("file")
         apath = pair[0].with_name(audio) if audio and sid != "demo" else None
+        if rest == ["clip"]:                    # el tramo elegido, en WAV, para hacer el vídeo en el navegador
+            if apath is None or not apath.is_file() or apath.parent != pair[0].parent:
+                return _error(404, "La sesión no tiene audio")
+            one = lambda k, d: float((query.get(k) or [d])[0])
+            return 200, "audio/wav", wav_clip(apath, one("start", 0), one("length", 15))
         if rest == ["audio"]:
             if apath is None or not apath.is_file() or apath.parent != pair[0].parent:
                 return _error(404, "La sesión no tiene audio")

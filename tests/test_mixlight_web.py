@@ -335,6 +335,169 @@ def test_lights_check_never_breaks_an_upload(tmp_path, monkeypatch):
         assert db.query(CloudSession).one().has_lights is None        # se vuelve a mirar al arrancar
 
 
+def _wav(seconds=30, rate=8000):
+    """Un tono que sube: cada segundo vale 1000 más que el anterior (se sabe de qué parte es un trozo)."""
+    import io
+    import numpy as np
+    sf = pytest.importorskip("soundfile")
+    f = io.BytesIO()
+    sf.write(f, np.repeat(np.arange(seconds, dtype="int16") * 1000, rate), rate, format="FLAC", subtype="PCM_16")
+    return f.getvalue()
+
+
+def _read_wav(data):
+    import io
+    import soundfile as sf
+    return sf.read(io.BytesIO(data), dtype="int16")
+
+
+def _lit_session(tmp_path, monkeypatch):
+    """Dueño con plan de pago, correo de prueba y una sesión con luces y un audio de verdad."""
+    from tests.test_cloud import _confirm_token, _set_plan, app_token, register, upload
+    from rkbx_cloud import mail
+    from rkbx_cloud.db import CloudSession
+    sent = []
+    monkeypatch.setattr(mail, "send", lambda s, to, subject, body: sent.append((to, subject, body)) or True)
+    c = make_client(tmp_path, smtp_host="smtp.example", smtp_from="no-reply@example.com")
+    register(c)
+    c.post("/api/v1/auth/confirm", json={"token": _confirm_token(sent)})
+    _set_plan(c.app, "dj@example.com", "normal")
+    sid = upload(c, app_token(c), seconds=30).json()["id"]
+    store = c.app.state.storage
+    mix = {"decks": 2, "columns": ["t", "d1_fader", "d1_playing", "d1_pos", "d1_bpm"], "waves": {"x": 1},
+           "samples": [[i, 1, 1, i, 120] for i in range(31)], "initial": [{"t": 0, "deck": 1, "anlz_path": "a", "title": "Tema"}],
+           "lights": {"tracks": {"a": {"timeline": [{"beat": 1, "fx": "wave", "params": {"beats": 4}}, {"beat": 33, "fx": "pulse", "params": {"bpm": "live"}}],
+                                       "analysis": {"beats_ms": [500 * i for i in range(64)], "phrases": [[1, "Up"], [33, "Chorus"]]}}}}}
+    with c.app.state.sessionmaker() as db:
+        cs = db.get(CloudSession, sid)
+        cs.has_lights = True
+        akey, mkey = cs.files["audio"]["key"], cs.files["mixer"]["key"]
+        db.commit()
+    real, audio = store.read, _wav()
+    blobs = {mkey: json.dumps(mix).encode(), akey: audio}
+
+    def read(key, start=None, end=None):
+        data = blobs.get(key)
+        return real(key, start, end) if data is None else data if start is None else data[start:end + 1]
+    size = store.size
+    monkeypatch.setattr(store, "read", read)
+    monkeypatch.setattr(store, "size", lambda key: len(blobs[key]) if key in blobs else size(key))
+    return c, sid, sent
+
+
+def test_clip_of_a_session_for_the_video(tmp_path, monkeypatch):
+    """El vídeo pide al servidor solo el tramo elegido; únicamente de sesiones propias."""
+    c, sid, _ = _lit_session(tmp_path, monkeypatch)
+    r = c.get(f"/mixlight/api/session/{sid}/clip?start=10.5&length=5")
+    assert r.status_code == 200 and r.headers["content-type"] == "audio/wav"
+    data, rate = _read_wav(r.content)
+    assert rate == 8000 and len(data) == 5 * rate and data[0] == 10000 and data[-1] == 15000
+    assert len(_read_wav(c.get(f"/mixlight/api/session/{sid}/clip?start=-3&length=900").content)[0]) == 30 * 8000   # lo que haya
+    for q in ("start=100&length=5", "start=0&length=0", "start=nan&length=5"):
+        assert c.get(f"/mixlight/api/session/{sid}/clip?{q}").status_code == 422
+    from tests.test_cloud import register
+    other = type(c)(c.app)
+    assert other.get(f"/mixlight/api/session/{sid}/clip").status_code == 404
+    assert other.get("/mixlight/api/session/demo/clip").status_code == 404
+    register(other, "otra@example.com")
+    assert other.get(f"/mixlight/api/session/{sid}/clip").status_code == 404
+
+
+def test_private_link_opens_the_session_with_its_lights(tmp_path, monkeypatch):
+    from tests.test_cloud import guest_enter, new_link
+    c, sid, sent = _lit_session(tmp_path, monkeypatch)
+    link = new_link(c, sid)
+    url, token = link["url"].replace("http://testserver", ""), link["url"].rstrip("/").split("/")[-1]
+    url = url[url.index("/s/"):]
+    guest = type(c)(c.app)
+    assert "Contraseña del enlace" in guest.get(url + "?luces=1&stage=rave").text      # primero, la puerta
+    assert guest.get(f"{url}api/lights").status_code == 403
+    guest_enter(guest, url, link["password"], sent)
+    r = guest.get(url + "?luces=1&stage=rave", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == f"/mixlight/vista-previa/?enlace={token}&stage=rave"
+    r = guest.get(url + "?luces=1&stage=//mal.example", follow_redirects=False)
+    assert r.headers["location"] == f"/mixlight/vista-previa/?enlace={token}"
+    page = guest.get(f"/mixlight/vista-previa/?enlace={token}").text
+    assert "noindex" in page
+    assert guest.get(f"{url}api/sessions").json()[0]["lights_url"].endswith(f"?enlace={token}")
+    d = guest.get(f"{url}api/lights").json()
+    assert d["shared"] and "mine" not in d and "waves" not in d["mix"] and d["audio_url"] == f"/s/{token}/audio/{sid}"
+    guest.get(f"{url}api/lights")                                      # recargar no gasta otra visita
+    assert c.get(f"/api/v1/sessions/{sid}/shares").json()["shares"][0]["views"] == 1
+    assert guest.get(d["audio_url"], follow_redirects=False).status_code == 302
+    assert guest.get(f"/mixlight/api/session/{sid}/clip").status_code == 404            # solo escuchar: sin vídeo
+    c.delete(f"/api/v1/shares/{link['id']}", headers={"X-Requested-With": "rkbx"})
+    assert guest.get(f"{url}api/lights").status_code == 410
+
+
+def test_video_and_share_dialogs(tmp_path, monkeypatch):
+    """Elegir tramo, escenario y forma; el MP4 sale entero (o, sin H.264 en ese navegador, lo dice)."""
+    sync_api = pytest.importorskip("playwright.sync_api")
+    c, sid, _ = _lit_session(tmp_path, monkeypatch)
+
+    def relay(route):
+        req = route.request
+        r = c.request(req.method, req.url.replace("https://mix.test", ""), content=req.post_data_buffer,
+                      headers={k: v for k, v in req.headers.items() if k in ("content-type", "x-requested-with")})
+        route.fulfill(status=r.status_code, body=r.content, content_type=r.headers.get("content-type", ""))
+
+    with sync_api.sync_playwright() as p:
+        b = None
+        for channel in ("chrome", "msedge", None):                    # el Chromium de Playwright no lleva H.264
+            try:
+                b = p.chromium.launch(**({"channel": channel} if channel else {}))
+                break
+            except Exception:  # noqa: BLE001
+                continue
+        if b is None:
+            pytest.skip("sin navegador para Playwright")
+        page = b.new_page(viewport={"width": 1200, "height": 760})
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.route("**/*", relay)
+        page.goto(f"https://mix.test/mixlight/vista-previa/?session={sid}")
+        page.wait_for_function("!document.querySelector('#play').disabled")
+        assert page.is_visible("#doShare")
+        page.click("#doVideo")
+        page.wait_for_function("document.querySelector('#vRange').textContent")
+        before = page.inner_text("#vRange")
+        assert before == "0:11 – 0:26"                                # 5 s antes del drop (compás 9)
+        page.click("#vFwd")
+        assert page.inner_text("#vRange") == "0:12 – 0:27"
+        page.check('[name=vLen][value="60"]', force=True)
+        assert page.inner_text("#vRange") == "0:00 – 0:30"            # no más de lo que dura
+        page.check('[name=vLen][value="15"]', force=True)
+        page.check("[name=vShape][value=square]", force=True)
+        page.select_option("#vStage", "habitacion")
+        assert page.eval_on_selector("#vCanvas", "c => [c.width, c.height]") == [540, 540]
+        # El contenedor MP4, con muestras de mentira: cajas en orden y posiciones que apuntan a su sitio
+        got = page.evaluate("""async () => {
+          const { mp4 } = await import("../static/video.js");
+          const S = (n, d, k) => Array.from({ length: n }, (_, i) => ({ data: new Uint8Array(10 + i % 5).fill(k), key: i % 60 === 0, ts: Math.round(i * d * 1e6) }));
+          const blob = mp4({ w: 1080, h: 1920, fps: 30, seconds: 3, V: { samples: S(90, 1 / 30, 7), desc: new Uint8Array([1, 2, 3]) }, A: { samples: S(141, 1024 / 48000, 9), desc: null } });
+          const b = new Uint8Array(await blob.arrayBuffer()), v = new DataView(b.buffer), top = [], stco = [];
+          const walk = (at, end, deep) => { while (at < end) { const n = v.getUint32(at), t = String.fromCharCode(...b.slice(at + 4, at + 8)); if (!deep) top.push(t);
+            if (["moov", "trak", "mdia", "minf", "stbl"].includes(t)) walk(at + 8, at + n, true);
+            if (t === "stco") stco.push(Array.from({ length: v.getUint32(at + 12) }, (_, i) => b[v.getUint32(at + 16 + 4 * i)])); at += n; } return at; };
+          return [top, stco, walk(0, b.length, false) === b.length]; }""")
+        assert got == [["ftyp", "moov", "mdat"], [[7, 7, 7], [9, 9, 9]], True]
+        page.click("#vMake")
+        page.wait_for_function("!document.querySelector('#vResult').hidden || !document.querySelector('#vMsg').hidden", timeout=120000)
+        assert page.is_visible("#vResult") or "Chrome" in page.inner_text("#vMsg")
+        if page.is_visible("#vResult"):
+            assert page.inner_text("#vSize").startswith("MP4 · 1080 × 1080 · 15 s")
+        page.click("#vClose")
+        page.click("#doShare")
+        page.wait_for_function("document.querySelectorAll('#lDays option').length === 3")
+        page.fill("#lGuests", "ana@example.com")
+        page.check("#lDecl")
+        page.click("#lCreate")
+        page.wait_for_selector("#lDone:visible")
+        assert "?luces=1&stage=habitacion" in page.input_value("#lUrl")
+        b.close()
+    assert not errors
+
+
 def test_dj_and_crowd_views_only_turn_the_camera(client):
     """«Ver como DJ» / «Ver como espectador»: los ojos no se mueven del sitio, solo gira la mirada."""
     sync_api = pytest.importorskip("playwright.sync_api")

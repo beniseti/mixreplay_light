@@ -220,6 +220,23 @@ def test_editor_api_is_delegated_and_audio_served_with_ranges(server, tmp_path):
     assert _req(server, "GET", "/api/nada")[0] == 404
 
 
+def test_clip_of_a_session_for_the_video(server, tmp_path, monkeypatch):
+    """El tramo elegido de la grabación, en WAV, para hacer el vídeo de la vista previa."""
+    import io
+    import numpy as np
+    sf = pytest.importorskip("soundfile")
+    from rkbx_lights.editor_api import EditorApi
+    j = tmp_path / "session-1.json"
+    j.write_text(json.dumps({"audio": {"file": "session-1.flac"}}), encoding="utf-8")
+    sf.write(tmp_path / "session-1.flac", np.repeat(np.arange(20, dtype="int16") * 1000, 8000), 8000, subtype="PCM_16")
+    monkeypatch.setattr(EditorApi, "_session_files", lambda self, sid: (j, j) if sid == "session-1" else None)
+    st, h, body = _req(server, "GET", "/api/session/session-1/clip?start=3&length=2")
+    data, rate = sf.read(io.BytesIO(body), dtype="int16")
+    assert st == 200 and h["Content-Type"] == "audio/wav" and len(data) == 2 * rate and data[0] == 3000
+    assert _req(server, "GET", "/api/session/session-1/clip?start=99")[0] == 400
+    assert _req(server, "GET", "/api/session/otra/clip")[0] == 404
+
+
 def test_manager_starts_one_web_server(library, tmp_path):
     from rkbx_practice.library.anlz import BeatGridCache
     from rkbx_lights.manager import LightsManager

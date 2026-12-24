@@ -22,7 +22,7 @@
 //
 // Devuelve:
 //   setLayout(layout)       nuevo montaje (redibuja; los efectos en marcha siguen si no cambian las zonas)
-//   applyCommand(cmd)       aplica un comando de luces (mismo JSON que el ESP32) con fx.js
+//   applyCommand(cmd, now)  aplica un comando de luces (mismo JSON que el ESP32) con fx.js
 //   setColors(fn | null)    colores fijos: fn(strip, led, zone) → [r,g,b] 0..255 (null = los efectos)
 //   setView("3d" | "top")   cambia de vista;  zoomBy(f), fit(), zoom (getter: 1 = la sala entera)
 //   setPov("dj" | "crowd" | null)   desde los ojos del DJ o de un espectador: posición fija, arrastrar
@@ -30,6 +30,9 @@
 //   select(selection, focus), selection(), focus()
 //   rotateSelection(deg)    gira lo elegido (tiras, cabina, altavoces)
 //   snapshot(w, h)          foto de la sala en 3D (un <canvas>), sin rótulos ni placas
+//   film()                  cámara de cine para hacer un vídeo: mientras dura, la escena no se dibuja sola →
+//                           {size(w, h), frame(now, shot, p) → <canvas>, end()}; shot = "room" | "crowd" | "dj",
+//                           p = 0..1 a lo largo del vídeo (la cámara se mueve un poco)
 //   resize()                recalcular el tamaño (también se hace solo con ResizeObserver)
 //   fx                      el LightFx interno (estado de los efectos)
 //   dispose()               libera WebGL y quita los eventos
@@ -357,6 +360,7 @@ export function createStage(target, layout, opts = {}) {
         cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
         cone.position.copy(a);
         if (tx) cone.scale.setScalar(0.35);
+        cone.userData.arrow = true;                    // la flecha del cable de datos: es del editor
         stripGroup.add(cone);
       }
       for (let i = 0; i < s.leds; i++) {
@@ -479,9 +483,10 @@ export function createStage(target, layout, opts = {}) {
   }
 
   // Desde los ojos de alguien solo se ve la sala: fuera rótulos, placas y cables.
+  let filming = false, filmPose = {};                  // film(): la escena solo se dibuja cuando se le pide
   function hideExtras(hide = !!pov) {
     itemGroup.children.forEach((m) => { m.visible = !hide || m.userData.kind === "object"; });
-    for (const g of [stripGroup, itemGroup]) g.traverse((m) => { if (m.isSprite) m.visible = !hide; });
+    for (const g of [stripGroup, itemGroup]) g.traverse((m) => { if (m.isSprite || m.userData.arrow) m.visible = !hide; });
   }
 
   function setLayout(layout2) {
@@ -493,11 +498,13 @@ export function createStage(target, layout, opts = {}) {
     buildRoom();
     buildStrips();
     if (pov === "dj" && !boothObj()) setPov(null); else if (pov) placePov();
+    filmPose = {};
   }
 
   // --- vista --------------------------------------------------------------------------------------
   function size() { return [Math.max(1, container.clientWidth), Math.max(1, container.clientHeight)]; }
   function resize() {
+    if (filming) return;
     const [w, h] = size();
     renderer.setSize(w, h, false);
     persp.aspect = w / h;
@@ -921,6 +928,7 @@ export function createStage(target, layout, opts = {}) {
     if (disposed) return;
     raf = requestAnimationFrame(frame);
     if (controls) controls.update();
+    if (filming) return;
     // En la vista desde arriba los puntos no escalan solos con el zoom: tamaño en píxeles.
     if (camera === ortho) {
       const pxPerM = size()[1] / (2 * orthoBase / ortho.zoom) * renderer.getPixelRatio();
@@ -974,6 +982,72 @@ export function createStage(target, layout, opts = {}) {
     return out;
   }
 
+  // --- cámara de cine (vídeo de la vista previa) ---------------------------------------------------
+  function roomPose(cam) {                             // la sala entera; en vertical, más cerca y recortando los lados
+    const [W, D] = stageSize(L), tall = cam.aspect < 0.8, top = Math.max(2.4, Number(L.stage && L.stage.height_m) || 3.2);
+    const eye = new THREE.Vector3(W / 2, top * 0.25, D * (tall ? 0.42 : 0.5)), big = W > 6, dir = tall && big ? [0.4, 0.92] : tall ? [0.6, 0.8] : [0.5, 0.87], wide = tall ? (big ? 2.1 : 1.35) : 1.02;
+    const corners = [[0, 0, 0], [W, 0, 0], [0, 0, D], [W, 0, D], [0, top, 0], [W, top, 0]];
+    let m = 1;
+    for (; m < 200; m *= 1.03) {
+      cam.position.set(eye.x, eye.y + m * dir[0], eye.z + m * dir[1]);
+      cam.lookAt(eye);
+      cam.updateMatrixWorld();
+      if (corners.every((c) => { const v = new THREE.Vector3(...c), q = v.clone().applyMatrix4(cam.matrixWorldInverse); v.project(cam); return q.z < 0 && Math.abs(v.x) < wide && Math.abs(v.y) < 1.02; })) break;
+    }
+    return { eye, m, dir };
+  }
+  function film() {
+    const cam = new THREE.PerspectiveCamera(45, 1, 0.05, 300), ratio = renderer.getPixelRatio();
+    const parts = () => ["walls", "grid", "front"].map((n) => roomGroup.getObjectByName(n));
+    const was = parts().map((g) => g && g.visible);
+    filming = true; filmPose = {};
+    Object.values(povBtn).forEach((b) => { b.hidden = true; });
+    renderer.setPixelRatio(1);
+    coreMat.sizeAttenuation = haloMat.sizeAttenuation = true;
+    coreMat.size = 0.1; haloMat.size = 0.75;
+    coreMat.needsUpdate = haloMat.needsUpdate = true;
+    return {
+      size(w, h) { renderer.setSize(w, h, false); cam.aspect = w / h; filmPose = {}; },
+      frame(now, shot, p) {
+        const [walls, grid, front] = parts(), b = boothPose();
+        if (shot === "dj" && !b) shot = "room";
+        if (walls) walls.visible = true;
+        if (grid) grid.visible = false;
+        if (front) front.visible = shot !== "room";
+        hideExtras(true);
+        cam.fov = shot === "room" ? 45 : cam.aspect < 0.8 ? 84 : POV_FOV;
+        cam.updateProjectionMatrix();
+        // el brillo, en proporción a lo lejos que quedan las tiras: ni hilos en una sala grande ni manchas en un cuarto
+        const glowK = (k, a, b) => { k = Math.max(a, Math.min(b, k)); coreMat.size = 0.1 * k; haloMat.size = 0.75 * k; };
+        glowK(Math.max(...stageSize(L)) / 10, 0.65, 1);
+        if (shot === "room") {
+          const q = filmPose.room || (filmPose.room = roomPose(cam)), a = (p - 0.5) * 0.3, m = q.m * (1.03 - 0.09 * p);
+          glowK(m / 12, 0.85, 2.2);
+          cam.position.set(q.eye.x + Math.sin(a) * m * q.dir[1], q.eye.y + m * q.dir[0], q.eye.z + Math.cos(a) * m * q.dir[1]);
+          cam.lookAt(q.eye);
+        } else {
+          const [W, D] = stageSize(L), c = crowdSpot(), turn = (p - 0.5) * 0.26, back = b ? b.d / 2 + 0.45 : 0;
+          if (shot === "dj") cam.position.set(clampIn(b.x - b.fx * back, W), EYE + b.y, clampIn(b.z - b.fz * back, D));
+          else cam.position.set(c.x, EYE, c.z);
+          cam.rotation.set(shot === "dj" ? -0.12 : 0.02, (shot === "dj" ? Math.atan2(-b.fx, -b.fz) : c.b ? Math.atan2(c.x - c.b.x, c.z - c.b.z) : 0) + turn, 0, "YXZ");
+        }
+        paint(now);
+        renderer.render(scene, cam);
+        return canvas;                                 // copiarlo en el mismo turno: el búfer no se conserva
+      },
+      end() {
+        filming = false;
+        parts().forEach((g, i) => { if (g) g.visible = was[i]; });
+        hideExtras();
+        coreMat.size = 0.1; haloMat.size = 0.75;
+        coreMat.needsUpdate = haloMat.needsUpdate = true;
+        renderer.setPixelRatio(ratio);
+        povBtn.exit.hidden = !pov;
+        resize();
+      },
+    };
+  }
+
   const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => resize()) : null;
   if (ro) ro.observe(container); else window.addEventListener("resize", resize);
 
@@ -985,10 +1059,10 @@ export function createStage(target, layout, opts = {}) {
   return {
     setLayout,
     getLayout: () => L,
-    applyCommand: (cmd) => fx.apply(cmd),
+    applyCommand: (cmd, now) => fx.apply(cmd, now),
     setColors: (fn) => { colorFn = fn || null; },
     partColors: () => { colorFn = (_s, _l, z) => { const h = partColor(z); return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }; },
-    setView, fit, zoomBy, setPov, snapshot,
+    setView, fit, zoomBy, setPov, snapshot, film,
     get pov() { return pov; },
     get eye() { return { x: persp.position.x, y: persp.position.y, z: persp.position.z, yaw, pitch }; },
     get zoom() { return zoomLevel(); },

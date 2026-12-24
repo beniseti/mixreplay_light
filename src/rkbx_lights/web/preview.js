@@ -6,6 +6,8 @@
 
 import { createStage } from "./stage3d.js";
 import { EXAMPLE_STAGES, fillDefaults, loadStage, pickedStage } from "./layout.js";
+import { setupVideo } from "./preview-video.js";
+import { setupLink } from "./preview-share.js";
 
 const $ = (s) => document.querySelector(s);
 const EN = {
@@ -24,8 +26,40 @@ const EN = {
   "Subir mi sesión": "Upload my set", "Así queda tu sesión.": "This is your set.",
   "Las luces han salido solas del audio. Con Mixlight siguen lo que pinchas en directo.":
     "The lights came straight from the audio. With Mixlight they follow what you play live.",
-  "Son las luces con las que la grabaste. Solo la ves tú.": "These are the lights you recorded it with. Only you can see it.",
+  "Son las luces con las que la grabaste. Solo la ves tú y a quien se la compartas.": "These are the lights you recorded it with. Only you and the people you share it with can see it.",
   "Sin música": "No music", "Subir otra": "Upload another", "Configurar el controlador": "Configure the controller",
+  "Tu montaje": "Your setup", "Tus escenarios": "Your stages", "Ejemplos": "Examples",
+  "Sesión compartida contigo.": "A set shared with you.",
+  "Solo para escuchar y ver aquí. No reenvíes el enlace.": "Only to listen to and watch here. Please don't forward the link.",
+  "Ver la revisión de la mezcla": "See the mix review", "Este enlace ya no está disponible": "This link is no longer available",
+  // vídeo
+  "Crear vídeo": "Create video", "Vídeo para tus historias": "Video for your stories", "Tema": "Track", "Tema sin nombre": "Untitled track",
+  "Tramo": "Part", "Duración": "Length", "Formato": "Format", "Cámara": "Camera", "Historia": "Story", "Cuadrado": "Square", "Horizontal": "Landscape",
+  "Toda la sala": "Whole room", "Desde el público": "From the crowd", "Desde la cabina": "From the booth",
+  "Enseñar el nombre del tema": "Show the track name", "Ver el tramo": "Play this part", "Parar": "Stop", "Cancelar": "Cancel", "Cerrar": "Close",
+  "Arrastra el recuadro para elegir el tramo. Los drops van en naranja.": "Drag the box to choose the part. Drops are in orange.",
+  "Se hace en tu navegador: deja esta pestaña a la vista hasta que acabe.": "It is made in your browser: keep this tab visible until it finishes.",
+  "Si la música no es tuya, la red social puede silenciar el vídeo.": "If the music isn't yours, the social network may mute the video.",
+  "Compartir vídeo": "Share video", "Descargar": "Download", "Hacer otro": "Make another",
+  "Para subirlo a una historia desde el ordenador, descárgalo y pásalo al móvil.": "To post it as a story from a computer, download it and send it to your phone.",
+  "Parte del tema": "Part of the track", "Un segundo antes": "One second earlier", "Un segundo después": "One second later",
+  "Este navegador no puede crear vídeos. Prueba con Chrome o Edge actualizados.": "This browser can't create videos. Try an up-to-date Chrome or Edge.",
+  "No se pudo crear el vídeo: {error}": "Could not create the video: {error}",
+  "No se pudo compartir. Descárgalo y súbelo tú.": "Could not share it. Download it and post it yourself.",
+  "Chorus": "Chorus", "Up": "Up", "Down": "Down", "Bridge": "Bridge",
+  // enlace
+  "Compartir": "Share", "Compartir la sesión con sus luces": "Share the set with its lights",
+  "Es un enlace privado: cada invitado entra con la contraseña y un código que le llega a su correo. Puede ver y escuchar la sesión, no descargarla.":
+    "It is a private link: each guest gets in with the password and a code sent to their email. They can watch and listen to the set, not download it.",
+  "Correos de los invitados, separados por comas. Como mucho": "Guests' email addresses, separated by commas. At most", "Caduca en": "Expires in",
+  "1 día": "1 day", "{n} días": "{n} days",
+  "Declaro bajo mi responsabilidad que tengo los derechos o licencias de las pistas de esta sesión y que la comparto solo para una revisión privada, no para difundirla.":
+    "I declare under my own responsibility that I hold the rights or licences for the tracks in this session and that I share it only for a private review, not to distribute it.",
+  "Crear enlace": "Create link", "Enlace creado. Envía a cada invitado el enlace y la contraseña.": "Link created. Send each guest the link and the password.",
+  "La contraseña solo se enseña ahora.": "The password is only shown now.", "Contraseña:": "Password:",
+  "Copiar enlace y contraseña": "Copy link and password", "Copiado": "Copied", "Enlace": "Link",
+  "Puedes anular el enlace cuando quieras en «Mi cuenta».": "You can cancel the link at any time in “My account”.",
+  "Los enlaces privados son de los planes de pago de MixReplay.": "Private links are part of MixReplay's paid plans.", "Ver los planes": "See the plans",
 };
 let LANG = "es";
 const t = (s) => (LANG === "en" && EN[s]) || s;
@@ -36,7 +70,7 @@ const BG = new Set(["color", "off", "pulse", "breathe", "alternate", "chase", "w
 async function api(path) {
   const r = await fetch("../api/" + path, { credentials: "same-origin" });
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d.error || d.detail || r.statusText);
+  if (!r.ok) throw Object.assign(new Error(d.error || d.detail || r.statusText), { status: r.status });
   return d;
 }
 
@@ -64,7 +98,7 @@ function prepare(payload) {
   const audio = session.audio || {};
   const audioOff = audio.started_at ? (Date.parse(audio.started_at) - started) / 1000 : 0;
   const duration = Math.max(rows.length ? rows.at(-1)[0] : 0, audio.duration_s ? audio.duration_s + audioOff : 0);
-  return { rows, ts: rows.map((r) => r[0]), col, own: !!payload.own, decks, tracks, loads, duration, audioOff, audio_url: payload.audio_url,
+  return { rows, ts: rows.map((r) => r[0]), col, own: !!payload.own, decks, tracks, loads, duration, audioOff, audioLen: audio.duration_s || 0, audio_url: payload.audio_url,
     transitions: (session.transitions || []).map((x) => ({ a: (Date.parse(x.start) - started) / 1000, b: (Date.parse(x.end) - started) / 1000 })) };
 }
 // Secciones aproximadas para el rótulo: las frases del análisis (la estructura completa la calcula Python).
@@ -111,11 +145,13 @@ function now() {
   return P.playing ? P.pos0 + (performance.now() - P.clock0) / 1000 : P.pos0;
 }
 // `at`: beat en el que se manda, si es más tarde que el del evento (engancharse a mitad)
-function fire(e, bpm, label, at) {
+function command(e, bpm, at) {
   const cmd = { fx: e.fx };
   if (at != null && e.beat != null && BEAT.has(e.fx)) cmd.phase = LEVELS.has(e.fx) ? Math.max(0, at - e.beat) : at - Math.floor(at);
   for (const [k, v] of Object.entries(e.params || {})) cmd[k] = v === "live" ? Math.round(bpm * 10) / 10 : v;
-  if (P.stage) P.stage.applyCommand(cmd);
+  return cmd;
+}
+function name(e, cmd, label) {
   if (WEB) P.lastFx = NAMES[e.fx] || e.fx;                  // en la web, solo el nombre del efecto
   else P.lastFx = `${e.fx}${cmd.color ? " · " + cmd.color : ""}${cmd.zones && cmd.zones !== "all" ? " · " + cmd.zones : ""}`;
   if (label) P.lastFx += ` — ${label}`;
@@ -133,6 +169,38 @@ function pickLead(decks, prev) {
     if (tied.length > 1 && tied.every((d) => d[band] != null)) tied = highest(tied, (d) => d[band]);
   }
   return tied.find((d) => d.n === prev) || tied[0];
+}
+// Avanza el estado `T` ({lead, leadKey, lastBeat}) hasta el segundo `s` y manda con `emit(cmd, e, rótulo)` los
+// efectos que tocan. Lo usan la página (T = P) y el vídeo, que tiene su propio reloj.
+function advance(T, s, playing, emit) {
+  const D = P.data, decks = Array.from({ length: D.decks }, (_, i) => deckAt(i + 1, s)), lead = pickLead(decks, T.lead);
+  const tr = lead && lead.load ? D.tracks[lead.load.path] : null, key = lead ? `${lead.n}|${lead.load ? lead.load.path : ""}` : null;
+  const out = { decks, lead, bpm: lead && lead.bpm || 120, section: "", known: false };
+  if (tr && tr.timeline.length && tr.beats.length && lead.pos != null) {
+    const b = timeBeat(tr.beats, lead.pos), bpm = D.own ? bpmAt(tr.beats, b) : bpmOf(tr.beats);
+    if (key !== T.leadKey || T.lastBeat == null || b < T.lastBeat || b - T.lastBeat > 8) {
+      // Cambio de deck/tema o salto: se engancha con el último efecto de fondo (como engine.py).
+      const e = tr.timeline.filter((x) => x.beat <= b && BG.has(x.fx)).at(-1) || FALLBACK;
+      emit(command(e, bpm, b), e);
+    } else if (playing) {
+      for (const e of tr.timeline) if (e.beat > T.lastBeat && e.beat <= b) emit(command(e, bpm), e);
+      // Cada compás, BPM y fase reales, como hace la app en directo
+      if (Math.floor((b - 1) / 4) !== Math.floor((T.lastBeat - 1) / 4)) emit({ fx: "sync", bpm, phase: b - Math.floor(b) });
+    }
+    T.lastBeat = b;
+    const sec = tr.sections.filter((x) => x.start <= b).at(-1);
+    Object.assign(out, { bpm, section: sec ? sec.label : "", known: true });
+  } else if (lead) {
+    // Tema sin efectos en la sesión: el efecto básico al BPM del deck (nunca a oscuras mientras suena).
+    const e = { ...FALLBACK, params: { ...FALLBACK.params, bpm: out.bpm } };
+    if (T.leadKey !== key) emit(command(e, out.bpm), e, t("efecto básico"));
+    T.lastBeat = null;
+  } else {
+    if (T.leadKey !== key) emit({ fx: "twinkle", color: "#26262B", density: 0.05 });
+    T.lastBeat = null;
+  }
+  T.lead = lead ? lead.n : null; T.leadKey = key;
+  return out;
 }
 // Qué efecto hay en cada momento de la sesión: [{t, fx}], una entrada por cambio (la misma lógica que `step`).
 const BEAT = new Set(["pulse", "alternate", "chase", "wave", "twinkle", "melody", "kicks"]), LEVELS = new Set(["melody", "kicks"]);
@@ -166,38 +234,10 @@ function effectPlan() {
 function step() {
   if (!P.data) return;
   const tnow = Math.max(0, Math.min(P.data.duration, now()));
-  const decks = Array.from({ length: P.data.decks }, (_, i) => deckAt(i + 1, tnow));
-  const lead = pickLead(decks, P.lead);
-  const tr = lead && lead.load ? P.data.tracks[lead.load.path] : null;
-  const key = lead ? `${lead.n}|${lead.load ? lead.load.path : ""}` : null;
-  if (tr && tr.timeline.length && tr.beats.length && lead.pos != null) {
-    const b = timeBeat(tr.beats, lead.pos), bpm = P.data.own ? bpmAt(tr.beats, b) : bpmOf(tr.beats);
-    if (key !== P.leadKey || P.lastBeat == null || b < P.lastBeat || b - P.lastBeat > 8) {
-      // Cambio de deck/tema o salto: se engancha con el último efecto de fondo (como engine.py).
-      const bg = tr.timeline.filter((e) => e.beat <= b && BG.has(e.fx)).at(-1);
-      fire(bg || FALLBACK, bpm, null, b);
-    } else if (P.playing) {
-      for (const e of tr.timeline) if (e.beat > P.lastBeat && e.beat <= b) fire(e, bpm);
-      // Cada compás, BPM y fase reales, como hace la app en directo
-      if (P.stage && Math.floor((b - 1) / 4) !== Math.floor((P.lastBeat - 1) / 4)) P.stage.applyCommand({ fx: "sync", bpm, phase: b - Math.floor(b) });
-    }
-    P.lastBeat = b;
-    const sec = tr.sections.filter((s) => s.start <= b).at(-1);
-    $("#nowTrack").textContent = `${lead.load.artist ? lead.load.artist + " — " : ""}${lead.load.title || ""}`;
-    $("#nowSection").textContent = `${P.data.own ? "" : `${t("deck")} ${lead.n} · `}${sec ? t(sec.label) : ""} · ${Math.round(bpm)} BPM`;
-  } else if (lead) {
-    // Tema sin efectos en la sesión: el efecto básico al BPM del deck (nunca a oscuras mientras suena).
-    const bpm = lead.bpm || 120;
-    if (P.leadKey !== key) fire({ ...FALLBACK, params: { ...FALLBACK.params, bpm } }, bpm, t("efecto básico"));
-    P.lastBeat = null;
-    $("#nowTrack").textContent = lead.load ? `${lead.load.artist ? lead.load.artist + " — " : ""}${lead.load.title || ""}` : "";
-    $("#nowSection").textContent = `${t("deck")} ${lead.n} · ${Math.round(bpm)} BPM`;
-  } else {
-    if (P.leadKey !== key && P.stage) P.stage.applyCommand({ fx: "twinkle", color: "#26262B", density: 0.05 });
-    P.lastBeat = null;
-    $("#nowTrack").textContent = ""; $("#nowSection").textContent = "";
-  }
-  P.lead = lead ? lead.n : null; P.leadKey = key;
+  const { decks, lead, bpm, section, known } = advance(P, tnow, P.playing, (cmd, e, label) => { if (P.stage) P.stage.applyCommand(cmd); if (e) name(e, cmd, label); });
+  const l = lead && lead.load;
+  $("#nowTrack").textContent = l ? `${l.artist ? l.artist + " — " : ""}${l.title || ""}` : "";
+  $("#nowSection").textContent = !lead ? "" : `${known && P.data.own ? "" : `${t("deck")} ${lead.n} · `}${known ? `${section ? t(section) : ""} · ` : ""}${Math.round(bpm)} BPM`;
   $("#nowFx").textContent = P.lastFx;
   $("#clock").textContent = `${Math.floor(tnow / 60)}:${String(Math.floor(tnow % 60)).padStart(2, "0")}`;
   $("#decks").replaceChildren(...(P.data.own ? [] : decks).map((d) => {
@@ -209,7 +249,7 @@ function step() {
   drawScrub(tnow);
   if (P.playing && tnow >= P.data.duration) pause();
 }
-function loop() { step(); requestAnimationFrame(loop); }
+function loop() { if (!P.filming) step(); requestAnimationFrame(loop); }
 function play() {
   if (!P.data) return;
   P.playing = true; P.lastBeat = null; P.leadKey = null;
@@ -274,7 +314,8 @@ $("#scrub").addEventListener("pointerleave", () => { tip.hidden = true; });
 async function openSession(id) {
   pause();
   $("#empty").hidden = false; $("#empty").textContent = t("Cargando…");
-  const payload = await api("session/" + encodeURIComponent(id));
+  const payload = await api(SHARED ? `../../s/${encodeURIComponent(SHARED)}/api/lights` : "session/" + encodeURIComponent(id));
+  P.id = id;
   P.data = prepare(payload);
   P.data.plan = effectPlan();
   P.audioOk = false; P.pos0 = 0;
@@ -284,15 +325,25 @@ async function openSession(id) {
   } else audio.removeAttribute("src");
   $("#empty").hidden = true; $("#play").disabled = false;
   if (WEB) invite(P.data.own, !!payload.mine);
+  $("#doVideo").hidden = !!SHARED || !P.stage; $("#doShare").hidden = !(WEB && payload.mine);
   const first = P.data.loads[0]; seek(first ? Math.max(0, first.t) : 0);
 }
 // En la web: invitar a subir una sesión propia (hace falta cuenta) y, si ya es la suya, al controlador.
 // `own`: audio de la prueba «Con tu sesión»; `mine`: sesión grabada con la app y subida a su cuenta
+// `SHARED`: enlace privado de otra persona (?enlace=…): solo esa sesión, solo para verla y escucharla
 let WEB = false, NAMES = {};
+const SHARED = new URLSearchParams(location.search).get("enlace");
 function invite(own, mine) {
   $("#invite").hidden = false;
+  if (SHARED) {
+    $("#inviteTitle").textContent = t("Sesión compartida contigo.");
+    $("#inviteText").textContent = t("Solo para escuchar y ver aquí. No reenvíes el enlace.");
+    $("#inviteAlt").textContent = t("Ver la revisión de la mezcla"); $("#inviteAlt").href = `../../s/${encodeURIComponent(SHARED)}/`;
+    $("#inviteGo").textContent = t("Subir mi sesión");
+    return;
+  }
   $("#inviteTitle").textContent = t(own || mine ? "Así queda tu sesión." : "¿Cómo quedaría tu sesión?");
-  $("#inviteText").textContent = t(mine ? "Son las luces con las que la grabaste. Solo la ves tú." : own ? "Las luces han salido solas del audio. Con Mixlight siguen lo que pinchas en directo."
+  $("#inviteText").textContent = t(mine ? "Son las luces con las que la grabaste. Solo la ves tú y a quien se la compartas." : own ? "Las luces han salido solas del audio. Con Mixlight siguen lo que pinchas en directo."
     : "Sube una grabación y la ves aquí con sus luces. Gratis, solo necesitas una cuenta.");
   const go = $("#inviteGo"), alt = $("#inviteAlt");
   go.textContent = t(own || mine ? "Configurar el controlador" : "Subir mi sesión"); go.href = own || mine ? "../tienda/" : "../prueba/";
@@ -303,20 +354,32 @@ async function init() {
   try { info = await api("info"); } catch { /* sin API: modo nube */ }
   LANG = info.lang === "en" ? "en" : "es"; document.documentElement.lang = LANG;
   for (const n of document.querySelectorAll("[data-t]")) n.textContent = t(n.textContent.trim());
+  for (const n of document.querySelectorAll("[data-tl]")) n.setAttribute("aria-label", t(n.dataset.tl));
   const demo = info.mode !== "local";
   WEB = demo;
   if (demo) invite(false);
   api("catalog").then((c) => { for (const e of c.effects) NAMES[e.id] = e.name[LANG] || e.name.es; }).catch(() => {});
-  const layout = demo ? await loadStage(pickedStage()).catch(() => null) : await api("layout").catch(() => null);
+  // En el PC, tu montaje; en la web, el de ejemplo elegido o uno guardado (?stage=<id>)
+  const example = (id) => EXAMPLE_STAGES.some(([k]) => k === id), asked = new URLSearchParams(location.search).get("stage");
+  const getStage = async (id) => (id === "mio" ? api("layout") : example(id) ? loadStage(id) : fillDefaults((await api("stages/" + encodeURIComponent(id))).layout));
+  let first = demo ? pickedStage() : "mio", layout = null;
+  if (demo && asked && !example(asked)) { layout = await getStage(asked).catch(() => null); if (layout) first = asked; }
+  if (!layout) layout = await getStage(first).catch(() => null);
   const lay = fillDefaults((layout && layout.layout ? layout.layout : layout) || {});
   if (lay) P.stage = createStage($("#stage"), lay, { view: "3d", editable: false, showBoards: false, labels: false,
     text: { asDj: t("Ver como DJ"), asCrowd: t("Ver como espectador"), exitPov: t("Salir de esta vista") } });
-  if (demo && P.stage) {                                  // la web: elegir entre los escenarios de ejemplo
-    const pick = $("#stages"); pick.hidden = false; pick.setAttribute("aria-label", t("Escenario"));
-    for (const [id, name] of EXAMPLE_STAGES) pick.append(new Option(t(name), id));
-    pick.value = pickedStage();
+  if (P.stage) {                                          // los escenarios de ejemplo y los tuyos
+    const pick = $("#stages"), group = (label, list) => { const g = document.createElement("optgroup"); g.label = label; g.append(...list.map(([id, n]) => new Option(n, id))); return g; };
+    pick.hidden = false; pick.setAttribute("aria-label", t("Escenario"));
+    if (!demo) pick.append(new Option(t("Tu montaje"), "mio"));
+    const saved = demo && !SHARED ? (await api("stages").catch(() => ({}))).stages || [] : [];
+    if (demo && !example(first) && !saved.some((x) => x.id === first)) saved.push({ id: first, name: t("Escenario") });
+    if (saved.length) pick.append(group(t("Tus escenarios"), saved.map((x) => [x.id, x.name || t("Escenario")])));
+    const examples = EXAMPLE_STAGES.map(([id, n]) => [id, t(n)]);
+    if (saved.length) pick.append(group(t("Ejemplos"), examples)); else pick.append(...examples.map(([id, n]) => new Option(n, id)));
+    pick.value = first;
     pick.addEventListener("change", async () => {
-      const id = pick.value, next = await loadStage(id).catch(() => null);
+      const id = pick.value, next = await getStage(id).then((x) => fillDefaults(x.layout || x)).catch(() => null);
       if (!next || pick.value !== id) return;
       P.stage.setPov(null); P.stage.setLayout(next); P.stage.fit();
       P.leadKey = undefined; P.lastBeat = null;           // vuelve a poner el efecto que toca
@@ -324,7 +387,12 @@ async function init() {
   }
   let view = "3d";
   $("#view").addEventListener("click", () => { view = view === "3d" ? "top" : "3d"; P.stage && P.stage.setView(view); $("#view").textContent = t(view === "3d" ? "Vista desde arriba" : "Vista 3D"); });
-  const list = await api("sessions").catch(() => []);
+  const video = setupVideo({ P, t, stage: () => P.stage, advance, seek, play, pause, now, web: WEB, stages: $("#stages"),
+    reset: () => { P.leadKey = undefined; P.lastBeat = null; } });
+  const link = setupLink({ t, session: () => P.id, stage: () => $("#stages").value });
+  $("#doVideo").addEventListener("click", video);
+  $("#doShare").addEventListener("click", () => { pause(); link(); });
+  const list = SHARED ? [{ id: "shared" }] : await api("sessions").catch(() => []);
   const sel = $("#sessions");
   for (const s of list) {
     const o = document.createElement("option"); o.value = s.id;
@@ -333,7 +401,7 @@ async function init() {
   }
   sel.addEventListener("change", () => openSession(sel.value));
   $("#play").addEventListener("click", () => (P.playing ? pause() : play()));
-  window.addEventListener("keydown", (ev) => { if (ev.code === "Space" && P.data) { ev.preventDefault(); P.playing ? pause() : play(); } });
+  window.addEventListener("keydown", (ev) => { if (ev.code === "Space" && P.data && !document.querySelector("dialog[open]")) { ev.preventDefault(); P.playing ? pause() : play(); } });
   if (!list.length) {
     $("#empty").hidden = false;
     $("#empty").textContent = info.mode === "local" ? t("No hay sesiones con luces todavía. Graba una sesión con Mixlight instalado y aparecerá aquí.")
@@ -341,7 +409,14 @@ async function init() {
     sel.hidden = true;
   } else {
     const want = new URLSearchParams(location.search).get("session");
-    await openSession(list.some((s) => s.id === want) ? want : list[0].id);
+    if (SHARED) sel.hidden = true;
+    try { await openSession(list.some((s) => s.id === want) ? want : list[0].id); }
+    catch (e) {
+      if (!SHARED) throw e;
+      // Aún no ha entrado con la contraseña y el código: a la puerta del enlace, que lo devuelve aquí
+      if (e.status === 403) { location.replace(`../../s/${encodeURIComponent(SHARED)}/?luces=1${asked ? "&stage=" + encodeURIComponent(asked) : ""}`); return; }
+      $("#empty").textContent = e.status === 410 || e.status === 404 ? t("Este enlace ya no está disponible") : e.message;
+    }
   }
   requestAnimationFrame(loop);
 }

@@ -34,8 +34,9 @@ from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from starlette.exceptions import HTTPException
 
-from . import i18n, mixlight_demo, mixlight_stages, seo, sources
+from . import clip, i18n, mixlight_demo, mixlight_stages, seo, sources
 from .db import CloudSession
+from .security import RateLimiter
 from .service import ServiceError
 
 WEB = Path(__file__).with_name("web")
@@ -169,9 +170,10 @@ def _send(html: str, status: int = 200) -> HTMLResponse:
     return resp
 
 
-def register(app: FastAPI, auth: Callable) -> None:
+def register(app: FastAPI, auth: Callable, client_ip: Callable[[Request], str]) -> None:
     """Añade las rutas de Mixlight. ``auth(request, db, required)`` es el de :mod:`.app`."""
     s = app.state.settings
+    limiter = RateLimiter()
     Session_ = app.state.sessionmaker
 
     def here(request: Request) -> str:
@@ -290,7 +292,7 @@ def register(app: FastAPI, auth: Callable) -> None:
             html = html.replace("{{BRAND}}", escape(s.brand_name))
             bar = top_bar(here(request), s.brand_name, wide=True)       # las páginas del PC no la llevan
             html = re.sub(r"<body[^>]*>", lambda m: m.group(0) + "\n" + bar, html, count=1)
-            private = any(request.query_params.get(k) for k in ("s", "session"))   # de alguien: con su noindex
+            private = any(request.query_params.get(k) for k in ("s", "session", "enlace"))   # de alguien: con su noindex
             if not private:
                 title, desc = EDITOR_HEAD[slug][i18n.current()]
                 html = html.replace('<meta name="robots" content="noindex">\n', "", 1)
@@ -399,6 +401,30 @@ def register(app: FastAPI, auth: Callable) -> None:
             mix = json.loads(store.read(cs.files["mixer"]["key"]).decode("utf-8"))
             return api_json({"session": service.session_json_for_review(cs), "mix": mix,
                              "audio_url": f"/demo/audio/{cs.id}" if "audio" in (cs.files or {}) else None})
+
+    @app.get(BASE + "/api/session/{sid}/clip")
+    def ml_clip(request: Request, sid: str, start: float = 0, length: float = 15):
+        """Audio del tramo elegido (WAV) para hacer el vídeo en el navegador. Solo sesiones de quien lo pide
+        y la de ejemplo; los invitados de un enlace privado solo pueden escuchar."""
+        from .db import LightDemo
+        if not limiter.allow("clip", client_ip(request), 20, 60):
+            raise ServiceError(429, "Demasiados intentos. Espera un poco.")
+        with Session_() as db:
+            user = auth(request, db, required=False)
+            if sid.startswith(mixlight_demo.PREFIX):
+                mixlight_demo.preview_session(s, db, app.state.storage, user, sid)       # comprueba que es suya
+                key = db.get(LightDemo, sid[len(mixlight_demo.PREFIX):]).key
+            else:
+                cs = _demo(db) if sid == "demo" else db.get(CloudSession, sid) if user is not None else None
+                if cs is None or (sid != "demo" and cs.user_id != user.id) or cs.status != "ready" \
+                        or "audio" not in (cs.files or {}):
+                    raise ServiceError(404, "No existe")
+                key = cs.files["audio"]["key"]
+        try:
+            data = clip.wav_clip(app.state.storage, key, start, length)
+        except ValueError as exc:
+            raise ServiceError(422, "No se pudo leer el audio de ese tramo") from exc
+        return Response(data, media_type="audio/wav", headers={"Cache-Control": "no-store"})
 
     # Todos empiezan en el escenario de ejemplo; los guardados están en api/stages (mixlight_stages.py).
     @app.get(BASE + "/api/layout")
