@@ -24,6 +24,15 @@
 
   <div class="layout2">
     <div style="display:grid;gap:18px;min-width:0">
+      <section class="panel" id="what" hidden>
+        <h2>Qué quieres comprar</h2>
+        <div class="choices two">
+          <label class="choice"><input type="radio" name="what" value="full" checked>
+            <b>Las luces completas</b><span class="small muted">Controlador, fuente, tiras LED y perfiles, preparados para enchufar.</span></label>
+          <label class="choice"><input type="radio" name="what" value="profiles">
+            <b>Solo los perfiles impresos en 3D</b><span class="small muted">Perfil y difusor, para montar tu propia tira LED de hasta 12 mm de ancho.</span></label>
+        </div>
+      </section>
       <section class="panel">
         <div class="row" style="justify-content:space-between;margin-bottom:10px">
           <h2>Tu montaje</h2>
@@ -44,7 +53,7 @@
         <p class="msg" id="layoutMsg"></p>
       </section>
 
-      <section class="panel">
+      <section class="panel" id="densityPanel">
         <h2>Distancia entre LEDs</h2>
         <p class="muted small" style="margin:-4px 0 10px">Más LEDs por metro = luz más continua y más consumo.</p>
         <div class="choices" id="densities"></div>
@@ -119,7 +128,7 @@ function say(el, text, kind) { el.textContent = text || ""; el.className = "msg"
 
 let OPTS = null, LAYOUT = null, RESULT = null, FIG = null;
 let P, MAX_PARTS, snap, partsOf, lengthOf, pieceOf, rectSides, cleanText, fitStrip;      // medidas que se pueden imprimir (figures.js)
-const state = {strip_type: null, finish: null};
+const state = {strip_type: null, finish: null, only_profiles: false};
 
 // ------------------------------------------------------------ montaje
 function setLayout(layout, source) {
@@ -136,23 +145,30 @@ function setLayout(layout, source) {
   recalc();
 }
 // ------------------------------------------------------------ montador: controladores y sus tiras
+function stripRow(s, i) {
+  const only = state.only_profiles;
+  return `<div class="strip" data-i="${i}"><div class="row">
+        <b>${only ? "Perfil" : "Tira"} ${i + 1}</b>
+        <label class="f">Forma<select data-f="shape">${Object.entries(SHAPES).map(([k, v]) => `<option value="${k}" ${k === (s.shape || "line") ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+        ${sizeFields(s)}
+        ${!only && STRAIGHT.includes(s.shape || "line") ? `<label class="f">Perfil (precio sin IVA)<select data-f="finish">${OPTS.finishes.map((f) => `<option value="${esc(f.id)}" ${f.id === (s.finish || state.finish) ? "selected" : ""}>${esc(f.label)}</option>`).join("")}</select></label>`
+          : only ? "" : `<span class="tag on">Impresa en 3D</span>`}
+        <button type="button" class="danger" data-f="del" title="Quitar" aria-label="Quitar">✕</button></div>
+        ${partsLine(s)}${s.shape === "chain" ? `<div data-chain></div>` : ""}</div>`;
+}
 function renderBuilder() {
   const max = OPTS.max_strips_per_board;
-  $("builder").innerHTML = LAYOUT.controllers.map((_, c) => {
+  // Solo perfiles: una lista, sin repartirlos entre controladores
+  $("addCtrl").hidden = $("densityPanel").hidden = state.only_profiles;
+  $("builder").innerHTML = state.only_profiles ? `<div class="ctrl">${LAYOUT.strips.map(stripRow).join("")}
+      <div class="row"><button type="button" data-addstrip="">＋ Añadir perfil</button></div></div>` : LAYOUT.controllers.map((_, c) => {
     const own = LAYOUT.strips.map((s, i) => [s, i]).filter(([s]) => s.controller === c);
     return `<div class="ctrl"><div class="row" style="justify-content:space-between">
         <h3>Controlador ${c + 1}</h3><span class="small muted">${own.length} de ${max} salidas ocupadas</span></div>
       <div class="small" data-power="${c}"></div>
       ${OPTS.mic ? `<label class="micopt"><input type="checkbox" data-mic="${c}" ${LAYOUT.controllers[c].mic === true ? "checked" : ""}>
         <span><b>Con micrófono</b> <span class="muted">Se encaja en la placa. Las luces siguen lo que suena en la sala, sin conectarse a tu programa de DJ. <a href="${PFX}/mixlight/#microfono">Cómo funciona</a></span></span></label>` : ""}
-      ${own.map(([s, i]) => `<div class="strip" data-i="${i}"><div class="row">
-        <b>Tira ${i + 1}</b>
-        <label class="f">Forma<select data-f="shape">${Object.entries(SHAPES).map(([k, v]) => `<option value="${k}" ${k === (s.shape || "line") ? "selected" : ""}>${v}</option>`).join("")}</select></label>
-        ${sizeFields(s)}
-        ${STRAIGHT.includes(s.shape || "line") ? `<label class="f">Perfil (precio sin IVA)<select data-f="finish">${OPTS.finishes.map((f) => `<option value="${esc(f.id)}" ${f.id === (s.finish || state.finish) ? "selected" : ""}>${esc(f.label)}</option>`).join("")}</select></label>`
-          : `<span class="tag on">Impresa en 3D</span>`}
-        <button type="button" class="danger" data-f="del" title="Quitar" aria-label="Quitar">✕</button></div>
-        ${partsLine(s)}${s.shape === "chain" ? `<div data-chain></div>` : ""}</div>`).join("")}
+      ${own.map(([s, i]) => stripRow(s, i)).join("")}
       <div class="row">${own.length < max ? `<button type="button" data-addstrip="${c}">＋ Añadir tira</button>` : ""}
         ${LAYOUT.controllers.length > 1 ? `<button type="button" class="danger" data-delctrl="${c}">Quitar controlador</button>` : ""}</div></div>`;
   }).join("");
@@ -184,7 +200,7 @@ function renderBuilder() {
     if (get("text")) get("text").onchange = () => { s.text = cleanText(get("text").value); fitStrip(s); redo(); };
     if (get("zones")) get("zones").onchange = () => { s.letter_zones = get("zones").value === "1"; fitStrip(s); redo(); };
     if (get("finish")) get("finish").onchange = (e) => { s.finish = e.target.value; recalc(); };
-    get("del").onclick = () => { if (LAYOUT.strips.length > 1) { LAYOUT.strips.splice(i, 1); redo(); } };
+    get("del").onclick = () => { if (LAYOUT.strips.length > 1) { LAYOUT.strips.splice(i, 1); if (state.only_profiles) dropEmpty(); redo(); } };
     get("del").disabled = LAYOUT.strips.length < 2;
     const host = el.querySelector("[data-chain]");
     if (host) { s.pieces = Array.isArray(s.pieces) && s.pieces.length ? s.pieces : FIG.exampleChain(); FIG.fitChain(s.pieces); FIG.chainEditor(host, s.pieces, PIECE, recalc); }
@@ -193,15 +209,26 @@ function renderBuilder() {
     LAYOUT.controllers[+el.dataset.mic].mic = el.checked;
     recalc();
   });
-  $("builder").querySelectorAll("[data-addstrip]").forEach((b) => b.onclick = () => { addStrip(+b.dataset.addstrip); redo(); });
+  $("builder").querySelectorAll("[data-addstrip]").forEach((b) => b.onclick = () => { addStrip(state.only_profiles ? freeController() : +b.dataset.addstrip); redo(); });
   $("builder").querySelectorAll("[data-delctrl]").forEach((b) => b.onclick = () => {
     const c = +b.dataset.delctrl, left = LAYOUT.strips.filter((s) => s.controller !== c);
     if (!left.length) return;
     LAYOUT.strips = left;
-    LAYOUT.strips.forEach((s) => { if (s.controller > c) s.controller--; });
-    LAYOUT.controllers.splice(c, 1);
+    removeController(c);
     redo();
   });
+}
+function removeController(c) {
+  LAYOUT.strips.forEach((s) => { if (s.controller > c) s.controller--; });
+  LAYOUT.controllers.splice(c, 1);
+}
+// Con solo los perfiles no se ven los controladores, pero se reparten igual: así se puede volver a las luces completas
+function dropEmpty() {
+  for (let c = LAYOUT.controllers.length - 1; c >= 0; c--) if (!LAYOUT.strips.some((s) => s.controller === c)) removeController(c);
+}
+function freeController() {
+  const c = LAYOUT.controllers.findIndex((_, k) => LAYOUT.strips.filter((s) => s.controller === k).length < OPTS.max_strips_per_board);
+  return c >= 0 ? c : LAYOUT.controllers.push({name: `Placa ${LAYOUT.controllers.length + 1}`}) - 1;
 }
 // Partes que aún caben en esta tira: 8 como mucho y 64 en todo el montaje
 function partsLine(s) {
@@ -216,8 +243,8 @@ function sizeFields(s) {
   const total = `<span class="small muted">${lengthOf(s)} cm</span>`;
   if (shape === "chain") return "";
   if (shape === "text") return `<label class="f">Texto<input type="text" data-f="text" maxlength="16" value="${esc(s.text || "")}"></label>`
-    + `<label class="f">Se ilumina<select data-f="zones"><option value="1" ${s.letter_zones !== false ? "selected" : ""}>Letra a letra</option>`
-    + `<option value="0" ${s.letter_zones === false ? "selected" : ""}>Todo el texto a la vez</option></select></label>`;
+    + (state.only_profiles ? "" : `<label class="f">Se ilumina<select data-f="zones"><option value="1" ${s.letter_zones !== false ? "selected" : ""}>Letra a letra</option>`
+    + `<option value="0" ${s.letter_zones === false ? "selected" : ""}>Todo el texto a la vez</option></select></label>`);
   if (shape === "circle") return pieces([[45, "Ø 38 cm · 8 piezas"], [22.5, "Ø 76 cm · 16 piezas"]]) + total;
   if (shape === "arc") {
     const pd = pieceOf(s), sign = (Number(s.bend) || 1) < 0 ? -1 : 1, cur = Math.abs(Number(s.bend) || 180);
@@ -231,8 +258,8 @@ function sizeFields(s) {
   }
   if (shape === "rect") { const [w, h] = rectSides(s); return n("rect_w", "Largo (cm)", w) + n("rect_h", "Alto (cm)", h) + total; }
   return `<label class="f">Largo (cm)<input type="number" data-f="length" min="${P}" max="2000" step="${s.gap_cm ? P * partsOf(s) : P}" value="${lengthOf(s)}"></label>`
-    + `<label class="f">Partes<input type="number" data-f="parts" min="1" max="${MAX_PARTS}" step="1" value="${partsOf(s)}" title="Trozos iguales; cada uno puede llevar su propio efecto"></label>`
-    + (partsOf(s) > 1 ? `<label class="f">Cable entre partes (cm)<input type="number" data-f="gap" min="0" max="1000" step="5" value="${Number(s.gap_cm) || 0}" title="0 = van pegadas"></label>` : "");
+    + (state.only_profiles && !(partsOf(s) > 1 && s.gap_cm) ? "" : `<label class="f">Partes<input type="number" data-f="parts" min="1" max="${MAX_PARTS}" step="1" value="${partsOf(s)}" title="Trozos iguales; cada uno puede llevar su propio efecto"></label>`
+    + (partsOf(s) > 1 ? `<label class="f">Cable entre partes (cm)<input type="number" data-f="gap" min="0" max="1000" step="5" value="${Number(s.gap_cm) || 0}" title="0 = van pegadas"></label>` : ""));
 }
 
 function addStrip(c) {
@@ -280,7 +307,7 @@ function drawStage() {
       const lit = FIG.litParts(s, pts);
       if (lit.length > 1) out += `<path d="${FIG.svgPath(pts)}" fill="none" stroke="#8A8A93" stroke-width="1"/>`;      // el cable
       for (const p of lit) out += `<path d="${FIG.svgPath(p)}" fill="none" stroke="#FF9A6C" stroke-opacity=".35" stroke-width="7" stroke-linecap="${lit.length > 1 ? "butt" : "round"}" stroke-linejoin="round"/>`;
-      for (const p of lit) for (const [x, y] of FIG.along(p, Math.max(1, Math.round(Math.min(400, px) / lit.length)))) out += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.9" fill="#F5F5F2"/>`;
+      if (!state.only_profiles) for (const p of lit) for (const [x, y] of FIG.along(p, Math.max(1, Math.round(Math.min(400, px) / lit.length)))) out += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.9" fill="#F5F5F2"/>`;
     }
     out += `<text x="${pts[0][0].toFixed(1)}" y="${(pts[0][1] - 9).toFixed(1)}" fill="#F0632F" font-size="11" font-family="monospace">${i + 1}</text>`;
   });
@@ -301,6 +328,14 @@ function renderOptions() {
       <span class="meta">${esc(t.pixels_per_m)} puntos de luz/m</span></label>`).join("");
   document.querySelectorAll("input[name=density]").forEach((el) => el.onchange = () => { state.strip_type = el.value; recalc(); });
 }
+
+// Luces completas o solo los perfiles. Se recuerda en la pestaña: entrar en la cuenta no lo cambia
+function setWhat(only) {
+  state.only_profiles = only && OPTS.only_profiles;
+  document.querySelector(`input[name=what][value=${state.only_profiles ? "profiles" : "full"}]`).checked = true;
+  try { sessionStorage.setItem("mixlight.cart_only", state.only_profiles ? "1" : ""); } catch (e) { /* da igual */ }
+}
+document.querySelectorAll("input[name=what]").forEach((el) => el.onchange = () => { setWhat(el.value === "profiles"); if (LAYOUT) { renderBuilder(); recalc(); } });
 
 // ------------------------------------------------------------ cálculo
 let seq = 0;
@@ -327,13 +362,19 @@ function render() {
   // Los textos van en su propia línea, con su precio (decisión del usuario)
   const bars = (c) => r.strips.filter((s) => s.controller === c.index && s.shape !== "text");
   const barLen = (c) => bars(c).reduce((a, s) => a + s.length_cm, 0) / 100;
-  $("lines").innerHTML = r.controllers.map((c) => `<div class="item"><b>${r.boards > 1 ? `Controlador ${c.index}` : "Controlador"}</b><b class="mono">${money(c.amount)}</b>
+  const only = r.only_profiles;
+  const shapes = r.strips.filter((s) => s.shape !== "text").map((s) => `<li>${SHAPES[s.shape] || s.shape} · ${len(s.length_cm / 100)}${s.shape === "vline" ? ", con su base" : ""}</li>`).join("");
+  $("lines").innerHTML = (only ? r.items.map((x) => x.kind === "text"
+    ? `<div class="item"><b>Texto «${esc(x.text)}»</b><b class="mono">${money(x.amount)}</b>
+      <ul><li>${x.letters} ${x.letters === 1 ? "letra impresa en 3D" : "letras impresas en 3D"}, con su difusor</li></ul></div>`
+    : `<div class="item"><b>Perfiles impresos en 3D</b><b class="mono">${money(x.amount)}</b><ul>${shapes}</ul></div>`).join("") : "") + r.controllers.map((c) => `<div class="item"><b>${r.boards > 1 ? `Controlador ${c.index}` : "Controlador"}</b><b class="mono">${money(c.amount)}</b>
     <ul>${c.psu_watts ? `<li>Fuente de ${c.psu_watts} W</li>` : ""}
       ${c.mic ? `<li>Micrófono</li>` : ""}
       ${bars(c).length ? `<li>${bars(c).length} ${bars(c).length === 1 ? "tira" : "tiras"} (${len(barLen(c))})<ul>${c.profiles.map((f) => `<li>${profile(f)}</li>`).join("")}</ul></li>` : ""}</ul></div>`
     + c.texts.map((x) => `<div class="item"><b>Texto «${esc(x.text)}»</b><b class="mono">${money(x.amount)}</b>
       <ul><li>${x.letters} ${x.letters === 1 ? "letra impresa en 3D" : "letras impresas en 3D"}, con su tira LED</li></ul></div>`).join("")).join("")
-    + r.extras.map((e) => `<div class="item"><b>${esc(e.label)}</b><b class="mono">${money(e.amount)}</b></div>`).join("");
+    + r.extras.map((e) => `<div class="item"><b>${esc(e.label)}</b><b class="mono">${money(e.amount)}</b></div>`).join("")
+    + (only ? `<p class="small muted">No incluye tira LED, cables, conectores, controlador ni fuente.</p>` : "");
   $("subtotal").textContent = money(r.subtotal);
   $("vat").textContent = money(r.vat);
   $("total").textContent = money(r.total);
@@ -371,7 +412,7 @@ async function loadQuotes() {
     $("myQuotes").hidden = !d.quotes.length;
     $("quoteRows").innerHTML = d.quotes.map((q) => `<tr>
       <td>${new Date(q.created_at).toLocaleString(LOCALE, {dateStyle: "medium", timeStyle: "short"})}</td>
-      <td>${q.strips}</td><td>${esc(q.result.strip_type.leds_per_m)} LED/m</td><td>${esc(q.result.finish.label)}</td>
+      <td>${q.strips}</td><td>${q.result.only_profiles ? "–" : esc(q.result.strip_type.leds_per_m) + " LED/m"}</td><td>${q.result.only_profiles ? "Solo los perfiles" : esc(q.result.finish.label)}</td>
       <td class="num">${money(q.total)}</td><td><span class="tag">Solicitado</span></td></tr>`).join("");
   } catch (e) { $("myQuotes").hidden = true; }
 }
@@ -407,6 +448,11 @@ $("exampleBtn").onclick = async () => setLayout(await api("GET", "../api/shop/ex
   $("saveBtn").hidden = !OPTS.logged_in;
   $("loginSave").hidden = OPTS.logged_in;
   renderOptions();
+  // Lo que llega del Configurador se abre con las luces completas, que es el precio que se ve allí
+  let only = new URLSearchParams(location.search).get("solo") === "perfiles";
+  try { only = only || (!location.search.includes("from=escenario") && sessionStorage.getItem("mixlight.cart_only") === "1"); } catch (e) { /* da igual */ }
+  $("what").hidden = !OPTS.only_profiles;
+  setWhat(only);
   await loadLayout();
   if (OPTS.logged_in) loadQuotes();
 })();
