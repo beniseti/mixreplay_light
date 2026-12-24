@@ -78,14 +78,16 @@ def test_only_drawable_fields_are_kept(client):
     login(client)
     lay = layout()
     lay["controllers"][0] |= {"address": "192.168.1.50", "id": "a1b2c3", "name": "<b>Casa</b>\x00"}
-    lay["strips"][0] |= {"nota": "secreto", "x": 99, "shape": "rara"}
+    lay["strips"][0] |= {"nota": "secreto", "x": 99, "shape": "rara", "mount": "cinta"}
+    lay["strips"][1] |= {"shape": "zigzag", "mount": "tie"}
     lay["stage"]["look"] = "otro"
     lay["extra"] = {"a": 1}
     sid = save(client, layout=lay, name="<script>alert(1)</script>").json()["id"]
     out = client.get(f"{API}/{sid}").json()["layout"]
     assert set(out) == {"strips", "stage", "controllers", "objects"}
     assert set(out["controllers"][0]) <= {"name", "x", "y"} and "192.168" not in json.dumps(out)
-    assert out["strips"][0]["x"] == 1 and out["strips"][0]["shape"] == "line" and "nota" not in out["strips"][0]
+    assert out["strips"][0]["x"] == 1 and out["strips"][0]["shape"] == "line" and "mount" not in out["strips"][0]
+    assert out["strips"][1]["shape"] == "zigzag" and out["strips"][1]["mount"] == "tie" and "nota" not in out["strips"][0]
     assert "look" not in out["stage"]
     assert "<script>alert(1)" not in client.get(f"/mixlight/escenario/?s={sid}").text
 
@@ -340,3 +342,66 @@ def test_buttons_in_the_browser(client):
         assert lay()["strips"] and "ya no existe" in page.inner_text("#ml-toast")
         b.close()
     assert not errors
+
+
+def test_zigzag_and_hooks_in_the_browser(client, tmp_path):
+    """Zigzag y ganchos: del Configurador a la tienda, con las mismas medidas y lo que se añade al precio."""
+    sync_api = pytest.importorskip("playwright.sync_api")
+
+    def relay(route):
+        req = route.request
+        headers = {k: v for k, v in req.headers.items() if k in ("content-type", "x-requested-with", "accept", "x-lang")}
+        r = client.request(req.method, req.url.replace("http://mix.test", ""), content=req.post_data_buffer, headers=headers)
+        route.fulfill(status=r.status_code, body=r.content, headers={"content-type": r.headers.get("content-type", "")})
+
+    with sync_api.sync_playwright() as p:
+        try:
+            b = p.chromium.launch()
+        except Exception as exc:  # noqa: BLE001 - sin Chromium instalado
+            pytest.skip(f"sin Chromium para Playwright: {exc}")
+        page = b.new_page(viewport={"width": 1280, "height": 860})
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.route("**/*", relay)
+        page.goto("http://mix.test/mixlight/escenario/?stage=habitacion")
+        page.wait_for_function("window.mixlightStage !== undefined")
+        lay = lambda: page.evaluate("window.mixlightStage.getLayout()")  # noqa: E731
+        page.click("#reset")
+        page.click("#stripDel") if page.is_visible("#stripDel") else None
+        page.click('[data-shape="zigzag"]')                 # nada elegido: una tira nueva en zigzag
+        page.fill("#length", "110")
+        page.press("#length", "Enter")
+        s = lay()["strips"][-1]
+        assert s["shape"] == "zigzag" and s["length_cm"] == 105 and s["leds"] == 23      # 7 piezas · 117 cm de tira
+        page.select_option("#mount", "tilt30")
+        s = lay()["strips"][-1]
+        assert s["mount"] == "tilt30" and page.is_visible("#sideFlip")
+        page.screenshot(path=str(tmp_path / "zigzag_3d.png"))
+        page.click('[data-shape="vline"]')                  # la vertical va en su base
+        assert "mount" not in lay()["strips"][-1] and not page.is_visible("#mountField")
+        cart = lay()
+        cart["strips"] = [{**cart["strips"][-1], "shape": "zigzag", "length_cm": 105, "leds": 23, "mount": "tilt30", "x": .5, "y": .3, "angle": 0},
+                          {"shape": "circle", "length_cm": 60, "x": .25, "y": .7, "controller": 0},
+                          {"shape": "circle", "length_cm": 100, "x": .7, "y": .7, "controller": 0},
+                          {"shape": "arc", "bend": 45, "length_cm": 10, "x": .5, "y": .55, "controller": 0}]
+        page.evaluate("(l) => sessionStorage.setItem('mixlight.cart_layout', JSON.stringify(l))", cart)
+        page.goto("http://mix.test/mixlight/tienda/?from=escenario")
+        page.wait_for_function("document.querySelector('#total').textContent.match(/\\d/)")
+        field = lambda i, f: page.input_value(f'[data-i="{i}"] [data-f="{f}"]')  # noqa: E731
+        assert field(0, "shape") == "zigzag" and field(0, "length") == "105" and field(0, "mount") == "tilt30"
+        assert [field(i, "piece") for i in (1, 2, 3)] == ["90", "45", "45"]     # la pieza que mejor encaja con su largo
+        assert "3 × Gancho inclinado 30°" in page.inner_text("#lines")
+        page.wait_for_function("document.querySelectorAll('#stage path').length === 4")
+        page.screenshot(path=str(tmp_path / "zigzag_tienda.png"), full_page=True)
+        total = page.inner_text("#total")
+        page.select_option('[data-i="0"] [data-f="mount"]', "")
+        page.wait_for_function("t => document.querySelector('#total').textContent !== t", arg=total)
+        assert "Gancho" not in page.inner_text("#lines")
+        page.select_option('[data-i="0"] [data-f="shape"]', "line")
+        page.select_option('[data-i="0"] [data-f="finish"]', "aluminium")       # el aluminio lleva sus clips
+        assert not page.is_visible('[data-i="0"] [data-f="mount"]')
+        page.select_option('[data-i="3"] [data-f="shape"]', "chain")
+        page.select_option('[data-i="3"] [data-piece="0"]', "90")
+        assert "15 cm" in page.inner_text('[data-i="3"] .pieces li:first-child')
+        assert not errors
+        b.close()

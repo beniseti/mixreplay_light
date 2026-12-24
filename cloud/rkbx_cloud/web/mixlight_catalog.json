@@ -1313,6 +1313,18 @@
    }
   },
   {
+   "id": "zigzag",
+   "name": {
+    "es": "Zigzag",
+    "en": "Zigzag"
+   },
+   "description": {
+    "es": "Una ola suave, con piezas curvas que se alternan a un lado y al otro.",
+    "en": "A gentle wave, made of curved pieces that alternate from side to side."
+   },
+   "bend": 45.0
+  },
+  {
    "id": "text",
    "name": {
     "es": "Texto",

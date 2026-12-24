@@ -34,6 +34,7 @@ from .db import SharedStage, User, aware, utcnow
 from .security import RateLimiter
 from .service import ServiceError
 from .settings import Settings
+from .shop_pricing import MOUNTS
 from .storage import Storage
 
 log = logging.getLogger(__name__)
@@ -127,6 +128,8 @@ def clean_layout(data, cat: dict) -> dict:
             _num(s, out, key, lo, hi)
         if s.get("upright") is True:
             out["upright"] = True
+        if s.get("mount") in tuple(MOUNTS):
+            out["mount"] = s["mount"]
         if out["shape"] == "text":
             out["text"] = text(s.get("text"), 16)
         if s.get("pin") in cat["pins"]["safe"]:

@@ -100,9 +100,9 @@ const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<
 let CUR = "EUR";
 const money = (v) => Number(v || 0).toLocaleString(LOCALE, {style: "currency", currency: CUR});
 
-const SHAPES = {line: "Recta", vline: "Vertical", arc: "Arco", circle: "Círculo", corner: "Esquina", rect: "Rectángulo", chain: "Compuesta", text: "Texto (letras)"};
+const SHAPES = {line: "Recta", vline: "Vertical", arc: "Arco", circle: "Círculo", corner: "Esquina", rect: "Rectángulo", chain: "Compuesta", text: "Texto (letras)", zigzag: "Zigzag"};
 const PIECE = {line: "Recta", curve: "Curva", corner: "Esquina", length: "Largo", remove: "Quitar",
-  tight: "Cerrada · 45°", wide: "Abierta · 22,5°", angle: "Giro"};
+  tightest: "Muy cerrada · 90°", tight: "Cerrada · 45°", wide: "Abierta · 22,5°", angle: "Giro"};
 const STRAIGHT = ["line", "vline"];
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -151,6 +151,8 @@ function renderBuilder() {
         ${sizeFields(s)}
         ${STRAIGHT.includes(s.shape || "line") ? `<label class="f">Perfil (precio sin IVA)<select data-f="finish">${OPTS.finishes.map((f) => `<option value="${esc(f.id)}" ${f.id === (s.finish || state.finish) ? "selected" : ""}>${esc(f.label)}</option>`).join("")}</select></label>`
           : `<span class="tag on">Impresa en 3D</span>`}
+        ${["vline", "text"].includes(s.shape) || !OPTS.mounts ? "" : `<label class="f" ${isPrinted(s) ? "" : "hidden"}>Cómo se sujeta<select data-f="mount" style="width:200px"><option value="">Sin soportes</option>${
+          OPTS.mounts.map((m) => `<option value="${m.id}" ${m.id === s.mount ? "selected" : ""}>${esc(m.label)}</option>`).join("")}</select></label>`}
         <button type="button" class="danger" data-f="del" title="Quitar" aria-label="Quitar">✕</button></div>
         ${partsLine(s)}${s.shape === "chain" ? `<div data-chain></div>` : ""}</div>`).join("")}
       <div class="row">${own.length < max ? `<button type="button" data-addstrip="${c}">＋ Añadir tira</button>` : ""}
@@ -183,7 +185,12 @@ function renderBuilder() {
     set("rect_h", () => { const [w] = rectSides(s), h = num("rect_h"); s.length_cm = 2 * (w + h); s.ratio = w / h; });
     if (get("text")) get("text").onchange = () => { s.text = cleanText(get("text").value); fitStrip(s); redo(); };
     if (get("zones")) get("zones").onchange = () => { s.letter_zones = get("zones").value === "1"; fitStrip(s); redo(); };
-    if (get("finish")) get("finish").onchange = (e) => { s.finish = e.target.value; recalc(); };
+    if (get("finish")) get("finish").onchange = (e) => {
+      s.finish = e.target.value;
+      if (get("mount")) get("mount").parentElement.hidden = !isPrinted(s);      // los ganchos agarran el perfil impreso
+      recalc();
+    };
+    if (get("mount")) get("mount").onchange = (e) => { if (e.target.value) s.mount = e.target.value; else delete s.mount; recalc(); };
     get("del").onclick = () => { if (LAYOUT.strips.length > 1) { LAYOUT.strips.splice(i, 1); redo(); } };
     get("del").disabled = LAYOUT.strips.length < 2;
     const host = el.querySelector("[data-chain]");
@@ -203,6 +210,7 @@ function renderBuilder() {
     redo();
   });
 }
+const isPrinted = (s) => { const f = OPTS.finishes.find((x) => x.id === (s.finish || state.finish)); return !STRAIGHT.includes(s.shape || "line") || !f || f.printed; };
 // Partes que aún caben en esta tira: 8 como mucho y 64 en todo el montaje
 function partsLine(s) {
   const n = partsOf(s), gap = Number(s.gap_cm) || 0, L = lengthOf(s);
@@ -218,11 +226,11 @@ function sizeFields(s) {
   if (shape === "text") return `<label class="f">Texto<input type="text" data-f="text" maxlength="16" value="${esc(s.text || "")}"></label>`
     + `<label class="f">Se ilumina<select data-f="zones"><option value="1" ${s.letter_zones !== false ? "selected" : ""}>Letra a letra</option>`
     + `<option value="0" ${s.letter_zones === false ? "selected" : ""}>Todo el texto a la vez</option></select></label>`;
-  if (shape === "circle") return pieces([[45, "Ø 38 cm · 8 piezas"], [22.5, "Ø 76 cm · 16 piezas"]]) + total;
+  if (shape === "circle") return pieces([[90, "Ø 19 cm · 4 piezas"], [45, "Ø 38 cm · 8 piezas"], [22.5, "Ø 76 cm · 16 piezas"]]) + total;
   if (shape === "arc") {
     const pd = pieceOf(s), sign = (Number(s.bend) || 1) < 0 ? -1 : 1, cur = Math.abs(Number(s.bend) || 180);
     const degs = []; for (let d = pd; d < 360; d += pd) degs.push(d);
-    return pieces([[45, PIECE.tight], [22.5, PIECE.wide]])
+    return pieces([[90, PIECE.tightest], [45, PIECE.tight], [22.5, PIECE.wide]])
       + `<label class="f">${PIECE.angle}<select data-f="angle">${degs.map((d) => `<option value="${sign * d}" ${d === cur ? "selected" : ""}>${String(d).replace(".", LANG === "en" ? "." : ",")}°</option>`).join("")}</select></label>` + total;
   }
   if (shape === "corner") {
@@ -230,6 +238,7 @@ function sizeFields(s) {
     return n("side_a", "Lado 1 (cm)", a) + n("side_b", "Lado 2 (cm)", snap(L - a));
   }
   if (shape === "rect") { const [w, h] = rectSides(s); return n("rect_w", "Largo (cm)", w) + n("rect_h", "Alto (cm)", h) + total; }
+  if (shape === "zigzag") return n("length", "Largo total (cm)", lengthOf(s));
   return `<label class="f">Largo (cm)<input type="number" data-f="length" min="${P}" max="2000" step="${s.gap_cm ? P * partsOf(s) : P}" value="${lengthOf(s)}"></label>`
     + `<label class="f">Partes<input type="number" data-f="parts" min="1" max="${MAX_PARTS}" step="1" value="${partsOf(s)}" title="Trozos iguales; cada uno puede llevar su propio efecto"></label>`
     + (partsOf(s) > 1 ? `<label class="f">Cable entre partes (cm)<input type="number" data-f="gap" min="0" max="1000" step="5" value="${Number(s.gap_cm) || 0}" title="0 = van pegadas"></label>` : "");
@@ -330,7 +339,7 @@ function render() {
   $("lines").innerHTML = r.controllers.map((c) => `<div class="item"><b>${r.boards > 1 ? `Controlador ${c.index}` : "Controlador"}</b><b class="mono">${money(c.amount)}</b>
     <ul>${c.psu_watts ? `<li>Fuente de ${c.psu_watts} W</li>` : ""}
       ${c.mic ? `<li>Micrófono</li>` : ""}
-      ${bars(c).length ? `<li>${bars(c).length} ${bars(c).length === 1 ? "tira" : "tiras"} (${len(barLen(c))})<ul>${c.profiles.map((f) => `<li>${profile(f)}</li>`).join("")}</ul></li>` : ""}</ul></div>`
+      ${bars(c).length ? `<li>${bars(c).length} ${bars(c).length === 1 ? "tira" : "tiras"} (${len(barLen(c))})<ul>${c.profiles.map((f) => `<li>${profile(f)}</li>`).join("")}${(c.mounts || []).map((m) => `<li>${m.qty} × ${esc(m.label)}</li>`).join("")}</ul></li>` : ""}</ul></div>`
     + c.texts.map((x) => `<div class="item"><b>Texto «${esc(x.text)}»</b><b class="mono">${money(x.amount)}</b>
       <ul><li>${x.letters} ${x.letters === 1 ? "letra impresa en 3D" : "letras impresas en 3D"}, con su tira LED</li></ul></div>`).join("")).join("")
     + r.extras.map((e) => `<div class="item"><b>${esc(e.label)}</b><b class="mono">${money(e.amount)}</b></div>`).join("");

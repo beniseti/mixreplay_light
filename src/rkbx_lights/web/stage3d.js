@@ -43,7 +43,7 @@
 
 import * as THREE from "three";
 import { OrbitControls } from "./vendor/three/OrbitControls.js";
-import { LightFx, commandFromConfig, stageSize, partColor } from "./fx.js";
+import { LightFx, commandFromConfig, stageSize, partColor, zigzagPieces } from "./fx.js";
 import { BOARD_COLORS, BOARD_W_M, BOARD_H_M, boardPos, objectSize, stripPoint, stripHeight, ledT, pieces, textShape, MAX_HEIGHT_M } from "./layout.js";
 import { contactShadow, groundTexture, horizon, isFixed, isOutdoor, isScenery, outdoorGroup, sceneryGroup } from "./scenery.js";
 import { HD } from "./detail.js";
@@ -284,7 +284,8 @@ export function createStage(target, layout, opts = {}) {
   }
 
   function stripSamples(s) {
-    const n = s.shape === "line" || s.shape === "vline" ? 2 : s.shape === "corner" ? 3 : 64;
+    const n = s.shape === "line" || s.shape === "vline" ? 2 : s.shape === "corner" ? 3
+      : s.shape === "zigzag" ? 1 + 12 * zigzagPieces((Number(s.length_cm) || 60) / 100) : 64;
     if (s.shape === "corner") {
       const sp = Math.max(0.05, Math.min(0.95, Number(s.split ?? 0.5)));
       return [0, s.reverse ? 1 - sp : sp, 1];

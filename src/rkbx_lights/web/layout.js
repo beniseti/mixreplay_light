@@ -35,7 +35,9 @@ export const BOARD_W_M = 0.30, BOARD_H_M = 0.16, ROOM_MARGIN = 0.2;
 export const MAX_HEIGHT_M = 20;
 export const MAX_GAP_CM = 1000;          // cable entre partes: como mucho 10 m (como layout.py)
 export const BOARD_COLORS = ["#4dabf7", "#ffa94d", "#69db7c", "#da77f2"];
-export const DEFAULT_BEND = { arc: 180, corner: 90 };
+export const DEFAULT_BEND = { arc: 180, corner: 90, zigzag: 45 };
+export const MOUNTS = ["hook", "tilt15", "tilt30", "tilt45", "tie"];      // cómo se sujeta una tira (layout.py)
+export const canMount = (s) => s.shape !== "vline" && s.shape !== "text"; // la vertical va en su base; las letras, de pie
 export { SHAPES };
 
 // Escenario elegido en la web (?stage=… o el último de esta pestaña) y su montaje.
@@ -82,6 +84,7 @@ export function fillDefaults(layout) {
       s.length_cm = Math.round(textLengthM(s.text) * 1000) / 10;
       delete s.gap_cm;
     } else delete s.text;
+    if (!MOUNTS.includes(s.mount) || !canMount(s)) delete s.mount;
     s.split = clamp(Number(s.split ?? 0.5), 0.05, 0.95);
     s.ratio = clamp(Number(s.ratio ?? 2), 0.1, 10);
     s.z = clamp(Number(s.z) || 0, 0, MAX_HEIGHT_M);

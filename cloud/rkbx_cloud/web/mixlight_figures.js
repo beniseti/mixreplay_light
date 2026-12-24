@@ -1,7 +1,7 @@
 // Formas de las tiras vistas desde arriba y montador de formas compuestas. Lo usan la tienda y el
 // simulador del panel de costes. Las formas normales son las de lights.layout (fx.js); «path» (dibujada)
 // y «chain» (compuesta) solo existen en la tienda.
-import {shapeLocal} from "../static/fx.js";
+import {shapeLocal, zigzagPieces} from "../static/fx.js";
 
 const RAD = Math.PI / 180;
 
@@ -38,7 +38,7 @@ export function trace(s, W, D) {
   if (shape === "chain") return chainPoints(s.pieces).map(place);
   const g = {shape, len: (Number(s.length_cm) || (Number(s.leds) || 14) * 5) / 100, bend: s.bend ?? (shape === "corner" ? 90 : 180),
     split: s.split ?? .5, ratio: s.ratio ?? 2, rev: !!s.reverse, segs: Math.max(1, s.segments || 1), gap: (Number(s.gap_cm) || 0) / 100};
-  const n = shape === "line" || shape === "vline" ? 1 : 96;
+  const n = shape === "line" || shape === "vline" ? 1 : shape === "zigzag" ? 12 * zigzagPieces(g.len) : 96;
   return Array.from({length: n + 1}, (_, i) => place(shapeLocal(g, i / n)));
 }
 
@@ -82,12 +82,14 @@ export const pieceName = (p, T) => p.kind === "line" ? T.line : `${p.kind === "c
 const ADD = [["line", 0], ["curve", 90], ["curve", -90], ["curve", 45], ["curve", -45], ["corner", 90], ["corner", -90]];
 const P = 15;                                   // cm de cada pieza impresa
 
-// Pieza de las curvas: 45° (cerrada) o 22,5° (abierta) en 15 cm; sin indicar, la que encaja con su largo
-const pieceDeg = (p) => p.piece === 45 || p.piece === 22.5 ? p.piece
-  : (Number(p.cm) || 0) / curveCm(p.deg) >= 1.5 ? 22.5 : 45;
+// Pieza de las curvas: 90° (muy cerrada), 45° (cerrada) o 22,5° (abierta) en 15 cm; sin indicar, la que mejor
+// encaja con su largo (`ratio` = largo ÷ el que tendría con piezas de 45°)
+const PIECES = [90, 45, 22.5];
+const nearestPiece = (ratio, deg) => ratio >= 1.5 ? 22.5 : ratio > 0 && ratio < .75 && Math.abs(deg) >= 90 && deg % 90 === 0 ? 90 : 45;
+const pieceDeg = (p) => PIECES.includes(p.piece) ? p.piece : nearestPiece((Number(p.cm) || 0) / curveCm(p.deg), Number(p.deg) || 0);
 
 // Deja cada pieza en medidas que se pueden imprimir (decisión del usuario, 20 diciembre 2026): rectas y
-// esquinas de 15 en 15 cm; curvas con piezas enteras de 45° o 22,5°. Cambia `pieces` en su sitio.
+// esquinas de 15 en 15 cm; curvas con piezas enteras de 90°, 45° o 22,5°. Cambia `pieces` en su sitio.
 export function fitChain(pieces) {
   for (const p of pieces) {
     if (p.kind === "curve") {
@@ -105,7 +107,7 @@ export function chainEditor(host, pieces, T, onChange) {
   const change = () => { fitChain(pieces); draw(); onChange(); };
   function draw() {
     host.innerHTML = `<ol class="pieces">${pieces.map((p, i) => `<li><b>${p.kind === "curve" ? T.curve : pieceName(p, T)}</b>
-      ${p.kind === "curve" ? `<select data-piece="${i}" aria-label="${T.curve}">${[[45, T.tight || "45°"], [22.5, T.wide || "22,5°"]].map(([v, t]) =>
+      ${p.kind === "curve" ? `<select data-piece="${i}" aria-label="${T.curve}">${[[90, T.tightest || "90°"], [45, T.tight || "45°"], [22.5, T.wide || "22,5°"]].map(([v, t]) =>
           `<option value="${v}" ${v === pieceDeg(p) ? "selected" : ""}>${t}</option>`).join("")}</select>
         <select data-deg="${i}" aria-label="${T.angle || "°"}">${[...Array(Math.round(720 / pieceDeg(p)) + 1).keys()].map((k) => -360 + k * pieceDeg(p))
           .filter((d) => d).map((d) => `<option value="${d}" ${d === p.deg ? "selected" : ""}>${fmtDeg(d)}°</option>`).join("")}</select>
@@ -158,12 +160,13 @@ function split(l, max) {
 }
 
 // ------------------------------------------------------------ medidas que se pueden imprimir
-// Las piezas impresas miden 15 cm: una curva de 45° (8 hacen un círculo de 120 cm) o de 22,5° (16, 240 cm).
+// Las piezas impresas miden 15 cm: una curva de 90° (4 hacen un círculo de 60 cm), de 45° (8, 120 cm) o de
+// 22,5° (16, 240 cm).
 // Un arco son piezas enteras del mismo tipo; esquina y rectángulo, lados de 15 en 15 cm.
 export function pieceOf(s) {
-  if (s.piece_deg === 45 || s.piece_deg === 22.5) return s.piece_deg;
+  if (PIECES.includes(s.piece_deg)) return s.piece_deg;
   const deg = s.shape === "circle" ? 360 : Math.abs(Number(s.bend) || 180);
-  return lengthOf(s) / (deg / 45 * P) >= 1.5 ? 22.5 : 45;
+  return nearestPiece(lengthOf(s) / (deg / 45 * P), deg);
 }
 export function rectSides(s) {
   const L = lengthOf(s), k = Math.max(.1, Math.min(10, Number(s.ratio) || 2));
@@ -173,6 +176,7 @@ const ACCENTS = {Á: "A", À: "A", Ä: "A", Â: "A", É: "E", È: "E", Ë: "E", 
 export const cleanText = (t) => [...String(t || "").toUpperCase()].map((c) => ACCENTS[c] || c).filter((c) => /[A-Z0-9 \-!?]/.test(c)).join("").slice(0, 16) || "MIX";
 export function fitStrip(s) {
   const shape = s.shape || "line";
+  if (shape === "vline" || shape === "text") delete s.mount;      // la vertical va en su base; las letras, de pie
   if (shape === "arc" || shape === "circle") {
     const pd = pieceOf(s), sign = (Number(s.bend) || 1) < 0 ? -1 : 1;
     const deg = shape === "circle" ? 360 : Math.min(360 - pd, Math.max(pd, Math.round(Math.abs(Number(s.bend) || 180) / pd) * pd));
@@ -185,7 +189,8 @@ export function fitStrip(s) {
   } else if (shape === "rect") {
     const [w, h] = rectSides(s);
     s.length_cm = 2 * (w + h); s.ratio = w / h;
-  } else if (shape === "chain") fitChain(s.pieces || []);
+  } else if (shape === "zigzag") s.length_cm = Math.min(2000 - 2000 % P, snap(lengthOf(s)));
+  else if (shape === "chain") fitChain(s.pieces || []);
   else if (shape === "text") {                 // letras impresas de 11 cm: una pieza por letra (rkbx_lights/letters.py)
     s.text = cleanText(s.text);
     const n = [...s.text].filter((c) => c !== " ").length;

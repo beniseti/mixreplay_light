@@ -153,6 +153,12 @@
         <select id="zones"><option value="1" data-i18n>Letra a letra</option><option value="0" data-i18n>Todo el texto a la vez</option></select></label>
       <label class="field" id="lengthField"><span data-i18n>Largo de la tira</span>
         <span class="row"><input type="number" id="length" min="5" max="2000" step="5"><span class="unit">cm</span></span></label>
+      <p class="dim small" id="zigzagInfo" data-i18n>De punta a punta, de 15 en 15 cm. La ola mide 6 cm de lado a lado.</p>
+      <label class="field" id="mountField"><span data-i18n>Cómo se sujeta</span>
+        <select id="mount"><option value="" data-i18n>Sin soportes</option><option value="hook" data-i18n>Gancho</option>
+          <option value="tilt15" data-i18n>Gancho inclinado 15°</option><option value="tilt30" data-i18n>Gancho inclinado 30°</option>
+          <option value="tilt45" data-i18n>Gancho inclinado 45°</option><option value="tie" data-i18n>Soporte para bridas</option></select>
+        <small class="dim" data-i18n>Los ganchos cuelgan de un cable tensado; el soporte se ata con bridas a un tubo.</small></label>
       <label class="field" id="partsField"><span data-i18n>Partes</span>
         <input type="number" id="parts" min="1" max="8" step="1" data-i18n-title="En cuántos trozos iguales se divide la tira. Cada trozo puede tener su propio efecto."></label>
       <label class="field" id="gapField"><span data-i18n>Cable entre partes</span>
@@ -256,7 +262,7 @@
 <script type="module">
 import { boot, api, toast, t } from "../static/common.js";
 import { createStage } from "../static/stage3d.js";
-import { stageSize } from "../static/fx.js";
+import { stageSize, ZIGZAG_CM, ZIGZAG_RUN } from "../static/fx.js";
 import * as LY from "../static/layout.js";
 import { isFixed, sceneryHeight } from "../static/scenery.js";
 import { setupShare, takeDraft } from "../static/share-stage.js";
@@ -284,7 +290,7 @@ let dirty = false;
 let changed = !!draft;                   // en la web: hay algo hecho que se perdería
 
 const SHAPES = [["line", "━", "Recta"], ["arc", "◠", "Arco"], ["circle", "◯", "Círculo"], ["corner", "┗", "Esquina en L"],
-                ["rect", "▭", "Rectángulo"], ["vline", "┃", "Vertical"], ["text", "A", "Texto"]];
+                ["rect", "▭", "Rectángulo"], ["vline", "┃", "Vertical"], ["zigzag", "∿", "Zigzag"], ["text", "A", "Texto"]];
 SHAPES.forEach(([k, icon, name]) => {
   const b = document.createElement("button");
   b.className = "btn"; b.dataset.shape = k; b.textContent = `${icon} ${t(name)}`;
@@ -421,7 +427,10 @@ function applyShape(list, shape) {
       const n = LY.textLetters(s.text).length;
       s.leds = n * 10; s.segments = Math.min(8, n);
     }
+    if (!local && s.shape === "zigzag") s.leds = Math.max(1, Math.round(s.leds / ZIGZAG_RUN));      // de vuelta a una recta
     s.shape = shape; s.bend = null;
+    if (!LY.canMount(s)) delete s.mount;
+    if (shape === "zigzag") setLength(s, Number(s.length_cm) || s.leds * 5);
   });
 }
 // Sitio de una placa nueva: junto a las paredes, repartidas (las 4 primeras, una en el centro de cada pared).
@@ -495,7 +504,9 @@ function showPanel() {
     const board = b.name || t("Placa {n}", { n: (s.controller || 0) + 1 });      // el pin, solo en el PC
     $("boardInfo").textContent = local ? t("Conectada a {board} · pin {pin}", { board, pin: s.pin ?? "?" }) : t("Conectada a {board}", { board });
     const curvy = s.shape === "arc" || s.shape === "corner";
-    $("bendField").hidden = !curvy; $("sideFlip").hidden = !curvy;
+    $("bendField").hidden = !curvy; $("sideFlip").hidden = !curvy && s.shape !== "zigzag";
+    $("zigzagInfo").hidden = s.shape !== "zigzag"; $("length").step = s.shape === "zigzag" ? ZIGZAG_CM : 5;
+    $("mountField").hidden = !LY.canMount(s); $("mount").value = s.mount || "";
     $("splitField").hidden = s.shape !== "corner";
     $("ratioField").hidden = s.shape !== "rect";
     $("bendLabel").textContent = s.shape === "arc" ? t("Curvatura") : t("Giro de la esquina");
@@ -544,8 +555,10 @@ $("length").onchange = () => onStrip(s => {
   setLength(s, cm);
 });
 function setLength(s, cm) {
+  if (s.shape === "zigzag") cm = Math.max(1, Math.round(cm / ZIGZAG_CM)) * ZIGZAG_CM;      // piezas enteras
   if (!local) {                              // en la web no se cuentan los puntos de luz: misma separación entre ellos
-    s.leds = Math.max(1, Math.min(LY.MAX_LEDS, Math.round(s.leds * cm / (s.length_cm || s.leds * 5))));
+    s.leds = Math.max(1, Math.min(LY.MAX_LEDS, s.shape === "zigzag" ? Math.floor(cm * ZIGZAG_RUN / 5)      // las que caben en sus curvas
+      : Math.round(s.leds * cm / (s.length_cm || s.leds * 5))));
     s.segments = Math.min(s.segments, s.leds);
   }
   s.length_cm = cm;
@@ -556,6 +569,7 @@ $("text").onchange = () => onStrip(s => {
   const n = LY.textLetters(s.text).length;
   if (n !== old) { s.leds = n * 10; if (s.segments > 1) s.segments = Math.min(8, n); }
 });
+$("mount").onchange = () => onStrip(s => { s.mount = $("mount").value; if (!s.mount) delete s.mount; });
 $("zones").onchange = () => onStrip(s => { s.segments = $("zones").value === "1" ? Math.min(8, LY.textLetters(s.text).length) : 1; });
 const maxParts = (s) => Math.max(1, Math.min(LY.MAX_SEGMENTS, s.leds, LY.MAX_ZONES - LY.totalZones(L) + s.segments));
 $("parts").onchange = () => onStrip(s => { s.segments = Math.max(1, Math.min(maxParts(s), Math.round(num("parts")) || 1)); });
@@ -636,8 +650,8 @@ function scaleKey(dir) {
     return;
   }
   lit.forEach(s => {                         // de 5 en 5 cm, como poco
-    const old = Number(s.length_cm) || s.leds * 5, cm = Math.round(old * f / 5) * 5;
-    setLength(s, Math.max(5, Math.min(2000, dir > 0 ? Math.max(cm, old + 5) : Math.min(cm, old - 5))));
+    const old = Number(s.length_cm) || s.leds * 5, cm = Math.round(old * f / 5) * 5, step = s.shape === "zigzag" ? ZIGZAG_CM : 5;
+    setLength(s, Math.max(5, Math.min(2000, dir > 0 ? Math.max(cm, old + step) : Math.min(cm, old - step))));
   });
   objects.forEach(ob => {
     const [w, d] = LY.objectSize(ob), h = Number(ob.height_m) || sceneryHeight(ob) || (ob.kind === "booth" ? 1.05 : 1.6);

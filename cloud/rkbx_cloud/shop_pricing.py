@@ -26,6 +26,8 @@ Cálculo (:func:`quote`), **todo por metro**:
   curva o esquina, una detrás de otra). ``chain`` y ``path`` solo existen en la tienda.
 - **Perfil**: el básico, con difusor, **impreso en 3D** en piezas que encajan (gramos por metro × €/kg),
   vale para todas las formas; el de aluminio (``straight_only``), solo para rectas y verticales.
+- **Zigzag**: piezas «zig» y «zag» alternadas; ``length_cm`` es lo que ocupa de punta a punta.
+- **Sujeción** (``mount``, opcional): ganchos o soportes para bridas, impresos, según el largo.
 - **Cables y conectores** por tira, **preparación** por tira y **gastos fijos** por pedido (envío).
 """
 
@@ -46,14 +48,26 @@ MAX_TOTAL_STRIPS = 256
 OVER_LIMIT = ("board_length", "strip_power", "no_psu", "too_many_pixels", "too_many_strips", "too_many_boards")
 MAX_LEDS = 1000           # puntos de luz por tira
 CM_PER_LED = 5.0          # largo por defecto de un punto de luz (layout.CM_PER_LED)
-SHAPES = ("line", "vline", "arc", "circle", "corner", "rect", "text")
+SHAPES = ("line", "vline", "arc", "circle", "corner", "rect", "zigzag", "text")
 # Texto LED (rkbx_lights/letters.py; un test comprueba que coincide): recorrido de los trazos de cada
 # carácter en unidades de rejilla (1 unidad = alto de letra / 6) y el alto de la letra impresa.
 LETTER_H_CM = 11.0
 LETTER_UNITS = {'A': 14.994, 'B': 18.781, 'C': 12.896, 'D': 11.835, 'E': 14.371, 'F': 10.079, 'G': 17.011, 'H': 12.14, 'I': 4.06, 'J': 7.892, 'K': 15.571, 'L': 7.395, 'M': 18.907, 'N': 13.153, 'O': 10.474, 'P': 12.302, 'Q': 17.923, 'R': 16.395, 'S': 14.807, 'T': 8.518, 'U': 11.255, 'V': 11.214, 'W': 17.521, 'X': 17.955, 'Y': 11.214, 'Z': 14.027, '0': 10.734, '1': 9.943, '2': 11.292, '3': 12.45, '4': 12.472, '5': 14.07, '6': 16.193, '7': 8.62, '8': 16.502, '9': 16.301, '-': 0.82, '!': 2.44, '?': 6.229, ' ': 0}
 SHOP_SHAPES = SHAPES + ("path", "chain")      # dibujada (simulador) y compuesta: no están en lights.layout
 STRAIGHT = ("line", "vline")                  # las únicas con perfil de aluminio
-CM_PER_45 = 15.0          # la pieza más cerrada que se imprime gira 45° en 15 cm (stl.py, «curva45»)
+CM_PER_45 = 15.0          # curva de siempre: 45° en 15 cm («curva45»)
+CM_PER_90 = 15.0          # la pieza más cerrada que se imprime: 90° en 15 cm («curva90»)
+ZIGZAG_CM = 15.0          # lo que avanza cada pieza del zigzag; la tira recorre ZIGZAG_RUN veces más (layout.py)
+ZIGZAG_RUN = math.pi / (2 * math.sqrt(2))
+# Cómo se sujeta una tira impresa (`mount` de la tira; layout.MOUNTS): nombre y sus gramos en `printing`.
+# Sin elegirlo no se cobra nada. La vertical va en su base y las letras se apoyan: no llevan.
+MOUNTS = {
+    "hook": ("Gancho", "Hook", "hook_grams"),
+    "tilt15": ("Gancho inclinado 15°", "15° tilted hook", "tilt15_grams"),
+    "tilt30": ("Gancho inclinado 30°", "30° tilted hook", "tilt30_grams"),
+    "tilt45": ("Gancho inclinado 45°", "45° tilted hook", "tilt45_grams"),
+    "tie": ("Soporte para bridas", "Zip-tie holder", "tie_grams"),
+}
 MAX_POINTS = 500
 MAX_PIECES = 60
 UNITS = ("ud", "m", "pedido")
@@ -101,6 +115,10 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     # la base cónica (100 g la de 160 mm, estimado con `cloud/tools/estimate_print_grams.py`).
     "printing": {"piece_cm": 15.0, "piece_grams": 25.0, "cost_per_kg": 20.0, "base_grams": 100.0,
                  "letter_grams": 120.0, "letter_diffuser_grams": 25.0, "letter_price": None,
+                 # Ganchos y soporte para bridas: gramos ESTIMADOS sobre sus STL (24 diciembre 2026) con
+                 # `estimate_print_grams.py`, sin pesar. Uno cerca de cada extremo y uno cada `mount_every_cm`
+                 "hook_grams": 3.1, "tilt15_grams": 4.3, "tilt30_grams": 6.0, "tilt45_grams": 6.9,
+                 "tie_grams": 7.1, "mount_every_cm": 60.0,
                  "margin_pct": None, "price_per_m": None, "url": ""},
     # Artículos: coste unitario (ud, m o pedido) y, opcional, margen propio o PVP fijo (con IVA)
     "parts": {
@@ -346,11 +364,13 @@ def validate_settings(data: Any) -> dict:
     if out["finishes"] and out["finishes"][0]["straight_only"]:
         bad("El primer perfil tiene que servir para todas las formas ({field})", field="finishes")
     pr = out.get("printing") if isinstance(out.get("printing"), dict) else {}
-    pr = {**DEFAULT_SETTINGS["printing"], **pr}     # ajustes guardados antes de las letras
+    pr = {**DEFAULT_SETTINGS["printing"], **pr}     # ajustes guardados antes de las letras o de los ganchos
     out["printing"] = {"piece_cm": number("printing.piece_cm", pr.get("piece_cm"), 1, 1000),
                        **{k: number(f"printing.{k}", pr.get(k), 0, 1e5) for k in ("piece_grams", "cost_per_kg",
                                                                                 "base_grams", "letter_grams",
-                                                                                "letter_diffuser_grams")},
+                                                                                "letter_diffuser_grams",
+                                                                                *(m[2] for m in MOUNTS.values()))},
+                       "mount_every_cm": number("printing.mount_every_cm", pr.get("mount_every_cm"), 15, 1000),
                        "margin_pct": number("printing.margin_pct", pr.get("margin_pct"), -100, 1000, optional=True),
                        "price_per_m": number("printing.price_per_m", pr.get("price_per_m"), optional=True),
                        "letter_price": number("printing.letter_price", pr.get("letter_price"), optional=True),
@@ -538,9 +558,24 @@ def _segments(shape: str, strip: dict, cm: float) -> tuple[list[float], list[tup
     if shape == "chain":
         pieces = chain_pieces(strip)
         return [p["cm"] for p in pieces], [(abs(p["deg"]), p["cm"]) for p in pieces if p["kind"] == "curve"]
+    if shape == "zigzag":                       # una pieza detrás de otra: el recorrido de cada una
+        return [ZIGZAG_CM * ZIGZAG_RUN] * _zigzag_pieces(cm), []
     if shape in ("arc", "circle"):
         return [cm], [(360.0 if shape == "circle" else min(360.0, abs(_float(strip.get("bend"), 180.0))), cm)]
     return [cm], []
+
+
+def _zigzag_pieces(cm: float) -> int:
+    return max(1, min(MAX_POINTS, math.ceil(cm / ZIGZAG_CM - 1e-6)))
+
+
+def _mounts(row: dict, every_cm: float) -> int:
+    """Ganchos o soportes de una tira: uno cerca de cada extremo y uno cada ``every_cm`` (60) en cada parte;
+    las formas cerradas, como poco 3, para que no se vuelquen."""
+    if not row["mount"]:
+        return 0
+    n = math.ceil(row["profile_cm"] / row["parts"] / every_cm - 1e-6)
+    return row["parts"] * (max(3, n) if row["shape"] in ("circle", "rect") else 1 + max(1, n))
 
 
 def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -> dict:
@@ -594,6 +629,10 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
         gap_cm = max(0.0, _float(s.get("gap_cm"), 0.0)) if segments > 1 and shape != "text" else 0.0
         parts = min(MAX_PARTS, segments) if gap_cm > 0 and shape in STRAIGHT else 1
         n_cuts = parts * max(1, math.ceil(want_cm / parts / 100 / cut_m - 1e-6))
+        modules = len(tramos) if shape == "zigzag" else 0
+        if modules:                                 # la tira que cabe en el recorrido de sus piezas
+            want_cm = modules * ZIGZAG_CM
+            n_cuts = max(1, math.floor(want_cm * ZIGZAG_RUN / 100 / cut_m + 1e-6))
         leds = n_cuts * cut
         pixels, real_m = leds // ppx, leds / per_m
         fin = _finish(settings, s.get("finish"), fin_default)
@@ -601,20 +640,28 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
             fin = basic
         # El perfil impreso va en piezas de 15 cm enteras (decisión del usuario, 20 diciembre 2026)
         n_letters = sum(c != " " for c in text)
-        prof_m = 0.0 if shape == "text" else strip_profile(real_m, parts, fin)
+        prof_m = 0.0 if shape == "text" else sum(tramos) / 100 if modules else strip_profile(real_m, parts, fin)
         fin_m[fin["id"]] = fin_m.get(fin["id"], 0.0) + prof_m
         grams = ((prof_m * grams_m if fin["printed"] else 0.0) + (printing["base_grams"] if shape == "vline" else 0.0)
                  + n_letters * (printing["letter_grams"] + printing["letter_diffuser_grams"]))
+        mount = s.get("mount") if s.get("mount") in tuple(MOUNTS) and shape not in ("vline", "text") else ""
         ctrl = int(_float(s.get("controller"), 0))
         row = {"index": i + 1, "shape": shape, "requested_cm": round(want_cm, 1),
                "length_cm": round(real_m * 100, 1), "leds": leds, "pixels": pixels,
                "layout_pixels": leds_layout, "segments": segments, "parts": parts, "gap_cm": gap_cm, "watts": round(real_m * st["watts_per_m"], 1),
                "tramos": [round(x, 1) for x in tramos], "finish": fin["id"], "finish_label": _label(fin, lang),
-               "printed": fin["printed"], "letters": n_letters, "text": text, "profile_cm": round(prof_m * 100, 1), "grams": round(grams, 1), "print_cost": _r2(grams * per_g)}
+               "printed": fin["printed"], "letters": n_letters, "text": text, "profile_cm": round(prof_m * 100, 1),
+               "mount": mount, "mounts": 0}
+        if modules:
+            row["modules"] = modules
+        if mount and fin["printed"]:                # los ganchos agarran el perfil impreso; el aluminio lleva clips
+            row["mounts"] = _mounts(row, printing["mount_every_cm"])
+            grams += row["mounts"] * printing[MOUNTS[mount][2]]
+        row.update(grams=round(grams, 1), print_cost=_r2(grams * per_g))
         strips_out.append(row)
         by_ctrl[ctrl if 0 <= ctrl < n_ctrl else 0].append(row)
         for deg, cm in curves:
-            need = deg / 45 * CM_PER_45
+            need = deg / 90 * CM_PER_90
             if fin["printed"] and cm < need - 0.5:
                 warn("tight_curve", "Tira {n}: una curva de {deg}° necesita al menos {cm} cm para imprimirla",
                      n=i + 1, deg=_fmt(round(deg, 1)), cm=_fmt(round(need, 1)))
@@ -634,6 +681,16 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
     total_m = sum(fin_m.values())
 
     cb = settings["cables"]
+
+    printed = {f["id"] for f in settings["finishes"] if f["printed"]}
+
+    def mounts_of(rows: list[dict]) -> dict[str, int]:
+        """Cuántos ganchos o soportes de cada tipo llevan unas tiras."""
+        out: dict[str, int] = {}
+        for r in rows:
+            if r["mount"] and r["finish"] in printed:
+                out[r["mount"]] = out.get(r["mount"], 0) + _mounts(r, printing["mount_every_cm"])
+        return out
 
     def fill(cart: _Cart, rows: list[dict], psu: dict | None, mic: bool) -> None:
         """Todo lo que lleva un controlador: sus tiras con su perfil, su fuente, la placa y los cables."""
@@ -656,6 +713,9 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
                  "Letras impresas (con difusor)", "ud", sum(r["letters"] for r in rows),
                  (printing["letter_grams"] + printing["letter_diffuser_grams"]) * per_g, printing["margin_pct"],
                  printing["letter_price"], kind="finish", url=printing.get("url"))
+        for key, qty in mounts_of(rows).items():
+            cart.add("mount:" + key, MOUNTS[key][lang == "en"], "ud", qty, printing[MOUNTS[key][2]] * per_g,
+                     printing["margin_pct"], kind="finish", url=printing.get("url"))
         if caps:
             cart.add_part("end_cap", caps, "finish")
         if clips:
@@ -743,6 +803,8 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
                                 "psu_label": _label(psu, lang) if psu else None,
                                 "profiles": [{"id": f["id"], "label": _label(f, lang), "qty": count[f["id"]]}
                                              for f in settings["finishes"] if count[f["id"]]],
+                                "mounts": [{"id": k, "label": MOUNTS[k][lang == "en"], "qty": q}
+                                           for k, q in mounts_of(chunk).items()],
                                 "price": _r2(own_total)})
     boards = len(controllers)
     if boards > MAX_BOARDS:
@@ -784,7 +846,7 @@ def _fmt(v: float) -> str:
 
 
 PUBLIC_STRIP = ("index", "shape", "length_cm", "pixels", "controller", "finish", "finish_diff")
-PUBLIC_CONTROLLER = ("index", "strips", "meters", "max_m", "watts", "max_w", "psu_watts", "profiles", "mic", "texts",
+PUBLIC_CONTROLLER = ("index", "strips", "meters", "max_m", "watts", "max_w", "psu_watts", "profiles", "mounts", "mic", "texts",
                      "base_price", "price")
 
 
@@ -837,6 +899,7 @@ def public_options(settings: dict, lang: str = "es") -> dict:
         "finishes": [{"id": f["id"], "label": _label(f, lang), "printed": f["printed"],
                       "straight_only": f["straight_only"]}
                      for f in settings["finishes"]],
+        "mounts": [{"id": k, "label": m[lang == "en"]} for k, m in MOUNTS.items()],
         "max_strips_per_board": min(MAX_STRIPS, settings["board"]["max_strips"]),
         "mic": bool(settings["board"]["mic_part"]),
     }
