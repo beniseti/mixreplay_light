@@ -24,6 +24,7 @@ const EN = {
   "Subir mi sesión": "Upload my set", "Así queda tu sesión.": "This is your set.",
   "Las luces han salido solas del audio. Con Mixlight siguen lo que pinchas en directo.":
     "The lights came straight from the audio. With Mixlight they follow what you play live.",
+  "Son las luces con las que la grabaste. Solo la ves tú.": "These are the lights you recorded it with. Only you can see it.",
   "Sin música": "No music", "Subir otra": "Upload another", "Configurar el controlador": "Configure the controller",
 };
 let LANG = "es";
@@ -282,18 +283,19 @@ async function openSession(id) {
     audio.oncanplay = () => { P.audioOk = true; };
   } else audio.removeAttribute("src");
   $("#empty").hidden = true; $("#play").disabled = false;
-  if (WEB) invite(P.data.own);
+  if (WEB) invite(P.data.own, !!payload.mine);
   const first = P.data.loads[0]; seek(first ? Math.max(0, first.t) : 0);
 }
-// En la web: invitar a subir una sesión propia (hace falta cuenta) y, si ya es la suya, al controlador
+// En la web: invitar a subir una sesión propia (hace falta cuenta) y, si ya es la suya, al controlador.
+// `own`: audio de la prueba «Con tu sesión»; `mine`: sesión grabada con la app y subida a su cuenta
 let WEB = false, NAMES = {};
-function invite(own) {
+function invite(own, mine) {
   $("#invite").hidden = false;
-  $("#inviteTitle").textContent = t(own ? "Así queda tu sesión." : "¿Cómo quedaría tu sesión?");
-  $("#inviteText").textContent = t(own ? "Las luces han salido solas del audio. Con Mixlight siguen lo que pinchas en directo."
+  $("#inviteTitle").textContent = t(own || mine ? "Así queda tu sesión." : "¿Cómo quedaría tu sesión?");
+  $("#inviteText").textContent = t(mine ? "Son las luces con las que la grabaste. Solo la ves tú." : own ? "Las luces han salido solas del audio. Con Mixlight siguen lo que pinchas en directo."
     : "Sube una grabación y la ves aquí con sus luces. Gratis, solo necesitas una cuenta.");
   const go = $("#inviteGo"), alt = $("#inviteAlt");
-  go.textContent = t(own ? "Configurar el controlador" : "Subir mi sesión"); go.href = own ? "../tienda/" : "../prueba/";
+  go.textContent = t(own || mine ? "Configurar el controlador" : "Subir mi sesión"); go.href = own || mine ? "../tienda/" : "../prueba/";
   alt.hidden = !own; alt.textContent = t("Subir otra"); alt.href = "../prueba/";
 }
 async function init() {

@@ -93,6 +93,13 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
                         log.exception("Offsets de GitHub")
                     time.sleep(s.offsets_sync_minutes * 60)
             threading.Thread(target=_sync_loop, name="offsets-sync", daemon=True).start()
+        def _lights():
+            try:
+                with Session_() as db:
+                    service.fill_lights(db, store)
+            except Exception:  # noqa: BLE001
+                log.exception("Sesiones con luces")
+        threading.Thread(target=_lights, name="fill-lights", daemon=True).start()
         from . import mixlight_demo as demo
         demo.start_cleanup(s, Session_, store)  # las grabaciones de la demo de luces duran muy poco
         app.state.light_demos.resume()          # análisis que quedaron a medias al reiniciar
@@ -1192,7 +1199,10 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
             rows = db.scalars(select(CloudSession).where(CloudSession.user_id == user.id,
                                                          CloudSession.status == "ready")
                               .order_by(CloudSession.started_at.desc(), CloudSession.created_at.desc())).all()
-            return JSONResponse([service.review_list_item(cs) for cs in rows])
+            # lights_url: solo para el dueño (los invitados y /demo no lo reciben)
+            return JSONResponse([service.review_list_item(cs) | (
+                {"lights_url": i18n.url(f"/mixlight/vista-previa/?session={cs.id}")} if cs.has_lights else {})
+                for cs in rows])
 
     @app.get("/r/api/session/{cs_id}")
     def review_session(request: Request, cs_id: str):

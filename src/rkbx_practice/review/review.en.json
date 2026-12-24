@@ -2,6 +2,7 @@
  "// nota": "Parejas español → inglés de review.html (se aplican con str.replace, las más largas primero). Las claves deben estar tal cual en review.html.",
  "<title>Revisión de sesiones</title>": "<title>Session review</title>",
  "<h1>Sesiones grabadas</h1>": "<h1>Recorded sessions</h1>",
+ ">Ver con luces</a>": ">See it with lights</a>",
  "aria-label=\"Sesión\"": "aria-label=\"Session\"",
  "Todavía no hay sesiones grabadas. Pulsa «Iniciar grabación» en la app.": "There are no recorded sessions yet. Press “Start recording” in the app.",
  "title=\"Toda la sesión: clic para ir a ese punto\"": "title=\"Whole session: click to jump to that point\"",

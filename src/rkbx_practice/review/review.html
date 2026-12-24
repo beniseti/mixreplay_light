@@ -181,6 +181,7 @@
 <header>
   <h1>Sesiones grabadas</h1>
   <select id="sessions" aria-label="Sesión"></select>
+  <a id="lights" hidden style="color:var(--accent)">Ver con luces</a>
   <span id="info"></span>
 </header>
 <main>
@@ -315,12 +316,14 @@ function trackFor(id, deck, t) {
 // Marcas con duración activas en t (loops, Beat FX, Color FX)
 const spansAt = (kind, t) => events.filter((e) => e.kind === kind && e.t <= t && e.end >= t);
 
+const LIGHTS = {};      // en la web, las sesiones propias que se pueden ver con luces en Mixlight
 async function loadList() {
   const res = await fetch("api/sessions");
   if (!res.ok) throw new Error(((await res.json().catch(() => ({}))).error) || res.status);
   const list = await res.json();
   const sel = $("sessions");
   sel.innerHTML = "";
+  for (const s of list) if (s.lights_url) LIGHTS[s.id] = s.lights_url;
   if (!list.length) { $("empty").hidden = false; return; }
   for (const s of list) {
     const o = document.createElement("option");
@@ -340,6 +343,7 @@ async function loadSession(id) {
   if (!res.ok) throw new Error(((await res.json().catch(() => ({}))).error) || res.status);
   S = await res.json();
   history.replaceState(null, "", `?s=${encodeURIComponent(id)}`);
+  $("lights").hidden = !LIGHTS[id]; if (LIGHTS[id]) $("lights").href = LIGHTS[id];
   const a = S.audio || {};
   t0 = ms(a.started_at || S.started_at);
   duration = a.duration_s || Math.max(1, (ms(S.ended_at) - t0) / 1000) || 1;

@@ -143,6 +143,8 @@ class CloudSession(Base):
     total_bytes: Mapped[int] = mapped_column(BigInteger, default=0)
     # Bloqueada por una solicitud de retirada (takedown): solo la ve su dueño y no se puede compartir
     blocked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Grabada con Mixlight: se puede ver con sus luces. None = subida antes de mirarlo (service.fill_lights)
+    has_lights: Mapped[bool | None] = mapped_column(Boolean)
     user: Mapped[User] = relationship(back_populates="sessions")
     shares: Mapped[list["ShareLink"]] = relationship(back_populates="session",
                                                      cascade="all, delete-orphan")
@@ -316,6 +318,8 @@ def _migrate(engine) -> None:
             conn.execute(text("ALTER TABLE users ADD COLUMN marketing_source VARCHAR(16)"))
         if "blocked_at" not in cols("sessions"):
             conn.execute(text(f"ALTER TABLE sessions ADD COLUMN blocked_at {ts}"))
+        if "has_lights" not in cols("sessions"):
+            conn.execute(text("ALTER TABLE sessions ADD COLUMN has_lights BOOLEAN"))
         have = cols("share_links")
         if "password_hash" not in have:
             conn.execute(text("ALTER TABLE share_links ADD COLUMN password_hash VARCHAR(255)"))

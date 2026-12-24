@@ -218,7 +218,8 @@ def _session_summary(cs: CloudSession) -> dict:
             "ended_at": cs.ended_at, "source": cs.source, "duration_s": cs.duration_s,
             "tracks": cs.tracks, "transitions": cs.transitions,
             "has_audio": "audio" in (cs.files or {}), "total_bytes": cs.total_bytes,
-            "created_at": aware(cs.created_at).isoformat(), "blocked": cs.blocked_at is not None}
+            "created_at": aware(cs.created_at).isoformat(), "blocked": cs.blocked_at is not None,
+            "has_lights": bool(cs.has_lights)}
 
 
 def list_sessions(db: Session, user: User) -> list[dict]:
@@ -227,6 +228,40 @@ def list_sessions(db: Session, user: User) -> list[dict]:
                       .order_by(CloudSession.started_at.desc(), CloudSession.created_at.desc())).all()
     demo = _demo_id(db)
     return [_session_summary(r) | {"is_demo": r.id == demo} for r in rows]
+
+
+def _find_lights(storage: Storage, cs: CloudSession) -> bool | None:
+    """¿Lleva las luces de sus temas (bloque ``lights`` del registro del mezclador)? None = no se pudo leer."""
+    f = (cs.files or {}).get("mixer")
+    if f is None:
+        return False
+    try:
+        raw = storage.read(f["key"])
+    except Exception:  # noqa: BLE001  (se vuelve a mirar al arrancar el servidor)
+        log.exception("No se pudo leer el registro del mezclador de %s", cs.id)
+        return None
+    try:
+        return bool(json.loads(raw)["lights"]["tracks"])
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def fill_lights(db: Session, storage: Storage) -> int:
+    """Sesiones subidas antes de que existiera ``has_lights``: se miran una vez."""
+    n = 0
+    for cs in db.scalars(select(CloudSession).where(CloudSession.status == "ready",
+                                                    CloudSession.has_lights.is_(None))).all():
+        cs.has_lights = _find_lights(storage, cs)
+        n += cs.has_lights is not None
+        db.commit()
+    return n
+
+
+def lights_sessions(db: Session, user: User) -> list[CloudSession]:
+    """Sesiones de este usuario que se pueden ver con luces en Mixlight."""
+    return list(db.scalars(select(CloudSession).where(CloudSession.user_id == user.id, CloudSession.status == "ready",
+                                                      CloudSession.has_lights.is_(True))
+                           .order_by(CloudSession.started_at.desc(), CloudSession.created_at.desc())).all())
 
 
 def _span_s(data: dict) -> float | None:
@@ -344,6 +379,7 @@ def complete_upload(s: Settings, db: Session, storage: Storage, user: User, cs_i
         raise ServiceError(402, "Has llegado al límite de tu plan ({n} sesiones)", params={"n": plan.max_sessions},
                            plan=plan.key)
     cs.total_bytes = total + len(cs.data.encode())
+    cs.has_lights = _find_lights(storage, cs)
     cs.status = "ready"
     db.commit()
     return _session_summary(cs)

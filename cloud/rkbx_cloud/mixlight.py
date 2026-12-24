@@ -35,6 +35,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from starlette.exceptions import HTTPException
 
 from . import i18n, mixlight_demo, mixlight_stages, seo, sources
+from .db import CloudSession
 from .service import ServiceError
 
 WEB = Path(__file__).with_name("web")
@@ -81,6 +82,7 @@ TEXTS = {
     "Descargar {brand}": "Download {brand}",
     "JSON no válido": "Invalid JSON",
     "Sesión de ejemplo": "Example session",
+    "Mi sesión": "My session",
     "Windows · Próximamente": "Windows · Coming soon",
     "Mixlight, inicio": "Mixlight, home",
     "Páginas de Mixlight": "Mixlight pages",
@@ -354,11 +356,17 @@ def register(app: FastAPI, auth: Callable) -> None:
         from . import service
         return service.demo_session(db)
 
-    # Detrás, las que haya subido quien está conectado (mixlight_demo.py).
+    # Detrás, las de quien está conectado: las grabadas con Mixlight y subidas a su cuenta, y las
+    # grabaciones de la prueba «Con tu sesión» (mixlight_demo.py). Solo las ve su dueño.
     @app.get(BASE + "/api/sessions")
     def ml_sessions(request: Request):
+        from . import service
         with Session_() as db:
-            mine = mixlight_demo.preview_list(s, db, auth(request, db, required=False))
+            user = auth(request, db, required=False)
+            mine = [{"id": x.id, "title": service._session_name(x) or x.source or tx("Mi sesión"), "started_at": x.started_at,
+                     "duration_s": x.duration_s, "has_audio": "audio" in (x.files or {})}
+                    for x in (service.lights_sessions(db, user) if user is not None else [])]
+            mine += mixlight_demo.preview_list(s, db, user)
             cs = _demo(db)
             if cs is None or "mixer" not in (cs.files or {}):
                 return api_json(mine)
@@ -374,7 +382,15 @@ def register(app: FastAPI, auth: Callable) -> None:
                 user = auth(request, db, required=False)
                 return api_json(mixlight_demo.preview_session(s, db, app.state.storage, user, sid))
         if sid != "demo":
-            raise ServiceError(404, "No existe")
+            with Session_() as db:
+                user = auth(request, db, required=False)
+                cs = db.get(CloudSession, sid) if user is not None else None
+                if cs is None or cs.user_id != user.id or cs.status != "ready" or not cs.has_lights:
+                    raise ServiceError(404, "No existe")
+                mix = json.loads(app.state.storage.read(cs.files["mixer"]["key"]))
+                mix.pop("waves", None)              # las ondas de los platos no se usan aquí
+                return api_json({"session": service.session_json_for_review(cs), "mix": mix, "mine": True,
+                                 "audio_url": f"/r/audio/{cs.id}" if "audio" in cs.files else None})
         with Session_() as db:
             cs = _demo(db)
             if cs is None or "mixer" not in (cs.files or {}):

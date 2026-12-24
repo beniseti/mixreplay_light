@@ -274,6 +274,67 @@ def test_preview_serves_the_demo_session_with_lights(tmp_path):
     assert guest.get("/mixlight/api/session/otra").status_code == 404
 
 
+def test_own_uploaded_sessions_in_the_preview(tmp_path):
+    """Las sesiones grabadas con Mixlight y subidas a la cuenta se ven con luces, solo por su dueño."""
+    from tests.test_cloud import app_token, register, upload
+    from rkbx_cloud import service
+    from rkbx_cloud.db import CloudSession
+    c = make_client(tmp_path)
+    app, store = c.app, c.app.state.storage
+    register(c)
+    auth = app_token(c)
+    plain = upload(c, auth)
+    assert plain.json()["has_lights"] is False
+    sid = plain.json()["id"]
+    assert c.get("/mixlight/api/sessions").json() == []              # sin luces: no sale
+    assert c.get(f"/mixlight/api/session/{sid}").status_code == 404
+    assert "lights_url" not in c.get("/r/api/sessions").json()[0]
+
+    # Una subida antes de este cambio: se mira al arrancar el servidor
+    mix = {"decks": 2, "columns": ["t"], "samples": [[0]], "waves": {"x": 1},
+           "lights": {"tracks": {"a": {"timeline": [{"beat": 1, "fx": "wave", "params": {}}]}}}}
+    with app.state.sessionmaker() as db:
+        cs = db.get(CloudSession, sid)
+        cs.has_lights = None
+        db.commit()
+        real = store.read
+        store.read = lambda *a, **k: json.dumps(mix).encode()
+        assert service.fill_lights(db, store) == 1 and service.fill_lights(db, store) == 0
+    lst = c.get("/mixlight/api/sessions").json()
+    assert [(x["id"], x["title"], x["has_audio"]) for x in lst] == [(sid, "Techno", True)]
+    d = c.get(f"/mixlight/api/session/{sid}").json()
+    assert d["mine"] and "own" not in d and d["audio_url"] == f"/r/audio/{sid}"
+    assert d["mix"]["lights"] == mix["lights"] and "waves" not in d["mix"]
+    assert c.get("/r/api/sessions").json()[0]["lights_url"] == f"/mixlight/vista-previa/?session={sid}"
+    assert c.get("/en/r/api/sessions").json()[0]["lights_url"] == f"/en/mixlight/vista-previa/?session={sid}"
+    assert c.get("/api/v1/sessions").json()["sessions"][0]["has_lights"] is True
+
+    other = type(c)(app)                                              # ni sin cuenta ni con otra
+    assert other.get("/mixlight/api/sessions").json() == []
+    assert other.get(f"/mixlight/api/session/{sid}").status_code == 404
+    register(other, "otra@example.com")
+    assert other.get("/mixlight/api/sessions").json() == []
+    assert other.get(f"/mixlight/api/session/{sid}").status_code == 404
+    store.read = real
+
+
+def test_lights_check_never_breaks_an_upload(tmp_path, monkeypatch):
+    from tests.test_cloud import app_token, register, upload
+    from rkbx_cloud.db import CloudSession
+    c = make_client(tmp_path)
+    register(c)
+    store, real = c.app.state.storage, c.app.state.storage.read
+
+    def read(key, *a):
+        if "mixer" in key:
+            raise OSError("almacenamiento caído")
+        return real(key, *a)
+    monkeypatch.setattr(store, "read", read)
+    assert upload(c, app_token(c)).status_code == 200
+    with c.app.state.sessionmaker() as db:
+        assert db.query(CloudSession).one().has_lights is None        # se vuelve a mirar al arrancar
+
+
 def test_dj_and_crowd_views_only_turn_the_camera(client):
     """«Ver como DJ» / «Ver como espectador»: los ojos no se mueven del sitio, solo gira la mirada."""
     sync_api = pytest.importorskip("playwright.sync_api")

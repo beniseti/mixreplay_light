@@ -44,6 +44,7 @@
  ">(sin audio)<": ">(no audio)<",
  "${x.tracks} temas": "${x.tracks} tracks",
  ">Revisar</a>": ">Review</a>",
+ "title=\"La sesión con sus luces, en Mixlight. Solo la ves tú\">Ver luces</a>": "title=\"The session with its lights, in Mixlight. Only you can see it\">See the lights</a>",
  ">Compartir</button>": ">Share</button>",
  ">Descargar</a>": ">Download</a>",
  ">Quitar de la demo<": ">Remove from demo<",
