@@ -103,12 +103,8 @@ const money = (v) => Number(v || 0).toLocaleString(LOCALE, {style: "currency", c
 const SHAPES = {line: "Recta", vline: "Vertical", arc: "Arco", circle: "Círculo", corner: "Esquina", rect: "Rectángulo", chain: "Compuesta", text: "Texto (letras)"};
 const PIECE = {line: "Recta", curve: "Curva", corner: "Esquina", length: "Largo", remove: "Quitar",
   tight: "Cerrada · 45°", wide: "Abierta · 22,5°", angle: "Giro"};
-const P = 15;                                       // cm de cada pieza impresa (10.4-10.5: siempre múltiplos de 15)
-const snap = (cm) => Math.max(P, Math.round((Number(cm) || P) / P) * P);
 const STRAIGHT = ["line", "vline"];
-const MAX_PARTS = 8;                                // como layout.js: partes por tira
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const partsOf = (s) => clamp(Math.round(Number(s.segments) || 1), 1, MAX_PARTS);
 
 async function api(method, path, body) {
   const opt = {method, headers: {"X-Requested-With": "rkbx", "X-Lang": LANG}, credentials: "same-origin"};
@@ -122,13 +118,13 @@ async function api(method, path, body) {
 function say(el, text, kind) { el.textContent = text || ""; el.className = "msg" + (kind ? " " + kind : ""); }
 
 let OPTS = null, LAYOUT = null, RESULT = null, FIG = null;
+let P, MAX_PARTS, snap, partsOf, lengthOf, pieceOf, rectSides, cleanText, fitStrip;      // medidas que se pueden imprimir (figures.js)
 const state = {strip_type: null, finish: null};
 
 // ------------------------------------------------------------ montaje
 function setLayout(layout, source) {
   if (!layout || !Array.isArray(layout.strips) || !layout.strips.length) throw new Error("El montaje no tiene tiras");
-  LAYOUT = split(JSON.parse(JSON.stringify(layout)));
-  LAYOUT.strips.forEach(fitStrip);
+  LAYOUT = FIG.shopLayout(layout, OPTS.max_strips_per_board);
   const labels = {escenario: "Del escenario", example: "Ejemplo", pasted: "Pegado", file: "Archivo"};
   const hints = {
     escenario: "Montaje enviado desde el editor de escenario.",
@@ -139,20 +135,6 @@ function setLayout(layout, source) {
   renderBuilder();
   recalc();
 }
-// Cada controlador, con sus tiras (como mucho las que admite): si un montaje trae más, se reparten
-function split(l) {
-  const max = OPTS.max_strips_per_board, n = Math.max(1, (l.controllers || []).length), groups = [];
-  for (let c = 0; c < n; c++) {
-    const own = l.strips.filter((s) => { const k = Number(s.controller) || 0; return (k >= 0 && k < n ? k : 0) === c; });
-    do groups.push(own.splice(0, max)); while (own.length);
-  }
-  groups.forEach((g, c) => g.forEach((s) => { s.controller = c; }));
-  l.controllers = groups.map((_, c) => (l.controllers || [])[c] || {name: `Placa ${c + 1}`});
-  l.strips = groups.flat();
-  return l;
-}
-const lengthOf = (s) => Number(s.length_cm) || (Number(s.leds) || 14) * 5;
-
 // ------------------------------------------------------------ montador: controladores y sus tiras
 function renderBuilder() {
   const max = OPTS.max_strips_per_board;
@@ -220,48 +202,6 @@ function renderBuilder() {
     LAYOUT.controllers.splice(c, 1);
     redo();
   });
-}
-// ------------------------------------------------------------ medidas que se pueden imprimir
-// Las piezas impresas miden 15 cm: una curva de 45° (8 hacen un círculo de 120 cm) o de 22,5° (16, 240 cm).
-// Un arco son piezas enteras del mismo tipo; esquina y rectángulo, lados de 15 en 15 cm.
-function pieceOf(s) {
-  if (s.piece_deg === 45 || s.piece_deg === 22.5) return s.piece_deg;
-  const deg = s.shape === "circle" ? 360 : Math.abs(Number(s.bend) || 180);
-  return lengthOf(s) / (deg / 45 * P) >= 1.5 ? 22.5 : 45;
-}
-function rectSides(s) {
-  const L = lengthOf(s), k = Math.max(.1, Math.min(10, Number(s.ratio) || 2));
-  return [snap(L * k / (2 * (k + 1))), snap(L / (2 * (k + 1)))];
-}
-const ACCENTS = {Á: "A", À: "A", Ä: "A", Â: "A", É: "E", È: "E", Ë: "E", Ê: "E", Í: "I", Ì: "I", Ï: "I", Î: "I", Ó: "O", Ò: "O", Ö: "O", Ô: "O", Ú: "U", Ù: "U", Ü: "U", Û: "U", Ñ: "N", Ç: "C"};
-const cleanText = (t) => [...String(t || "").toUpperCase()].map((c) => ACCENTS[c] || c).filter((c) => /[A-Z0-9 \-!?]/.test(c)).join("").slice(0, 16) || "MIX";
-function fitStrip(s) {
-  const shape = s.shape || "line";
-  if (shape === "arc" || shape === "circle") {
-    const pd = pieceOf(s), sign = (Number(s.bend) || 1) < 0 ? -1 : 1;
-    const deg = shape === "circle" ? 360 : Math.min(360 - pd, Math.max(pd, Math.round(Math.abs(Number(s.bend) || 180) / pd) * pd));
-    s.piece_deg = pd;
-    if (shape === "arc") s.bend = sign * deg; else delete s.bend;
-    s.length_cm = deg / pd * P;
-  } else if (shape === "corner") {
-    const L = Math.max(2 * P, snap(lengthOf(s))), a = Math.min(L - P, snap(L * (s.split ?? .5))), b = snap(L - a);
-    s.length_cm = a + b; s.split = a / (a + b); s.bend = (Number(s.bend) || 90) < 0 ? -90 : 90;
-  } else if (shape === "rect") {
-    const [w, h] = rectSides(s);
-    s.length_cm = 2 * (w + h); s.ratio = w / h;
-  } else if (shape === "chain") FIG.fitChain(s.pieces || []);
-  else if (shape === "text") {                 // letras impresas de 11 cm: una pieza por letra (rkbx_lights/letters.py)
-    s.text = cleanText(s.text);
-    const n = [...s.text].filter((c) => c !== " ").length;
-    s.length_cm = Math.round(([...s.text].length * 5 - 1) * 11 / 6);
-    s.segments = s.letter_zones === false ? 1 : Math.max(1, n);
-  } else {                                     // con cable entre partes, cada parte son piezas enteras
-    s.segments = partsOf(s);
-    s.gap_cm = s.segments > 1 ? clamp(Math.round(Number(s.gap_cm) || 0), 0, 1000) : 0;
-    const step = s.gap_cm ? P * s.segments : P;
-    s.length_cm = clamp(Math.round(lengthOf(s) / step), 1, Math.floor(2000 / step)) * step;
-  }
-  return s;
 }
 // Partes que aún caben en esta tira: 8 como mucho y 64 en todo el montaje
 function partsLine(s) {
@@ -461,6 +401,7 @@ $("exampleBtn").onclick = async () => setLayout(await api("GET", "../api/shop/ex
 (async function init() {
   try {
     [OPTS, FIG] = await Promise.all([api("GET", "../api/shop/options"), import("./figures.js")]);
+    ({PIECE_CM: P, MAX_PARTS, snap, partsOf, lengthOf, pieceOf, rectSides, cleanText, fitStrip} = FIG);
   } catch (e) { say($("layoutMsg"), e.message, "bad"); return; }
   document.querySelectorAll("a[data-pfx]").forEach((a) => { const h = a.getAttribute("href"); if (!h.startsWith("/en/")) a.href = PFX + h; });
   $("saveBtn").hidden = !OPTS.logged_in;

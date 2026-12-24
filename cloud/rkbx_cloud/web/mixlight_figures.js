@@ -130,3 +130,72 @@ export function chainEditor(host, pieces, T, onChange) {
 // La forma que puso de ejemplo el usuario: curva, dos rectas y curva hacia el otro lado
 export const exampleChain = () => [{kind: "curve", deg: 90, cm: 30}, {kind: "line", deg: 0, cm: 15},
   {kind: "line", deg: 0, cm: 15}, {kind: "curve", deg: -90, cm: 30}];
+
+export const PIECE_CM = P, MAX_PARTS = 8;       // partes por tira, como layout.js
+export const snap = (cm) => Math.max(P, Math.round((Number(cm) || P) / P) * P);
+export const partsOf = (s) => clamp(Math.round(Number(s.segments) || 1), 1, MAX_PARTS);
+export const lengthOf = (s) => Number(s.length_cm) || (Number(s.leds) || 14) * 5;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+// Copia de un montaje tal como se encarga: medidas que se pueden imprimir y como mucho `max` tiras por
+// controlador. La usan la tienda y el precio del Configurador, así los dos calculan lo mismo.
+export function shopLayout(layout, max) {
+  const l = split(JSON.parse(JSON.stringify(layout)), max);
+  l.strips.forEach(fitStrip);
+  return l;
+}
+// Cada controlador, con sus tiras (como mucho las que admite): si un montaje trae más, se reparten
+function split(l, max) {
+  const n = Math.max(1, (l.controllers || []).length), groups = [];
+  for (let c = 0; c < n; c++) {
+    const own = l.strips.filter((s) => { const k = Number(s.controller) || 0; return (k >= 0 && k < n ? k : 0) === c; });
+    do groups.push(own.splice(0, max)); while (own.length);
+  }
+  groups.forEach((g, c) => g.forEach((s) => { s.controller = c; }));
+  l.controllers = groups.map((_, c) => (l.controllers || [])[c] || {name: `Placa ${c + 1}`});
+  l.strips = groups.flat();
+  return l;
+}
+
+// ------------------------------------------------------------ medidas que se pueden imprimir
+// Las piezas impresas miden 15 cm: una curva de 45° (8 hacen un círculo de 120 cm) o de 22,5° (16, 240 cm).
+// Un arco son piezas enteras del mismo tipo; esquina y rectángulo, lados de 15 en 15 cm.
+export function pieceOf(s) {
+  if (s.piece_deg === 45 || s.piece_deg === 22.5) return s.piece_deg;
+  const deg = s.shape === "circle" ? 360 : Math.abs(Number(s.bend) || 180);
+  return lengthOf(s) / (deg / 45 * P) >= 1.5 ? 22.5 : 45;
+}
+export function rectSides(s) {
+  const L = lengthOf(s), k = Math.max(.1, Math.min(10, Number(s.ratio) || 2));
+  return [snap(L * k / (2 * (k + 1))), snap(L / (2 * (k + 1)))];
+}
+const ACCENTS = {Á: "A", À: "A", Ä: "A", Â: "A", É: "E", È: "E", Ë: "E", Ê: "E", Í: "I", Ì: "I", Ï: "I", Î: "I", Ó: "O", Ò: "O", Ö: "O", Ô: "O", Ú: "U", Ù: "U", Ü: "U", Û: "U", Ñ: "N", Ç: "C"};
+export const cleanText = (t) => [...String(t || "").toUpperCase()].map((c) => ACCENTS[c] || c).filter((c) => /[A-Z0-9 \-!?]/.test(c)).join("").slice(0, 16) || "MIX";
+export function fitStrip(s) {
+  const shape = s.shape || "line";
+  if (shape === "arc" || shape === "circle") {
+    const pd = pieceOf(s), sign = (Number(s.bend) || 1) < 0 ? -1 : 1;
+    const deg = shape === "circle" ? 360 : Math.min(360 - pd, Math.max(pd, Math.round(Math.abs(Number(s.bend) || 180) / pd) * pd));
+    s.piece_deg = pd;
+    if (shape === "arc") s.bend = sign * deg; else delete s.bend;
+    s.length_cm = deg / pd * P;
+  } else if (shape === "corner") {
+    const L = Math.max(2 * P, snap(lengthOf(s))), a = Math.min(L - P, snap(L * (s.split ?? .5))), b = snap(L - a);
+    s.length_cm = a + b; s.split = a / (a + b); s.bend = (Number(s.bend) || 90) < 0 ? -90 : 90;
+  } else if (shape === "rect") {
+    const [w, h] = rectSides(s);
+    s.length_cm = 2 * (w + h); s.ratio = w / h;
+  } else if (shape === "chain") fitChain(s.pieces || []);
+  else if (shape === "text") {                 // letras impresas de 11 cm: una pieza por letra (rkbx_lights/letters.py)
+    s.text = cleanText(s.text);
+    const n = [...s.text].filter((c) => c !== " ").length;
+    s.length_cm = Math.round(([...s.text].length * 5 - 1) * 11 / 6);
+    s.segments = s.letter_zones === false ? 1 : Math.max(1, n);
+  } else {                                     // con cable entre partes, cada parte son piezas enteras
+    s.segments = partsOf(s);
+    s.gap_cm = s.segments > 1 ? clamp(Math.round(Number(s.gap_cm) || 0), 0, 1000) : 0;
+    const step = s.gap_cm ? P * s.segments : P;
+    s.length_cm = clamp(Math.round(lengthOf(s) / step), 1, Math.floor(2000 / step)) * step;
+  }
+  return s;
+}
