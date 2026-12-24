@@ -486,6 +486,24 @@ def test_video_and_share_dialogs(tmp_path, monkeypatch):
         assert page.is_visible("#vResult") or "Chrome" in page.inner_text("#vMsg")
         if page.is_visible("#vResult"):
             assert page.inner_text("#vSize").startswith("MP4 · 1080 × 1080 · 15 s")
+            # Junto al vídeo, el acceso a la sesión: se crea el enlace sin salir y queda listo para copiar
+            assert page.is_visible("#vNoLink") and not page.is_visible("#vHasLink")
+            page.click("#vLinkNew")
+            page.wait_for_function("document.querySelectorAll('#lDays option').length === 3")
+            page.fill("#lGuests", "luis@example.com")
+            page.check("#lDecl")
+            page.click("#lCreate")
+            page.wait_for_selector("#lDone:visible")
+            password = page.inner_text("#lPw")
+            page.click("#lClose")
+            page.wait_for_selector("#vHasLink:visible")
+            assert page.is_visible("#vOut") and not page.is_visible("#vNoLink")      # el vídeo sigue ahí
+            url = page.input_value("#vUrl")
+            assert "/s/" in url and url.endswith("?luces=1&stage=habitacion") and page.inner_text("#vPw") == password
+            page.evaluate("Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (x) => { window.copied = x; } } })")
+            page.click("#vCopy")
+            page.wait_for_function("window.copied")
+            assert page.evaluate("window.copied") == f"{url}\nContraseña: {password}"
         page.click("#vClose")
         page.click("#doShare")
         page.wait_for_function("document.querySelectorAll('#lDays option').length === 3")

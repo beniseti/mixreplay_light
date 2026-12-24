@@ -6,7 +6,8 @@ const $ = (id) => document.getElementById(id);
 
 export function setupLink({ t, session, stage }) {
   const dlg = $("linkDlg");
-  let limits = null;
+  const made = new Map();                              // sesión → {url, password}: el servidor no la vuelve a decir
+  let limits = null, after = null;
   async function api(method, path, body) {
     const r = await fetch(path, { method, credentials: "same-origin", headers: { "X-Requested-With": "rkbx", ...(body ? { "Content-Type": "application/json" } : {}) }, body: body && JSON.stringify(body) });
     const d = await r.json().catch(() => ({}));
@@ -18,20 +19,28 @@ export function setupLink({ t, session, stage }) {
     ev.preventDefault(); say(""); $("lCreate").disabled = true;
     try {
       const d = await api("POST", `/api/v1/sessions/${session()}/shares`, { days: Number($("lDays").value), guests: $("lGuests").value, declaration: $("lDecl").checked });
-      const st = stage();
-      $("lUrl").value = `${d.url}?luces=1${st ? "&stage=" + encodeURIComponent(st) : ""}`;
+      made.set(session(), { url: d.url, password: d.password });
+      $("lUrl").value = access().url;
       $("lPw").textContent = d.password;
       $("lForm").hidden = true; $("lDone").hidden = false;
       $("lCopy").textContent = t("Copiar enlace y contraseña");
     } catch (e) { say(e.message); }
     $("lCreate").disabled = false;
   };
-  $("lCopy").onclick = async () => {
-    try { await navigator.clipboard.writeText(`${$("lUrl").value}\n${$("lPw").textContent}`); $("lCopy").textContent = t("Copiado"); }
-    catch (_) { $("lUrl").focus(); $("lUrl").select(); }
-  };
+  // El último enlace creado para esta sesión, en el escenario elegido ahora
+  function access() {
+    const d = made.get(session()), st = stage();
+    return d ? { url: `${d.url}?luces=1${st ? "&stage=" + encodeURIComponent(st) : ""}`, password: d.password } : null;
+  }
+  async function copy(button, field, password) {
+    try { await navigator.clipboard.writeText(`${field.value}\n${t("Contraseña:")} ${password}`); button.textContent = t("Copiado"); }
+    catch (_) { field.focus(); field.select(); }
+  }
+  $("lCopy").onclick = () => copy($("lCopy"), $("lUrl"), $("lPw").textContent);
+  dlg.addEventListener("close", () => { if (after) after(); after = null; });
   $("lClose").onclick = () => dlg.close();
-  return async function open() {
+  async function open(done) {
+    after = done || null;
     say(""); $("lForm").hidden = false; $("lDone").hidden = true; $("lDecl").checked = false; $("lPlan").hidden = true; $("lCreate").disabled = false;
     dlg.showModal();
     try {
@@ -45,5 +54,6 @@ export function setupLink({ t, session, stage }) {
         $("lMax").textContent = limits.max_guests;
       }
     } catch (e) { say(e.message); }
-  };
+  }
+  return { open, access, copy };
 }

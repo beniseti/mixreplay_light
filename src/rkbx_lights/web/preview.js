@@ -40,6 +40,9 @@ const EN = {
   "Arrastra el recuadro para elegir el tramo. Los drops van en naranja.": "Drag the box to choose the part. Drops are in orange.",
   "Se hace en tu navegador: deja esta pestaña a la vista hasta que acabe.": "It is made in your browser: keep this tab visible until it finishes.",
   "Si la música no es tuya, la red social puede silenciar el vídeo.": "If the music isn't yours, the social network may mute the video.",
+  "Acceso a la sesión con sus luces": "Access to the set with its lights", "Crear enlace de acceso": "Create access link",
+  "Crea un enlace privado para que quien tú quieras vea la sesión entera, además del vídeo.": "Create a private link so the people you choose can see the whole set as well as the video.",
+  "Solo pueden entrar los invitados que has puesto.": "Only the guests you added can get in.",
   "Compartir vídeo": "Share video", "Descargar": "Download", "Hacer otro": "Make another",
   "Para subirlo a una historia desde el ordenador, descárgalo y pásalo al móvil.": "To post it as a story from a computer, download it and send it to your phone.",
   "Parte del tema": "Part of the track", "Un segundo antes": "One second earlier", "Un segundo después": "One second later",
@@ -387,11 +390,11 @@ async function init() {
   }
   let view = "3d";
   $("#view").addEventListener("click", () => { view = view === "3d" ? "top" : "3d"; P.stage && P.stage.setView(view); $("#view").textContent = t(view === "3d" ? "Vista desde arriba" : "Vista 3D"); });
-  const video = setupVideo({ P, t, stage: () => P.stage, advance, seek, play, pause, now, web: WEB, stages: $("#stages"),
-    reset: () => { P.leadKey = undefined; P.lastBeat = null; } });
   const link = setupLink({ t, session: () => P.id, stage: () => $("#stages").value });
+  const video = setupVideo({ P, t, link, canLink: () => !$("#doShare").hidden, stage: () => P.stage, advance, seek, play, pause, now, web: WEB, stages: $("#stages"),
+    reset: () => { P.leadKey = undefined; P.lastBeat = null; } });
   $("#doVideo").addEventListener("click", video);
-  $("#doShare").addEventListener("click", () => { pause(); link(); });
+  $("#doShare").addEventListener("click", () => { pause(); link.open(); });
   const list = SHARED ? [{ id: "shared" }] : await api("sessions").catch(() => []);
   const sel = $("#sessions");
   for (const s of list) {

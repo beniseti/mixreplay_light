@@ -9,7 +9,8 @@ const FPS = 30, SIZES = { story: [1080, 1920], square: [1080, 1080], wide: [1920
 const HOT = new Set(["Drop", "Chorus", "Pico"]), RISE = new Set(["Subida", "Up", "Bridge"]);
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
-// ctx: {P, stage(), t, advance, seek, play, pause, now, api, stages (el <select> de la página), reset()}
+// ctx: {P, stage(), t, advance, seek, play, pause, now, api, stages (el <select> de la página), reset(),
+//       link (enlace privado, preview-share.js), canLink() (¿es una sesión propia de la nube?)}
 export function setupVideo(ctx) {
   const { P, t } = ctx, dlg = $("videoDlg"), cv = $("vCanvas"), g = cv.getContext("2d");
   let film = null, S = null, start = 0, map = null, job = null, blob = null, url = null, raf = 0, picked = null;
@@ -182,7 +183,7 @@ export function setupVideo(ctx) {
     job = null; S = null;
     if (!film) return;                                 // se cerró la ventana mientras tanto
     resize(); busy(false);
-    if (blob) { $("vSize").textContent = `MP4 · ${w} × ${h} · ${Math.round(seconds)} s · ${(blob.size / 1e6).toFixed(1)} MB`; $("vShare").hidden = !canShare(); }
+    if (blob) { $("vSize").textContent = `MP4 · ${w} × ${h} · ${Math.round(seconds)} s · ${(blob.size / 1e6).toFixed(1)} MB`; $("vShare").hidden = !canShare(); showAccess(); }
   }
   const fileName = () => {
     const song = map.songs[songAt(start)], slug = (song ? song.name : "sesion").normalize("NFD").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50).toLowerCase();
@@ -190,6 +191,16 @@ export function setupVideo(ctx) {
   };
   const file = () => new File([blob], fileName(), { type: "video/mp4" });
   function canShare() { try { return !!navigator.canShare && navigator.canShare({ files: [file()] }); } catch (_) { return false; } }
+
+  // Junto al vídeo, el acceso a la sesión entera: el enlace privado de «Compartir», listo para copiar
+  function showAccess() {
+    const a = ctx.canLink() ? ctx.link.access() : null;
+    $("vAccess").hidden = !ctx.canLink();
+    $("vNoLink").hidden = !!a; $("vHasLink").hidden = !a;
+    if (a) { $("vUrl").value = a.url; $("vPw").textContent = a.password; $("vCopy").textContent = t("Copiar enlace y contraseña"); }
+  }
+  $("vLinkNew").onclick = () => ctx.link.open(showAccess);
+  $("vCopy").onclick = () => ctx.link.copy($("vCopy"), $("vUrl"), $("vPw").textContent);
 
   $("vMake").onclick = make;
   $("vCancel").onclick = () => job && job.abort();

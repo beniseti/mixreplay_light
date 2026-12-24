@@ -54,13 +54,13 @@
   .vGrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 24px; align-items: start; }
   .vView { display: grid; place-items: center; height: min(64vh, 620px); background: #08080a; border-radius: var(--ml-radius); overflow: hidden; }
   .vView canvas, .vView video { max-width: 100%; max-height: 100%; min-height: 0; display: block; }
-  .vForm, .vForm fieldset, .vForm form, .vPart, #vResult, #lDone, #lPlan { display: grid; gap: 14px; min-width: 0; }
+  .vForm, .vForm fieldset, .vForm form, .vPart, #vResult, #vAccess, #vNoLink, #vHasLink, #lDone, #lPlan { display: grid; gap: 14px; min-width: 0; }
   .vPart { gap: 6px; } #vResult { gap: 10px; }
   .vForm fieldset { border: 0; margin: 0; padding: 0; } fieldset:disabled { opacity: .5; }
   .vForm p { margin: 0; font-size: 15px; line-height: 1.5; }
   .vForm small { color: var(--ml-muted); font-size: 13px; line-height: 1.4; }
   .vForm label { display: grid; gap: 6px; font-size: 14px; min-width: 0; } .vForm select { width: 100%; min-width: 0; }
-  .vForm textarea, #lUrl { width: 100%; font: inherit; color: inherit; padding: 8px 10px; background: var(--ml-bg); border: 1px solid var(--ml-line); border-radius: var(--ml-radius); resize: vertical; }
+  .vForm textarea, #lUrl, #vUrl { width: 100%; font: inherit; color: inherit; padding: 8px 10px; background: var(--ml-bg); border: 1px solid var(--ml-line); border-radius: var(--ml-radius); resize: vertical; }
   .vForm .check { display: flex; gap: 10px; align-items: flex-start; line-height: 1.45; } .vForm input { accent-color: var(--ml-amber); } .check input { flex: none; margin-top: 3px; }
   .vForm .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .vForm .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; }
@@ -72,7 +72,8 @@
   .seg span { display: block; padding: 9px 6px; color: var(--ml-muted); } .seg input:checked + span { background: var(--ml-line); color: var(--ml-text); }
   .seg input:focus-visible + span { outline: 2px solid var(--ml-amber); outline-offset: -2px; }
   .acts { display: flex; flex-wrap: wrap; gap: 8px; } #vProgress { width: 100%; accent-color: var(--ml-amber); }
-  #vMsg, #lMsg { color: #ff9a9d; } #lPw { font: 500 18px var(--ml-font-mono); }
+  #vMsg, #lMsg { color: #ff9a9d; } #vAccess { gap: 8px; padding-top: 12px; border-top: 1px solid var(--ml-line); } #vNoLink, #vHasLink { gap: 8px; }
+  #lPw, #vPw { font: 500 18px var(--ml-font-mono); }
   @media (max-width: 760px) { dialog { padding: 14px; } .vGrid { grid-template-columns: minmax(0, 1fr); gap: 14px; } .vView { height: 34vh; } }
   /* Móvil: el play y la barra de tiempo siempre a la vista (100dvh descuenta la barra del navegador) */
   @media (max-width: 700px), (max-height: 480px) {
@@ -149,6 +150,19 @@
         <p id="vSize"></p>
         <div class="acts"><button class="btn btn-primary" id="vShare" data-t>Compartir vídeo</button><button class="btn" id="vSave" data-t>Descargar</button><button class="btn" id="vAgain" data-t>Hacer otro</button></div>
         <small data-t>Para subirlo a una historia desde el ordenador, descárgalo y pásalo al móvil.</small>
+        <div id="vAccess" hidden>
+          <b data-t>Acceso a la sesión con sus luces</b>
+          <div id="vNoLink">
+            <small data-t>Crea un enlace privado para que quien tú quieras vea la sesión entera, además del vídeo.</small>
+            <div class="acts"><button class="btn" id="vLinkNew" data-t>Crear enlace de acceso</button></div>
+          </div>
+          <div id="vHasLink" hidden>
+            <input id="vUrl" readonly data-tl="Enlace">
+            <span><span data-t>Contraseña:</span> <code id="vPw"></code></span>
+            <div class="acts"><button class="btn" id="vCopy" data-t>Copiar enlace y contraseña</button></div>
+            <small data-t>Solo pueden entrar los invitados que has puesto.</small>
+          </div>
+        </div>
       </div>
       <small id="vNote" data-t>Se hace en tu navegador: deja esta pestaña a la vista hasta que acabe.</small>
       <small data-t>Si la música no es tuya, la red social puede silenciar el vídeo.</small>
