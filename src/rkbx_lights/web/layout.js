@@ -14,10 +14,21 @@ export const MAX_STRIPS = 4, MAX_SEGMENTS = 8, MAX_LEDS = 1000, MAX_BOARDS = 64,
 export const CHANNEL_PINS = [32, 33, 27, 14, 25, 26, 13, 4];
 export const SAFE_PINS = [4, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33];
 export const OBJECT_SIZE = { booth: [1.6, 0.7], speaker: [0.4, 0.4],
-  platform: [4, 4], stairs: [2, 5], truss: [6, 0.6], tree: [3.5, 3.5], pine: [3, 3], plant: [0.9, 0.9], shelf: [1.0, 0.35], bed: [0.9, 1.9], poster: [0.6, 0.02], stack: [3, 1.1], net: [3, 0.1], totem: [6, 0.3] };      // decorado: scenery.js
+  platform: [4, 4], stairs: [2, 5], truss: [6, 0.6], tree: [3.5, 3.5], pine: [3, 3], plant: [0.9, 0.9], shelf: [1.0, 0.35], bed: [0.9, 1.9], poster: [0.6, 0.02], stack: [3, 1.1], net: [3, 0.1], totem: [6, 0.3],      // decorado: scenery.js
+  xmastree: [4, 4], gift: [0.5, 0.5], snowman: [0.85, 0.85], candycane: [0.7, 0.2], stall: [3, 1.8], sleigh: [1.1, 2.2], reindeer: [0.55, 1.3], santa: [0.9, 0.6], bulbs: [8, 0.1],
+  house: [8, 3.2], pumpkin: [0.65, 0.65], tomb: [0.75, 1.5], ghost: [1, 1], skeleton: [1, 0.4], deadtree: [4, 4], fence: [3, 0.1], cobweb: [1.8, 0.1], cauldron: [1.1, 1.1] };      // y seasonal.js
+// Escenarios de temporada: solo se ofrecen entre esas fechas (mes-día, las dos incluidas), desde un mes
+// antes de la fiesta hasta que pasa. Fuera de ellas, ni salen ni se abren con ?stage=…
+export const SEASONS = { navidad: ["11-25", "01-06"], halloween: ["10-01", "11-01"] };
+export function inSeason(id, day = new Date()) {
+  if (!SEASONS[id]) return true;
+  const [from, to] = SEASONS[id], d = `${day.getMonth() + 1}`.padStart(2, "0") + "-" + `${day.getDate()}`.padStart(2, "0");
+  return from <= to ? from <= d && d <= to : from <= d || d <= to;      // Navidad cruza el año
+}
 // Escenarios de ejemplo de la web de demostración: [id, nombre, archivo en static/].
 export const EXAMPLE_STAGES = [["discoteca", "Discoteca", "example_layout.json"], ["club", "Club grande", "example_club.json"],
-                               ["rave", "Rave", "example_rave.json"], ["habitacion", "Habitación", "example_room.json"]];
+                               ["rave", "Rave", "example_rave.json"], ["habitacion", "Habitación", "example_room.json"],
+                               ["navidad", "Navidad", "example_christmas.json"], ["halloween", "Halloween", "example_halloween.json"]].filter(([id]) => inSeason(id));
 export const BOARD_W_M = 0.30, BOARD_H_M = 0.16, ROOM_MARGIN = 0.2;
 export const MAX_HEIGHT_M = 20;
 export const MAX_GAP_CM = 1000;          // cable entre partes: como mucho 10 m (como layout.py)

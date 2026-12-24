@@ -11,7 +11,7 @@ import { setupLink } from "./preview-share.js";
 
 const $ = (s) => document.querySelector(s);
 const EN = {
-  "Escenario": "Stage", "Discoteca": "Club", "Club grande": "Big club", "Rave": "Rave", "Habitación": "Bedroom",
+  "Escenario": "Stage", "Discoteca": "Club", "Club grande": "Big club", "Rave": "Rave", "Habitación": "Bedroom", "Navidad": "Christmas", "Halloween": "Halloween",
   "Ver como DJ": "View as DJ", "Ver como espectador": "View from the crowd", "Salir de esta vista": "Leave this view",
   "Vista previa": "Preview", "Vista desde arriba": "Top view", "Vista 3D": "3D view",
   "No hay sesiones con luces todavía. Graba una sesión con Mixlight instalado y aparecerá aquí.":

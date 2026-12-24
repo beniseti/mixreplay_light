@@ -46,7 +46,10 @@ MAX_IMAGE = 700_000
 MAX_OBJECTS = 100
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,24}$")
 OBJECT_KINDS = {"booth", "speaker", "platform", "stairs", "truss", "tree", "pine", "plant", "shelf", "bed",
-                "poster", "stack", "net", "totem"}            # layout.js OBJECT_SIZE
+                "poster", "stack", "net", "totem",
+                # temporada: Navidad y Halloween (web/seasonal.js)
+                "xmastree", "gift", "snowman", "candycane", "stall", "sleigh", "reindeer", "santa", "bulbs",
+                "house", "pumpkin", "tomb", "ghost", "skeleton", "deadtree", "fence", "cobweb", "cauldron"}   # layout.js OBJECT_SIZE
 _CONTROL = re.compile(r"[\x00-\x1f\x7f\u200b-\u200f\u2028-\u202e\u2066-\u2069]")
 BAD = "El escenario no es válido"
 
@@ -93,7 +96,7 @@ def clean_layout(data, cat: dict) -> dict:
     _num(room, stage, "width_m", 0.5, 100)
     _num(room, stage, "depth_m", 0.5, 100)
     _num(room, stage, "height_m", 0.5, 30)
-    if room.get("look") in ("outdoor", "room"):
+    if room.get("look") in ("outdoor", "room", "snow", "halloween"):
         stage["look"] = room["look"]
     if isinstance(room.get("crowd"), dict):
         crowd: dict = {}

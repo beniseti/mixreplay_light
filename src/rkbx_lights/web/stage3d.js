@@ -45,7 +45,7 @@ import * as THREE from "three";
 import { OrbitControls } from "./vendor/three/OrbitControls.js";
 import { LightFx, commandFromConfig, stageSize, partColor } from "./fx.js";
 import { BOARD_COLORS, BOARD_W_M, BOARD_H_M, boardPos, objectSize, stripPoint, stripHeight, ledT, pieces, textShape, MAX_HEIGHT_M } from "./layout.js";
-import { contactShadow, grassTexture, isFixed, isScenery, outdoorGroup, sceneryGroup } from "./scenery.js";
+import { contactShadow, groundTexture, horizon, isFixed, isOutdoor, isScenery, outdoorGroup, sceneryGroup } from "./scenery.js";
 
 const AMBER = 0xf0632f;
 
@@ -152,7 +152,8 @@ export function createStage(target, layout, opts = {}) {
   const spillMats = [];                    // suelo y paredes que se tiñen con la luz de las tiras
   const itemSpill = [];                    // lo mismo en el decorado (árboles, plantas altas…)
   const spill = new THREE.Color();
-  const outdoor = () => !!(L.stage && L.stage.look === "outdoor");
+  const outdoor = () => !!L.stage && isOutdoor(L.stage.look);
+  let ticks = [];                          // lo que se mueve solo en el ambiente: nieve, murciélagos
 
   function disposeGroup(g) {
     g.traverse(obj => {
@@ -190,13 +191,16 @@ export function createStage(target, layout, opts = {}) {
     const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
     return t;
   }
+  // Desde arriba, la cámara está tan lejos que el color del horizonte lo teñiría todo.
+  const tintFog = (view = filming ? "3d" : o.view) => horizon(view === "top" ? "" : L.stage && L.stage.look, scene.fog.color);
   function buildRoom() {
     disposeGroup(roomGroup);
     spillMats.length = 0;
     const [W, D] = stageSize(L);
     const out = outdoor(), far = Math.max(1, Math.max(W, D) / 14);
     scene.fog.near = 12 * far; scene.fog.far = 45 * far;
-    const ft = out ? grassTexture() : floorTexture(); ft.repeat.set(W / (out ? 3 : 1.2), D / (out ? 3 : 1.2));
+    tintFog();
+    const ft = out ? groundTexture(L.stage.look) : floorTexture(); ft.repeat.set(W / (out ? 3 : 1.2), D / (out ? 3 : 1.2));
     floorMat = new THREE.MeshLambertMaterial({ color: 0xffffff, map: ft });
     spillMats.push(floorMat);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), floorMat);
@@ -223,13 +227,13 @@ export function createStage(target, layout, opts = {}) {
     front.name = "front"; front.visible = !!pov;
     roomGroup.add(front);
     if (out) {
-      const gt = grassTexture(); gt.repeat.set(80, 80);
+      const gt = groundTexture(L.stage.look); gt.repeat.set(80, 80);
       const gm = new THREE.MeshLambertMaterial({ color: 0xffffff, map: gt });
       spillMats.push(gm);
       const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), gm);
       ground.receiveShadow = true;
       ground.rotation.x = -Math.PI / 2; ground.position.set(W / 2, -0.02, D / 2);
-      walls.add(ground, outdoorGroup(W, D, (m) => spillMats.push(m)));
+      walls.add(ground, outdoorGroup(W, D, (m) => spillMats.push(m), L.stage.look));
     } else {
     wallPlane(W, W / 2, 0, 0);
     wallPlane(D, 0, D / 2, Math.PI / 2);
@@ -268,6 +272,8 @@ export function createStage(target, layout, opts = {}) {
     gridLines.name = "grid";
     gridLines.visible = o.view === "top";
     roomGroup.add(gridLines);
+    ticks = [];
+    roomGroup.traverse((m) => { if (m.userData.tick) ticks.push(m.userData.tick); });
   }
 
   function stripSamples(s) {
@@ -553,6 +559,7 @@ export function createStage(target, layout, opts = {}) {
     if (walls) walls.visible = o.view !== "top";
     const grid = roomGroup.getObjectByName("grid");
     if (grid) grid.visible = o.view === "top";
+    tintFog();
     fit();
   }
   function fit() {
@@ -887,6 +894,7 @@ export function createStage(target, layout, opts = {}) {
   let raf = 0, disposed = false;
   const tmp = new THREE.Color();
   function paint(now) {
+    for (const tick of ticks) tick(now);
     if (!corePts) return;
     const cc = corePts.geometry.attributes.color, hc = haloPts.geometry.attributes.color;
     const rgb = new Array(leds.length);
@@ -966,6 +974,7 @@ export function createStage(target, layout, opts = {}) {
     coreMat.needsUpdate = haloMat.needsUpdate = true;
     const out = document.createElement("canvas");
     out.width = w; out.height = h;
+    tintFog("3d");
     try {
       paint(performance.now());
       renderer.setPixelRatio(1);
@@ -975,6 +984,7 @@ export function createStage(target, layout, opts = {}) {
     } finally {
       [walls, grid, front].forEach((g, i) => { if (g) g.visible = was[i]; });
       hideExtras();
+      tintFog();
       coreMat.needsUpdate = haloMat.needsUpdate = true;
       renderer.setPixelRatio(ratio);
       resize();
@@ -1001,6 +1011,7 @@ export function createStage(target, layout, opts = {}) {
     const parts = () => ["walls", "grid", "front"].map((n) => roomGroup.getObjectByName(n));
     const was = parts().map((g) => g && g.visible);
     filming = true; filmPose = {};
+    tintFog();
     Object.values(povBtn).forEach((b) => { b.hidden = true; });
     renderer.setPixelRatio(1);
     coreMat.sizeAttenuation = haloMat.sizeAttenuation = true;
@@ -1037,6 +1048,7 @@ export function createStage(target, layout, opts = {}) {
       },
       end() {
         filming = false;
+        tintFog();
         parts().forEach((g, i) => { if (g) g.visible = was[i]; });
         hideExtras();
         coreMat.size = 0.1; haloMat.size = 0.75;

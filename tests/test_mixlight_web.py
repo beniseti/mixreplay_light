@@ -585,7 +585,8 @@ def test_example_stages_fit_the_limits():
     web = ROOT / "src" / "rkbx_lights" / "web"
     js = (web / "layout.js").read_text(encoding="utf-8")
     kinds = {}
-    for name in ("example_layout.json", "example_club.json", "example_rave.json", "example_room.json"):
+    for name in ("example_layout.json", "example_club.json", "example_rave.json", "example_room.json",
+                 "example_christmas.json", "example_halloween.json"):
         assert f'"{name}"' in js
         lay = json.loads((web / name).read_text(encoding="utf-8"))
         strips = lay["strips"]
@@ -600,6 +601,72 @@ def test_example_stages_fit_the_limits():
     assert kinds["example_rave.json"]["tree"] and kinds["example_rave.json"]["plant"]
     assert kinds["example_room.json"]["booth"] == 1 and kinds["example_room.json"]["speaker"] == 2 and kinds["example_room.json"]["shelf"] and kinds["example_room.json"]["bed"] and kinds["example_room.json"]["poster"]
     assert kinds["example_layout.json"]["platform"] and kinds["example_layout.json"]["plant"]
+    assert {"xmastree", "gift", "snowman", "candycane", "stall", "sleigh", "reindeer", "santa"} <= set(kinds["example_christmas.json"])
+    assert {"house", "pumpkin", "tomb", "ghost", "skeleton", "deadtree", "cobweb", "cauldron"} <= set(kinds["example_halloween.json"])
+
+
+def test_seasonal_scenery_is_known_everywhere():
+    """Cada pieza de temporada tiene tamaño, nombre en el Configurador y permiso para guardarse."""
+    import re
+    from rkbx_cloud.mixlight_stages import OBJECT_KINDS
+    web = ROOT / "src" / "rkbx_lights" / "web"
+    block = (web / "seasonal.js").read_text(encoding="utf-8").split("export const SEASONAL = {")[1].split("\n};")[0]
+    kinds = re.findall(r"(\w+): \[[\d.]+, ", block)
+    assert len(kinds) == 18
+    sizes = (web / "layout.js").read_text(encoding="utf-8")
+    names = (web / "escenario.html").read_text(encoding="utf-8").split("function objectName")[1].split("\n}")[0]
+    for k in kinds:
+        assert k in OBJECT_KINDS and f"{k}: [" in sizes and f"{k}: t(" in names, k
+
+
+def test_seasonal_stages_only_show_up_in_their_dates(client):
+    """Navidad y Halloween: desde un mes antes; el resto del año ni salen ni se abren con ?stage=."""
+    sync_api = pytest.importorskip("playwright.sync_api")
+
+    def relay(route):
+        req = route.request
+        r = client.request(req.method, req.url.replace("http://mix.test", ""), content=req.post_data_buffer)
+        route.fulfill(status=r.status_code, body=r.content, content_type=r.headers.get("content-type", ""))
+
+    with sync_api.sync_playwright() as p:
+        try:
+            b = p.chromium.launch()
+        except Exception as exc:  # noqa: BLE001 - sin Chromium instalado
+            pytest.skip(f"sin Chromium para Playwright: {exc}")
+        errors = []
+
+        def visit(day, url):
+            for old in b.contexts:                                # una escena 3D abierta cada vez
+                old.close()
+            page = b.new_context().new_page()                     # sin el escenario recordado de la visita anterior
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.clock.set_fixed_time(day + "T12:00:00")
+            page.route("**/*", relay)
+            page.goto("http://mix.test" + url)
+            return page
+        page = visit("2026-07-15", "/mixlight/escenario/")
+        page.wait_for_function("window.mixlightStage !== undefined")
+        got = page.evaluate("""async () => {
+          const { inSeason, SEASONS } = await import("../static/layout.js"), out = {};
+          for (const id of Object.keys(SEASONS)) out[id] = ["2026-09-30", "2026-10-01", "2026-10-31", "2026-11-01", "2026-11-02",
+            "2026-11-24", "2026-11-25", "2026-12-31", "2027-01-01", "2027-01-06", "2027-01-07"].filter((d) => inSeason(id, new Date(d + "T12:00:00")));
+          return [out, inSeason("rave", new Date())];
+        }""")
+        assert got == [{"navidad": ["2026-11-25", "2026-12-31", "2027-01-01", "2027-01-06"],
+                        "halloween": ["2026-10-01", "2026-10-31", "2026-11-01"]}, True]
+        assert page.locator("#stages [data-stage]").count() == 4
+        for day, stage, name, look in (("2026-12-24", "navidad", "Christmas", "snow"), ("2026-10-20", "halloween", "Halloween", "halloween")):
+            page = visit(day, f"/en/mixlight/escenario/?stage={stage}")
+            page.wait_for_function("window.mixlightStage !== undefined")
+            assert page.evaluate("window.mixlightStage.getLayout().stage.look") == look
+            assert page.locator("#stages [data-stage]").all_inner_texts()[4:] == [name]
+            page = visit(day, f"/en/mixlight/vista-previa/?stage={stage}")
+            page.wait_for_function(f"document.querySelector('#stages').value === '{stage}'")
+            page = visit("2026-07-15", f"/mixlight/vista-previa/?stage={stage}")
+            page.wait_for_function("document.querySelector('#stages').value === 'discoteca'")
+            assert page.locator("#stages option").count() == 4
+        b.close()
+    assert not errors
 
 
 def test_pick_an_example_stage(client):
@@ -617,6 +684,7 @@ def test_pick_an_example_stage(client):
         except Exception as exc:  # noqa: BLE001 - sin Chromium instalado
             pytest.skip(f"sin Chromium para Playwright: {exc}")
         page = b.new_page()
+        page.clock.set_fixed_time("2026-07-15T12:00:00")              # fuera de temporada: sin Navidad ni Halloween
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("dialog", lambda d: d.accept())

@@ -12,58 +12,22 @@
 //   net       red de camuflaje con hojas: tapa la cabina y deja ver desde dentro
 //   totem     figura pintada con sombrero de seta y alas, para encima de las torres
 //   poster    lámina colgada (z = altura del borde de abajo), de frente hacia +Z
-// `stage.look: "outdoor"` = al aire libre (hierba, cielo, bosque); `stage.height_m` = alto de las paredes.
+// y los de Navidad y Halloween, en seasonal.js.
+// `stage.look: "outdoor"` = al aire libre (hierba, cielo, bosque), y también "snow" y "halloween"; `stage.height_m` = alto de las paredes.
 
 import * as THREE from "three";
 import { objectCorners, objectSize } from "./layout.js";
+import { LOOKS, SEASONAL, seasonalGroup } from "./seasonal.js";
+import { rng, Soup } from "./soup.js";
 
 const AMBER = 0xf0632f;
-const HEIGHT = { platform: 3, stairs: 3, truss: 5, tree: 5, pine: 7, plant: 0.8, shelf: 1.8, bed: 0.9, poster: 0.9, stack: 3.5, net: 1.3, totem: 4 };
+const HEIGHT = { platform: 3, stairs: 3, truss: 5, tree: 5, pine: 7, plant: 0.8, shelf: 1.8, bed: 0.9, poster: 0.9, stack: 3.5, net: 1.3, totem: 4,
+  ...Object.fromEntries(Object.entries(SEASONAL).map(([k, [h]]) => [k, h])) };
+export const isOutdoor = (look) => look === "outdoor" || look in LOOKS;
 export const isScenery = (o) => o.kind in HEIGHT;
 export const isFixed = (o) => o.kind === "platform" || o.kind === "stairs";     // no se arrastran: taparían la sala
 export const sceneryHeight = (o) => Number(o.height_m) || HEIGHT[o.kind];
 const baseZ = (o) => Number(o.z) || 0;
-
-function rng(seed) {                                   // al azar, pero siempre igual para cada objeto
-  let a = (seed * 2654435761) >>> 0;
-  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
-
-// Junta triángulos con color por cara en una sola geometría (un objeto = una llamada de dibujo).
-class Soup {
-  constructor() { this.pos = []; this.col = []; }
-  tri(a, b, c, rgb) { this.pos.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) this.col.push(...rgb); }
-  quad(a, b, c, d, rgb) { this.tri(a, b, c, rgb); this.tri(a, c, d, rgb); }
-  add(geo, shade) {
-    const g = geo.index ? geo.toNonIndexed() : geo, p = g.attributes.position;
-    const v = (i) => [p.getX(i), p.getY(i), p.getZ(i)];
-    for (let i = 0; i < p.count; i += 3) {
-      const a = v(i), b = v(i + 1), c = v(i + 2);
-      const n = new THREE.Vector3(...b).sub(new THREE.Vector3(...a)).cross(new THREE.Vector3(...c).sub(new THREE.Vector3(...a))).normalize();
-      this.tri(a, b, c, shade(n, (a[1] + b[1] + c[1]) / 3));
-    }
-    g.dispose(); if (g !== geo) geo.dispose();
-  }
-  box(w, h, d, x, y, z, rgb) {                         // caras con algo de sombra: arriba claro, lados oscuros
-    this.add(new THREE.BoxGeometry(w, h, d).translate(x, y, z), (n) => {
-      const k = n.y > 0.5 ? 1.35 : n.y < -0.5 ? 0.5 : Math.abs(n.z) > 0.5 ? 1 : 0.75;
-      return rgb.map((c) => c * k);
-    });
-  }
-  bar(p, q, r, rgb) {
-    const a = new THREE.Vector3(...p), b = new THREE.Vector3(...q), len = a.distanceTo(b);
-    const g = new THREE.CylinderGeometry(r, r, len, 5, 1, true);
-    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()));
-    g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
-    this.add(g, (n) => rgb.map((c) => c * (0.8 + 0.4 * Math.max(0, n.y))));
-  }
-  geometry() {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute("color", new THREE.Float32BufferAttribute(this.col, 3));
-    return g;
-  }
-}
 
 // --- vegetación ----------------------------------------------------------------------------------
 function blob(soup, r, cx, cy, cz, rand, rgb) {
@@ -342,7 +306,8 @@ export function sceneryGroup(o, index, objects, st, chosen, spill) {
     const q = new THREE.Mesh(geo, m); q.castShadow = q.receiveShadow = true;
     spill(m); grp.add(q);
   };
-  if (o.kind === "platform") {
+  if (o.kind in SEASONAL) grp.add(seasonalGroup(o, w, d, h, index, spill));
+  else if (o.kind === "platform") {
     const [s, glass] = platform(o, w, d, h, objects, st);
     mesh(s.geometry());
     if (glass && glass.pos.length) grp.add(new THREE.Mesh(glass.geometry(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false })));
@@ -361,8 +326,8 @@ export function sceneryGroup(o, index, objects, st, chosen, spill) {
     mesh(cached(`${o.kind}|${w}|${h}|${index}`, () => make(w, h, index)));
   }
   if (o.kind === "truss") for (const sx of [-1, 1]) { const c = contactShadow(0.7, 0.7); c.position.x = sx * w / 2; grp.add(c); }
-  else if (o.kind === "tree" || o.kind === "pine") grp.add(contactShadow(w * 0.55, w * 0.55, 0.6));
-  else if (!["poster", "net", "totem"].includes(o.kind) && !baseZ(o)) grp.add(contactShadow(w, d, o.kind === "platform" && h > 1.5 ? 0.45 : 0.75));
+  else if (["tree", "pine", "xmastree", "deadtree"].includes(o.kind)) grp.add(contactShadow(w * 0.55, w * 0.55, 0.6));
+  else if (!["poster", "net", "totem", "bulbs", "fence", "cobweb", "ghost"].includes(o.kind) && !baseZ(o)) grp.add(contactShadow(w, d, o.kind === "platform" && h > 1.5 ? 0.45 : 0.75));
   if (chosen && o.kind !== "platform") {
     const r = Math.max(w, d) / 2 + 0.1, ring = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.06, 40), new THREE.MeshBasicMaterial({ color: AMBER, side: THREE.DoubleSide }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; grp.add(ring);
@@ -370,23 +335,30 @@ export function sceneryGroup(o, index, objects, st, chosen, spill) {
   return grp;
 }
 
+// Color al que se pierde lo lejano: el del cielo en el horizonte, o casi negro (humo de club).
+export function horizon(look, color) {
+  const own = LOOKS[look];
+  return own ? color.setRGB(...own.sky[0].map((c, i) => c + own.sky[1][i])) : color.set(0x050407);
+}
+
 // --- al aire libre -----------------------------------------------------------------------------------
-export function grassTexture() {
+export function groundTexture(look) {
   const c = document.createElement("canvas"); c.width = c.height = 256;
-  const g = c.getContext("2d"), rand = rng(5);
-  g.fillStyle = "#0b130b"; g.fillRect(0, 0, 256, 256);
+  const g = c.getContext("2d"), rand = rng(5), own = LOOKS[look] && LOOKS[look].ground;
+  g.fillStyle = own ? own.base : "#0b130b"; g.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 5200; i++) {
-    g.strokeStyle = `rgba(${14 + rand() * 26},${30 + rand() * 38},${12 + rand() * 16},.6)`;
+    g.strokeStyle = own ? own.mark(rand) : `rgba(${14 + rand() * 26},${30 + rand() * 38},${12 + rand() * 16},.6)`;
     const x = rand() * 256, y = rand() * 256; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rand() - 0.5) * 4, y - 2 - rand() * 5); g.stroke();
   }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
 // Cielo con estrellas y luna, y el bosque que rodea el claro (fuera de la zona de trabajo).
-export function outdoorGroup(W, D, spill) {
-  const grp = new THREE.Group(), rand = rng(77), R = 120;
+export function outdoorGroup(W, D, spill, look) {
+  const grp = new THREE.Group(), rand = rng(77), R = 120, own = LOOKS[look];
+  const [zenith, haze] = own ? own.sky : [[0.004, 0.006, 0.018], [0.022, 0.028, 0.06]], disc = own ? own.moon : { color: 0xd9dbe2, size: 3.2, at: [-46, 40, -88] };
   const dome = new THREE.SphereGeometry(R, 32, 16), p = dome.attributes.position, col = [];
-  for (let i = 0; i < p.count; i++) { const t = Math.max(0, p.getY(i) / R), k = Math.pow(1 - t, 3); col.push(0.004 + 0.022 * k, 0.006 + 0.028 * k, 0.018 + 0.06 * k); }
+  for (let i = 0; i < p.count; i++) { const t = Math.max(0, p.getY(i) / R), k = Math.pow(1 - t, 3); col.push(...zenith.map((c, j) => c + haze[j] * k)); }
   dome.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
   const sky = new THREE.Mesh(dome, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }));
   sky.renderOrder = -2; grp.add(sky);
@@ -399,8 +371,8 @@ export function outdoorGroup(W, D, spill) {
   sg.setAttribute("position", new THREE.Float32BufferAttribute(stars, 3));
   sg.setAttribute("color", new THREE.Float32BufferAttribute(bright, 3));
   grp.add(new THREE.Points(sg, new THREE.PointsMaterial({ size: 1.8, sizeAttenuation: false, vertexColors: true, fog: false, transparent: true, depthWrite: false })));
-  const moon = new THREE.Mesh(new THREE.CircleGeometry(3.2, 32), new THREE.MeshBasicMaterial({ color: 0xd9dbe2, fog: false }));
-  moon.position.set(-46, 40, -88); moon.lookAt(0, 0, 0); grp.add(moon);
+  const moon = new THREE.Mesh(new THREE.CircleGeometry(disc.size, 48), new THREE.MeshBasicMaterial({ color: disc.color, fog: false }));
+  moon.position.set(...disc.at); moon.lookAt(0, 0, 0); grp.add(moon);
   grp.position.set(W / 2, 0, D / 2);
   // anillo de pinos y árboles; por delante queda un hueco para la cámara
   const wood = new Soup();
@@ -408,11 +380,12 @@ export function outdoorGroup(W, D, spill) {
     const a = rand() * Math.PI * 2, far = 2.5 + rand() * 16, ux = Math.cos(a), uz = Math.sin(a);
     if (uz > 0.45) continue;
     const k = Math.min((W / 2) / Math.max(1e-6, Math.abs(ux)), (D / 2) / Math.max(1e-6, Math.abs(uz))) + far, h = 6 + rand() * 5;
-    const g = rand() < 0.7 ? pineGeometry(h * 0.48, h, i) : treeGeometry(h * 0.7, h * 0.85, i), q = g.attributes.position, c = g.attributes.color, dim = 0.75 - far * 0.028;
+    const g = own ? own.forest(i, h * 0.5, h) : rand() < 0.7 ? pineGeometry(h * 0.48, h, i) : treeGeometry(h * 0.7, h * 0.85, i), q = g.attributes.position, c = g.attributes.color, dim = 0.75 - far * 0.028;
     for (let j = 0; j < q.count; j++) { wood.pos.push(q.getX(j) + ux * k, q.getY(j), q.getZ(j) + uz * k); wood.col.push(c.getX(j) * dim, c.getY(j) * dim, c.getZ(j) * dim); }
     g.dispose();
   }
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: true });
   spill(m); grp.add(new THREE.Mesh(wood.geometry(), m));
+  if (own) grp.add(own.air(W, D));
   return grp;
 }
