@@ -620,7 +620,12 @@ def test_example_stages_fit_the_limits():
         wear[name] = {o["outfit"] for o in people}
     assert kinds["example_room.json"]["person"] == 1 and kinds["example_layout.json"]["person"] >= 12
     assert kinds["example_club.json"]["person"] > kinds["example_layout.json"]["person"]
-    assert wear["example_christmas.json"] <= {"jumper", "elf", "reindeer", "gift", "tree"}        # todos disfrazados
+    kings = {"melchor", "gaspar", "baltasar"}
+    assert wear["example_christmas.json"] <= {"jumper", "elf", "reindeer", "gift", "tree", "santa"} | kings      # todos disfrazados
+    crowd = [o for o in json.loads((web / "example_christmas.json").read_text(encoding="utf-8"))["objects"] if o["kind"] == "person"]
+    assert [o["pose"] for o in crowd if o["outfit"] == "santa"] == ["dj"]                         # Papá Noel pincha, y solo hay uno
+    assert Counter(o["outfit"] for o in crowd if o["outfit"] in kings) == dict.fromkeys(kings, 1)
+    assert sum(o["outfit"] == "elf" for o in crowd) >= 3
     assert wear["example_halloween.json"] <= {"witch", "vampire", "mummy", "pumpkin", "zombie", "devil", "reaper", "sheet", "jack"}
     js = (web / "people.js").read_text(encoding="utf-8")
     assert all(f'"{o}"' in js for o in OUTFITS) and all(f" {k}: [" in js.split("export const POSES")[1].split("};")[0] for k in POSES)
@@ -629,8 +634,66 @@ def test_example_stages_fit_the_limits():
     assert kinds["example_rave.json"]["tree"] and kinds["example_rave.json"]["plant"]
     assert kinds["example_room.json"]["booth"] == 1 and kinds["example_room.json"]["speaker"] == 2 and kinds["example_room.json"]["shelf"] and kinds["example_room.json"]["bed"] and kinds["example_room.json"]["poster"]
     assert kinds["example_layout.json"]["platform"] and kinds["example_layout.json"]["plant"]
-    assert {"xmastree", "gift", "snowman", "candycane", "stall", "sleigh", "reindeer", "santa"} <= set(kinds["example_christmas.json"])
+    assert {"xmastree", "gift", "snowman", "candycane", "stall", "sleigh", "reindeer"} <= set(kinds["example_christmas.json"])
+    assert "santa" not in kinds["example_christmas.json"]
     assert {"house", "pumpkin", "tomb", "ghost", "skeleton", "deadtree", "cobweb", "cauldron"} <= set(kinds["example_halloween.json"])
+
+
+def test_phones_load_the_light_models(tmp_path):
+    """Los modelos detallados solo se bajan en el ordenador; en el móvil, los ligeros de siempre."""
+    sync_api = pytest.importorskip("playwright.sync_api")
+    import http.server
+    import threading
+    web = ROOT / "src" / "rkbx_lights" / "web"
+
+    class Web(http.server.SimpleHTTPRequestHandler):
+        extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript"}
+
+        def __init__(self, *a):
+            super().__init__(*a, directory=str(web))
+
+        def do_GET(self):
+            if self.path != "/":
+                return super().do_GET()
+            body = (b'<!doctype html><script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js",'
+                    b'"three/addons/":"/vendor/three/"}}</script><div id="c" style="width:360px;height:300px"></div>')
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Web)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    draw = """async () => {
+      const m = await import("/stage3d.js"), lay = await (await fetch("/example_christmas.json")).json();
+      const s = m.createStage(document.getElementById("c"), lay, {});
+      await new Promise((r) => setTimeout(r, 300));
+      s.dispose(); return true; }"""
+    try:
+        with sync_api.sync_playwright() as p:
+            try:
+                b = p.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
+            except Exception:
+                pytest.skip("sin navegador para Playwright")
+            got = {}
+            for name, opts in (("pc", {"viewport": {"width": 1280, "height": 800}}),
+                               ("movil", {"viewport": {"width": 390, "height": 664}, "is_mobile": True, "has_touch": True})):
+                page = b.new_page(**opts)
+                files, errors = set(), []
+                page.on("request", lambda r, files=files: files.add(r.url.rsplit("/", 1)[-1]))
+                page.on("pageerror", lambda e, errors=errors: errors.append(str(e)))
+                page.goto(f"http://127.0.0.1:{srv.server_port}/")
+                assert page.evaluate(draw) and not errors, errors
+                got[name] = {f for f in files if f.endswith("-hd.js")}
+                page.close()
+            b.close()
+    finally:
+        srv.shutdown()
+    assert got["movil"] == set()
+    assert got["pc"] == {f.name for f in web.glob("*-hd.js")}
 
 
 def test_seasonal_scenery_is_known_everywhere():

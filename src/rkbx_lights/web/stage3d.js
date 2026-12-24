@@ -46,8 +46,10 @@ import { OrbitControls } from "./vendor/three/OrbitControls.js";
 import { LightFx, commandFromConfig, stageSize, partColor } from "./fx.js";
 import { BOARD_COLORS, BOARD_W_M, BOARD_H_M, boardPos, objectSize, stripPoint, stripHeight, ledT, pieces, textShape, MAX_HEIGHT_M } from "./layout.js";
 import { contactShadow, groundTexture, horizon, isFixed, isOutdoor, isScenery, outdoorGroup, sceneryGroup } from "./scenery.js";
+import { HD } from "./detail.js";
 
 const AMBER = 0xf0632f;
+const GEAR = HD ? await import("./gear-hd.js") : null;      // en el móvil no se descarga
 
 function glowTexture() {
   const c = document.createElement("canvas");
@@ -245,7 +247,8 @@ export function createStage(target, layout, opts = {}) {
     wallPlane(D, W, D / 2, -Math.PI / 2);
     wallPlane(W, W / 2, D, Math.PI, front);
     // truss de focos colgado del techo, a lo ancho, con unos focos PAR apagados (no en una habitación)
-    if (L.stage.look !== "room") {
+    if (L.stage.look !== "room" && GEAR) walls.add(GEAR.rig(W, D, wallH, (m) => spillMats.push(m)));
+    else if (L.stage.look !== "room") {
     const trussMat = new THREE.MeshBasicMaterial({ color: 0x3a3a42 });
     const parMat = new THREE.MeshBasicMaterial({ color: 0x15151a });
     const lensMat = new THREE.MeshBasicMaterial({ color: 0x2a2620 });
@@ -408,7 +411,7 @@ export function createStage(target, layout, opts = {}) {
     // cabina DJ, altavoces y decorado (referencia)
     L.objects.forEach((ob, i) => {
       if (isScenery(ob)) {
-        const g = sceneryGroup(ob, i, L.objects, st, sel.object.has(i), (m) => itemSpill.push(m));
+        const g = sceneryGroup(ob, i, L.objects, st, sel.object.has(i), (m) => itemSpill.push(m), L.stage && L.stage.look);
         g.position.set(ob.x * st[0], Number(ob.z) || 0, ob.y * st[1]);
         g.rotation.y = -(Number(ob.angle) || 0) * Math.PI / 180;
         g.userData = { kind: "object", index: i, person: ob.kind === "person" };
@@ -420,12 +423,13 @@ export function createStage(target, layout, opts = {}) {
       const chosen = sel.object.has(i);
       const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: booth ? 0x121216 : 0x0e0e11 }));
       box.position.y = h / 2;
-      grp.add(box);
+      if (GEAR) grp.add((booth ? GEAR.booth : GEAR.speaker)(w, d, h, (m) => itemSpill.push(m))); else grp.add(box);
       const edges = new THREE.LineSegments(new THREE.EdgesGeometry(box.geometry), new THREE.LineBasicMaterial({ color: chosen ? AMBER : 0x34343c }));
       edges.position.y = h / 2;
-      grp.add(edges);
+      if (!GEAR || chosen) grp.add(edges); else edges.geometry.dispose();
       const top = (geo, color, x, y, z) => { const m = new THREE.Mesh(geo, color === AMBER ? new THREE.MeshBasicMaterial({ color }) : new THREE.MeshLambertMaterial({ color })); m.position.set(x, y, z); grp.add(m); return m; };
-      if (booth) {
+      if (GEAR) box.geometry.dispose();
+      else if (booth) {
         // frontal con una línea de luz, dos reproductores y el mezclador encima, y un portátil
         top(new THREE.BoxGeometry(w * 0.98, 0.02, 0.01), AMBER, 0, h * 0.82, d / 2 + 0.006);
         const pw = Math.min(0.32, w * 0.24), pd = Math.min(0.4, d * 0.6), mw = Math.min(0.26, w * 0.16);
@@ -505,7 +509,7 @@ export function createStage(target, layout, opts = {}) {
       m.visible = !hide || m.userData.kind === "object";
       if (eye && m.userData.person && Math.abs(eye.y - EYE - m.position.y) < 1 && Math.hypot(eye.x - m.position.x, eye.z - m.position.z) < 0.7) m.visible = false;
     });
-    for (const g of [stripGroup, itemGroup]) g.traverse((m) => { if (m.isSprite || m.userData.arrow) m.visible = !hide; });
+    for (const g of [stripGroup, itemGroup]) g.traverse((m) => { if (m.isSprite) m.visible = !hide; else if (m.userData.arrow) m.visible = !hide && !!o.editable; });
   }
 
   function setLayout(layout2) {

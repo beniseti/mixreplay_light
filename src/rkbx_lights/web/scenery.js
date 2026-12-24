@@ -20,9 +20,11 @@ import * as THREE from "three";
 import { objectCorners, objectSize } from "./layout.js";
 import { personGroup } from "./people.js";
 import { LOOKS, SEASONAL, seasonalGroup } from "./seasonal.js";
+import { HD } from "./detail.js";
 import { rng, Soup } from "./soup.js";
 
 const AMBER = 0xf0632f;
+const FINE = HD ? await import("./scenery-hd.js") : null;      // en el móvil no se descarga
 const HEIGHT = { platform: 3, stairs: 3, truss: 5, tree: 5, pine: 7, plant: 0.8, shelf: 1.8, bed: 0.9, poster: 0.9, stack: 3.5, net: 1.3, totem: 4, person: 1.75,
   ...Object.fromEntries(Object.entries(SEASONAL).map(([k, [h]]) => [k, h])) };
 export const isOutdoor = (look) => look === "outdoor" || look in LOOKS;
@@ -205,6 +207,7 @@ function poster(w, h, seed) {                          // lámina en la pared: m
 const flat = (rgb) => () => rgb;
 const disc = (s, r, x, y, z, rgb) => s.add(new THREE.CircleGeometry(r, 18).translate(x, y, z), flat(rgb));
 function cone(s, r, x, y, z) {
+  if (FINE) { FINE.cone(s, r, x, y, z); return; }
   disc(s, r, x, y, z, [0.16, 0.16, 0.175]); disc(s, r * 0.88, x, y, z + 0.004, [0.035, 0.035, 0.042]);
   disc(s, r * 0.34, x, y, z + 0.008, [0.13, 0.13, 0.145]);
 }
@@ -301,32 +304,32 @@ function cached(key, make) {
 }
 
 // Objeto ya dibujado (en su origen). `spill(material)` = que se tiña con la luz de las tiras.
-export function sceneryGroup(o, index, objects, st, chosen, spill) {
+export function sceneryGroup(o, index, objects, st, chosen, spill, look) {
   const [w, d] = objectSize(o), h = sceneryHeight(o), grp = new THREE.Group();
   const mesh = (geo) => {
-    const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: true });
+    const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: !HD });
     const q = new THREE.Mesh(geo, m); q.castShadow = q.receiveShadow = true;
     spill(m); grp.add(q);
   };
   if (o.kind in SEASONAL) grp.add(seasonalGroup(o, w, d, h, index, spill));
   else if (o.kind === "person") { grp.add(personGroup(o, h, index, spill)); grp.add(contactShadow(0.28, 0.24, 0.6)); }
   else if (o.kind === "platform") {
-    const [s, glass] = platform(o, w, d, h, objects, st);
-    mesh(s.geometry());
+    const low = FINE && h < 1.5, [s, glass] = low ? [] : platform(o, w, d, h, objects, st);
+    mesh(low ? cached(`deck|${w}|${d}|${h}`, () => { const q = new Soup(); FINE.deck(q, w, d, h); return q.geometry(); }) : s.geometry());
     if (glass && glass.pos.length) grp.add(new THREE.Mesh(glass.geometry(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false })));
     const e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h < 1.5 ? h : 0.28, d)), new THREE.LineBasicMaterial({ color: chosen ? AMBER : 0x34343c }));
-    e.position.y = h < 1.5 ? h / 2 : h - 0.14; grp.add(e);
+    e.position.y = h < 1.5 ? h / 2 : h - 0.14; if (!FINE || chosen) grp.add(e); else { e.geometry.dispose(); e.material.dispose(); }
   } else if (o.kind === "stairs") mesh(stairs(w, d, h).geometry());
   else if (o.kind === "truss") mesh(truss(w, h).geometry());
   else if (o.kind === "shelf") mesh(cached(`shelf|${w}|${d}|${h}|${index}`, () => shelf(w, d, h, index).geometry()));
-  else if (o.kind === "bed") mesh(cached(`bed|${w}|${d}|${h}|${index}`, () => bed(w, d, h, index).geometry()));
+  else if (o.kind === "bed") mesh(cached(`bed|${w}|${d}|${h}|${index}`, () => (FINE ? FINE.bed(w, d, h, index) : bed(w, d, h, index).geometry())));
   else if (o.kind === "stack") mesh(cached(`stack|${w}|${d}|${h}|${index}`, () => stack(w, d, h, index).geometry()));
   else if (o.kind === "net") mesh(cached(`net|${w}|${h}|${index}`, () => net(w, h, index).geometry()));
   else if (o.kind === "totem") mesh(cached(`totem|${w}|${h}`, () => totem(w, h).geometry()));
   else if (o.kind === "poster") mesh(cached(`poster|${w}|${h}|${index}`, () => poster(w, h, index).geometry()));
   else {
-    const make = { tree: treeGeometry, pine: pineGeometry, plant: plantGeometry }[o.kind];
-    mesh(cached(`${o.kind}|${w}|${h}|${index}`, () => make(w, h, index)));
+    const make = FINE ? FINE[o.kind] : { tree: treeGeometry, pine: pineGeometry, plant: plantGeometry }[o.kind], pot = !isOutdoor(look);
+    mesh(cached(`${o.kind}|${w}|${h}|${index}|${pot}`, () => make(w, h, index, pot)));
   }
   if (o.kind === "truss") for (const sx of [-1, 1]) { const c = contactShadow(0.7, 0.7); c.position.x = sx * w / 2; grp.add(c); }
   else if (["tree", "pine", "xmastree", "deadtree"].includes(o.kind)) grp.add(contactShadow(w * 0.55, w * 0.55, 0.6));
@@ -387,7 +390,7 @@ export function outdoorGroup(W, D, spill, look) {
     for (let j = 0; j < q.count; j++) { wood.pos.push(q.getX(j) + ux * k, q.getY(j), q.getZ(j) + uz * k); wood.col.push(c.getX(j) * dim, c.getY(j) * dim, c.getZ(j) * dim); }
     g.dispose();
   }
-  const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: true });
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: !HD });
   spill(m); grp.add(new THREE.Mesh(wood.geometry(), m));
   if (own) grp.add(own.air(W, D));
   return grp;

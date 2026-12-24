@@ -2,6 +2,7 @@
 // cara, que se junta en una sola geometría. La usan scenery.js y seasonal.js.
 
 import * as THREE from "three";
+import { HD } from "./detail.js";
 
 export function rng(seed) {                                   // al azar, pero siempre igual para cada objeto
   let a = (seed * 2654435761) >>> 0;
@@ -9,7 +10,7 @@ export function rng(seed) {                                   // al azar, pero s
 }
 
 // Junta triángulos con color por cara en una sola geometría (un objeto = una llamada de dibujo).
-export class Soup {
+class Light {
   constructor() { this.pos = []; this.col = []; }
   tri(a, b, c, rgb) { this.pos.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) this.col.push(...rgb); }
   quad(a, b, c, d, rgb) { this.tri(a, b, c, rgb); this.tri(a, c, d, rgb); }
@@ -62,3 +63,5 @@ export class Soup {
     return g;
   }
 }
+// En el ordenador, la misma sopa con más piezas y sombreado suave.
+export const Soup = HD ? (await import("./soup-hd.js")).detailed(Light) : Light;

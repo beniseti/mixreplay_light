@@ -326,7 +326,10 @@ def test_escenario_page_in_browser(browser, server):
     assert page.evaluate("window.mixlightStage.fx.zoneCount") == 9
     page.click("#vtop")
     page.click("#testWave")                                    # anima y manda a las luces
-    page.wait_for_timeout(400)
+    for _ in range(50):                                        # con el PC cargado tarda más de medio segundo
+        if any(c.fx == "wave" for c in server.test_sender.sent):
+            break
+        page.wait_for_timeout(100)
     assert any(c.fx == "wave" for c in server.test_sender.sent)
     # elegir la tira 1 (centro de la sala) y hacerla vertical
     box = page.locator("#view").bounding_box()
@@ -401,10 +404,12 @@ def test_efectos_and_preview_pages_in_browser(browser, server, tmp_path):
     """Editor de efectos y vista previa: cargan con el escenario 3D sin errores de consola."""
     page, errors = _open(browser, server.url("efectos"))
     page.wait_for_selector("#tracks")
+    page.wait_for_selector("#stageBox canvas", state="attached", timeout=20000)
     page.wait_for_timeout(800)
     assert page.locator("#stageBox canvas").count() == 1
     assert not errors, errors
     page, errors = _open(browser, server.url("vista-previa"))
+    page.wait_for_selector("#stage canvas", state="attached", timeout=20000)
     page.wait_for_timeout(800)
     assert page.locator("#stage canvas").count() == 1
     assert not errors, errors

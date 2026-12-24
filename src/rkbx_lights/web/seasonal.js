@@ -14,6 +14,7 @@
 // bombillas) y resplandores [x, y, z, [r, g, b]] del tamaño `halo` (m).
 
 import * as THREE from "three";
+import { HD } from "./detail.js";
 import { rng, Soup } from "./soup.js";
 
 const TAU = Math.PI * 2;
@@ -465,7 +466,7 @@ export function seasonalGroup(o, w, d, h, index, spill) {
   }
   const p = made.get(key);
   const mesh = (geo, m) => { if (geo.attributes.position.count) { const q = new THREE.Mesh(geo.clone(), m); q.castShadow = true; grp.add(q); return q; } m.dispose(); return null; };
-  const lambert = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: true }), body = mesh(p.solid, lambert);
+  const lambert = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: !HD }), body = mesh(p.solid, lambert);
   if (body) { body.receiveShadow = true; spill(lambert); }
   mesh(p.lit, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
   if (p.halos.length) {

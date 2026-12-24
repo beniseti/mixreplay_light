@@ -51,9 +51,9 @@ OBJECT_KINDS = {"booth", "speaker", "platform", "stairs", "truss", "tree", "pine
                 "xmastree", "gift", "snowman", "candycane", "stall", "sleigh", "reindeer", "santa", "bulbs",
                 "house", "pumpkin", "tomb", "ghost", "skeleton", "deadtree", "fence", "cobweb", "cauldron"}   # layout.js OBJECT_SIZE
 # Personas (web/people.js): ropa o disfraz y postura.
-OUTFITS = {"casual", "rave", "jumper", "elf", "reindeer", "gift", "tree",
+OUTFITS = {"casual", "rave", "jumper", "elf", "reindeer", "gift", "tree", "santa", "melchor", "gaspar", "baltasar",
            "witch", "vampire", "mummy", "pumpkin", "zombie", "devil", "reaper", "sheet", "jack"}
-POSES = {"groove", "up", "one", "jump", "drink", "phone", "stand", "ahead", "dj"}
+POSES = {"groove", "up", "one", "jump", "drink", "phone", "stand", "ahead", "dj", "offer"}
 _CONTROL = re.compile(r"[\x00-\x1f\x7f\u200b-\u200f\u2028-\u202e\u2066-\u2069]")
 BAD = "El escenario no es válido"
 
