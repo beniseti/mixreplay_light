@@ -934,6 +934,27 @@ def test_simulator_gets_layout_with_stage_geometry():
     assert (s["x"], s["angle"], s["rev"], s["len"]) == (0.25, 180.0, True, 0.2)   # 100 cm / 5 m
 
 
+def test_zigzag_is_a_wave_of_printed_pieces():
+    """Cada pieza avanza 15 cm y se desvía 6,2 (medido en los STL «zig» y «zag»). Para la placa es una recta."""
+    import math
+    from dataclasses import replace
+    from rkbx_lights.layout import (ZIGZAG_RUN, layout_command, layout_to_config, normalize_layout, shape_local,
+                                    zigzag_pieces)
+    s, = normalize_layout({"strips": [{"leds": 13, "segments": 2, "shape": "zigzag", "length_cm": 60, "mount": "tilt30"}]})
+    assert zigzag_pieces(s) == 4 and s.mount == "tilt30"
+    pts = [shape_local(s, i / 4, 0.6) for i in range(5)]
+    assert [round(x, 3) for x, _ in pts] == [-0.3, -0.15, 0, 0.15, 0.3]
+    assert [round(y, 3) for _, y in pts] == [-0.031, 0.031, -0.031, 0.031, -0.031]
+    fine = [shape_local(s, i / 400, 0.6) for i in range(401)]                # recorrido parejo: las luces, equidistantes
+    steps = [math.dist(a, b) for a, b in zip(fine, fine[1:])]
+    assert abs(sum(steps) - 0.6 * ZIGZAG_RUN) < 1e-4 and max(steps) - min(steps) < 1e-6
+    assert [y for _, y in (shape_local(replace(s, bend=-45.0), i / 4, 0.6) for i in range(5))] == [-y for _, y in pts]
+    out = layout_to_config([s])["strips"][0]
+    assert out["shape"] == "zigzag" and out["mount"] == "tilt30" and normalize_layout({"strips": [out]}) == [s]
+    sent = layout_command([s], (4.0, 3.0)).params["strips"][0]
+    assert "shape" not in sent and "mount" not in sent and sent["len"] == 0.15
+
+
 def test_shapes_match_firmware_geometry():
     """Mismos puntos que el firmware (esp32/test_host/test_core.cpp, «formas»)."""
     import math

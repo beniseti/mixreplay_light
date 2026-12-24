@@ -96,7 +96,7 @@ function riseColor(o, now, t) {
 }
 function hash(x) { x = Math.sin(x * 12.9898) * 43758.5453; return x - Math.floor(x); }
 
-export const SHAPES = ["line", "arc", "circle", "corner", "rect", "vline", "text"];   // text: para los efectos, una recta
+export const SHAPES = ["line", "arc", "circle", "corner", "rect", "vline", "zigzag", "text"];   // text: para los efectos, una recta
 
 // --- Geometría (misma que layout.py shape_local / shape_height y el firmware shapeLocal) -------
 // g: tira en formato del comando (len, gap, segments, rev, shape, bend, split, ratio, z). Punto t
@@ -115,6 +115,9 @@ export function ledT(g, p) {
   const total = pathLen(g);
   return total > 0 ? (p / n * g.len + c * gap) / total : p / n;
 }
+// Zigzag: piezas de 15 cm con dos curvas de 45° (como layout.py). g.mods = cuántas; sin él, g.len va en metros.
+export const ZIGZAG_CM = 15, ZIGZAG_RUN = Math.PI / (2 * Math.SQRT2);
+export const zigzagPieces = (meters) => Math.max(1, Math.round(meters * 100 / ZIGZAG_CM));
 export function shapeLocal(g, t) {
   if (g.rev) t = 1 - t;
   t = Math.max(0, Math.min(1, t));
@@ -143,6 +146,12 @@ export function shapeLocal(g, t) {
     if (d <= 2 * w + h) return [w / 2 - (d - w - h), h / 2];
     return [-w / 2, h / 2 - (d - 2 * w - h)];
   }
+  if (g.shape === "zigzag") {
+    const n = g.mods || zigzagPieces(g.len), k = Math.min(n - 1, Math.floor(t * n)), q = t * n - k;
+    const r = Math.SQRT1_2, hh = Math.tan(Math.PI / 8), a = (q <= 0.5 ? q : 1 - q) * Math.PI / 2;
+    const x = r * Math.sin(a), y = r * (1 - Math.cos(a)), up = q <= 0.5 ? y : hh - y, c = L0 / n;
+    return [(k + (q <= 0.5 ? x : 1 - x)) * c - L0 / 2, ((k % 2 ? hh - up : up) - hh / 2) * c * (g.bend < 0 ? -1 : 1)];
+  }
   return [(t - 0.5) * L0, 0];
 }
 // Altura sobre `z` del punto t: solo la vline sube (al revés, el cable entra por arriba).
@@ -165,6 +174,7 @@ export function normStrip(s, i, n) {
     shape: SHAPES.includes(s.shape) ? s.shape : "line",
     bend: num(s.bend, s.shape === "corner" ? 90 : 180), split: num(s.split, 0.5), ratio: num(s.ratio, 2),
     board: Math.max(0, num(s.board ?? s.controller, 0)),   // placa (para chase/alternate por placa)
+    ...(s.shape === "zigzag" ? { mods: num(s.mods, 0) } : {}),
     upright: !!s.upright,                                  // solo web: forma de pie (círculo en la pared)
   };
 }
@@ -190,6 +200,7 @@ export function commandFromConfig(cfg) {
       z: (Number(s.z) || 0) / w, board: Number(s.controller) || 0,
     };
     if (s.upright) out.upright = true;
+    if (shape === "zigzag") out.mods = zigzagPieces(lengthM);
     if (Number(s.gap_cm) > 0 && Number(s.segments) > 1) out.gap = Number(s.gap_cm) / 100 / w;
     return out;
   });

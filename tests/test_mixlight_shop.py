@@ -41,6 +41,7 @@ def test_limits_match_lights_layout():
     assert sp.MAX_TOTAL_STRIPS == layout.MAX_TOTAL_STRIPS and sp.MAX_LEDS == layout.MAX_LEDS
     assert sp.CM_PER_LED == layout.CM_PER_LED
     assert set(layout.SHAPES) <= set(sp.SHAPES)
+    assert set(layout.MOUNTS) == set(sp.MOUNTS) and layout.ZIGZAG_CM == sp.ZIGZAG_CM and layout.ZIGZAG_RUN == sp.ZIGZAG_RUN
 
 
 def test_simple_strip_by_hand():
@@ -98,7 +99,7 @@ def test_users_real_layout():
 def test_profile_aluminium_only_for_straight():
     """El aluminio, solo en rectas y verticales (6,95 €/m); lo demás se imprime en 3D, 25 g cada 15 cm."""
     st = settings()
-    lay = {"strips": [{"length_cm": 100, "shape": x} for x in ("arc", "circle", "corner", "rect", "vline", "line", "zigzag")]}
+    lay = {"strips": [{"length_cm": 100, "shape": x} for x in ("arc", "circle", "corner", "rect", "vline", "line", "espiral")]}
     r = sp.quote(lay, {"finish": "aluminium"}, st)
     assert [s["finish"] for s in r["strips"]] == ["printed"] * 4 + ["aluminium"] * 3
     assert line(r, "part:profile")["qty"] == 3.0 and line(r, "part:profile")["unit_cost"] == 6.95
@@ -120,12 +121,64 @@ def test_combined_shape():
     s = r["strips"][0]
     assert s["tramos"] == [30, 15, 20, 30] and s["requested_cm"] == 95 and s["length_cm"] == 95
     assert s["finish"] == "printed" and not r["warnings"]
-    tight = [{"kind": "curve", "deg": -90, "cm": 15}]
-    r = sp.quote({"strips": [{"shape": "chain", "pieces": tight}, {"shape": "circle", "length_cm": 60}]}, None, st)
+    ok = [{"kind": "curve", "deg": -90, "cm": 15}]                # la pieza más cerrada: 90° en 15 cm
+    r = sp.quote({"strips": [{"shape": "chain", "pieces": ok}, {"shape": "circle", "length_cm": 60}]}, None, st)
+    assert not r["warnings"] and [s["profile_cm"] for s in r["strips"]] == [15, 60]
+    tight = [{"kind": "curve", "deg": -180, "cm": 15}]
+    r = sp.quote({"strips": [{"shape": "chain", "pieces": tight}, {"shape": "circle", "length_cm": 45}]}, None, st)
     assert [w["code"] for w in r["warnings"]] == ["tight_curve"] * 2 and r["warnings"][0]["params"]["cm"] == "30"
     for bad in (None, [], [{"kind": "x"}], "x"):
         with pytest.raises(sp.ShopError):
             sp.quote({"strips": [{"shape": "chain", "pieces": bad}]}, None, st)
+
+
+def test_zigzag_is_charged_by_whole_pieces():
+    """75 cm de punta a punta = 5 piezas de 15 cm, con 16,7 cm de tira cada una (cortada para que quepa)."""
+    r = sp.quote({"strips": [{"shape": "zigzag", "length_cm": 75}]}, {"finish": "aluminium"}, settings())
+    s = r["strips"][0]
+    assert s["finish"] == "printed" and s["modules"] == 5 and s["requested_cm"] == 75
+    assert s["profile_cm"] == pytest.approx(83.3) and s["length_cm"] == 80 and s["pixels"] == 16
+    assert line(r, "printed")["qty"] == 0.833 and line(r, "strip:ws2811-12v-60")["qty"] == 0.8
+    assert sp.quote({"strips": [{"shape": "zigzag", "length_cm": 70}]}, None, settings())["strips"][0]["modules"] == 5
+
+
+def test_mounts_only_cost_when_chosen():
+    """Ganchos y soportes: uno cerca de cada extremo y uno cada 60 cm. Sin elegirlos, ni una línea ni un céntimo más."""
+    st = settings()
+
+    def q(**s):
+        return sp.quote({"strips": [s]}, None, st)
+
+    base = q(length_cm=75)
+    assert not [x for x in base["lines"] if x["key"].startswith("mount:")] and base["controllers"][0]["mounts"] == []
+    for m, (_es, _en, key) in sp.MOUNTS.items():
+        r = q(length_cm=75, mount=m)
+        ln = line(r, "mount:" + m)
+        assert ln["qty"] == 3 and ln["unit_cost"] == sp._r2(st["printing"][key] * 0.02)
+        assert r["totals"]["total"] == pytest.approx(base["totals"]["total"] + ln["total"]) and ln["total"] > 0
+        assert r["strips"][0]["grams"] == pytest.approx(base["strips"][0]["grams"] + 3 * st["printing"][key], abs=0.06)
+        assert sp.public_view(r)["controllers"][0]["mounts"] == [{"id": m, "label": sp.MOUNTS[m][0], "qty": 3}]
+    n = lambda **s: q(mount="hook", **s)["strips"][0]["mounts"]
+    assert [n(length_cm=c) for c in (15, 60, 75, 120, 135)] == [2, 2, 3, 3, 4]
+    assert n(shape="circle", length_cm=60) == 3 and n(shape="rect", length_cm=240) == 4
+    assert n(length_cm=120, segments=4, gap_cm=20) == 8                       # cada parte cuelga por su lado
+    for s in ({"shape": "vline"}, {"shape": "text", "text": "DJ"}, {"finish": "aluminium"}, {"mount": "cinta"}, {"mount": []}):
+        s = {"length_cm": 75, **s}
+        assert q(**{"mount": "hook", **s})["totals"] == q(**{**s, "mount": None})["totals"]
+
+
+def test_old_layouts_and_settings_keep_their_price():
+    """Curva de 90°, zigzag y ganchos no cambian el precio de nada que no los use (importes del 23 diciembre 2026)."""
+    saved = copy.deepcopy(sp.DEFAULT_SETTINGS)                 # ajustes guardados antes de los ganchos
+    for k in [m[2] for m in sp.MOUNTS.values()] + ["mount_every_cm"]:
+        del saved["printing"][k]
+    st = sp.validate_settings(saved)
+    assert st == settings()
+    lay = {"strips": [{"length_cm": 75}, {"shape": "vline", "length_cm": 100}, {"shape": "circle", "length_cm": 120},
+                      {"shape": "rect", "length_cm": 240}, {"shape": "arc", "bend": 90, "length_cm": 30},
+                      {"shape": "corner", "length_cm": 60}, {"shape": "text", "text": "DJ"}]}
+    assert sp.quote(lay, None, st)["totals"]["total"] == 360.9
+    assert sp.quote(sp.EXAMPLE_LAYOUT, None, st)["totals"]["total"] == 176.53
 
 
 def test_drawn_figure():
@@ -677,8 +730,29 @@ def test_only_profiles_ignore_electrical_limits_and_density():
         assert r["warnings"] == [] and [s["length_cm"] for s in r["strips"][5:]] == [75.0, 90.0]
         totals.add(r["totals"]["total"])
     assert len(totals) == 1
-    tight = {"strips": [{"shape": "arc", "bend": 180, "length_cm": 30}]}
+    tight = {"strips": [{"shape": "arc", "bend": 180, "length_cm": 15}]}
     assert [w["code"] for w in sp.quote(tight, ONLY, st)["warnings"]] == ["tight_curve"]     # esa no se puede imprimir
+
+
+def test_only_profiles_with_zigzag_and_mounts():
+    """El zigzag y los ganchos también se venden sueltos, con los mismos 20 puntos de más."""
+    st = settings(vat_pct=0.0, default_margin_pct=60.0)
+    lay = {"strips": [{"shape": "zigzag", "length_cm": 75, "mount": "tilt30"},
+                      {"length_cm": 120, "mount": "hook", "finish": "aluminium"}, {"shape": "vline", "length_cm": 75, "mount": "tie"}]}
+    full, r = sp.quote(lay, None, st), sp.quote(lay, ONLY, st)
+    assert [x["key"] for x in r["lines"]] == ["printed", "printed_base", "mount:tilt30", "mount:hook", "part:shipping"]
+    zig = 5 * sp.ZIGZAG_CM * sp.ZIGZAG_RUN / 100                         # el recorrido de la ola, no de punta a punta
+    assert line(r, "printed")["qty"] == pytest.approx(zig + 1.2 + .75, abs=.001)
+    assert r["strips"][0]["modules"] == full["strips"][0]["modules"] == 5
+    assert r["strips"][0]["requested_cm"] == 75 and r["strips"][0]["profile_cm"] == full["strips"][0]["profile_cm"]
+    tilt, hook = line(r, "mount:tilt30"), line(r, "mount:hook")
+    assert (tilt["qty"], hook["qty"]) == (3, 3) and tilt["kind"] == hook["kind"] == "finish"
+    assert tilt["unit_price"] == round(6.0 * .02 * 1.8, 2) and line(full, "mount:tilt30")["unit_price"] == round(6.0 * .02 * 1.6, 2)
+    assert "mount:hook" not in [x["key"] for x in full["lines"]]         # ahí es de aluminio: lleva sus clips
+    assert r["strips"][0]["grams"] == round(zig * 100 * 25 / 15 + 3 * 6.0, 1) == full["strips"][0]["grams"]
+    item = sp.public_view(r)["items"][0]
+    assert [(m["id"], m["qty"]) for m in item["mounts"]] == [("tilt30", 3), ("hook", 3)]
+    assert sp.public_view(r)["total"] == r["totals"]["total"]
 
 
 def test_only_profiles_public_view():
@@ -769,6 +843,32 @@ def test_print_plan_of_mounts_and_zigzag():
     got, _ = print_plan.strip_pieces({"bend": -90}, {**row, "shape": "zigzag", "modules": 3, "mount": "tilt30", "mounts": 2})
     assert sorted(got) == sorted(["zag", "zig", "zag"] + ["difusor_zigzag_A"] * 4 + ["difusor_zigzag_B"] * 2
                                  + ["gancho_inclinable_30"] * 2)
+
+
+def test_print_plan_from_real_quotes():
+    """Lo que calcula la tienda y las piezas que hay que imprimir cuadran: zigzag, curva de 90° y cada soporte."""
+    zig = {"zig": 3, "zag": 2, "difusor_zigzag_B": 6, "difusor_zigzag_A": 4}
+    assert pieces_of({"shape": "zigzag", "length_cm": 75})[0] == zig               # empieza por «zig»
+    assert pieces_of({"shape": "zigzag", "length_cm": 75, "bend": 45}, only_profiles=True)[0] == zig
+    assert pieces_of({"shape": "zigzag", "length_cm": 75, "bend": -45})[0] == {
+        "zag": 3, "zig": 2, "difusor_zigzag_A": 6, "difusor_zigzag_B": 4}
+    ring = {"shape": "circle", "length_cm": 60, "piece_deg": 90}
+    assert pieces_of(ring)[0] == {"curva90_derecha": 4, "difusor_solape_curva90_derecha": 4}
+    assert pieces_of({"shape": "arc", "bend": -90, "length_cm": 15})[0] == {
+        "curva90_izquierda": 1, "difusor_solape_curva90_izquierda": 1}
+    assert set(print_plan.MOUNTS) == set(sp.MOUNTS)
+    for mount, piece in (("hook", "gancho"), ("tilt15", "gancho_inclinable_15"), ("tilt30", "gancho_inclinable_30"),
+                         ("tilt45", "gancho_inclinable_45"), ("tie", "gancho_bridas")):
+        for strip, qty in (({"shape": "zigzag", "length_cm": 75}, 3), (ring, 3), ({"length_cm": 60}, 2),
+                           ({"length_cm": 120, "segments": 2, "gap_cm": 20}, 4)):
+            strip = {**strip, "mount": mount}
+            for only in ({}, ONLY):
+                got, p = pieces_of(strip, **only)
+                assert got[piece] == qty and not p["notes"], (strip, only)
+                r = sp.quote({"strips": [strip]}, only or None, settings())
+                assert line(r, "mount:" + mount)["qty"] == qty                      # las mismas que se cobran
+    assert "gancho" not in pieces_of({"length_cm": 60, "mount": "hook", "finish": "aluminium"})[0]
+    assert "gancho_bridas" not in pieces_of({"shape": "vline", "length_cm": 60, "mount": "tie"})[0]
 
 
 def test_print_plan_of_text_and_totals():

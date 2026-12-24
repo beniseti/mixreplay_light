@@ -60,10 +60,17 @@ CHUNK_STRIPS, CHUNK_ZONES = 32, 64      # lo que lleva cada comando (CHUNK_STRIP
 CHANNEL_PINS = (32, 33, 27, 14, 25, 26, 13, 4)          # pin de fábrica de cada tira (1-4: los de la PCB)
 # Pines que se pueden elegir (seguros como salida en un ESP32-WROOM-32D; igual que main.cpp).
 SAFE_PINS = (4, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33)
-SHAPES = ("line", "arc", "circle", "corner", "rect", "vline", "text")
+SHAPES = ("line", "arc", "circle", "corner", "rect", "vline", "zigzag", "text")
+# Zigzag: ola de piezas impresas («zig» y «zag» alternadas). Cada una avanza 15 cm y se desvía 6 con dos curvas
+# de 45° seguidas (R 10,6 cm). `length_cm` es lo que ocupa de punta a punta; la tira recorre ZIGZAG_RUN veces más.
+ZIGZAG_CM = 15.0
+ZIGZAG_RUN = math.pi / (2 * math.sqrt(2))
+# Cómo se sujeta cada tira ("" = sin decir): ganchos para un cable tensado o soporte para bridas. Solo cuenta
+# para la tienda; a la placa no se le manda.
+MOUNTS = ("hook", "tilt15", "tilt30", "tilt45", "tie")
 MAX_HEIGHT_M = 20.0       # altura máxima de una tira (z), en metros
 MAX_GAP_CM = 1000.0       # cable entre partes: como mucho 10 m
-DEFAULT_BEND = {"arc": 180.0, "corner": 90.0}
+DEFAULT_BEND = {"arc": 180.0, "corner": 90.0, "zigzag": 45.0}
 
 
 CM_PER_LED = 5.0          # largo por defecto: 60 LEDs/m en WS2811 de 12 V = 20 píxeles/m
@@ -82,13 +89,14 @@ class StripLayout:
     reverse: bool = False
     length_cm: float | None = None
     shape: str = "line"
-    bend: float | None = None   # arco: grados de curva · esquina: grados del giro (None = por defecto)
+    bend: float | None = None   # arco: grados de curva · esquina: grados del giro (None = por defecto) · zigzag: solo el signo
     split: float = 0.5          # esquina: dónde dobla (0..1 del largo)
     ratio: float = 2.0          # rectángulo: ancho / alto
     controller: int = 0         # placa ESP32 a la que va (índice en `controllers`)
     z: float = 0.0              # altura desde el suelo (m); la vline sube desde aquí
     gap_cm: float = 0.0         # cable entre dos partes seguidas (cm); 0 = partes pegadas
     text: str = ""              # texto LED (shape "text"): letras de letters.py, una pieza por letra
+    mount: str = ""             # cómo se sujeta (MOUNTS); solo lo usa la tienda
 
     @property
     def bend_deg(self) -> float:
@@ -323,7 +331,8 @@ def normalize_layout(raw) -> list[StripLayout]:
                     num("length_cm"), shape if shape in SHAPES else "line", num("bend"),
                     num("split", 0.5), num("ratio", 2.0), int(num("controller", 0) or 0),
                     min(MAX_HEIGHT_M, max(0.0, num("z", 0.0) or 0.0)),
-                    min(MAX_GAP_CM, max(0.0, num("gap_cm", 0.0) or 0.0)), text))
+                    min(MAX_GAP_CM, max(0.0, num("gap_cm", 0.0) or 0.0)), text,
+                    s.get("mount") if s.get("mount") in MOUNTS and shape not in ("vline", "text") else ""))
     elif isinstance(raw, dict):            # formato antiguo
         n = int(raw.get("strips", 3) or 3)
         seg = int(raw.get("sections_per_strip", 3) or 3)
@@ -426,6 +435,8 @@ def layout_to_config(strips: list[StripLayout], stage: tuple[float, float] | Non
             d["z"] = round(s.z, 3)
         if s.gap_cm:
             d["gap_cm"] = round(s.gap_cm, 1)
+        if s.mount:
+            d["mount"] = s.mount
         if s.shape == "text":
             d.update(text=s.text, length_cm=round(length_m(s) * 100, 1))
         out["strips"].append(d)
@@ -442,6 +453,11 @@ def length_m(strip: StripLayout) -> float:
     if strip.shape == "text":           # el ancho del texto, siempre (para los efectos es una recta)
         return text_length_m(strip.text)
     return (strip.length_cm or strip.leds * CM_PER_LED) / 100.0
+
+
+def zigzag_pieces(strip: StripLayout) -> int:
+    """Piezas de 15 cm de un zigzag."""
+    return max(1, round(length_m(strip) * 100 / ZIGZAG_CM))
 
 
 def gap_m(strip: StripLayout) -> float:
@@ -513,6 +529,18 @@ def shape_local(strip: StripLayout, t: float, length: float) -> tuple[float, flo
         if d <= 2 * w + h:
             return w / 2 - (d - w - h), h / 2
         return -w / 2, h / 2 - (d - 2 * w - h)
+    if strip.shape == "zigzag":          # dos curvas de 45° por pieza, primero hacia un lado y luego hacia el otro
+        n = zigzag_pieces(strip)
+        k = min(n - 1, int(t * n))
+        q, hh = t * n - k, math.tan(math.pi / 8)
+        r = 1 / math.sqrt(2)
+        if q <= 0.5:
+            x, y = r * math.sin(q * math.pi / 2), r * (1 - math.cos(q * math.pi / 2))
+        else:
+            x, y = 1 - r * math.sin((1 - q) * math.pi / 2), hh - r * (1 - math.cos((1 - q) * math.pi / 2))
+        y = (hh - y if k % 2 else y) - hh / 2
+        c = L / n
+        return (k + x) * c - L / 2, (-y if strip.bend_deg < 0 else y) * c
     return (t - 0.5) * L, 0.0
 
 
@@ -542,7 +570,8 @@ def strip_point(strip: StripLayout, t: float, stage: tuple[float, float]) -> tup
 
 def strip_path(strip: StripLayout, stage: tuple[float, float], n: int | None = None) -> list[tuple[float, float]]:
     """Puntos para dibujar la tira (desde la entrada de datos)."""
-    n = n or (2 if strip.shape in ("line", "vline", "text") else 3 if strip.shape == "corner" else 64)
+    n = n or (2 if strip.shape in ("line", "vline", "text") else 3 if strip.shape == "corner"
+              else 1 + 12 * zigzag_pieces(strip) if strip.shape == "zigzag" else 64)
     if strip.shape == "corner":
         sp = min(0.95, max(0.05, strip.split))
         ts = [0.0, 1 - sp, 1.0] if strip.reverse else [0.0, sp, 1.0]
@@ -649,7 +678,7 @@ def _strip_params(s: StripLayout, w: float) -> dict:
          "len": round(length_m(s) / w, 4), "rev": bool(s.reverse)}
     if s.shape == "vline":
         d["shape"] = "vline"
-    elif s.shape not in ("line", "text"):     # texto: para el ESP32 es una recta
+    elif s.shape not in ("line", "text", "zigzag"):     # texto y zigzag: para el ESP32 son una recta
         d.update(shape=s.shape, bend=round(s.bend_deg, 1), split=round(s.split, 3), ratio=round(s.ratio, 3))
     if s.z:
         d["z"] = round(s.z / w, 4)          # altura en fracción del ancho, como `len` (el ESP32 no la usa)

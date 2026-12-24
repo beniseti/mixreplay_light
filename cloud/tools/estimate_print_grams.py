@@ -1,11 +1,11 @@
 """Gramos de filamento estimados de cada módulo impreso en 3D, a partir de su geometría STL.
 
-    python cloud/tools/estimate_print_grams.py [--infill 15] [--voxel 0.15]
+    python cloud/tools/estimate_print_grams.py [--infill 15] [--voxel 0.15] [archivo.stl …]
 
 Hace lo mismo que un laminador, en pequeño: pasa la pieza a vóxeles (las partes que se solapan
 cuentan una vez), deja macizos los perímetros y las capas de arriba y abajo, y el resto al % de
 relleno. La tienda usa 25 g cada 15 cm (dato del usuario); de aquí solo sale la base de la vertical
-(``printing.base_grams``). Se cambia en «Perfil impreso en 3D» del panel de costes.
+(``printing.base_grams``) y, con los STL de los ganchos como argumentos, los suyos (``hook_grams``…). Se cambia en «Perfil impreso en 3D» del panel de costes.
 """
 
 from __future__ import annotations
@@ -23,6 +23,23 @@ PERIMETERS_MM = 3 * 0.45          # 3 perímetros (como dice el LEEME de los STL
 SKIN_MM = 4 * 0.2                 # 4 capas macizas arriba y abajo
 DENSITY = {"body": 1.24, "diffuser": 1.27}     # g/cm³: PLA y PETG
 WASTE = 1.03                      # falda y purga
+
+
+class StlMesh:
+    """Un STL binario, apoyado en la cama, con lo que usa :func:`voxelize`."""
+
+    def __init__(self, path: Path):
+        raw = path.read_bytes()
+        n = int.from_bytes(raw[80:84], "little")
+        rec = np.dtype([("normal", "<3f4"), ("v", "<9f4"), ("attr", "<u2")])
+        self.tris = np.frombuffer(raw, dtype=rec, count=n, offset=84)["v"].reshape(-1, 3, 3).astype(float)
+
+    def placed(self):
+        self.tris = self.tris - self.tris.reshape(-1, 3).min(axis=0)
+        return self
+
+    def triangles(self):
+        return self.tris
 
 
 def voxelize(mesh, step: float) -> np.ndarray:
@@ -76,11 +93,17 @@ def grams(mesh, density: float, infill: float = 0.15, step: float = 0.15) -> tup
 
 
 def main(argv=None) -> None:
-    from rkbx_lights.stl import module_parts
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--infill", type=float, default=15.0, help="relleno en %%")
     ap.add_argument("--voxel", type=float, default=0.15, help="tamaño del vóxel en mm")
+    ap.add_argument("stl", nargs="*", type=Path, help="archivos STL (sin ninguno, los módulos de rkbx_lights.stl)")
     a = ap.parse_args(argv)
+    for f in a.stl:
+        est, full = grams(StlMesh(f), DENSITY["diffuser" if "difusor" in f.name else "body"], a.infill / 100, a.voxel)
+        print(f"{f.stem:22s} {est:6.1f} g   (maciza {full:6.1f} g)")
+    if a.stl:
+        return
+    from rkbx_lights.stl import module_parts
     for p in module_parts():
         kind = "diffuser" if "difusor" in p.name else "body"
         est, full = grams(p.mesh, DENSITY[kind], a.infill / 100, a.voxel)

@@ -48,7 +48,7 @@
     <section class="panel"><h2>Tipos de tira (densidad)</h2><div class="tablewrap" id="tStrip"></div>
       <button type="button" data-add="strip_types">＋ Añadir tipo de tira</button></section>
     <section class="panel"><h2>Perfil impreso en 3D</h2>
-      <p class="muted small">Se calcula por metro: gramos de una pieza ÷ su largo × precio por kilo. Solo cuenta el filamento: ni luz ni horas de impresora. La base es la de las tiras verticales. Las letras van por unidad: gramos de la letra y su difusor × precio por kilo, o el «PVP fijo por letra» (con IVA) si lo pones; la tira LED de dentro se cobra aparte, por metro.</p>
+      <p class="muted small">Se calcula por metro: gramos de una pieza ÷ su largo × precio por kilo. Solo cuenta el filamento: ni luz ni horas de impresora. La base es la de las tiras verticales. Las letras van por unidad: gramos de la letra y su difusor × precio por kilo, o el «PVP fijo por letra» (con IVA) si lo pones; la tira LED de dentro se cobra aparte, por metro. Los ganchos y soportes, también por unidad: uno cerca de cada extremo y uno cada tantos centímetros. Sus gramos están estimados, sin pesar.</p>
       <p class="muted small">Quien compra solo los perfiles paga ese margen extra, que se suma al de siempre: con un 60 % y 20 puntos más, un 80 %. También se suma a los precios fijos.</p>
       <div class="grid4" id="printing"></div>
       <p class="small" id="printPerM"></p></section>
@@ -86,6 +86,7 @@
             <button type="button" data-tool="corner">Esquina</button>
             <button type="button" data-tool="rect">Marco</button>
             <button type="button" data-tool="vline">Vertical</button>
+            <button type="button" data-tool="zigzag">Zigzag</button>
             <button type="button" data-tool="chain">Compuesta</button>
             <button type="button" data-tool="path">Personalizada</button>
           </div>
@@ -199,7 +200,9 @@ const GENERAL = [
 ];
 const PRINTING = [["piece_grams", "Gramos de una pieza"], ["piece_cm", "Largo de la pieza (cm)"], ["cost_per_kg", "Filamento, precio por kg"],
   ["base_grams", "Gramos de la base vertical"], ["letter_grams", "Gramos de una letra"],
-  ["letter_diffuser_grams", "Gramos del difusor de una letra"], ["letter_price", "PVP fijo por letra"], ["margin_pct", "Margen %"], ["price_per_m", "PVP fijo/m"], ["only_margin_pct", "Margen extra al vender solo los perfiles (puntos)"], ["url", "Dónde se compra"]];
+  ["letter_diffuser_grams", "Gramos del difusor de una letra"], ["letter_price", "PVP fijo por letra"],
+  ["hook_grams", "Gramos de un gancho"], ["tilt15_grams", "Gramos del gancho inclinado 15°"], ["tilt30_grams", "Gramos del gancho inclinado 30°"],
+  ["tilt45_grams", "Gramos del gancho inclinado 45°"], ["tie_grams", "Gramos del soporte para bridas"], ["mount_every_cm", "Un gancho cada (cm)"], ["margin_pct", "Margen %"], ["price_per_m", "PVP fijo/m"], ["only_margin_pct", "Margen extra al vender solo los perfiles (puntos)"], ["url", "Dónde se compra"]];
 const PARTREF = [["board.part", "Artículo de la placa"], ["board.mic_part", "Artículo del micrófono (vacío: no se ofrece)"], ["cables.connector_part", "Artículo del conector"],
   ["cables.cable_part", "Artículo del cable"], ["labour.part", "Artículo de la preparación"]];
 const getp = (o, path) => path.split(".").reduce((a, k) => a && a[k], o);
@@ -356,16 +359,16 @@ async function runSim() {
     showStrips(r);
   } catch (e) { if (run === SIM_RUN) { $("simOut").hidden = $("stripsOut").hidden = $("printOut").hidden = true; say($("simMsg"), e.message, "bad"); } }
 }
-const SHAPE_NAMES = {line: "Recta", arc: "Arco", circle: "Círculo", corner: "Esquina", rect: "Marco", vline: "Vertical", path: "Personalizada", chain: "Compuesta", text: "Texto"};
+const SHAPE_NAMES = {line: "Recta", arc: "Arco", circle: "Círculo", corner: "Esquina", rect: "Marco", vline: "Vertical", path: "Personalizada", chain: "Compuesta", text: "Texto", zigzag: "Zigzag"};
 const PIECE = {line: "Recta", curve: "Curva", corner: "Esquina", length: "Largo", remove: "Quitar",
-  tight: "Cerrada · 45°", wide: "Abierta · 22,5°", angle: "Giro"};
+  tightest: "Muy cerrada · 90°", tight: "Cerrada · 45°", wide: "Abierta · 22,5°", angle: "Giro"};
 const num = (v) => Number(v).toLocaleString(LOCALE);
 function showStrips(r) {
   $("ctrlRows").closest(".tablewrap").hidden = !!r.only_profiles;
   $("ctrlRows").innerHTML = r.controllers.map((c) => `<tr class="${c.meters > c.max_m ? "neg" : ""}"><td>${c.index}</td><td>${c.strips.join(", ") || "–"}</td><td class="num">${num(c.meters)} m</td>
     <td class="num">${num(c.watts)} W · ${num(c.amps)} A</td><td class="num">${num(c.needed_w)} W</td><td>${esc(c.psu_label || "–")}</td></tr>`).join("");
   $("stripRows").innerHTML = r.strips.map((s) => `<tr><td>${s.index} · ${esc(SHAPE_NAMES[s.shape] || s.shape)}${s.text ? ` «${esc(s.text)}»` : ""}</td><td class="num">${s.controller ?? "–"}</td>
-    <td class="small">${s.tramos.length > 1 ? s.tramos.map(num).join(" + ") + " cm" : "–"}</td><td class="num">${num(s.length_cm)} cm</td><td>${esc(s.finish_label)}</td>
+    <td class="small">${s.modules ? `${s.modules} × 15 cm` : s.tramos.length > 1 ? s.tramos.map(num).join(" + ") + " cm" : "–"}</td><td class="num">${num(s.length_cm)} cm</td><td>${esc(s.finish_label)}</td>
     <td class="num">${s.grams ? num(s.grams) + " g" : "–"}</td><td class="num">${s.grams ? money(s.print_cost) : "–"}</td>
     <td><button type="button" class="danger" data-del="${s.index - 1}" title="Quitar">✕</button></td></tr>`).join("")
     + `<tr><td><b>Total</b></td><td></td><td></td><td class="num"><b>${num(r.meters)} m</b></td><td></td><td class="num"><b>${num(r.printing.grams)} g</b></td><td class="num"><b>${money(r.printing.cost)}</b></td><td></td></tr>`;
@@ -378,7 +381,7 @@ function showStrips(r) {
 let FX = null, TOOL = "line", POINTS = [], FROM = null, TO = null, SIM_RUN = 0, CHAIN = [];
 const MOD = .15;                                  // largo de un módulo (m)
 const HELP = {
-  line: "Arrastra de un extremo al otro.", arc: "Arrastra de un extremo al otro: sale medio círculo.",
+  line: "Arrastra de un extremo al otro.", zigzag: "Arrastra de un extremo al otro.", arc: "Arrastra de un extremo al otro: sale medio círculo.",
   circle: "Arrastra desde el centro hacia fuera.", corner: "Arrastra de un extremo al otro: dobla 90°.",
   rect: "Arrastra de una esquina a la opuesta.", vline: "Haz clic donde va la columna.",
   chain: "Monta la forma con las piezas y haz clic donde va. Si arrastras, se gira.",
@@ -406,6 +409,7 @@ function figure(W, D) {
   if (d < .05) return null;
   const ux = dx / d, uy = dy / d;
   if (TOOL === "line") { const L = snap(d); return at(ax + ux * L / 2, ay + uy * L / 2, {shape: "line", angle: deg, length_cm: cm(L)}); }
+  if (TOOL === "zigzag") { const L = Math.max(1, Math.round(d / MOD)) * MOD; return at(ax + ux * L / 2, ay + uy * L / 2, {shape: "zigzag", angle: deg, length_cm: cm(L)}); }
   if (TOOL === "arc") {                           // medio círculo: la cuerda pasa a r/2 del centro de la figura
     const L = snap(d / 2 * Math.PI, 0, 4), r = L / Math.PI;
     return at(ax + ux * r + uy * r / 2, ay + uy * r - ux * r / 2, {shape: "arc", bend: 180, angle: deg, length_cm: cm(L)});
@@ -512,6 +516,7 @@ function measures(s, raw) {
     p.kind === "corner" ? `${PIECE.corner} ${deg(p.deg)}` : p.kind === "curve" ? `${PIECE.curve} ${deg(p.deg)} (${cm(p.cm)})` : `${PIECE.line} ${cm(p.cm)}`).join(" + ");
   if (s.shape === "corner") { const k = Number(raw.split) || .5; return `${cm(s.length_cm * k)} + ${cm(s.length_cm * (1 - k))}`; }
   if (s.shape === "rect") { const k = Number(raw.ratio) || 2, h = s.length_cm / (2 * (k + 1)); return `${cm(h * k)} × ${cm(h)}`; }
+  if (s.shape === "zigzag") return `${num(s.modules)} × ${cm(15)}`;
   const parts = s.tramos.length > 1 ? s.tramos.map(cm).join(" + ") : cm(s.length_cm);
   const n = s.segments, gap = s.gap_cm ? ` · ${num(n)} partes de ${cm(s.length_cm / n)} con ${cm(s.gap_cm)} de cable entre ellas` : "";
   return parts + (s.shape === "arc" ? ` · ${deg(raw.bend || 180)}` : "") + gap;

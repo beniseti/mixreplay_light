@@ -851,11 +851,28 @@ def test_design_from_an_empty_room_and_see_its_price(client):
         assert page.inner_text("#price") != one
         page.click("#addStrip")
         page.wait_for_function(price)
+        before = page.inner_text("#price")
+        page.click('#shapes [data-shape="zigzag"]')                         # un zigzag con ganchos también cuenta
+        page.wait_for_function(price)
+        wave = page.inner_text("#price")
+        page.select_option("#mount", "tilt30")
+        page.wait_for_function(price)
+        assert len({before, wave, page.inner_text("#price")}) == 3
         design, total = lay(), page.inner_text("#price")
+        assert [(s["shape"], s.get("mount")) for s in design["strips"]][-1] == ("zigzag", "tilt30")
         page.click('.ml-bar a[href$="/mixlight/tienda/"]')                  # el enlace del menú, igual que el botón
         page.wait_for_function("document.querySelector('#total').textContent.includes('€')")
         assert page.inner_text("#total") == total and page.inner_text("#srcTag") == "Del Configurador"
         assert page.locator("#builder .strip").count() == 2
+        assert page.locator('#builder [data-f="shape"]').last.input_value() == "zigzag"
+        assert page.locator('#builder [data-f="mount"]').last.input_value() == "tilt30"
+        assert "× Gancho inclinado 30°" in page.inner_text("#lines")
+        page.click('label:has(input[name=what][value=profiles])')                 # y al comprar solo los perfiles
+        page.wait_for_function("document.querySelector('#lines').textContent.includes('Perfiles impresos en 3D')")
+        assert "× Gancho inclinado 30°" in page.inner_text("#lines") and page.inner_text("#total") != total
+        page.click('label:has(input[name=what][value=full])')
+        page.wait_for_function("document.querySelector('#lines').textContent.includes('Fuente de')")
+        assert page.inner_text("#total") == total
         page.click("#backLink")
         page.wait_for_function("window.mixlightStage !== undefined")
         assert lay() == design and "volver" not in page.url
