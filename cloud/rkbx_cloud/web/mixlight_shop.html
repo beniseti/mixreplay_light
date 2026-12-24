@@ -31,6 +31,7 @@
         </div>
         <svg class="stage" id="stage" viewBox="0 0 400 300" role="img" aria-label="Vista desde arriba del montaje"></svg>
         <p class="muted small" id="srcHint" style="margin:8px 0"></p>
+        <p id="backRow" style="margin:0 0 10px" hidden><a class="btn" id="backLink" href="../escenario/">Seguir en el Configurador</a></p>
         <div id="builder" class="builder"></div>
         <div class="row">
           <button id="addCtrl" type="button">＋ Añadir controlador</button>
@@ -125,13 +126,14 @@ const state = {strip_type: null, finish: null};
 function setLayout(layout, source) {
   if (!layout || !Array.isArray(layout.strips) || !layout.strips.length) throw new Error("El montaje no tiene tiras");
   LAYOUT = FIG.shopLayout(layout, OPTS.max_strips_per_board);
-  const labels = {escenario: "Del escenario", example: "Ejemplo", pasted: "Pegado", file: "Archivo"};
+  const labels = {escenario: "Del Configurador", saved: "Tu montaje", example: "Ejemplo", pasted: "Pegado", file: "Archivo"};
   const hints = {
-    escenario: "Montaje enviado desde el editor de escenario.",
+    escenario: "Lo que has diseñado en el Configurador. Los largos se ajustan a piezas de 15 cm.",
     example: "Montaje de ejemplo: 3 tiras rectas de 75 cm y una con forma compuesta. Cámbialo a tu gusto aquí debajo.",
     pasted: "Montaje pegado a mano.", file: "Montaje leído del archivo."};
   $("srcTag").textContent = labels[source] || source;
   $("srcHint").textContent = hints[source] || "";
+  $("backRow").hidden = source !== "escenario";
   renderBuilder();
   recalc();
 }
@@ -246,13 +248,15 @@ $("addCtrl").onclick = () => {
 };
 
 async function loadLayout() {
-  const q = new URLSearchParams(location.search);
-  if (q.get("from") === "escenario") {
-    try {
-      const raw = sessionStorage.getItem("mixlight.cart_layout");
-      if (raw) { setLayout(JSON.parse(raw), "escenario"); return; }
-    } catch (e) { /* sigue con el de ejemplo */ }
-  }
+  // Lo diseñado en el Configurador (escenario.html, goShop) o lo que había aquí antes de entrar en la cuenta
+  try {
+    const raw = sessionStorage.getItem("mixlight.cart_layout"), back = sessionStorage.getItem("mixlight.cart_back");
+    if (raw) {
+      if (back) $("backLink").href = "../escenario/" + back;
+      setLayout(JSON.parse(raw), back ? "escenario" : "saved");
+      return;
+    }
+  } catch (e) { /* sigue con el de ejemplo */ }
   setLayout(await api("GET", "../api/shop/example-layout"), "example");
 }
 
@@ -266,7 +270,7 @@ function drawStage() {
   let out = "";
   for (let x = 0; x <= W; x++) out += `<line x1="${x * k}" y1="0" x2="${x * k}" y2="${VH}" stroke="#26262B" stroke-width=".6"/>`;
   for (let y = 0; y <= D; y++) out += `<line x1="0" y1="${y * k}" x2="${VW}" y2="${y * k}" stroke="#26262B" stroke-width=".6"/>`;
-  for (const o of (LAYOUT.objects || [])) {
+  for (const o of (LAYOUT.objects || []).filter((o) => o.kind === "booth" || o.kind === "speaker")) {
     const w = (o.width_m || (o.kind === "booth" ? 1.6 : .4)) * k, d = (o.depth_m || (o.kind === "booth" ? .7 : .4)) * k;
     out += `<rect x="${(o.x ?? .5) * VW - w / 2}" y="${(o.y ?? .5) * VH - d / 2}" width="${w}" height="${d}" fill="#141417" stroke="#8A8A93" stroke-dasharray="3 3" transform="rotate(${o.angle || 0} ${(o.x ?? .5) * VW} ${(o.y ?? .5) * VH})"/>`;
   }
@@ -396,7 +400,13 @@ $("fileIn").onchange = async () => {
   try { const v = JSON.parse(await f.text()); setLayout(v.layout || (v.lights && v.lights.layout) || v, "file"); }
   catch (e) { say($("layoutMsg"), "El JSON no es válido: " + e.message, "bad"); }
 };
-$("exampleBtn").onclick = async () => setLayout(await api("GET", "../api/shop/example-layout"), "example");
+$("exampleBtn").onclick = async () => {
+  setLayout(await api("GET", "../api/shop/example-layout"), "example");
+  try { sessionStorage.removeItem("mixlight.cart_layout"); sessionStorage.removeItem("mixlight.cart_back"); } catch (e) { /* da igual */ }
+};
+// Entrar no pierde el montaje: se guarda en la pestaña y se vuelve aquí
+$("loginSave").href = `${PFX}${PFX ? "/login" : "/entrar"}?next=${encodeURIComponent(PFX + "/mixlight/tienda/")}`;
+$("loginSave").onclick = () => { try { sessionStorage.setItem("mixlight.cart_layout", JSON.stringify(LAYOUT)); } catch (e) { /* da igual */ } };
 
 (async function init() {
   try {

@@ -1,0 +1,46 @@
+{
+ "stage": {
+  "width_m": 8.0,
+  "depth_m": 6.0,
+  "height_m": 3.0,
+  "crowd": {
+   "x": 0.5,
+   "y": 0.75
+  },
+  "look": "room"
+ },
+ "controllers": [
+  {
+   "name": "Placa 1",
+   "x": 0.5,
+   "y": 0.04
+  }
+ ],
+ "strips": [],
+ "objects": [
+  {
+   "kind": "booth",
+   "x": 0.5,
+   "y": 0.2,
+   "angle": 0.0,
+   "width_m": 1.6,
+   "depth_m": 0.7
+  },
+  {
+   "kind": "speaker",
+   "x": 0.3,
+   "y": 0.17,
+   "angle": -10.0,
+   "width_m": 0.4,
+   "depth_m": 0.4
+  },
+  {
+   "kind": "speaker",
+   "x": 0.7,
+   "y": 0.17,
+   "angle": 10.0,
+   "width_m": 0.4,
+   "depth_m": 0.4
+  }
+ ]
+}
