@@ -21,6 +21,7 @@ Rutas (``/en/…`` delante para inglés, ver :mod:`.i18n`):
 from __future__ import annotations
 
 import json
+import logging
 from datetime import datetime, timedelta
 from html import escape
 from pathlib import Path
@@ -29,11 +30,15 @@ from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, String, Text, func, select
 from sqlalchemy.orm import Mapped, mapped_column
+from starlette.background import BackgroundTask
 
-from . import i18n, print_plan, seo, shop_pricing
+from . import i18n, mail, print_plan, seo, shop_pricing
 from .db import AuthToken, Base, User, aware, new_id, utcnow
 from .security import token_hash
+from .mixlight_stages import text_block
 from .service import ServiceError
+
+log = logging.getLogger(__name__)
 
 WEB = Path(__file__).with_name("web")
 MAX_BODY = 256_000          # un montaje de 32 tiras ocupa unos pocos KB
@@ -156,6 +161,43 @@ def run_quote(layout, choices, settings) -> dict:
         return localize(shop_pricing.quote(layout, choices, settings, i18n.current()))
     except shop_pricing.ShopError as exc:
         raise ServiceError(400, exc.template, params=exc.params)
+
+
+def quote_mail(quote_id: str, email: str, note: str | None, layout: dict, result: dict, base_url: str) -> tuple[str, str]:
+    """(asunto, texto) del aviso de un presupuesto nuevo, con las piezas que hay que imprimir. Siempre en español."""
+    t, plan = result["totals"], print_plan.plan(layout, result)
+    money = lambda v: f"{v:,.2f} €".replace(",", " ").replace(".", ",")  # noqa: E731
+    num = lambda v: f"{v:g}".replace(".", ",")  # noqa: E731
+    lines = [f"{email} ha guardado un presupuesto en la tienda.", "",
+             f"Total: {money(t['total'])} (IVA incluido)",
+             f"Coste: {money(t['cost_total'])} · Beneficio: {money(t['margin_total'])}"]
+    if text_block(note):
+        lines += ["", "Nota del cliente:", text_block(note)]
+    lines += ["", "LO QUE HA PEDIDO", "Solo los perfiles impresos" if result.get("only_profiles") else
+              f"{len(result['controllers'])} controlador(es) · {result['strip_type']['label']}"]
+    for s in result["strips"]:
+        what = f"texto «{s['text']}»" if s["shape"] == "text" else \
+            f"{print_plan.SHAPES.get(s['shape'], s['shape'])}, {num(s['length_cm'])} cm"
+        extra = "" if s["printed"] or s["shape"] == "text" else ", perfil de aluminio"
+        lines.append(f"- Tira {s['index']}: {what}{extra}"
+                     + (f" (controlador {s['controller']})" if s.get("controller") else ""))
+    lines += ["", f"PIEZAS QUE HAY QUE IMPRIMIR: {plan['qty']} · {print_plan.duration(plan['minutes'])} · {num(plan['grams'])} g"]
+    lines += [f"- {x['qty']} × {x['label']} [{x['id']}]" + ("" if x["min"] is None else
+              f": {print_plan.duration(x['total_min'])}, {num(x['total_g'])} g") for x in plan["items"]]
+    lines += plan["notes"]
+    lines += ["", f"Tiempo aproximado de una sola impresora ({plan['printer']}, {plan['preset']}), sin contar lo que "
+              "tarda en calentarse y nivelar en cada placa.", "",
+              f"Ver el desglose: {base_url}/mixlight/admin/costes#presupuesto-{quote_id}"]
+    return f"[Mixlight] Presupuesto nuevo: {money(t['total'])}, de {email}", "\n".join(lines)
+
+
+def notify_quote(s, *args) -> None:
+    """Avisa por correo al administrador. Si falla no pasa nada: el presupuesto está guardado y sale en el panel."""
+    try:
+        if not mail.send(s, s.support_email, *quote_mail(*args, s.base_url)):
+            log.warning("Presupuesto %s: no se pudo avisar por correo", args[0])
+    except Exception:  # noqa: BLE001
+        log.exception("Presupuesto %s: no se pudo preparar el aviso", args[0])
 
 
 # ------------------------------------------------------------------ web
@@ -314,7 +356,10 @@ def register(app: FastAPI) -> None:
                           note=str(data.get("note") or "")[:1000] or None)
             db.add(q)
             db.commit()
-            return api(quote_json(q, admin=False), status=201)
+            resp = api(quote_json(q, admin=False), status=201)
+            # Después de responder: el cliente no espera al correo
+            resp.background = BackgroundTask(notify_quote, s, q.id, user.email, q.note, q.layout, q.result)
+            return resp
 
     def quote_json(q: ShopQuote, admin: bool, email: str | None = None) -> dict:
         res = q.result if admin else shop_pricing.public_view(q.result)

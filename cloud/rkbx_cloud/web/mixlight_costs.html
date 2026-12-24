@@ -594,7 +594,12 @@ async function loadQuotes() {
       host.querySelector("[data-sim]").onclick = () => openInSim(q);
     } catch (e) { host.textContent = e.message; }
   });
+  // Enlace del correo de aviso: abre ese presupuesto (solo la primera vez)
+  const linked = $("quoteRows").querySelector(`[data-q="${d.quotes.findIndex((q) => q.id === LINKED)}"]`);
+  LINKED = "";
+  if (linked) { linked.click(); linked.scrollIntoView({block: "start"}); }
 }
+let LINKED = (location.hash.match(/^#presupuesto-(\w+)$/) || [])[1] || "";
 
 async function load() {
   const d = await api("GET", "../api/shop/admin/settings");
@@ -604,6 +609,7 @@ async function load() {
 (async function init() {
   try {
     await load();
+    if (LINKED) document.querySelector('#tabs [data-tab="quotes"]').click();
     if (!$("simLayout").value) $("simLayout").value = JSON.stringify(await api("GET", "../api/shop/example-layout"), null, 2);
     runSim();
   } catch (e) { say($("saveMsg"), e.message, "bad"); }

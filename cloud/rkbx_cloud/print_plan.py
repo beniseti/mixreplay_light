@@ -43,6 +43,8 @@ LABELS = {
 }
 SUFFIX = {"derecha": ("derecha", "right"), "izquierda": ("izquierda", "left"),
           "hueco": ("con hueco", "socket end"), "macho": ("con macho", "plug end")}
+SHAPES = {"line": "recta", "vline": "vertical", "arc": "arco", "circle": "círculo", "corner": "esquina", "rect": "marco",
+          "zigzag": "zigzag", "chain": "compuesta", "path": "personalizada"}      # para el correo del presupuesto
 NOTES = {
     "no_piece": ("Tira {n}: esta forma o medida no sale con las piezas de 15 cm; su estructura no está en la lista.",
                  "Strip {n}: this shape or size can't be made with the 15 cm pieces; its frame isn't on the list."),
@@ -158,6 +160,11 @@ def strip_pieces(strip: dict, row: dict) -> tuple[list[str], bool]:
     if row.get("mount") in MOUNTS:
         out += [MOUNTS[row["mount"]]] * int(_num(row.get("mounts"), 0))
     return out, missing
+
+
+def duration(minutes: float) -> str:
+    h, m = divmod(max(1, round(minutes)) if minutes else 0, 60)
+    return f"{h} h {m} min" if h else f"{m} min"
 
 
 def label(piece: str, lang: str = "es") -> str:

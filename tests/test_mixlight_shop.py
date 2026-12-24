@@ -791,3 +791,29 @@ def test_every_printed_piece_has_its_time_and_name():
     for p in ids:
         assert known[p]["min"] > 0 and known[p]["g"] > 0
         assert print_plan.label(p) != p and print_plan.label(p, "en") not in (p, print_plan.label(p)) or p in ("zig", "zag")
+
+
+def test_new_quote_is_mailed_with_its_pieces(env, monkeypatch):
+    """Cada presupuesto nuevo avisa a soporte, con lo pedido y las piezas; al cliente no le llegan los costes."""
+    from rkbx_cloud import mail
+    sent = []
+    monkeypatch.setattr(mail, "send", lambda s, to, subject, body: sent.append((to, subject, body)) or True)
+    app, c = env
+    login(app, c, "cliente@example.com")
+    sent.clear()                                                            # el de confirmar la cuenta
+    lay = {"strips": [{"length_cm": 75}, {"shape": "text", "text": "DJ"}]}
+    r = c.post("/en/mixlight/api/shop/quotes", json={"layout": lay, "note": "Para abril"}, headers=H)
+    assert r.status_code == 201 and "cost_total" not in r.text
+    (to, subject, body), = sent
+    assert to == app.state.settings.support_email and "cliente@example.com" in subject and "\n" not in subject
+    for text in ("Para abril", "Tira 1: recta, 75 cm", "texto «DJ»", "- 4 × Módulo recto [vertical]", "Letra «D»", "Beneficio",
+                 f"/mixlight/admin/costes#presupuesto-{r.json()['id']}"):
+        assert text in body, text
+    # Lo que no se guarda no avisa, y si el correo falla el presupuesto se guarda igual
+    assert c.post("/mixlight/api/shop/quotes", json={"layout": {}}, headers=H).status_code == 400 and len(sent) == 1
+
+    def broken(*_a):
+        raise OSError("sin red")
+    monkeypatch.setattr(mail, "send", broken)
+    assert c.post("/mixlight/api/shop/quotes", json={"layout": lay, "choices": {"only_profiles": True}}, headers=H).status_code == 201
+    assert len(c.get("/mixlight/api/shop/quotes").json()["quotes"]) == 2
