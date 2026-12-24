@@ -602,6 +602,8 @@ def test_admin_sees_a_quote_in_full(env):
     t = q["result"]["totals"]
     assert q["client"]["total"] == t["total"] == q["total"] and abs(t["net_total"] - t["cost_total"] - t["margin_total"]) < 0.05
     assert "part:mic" in [x["key"] for x in q["result"]["lines"]]
+    assert q["print"]["items"] and q["print"]["minutes"] > 0          # piezas que hay que imprimir
+    assert "print" not in c.get("/mixlight/api/shop/quotes").text
     assert c.get("/mixlight/api/shop/admin/quotes/nada").status_code == 404
 
 
@@ -716,3 +718,76 @@ def test_only_profiles_can_be_saved(env):
     assert r.status_code == 201 and r.json()["result"]["only_profiles"] is True
     q = c.get(f"/mixlight/api/shop/admin/quotes/{r.json()['id']}").json()
     assert q["result"]["choices"]["only_profiles"] is True and len(q["client"]["items"]) == 2
+
+
+# ------------------------------------------------------------ piezas que hay que imprimir (print_plan.py)
+from rkbx_cloud import print_plan  # noqa: E402
+
+
+def pieces_of(strip, **choices):
+    layout = {"strips": [strip]}
+    p = print_plan.plan(layout, sp.quote(layout, choices or None, settings()))
+    return {x["id"]: x["qty"] for x in p["items"]}, p
+
+
+def test_print_plan_of_straight_and_column():
+    straight = {"vertical": 4, "vertical_final": 1, "difusor_solape_medio": 1, "difusor_solape_recto": 4,
+                "difusor_solape_medio_final": 1}
+    got, p = pieces_of({"length_cm": 75})
+    assert got == straight and not p["notes"] and p["qty"] == 11
+    assert pieces_of({"shape": "vline", "length_cm": 75})[0] == {**straight, "vertical_base_v2": 1, "tapon_vertical": 1}
+    # Tres partes separadas por cable: tres barras, cada una con su final
+    assert pieces_of({"length_cm": 90, "segments": 3, "gap_cm": 20})[0] == {
+        "vertical": 3, "vertical_final": 3, "difusor_solape_medio": 3, "difusor_solape_recto": 3, "difusor_solape_medio_final": 3}
+    # El aluminio se compra: solo se imprime la base de la vertical
+    assert pieces_of({"length_cm": 75, "finish": "aluminium"})[0] == {}
+    assert pieces_of({"shape": "vline", "length_cm": 75, "finish": "aluminium"})[0] == {"vertical_base_v2": 1}
+
+
+def test_print_plan_of_shapes():
+    assert pieces_of({"shape": "circle", "length_cm": 120})[0] == {"curva45_derecha": 8, "difusor_solape_curva45_derecha": 8}
+    assert pieces_of({"shape": "arc", "bend": -90, "length_cm": 60})[0] == {
+        "curva22_izquierda": 4, "difusor_solape_curva22_izquierda": 4}
+    assert pieces_of({"shape": "corner", "bend": 90, "split": .5, "length_cm": 60})[0] == {
+        "vertical": 2, "vertical_final": 1, "esquina90_derecha": 1, "difusor_solape_recto": 2,
+        "difusor_solape_esquina90_derecha_hueco": 1, "difusor_solape_esquina90_derecha_macho": 1,
+        "difusor_solape_medio": 1, "difusor_solape_medio_final": 1}
+    got = pieces_of({"shape": "rect", "ratio": 2, "length_cm": 180})[0]        # marco cerrado: sin final
+    assert got["esquina90_derecha"] == 4 and got["vertical"] == 8 == got["difusor_solape_recto"] and "vertical_final" not in got
+    chain = {"shape": "chain", "pieces": [{"kind": "curve", "deg": 90, "cm": 30}, {"kind": "line", "cm": 30},
+                                          {"kind": "curve", "deg": -90, "cm": 15}]}
+    assert pieces_of(chain)[0] == {"curva45_derecha": 2, "vertical": 2, "curva90_izquierda": 1, "difusor_solape_recto": 2,
+                                   "difusor_solape_curva45_derecha": 2, "difusor_solape_curva90_izquierda": 1}
+    for odd in ({"shape": "corner", "bend": 60, "length_cm": 60}, {"shape": "arc", "bend": 180, "length_cm": 75},
+                {"shape": "path", "points": [[0, 0], [1, 0], [1, .4]]}):
+        got, p = pieces_of(odd)
+        assert not got and len(p["notes"]) == 1 and "Tira 1" in p["notes"][0]
+
+
+def test_print_plan_of_mounts_and_zigzag():
+    row = {"index": 1, "printed": True, "parts": 1, "requested_cm": 45, "profile_cm": 45}
+    got, _ = print_plan.strip_pieces({"bend": -90}, {**row, "shape": "zigzag", "modules": 3, "mount": "tilt30", "mounts": 2})
+    assert sorted(got) == sorted(["zag", "zig", "zag"] + ["difusor_zigzag_A"] * 4 + ["difusor_zigzag_B"] * 2
+                                 + ["gancho_inclinable_30"] * 2)
+
+
+def test_print_plan_of_text_and_totals():
+    got, p = pieces_of({"shape": "text", "text": "DJ !!"}, only_profiles=True)
+    assert got == {"letra_D": 1, "letra_J": 1, "letra_exclamacion": 2, "difusor_D": 1, "difusor_J": 1, "difusor_exclamacion": 2}
+    assert p["minutes"] == pytest.approx(sum(x["qty"] * x["min"] for x in p["items"]), abs=.1)
+    assert p["grams"] > p["diffuser_grams"] > 0
+    assert {x["label"] for x in p["items"]} >= {"Letra «!»", "Difusor de «D»"}
+
+
+def test_every_printed_piece_has_its_time_and_name():
+    from rkbx_lights.letters import FONT
+    known = print_plan.sliced()["pieces"]
+    ids = {f"{kind}_{print_plan.CHAR_FILE.get(c, c)}" for c in FONT if c != " " for kind in ("letra", "difusor")}
+    sides = ("derecha", "izquierda")
+    ids |= {f"{pre}{c}_{s}" for c in print_plan.CURVES.values() for s in sides for pre in ("", "difusor_solape_")}
+    ids |= {f"esquina90_{s}" for s in sides} | {f"difusor_solape_esquina90_{s}_{e}" for s in sides for e in ("hueco", "macho")}
+    ids |= {k for k in print_plan.LABELS if not re.search(r"(curva\d\d|esquina90)$", k)}
+    assert not ids - set(known)
+    for p in ids:
+        assert known[p]["min"] > 0 and known[p]["g"] > 0
+        assert print_plan.label(p) != p and print_plan.label(p, "en") not in (p, print_plan.label(p)) or p in ("zig", "zag")

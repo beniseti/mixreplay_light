@@ -14,7 +14,8 @@ Rutas (``/en/…`` delante para inglés, ver :mod:`.i18n`):
 - API ``/mixlight/api/shop/…``: ``options``, ``example-layout``, ``quote`` (POST), ``quotes``
   (GET mías / POST guardar presupuesto), ``checkout`` (POST: 503, pago no disponible) y, para
   administradores, ``admin/settings`` (GET/PUT), ``admin/settings/<versión>/restore``,
-  ``admin/simulate``, ``admin/quotes`` y ``admin/quotes/<id>`` (uno entero, con su montaje).
+  ``admin/simulate``, ``admin/quotes`` y ``admin/quotes/<id>`` (uno entero, con su montaje
+  y las piezas que hay que imprimir, :mod:`.print_plan`).
 """
 
 from __future__ import annotations
@@ -29,7 +30,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, String, Text, func, select
 from sqlalchemy.orm import Mapped, mapped_column
 
-from . import i18n, seo, shop_pricing
+from . import i18n, print_plan, seo, shop_pricing
 from .db import AuthToken, Base, User, aware, new_id, utcnow
 from .security import token_hash
 from .service import ServiceError
@@ -379,7 +380,8 @@ def register(app: FastAPI) -> None:
                 st = shop_pricing.validate_settings(data["settings"])
             except shop_pricing.SettingsError as exc:
                 raise _settings_error(exc)
-        return api(run_quote(data.get("layout"), data.get("choices"), st))
+        result = run_quote(data.get("layout"), data.get("choices"), st)
+        return api({**result, "print": print_plan.plan(data.get("layout"), result, i18n.current())})
 
     @app.get("/mixlight/api/shop/admin/quotes/{quote_id}")
     def admin_quote(quote_id: str, request: Request):
@@ -391,7 +393,8 @@ def register(app: FastAPI) -> None:
                 raise ServiceError(404, "Ese presupuesto no existe")
             user = db.get(User, q.user_id)
             return api({**quote_json(q, admin=True, email=user.email if user else None), "layout": q.layout,
-                        "client": shop_pricing.public_view(q.result)})
+                        "client": shop_pricing.public_view(q.result),
+                        "print": print_plan.plan(q.layout, q.result, i18n.current())})
 
     @app.get("/mixlight/api/shop/admin/quotes")
     def admin_quotes(request: Request, days: int = 365):

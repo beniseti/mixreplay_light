@@ -182,5 +182,13 @@
   "line: \"Recta\", arc: \"Arco\", circle: \"Círculo\", corner: \"Esquina\", rect: \"Marco\", vline: \"Vertical\", path: \"Personalizada\", chain: \"Compuesta\"": "line: \"Straight\", arc: \"Arc\", circle: \"Circle\", corner: \"Corner\", rect: \"Frame\", vline: \"Vertical\", path: \"Custom\", chain: \"Combined\"",
   "\"Monta la forma con las piezas y haz clic donde va. Si arrastras, se gira.\"": "\"Build the shape from the pieces and click where it goes. Drag to turn it.\"",
   "line: \"Recta\", curve: \"Curva\", corner: \"Esquina\", length: \"Largo\", remove: \"Quitar\",\n  tight: \"Cerrada · 45°\", wide: \"Abierta · 22,5°\", angle: \"Giro\"": "line: \"Straight\", curve: \"Curve\", corner: \"Corner\", length: \"Length\", remove: \"Remove\",\n  tight: \"Tight · 45°\", wide: \"Wide · 22.5°\", angle: \"Turn\"",
- "${num(n)} partes de ${cm(s.length_cm / n)} con ${cm(s.gap_cm)} de cable entre ellas": "${num(n)} parts of ${cm(s.length_cm / n)} with ${cm(s.gap_cm)} of cable between them"
+ "${num(n)} partes de ${cm(s.length_cm / n)} con ${cm(s.gap_cm)} de cable entre ellas": "${num(n)} parts of ${cm(s.length_cm / n)} with ${cm(s.gap_cm)} of cable between them",
+  "`<p class=\"muted\">Nada que imprimir.</p>`": "`<p class=\"muted\">Nothing to print.</p>`",
+  "${num(p.qty)} piezas · ${time(p.minutes)}": "${num(p.qty)} pieces · ${time(p.minutes)}",
+  "(${num(p.diffuser_grams)} g son de los difusores, en blanco)": "(${num(p.diffuser_grams)} g for the diffusers, in white)",
+  "<th>Pieza</th><th>Archivo STL</th><th>Tiras</th>": "<th>Piece</th><th>STL file</th><th>Strips</th>",
+  ">Tiempo ud.</th><th class=\"num\">Tiempo</th>": ">Time each</th><th class=\"num\">Time</th>",
+  "Tiempo aproximado de una sola impresora, laminado con Bambu Studio:": "Approximate time on a single printer, sliced with Bambu Studio:",
+  "No cuenta lo que tarda en calentarse y nivelar en cada placa.": "It doesn't count heating up and levelling for each plate.",
+  "Piezas que hay que imprimir": "Pieces to print"
 }
