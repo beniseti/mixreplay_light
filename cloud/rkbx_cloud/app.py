@@ -565,7 +565,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
     def static(name: str):
         types = {"style.css": "text/css; charset=utf-8", "fonts.css": "text/css; charset=utf-8",
                  "guide.css": "text/css; charset=utf-8", "common.js": "text/javascript; charset=utf-8",
-                 "legal.js": "text/javascript; charset=utf-8",
+                 "legal.js": "text/javascript; charset=utf-8", "guide-steps.js": "text/javascript; charset=utf-8",
                  "logout.js": "text/javascript; charset=utf-8",
                  "icon.png": "image/png", "apple-touch-icon.png": "image/png",
                  "demo_sessions.json": "application/json",

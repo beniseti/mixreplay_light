@@ -5,6 +5,9 @@ Una guía nueva: su dirección en cada idioma (:data:`.i18n.GUIDES`), una entrad
 ``web/guides/<clave>.es.html`` y ``<clave>.en.html`` (solo el contenido; los enlaces internos se escriben en
 español y se traducen solos). El mapa del sitio y los índices la recogen sin tocar nada más. Al cambiar un
 texto, cambiar también ``updated``.
+
+Vídeos e imágenes de las guías: ``web/guides/media/`` → ``/static/guides/<archivo>?v=N`` (subir ``v`` al cambiar
+uno: se guardan un mes en el navegador). ``<figure class="anim">`` + ``guide-steps.js`` = animación por pasos.
 """
 
 from __future__ import annotations
@@ -17,9 +20,11 @@ from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from . import i18n, seo
+from .service import ServiceError
 
 WEB = Path(__file__).with_name("web")
 FOLDER = WEB / "guides"
+MEDIA_TYPES = {".mp4": "video/mp4", ".jpg": "image/jpeg"}
 
 
 @dataclass(frozen=True)
@@ -76,6 +81,15 @@ GUIDES = (
                "LED lights for a DJ bedroom or booth",
                "Where to put LED strips in a DJ room, which type to buy, how many watts the power supply needs, and an "
                "example set-up with measurements.")}),
+    Guide("build", "/mixlight/guias/montar-barras-led/", "2026-12-24", {
+        "es": ("Cómo montar y colgar las barras LED, paso a paso · Mixlight",
+               "Cómo se montan y se cuelgan las barras LED",
+               "Guía de montaje con animaciones: unir los módulos de 15 cm, ponerlos de pie, colgarlos de un cable, inclinarlos, "
+               "atarlos a un tubo y cerrar círculos."),
+        "en": ("How to build and hang the LED bars, step by step · Mixlight",
+               "How to build and hang the LED bars",
+               "Animated assembly guide: join the 15 cm modules, stand them up, hang them from a cable, tilt them, tie them to a "
+               "tube and close circles.")}),
 )
 BY_PATH = {g.path: g for g in GUIDES}
 
@@ -205,3 +219,13 @@ def register(app: FastAPI, page) -> None:
 
     for p in paths():
         add(p)
+
+    @app.get("/static/guides/{name}")
+    def media(request: Request, name: str):
+        from .app import ranged_file                # Safari solo reproduce vídeo que se sirva por rangos
+        files = {f.name: f for f in (FOLDER / "media").glob("*") if f.suffix in MEDIA_TYPES}
+        if name not in files:
+            raise ServiceError(404, "No existe")
+        r = ranged_file(request, files[name], MEDIA_TYPES[files[name].suffix], None)
+        r.headers["Cache-Control"] = "public, max-age=2592000"
+        return r

@@ -31,7 +31,7 @@
  "Es una aproximación: el micrófono oye el tema a la vez que tú, así que no puede preparar la subida antes del drop. Con un programa compatible, las luces salen del análisis del tema y son más precisas.": "It's an approximation: the microphone hears the track at the same time as you do, so it can't prepare the build-up before the drop. With compatible software, the lights come from the track's analysis and are more precise.",
  "La placa del controlador ya trae el conector. El micrófono es opcional: lo marcas en la <a href=\"/mixlight/tienda/\">tienda</a> y se encaja en su sitio.": "The controller board already has the connector. The microphone is optional: tick it in the <a href=\"/mixlight/tienda/\">shop</a> and it plugs into place.",
  "<h3>El controlador Mixlight</h3><p>La placa montada, probada y con el programa cargado. Tiene 4 salidas para tiras y puedes juntar los controladores que necesites en la misma red.</p>": "<h3>The Mixlight controller</h3><p>The board assembled, tested and with the firmware loaded. It has 4 outputs for strips, and you can run as many controllers as you need on the same network.</p>",
- "<p>Tiras de 12 V cortadas a la medida de tu escenario, con su fuente. En la tienda eliges las tiras, el acabado y ves el precio.</p><p><a href=\"/mixlight/tienda/\">Configurar el controlador</a></p>": "<p>12 V strips cut to fit your setup, with their power supply. In the shop you pick the strips and finish and see the price.</p><p><a href=\"/mixlight/tienda/\">Configure the controller</a></p>",
+ "<p>Tiras de 12 V cortadas a la medida de tu escenario, con su fuente. En la tienda eliges las tiras, el acabado y ves el precio.</p><p><a href=\"/mixlight/tienda/\">Configurar el controlador</a>": "<p>12 V strips cut to fit your setup, with their power supply. In the shop you pick the strips and finish and see the price.</p><p><a href=\"/mixlight/tienda/\">Configure the controller</a>",
  "No está afiliado a ningún fabricante de programas de DJ. Los nombres de los programas son marcas de sus dueños.": "Not affiliated with any DJ software maker. Software names are trademarks of their owners.",
  "Las luces van con el controlador Mixlight: la placa montada y probada, lista para enchufar.": "The lights run on the Mixlight controller: the board assembled and tested, ready to plug in.",
  "<a href=\"/mixlight/diy/\">Planos para expertos</a>": "<a href=\"/mixlight/diy/\">Plans for experts</a>",
@@ -70,5 +70,6 @@
  "Preguntas frecuentes": "Frequently asked questions",
  "<p class=\"kicker\">Dudas</p>": "<p class=\"kicker\">Questions</p>",
  "Para elegir entre las opciones que hay y calcular metros y potencia, mira las <a href=\"/mixlight/guias/\">guías de luces para DJs</a>.": "To choose between the options available and work out length and power, see the <a href=\"/mixlight/guias/\">lighting guides for DJs</a>.",
- ">Guías</a>": ">Guides</a>"
+ ">Guías</a>": ">Guides</a>",
+ "Ver cómo se montan y se cuelgan": "See how to build and hang them"
 }

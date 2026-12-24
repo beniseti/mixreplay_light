@@ -27,3 +27,30 @@
 header.top .right { gap: 8px 20px; }
 .gfoot { border-top: 1px solid rgba(240,240,245,.1); padding: 24px 16px 40px; text-align: center; font-size: 13px; color: #8A8A93; }
 .gfoot a { color: #A6A6AE; }
+/* Animaciones por pasos (guide-steps.js) e imágenes con números */
+.guide figure { margin: 20px 0 28px; }
+.guide figure img, .guide figure video { display: block; width: 100%; height: auto; border-radius: 12px; background: #B3B2AF; }
+.guide figure.wide video { background: #0D0D0F; }
+.guide figcaption { margin-top: 10px; font-size: 14px; line-height: 1.5; color: var(--g-soft); }
+.guide .vbox { position: relative; } .guide .vbox video { cursor: pointer; }
+.guide .vbox > button { position: absolute; right: 12px; bottom: 12px; padding: 8px 14px; border: 0; border-radius: 8px;
+  background: rgba(13,13,15,.78); color: #F2F2F4; font: 500 14px/1.3 inherit; font-family: inherit; cursor: pointer; }
+.guide .vbox > button:hover { background: #0D0D0F; }
+.guide ol.steps { list-style: none; counter-reset: s; margin: 10px 0 0; padding: 0; }
+.guide .steps li { counter-increment: s; position: relative; margin: 0; padding: 12px 12px 12px 46px; border-radius: 10px; font-size: 16px; line-height: 1.5; }
+.guide .steps li::before { content: counter(s); position: absolute; left: 12px; top: 13px; width: 22px; height: 22px; border-radius: 50%;
+  background: #26262B; color: #EDEDEF; font-size: 13px; line-height: 22px; font-weight: 600; text-align: center; }
+.guide .steps li.on { background: var(--g-card); } .guide .steps li.on::before { background: #F0632F; color: #0D0D0F; }
+.guide .steps button { all: unset; display: block; cursor: pointer; } .guide .steps button::after { content: ""; position: absolute; inset: 0; border-radius: 10px; }
+.guide .steps button:focus-visible::after { outline: 2px solid #F0632F; }
+.guide .numbered ol { columns: 2; column-gap: 32px; margin: 16px 0 0; padding-left: 24px; font-size: 15px; line-height: 1.45; }
+.guide .numbered li { break-inside: avoid; } .guide .numbered li::marker { color: #FF9A6C; font-weight: 600; }
+@media (max-width: 560px) { .guide .numbered ol { columns: 1; } }
+/* La animación y sus pasos, a la vista a la vez: al lado en pantallas anchas, fija arriba en el móvil */
+@media (min-width: 1200px) {
+  .guide figure.anim:not(.wide) { display: grid; grid-template-columns: 720px 1fr; gap: 24px; align-items: center; width: 1120px; margin-left: -180px; }
+  .guide .anim ol.steps { margin: 0; }
+  .guide figure.anim:not(.wide) .vbox { width: fit-content; margin: 0 auto; }
+  .guide figure.anim:not(.wide) video { width: auto; max-width: 100%; max-height: 76vh; }
+}
+@media (max-width: 700px) { .guide figure.anim:not(.wide) .vbox { position: sticky; top: 100px; z-index: 2; background: #0D0D0F; } }
