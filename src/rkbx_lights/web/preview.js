@@ -47,7 +47,9 @@ const EN = {
   "Parte del tema": "Part of the track", "Un segundo antes": "One second earlier", "Un segundo después": "One second later",
   "Este navegador no puede crear vídeos. Prueba con Chrome o Edge actualizados.": "This browser can't create videos. Try an up-to-date Chrome or Edge.",
   "No se pudo crear el vídeo: {error}": "Could not create the video: {error}",
-  "No se pudo compartir. Descárgalo y súbelo tú.": "Could not share it. Download it and post it yourself.",
+  "No se pudo compartir ({error}). Descárgalo y súbelo tú.": "Could not share it ({error}). Download it and post it yourself.",
+  "Pesa demasiado para compartirlo desde el navegador. Descárgalo y súbelo tú.": "It is too large to share from the browser. Download it and post it yourself.",
+  "Ya hay un menú de compartir abierto. Ciérralo y prueba otra vez, o descarga el vídeo.": "A share menu is already open. Close it and try again, or download the video.",
   "Chorus": "Chorus", "Up": "Up", "Down": "Down", "Bridge": "Bridge",
   // enlace
   "Compartir": "Share", "Compartir la sesión con sus luces": "Share the set with its lights",

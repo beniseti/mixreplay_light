@@ -2,7 +2,7 @@
 // Se elige tema, tramo, escenario, cámara y forma; el MP4 lo hace el navegador (video.js) con la misma
 // escena 3D y las mismas luces que se ven en la página, y el sonido del tramo (api/session/<id>/clip).
 
-import { AUDIO_RATE, makeVideo, videoSupport } from "./video.js";
+import { AUDIO_RATE, makeVideo, SHARE_MAX, videoSupport } from "./video.js";
 
 const $ = (id) => document.getElementById(id);
 const FPS = 30, SIZES = { story: [1080, 1920], square: [1080, 1080], wide: [1920, 1080] };
@@ -153,7 +153,7 @@ export function setupVideo(ctx) {
     const signal = job.signal, id = P.id;
     $("vProgress").value = 0; busy(true);
     try {
-      const how = await videoSupport(w, h, hasAudio, FPS);
+      const how = await videoSupport(w, h, hasAudio, FPS, seconds);
       if (!how) throw new Error(t("Este navegador no puede crear vídeos. Prueba con Chrome o Edge actualizados."));
       let audio = null;
       if (hasAudio) {
@@ -184,6 +184,7 @@ export function setupVideo(ctx) {
     if (!film) return;                                 // se cerró la ventana mientras tanto
     resize(); busy(false);
     if (blob) { $("vSize").textContent = `MP4 · ${w} × ${h} · ${Math.round(seconds)} s · ${(blob.size / 1e6).toFixed(1)} MB`; $("vShare").hidden = !canShare(); showAccess(); }
+    if (blob && navigator.canShare && blob.size > SHARE_MAX) say(t("Pesa demasiado para compartirlo desde el navegador. Descárgalo y súbelo tú."));
     if (blob && ctx.canLink()) ctx.link.load().then(showAccess).catch(() => {});      // ¿ya estaba compartida?
   }
   const fileName = () => {
@@ -191,7 +192,7 @@ export function setupVideo(ctx) {
     return `mixlight-${slug || "sesion"}-${mmss(start).replace(":", "m")}.mp4`;
   };
   const file = () => new File([blob], fileName(), { type: "video/mp4" });
-  function canShare() { try { return !!navigator.canShare && navigator.canShare({ files: [file()] }); } catch (_) { return false; } }
+  function canShare() { try { return blob.size <= SHARE_MAX && !!navigator.canShare && navigator.canShare({ files: [file()] }); } catch (_) { return false; } }
 
   // Junto al vídeo, el enlace público de la sesión entera (el mismo de «Compartir»), listo para copiar
   function showAccess() {
@@ -211,7 +212,17 @@ export function setupVideo(ctx) {
   $("vCancel").onclick = () => job && job.abort();
   $("vPlay").onclick = () => { if (P.playing) { ctx.pause(); ctx.seek(start); } else { ctx.seek(start); ctx.play(); } S = null; label(); };
   $("vSave").onclick = () => { const a = document.createElement("a"); a.href = url; a.download = fileName(); a.click(); };
-  $("vShare").onclick = () => navigator.share({ files: [file()], ...(ctx.canLink() && ctx.link.url() ? { text: ctx.link.url() } : {}) }).catch((e) => { if (e.name !== "AbortError") say(t("No se pudo compartir. Descárgalo y súbelo tú.")); });
+  $("vShare").onclick = async () => {
+    say("");
+    const files = [file()], text = ctx.canLink() && ctx.link.url();
+    let data = { files };
+    try { if (text && navigator.canShare({ files, text })) data = { files, text }; } catch (_) { /* solo el vídeo */ }
+    try { await navigator.share(data); } catch (e) {
+      if (e.name === "AbortError") return;             // cerró el menú de compartir
+      say(e.name === "InvalidStateError" ? t("Ya hay un menú de compartir abierto. Ciérralo y prueba otra vez, o descarga el vídeo.")
+        : t("No se pudo compartir ({error}). Descárgalo y súbelo tú.").replace("{error}", e.message || e.name));
+    }
+  };
   $("vAgain").onclick = () => { blob = null; $("vOut").pause(); $("vOut").removeAttribute("src"); busy(false); };
   $("vSong").onchange = () => move(firstDrop(map.songs[Number($("vSong").value)]));
   for (const el of dlg.querySelectorAll("[name=vLen]")) el.onchange = () => move(start);

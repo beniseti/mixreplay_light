@@ -476,6 +476,12 @@ def test_video_and_share_dialogs(tmp_path, monkeypatch):
             if (t === "stco") stco.push(Array.from({ length: v.getUint32(at + 12) }, (_, i) => b[v.getUint32(at + 16 + 4 * i)])); at += n; } return at; };
           return [top, stco, walk(0, b.length, false) === b.length]; }""")
         assert got == [["ftyp", "moov", "mdat"], [[7, 7, 7], [9, 9, 9]], True]
+        # Chrome no comparte más de 50 MB: los vídeos largos llevan menos datos por segundo
+        sizes = page.evaluate("""async () => { const { videoBits, SHARE_MAX } = await import("../static/video.js");
+          return [15, 30, 60].map((s) => [videoBits(s), s * (videoBits(s) + 192000) / 8 / SHARE_MAX]); }""")
+        assert sizes[0][0] == sizes[1][0] == 10_000_000 and all(part < 0.85 for _, part in sizes), sizes
+        page.evaluate("""() => { navigator.canShare = () => true; navigator.share = async (d) => { window.shared = d; throw window.shareError; };
+          window.shareError = new DOMException("Permission denied", "NotAllowedError"); }""")
         page.click("#vMake")
         page.wait_for_function("!document.querySelector('#vResult').hidden || !document.querySelector('#vMsg').hidden", timeout=120000)
         assert page.is_visible("#vResult") or "Chrome" in page.inner_text("#vMsg")
@@ -492,6 +498,14 @@ def test_video_and_share_dialogs(tmp_path, monkeypatch):
             page.click("#vCopy")
             page.wait_for_function("window.copied")
             assert page.evaluate("window.copied") == url
+            # Compartir el vídeo: va con el enlace y, si el navegador no quiere, se dice por qué
+            page.click("#vShare")
+            page.wait_for_selector("#vMsg:visible")
+            assert page.evaluate("[shared.files[0].type, shared.text]") == ["video/mp4", url]
+            assert "Permission denied" in page.inner_text("#vMsg")
+            page.evaluate("window.shareError = new DOMException('x', 'AbortError')")            # cerrar el menú no es un error
+            page.click("#vShare")
+            page.wait_for_function("document.querySelector('#vMsg').hidden")
         page.click("#vClose")
         page.click("#doShare")
         page.wait_for_selector("#lOff:visible, #lOn:visible")

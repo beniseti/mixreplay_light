@@ -1,6 +1,6 @@
 // Mixlight — hace un MP4 (H.264 + AAC) en el navegador, fotograma a fotograma, sin subir nada.
 //
-//   const how = await videoSupport(1080, 1920, true);      null si este navegador no puede
+//   const how = await videoSupport(1080, 1920, true, 30, 60);      null si este navegador no puede
 //   const blob = await makeVideo({ how, w, h, fps, seconds, audio, draw, onProgress, signal });
 //
 // `draw(i, t)` devuelve el <canvas> del fotograma i. No se graba la pantalla: cada fotograma se calcula
@@ -9,14 +9,19 @@
 
 export const AUDIO_RATE = 48000;
 const AAC = 1024;                                     // muestras de cada trozo de audio
+// Chrome y Edge no dejan compartir archivos de más de 50 MB (navigator.share falla sin decir por qué): a 10 Mbit/s,
+// un vídeo de 60 s pasaba de ahí. Los largos llevan menos datos por segundo para quedarse por debajo, con margen.
+export const SHARE_MAX = 50 * 1024 * 1024;
+const TARGET = 42e6, AUDIO_BITS = 192000;
+export const videoBits = (seconds) => Math.min(10e6, Math.floor(TARGET * 8 / seconds - AUDIO_BITS));
 const VIDEO_CODECS = ["avc1.640028", "avc1.4d0028", "avc1.42e028", "avc1.64002a", "avc1.42002a"];
 
-export async function videoSupport(w, h, withAudio, fps = 30) {
+export async function videoSupport(w, h, withAudio, fps = 30, seconds = 30) {
   if (typeof VideoEncoder === "undefined" || (withAudio && typeof AudioEncoder === "undefined")) return null;
-  const audio = { codec: "mp4a.40.2", sampleRate: AUDIO_RATE, numberOfChannels: 2, bitrate: 192000 };
+  const audio = { codec: "mp4a.40.2", sampleRate: AUDIO_RATE, numberOfChannels: 2, bitrate: AUDIO_BITS };
   try { if (withAudio && !(await AudioEncoder.isConfigSupported(audio)).supported) return null; } catch (_) { return null; }
   for (const codec of VIDEO_CODECS) {
-    const video = { codec, width: w, height: h, framerate: fps, bitrate: 10e6, avc: { format: "avc" } };
+    const video = { codec, width: w, height: h, framerate: fps, bitrate: videoBits(seconds), avc: { format: "avc" } };
     try { if ((await VideoEncoder.isConfigSupported(video)).supported) return { video, audio }; } catch (_) { /* el siguiente */ }
   }
   return null;
