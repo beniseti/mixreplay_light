@@ -31,10 +31,11 @@ from pathlib import Path
 
 from .analysis import TrackAnalysis
 from .commands import LightCommand
+from .drops import STYLE_NAMES_ES, drop_parts, melody_kick_levels, riff_levels
 from .patterns import (CHUNK_BEATS, MELODY_SWING, PATTERN_FX, kick_levels, melody_levels, melody_swing,
                        roll_rates)
 
-FORMAT_VERSION = 21  # 21: breakdowns que siguen la melodía, redobles con los golpes del tema y luz en los golpes de verdad en ritmos rotos · 20: análisis por el bombo de verdad (bandas en su orden), huecos con relleno o redoble, brillo según el volumen y bombos sueltos · 19: los breakdowns alternan de verdad destellos y «follow» lento · 18: el «follow» del pre-drop usa el color del drop y dura 3 compases; antes de un drop suave, sin pre-drop · 17: color muy tenue en los tramos de volumen muy bajo · 16: breakdowns alternan destellos y «follow» lento · 15: «follow» a velocidad constante, acelera al final y strobe · 14: pre-drop alterna strobe y «follow» · 13: Chorus seguidos con un solo efecto (mínimo 32 compases) y sin efectos repetidos · 12: strobe 3 beats + apagón 1, drops que empiezan fuerte (punch), build de trozos y subida suave · 11: golpes sueltos (apagón → destello) · 10: drops con «floor: 0» (oscuridad → luz) · 9: prebuild solo con Up → Up → drop · 8: apagón de 3 beats · 7: subidas encadenadas (prebuild) · 6: minidrops · 2: estructura · 3: apagón + drop en movimiento · 4: siempre en movimiento · 5: paleta por tema e intensidad de drops
+FORMAT_VERSION = 22  # 22: un efecto para cada estilo de drop y la luz cambia cuando cambia el sonido · 21: breakdowns que siguen la melodía, redobles con los golpes del tema y luz en los golpes de verdad en ritmos rotos · 20: análisis por el bombo de verdad (bandas en su orden), huecos con relleno o redoble, brillo según el volumen y bombos sueltos · 19: los breakdowns alternan de verdad destellos y «follow» lento · 18: el «follow» del pre-drop usa el color del drop y dura 3 compases; antes de un drop suave, sin pre-drop · 17: color muy tenue en los tramos de volumen muy bajo · 16: breakdowns alternan destellos y «follow» lento · 15: «follow» a velocidad constante, acelera al final y strobe · 14: pre-drop alterna strobe y «follow» · 13: Chorus seguidos con un solo efecto (mínimo 32 compases) y sin efectos repetidos · 12: strobe 3 beats + apagón 1, drops que empiezan fuerte (punch), build de trozos y subida suave · 11: golpes sueltos (apagón → destello) · 10: drops con «floor: 0» (oscuridad → luz) · 9: prebuild solo con Up → Up → drop · 8: apagón de 3 beats · 7: subidas encadenadas (prebuild) · 6: minidrops · 2: estructura · 3: apagón + drop en movimiento · 4: siempre en movimiento · 5: paleta por tema e intensidad de drops
 
 
 @dataclass
@@ -312,6 +313,18 @@ DEFAULT_RULES: dict[str, object] = {
         {"fx": "wave", "params": {"color": "$accent", "color2": "$primary", "bpm": "live", "beats": 1, "floor": 0,
                                   "punch": 2}},
     ],
+    # Un efecto para cada estilo de drop (pedido del usuario, 24 dic 2026; ver drops.py), también en los picos que
+    # lo siguen. Los colores y el arranque (`punch`) salen de la regla de la fuerza (`drop_*`, `peak_*`), que
+    # también decide el efecto cuando el drop no destaca por nada. Con `fx: null`, ese estilo no se distingue.
+    # En una lista, cada sonido nuevo del mismo estilo lleva la siguiente variante.
+    "style_kick": [{"fx": "pulse", "params": {"bpm": "live", "floor": 0}},
+                   {"fx": "pulse", "params": {"bpm": "live", "floor": 0, "strips_pct": 70}}],
+    "style_riff": {"fx": "kicks", "params": {"bpm": "live", "levels": "track", "floor": 0}},
+    "style_offbeat": {"fx": "kicks", "params": {"bpm": "live", "levels": "track", "floor": 0}},
+    # Media sala en el 1 y el 3 y la otra media en la caja: sin `floor`, la mitad que toca no baja del 35 % (con
+    # 0, el drop quedaba más oscuro que el breakdown).
+    "style_clap": {"fx": "alternate", "params": {"bpm": "live"}},
+    "style_melody": {"fx": "melody", "params": {"bpm": "live", "levels": "track", "floor": 0.05}},
     # Minidrops (pedido del usuario): apagón durante el hueco sin bombo (como mucho `beats` beats)
     # y, al volver el bombo, un efecto distinto cada vez, empezando fuerte.
     "mini_blackout": {"fx": "off", "params": {}, "beats": 7},
@@ -373,6 +386,7 @@ AMBIENT_RULES: dict[str, object] = {
         {"fx": "pulse", "params": {"color": "$accent", "bpm": "live", "floor": 0.4}},
         {"fx": "wave", "params": {"color": "$accent", "color2": "$primary", "bpm": "live", "beats": 2}},
     ],
+    **{f"style_{s}": {"fx": None, "params": {}} for s in ("kick", "riff", "offbeat", "clap", "melody")},
     "mini_blackout": {"fx": None, "params": {}, "beats": 4},
     "mini_fill": {"fx": None, "params": {}},
     "mini_roll": {"fx": None, "params": {}},
@@ -447,6 +461,7 @@ def _resolve(params: dict, ms_to_next: float | None, palette: dict | None = None
 
 # Chorus seguidos (pedido del usuario: «3 chorus seguidos no pueden tener cada uno su propio efecto»):
 # un efecto de Chorus dura como poco esto antes de que el Chorus siguiente ponga otro.
+SOFT_DROP = 0.8                 # brillo del efecto de un drop suave
 CHORUS_MIN_BEATS = 128          # 32 compases
 
 
@@ -466,6 +481,7 @@ def generate_show(track_id: str, title: str, analysis: TrackAnalysis,
       frase (Up → Down → Up) no se encadenan: cada subida hace su propio build.
     - Subida que acaba en drop: «build» → «pre_drop» (un compás) → apagón (3 beats) → drop.
     """
+    from .palette import scale_color
     from .structure import ROLE_NAMES_ES
     mode = mode if mode in MODES else "energia"
     r = effective_rules(rules, mode)
@@ -496,6 +512,57 @@ def generate_show(track_id: str, title: str, analysis: TrackAnalysis,
         keys[beat] = key
 
     sections = analysis.sections
+    parts = drop_parts(analysis, CHORUS_MIN_BEATS if chorus_min_beats is None else max(0, int(chorus_min_beats)))
+
+    heard: dict[str, list[int]] = {}            # sonidos que ya han salido con cada regla
+    last_look: list = [None, 0]                 # estilo y colores del último trozo, y dónde acaba
+
+    def add_part(part, sec, beat: int, key: str, label: str, until: int | None, turn: int = 0) -> None:
+        """Efecto de un trozo de drop: el de su estilo, con los colores y el arranque de la regla `key`. Si el
+        mismo sonido vuelve a salir, el efecto es el mismo con los colores al revés."""
+        def variant(name: str) -> int:          # cada sonido nuevo, la siguiente variante de la regla
+            known = heard.setdefault(name, [])
+            if part.sound not in known:
+                known.append(part.sound)
+            return known.index(part.sound)
+
+        if key != "mini_drop":
+            turn = variant(key)
+        add(beat, label, key, until, occurrence=turn)
+        ev = events.get(beat)
+        if ev is None or ev.fx is None:            # regla desactivada
+            return
+        base = dict(pick_rule(r, key, turn).get("params", {}))
+        others = [v.get("params", {}).get("color2") for v in r.get(key, [])]
+        second = base.get("color2") or next((c for c in others if c), None) or "$secondary"
+        colors = [base.get("color", "$primary"), second]
+        if colors[0] == colors[1]:
+            colors[1] = next((c for c in ("$accent", "$primary") if c != colors[0]))
+        if key != "mini_drop":
+            if part.repeat % 2:
+                colors.reverse()
+            look = (part.style or base.get("color2"), *colors)
+            if last_look == [look, part.start]:
+                colors.reverse()                # otro sonido con el mismo estilo: que se note
+            last_look[:] = [(look[0], *colors), part.end]
+        if sec.tier == "soft" and sec.role == "drop":
+            colors = [scale_color(c, SOFT_DROP) for c in colors]     # un drop flojo, algo más tenue
+        style = f"style_{part.style}"
+        rule = pick_rule(r, style, variant(style)) if part.style else {}
+        if rule.get("fx"):
+            params = {**dict(rule.get("params", {})), "color": colors[0], "color2": colors[1]}
+            if "punch" in base:
+                params.setdefault("punch", base["punch"])
+            if rule["fx"] == "pulse":
+                params.pop("color2")
+            ev.fx, ev.label = rule["fx"], f"{label} · {STYLE_NAMES_ES[part.style]}"
+        else:
+            if "color" not in base:
+                return
+            params = {**base, "color": colors[0], **({"color2": colors[1]} if "color2" in base else {})}
+        ev.params = _resolve(params, ms_between(beat, until) if until else None, palette,
+                             ms_between(beat, beat + 1))
+
     pre_drops = [0]
     calm = 0                                    # breakdowns sin melodía que seguir: alternan sus efectos
     follow_drops: list[tuple[int, int]] = []    # (pre-drop, inicio del drop)
@@ -523,6 +590,15 @@ def generate_show(track_id: str, title: str, analysis: TrackAnalysis,
     for k, sec in enumerate(sections):
         nxt = sections[k + 1] if k + 1 < len(sections) else None
         until = sec.end
+        if parts and sec.role in ("drop", "peak"):
+            # Un efecto por cada sonido del drop: donde no cambia, sigue el que hay
+            for part in (p for p in parts if sec.start <= p.start < sec.end):
+                key = f"{sec.role}_{sec.tier or 'medium'}"
+                hit = sec.role == "drop" and part.start == sec.start and pick_rule(r, "drop_hit").get("fx")
+                if hit:
+                    add(sec.start, f"{sec.name_es} · golpe", "drop_hit", part.end)
+                add_part(part, sec, part.start + (1 if hit else 0), key, sec.name_es, part.end)
+            continue
         # Chorus tras Chorus: sigue el efecto que hay hasta cumplir el tiempo mínimo
         prev = sections[k - 1] if k > 0 else None
         if _is_chorus(sec) and prev is not None and _is_chorus(prev) and chorus_since is not None \
@@ -596,8 +672,12 @@ def generate_show(track_id: str, title: str, analysis: TrackAnalysis,
             if dark < md.returns:
                 add(dark, "Minidrop · apagón", "mini_blackout", md.returns)
         sec = next((x for x in sections if x.start <= md.returns < x.end), None)
-        add(md.returns, f"Minidrop ({sec.name_es})" if sec else "Minidrop", "mini_drop",
-            sec.end if sec else None, occurrence=k)
+        label = f"Minidrop ({sec.name_es})" if sec else "Minidrop"
+        part = next((p for p in parts if p.start <= md.returns < p.end), None)
+        if part is not None and part.style and sec is not None and pick_rule(r, "mini_drop").get("fx"):
+            add_part(part, sec, md.returns, "mini_drop", label, part.end, k)
+        else:
+            add(md.returns, label, "mini_drop", sec.end if sec else None, occurrence=k)
     _add_rolls(analysis, events, keys, r, add, ms_between)
     # El «follow» del pre-drop va del color del efecto que sale en el drop (pedido del usuario, 21 dic 2026).
     for pre, drop in follow_drops:
@@ -701,9 +781,14 @@ def fill_levels(events: list[LightEvent], analysis) -> list[LightEvent]:
             out.append(LightEvent(ev.beat, ev.label, ev.source, ev.fx,
                                   {**rest, **({"levels": rates} if rates else {})}))
             continue
-        make = melody_levels if ev.fx == "melody" else kick_levels
         sec = next((s for s in analysis.sections if s.start <= ev.beat < s.end), None)
         a, b = (sec.start, sec.end) if sec else (ev.beat, end)
+        make = melody_levels if ev.fx == "melody" else kick_levels
+        if sec is not None and sec.role in ("drop", "peak"):            # drops: el bombo va debajo
+            if ev.fx == "melody":
+                make = melody_kick_levels
+            elif not any(x <= ev.beat < y for x, y in getattr(analysis, "broken", None) or []):
+                make = riff_levels
         for at in range(ev.beat, end, CHUNK_BEATS):
             levels = make(analysis, at, min(end, at + CHUNK_BEATS), a, b)
             params = rest if at == ev.beat else {k: v for k, v in rest.items() if k != "punch"}

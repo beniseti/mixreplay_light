@@ -170,6 +170,14 @@ MOMENTS: dict[str, dict] = {
                      "efecto que tocaba.",
                "en": "When the kick stops landing on every beat and plays a rhythm of its own, light jumps on its hits, in the "
                      "colours of the effect for that part."},
+    "drop_style": {"rules": ["style_kick", "style_riff", "style_offbeat", "style_clap", "style_melody"],
+                   "name_es": "Estilo del drop", "name_en": "Drop style",
+                   "es": "Cada drop lleva el efecto de lo que suena en él: solo bombo, un riff, el contratiempo, la caja o "
+                         "una melodía. La luz cambia cuando entra algo nuevo, y dos drops que suenan parecido llevan el "
+                         "mismo efecto con los colores al revés.",
+                   "en": "Each drop gets the effect of what plays in it: kick only, a riff, the off-beat, the clap or a "
+                         "melody. The lights change when something new comes in, and two drops that sound alike get the same "
+                         "effect with the colours swapped."},
     "minidrop": {"rules": ["mini_blackout", "mini_fill", "mini_roll", "mini_drop"],
                  "name_es": "Minidrop", "name_en": "Mini-drop",
                  "es": "Dentro de una parte con bombo, el bombo desaparece de 2 a 7 beats y vuelve al empezar un compás. "
@@ -198,6 +206,11 @@ RULES: dict[str, dict[str, str]] = {
     "drop_soft": {"es": "Drop suave", "en": "Soft drop"},
     "drop_medium": {"es": "Drop medio", "en": "Medium drop"},
     "drop_hard": {"es": "Drop fuerte", "en": "Hard drop"},
+    "style_kick": {"es": "Drop de solo bombo", "en": "Kick-only drop"},
+    "style_riff": {"es": "Drop con riff", "en": "Drop with a riff"},
+    "style_offbeat": {"es": "Drop a contratiempo", "en": "Off-beat drop"},
+    "style_clap": {"es": "Drop con la caja marcada", "en": "Drop led by the clap"},
+    "style_melody": {"es": "Drop con melodía", "en": "Drop with a melody"},
     "mini_blackout": {"es": "Hueco sin bombo", "en": "Gap with no kick"},
     "mini_fill": {"es": "Hueco sin bombo con melodía", "en": "Gap with no kick, melody playing"},
     "mini_roll": {"es": "Hueco sin bombo con redoble", "en": "Gap with no kick, drum roll"},

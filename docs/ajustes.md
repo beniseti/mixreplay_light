@@ -173,6 +173,13 @@ luz salta en los golpes del tema, con los colores del efecto de esa parte) y `ro
 `melody`, `broken` o `roll` se vuelve a los efectos de siempre. Pon `"fx": null` para
 que una parte no lleve efecto.
 
+**Estilo de cada drop** (`style_…`): los drops, y los picos que los siguen, llevan el efecto de lo que suena en ellos: `style_kick`
+(bombo y casi nada más), `style_riff` (un dibujo que se repite cada compás), `style_offbeat` (a contratiempo), `style_clap` (la caja
+del 2 y el 4 manda) y `style_melody` (una melodía llena). Los colores y el golpe de entrada salen de `drop_soft|medium|hard` y
+`peak_soft|medium|hard`, que también ponen el efecto cuando el drop no destaca por nada. Con `"fx": null` en un `style_…`, ese
+estilo deja de distinguirse; en una lista, cada sonido nuevo del mismo estilo lleva la siguiente variante. Dentro de un drop, la luz cambia cuando cambia el sonido (como poco, cada 8 compases); si no cambia,
+el efecto sigue al menos `chorus_min_beats` beats.
+
 Parámetros más útiles:
 
 | Parámetro | En | Qué hace |

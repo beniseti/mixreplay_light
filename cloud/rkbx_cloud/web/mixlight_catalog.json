@@ -573,6 +573,24 @@
    ]
   },
   {
+   "id": "drop_style",
+   "name": {
+    "es": "Estilo del drop",
+    "en": "Drop style"
+   },
+   "description": {
+    "es": "Cada drop lleva el efecto de lo que suena en él: solo bombo, un riff, el contratiempo, la caja o una melodía. La luz cambia cuando entra algo nuevo, y dos drops que suenan parecido llevan el mismo efecto con los colores al revés.",
+    "en": "Each drop gets the effect of what plays in it: kick only, a riff, the off-beat, the clap or a melody. The lights change when something new comes in, and two drops that sound alike get the same effect with the colours swapped."
+   },
+   "rules": [
+    "style_kick",
+    "style_riff",
+    "style_offbeat",
+    "style_clap",
+    "style_melody"
+   ]
+  },
+  {
    "id": "minidrop",
    "name": {
     "es": "Minidrop",
@@ -957,6 +975,91 @@
       "beats": 1,
       "floor": 0,
       "punch": 2
+     }
+    }
+   ]
+  },
+  "style_kick": {
+   "name": {
+    "es": "Drop de solo bombo",
+    "en": "Kick-only drop"
+   },
+   "variants": [
+    {
+     "fx": "pulse",
+     "params": {
+      "bpm": "live",
+      "floor": 0
+     }
+    },
+    {
+     "fx": "pulse",
+     "params": {
+      "bpm": "live",
+      "floor": 0,
+      "strips_pct": 70
+     }
+    }
+   ]
+  },
+  "style_riff": {
+   "name": {
+    "es": "Drop con riff",
+    "en": "Drop with a riff"
+   },
+   "variants": [
+    {
+     "fx": "kicks",
+     "params": {
+      "bpm": "live",
+      "levels": "track",
+      "floor": 0
+     }
+    }
+   ]
+  },
+  "style_offbeat": {
+   "name": {
+    "es": "Drop a contratiempo",
+    "en": "Off-beat drop"
+   },
+   "variants": [
+    {
+     "fx": "kicks",
+     "params": {
+      "bpm": "live",
+      "levels": "track",
+      "floor": 0
+     }
+    }
+   ]
+  },
+  "style_clap": {
+   "name": {
+    "es": "Drop con la caja marcada",
+    "en": "Drop led by the clap"
+   },
+   "variants": [
+    {
+     "fx": "alternate",
+     "params": {
+      "bpm": "live"
+     }
+    }
+   ]
+  },
+  "style_melody": {
+   "name": {
+    "es": "Drop con melodía",
+    "en": "Drop with a melody"
+   },
+   "variants": [
+    {
+     "fx": "melody",
+     "params": {
+      "bpm": "live",
+      "levels": "track",
+      "floor": 0.05
      }
     }
    ]
