@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import math
 import re
 from pathlib import Path
 
@@ -678,6 +679,19 @@ def test_seasonal_stages_only_show_up_in_their_dates(client):
             page = visit("2026-07-15", f"/mixlight/vista-previa/?stage={stage}")
             page.wait_for_function("document.querySelector('#stages').value === 'discoteca'")
             assert page.locator("#stages option").count() == 4
+        # con la cuenta de un administrador, todo el año; una cuenta normal, no (decisión del usuario)
+        login(client)
+        for admin in (False, True):
+            with client.app.state.sessionmaker() as db:
+                from rkbx_cloud.db import User
+                db.query(User).one().is_admin = admin
+                db.commit()
+            page = visit("2026-07-15", "/mixlight/escenario/?stage=halloween")
+            page.wait_for_function("window.mixlightStage !== undefined")
+            assert page.locator("#stages [data-stage]").count() == (6 if admin else 4)
+            assert page.evaluate("window.mixlightStage.getLayout().stage.look === 'halloween'") is admin
+        page = visit("2026-07-15", "/mixlight/vista-previa/?stage=navidad")
+        page.wait_for_function("document.querySelector('#stages').value === 'navidad'")
         b.close()
     assert not errors
 
@@ -833,11 +847,42 @@ def test_preview_controls_fit_on_a_phone(tmp_path):
         for w, h in ((390, 664), (360, 560), (320, 480), (740, 320), (1280, 720)):
             page.set_viewport_size({"width": w, "height": h})
             page.wait_for_timeout(200)
+            if w < 1000:                              # encima de la escena: abajo los tapa la barra del navegador
+                assert page.locator("#play").bounding_box()["y"] < page.locator("#stage").bounding_box()["y"], (w, h)
             for sel in ("#play", "#scrub", "#clock"):
                 box = page.locator(sel).bounding_box()
                 assert box["y"] >= 0 and box["y"] + box["height"] <= h, (w, h, sel, box)
                 assert box["x"] >= 0 and box["x"] + box["width"] <= w, (w, h, sel, box)
             assert page.locator("#stage").bounding_box()["height"] >= 110, (w, h)
+        # Revisión de la sesión: el play arriba, y sigue a la vista al bajar hasta el final (visto por el usuario)
+        for w, h in ((390, 664), (360, 560), (800, 1000)):
+            page.set_viewport_size({"width": w, "height": h})
+            page.goto("http://mix.test/demo/")
+            page.wait_for_selector("#player:not([hidden]) #play", state="visible")
+            for y in (0, 99999):
+                page.evaluate("y => scrollTo(0, y)", y)
+                page.wait_for_timeout(100)
+                box = page.locator("#play").bounding_box()
+                assert box["y"] >= 0 and box["y"] + box["height"] < h * 0.7, (w, h, y, box)
+                assert page.evaluate("document.documentElement.scrollWidth") <= w
+        # «Ver como DJ» con el dedo: la cámara sigue todo el arrastre y la página no se mueve (visto por el usuario)
+        page.set_viewport_size({"width": 390, "height": 664})
+        page.goto("http://mix.test/mixlight/escenario/")
+        page.wait_for_function("window.mixlightStage !== undefined")
+        cdp = page.context.new_cdp_session(page)
+        for pov in ("dj", "crowd"):
+            page.evaluate("p => { mixlightStage.setPov(null); mixlightStage.setPov(p); mixlightStage.canvas.scrollIntoView({ block: 'center' }); }", pov)
+            box = page.locator("canvas").first.bounding_box()
+            x, y = box["x"] + box["width"] * 0.8, box["y"] + box["height"] * 0.7
+            for dx, dy in ((-160, 0), (0, -90)):
+                was, top = page.evaluate("mixlightStage.eye"), page.evaluate("scrollY")
+                cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+                for i in range(1, 9):
+                    cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x + dx * i / 8, "y": y + dy * i / 8}]})
+                cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+                now, k = page.evaluate("mixlightStage.eye"), math.radians(70) / box["height"]
+                assert abs(now["yaw"] - was["yaw"] - dx * k) < 0.06 and abs(now["pitch"] - was["pitch"] - dy * k) < 0.06, (pov, dx, dy, was, now)
+                assert page.evaluate("scrollY") == top
         b.close()
 
 

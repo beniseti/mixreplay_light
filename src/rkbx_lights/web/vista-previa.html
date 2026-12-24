@@ -74,7 +74,7 @@
   .acts { display: flex; flex-wrap: wrap; gap: 8px; } #vProgress { width: 100%; accent-color: var(--ml-amber); }
   #vMsg, #lMsg { color: #ff9a9d; } #vAccess { gap: 8px; padding-top: 12px; border-top: 1px solid var(--ml-line); } #vNoLink, #vHasLink { gap: 8px; }
   @media (max-width: 760px) { dialog { padding: 14px; } .vGrid { grid-template-columns: minmax(0, 1fr); gap: 14px; } .vView { height: 34vh; } }
-  /* Móvil: el play y la barra de tiempo siempre a la vista (100dvh descuenta la barra del navegador) */
+  /* Móvil: el play y la barra de tiempo van encima de la escena; abajo los tapaba la barra del navegador (visto por el usuario) */
   @media (max-width: 700px), (max-height: 480px) {
     header { flex-wrap: nowrap; gap: 8px; padding: 8px 12px; }
     header .grow { display: none; }
@@ -85,7 +85,8 @@
     #invite { padding: 8px 12px; font-size: 14px; }
     #invite .txt { display: none; }
     #invite p { flex-basis: 100%; }
-    footer { padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); }
+    #stage { order: 2; } #invite { order: 3; }
+    footer { order: 1; padding: 8px 12px; border-top: 0; border-bottom: 1px solid var(--ml-line); }
     #play { min-width: 44px; min-height: 40px; }
     #clock { min-width: 0; font-size: 13px; white-space: nowrap; }
     .decks { flex-wrap: nowrap; overflow: hidden; white-space: nowrap; }

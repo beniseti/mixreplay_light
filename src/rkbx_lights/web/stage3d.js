@@ -194,13 +194,16 @@ export function createStage(target, layout, opts = {}) {
     return t;
   }
   // Desde arriba, la cámara está tan lejos que el color del horizonte lo teñiría todo.
-  const tintFog = (view = filming ? "3d" : o.view) => horizon(view === "top" ? "" : L.stage && L.stage.look, scene.fog.color);
+  const tintFog = (view = filming ? "3d" : o.view) => {
+    const top = view === "top", far = Math.max(1, Math.max(...stageSize(L)) / 14);
+    horizon(top ? "" : L.stage && L.stage.look, scene.fog.color);
+    scene.fog.near = top ? 1000 : 12 * far; scene.fog.far = top ? 2000 : 45 * far;      // desde arriba la cámara está a 40 m: sin humo, o no se vería la sala
+  };
   function buildRoom() {
     disposeGroup(roomGroup);
     spillMats.length = 0;
     const [W, D] = stageSize(L);
-    const out = outdoor(), far = Math.max(1, Math.max(W, D) / 14);
-    scene.fog.near = 12 * far; scene.fog.far = 45 * far;
+    const out = outdoor();
     tintFog();
     const ft = out ? groundTexture(L.stage.look) : floorTexture(); ft.repeat.set(W / (out ? 3 : 1.2), D / (out ? 3 : 1.2));
     floorMat = new THREE.MeshLambertMaterial({ color: 0xffffff, map: ft });
@@ -385,6 +388,10 @@ export function createStage(target, layout, opts = {}) {
         stripGroup.add(lab);
       }
     });
+    // cuántas luces caen en el mismo punto vistas desde arriba (tiras verticales): ver paint()
+    const plan = new Map(), spot = (l) => `${l.strip}|${Math.round(l.pos.x * 20)}|${Math.round(l.pos.z * 20)}`;
+    leds.forEach((l) => plan.set(spot(l), (plan.get(spot(l)) || 0) + 1));
+    leds.forEach((l) => { l.stack = plan.get(spot(l)); });
     const n = leds.length;
     const pos = new Float32Array(n * 3);
     leds.forEach((l, k) => { pos[k * 3] = l.pos.x; pos[k * 3 + 1] = l.pos.y + 0.01; pos[k * 3 + 2] = l.pos.z; });
@@ -644,6 +651,7 @@ export function createStage(target, layout, opts = {}) {
     if (kind === "dj" && !boothObj()) return;
     if (camera === ortho) setView("3d");
     if (controls) { controls.dispose(); controls = null; }
+    canvas.style.touchAction = "none";                // dispose() lo pone en «auto»: en el móvil, el dedo movería la página y no la cámara
     drag = down = look = null;
     pov = kind;
     container.classList.add("pov");                   // la página puede esconder lo suyo
@@ -909,7 +917,7 @@ export function createStage(target, layout, opts = {}) {
     if (cmd.fx === "sync") { const ph = Number(cmd.phase) || 0; beat = Math.round(beat - ph) + ph; }
     pace = { at: now, beat, bpm };
   }
-  function paint(now) {
+  function paint(now, flat = camera === ortho && !filming) {
     const beat = beatAt(now);
     for (const tick of roomTicks) tick(now, beat);
     for (const tick of itemTicks) tick(now, beat);
@@ -949,6 +957,12 @@ export function createStage(target, layout, opts = {}) {
     spill.setRGB(0.85 + Math.min(1.6, r * k2), 0.85 + Math.min(1.6, g * k2), 0.85 + Math.min(1.6, b * k2));
     spillMats.forEach(m => m.color.copy(spill));
     itemSpill.forEach(m => m.color.copy(spill));
+    // desde arriba, las luces de una tira vertical se suman en un punto: se reparten para que no salga blanco
+    if (flat) leds.forEach((l, k) => {
+      if (l.stack < 3) return;
+      const q = 1.6 / l.stack;
+      cc.setXYZ(k, cc.getX(k) * q, cc.getY(k) * q, cc.getZ(k) * q); hc.setXYZ(k, hc.getX(k) * q, hc.getY(k) * q, hc.getZ(k) * q);
+    });
   }
   function frame(now) {
     if (disposed) return;
@@ -994,7 +1008,7 @@ export function createStage(target, layout, opts = {}) {
     out.width = w; out.height = h;
     tintFog("3d");
     try {
-      paint(performance.now());
+      paint(performance.now(), false);
       renderer.setPixelRatio(1);
       renderer.setSize(w, h, false);
       renderer.render(scene, cam);

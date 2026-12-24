@@ -304,6 +304,10 @@ def register(app: FastAPI, auth: Callable, client_ip: Callable[[Request], str]) 
             if slug == "escenario" and request.query_params.get("s"):      # escenario compartido: vista previa en redes
                 with Session_() as db:
                     html = html.replace("</head>", mixlight_stages.og_tags(s, db, request.query_params["s"]) + "</head>", 1)
+            with Session_() as db:                       # un administrador ve también los escenarios fuera de temporada
+                user = auth(request, db, required=False)
+                if user is not None and user.is_admin:
+                    html = html.replace("</head>", '<meta name="mixlight-stages" content="all">\n</head>', 1)
             resp = _send(html)
             resp.headers["Cache-Control"] = "no-store"
             return resp

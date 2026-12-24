@@ -25,10 +25,12 @@ export function inSeason(id, day = new Date()) {
   const [from, to] = SEASONS[id], d = `${day.getMonth() + 1}`.padStart(2, "0") + "-" + `${day.getDate()}`.padStart(2, "0");
   return from <= to ? from <= d && d <= to : from <= d || d <= to;      // Navidad cruza el año
 }
+// Un administrador los ve todo el año: el servidor se lo dice a la página con esta etiqueta (mixlight.py).
+const ALL_YEAR = typeof document !== "undefined" && !!document.querySelector('meta[name="mixlight-stages"][content="all"]');
 // Escenarios de ejemplo de la web de demostración: [id, nombre, archivo en static/].
 export const EXAMPLE_STAGES = [["discoteca", "Discoteca", "example_layout.json"], ["club", "Club grande", "example_club.json"],
                                ["rave", "Rave", "example_rave.json"], ["habitacion", "Habitación", "example_room.json"],
-                               ["navidad", "Navidad", "example_christmas.json"], ["halloween", "Halloween", "example_halloween.json"]].filter(([id]) => inSeason(id));
+                               ["navidad", "Navidad", "example_christmas.json"], ["halloween", "Halloween", "example_halloween.json"]].filter(([id]) => ALL_YEAR || inSeason(id));
 export const BOARD_W_M = 0.30, BOARD_H_M = 0.16, ROOM_MARGIN = 0.2;
 export const MAX_HEIGHT_M = 20;
 export const MAX_GAP_CM = 1000;          // cable entre partes: como mucho 10 m (como layout.py)

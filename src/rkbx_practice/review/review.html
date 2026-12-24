@@ -170,6 +170,22 @@
     .strip .air { display: none; }
     .controls button { padding: 5px 12px; }
   }
+  /* Móvil y tableta: play y tiempo arriba del todo y siempre a la vista al bajar por la página (visto por el
+     usuario: quedaban debajo de los platos y la mesa, fuera de la pantalla). */
+  @media (max-width: 1099.98px) {
+    main { display: flex; flex-direction: column; }
+    #player { display: contents; }
+    #player > div:not([id]):not([class]) { display: none; }
+    .controls { order: -1; position: sticky; top: 0; z-index: 5; margin: 0 -16px; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+    .legend, #clash { margin-top: 0; }
+  }
+  @media (max-width: 640px) {
+    main { padding-top: 0 !important; }
+    .controls button { order: 1; flex: 1 1 20%; padding: 8px 4px; white-space: nowrap; }
+    #play { order: -2; flex: 0 0 120px; min-height: 44px; }
+    #time { order: -1; flex: 1 1 calc(100% - 150px); white-space: nowrap; }
+    #now { order: 2; flex: 1 1 100%; } #now:empty { display: none; }
+  }
   @media (max-width: 640px) { header, main { padding: 10px 16px; } #detail { height: 150px; }
     #mixer { gap: 8px; padding: 10px 6px; } .platter { flex-basis: 46%; }
     .mixcol { flex: 1 1 100%; } .mixstrips { width: 100%; gap: 8px; } .strip { flex: 1 1 0; }
