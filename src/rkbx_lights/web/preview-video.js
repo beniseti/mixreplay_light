@@ -110,7 +110,7 @@ export function setupVideo(ctx) {
   function compose(c, w, h, gl, r) {
     const u = Math.min(w, h) / 1080, story = h > w * 1.5;
     c.shadowBlur = 0; c.drawImage(gl, 0, 0, w, h);
-    const foot = story ? h - 330 * u : h - 56 * u;                // abajo, Instagram pone sus botones
+    const foot = h - (story ? 120 : 56) * u;                      // historias: la barra de Instagram queda casi toda fuera del vídeo (usuario: con 330 salía muy alto)
     c.textBaseline = "alphabetic"; c.textAlign = "left"; c.shadowColor = "rgba(0,0,0,.85)"; c.shadowBlur = 14 * u;
     c.font = `500 ${28 * u}px Geist, "Segoe UI", system-ui, sans-serif`; c.fillStyle = "rgba(242,242,244,.8)";
     c.fillText(ctx.web ? `Mixlight · ${location.host}/mixlight` : "Mixlight", 64 * u, foot);
