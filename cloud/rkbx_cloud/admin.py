@@ -13,7 +13,7 @@ from pathlib import Path
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from . import service
+from . import mixlight_clubs, service
 from .db import AuthToken, CloudSession, DownloadClick, LightDemo, SharedStage, ShareLink, Subscription, TakedownRequest, User, aware, utcnow
 from .plans import plans as plan_table
 from .service import ServiceError
@@ -74,6 +74,7 @@ def metrics(s: Settings, db: Session, now=None) -> dict:
         "light_demo_users": db.scalar(select(func.count(func.distinct(LightDemo.user_id)))
                                       .where(LightDemo.generated.is_(True))) or 0,
         "stages": db.scalar(select(func.count()).select_from(SharedStage)) or 0,
+        "open_clubs": mixlight_clubs.pending(db),
         "sessions": len(sessions),
         "uploads_7d": sum(1 for cs in sessions if aware(cs.created_at) >= week),
         "storage_bytes": sum(cs.total_bytes or 0 for cs in sessions),

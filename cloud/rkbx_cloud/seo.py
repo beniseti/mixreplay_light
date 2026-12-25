@@ -21,7 +21,7 @@ from .settings import Settings
 
 # Páginas públicas (en español; la inglesa sale de i18n.url). Las guías se añaden solas.
 PAGES = ("/", "/mixlight/", "/mixlight/vista-previa/", "/mixlight/escenario/", "/mixlight/prueba/",
-         "/mixlight/tienda/", "/mixlight/diy/")
+         "/mixlight/tienda/", "/mixlight/clubs/", "/mixlight/diy/")
 
 _TITLE = re.compile(r"<title>(.*?)</title>", re.S)
 _DESC = re.compile(r'<meta name="description" content="([^"]*)">')

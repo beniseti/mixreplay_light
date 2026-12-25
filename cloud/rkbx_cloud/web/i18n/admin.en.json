@@ -135,5 +135,13 @@
  "<span class=\"warn\">Enviado</span>": "<span class=\"warn\">Sent</span>",
  "\"visita\" : \"visitas\"": "\"visit\" : \"visits\"",
  "rel=\"noopener\">Abrir</a>": "rel=\"noopener\">Open</a>",
- "data-stage=\"${esc(x.id)}\">Borrar</button>": "data-stage=\"${esc(x.id)}\">Delete</button>"
+ "data-stage=\"${esc(x.id)}\">Borrar</button>": "data-stage=\"${esc(x.id)}\">Delete</button>",
+ "Presupuestos para clubs": "Quotes for clubs",
+ "Lo que piden en la página de clubs de Mixlight. También te llega por correo. Se borran solos al año.": "What people ask for on the Mixlight clubs page. You also get it by email. They are deleted after a year.",
+ "Clubs por contestar": "Clubs to answer",
+ "buy: \"Comprar\", rent: \"Alquilar\", unsure: \"No lo sabe todavía\"": "buy: \"Buy\", rent: \"Rent\", unsure: \"Not sure yet\"",
+ "\"Por contestar\" : \"Contestado\"": "\"To answer\" : \"Answered\"",
+ "[\"Medidas\", r.size], [\"Programa\", r.software], [\"Fechas\", r.dates]": "[\"Size\", r.size], [\"Software\", r.software], [\"Dates\", r.dates]",
+ "\"Marcar como contestado\" : \"Volver a pendiente\"": "\"Mark as answered\" : \"Back to pending\"",
+ "¿Borrar esta petición? No se puede deshacer.": "Delete this request? This can't be undone."
 }

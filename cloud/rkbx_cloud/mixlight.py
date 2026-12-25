@@ -138,7 +138,7 @@ def lang_switch(here: str) -> str:
 LOGO = '<span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Mixlight'
 # Menú de la cabecera común: (dirección tras /mixlight/, texto)
 MENU = (("", "Inicio"), ("vista-previa/", "Vista previa"), ("escenario/", "Configurador"), ("prueba/", "Con tu sesión"),
-        ("tienda/", "Controlador"))
+        ("tienda/", "Controlador"), ("clubs/", "Clubs"))
 
 
 def top_bar(here: str, brand: str, wide: bool = False) -> str:
@@ -236,6 +236,16 @@ def register(app: FastAPI, auth: Callable, client_ip: Callable[[Request], str]) 
 
     for code in sources.SHORT_LINKS:
         short_link(code)
+
+    @app.get(BASE + "/clubs")
+    def ml_clubs_redirect(request: Request):
+        q = request.url.query
+        return RedirectResponse(i18n.prefix() + BASE + "/clubs/" + (f"?{q}" if q else ""), status_code=301)
+
+    @app.get(BASE + "/clubs/", response_class=HTMLResponse)
+    def ml_clubs(request: Request):
+        """Instalación para clubs, en compra o alquiler (el formulario, en :mod:`.mixlight_clubs`)."""
+        return render("mixlight_clubs.html", request, {})
 
     @app.get(BASE + "/diy")
     def ml_diy_redirect():

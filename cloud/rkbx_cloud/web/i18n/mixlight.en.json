@@ -74,5 +74,10 @@
  "<p class=\"kicker\">Dudas</p>": "<p class=\"kicker\">Questions</p>",
  "Para elegir entre las opciones que hay y calcular metros y potencia, mira las <a href=\"/mixlight/guias/\">guías de luces para DJs</a>.": "To choose between the options available and work out length and power, see the <a href=\"/mixlight/guias/\">lighting guides for DJs</a>.",
  ">Guías</a>": ">Guides</a>",
- "Ver cómo se montan y se cuelgan": "See how to build and hang them"
+ "Ver cómo se montan y se cuelgan": "See how to build and hang them",
+ "aria-label=\"Instalación para clubs\"": "aria-label=\"Installation for clubs\"",
+ "Pista de un club con barras LED en el techo, las paredes y la cabina, en una simulación 3D": "Club dance floor with LED bars on the ceiling, the walls and the booth, in a 3D simulation",
+ "<p class=\"kicker\">Para clubs</p><h2>Lo instalamos en tu sala</h2>": "<p class=\"kicker\">For clubs</p><h2>We install it in your venue</h2>",
+ "Medimos el local, diseñamos las luces, las montamos, las probamos y enseñamos a tu equipo a usarlas. El equipo lo compras o lo alquilas.": "We measure the venue, design the lights, install them, test them and show your staff how to use them. You can buy the equipment or rent it.",
+ "Ver cómo lo hacemos": "See how we do it"
 }

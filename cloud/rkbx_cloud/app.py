@@ -37,7 +37,7 @@ from .compress import TextGzip
 from .db import (AuthToken, CloudSession, ShareLink, TakedownRequest, User, make_engine,
                  make_sessionmaker, utcnow, aware)
 from .plans import FREE, ORDER, check_pricing, plans
-from .security import (MIN_PASSWORD, RateLimiter, hash_password, new_token, token_hash, verify_password)
+from .security import (EMAIL_RE, MIN_PASSWORD, RateLimiter, hash_password, new_token, token_hash, verify_password)
 from .i18n import t as tr
 from .service import ServiceError
 from .settings import Settings
@@ -48,7 +48,6 @@ log = logging.getLogger(__name__)
 WEB = Path(__file__).with_name("web")
 COOKIE = "rkbx_session"
 CSRF_HEADER = "x-requested-with"
-EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$")
 CHUNK = 1024 * 1024
 
 
@@ -1415,8 +1414,9 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
     mixlight_shop.register(app)
     from . import mixlight_demo                 # demo «pon luces a tu sesión» (/mixlight/prueba/)
     mixlight_demo.register(app, auth, require_confirmed)
-    from . import guides, mixlight, mixlight_stages     # web de Mixlight (/mixlight), CLAUDE.md §19
+    from . import guides, mixlight, mixlight_clubs, mixlight_stages     # web de Mixlight (/mixlight), CLAUDE.md §19
     mixlight_stages.register(app, auth, require_confirmed, mixlight.catalog)   # escenarios compartidos
+    mixlight_clubs.register(app, auth, client_ip)       # instalación para clubs: pedir presupuesto
     mixlight.register(app, auth, client_ip)
     guides.register(app, page)                  # guías públicas (/guias/, /mixlight/guias/)
     app.add_middleware(TextGzip)

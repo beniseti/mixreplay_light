@@ -199,7 +199,7 @@ def test_static_files_only_allowed(client):
 
 def test_every_page_has_the_logo_and_a_way_home(client):
     """Pedido del usuario: desde cualquier página se vuelve a la portada (logo) y a MixReplay."""
-    pages = {"": "", "escenario/": "escenario/", "vista-previa/": "vista-previa/", "prueba/": "prueba/", "tienda/": "tienda/",
+    pages = {"": "", "escenario/": "escenario/", "vista-previa/": "vista-previa/", "prueba/": "prueba/", "tienda/": "tienda/", "clubs/": "clubs/",
              "diy/": None}
     for pre in ("", "/en"):
         for p, current in pages.items():
@@ -579,7 +579,7 @@ def test_dj_and_crowd_views_only_turn_the_camera(client):
         assert page.locator(".stage-pov:visible").count() == 0
         # en la web: sin «Mis tiras», «Efectos» ni «Guardar» del PC; el botón del ejemplo vuelve a él
         assert page.locator(".ml-nav a").all_inner_texts() == ["Inicio", "Vista previa", "Configurador", "Con tu sesión",
-                                                               "Controlador", "MixReplay"]
+                                                               "Controlador", "Clubs", "MixReplay"]
         assert not page.locator("#save").is_visible() and not page.locator("#cancel").is_visible()
         page.on("dialog", lambda d: d.accept())
         page.fill("#length", "100")

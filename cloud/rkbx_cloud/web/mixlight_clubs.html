@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instalación de luces LED para clubs y discotecas · Mixlight</title>
+<meta name="description" content="Medimos tu sala, diseñamos las luces en 3D, las montamos, las probamos y formamos a tu equipo. Compra el equipo o alquílalo. Pide presupuesto.">
+<link rel="icon" type="image/svg+xml" href="/mixlight/static/mixlight-icon.svg">
+<link rel="stylesheet" href="/mixlight/static/mixlight.css">
+<style>
+  * { box-sizing: border-box; }
+  html { scroll-padding-top: 76px; }
+  [hidden] { display: none !important; }
+  body { font-size: 17px; line-height: 1.6; }
+  .wrap { max-width: calc(1600px + 2 * var(--ml-gutter)); margin: 0 auto; padding: 0 var(--ml-gutter); }
+  h1, h2, h3 { font-family: var(--ml-font-display); font-weight: 600; letter-spacing: -.02em; margin: 0; text-wrap: balance; }
+  h1 { font-size: clamp(38px, 4.6vw, 72px); line-height: 1.04; }
+  h2 { font-size: clamp(28px, 2.8vw, 44px); line-height: 1.12; }
+  h3 { font-size: 20px; line-height: 1.3; letter-spacing: -.01em; }
+  p { margin: 0; }
+  .muted, .lead { color: var(--ml-muted); }
+  .lead { font-size: clamp(17px, 1.3vw, 21px); max-width: 34em; margin-top: 20px; }
+  section { padding: clamp(56px, 6vw, 104px) 0; border-top: 1px solid var(--ml-line-2); }
+  section header { max-width: 46em; margin-bottom: clamp(28px, 3vw, 48px); }
+  section header p { margin-top: 14px; color: var(--ml-muted); }
+  .hero { border-top: 0; padding: clamp(32px, 4vw, 72px) 0; }
+  .hero .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: clamp(28px, 4vw, 72px); align-items: center; }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+  figure { margin: 0; }
+  img, video { display: block; width: 100%; height: auto; border-radius: 12px; background: #050302; }
+  figcaption { margin-top: 10px; font-size: 14px; color: var(--ml-muted); }
+
+  /* Las cinco fases: vídeo y pasos a la vista a la vez (guide-steps.js marca el que toca) */
+  .phases { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); gap: 16px clamp(24px, 2.6vw, 48px); grid-template-rows: auto 1fr; align-items: start; }
+  .phases figcaption { grid-column: 1; margin-top: 0; }
+  .vbox { position: relative; } .vbox video { cursor: pointer; }
+  .vbox > button { position: absolute; right: 12px; bottom: 12px; padding: 8px 14px; border: 0; border-radius: 8px;
+    background: rgba(13,13,15,.78); color: #F2F2F4; font: 500 14px/1.3 var(--ml-font-text); cursor: pointer; }
+  .vbox > button:hover { background: #0D0D0F; }
+  .steps { list-style: none; counter-reset: s; margin: 0; padding: 0; grid-row: 1 / span 2; grid-column: 2; }
+  .steps li { counter-increment: s; position: relative; padding: 14px 16px 14px 56px; border-radius: 10px; font-size: 16px; line-height: 1.5; color: var(--ml-muted); }
+  .steps li::before { content: counter(s); position: absolute; left: 14px; top: 14px; width: 26px; height: 26px; border-radius: 50%;
+    background: var(--ml-line); color: var(--ml-text); font: 600 14px/26px var(--ml-font-text); text-align: center; }
+  .steps li.on { background: var(--ml-panel); } .steps li.on::before { background: var(--ml-amber); color: var(--ml-bg); }
+  .steps b { display: block; color: var(--ml-text); font-weight: 600; font-size: 18px; }
+  .steps button { all: unset; display: block; cursor: pointer; }
+  .steps button::after { content: ""; position: absolute; inset: 0; border-radius: 10px; }
+  .steps button:focus-visible::after { outline: 2px solid var(--ml-amber); }
+
+  .ways { width: 100%; border-collapse: collapse; }
+  .ways th, .ways td { width: 38%; text-align: left; vertical-align: top; padding: 18px 24px 18px 0; border-bottom: 1px solid var(--ml-line); }
+  .ways th:first-child { width: 24%; color: var(--ml-muted); font-weight: 500; font-size: 16px; }
+  .ways thead th { font: 600 26px/1.2 var(--ml-font-display); color: var(--ml-text); padding-top: 0; }
+  .note { margin-top: 20px; font-size: 15px; color: var(--ml-muted); max-width: 52em; }
+
+  .faq { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 56px; }
+  .faq p { margin-top: 8px; color: var(--ml-muted); max-width: 52em; }
+
+  .ask { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 32px clamp(32px, 5vw, 96px); align-items: start; }
+  .ask header { margin: 0; }
+  form { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; padding: clamp(20px, 2.2vw, 36px); border: 1px solid var(--ml-line); border-radius: 12px; background: var(--ml-panel); }
+  form > * { grid-column: span 1; min-width: 0; } .full { grid-column: 1 / -1; }
+  label.f { display: grid; gap: 6px; font-size: 15px; font-weight: 500; }
+  label.f i { font-style: normal; font-weight: 400; color: var(--ml-muted); }
+  form input:not([type=radio]), textarea { width: 100%; padding: 12px; border: 1px solid #3A3A42; border-radius: var(--ml-radius);
+    background: var(--ml-bg); color: var(--ml-text); font: 400 16px/1.4 var(--ml-font-text); }
+  form input:focus-visible, textarea:focus-visible { outline: 2px solid var(--ml-amber); outline-offset: 0; }
+  textarea { min-height: 120px; resize: vertical; }
+  fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  legend { padding: 0; margin-bottom: 8px; font-size: 15px; font-weight: 500; }
+  fieldset label { display: flex; align-items: center; gap: 10px; padding: 13px 14px; border: 1px solid #3A3A42; border-radius: var(--ml-radius); font-size: 16px; cursor: pointer; }
+  fieldset label:has(:checked) { border-color: var(--ml-amber); background: var(--ml-amber-soft); }
+  fieldset input { accent-color: var(--ml-amber); margin: 0; flex: none; }
+  .hp { position: absolute; left: -9999px; }
+  .small { font-size: 14px; line-height: 1.5; color: var(--ml-muted); }
+  .msg { min-height: 1.4em; } .msg.err { color: #ff8a8d; } .msg.ok { color: var(--ml-ok); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  #done { padding: clamp(24px, 2.6vw, 40px); border: 1px solid var(--ml-line); border-radius: 12px; background: var(--ml-panel); }
+  #done p { margin-top: 10px; color: var(--ml-muted); }
+
+  footer { border-top: 1px solid var(--ml-line-2); padding: 32px 0 48px; font-size: 13px; }
+  footer a { color: var(--ml-muted); margin-right: 18px; } footer a:hover { color: var(--ml-text); }
+
+  @media (max-width: 1000px) {
+    .hero .wrap, .phases, .ask, .faq { grid-template-columns: minmax(0, 1fr); }
+    .steps { grid-row: auto; grid-column: 1; }
+    .phases figcaption { order: 3; }
+    .vbox { position: sticky; top: 100px; z-index: 2; background: var(--ml-bg); }
+  }
+  @media (max-width: 640px) {
+    form, fieldset { grid-template-columns: minmax(0, 1fr); }
+    .cta .btn { flex: 1 1 100%; justify-content: center; }
+    .ways, .ways tbody, .ways tr, .ways td { display: block; width: auto; } .ways thead { display: none; }
+    .ways tr { padding: 18px 0; border-bottom: 1px solid var(--ml-line); }
+    .ways th:first-child { display: block; width: auto; padding: 0 0 8px; border: 0; }
+    .ways td { padding: 0 0 6px; border: 0; } .ways td::before { content: attr(data-l) ": "; font-weight: 600; }
+  }
+</style>
+</head>
+<body>
+{{TOP}}
+
+<main>
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <h1>Instalamos las luces de tu club</h1>
+      <p class="lead">Medimos la sala, diseñamos las luces, las montamos y las dejamos funcionando. Siguen el tema que pincha cada DJ, así que nadie tiene que manejarlas durante la noche. El equipo lo compras o lo alquilas.</p>
+      <div class="cta"><a class="btn btn-primary" href="#presupuesto">Pedir presupuesto</a><a class="btn" href="#comprar-o-alquilar">Comprar o alquilar</a></div>
+    </div>
+    <figure>
+      <img src="/static/guides/clubs-noche.jpg?v=1" width="1280" height="720" alt="Pista de un club con barras LED encendidas en el techo, las paredes y la cabina">
+      <figcaption>Simulación 3D de una sala de 12 × 11,6 m.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="fases">
+  <div class="wrap">
+    <header>
+      <h2>De la primera visita a la primera noche</h2>
+      <p>Así lo haríamos en una sala. Toca una fase para verla.</p>
+    </header>
+    <figure class="anim phases">
+      <video muted loop playsinline controls preload="none" width="1280" height="720" poster="/static/guides/clubs.jpg?v=1" src="/static/guides/clubs.mp4?v=1" aria-label="Las cinco fases de una instalación, en una sala simulada en 3D"></video>
+      <ol class="steps">
+        <li data-t="0"><b>Análisis</b> Medimos la sala, vemos dónde se puede colgar, por dónde llega la corriente y con qué se pincha en la cabina.</li>
+        <li data-t="4.6"><b>Diseño</b> Colocamos las barras en un modelo 3D de tu local. Lo revisas con nosotros y de ahí salen el presupuesto y la lista de material.</li>
+        <li data-t="10.2"><b>Montaje</b> Las barras llegan montadas. Las colgamos de cables tensados y de las paredes, con cada controlador cerca de sus tiras.</li>
+        <li data-t="16.8"><b>Pruebas</b> Encendemos cada grupo por separado, de un color distinto, y después todos a la vez.</li>
+        <li data-t="21.2"><b>Puesta en marcha y formación</b> Conectamos las luces con la cabina y enseñamos a tu equipo a encenderlas, elegir el estilo, bajar la intensidad y qué mirar si algo falla.</li>
+      </ol>
+      <figcaption>Simulación 3D con nuestras barras, hecha para explicar el proceso.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="comprar-o-alquilar">
+  <div class="wrap">
+    <header>
+      <h2>Compra el equipo o alquílalo</h2>
+      <p>El trabajo es el mismo en los dos casos: análisis, diseño, montaje, pruebas y formación.</p>
+    </header>
+    <table class="ways">
+      <thead><tr><th></th><th scope="col">Compra</th><th scope="col">Alquiler</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">El equipo</th><td data-l="Compra">Es tuyo.</td><td data-l="Alquiler">Es nuestro. Lo usas mientras dure el alquiler.</td></tr>
+        <tr><th scope="row">El pago</th><td data-l="Compra">Pagas el equipo y la instalación.</td><td data-l="Alquiler">Pagas una cuota, sin comprar el equipo.</td></tr>
+        <tr><th scope="row">Al terminar</th><td data-l="Compra">Se queda en la sala.</td><td data-l="Alquiler">Lo desmontamos y nos lo llevamos.</td></tr>
+        <tr><th scope="row">Encaja si</th><td data-l="Compra">Tienes una sala fija y las luces se van a quedar.</td><td data-l="Alquiler">Es para una temporada o un evento, o quieres verlo en tu sala antes de comprarlo.</td></tr>
+      </tbody>
+    </table>
+    <p class="note">El precio depende de la sala y de los metros de barra. La cuota, la duración mínima y qué pasa si algo se avería van por escrito en el presupuesto.</p>
+  </div>
+</section>
+
+<section id="dudas">
+  <div class="wrap">
+    <header><h2>Antes de pedirlo</h2></header>
+    <div class="faq">
+      <div><h3>¿Con qué se tiene que pinchar?</h3><p>Con un ordenador en la cabina y una versión compatible de Rekordbox, Serato DJ o Mixxx. Las luces saben qué tema suena y cuándo llega el drop. Las versiones están en <a href="/mixlight/#requisitos">la portada</a>.</p></div>
+      <div><h3>¿Y si los DJs vienen con un USB?</h3><p>Sin ordenador, el controlador escucha la música con un micrófono. Las luces van al ritmo, pero no saben por adelantado cuándo llega el drop.</p></div>
+      <div><h3>¿Mueve los focos que ya tengo?</h3><p>No. Mixlight controla sus barras LED y no manda señal DMX. Tus focos siguen funcionando como hasta ahora.</p></div>
+      <div><h3>¿Puedo ver cómo quedaría?</h3><p>Sí. Mira <a href="/mixlight/vista-previa/?stage=club">un club de dos plantas en 3D</a> con una sesión de ejemplo, o dibuja tu sala en el <a href="/mixlight/escenario/">Configurador</a> y mándanos el enlace.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="presupuesto">
+  <div class="wrap ask">
+    <header>
+      <h2>Pide presupuesto</h2>
+      <p>Cuéntanos cómo es la sala y te contestamos por correo. No hace falta cuenta y pedirlo no te compromete a nada.</p>
+      <p>También puedes escribir a <a href="mailto:soporte@mixreplay.com">soporte@mixreplay.com</a>.</p>
+    </header>
+    <div>
+      <form id="form" novalidate>
+        <fieldset class="full"><legend>¿Comprar o alquilar?</legend>
+          <label><input type="radio" name="mode" value="buy"> Comprar</label>
+          <label><input type="radio" name="mode" value="rent"> Alquilar</label>
+          <label><input type="radio" name="mode" value="unsure" checked> No lo sé todavía</label>
+        </fieldset>
+        <label class="f">Local<input name="venue" maxlength="160" required autocomplete="organization"></label>
+        <label class="f">Ciudad<input name="city" maxlength="120" required autocomplete="address-level2"></label>
+        <label class="f">Tu nombre<input name="name" maxlength="120" required autocomplete="name"></label>
+        <label class="f">Correo<input name="email" type="email" maxlength="320" required autocomplete="email"></label>
+        <label class="f"><span>Teléfono <i>(opcional)</i></span><input name="phone" type="tel" maxlength="40" autocomplete="tel"></label>
+        <label class="f"><span>Medidas aproximadas <i>(opcional)</i></span><input name="size" maxlength="160" placeholder="12 × 10 m, techo a 4 m"></label>
+        <label class="f"><span>Con qué se pincha <i>(opcional)</i></span><input name="software" maxlength="160" placeholder="Rekordbox, Serato, USB…"></label>
+        <label class="f"><span>Para cuándo <i>(opcional)</i></span><input name="dates" maxlength="160" placeholder="Antes de marzo"></label>
+        <label class="f full"><span>Qué tienes en mente <i>(opcional)</i></span><textarea name="message" maxlength="1000"></textarea></label>
+        <label class="hp" aria-hidden="true">Web<input name="website" tabindex="-1" autocomplete="off"></label>
+        <p class="small full">Usamos estos datos para prepararte el presupuesto y contestarte, y los borramos al año. Más en la <a href="/privacidad">política de privacidad</a>.</p>
+        <div class="full"><button class="btn btn-primary" id="send">Pedir presupuesto</button></div>
+        <p class="msg full" id="msg" role="status"></p>
+      </form>
+      <div id="done" tabindex="-1" hidden><h3>Recibido</h3><p>Te contestamos a <b id="doneMail"></b>. Si tienes fotos o un plano de la sala, mándalos a <a href="mailto:soporte@mixreplay.com">soporte@mixreplay.com</a>.</p></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a href="/?web=1">{{BRAND}}</a><a href="/mixlight/guias/">Guías</a><a href="/privacidad">Privacidad</a><a href="/terminos">Términos</a><a href="mailto:soporte@mixreplay.com">Soporte</a>
+  </div>
+</footer>
+
+<script src="/static/common.js"></script>
+<script src="/static/guide-steps.js"></script>
+<script>
+"use strict";
+$("form").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const f = ev.target, data = Object.fromEntries(new FormData(f));
+  const bad = [...f.elements].find((x) => x.willValidate && !x.checkValidity());
+  if (bad) {
+    say($("msg"), bad.validity.typeMismatch ? "Revisa el correo: falta algo." : "Rellena el local, la ciudad, tu nombre y el correo.", "err");
+    bad.focus();
+    return;
+  }
+  $("send").disabled = true;
+  say($("msg"), "Enviando…");
+  try {
+    await api("POST", "/mixlight/api/clubs", data);
+    $("doneMail").textContent = data.email;
+    f.hidden = true; $("done").hidden = false; $("done").focus();
+  } catch (e) {
+    say($("msg"), e.message, "err");
+    $("send").disabled = false;
+  }
+};
+</script>
+</body>
+</html>

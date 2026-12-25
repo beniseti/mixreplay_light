@@ -54,6 +54,7 @@
     <a href="#offsets" data-tab="offsets">Offsets enviados <i class="badge" id="bOffsets"></i></a>
     <a href="#takedowns" data-tab="takedowns">Retiradas <i class="badge" id="bTakedowns"></i></a>
     <h2 class="sep">Mixlight</h2>
+    <a href="#clubs" data-tab="clubs">Clubs <i class="badge" id="bClubs"></i></a>
     <a href="#stages" data-tab="stages">Escenarios</a>
     <a href="/mixlight/admin/costes">Costes y presupuestos</a>
   </nav>
@@ -144,6 +145,13 @@
     <div class="msg" id="tdMsg"></div>
   </section>
 
+  <section class="card" id="clubs">
+    <h2>Presupuestos para clubs</h2>
+    <p class="hint">Lo que piden en la página de clubs de Mixlight. También te llega por correo. Se borran solos al año.</p>
+    <div id="clList" class="hint">…</div>
+    <div class="msg" id="clMsg"></div>
+  </section>
+
   <section class="card" id="stages">
     <h2>Escenarios de los usuarios</h2>
     <p class="hint">Los que han guardado en la web de Mixlight. Los marcados «Enviado» te los han mandado a ti. Cualquiera
@@ -182,9 +190,10 @@ async function loadMetrics() {
     tile("Equipos con la app", m.app_devices), tile("Enlaces activos", m.active_links),
     tile("Calibradores", m.calibrators), tile("Con código Fundador", m.founder_users), tile("Administradores", m.admins),
     tile("Offsets por revisar", m.pending_offsets, m.pending_offsets > 0),
-    tile("Retiradas pendientes", m.open_takedowns, m.open_takedowns > 0),
+    tile("Retiradas pendientes", m.open_takedowns, m.open_takedowns > 0), tile("Clubs por contestar", m.open_clubs, m.open_clubs > 0),
   ].join("");
   $("bOffsets").textContent = m.pending_offsets || "";
+  $("bClubs").textContent = m.open_clubs || "";
   $("bTakedowns").textContent = m.open_takedowns || "";
   const LV = {beginner: "Principiante", amateur: "Amateur", pro: "Profesional"};
   const list = (o, names) => Object.keys(o).length ? Object.entries(o).map(([k, v]) => `<div class="row" style="justify-content:space-between"><span>${esc((names || {})[k] || k)}</span><b>${v}</b></div>`).join("") : `<span class="muted">—</span>`;
@@ -293,6 +302,26 @@ async function loadTakedowns() {
   };
 }
 
+const CL_MODE = {buy: "Comprar", rent: "Alquilar", unsure: "No lo sabe todavía"};
+async function loadClubs() {
+  const d = await api("GET", "/api/v1/admin/clubs");
+  $("clList").innerHTML = !d.requests.length ? "Todavía no hay ninguno." : d.requests.map((r) => `<div class="plan" style="margin-bottom:8px">
+    <div class="row" style="justify-content:space-between"><b>${esc(r.venue)} · ${esc(r.city)}</b>
+      <span class="${r.status === "open" ? "warn" : "muted"}">${r.status === "open" ? "Por contestar" : "Contestado"}</span></div>
+    <div>${esc(CL_MODE[r.mode] || r.mode)} · ${esc(fmtDate(r.created_at))}</div>
+    <div>${esc(r.name)} &lt;<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>&gt;${r.phone ? ` · ${esc(r.phone)}` : ""}</div>
+    <div class="hint">${[["Medidas", r.size], ["Programa", r.software], ["Fechas", r.dates]].filter((x) => x[1]).map((x) => `${x[0]}: ${esc(x[1])}`).join(" · ")}</div>
+    ${r.message ? `<div style="white-space:pre-wrap">${esc(r.message)}</div>` : ""}
+    <div class="row" style="margin-top:6px"><button data-club="${esc(r.id)}" data-to="${r.status === "open" ? "done" : "open"}">${r.status === "open" ? "Marcar como contestado" : "Volver a pendiente"}</button>
+      <button class="danger" data-club="${esc(r.id)}">Borrar</button></div></div>`).join("");
+  for (const b of $("clList").querySelectorAll("[data-club]")) b.onclick = async () => {
+    const url = `/api/v1/admin/clubs/${b.dataset.club}`;
+    if (!b.dataset.to && !confirm("¿Borrar esta petición? No se puede deshacer.")) return;
+    try { await (b.dataset.to ? api("POST", url, {status: b.dataset.to}) : api("DELETE", url)); await loadClubs(); loadMetrics(); }
+    catch (e) { say($("clMsg"), e.message, "err"); }
+  };
+}
+
 async function loadStages() {
   const d = await api("GET", "/api/v1/admin/stages");
   $("stList").innerHTML = !d.stages.length ? "Todavía no hay ninguno." : d.stages.map((x) => `<div class="plan row" style="margin-bottom:8px;align-items:flex-start">
@@ -347,7 +376,7 @@ $("prev").onclick = () => { PAGE = Math.max(0, PAGE - 1); loadUsers(); };
 $("next").onclick = () => { PAGE += 1; loadUsers(); };
 $("reload").onclick = () => loadMetrics();
 
-const TABS = ["metrics", "users", "founder", "offsets", "takedowns", "stages"];
+const TABS = ["metrics", "users", "founder", "offsets", "takedowns", "clubs", "stages"];
 function showTab() {
   const t = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "metrics";
   TABS.forEach(x => $(x).classList.toggle("on", x === t));
@@ -360,7 +389,7 @@ showTab();
 (async () => {
   try {
     ME = await api("GET", "/api/v1/me");
-    await Promise.all([loadMetrics(), loadUsers(), loadFounder(), loadOffsets(), loadTakedowns(), loadStages()]);
+    await Promise.all([loadMetrics(), loadUsers(), loadFounder(), loadOffsets(), loadTakedowns(), loadClubs(), loadStages()]);
   } catch (e) {
     if (e.status === 401) location.href = "/entrar";
     else say($("userMsg"), e.message, "err");

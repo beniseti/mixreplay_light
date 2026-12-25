@@ -1,0 +1,10 @@
+<!doctype html><body style="margin:0"><canvas id=c></canvas>
+<script type="importmap">{"imports":{"three":"/web/vendor/three/three.module.min.js"}}</script><script type="module">
+import{engine}from"./pt.js";import*as K from"./kit.js";import*as S from"./shots.js";
+await K.loadAll();const E={};
+const eng=(w,h)=>{const k=w+"x"+h;if(!E[k]){for(const q in E)delete E[q];const c=document.createElement("canvas");document.body.replaceChildren(c);E[k]=engine(c,w,h);if(window.scr)E[k].screen(window.scr)}return E[k]};
+import{booth}from"/web/gear-hd.js";
+window.setScreen=async(url)=>{let c;booth(2.5,.8,1.02,()=>{}).traverse(o=>{c=c||o.material?.map?.image});const i=new Image();i.src=url;await i.decode();const o=document.createElement("canvas");o.width=o.height=2048;const g=o.getContext("2d");g.drawImage(c,0,0,2048,2048);g.drawImage(i,0,0,2048,1280);window.scr=o}; // el portátil enseña el Configurador; los reproductores, su pantalla
+window.info=()=>Object.fromEntries(Object.entries(S).filter(([,v])=>v.scene).map(([k,v])=>[k,{size:v.size,layers:v.layers,to:v.to}]));
+window.shot=async(n,t,layer,spp,file,k=1)=>{const[w,h]=S[n].size.map(v=>Math.round(v*k));const r=eng(w,h),t0=performance.now(),i=r.load(S[n].scene(t,layer)),t1=performance.now();r.seed=Math.round(t*25)*4099;r.spp(spp);const d=r.read();await fetch("/put/"+file,{method:"POST",body:d.buffer});return[i.tris,i.lights,Math.round(t1-t0),Math.round(performance.now()-t1)]};
+document.title="ready"</script>

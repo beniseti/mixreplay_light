@@ -95,6 +95,10 @@
              border: 1px solid var(--ml-line); border-radius: var(--ml-radius); background: var(--ml-panel); font-size: 14px; }
   .vers dt { font-weight: 500; } .vers dd { margin: 0; color: var(--ml-muted); }
 
+  .clubs { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 72px); align-items: center; }
+  .clubs img { display: block; width: 100%; height: auto; border-radius: 12px; }
+  .clubs p:not(.kicker) { margin: 16px 0 0; color: var(--ml-muted); font-size: 17px; max-width: 34em; }
+
   .faq { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 56px; }
   .faq p { margin: 8px 0 0; color: var(--ml-muted); max-width: 52em; }
 
@@ -115,7 +119,7 @@
     .steps > div:last-child { border-bottom: 0; }
     .limits { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .shapes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-    .mods, .need, .faq { grid-template-columns: minmax(0, 1fr); }
+    .mods, .need, .faq, .clubs { grid-template-columns: minmax(0, 1fr); }
   }
   @media (max-width: 760px) { .fx { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .fx article:last-child:nth-child(odd) { grid-column: 1 / -1; } }
@@ -215,6 +219,17 @@
         <dt>VirtualDJ</dt><dd>En pruebas, con licencia Pro</dd></dl></details></div>
       <div><h3>El controlador Mixlight</h3><p>La placa montada, probada y con el programa cargado. Tiene 4 salidas para tiras y puedes juntar los controladores que necesites en la misma red.</p><p>Se une a la Wi-Fi de casa o, si no la encuentra, crea la suya, que admite hasta 8 controladores.</p></div>
       <div><h3>Tiras LED</h3><p>Tiras de 12 V cortadas a la medida de tu escenario, con su fuente. En la tienda eliges las tiras, el acabado y ves el precio.</p><p><a href="/mixlight/tienda/">Configurar el controlador</a> · <a href="/mixlight/guias/montar-barras-led/">Ver cómo se montan y se cuelgan</a></p></div>
+    </div>
+  </div>
+</section>
+
+<section id="clubs">
+  <div class="wrap clubs">
+    <a href="/mixlight/clubs/" aria-label="Instalación para clubs"><img src="/static/guides/clubs-noche.jpg?v=1" width="1280" height="720" loading="lazy" alt="Pista de un club con barras LED en el techo, las paredes y la cabina, en una simulación 3D"></a>
+    <div>
+      <p class="kicker">Para clubs</p><h2>Lo instalamos en tu sala</h2>
+      <p>Medimos el local, diseñamos las luces, las montamos, las probamos y enseñamos a tu equipo a usarlas. El equipo lo compras o lo alquilas.</p>
+      <div class="cta"><a class="btn btn-primary" href="/mixlight/clubs/">Ver cómo lo hacemos</a></div>
     </div>
   </div>
 </section>

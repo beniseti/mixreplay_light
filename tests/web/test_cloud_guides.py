@@ -62,6 +62,6 @@ def test_videos_are_served_by_ranges_and_nothing_else_is_reachable(client):
 
 
 def test_no_media_is_left_unused():
-    used = {u.rsplit("/", 1)[1].split("?")[0] for f in guides.FOLDER.glob("*.html")
+    used = {u.rsplit("/", 1)[1].split("?")[0] for f in guides.WEB.rglob("*.html")
             for u in media_urls(f.read_text(encoding="utf-8"))}
     assert {f.name for f in MEDIA.iterdir()} == used

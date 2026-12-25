@@ -104,7 +104,7 @@ def test_server_messages_have_translations():
 
 # ------------------------------------------------------------ parejas de traducción de las páginas
 PAGES = [(WEB / f"{n}.html", WEB / "i18n" / f"{n}.en.json") for n in ("landing", "entrar", "account", "gone", "admin",
-                                                                      "mixlight", "mixlight_diy", "mixlight_try")] + \
+                                                                      "mixlight", "mixlight_clubs", "mixlight_diy", "mixlight_try")] + \
         [(REVIEW / "review.html", REVIEW / "review.en.json")]
 
 # Palabras que delatan texto en español sin traducir (en el texto visible y en las cadenas del JS)
