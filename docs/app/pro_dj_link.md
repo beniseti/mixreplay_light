@@ -8,17 +8,25 @@ documentación pública de quienes han descifrado el protocolo (enlaces al final
 - Los reproductores conectados por cable de red (LINK) dicen qué tema tiene cada uno, por dónde va y a qué tempo.
 - **No hay que analizar el USB**: el análisis de Rekordbox (rejilla, frases y forma de onda) va grabado en el propio
   USB, y el reproductor deja leerlo por la red. Es el mismo que ya usa Mixlight.
-- **El ordenador de las luces no necesita Rekordbox.** Es más: en el mismo ordenador se estorban, porque los dos
-  quieren los mismos puertos de red (UDP 50000-50002).
+- **Rekordbox puede seguir en el ordenador** y también se entera de lo que pasa en los reproductores (apartado
+  siguiente). Es lo que prefiere el usuario. Leer la red sin Rekordbox es la otra vía; las dos a la vez en el mismo
+  ordenador se estorban, porque quieren los mismos puertos (UDP 50000-50002), salvo escuchando con Npcap.
 - **No se transmite la posición de los faders ni los EQ.** La mesa solo dice si cada canal se oye o no («on air»).
   Hay que decidir de otra manera qué deck manda.
 
-## Dos situaciones distintas
+## Con Rekordbox en el ordenador de la sala
 
-| Cómo se pincha | Quién sabe lo que suena | Mixlight |
+| Cómo se pincha | Qué sabe Rekordbox | Mixlight |
 |---|---|---|
-| Rekordbox en el ordenador (modo Performance), con controladora, con o sin pantalla | Rekordbox: los equipos son mandos y pantallas | Como hoy, leyendo Rekordbox. Con CDJ y mesa aparte, falta comprobar si se leen los faders |
-| USB en los reproductores, unidos por LINK | Los reproductores | Hoy, solo el modo micrófono. Con lo de este documento, espectáculo completo |
+| **Modo Performance**: controladora, o CDJ por USB al ordenador, con o sin pantalla | Todo: los decks son suyos y las pantallas repiten lo que hace | Como hoy. Los temas de un USB abierto en ese Rekordbox no están en su biblioteca: hoy, efecto básico. Con mesa aparte, falta ver si se leen los faders |
+| **CDJ con su USB, unidos por LINK**, y Rekordbox en iluminación → pestaña «PRO DJ LINK LIGHTING» | Por cada reproductor: si suena, su frase y si se oye por la mesa; y elige solo cuál manda | Por probar: leerlo de la memoria de Rekordbox. Son otros datos que los de los decks, así que hay que calibrarlos con un CDJ delante |
+| **LINK EXPORT**: los CDJ cargan temas de la biblioteca del ordenador | Sirve los temas; el manual no dice qué muestra de cada reproductor | Por probar |
+
+La pestaña está en la guía oficial de iluminación (7.2.19, capítulo 11): se activa en Preferencias → Extensiones →
+Iluminación → «Use PRO DJ LINK Lighting». La frase la manda el reproductor, así que **no hay que analizar el USB**; el
+tema tiene que llevar el análisis de frases hecho en Rekordbox. Un moderador del foro de Pioneer decía que solo
+funciona con CDJ-3000, y otros lo han visto con la OPUS-QUAD. No está comprobado que Rekordbox guarde en memoria la
+posición y qué tema es, que es lo que necesita Mixlight.
 
 ## Qué se recibe por la red
 
@@ -78,6 +86,11 @@ En la sala: el ordenador de Mixlight va por cable al switch de los reproductores
 
 ## Orden propuesto
 
+0. **Primero, con Rekordbox:** (a) ya, sin CDJ: abrir un USB en Rekordbox, cargar un tema suyo y ver qué lee la app;
+   (b) con un CDJ-3000 por LINK y la pestaña de iluminación: ver si están en memoria el tema, la posición y «on air».
+   Si (b) sale bien, lo de abajo no hace falta para los CDJ-3000. Si no, o para otros modelos:
+
+
 1. Lectura de paquetes, NFS y `export.pdb`, con pruebas y un simulador de CDJ (hay uno en Python, Deckbench, Apache 2.0;
    no simula el USB). No hace falta ningún equipo.
 2. Lectura directa de un USB pinchado en el ordenador. Sirve para los de un DJ en el Rekordbox de la sala y para la OPUS-QUAD.
@@ -91,4 +104,5 @@ En la sala: el ordenador de Mixlight va por cable al switch de los reproductores
 - [prolink-monitor](https://github.com/fidow/prolink-monitor): XDJ-AZ en Windows; los faders no se transmiten.
 - [OPUS-QUAD](https://github.com/kyleawayan/opus-quad-pro-dj-link-analysis).
 - [Deckbench](https://github.com/commit-collective/deckbench): simulador.
+- [Guía de iluminación de Rekordbox 7.2.19](https://cdn.rekordbox.com/files/20260825084250/rekordbox-7219_lighting_operation_guide_EN.pdf) (capítulo 11) y [hilo del foro sobre CDJ-3000](https://community.pioneerdj.com/hc/en-us/community/posts/22977958712985).
 - [Equipos con LINK](https://rekordbox.com/en/support/faq/connecting-to-dj-units/) (rekordbox.com; la tabla es de la app para móvil).
