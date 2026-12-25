@@ -11,6 +11,7 @@ con Bambu Studio. **Una pieza nueva en la tienda necesita aquí su caso**, y su 
 from __future__ import annotations
 
 import json
+import re
 from functools import lru_cache
 from pathlib import Path
 
@@ -55,8 +56,6 @@ SHAPES = {"line": "recta", "vline": "vertical", "arc": "arco", "circle": "círcu
 NOTES = {
     "no_piece": ("Tira {n}: esta forma o medida no sale con las piezas de 15 cm; su estructura no está en la lista.",
                  "Strip {n}: this shape or size can't be made with the 15 cm pieces; its frame isn't on the list."),
-    "no_sleeve": ("Tira {n}: {k} de sus juntas unen dos curvas y van sin manguito de refuerzo: no hay pieza para ellas.",
-                  "Strip {n}: {k} of its joints link two curves and have no reinforcing sleeve: there is no piece for them."),
     "no_time": ("Sin tiempo de impresión: {ids}. Hay que laminarlas (cloud/tools/slice_print_pieces.py).",
                 "No print time for: {ids}. They need slicing (cloud/tools/slice_print_pieces.py)."),
 }
@@ -125,22 +124,23 @@ def _modules(strip: dict, row: dict) -> tuple[list[str], bool] | None:
     return None                             # figura dibujada en el simulador
 
 
-def _sleeves(mods: list[str], closed: bool) -> tuple[list[str], int]:
-    """(manguitos que refuerzan las juntas de una barra con curvas o en zigzag, juntas que se quedan sin él).
+def _sleeves(mods: list[str], closed: bool) -> list[str]:
+    """Manguitos que refuerzan las juntas de una barra con curvas o en zigzag. Entre dos rectas no se pone.
 
-    El de una curva es mitad recto y mitad curvo, y A y B son uno el espejo del otro: comprobado sobre los STL, A
-    va a la entrada de una curva a la derecha y a la salida de una a la izquierda. Entre dos rectas no se pone."""
-    out, bare = [], 0
+    De curva a curva, el nombre dice dónde empieza y dónde acaba (``manguito_45der_a_90izq``). De recta a curva, A y
+    B son uno el espejo del otro: A va a la entrada de una curva a la derecha y a la salida de una a la izquierda.
+    Comprobado encajando los STL en cada junta."""
+    out = []
     for a, b in zip(mods, mods[1:] + mods[:1] if closed else mods[1:]):
         bent = [m for m in (a, b) if m.startswith("curva")]
         if {a, b} == {"zig", "zag"}:
             out.append(f"manguito_{a}_a_{b}")
         elif len(bent) == 2:
-            bare += 1
+            out.append("manguito_" + "_a_".join(m[5:].replace("_derecha", "der").replace("_izquierda", "izq") for m in bent))
         elif bent:
             name, hand = bent[0].split("_")
             out.append(f"manguito_{name}_" + ("A" if (hand == "derecha") == (bent[0] == b) else "B"))
-    return out, bare
+    return out
 
 
 def _bar(mods: list[str], closed: bool) -> list[str]:
@@ -161,7 +161,7 @@ def _bar(mods: list[str], closed: bool) -> list[str]:
             out.append(f"difusor_solape_{m}")
     if tail < len(mods):
         out += ["difusor_solape_medio", *["difusor_solape_recto"] * (len(mods) - tail - 1), "difusor_solape_medio_final"]
-    return out + _sleeves(mods, closed)[0]
+    return out + _sleeves(mods, closed)
 
 
 def strip_pieces(strip: dict, row: dict) -> tuple[list[str], bool]:
@@ -198,6 +198,10 @@ def label(piece: str, lang: str = "es") -> str:
     i = 1 if lang == "en" else 0
     if piece in LABELS:
         return LABELS[piece][i]
+    if m := re.fullmatch(r"manguito_(\d\d)(der|izq)_a_(\d\d)(der|izq)", piece):
+        side = {"der": ("derecha", "right"), "izq": ("izquierda", "left")}
+        return ("Manguito de refuerzo, de curva de {}° {} a {}° {}", "Reinforcing sleeve, {}° {} curve to {}° {}")[i].format(
+            m[1], side[m[2]][i], m[3], side[m[4]][i])
     if piece.startswith(("letra_", "difusor_")) and piece.count("_") == 1:
         kind, ch = piece.split("_")
         ch = next((c for c, n in CHAR_FILE.items() if n == ch), ch)
@@ -219,9 +223,6 @@ def plan(layout, result: dict, lang: str = "es") -> dict:
         pieces, missing = strip_pieces(strip, row)
         if missing:
             notes.append(NOTES["no_piece"][i].format(n=row["index"]))
-        bare = _sleeves(*(_modules(strip, row) or ([], False)))[1] if row.get("printed") else 0
-        if bare:
-            notes.append(NOTES["no_sleeve"][i].format(n=row["index"], k=bare))
         for p in pieces:
             count[p] = count.get(p, 0) + 1
             if row["index"] not in where.setdefault(p, []):

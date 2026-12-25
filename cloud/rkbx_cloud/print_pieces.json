@@ -433,6 +433,150 @@
    "min": 63.2,
    "g": 40.7
   },
+  "manguito_22der_a_22der": {
+   "min": 30.9,
+   "g": 9.2
+  },
+  "manguito_22der_a_22izq": {
+   "min": 30.1,
+   "g": 9.2
+  },
+  "manguito_22der_a_45der": {
+   "min": 31.1,
+   "g": 9.1
+  },
+  "manguito_22der_a_45izq": {
+   "min": 30.5,
+   "g": 9.3
+  },
+  "manguito_22der_a_90der": {
+   "min": 31.5,
+   "g": 9.0
+  },
+  "manguito_22der_a_90izq": {
+   "min": 31.3,
+   "g": 9.2
+  },
+  "manguito_22izq_a_22der": {
+   "min": 30.1,
+   "g": 9.2
+  },
+  "manguito_22izq_a_22izq": {
+   "min": 30.7,
+   "g": 9.2
+  },
+  "manguito_22izq_a_45der": {
+   "min": 30.5,
+   "g": 9.2
+  },
+  "manguito_22izq_a_45izq": {
+   "min": 31.0,
+   "g": 9.2
+  },
+  "manguito_22izq_a_90der": {
+   "min": 31.4,
+   "g": 9.2
+  },
+  "manguito_22izq_a_90izq": {
+   "min": 31.5,
+   "g": 9.1
+  },
+  "manguito_45der_a_22der": {
+   "min": 31.1,
+   "g": 9.1
+  },
+  "manguito_45der_a_22izq": {
+   "min": 30.4,
+   "g": 9.1
+  },
+  "manguito_45der_a_45der": {
+   "min": 31.3,
+   "g": 9.0
+  },
+  "manguito_45der_a_45izq": {
+   "min": 29.9,
+   "g": 9.1
+  },
+  "manguito_45der_a_90der": {
+   "min": 31.7,
+   "g": 9.1
+  },
+  "manguito_45der_a_90izq": {
+   "min": 30.7,
+   "g": 9.2
+  },
+  "manguito_45izq_a_22der": {
+   "min": 30.3,
+   "g": 9.1
+  },
+  "manguito_45izq_a_22izq": {
+   "min": 31.0,
+   "g": 9.1
+  },
+  "manguito_45izq_a_45der": {
+   "min": 29.9,
+   "g": 9.1
+  },
+  "manguito_45izq_a_45izq": {
+   "min": 31.2,
+   "g": 9.1
+  },
+  "manguito_45izq_a_90der": {
+   "min": 30.8,
+   "g": 9.2
+  },
+  "manguito_45izq_a_90izq": {
+   "min": 31.6,
+   "g": 9.1
+  },
+  "manguito_90der_a_22der": {
+   "min": 31.1,
+   "g": 9.0
+  },
+  "manguito_90der_a_22izq": {
+   "min": 30.6,
+   "g": 9.0
+  },
+  "manguito_90der_a_45der": {
+   "min": 31.3,
+   "g": 9.1
+  },
+  "manguito_90der_a_45izq": {
+   "min": 30.3,
+   "g": 9.0
+  },
+  "manguito_90der_a_90der": {
+   "min": 31.8,
+   "g": 9.2
+  },
+  "manguito_90der_a_90izq": {
+   "min": 29.6,
+   "g": 9.0
+  },
+  "manguito_90izq_a_22der": {
+   "min": 30.6,
+   "g": 9.0
+  },
+  "manguito_90izq_a_22izq": {
+   "min": 31.0,
+   "g": 9.1
+  },
+  "manguito_90izq_a_45der": {
+   "min": 30.2,
+   "g": 9.0
+  },
+  "manguito_90izq_a_45izq": {
+   "min": 31.3,
+   "g": 9.2
+  },
+  "manguito_90izq_a_90der": {
+   "min": 29.6,
+   "g": 9.0
+  },
+  "manguito_90izq_a_90izq": {
+   "min": 31.7,
+   "g": 9.2
+  },
   "manguito_curva22_A": {
    "min": 30.0,
    "g": 9.2

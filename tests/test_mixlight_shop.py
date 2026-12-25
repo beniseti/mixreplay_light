@@ -845,9 +845,10 @@ def test_print_plan_of_straight_and_column():
 
 
 def test_print_plan_of_shapes():
-    assert pieces_of({"shape": "circle", "length_cm": 120})[0] == {"curva45_derecha": 8, "difusor_solape_curva45_derecha": 8}
+    assert pieces_of({"shape": "circle", "length_cm": 120})[0] == {
+        "curva45_derecha": 8, "difusor_solape_curva45_derecha": 8, "manguito_45der_a_45der": 8}
     assert pieces_of({"shape": "arc", "bend": -90, "length_cm": 60})[0] == {
-        "curva22_izquierda": 4, "difusor_solape_curva22_izquierda": 4}
+        "curva22_izquierda": 4, "difusor_solape_curva22_izquierda": 4, "manguito_22izq_a_22izq": 3}
     assert pieces_of({"shape": "corner", "bend": 90, "split": .5, "length_cm": 60})[0] == {
         "vertical": 2, "vertical_final": 1, "esquina90_derecha": 1, "difusor_solape_recto": 2,
         "difusor_solape_esquina90_derecha_hueco": 1, "difusor_solape_esquina90_derecha_macho": 1,
@@ -858,7 +859,7 @@ def test_print_plan_of_shapes():
                                           {"kind": "curve", "deg": -90, "cm": 15}]}
     assert pieces_of(chain)[0] == {"curva45_derecha": 2, "vertical": 2, "curva90_izquierda": 1, "difusor_solape_recto": 2,
                                    "difusor_solape_curva45_derecha": 2, "difusor_solape_curva90_izquierda": 1,
-                                   "manguito_curva45_B": 1, "manguito_curva90_B": 1}
+                                   "manguito_45der_a_45der": 1, "manguito_curva45_B": 1, "manguito_curva90_B": 1}
     for odd in ({"shape": "corner", "bend": 60, "length_cm": 60}, {"shape": "arc", "bend": 180, "length_cm": 75},
                 {"shape": "path", "points": [[0, 0], [1, 0], [1, .4]]}):
         got, p = pieces_of(odd)
@@ -873,17 +874,17 @@ def test_print_plan_of_mounts_and_zigzag():
 
 
 def test_print_plan_of_sleeves():
-    """Manguitos de refuerzo: el lado (A o B) sale de encajar los STL en cada junta (25 diciembre 2026)."""
+    """Manguitos de refuerzo: cuál va en cada junta sale de encajar los STL (25 diciembre 2026)."""
     sleeves = lambda *mods, closed=False: print_plan._sleeves(list(mods), closed)  # noqa: E731
     for c in ("curva22", "curva45", "curva90"):
-        assert sleeves("vertical", c + "_derecha", "vertical") == ([f"manguito_{c}_A", f"manguito_{c}_B"], 0)
-        assert sleeves("vertical", c + "_izquierda", "vertical") == ([f"manguito_{c}_B", f"manguito_{c}_A"], 0)
-    assert sleeves("curva45_derecha", "esquina90_derecha", "vertical") == (["manguito_curva45_B"], 0)   # la esquina acaba recta
-    assert sleeves("vertical", "vertical") == ([], 0)
-    assert sleeves("curva45_derecha", "curva45_derecha", closed=True) == ([], 2)       # no hay pieza de curva con curva
-    _, p = pieces_of({"shape": "circle", "length_cm": 120})
-    assert len(p["notes"]) == 1 and "8 de sus juntas" in p["notes"][0]
-    assert not pieces_of({"shape": "arc", "bend": 90, "length_cm": 15})[1]["notes"]
+        assert sleeves("vertical", c + "_derecha", "vertical") == [f"manguito_{c}_A", f"manguito_{c}_B"]
+        assert sleeves("vertical", c + "_izquierda", "vertical") == [f"manguito_{c}_B", f"manguito_{c}_A"]
+    assert sleeves("curva45_derecha", "esquina90_derecha", "vertical") == ["manguito_curva45_B"]   # la esquina acaba recta
+    assert sleeves("vertical", "vertical") == []
+    assert sleeves("curva22_derecha", "curva90_izquierda") == ["manguito_22der_a_90izq"]            # dónde empieza y dónde acaba
+    assert sleeves("curva90_izquierda", "curva22_derecha") == ["manguito_90izq_a_22der"]
+    assert sleeves("curva45_derecha", "curva45_derecha", closed=True) == ["manguito_45der_a_45der"] * 2
+    assert print_plan.label("manguito_22der_a_90izq") == "Manguito de refuerzo, de curva de 22° derecha a 90° izquierda"
 
 
 def test_print_plan_from_real_quotes():
@@ -894,7 +895,8 @@ def test_print_plan_from_real_quotes():
     assert pieces_of({"shape": "zigzag", "length_cm": 75, "bend": -45})[0] == {
         "zag": 3, "zig": 2, "difusor_zigzag_A": 6, "difusor_zigzag_B": 4, "manguito_zag_a_zig": 2, "manguito_zig_a_zag": 2}
     ring = {"shape": "circle", "length_cm": 60, "piece_deg": 90}
-    assert pieces_of(ring)[0] == {"curva90_derecha": 4, "difusor_solape_curva90_derecha": 4}
+    assert pieces_of(ring)[0] == {
+        "curva90_derecha": 4, "difusor_solape_curva90_derecha": 4, "manguito_90der_a_90der": 4}
     assert pieces_of({"shape": "arc", "bend": -90, "length_cm": 15})[0] == {
         "curva90_izquierda": 1, "difusor_solape_curva90_izquierda": 1}
     assert set(print_plan.MOUNTS) == set(sp.MOUNTS)
@@ -905,7 +907,7 @@ def test_print_plan_from_real_quotes():
             strip = {**strip, "mount": mount}
             for only in ({}, ONLY):
                 got, p = pieces_of(strip, **only)
-                assert got[piece] == qty and len(p["notes"]) == (strip["shape"] == "circle" if "shape" in strip else 0), (strip, only)
+                assert got[piece] == qty and not p["notes"], (strip, only)
                 r = sp.quote({"strips": [strip]}, only or None, settings())
                 assert line(r, "mount:" + mount)["qty"] == qty                      # las mismas que se cobran
     assert "gancho" not in pieces_of({"length_cm": 60, "mount": "hook", "finish": "aluminium"})[0]
@@ -928,6 +930,8 @@ def test_every_printed_piece_has_its_time_and_name():
     ids |= {f"{pre}{c}_{s}" for c in print_plan.CURVES.values() for s in sides for pre in ("", "difusor_solape_")}
     ids |= {f"esquina90_{s}" for s in sides} | {f"difusor_solape_esquina90_{s}_{e}" for s in sides for e in ("hueco", "macho")}
     ids |= {f"manguito_{c}_{e}" for c in print_plan.CURVES.values() for e in "AB"}
+    ends = [c[5:] + s for c in print_plan.CURVES.values() for s in ("der", "izq")]
+    ids |= {f"manguito_{a}_a_{b}" for a in ends for b in ends}
     ids |= {k for k in print_plan.LABELS if not re.search(r"(curva\d\d|esquina90)$", k)}
     assert not ids - set(known)
     for p in ids:
