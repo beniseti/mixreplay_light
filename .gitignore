@@ -7,10 +7,19 @@ build/
 dist/
 .pytest_cache/
 .mypy_cache/
-history/*.json
+# Grabaciones del usuario
+history/*
 !history/.gitkeep
 tools/offset_detect/out/
-data/offsets/*.candidates.json
+data/offsets/**/*.candidates.json
+data/offsets/**/*.mio.json
+
+# Efectos de luces por tema (los genera la app)
+data/lights/
+
+# Archivos sueltos y música de prueba: solo en este PC
+local/
+music_royalty_free/
 
 # PlatformIO
 esp32/rkbx_lights/.pio/
