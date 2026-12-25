@@ -302,6 +302,8 @@ def cmd_lights_find(cfg, args) -> int:
         net = {"home": "Wi-Fi de casa", "master": "maestra (crea RKBX-LUCES)",
                "client": "unida a la maestra"}.get(b.net, "Wi-Fi propia" if b.access_point else "")
         _out(f"  Placa {b.id}  ·  IP {b.ip}  ·  {b.host}  ·  {b.strips} tiras, {b.zones} zonas  ·  {net}")
+        if b.pixels:
+            _out(f"    Puntos de luz de cada tira: {', '.join(map(str, b.pixels))}")
     ctls = controllers_from(lc.layout, lc.esp32_ip)
     tx = UdpSender(lc.esp32_ip, lc.esp32_port, background=False, groups=controller_targets(ctls))
     for c, g in zip(ctls, tx.groups):

@@ -1155,6 +1155,9 @@ def test_discover_boards_and_send_by_id():
     board.close()
     assert found == [BoardInfo("a1b2c3", "127.0.0.1", "rkbx-luces-a1b2c3.local", 3, 9, False)]
     assert parse_reply(b"basura", "1.2.3.4") is None
+    # los programas nuevos dicen además cuántos puntos de luz tiene puestos cada tira
+    assert parse_reply(b'{"rkbx":"luces","id":"0a0b0c","strips":2,"px":[15,30]}', "x").pixels == (15, 30)
+    assert found[0].pixels == ()
     m = parse_reply(b'{"rkbx":"luces","id":"0a0b0c","ip":"192.168.4.1","ap":true,"net":"master"}', "x")
     c = parse_reply(b'{"rkbx":"luces","id":"0d0e0f","ip":"192.168.4.2","ap":false,"net":"client"}', "x")
     assert (m.net, m.access_point, c.net) == ("master", True, "client")

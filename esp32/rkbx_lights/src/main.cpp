@@ -36,6 +36,7 @@ static CRGB leds[rl::MAX_STRIPS][rl::MAX_PIXELS];
 static rl::RGB* ledPtrs[rl::MAX_STRIPS];
 static CLEDController* controllers[rl::MAX_STRIPS];
 static uint8_t hwPins[rl::MAX_STRIPS];      // pin de cada controlador creado al arrancar
+static uint16_t hwPixels[rl::MAX_STRIPS];   // luces que se le envían ahora mismo a cada tira
 static int hwStrips = 0;                    // controladores creados (no se pueden quitar en marcha)
 static uint32_t restartAt = 0;              // reinicio pendiente para aplicar pines nuevos
 static const uint8_t kDefaultPins[rl::MAX_STRIPS] = DEFAULT_PINS;
@@ -280,11 +281,14 @@ static int savedPercent(const char* key) {
 
 static int boardInfo(char* buf, size_t size) {
   IPAddress ip = stationMode ? WiFi.localIP() : WiFi.softAPIP();
+  char px[rl::MAX_STRIPS * 5 + 1] = "";       // luces de cada tira: «15,15,15,15»
+  for (int s = 0, k = 0; s < engine.stripCount() && k < (int)sizeof(px); ++s)
+    k += snprintf(px + k, sizeof(px) - k, s ? ",%d" : "%d", engine.layout()[s].pixels);
   int n = snprintf(buf, size,
                    "{\"rkbx\":\"luces\",\"id\":\"%s\",\"host\":\"%s.local\",\"ip\":\"%u.%u.%u.%u\","
-                   "\"strips\":%d,\"zones\":%d,\"zone0\":%d,\"ap\":%s,\"net\":\"%s\",\"mic\":%s,"
+                   "\"strips\":%d,\"px\":[%s],\"zones\":%d,\"zone0\":%d,\"ap\":%s,\"net\":\"%s\",\"mic\":%s,"
                    "\"level\":%d,\"flash\":%d,\"recovered\":%lu,\"build\":\"%s\",\"ota\":\"%s\",\"stack\":%lu,\"up\":%lu}",
-                   boardId, hostName, ip[0], ip[1], ip[2], ip[3], engine.stripCount(),
+                   boardId, hostName, ip[0], ip[1], ip[2], ip[3], engine.stripCount(), px,
                    engine.localZoneCount(), engine.zone0(), stationMode ? "false" : "true",
                    netMode == NetMode::Home ? "home" : netMode == NetMode::Master ? "master" : "client",
                    micPresent ? "true" : "false", savedPercent("bright"), savedPercent("flashb"),
@@ -294,7 +298,7 @@ static int boardInfo(char* buf, size_t size) {
 }
 
 static void replyHello(AsyncUDPPacket& packet) {
-  char buf[448];
+  char buf[512];
   int n = boardInfo(buf, sizeof(buf));
   if (n > 0) packet.write(reinterpret_cast<const uint8_t*>(buf), (size_t)n);
 }
@@ -310,7 +314,7 @@ static esp_err_t webPage(httpd_req_t* req) {
 }
 
 static esp_err_t webInfo(httpd_req_t* req) {
-  char buf[448];
+  char buf[512];
   int n = boardInfo(buf, sizeof(buf));
   httpd_resp_set_type(req, "application/json");
   return httpd_resp_send(req, buf, n);
@@ -674,9 +678,8 @@ static void showLeds() {
   const uint32_t mhz = getCpuFrequencyMhz();
   const uint32_t f = slowStrips ? 2 : 1;
   const uint32_t t0h = 320 * f * mhz / 1000, t1h = 640 * f * mhz / 1000, period = 1280 * f * mhz / 1000;
-  const rl::StripLayout* l = engine.layout();
-  for (int s = 0; s < hwStrips && s < engine.stripCount(); ++s) {
-    int n = l[s].pixels;
+  for (int s = 0; s < hwStrips; ++s) {
+    int n = hwPixels[s];
     const uint8_t* px = reinterpret_cast<const uint8_t*>(leds[s]);
     for (int i = 0; i < n; ++i)
       for (int k = 0; k < 3; ++k)
@@ -737,13 +740,21 @@ static void copyZoneSegs() {
   zoneSegsN = gn;
 }
 
+// Apaga todas las luces que se están usando. Hay que hacerlo ANTES de acortar una tira o de reiniciar con
+// otro montaje: una luz a la que ya no se le envía nada se queda con el último color hasta quitarle la corriente.
+static void allDark() {
+  for (int s = 0; s < rl::MAX_STRIPS; ++s) fill_solid(leds[s], rl::MAX_PIXELS, CRGB::Black);
+  showLeds();
+}
+
 // Aplica píxeles y partes al momento (los pines no cambian hasta reiniciar).
 static void useLayout() {
   int n = engine.stripCount();
   const rl::StripLayout* l = engine.layout();
-  for (int s = 0; s < rl::MAX_STRIPS; ++s) {
-    fill_solid(leds[s], rl::MAX_PIXELS, CRGB::Black);
-    if (s < hwStrips && controllers[s]) controllers[s]->setLeds(leds[s], s < n ? l[s].pixels : 1);
+  allDark();                                  // todavía con el largo anterior
+  for (int s = 0; s < hwStrips; ++s) {
+    hwPixels[s] = s < n ? l[s].pixels : 1;
+    if (controllers[s]) controllers[s]->setLeds(leds[s], hwPixels[s]);
   }
   copyZoneSegs();
   showLeds();
@@ -1302,6 +1313,7 @@ void loop() {
   printLog();
 
   if (restartAt && (int32_t)(now - restartAt) >= 0) {   // pines nuevos o red
+    allDark();                                // lo que ya no esté en el montaje nuevo no se queda encendido
     ota::beforeRestart();
     ESP.restart();
   }
