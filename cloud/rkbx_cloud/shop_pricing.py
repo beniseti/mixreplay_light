@@ -176,10 +176,11 @@ DEFAULT_SETTINGS: dict[str, Any] = {
         {"id": "psu-12v-60", "label": "Fuente de sobremesa 12 V · 60 W (5 A)",
          "label_en": "12 V desktop power supply · 60 W (5 A)",
          "volts": 12, "watts": 60, "cost": 16.0, "margin_pct": None, "price": None},
-        {"id": "psu-12v-80", "label": "Fuente de sobremesa 12 V · 80 W (6,67 A), clavija 5,5 × 2,5 mm",
-         "label_en": "12 V desktop power supply · 80 W (6.67 A), 5.5 × 2.5 mm plug",
+        {"id": "psu-12v-80", "label": "Fuente de sobremesa 12 V · 80 W (6,67 A), clavija 5,5 × 2,1 mm",
+         "label_en": "12 V desktop power supply · 80 W (6.67 A), 5.5 × 2.1 mm plug",
          "volts": 12, "watts": 80, "cost": 28.0, "margin_pct": None, "price": None,
-         "url": "https://www.jameco.com/z/GST90A12-P1M-MEAN-WELL-12-Volt-6670mA-80-Watt-3-Wire-Regulated-Switching-Desktop-Power-Adapter-2-5mm-Plug-Level-VI_2223460.html"},
+         # Mean Well GST90A12-P1J: la P1M, que es la de serie, lleva clavija de 2,5 mm y no vale para el jack de la placa
+         "url": "https://www.meanwell.com/Upload/PDF/GST90A/GST90A-SPEC.PDF"},
         {"id": "psu-12v-100", "label": "Fuente 12 V · 100 W (8,5 A)", "label_en": "12 V power supply · 100 W (8.5 A)",
          "volts": 12, "watts": 100, "cost": 19.0, "margin_pct": None, "price": None},
         {"id": "psu-12v-150", "label": "Fuente 12 V · 150 W (12,5 A)", "label_en": "12 V power supply · 150 W (12.5 A)",
@@ -234,6 +235,11 @@ def _num(v, default=None):
     return f
 
 
+def _wrong_plug(psu: Any) -> bool:
+    """La fuente de 80 W como venía hasta el 25 diciembre 2026: con la clavija de 2,5 mm (GST90A12-P1M)."""
+    return isinstance(psu, dict) and psu.get("id") == "psu-12v-80" and "GST90A12-P1M" in str(psu.get("url"))
+
+
 def _upgrade(data: dict) -> dict:
     """Versiones guardadas antes del 16 diciembre 2026: la placa pasa de 5 A a la de 150 W, y las de antes
     de calcular por metro reciben los perfiles nuevos; el resto de costes se conserva. Las de 120 y
@@ -259,6 +265,11 @@ def _upgrade(data: dict) -> dict:
         data = {**data, "parts": {**parts, labour["part"]: {**own, "own_work": True}}}
     if isinstance(board, dict) and "mic_part" not in board:
         data = {**data, "board": {**data["board"], "mic_part": "mic"}}
+    psus = data.get("psus")
+    if isinstance(psus, list) and any(_wrong_plug(p) for p in psus):
+        p80 = next(p for p in DEFAULT_SETTINGS["psus"] if p["watts"] == 80)
+        data = {**data, "psus": [{**p, **{k: p80[k] for k in ("label", "label_en", "url")}} if _wrong_plug(p) else p
+                                 for p in psus]}
     types = data.get("strip_types")
     gone = ("ws2811-12v-120", "ws2811-12v-144")
     if isinstance(types, list) and any(isinstance(t, dict) and t.get("id") in gone for t in types):

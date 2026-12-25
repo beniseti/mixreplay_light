@@ -837,6 +837,18 @@ def test_over_the_limit_cannot_be_saved(env):
     assert len(c.get("/mixlight/api/shop/quotes").json()["quotes"]) == 2
 
 
+def test_80w_supply_has_the_plug_of_the_board():
+    """La placa lleva jack de 5,5 × 2,1 mm: en los ajustes guardados se corrige la clavija y se conservan los precios."""
+    new = next(p for p in settings()["psus"] if p["id"] == "psu-12v-80")
+    assert "5,5 × 2,1 mm" in new["label"] and "5.5 × 2.1 mm" in new["label_en"] and "P1M" not in new["url"]
+    old = {**new, "label": "Fuente, clavija 5,5 × 2,5 mm", "label_en": "5.5 × 2.5 mm plug", "cost": 31.0, "price": 60.0,
+           "url": "https://www.jameco.com/z/GST90A12-P1M-MEAN-WELL.html"}
+    own = {**old, "url": "https://tienda.example/otra", "label": "La mía"}
+    saved = lambda p: next(x for x in settings(psus=[p])["psus"] if x["id"] == "psu-12v-80")
+    assert saved(old) == {**new, "cost": 31.0, "price": 60.0}
+    assert saved(own)["label"] == "La mía" and saved(own)["url"] == "https://tienda.example/otra"
+
+
 def test_example_stages_have_no_power_warnings():
     """Los escenarios de ejemplo se pueden comprar tal cual: ninguna tira ni controlador pasa de sus vatios."""
     st = settings()
