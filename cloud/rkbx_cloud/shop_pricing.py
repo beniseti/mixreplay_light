@@ -129,7 +129,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
                  "hook_grams": 3.1, "tilt15_grams": 4.3, "tilt30_grams": 6.0, "tilt45_grams": 6.9,
                  "tie_grams": 7.1, "mount_every_cm": 60.0,
                  # Manguito de refuerzo en cada unión: el mismo PVP (con IVA) sea cual sea (decisión del usuario,
-                 # 25 diciembre 2026; el importe, por confirmar). Gramos: de 9,0 a 10,4 según Bambu Studio
+                 # 25 diciembre 2026). Gramos: de 9,0 a 10,4 según Bambu Studio
                  "sleeve_grams": 10.0, "sleeve_price": 0.4,
                  "margin_pct": None, "price_per_m": None, "url": "",
                  # al vender solo los perfiles, puntos que se suman al margen (decisión del usuario, 24 dic 2026)
