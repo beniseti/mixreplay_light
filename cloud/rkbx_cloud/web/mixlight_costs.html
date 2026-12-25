@@ -569,7 +569,8 @@ function quoteDetail(q) {
     <h3>Artículos, coste y beneficio</h3>
     <div class="tablewrap"><table>${LINES_HEAD}<tbody>${r.lines.map((l) => lineRow(l)).join("") + lineRow(t, true)}</tbody></table></div>
     ${(r.warnings || []).map((w) => `<div class="warn">${esc(w.text)}</div>`).join("")}
-    <div class="row"><button type="button" data-sim>Abrir en el simulador</button>
+    <div class="row"><a class="btn" href="costes/hoja/${encodeURIComponent(q.id)}" target="_blank" rel="noopener">Hoja de montaje</a>
+      <button type="button" data-sim>Abrir en el simulador</button>
       <span class="muted small">El simulador lo calcula con los costes de ahora; este desglose, con los del día en que se guardó (v${q.settings_version}).</span></div></div>`;
 }
 function openInSim(q) {

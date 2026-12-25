@@ -7,6 +7,8 @@ pines (ESP32 DevKit de 38 pines en zócalos, 74AHCT125, una borna por tira). Mid
 - **Archivo para el fabricante:** [`pcb/luces_80w/mixlight_80w_gerbers.zip`](pcb/luces_80w/mixlight_80w_gerbers.zip)
 - Se genera con `python docs/src/pcb_luces_80w.py` (necesita `numpy` y `scipy`).
 
+- **Para montar y cablear:** [`corriente_mixlight.md`](corriente_mixlight.md) reúne todas las notas de corriente.
+
 ![Cara de arriba](pcb/luces_80w/luces_80w_top.png)
 
 ## Por qué 80 W

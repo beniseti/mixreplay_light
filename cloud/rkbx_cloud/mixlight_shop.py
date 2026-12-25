@@ -11,6 +11,7 @@ Rutas (``/en/…`` delante para inglés, ver :mod:`.i18n`):
   ``sessionStorage["mixlight.cart_layout"]`` (el editor de escenario guarda ahí el JSON de
   ``lights.layout`` y abre la tienda); si no, el de ejemplo. También se puede pegar o subir un JSON.
 - ``GET /mixlight/admin/costes``: panel de costes (solo ``is_admin``).
+- ``GET /mixlight/admin/costes/hoja/<id>``: hoja de montaje de un presupuesto (:mod:`.build_sheet`), para imprimirla.
 - API ``/mixlight/api/shop/…``: ``options``, ``example-layout``, ``quote`` (POST), ``quotes``
   (GET mías / POST guardar presupuesto), ``checkout`` (POST: 503, pago no disponible) y, para
   administradores, ``admin/settings`` (GET/PUT), ``admin/settings/<versión>/restore``,
@@ -32,7 +33,7 @@ from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, String, Text,
 from sqlalchemy.orm import Mapped, mapped_column
 from starlette.background import BackgroundTask
 
-from . import i18n, mail, print_plan, seo, shop_pricing
+from . import build_sheet, i18n, mail, print_plan, seo, shop_pricing
 from .db import AuthToken, Base, User, aware, new_id, utcnow
 from .security import token_hash
 from .mixlight_stages import text_block
@@ -175,38 +176,29 @@ def run_quote(layout, choices, settings) -> dict:
         raise ServiceError(400, exc.template, params=exc.params)
 
 
-def quote_mail(quote_id: str, email: str, note: str | None, layout: dict, result: dict, base_url: str) -> tuple[str, str]:
-    """(asunto, texto) del aviso de un presupuesto nuevo, con las piezas que hay que imprimir. Siempre en español."""
-    t, plan = result["totals"], print_plan.plan(layout, result)
+def doc_url(s) -> str:
+    return f"https://github.com/{s.offsets_github_repo}/blob/{s.offsets_github_ref}/docs/corriente_mixlight.md"
+
+
+def quote_mail(quote_id: str, email: str, note: str | None, layout: dict, result: dict, s) -> tuple[str, str, str]:
+    """(asunto, texto, HTML) del aviso de un presupuesto nuevo, con su hoja de montaje. Siempre en español."""
+    t = result["totals"]
     money = lambda v: f"{v:,.2f} €".replace(",", " ").replace(".", ",")  # noqa: E731
-    num = lambda v: f"{v:g}".replace(".", ",")  # noqa: E731
-    lines = [f"{email} ha guardado un presupuesto en la tienda.", "",
-             f"Total: {money(t['total'])} (IVA incluido)",
-             f"Coste: {money(t['cost_total'])} · Beneficio: {money(t['margin_total'])}"]
-    if text_block(note):
-        lines += ["", "Nota del cliente:", text_block(note)]
-    lines += ["", "LO QUE HA PEDIDO", "Solo los perfiles impresos" if result.get("only_profiles") else
-              f"{len(result['controllers'])} controlador(es) · {result['strip_type']['label']}"]
-    for s in result["strips"]:
-        what = f"texto «{s['text']}»" if s["shape"] == "text" else \
-            f"{print_plan.SHAPES.get(s['shape'], s['shape'])}, {num(s['length_cm'])} cm"
-        extra = "" if s["printed"] or s["shape"] == "text" else ", perfil de aluminio"
-        lines.append(f"- Tira {s['index']}: {what}{extra}"
-                     + (f" (controlador {s['controller']})" if s.get("controller") else ""))
-    lines += ["", f"PIEZAS QUE HAY QUE IMPRIMIR: {plan['qty']} · {print_plan.duration(plan['minutes'])} · {num(plan['grams'])} g"]
-    lines += [f"- {x['qty']} × {x['label']} [{x['id']}]" + ("" if x["min"] is None else
-              f": {print_plan.duration(x['total_min'])}, {num(x['total_g'])} g") for x in plan["items"]]
-    lines += plan["notes"]
-    lines += ["", f"Tiempo aproximado de una sola impresora ({plan['printer']}, {plan['preset']}), sin contar lo que "
-              "tarda en calentarse y nivelar en cada placa.", "",
-              f"Ver el desglose: {base_url}/mixlight/admin/costes#presupuesto-{quote_id}"]
-    return f"[Mixlight] Presupuesto nuevo: {money(t['total'])}, de {email}", "\n".join(lines)
+    panel = f"{s.base_url}/mixlight/admin/costes"
+    head = {"title": "Presupuesto", "level": 2, "table": None, "items": [], "check": False, "text": [
+        f"{email} ha guardado un presupuesto en la tienda.",
+        f"Total: {money(t['total'])} (IVA incluido)",
+        f"Coste: {money(t['cost_total'])} · Beneficio: {money(t['margin_total'])}",
+        f"Ver el desglose: {panel}#presupuesto-{quote_id}", f"Hoja para imprimir, sin precios: {panel}/hoja/{quote_id}"]}
+    sections = [head, *build_sheet.sheet(layout, result, text_block(note), doc_url(s))]
+    subject = f"[Mixlight] Presupuesto nuevo: {money(t['total'])}, de {email}"
+    return subject, build_sheet.as_text(sections), build_sheet.as_html(sections, subject)
 
 
 def notify_quote(s, *args) -> None:
     """Avisa por correo al administrador. Si falla no pasa nada: el presupuesto está guardado y sale en el panel."""
     try:
-        if not mail.send(s, s.support_email, *quote_mail(*args, s.base_url)):
+        if not mail.send(s, s.support_email, *quote_mail(*args, s)):
             log.warning("Presupuesto %s: no se pudo avisar por correo", args[0])
     except Exception:  # noqa: BLE001
         log.exception("Presupuesto %s: no se pudo preparar el aviso", args[0])
@@ -311,6 +303,24 @@ def register(app: FastAPI) -> None:
             if not user.is_admin:
                 return RedirectResponse(i18n.prefix() + "/mixlight/tienda/", status_code=303)
         return page("mixlight_costs.html", request, noindex=True)
+
+    @app.get("/mixlight/admin/costes/hoja/{quote_id}", response_class=HTMLResponse)
+    def quote_sheet(quote_id: str, request: Request):
+        """Lo mismo que llega por correo, sin precios. También de los presupuestos anteriores."""
+        with Session_() as db:
+            user = user_of(request, db, required=False)
+            if user is None:
+                return RedirectResponse(i18n.url("/entrar"), status_code=303)
+            require_admin(request, db)
+            q = db.get(ShopQuote, quote_id)
+            if q is None:
+                raise ServiceError(404, "Ese presupuesto no existe")
+            owner = db.get(User, q.user_id)
+            title = f"Hoja de montaje · {aware(q.created_at):%d/%m/%Y} · {owner.email if owner else ''}"
+            resp = HTMLResponse(build_sheet.as_html(build_sheet.sheet(q.layout, q.result, text_block(q.note), doc_url(s)), title))
+            resp.headers["X-Robots-Tag"] = "noindex, nofollow"
+            resp.headers["Cache-Control"] = "no-store"
+            return resp
 
     # ---------------------------------------------------------- API pública
     @app.get("/mixlight/api/shop/options")

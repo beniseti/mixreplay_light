@@ -16,12 +16,14 @@ def enabled(s: Settings) -> bool:
     return bool(s.smtp_host and s.smtp_from)
 
 
-def send(s: Settings, to: str, subject: str, body: str) -> bool:
+def send(s: Settings, to: str, subject: str, body: str, html: str | None = None) -> bool:
     if not enabled(s):
         return False
     msg = EmailMessage()
     msg["From"], msg["To"], msg["Subject"] = s.smtp_from, to, subject
     msg.set_content(body)
+    if html:
+        msg.add_alternative(html, subtype="html")
     try:
         with smtplib.SMTP(s.smtp_host, s.smtp_port, timeout=15) as smtp:
             smtp.starttls()

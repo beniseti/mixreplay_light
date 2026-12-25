@@ -1107,20 +1107,34 @@ def test_new_quote_is_mailed_with_its_pieces(env, monkeypatch):
     """Cada presupuesto nuevo avisa a soporte, con lo pedido y las piezas; al cliente no le llegan los costes."""
     from rkbx_cloud import mail
     sent = []
-    monkeypatch.setattr(mail, "send", lambda s, to, subject, body: sent.append((to, subject, body)) or True)
+    monkeypatch.setattr(mail, "send", lambda s, to, subject, body, html=None: sent.append((to, subject, body, html)) or True)
     app, c = env
     login(app, c, "cliente@example.com")
     sent.clear()                                                            # el de confirmar la cuenta
     lay = {"strips": [{"length_cm": 75}, {"shape": "text", "text": "DJ"}]}
     r = c.post("/en/mixlight/api/shop/quotes", json={"layout": lay, "note": "Para abril"}, headers=H)
     assert r.status_code == 201 and "cost_total" not in r.text
-    (to, subject, body), = sent
+    (to, subject, body, html), = sent
     assert to == app.state.settings.support_email and "cliente@example.com" in subject and "\n" not in subject
     for text in ("Para abril", "Tira 1: recta, 75 cm", "texto «DJ»", "- 4 × Módulo recto [vertical]", "Letra «D»", "Beneficio",
+                 "TIRA LED: ", "CABLES: ", "[ ] ", "docs/corriente_mixlight.md",
                  f"/mixlight/admin/costes#presupuesto-{r.json()['id']}"):
         assert text in body, text
+    assert "4 × Módulo recto [vertical]" in html and "☐ " in html and "Beneficio" in html
+    # La misma hoja en el panel, sin precios y solo para administradores
+    page = f"/mixlight/admin/costes/hoja/{r.json()['id']}"
+    assert c.get(page).status_code == 403
+    c.cookies.clear()
+    assert c.get(page, follow_redirects=False).status_code == 303
+    login(app, c, "jefe@example.com", admin=True)
+    got = c.get(page)
+    assert got.status_code == 200 and "Para abril" in got.text and "Beneficio" not in got.text and "noindex" in got.headers["x-robots-tag"]
+    assert c.get(page + "x").status_code == 404
+    c.cookies.clear()
+    assert c.post("/api/v1/auth/login", json={"email": "cliente@example.com", "password": "secreto123"}, headers=H).status_code == 200
+    sent.clear()
     # Lo que no se guarda no avisa, y si el correo falla el presupuesto se guarda igual
-    assert c.post("/mixlight/api/shop/quotes", json={"layout": {}}, headers=H).status_code == 400 and len(sent) == 1
+    assert c.post("/mixlight/api/shop/quotes", json={"layout": {}}, headers=H).status_code == 400 and not sent
 
     def broken(*_a):
         raise OSError("sin red")

@@ -204,5 +204,6 @@
   ">Tiempo ud.</th><th class=\"num\">Tiempo</th>": ">Time each</th><th class=\"num\">Time</th>",
   "Tiempo aproximado de una sola impresora, laminado con Bambu Studio:": "Approximate time on a single printer, sliced with Bambu Studio:",
   "No cuenta lo que tarda en calentarse y nivelar en cada placa.": "It doesn't count heating up and levelling for each plate.",
-  "Piezas que hay que imprimir": "Pieces to print"
+  "Piezas que hay que imprimir": "Pieces to print",
+  ">Hoja de montaje</a>": ">Build sheet (in Spanish)</a>"
 }
