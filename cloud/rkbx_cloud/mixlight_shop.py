@@ -365,8 +365,8 @@ def register(app: FastAPI) -> None:
             resp.background = BackgroundTask(notify_quote, s, q.id, user.email, q.note, q.layout, q.result)
             return resp
 
-    def quote_json(q: ShopQuote, admin: bool, email: str | None = None) -> dict:
-        res = q.result if admin else shop_pricing.public_view(q.result)
+    def quote_json(q: ShopQuote, admin: bool, email: str | None = None, st: dict | None = None) -> dict:
+        res = shop_pricing.with_own_work(q.result, st) if admin and st else q.result if admin else shop_pricing.public_view(q.result)
         out = {"id": q.id, "created_at": aware(q.created_at).isoformat(), "status": q.status,
                "settings_version": q.settings_version, "total": q.total, "note": q.note,
                "strips": len(res.get("strips", [])), "result": res}
@@ -441,7 +441,8 @@ def register(app: FastAPI) -> None:
             if q is None:
                 raise ServiceError(404, "Ese presupuesto no existe")
             user = db.get(User, q.user_id)
-            return api({**quote_json(q, admin=True, email=user.email if user else None), "layout": q.layout,
+            return api({**quote_json(q, admin=True, email=user.email if user else None,
+                                       st=current_settings(db)[1]), "layout": q.layout,
                         "client": shop_pricing.public_view(q.result),
                         "print": print_plan.plan(q.layout, q.result, i18n.current())})
 
@@ -454,4 +455,5 @@ def register(app: FastAPI) -> None:
                               .order_by(ShopQuote.created_at.desc()).limit(200)).all()
             emails = dict(db.execute(select(User.id, User.email)
                                      .where(User.id.in_({q.user_id for q in rows}))).all()) if rows else {}
-            return api({"quotes": [quote_json(q, admin=True, email=emails.get(q.user_id)) for q in rows]})
+            st = current_settings(db)[1]
+            return api({"quotes": [quote_json(q, admin=True, email=emails.get(q.user_id), st=st) for q in rows]})

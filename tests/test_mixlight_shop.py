@@ -59,7 +59,7 @@ def test_simple_strip_by_hand():
     assert line(r, "part:board")["total"] == round(16.5 * 1.5 * 1.2, 2)
     # 25 g cada 15 cm, 20 €/kg, en piezas enteras: 100 cm → 7 piezas
     assert line(r, "printed")["total"] == round(25 / 15 * 100 * 20 / 1000 * 1.5 * 1.2 * 1.05, 2)
-    assert line(r, "sleeves")["qty"] == 6 and line(r, "sleeves")["total"] == round(6 * .4, 2)      # 7 piezas, 6 uniones
+    assert line(r, "sleeves")["qty"] == 6 and line(r, "sleeves")["total"] == round(6 * .7, 2)      # 7 piezas, 6 uniones
     s = r["strips"][0]
     assert (s["leds"], s["pixels"], s["length_cm"]) == (60, 20, 100.0)
     assert r["totals"]["total"] == round(sum(x["total"] for x in r["lines"]), 2)
@@ -183,10 +183,10 @@ def test_old_layouts_and_settings_keep_their_price():
     r = sp.quote(lay, None, st)
     # rectas de 5, 7 (100 cm) y 2 y 4 piezas (arco y esquina) y, cerrados, círculo de 8 y marco de 16
     assert line(r, "sleeves")["qty"] == 4 + 6 + 8 + 16 + 1 + 3
-    assert r["totals"]["total"] == pytest.approx(360.9 + 38 * .4)
+    assert r["totals"]["total"] == pytest.approx(360.9 + 38 * .7)
     r = sp.quote(sp.EXAMPLE_LAYOUT, None, st)
     assert line(r, "sleeves")["qty"] == sum(s["sleeves"] for s in r["strips"]) == 17
-    assert r["totals"]["total"] == pytest.approx(176.53 + 17 * .4)
+    assert r["totals"]["total"] == pytest.approx(176.53 + 17 * .7)
 
 
 def test_drawn_figure():
@@ -574,6 +574,35 @@ def test_letter_price():
     assert row["unit_price"] == 7.5 and row["total"] == 45.0 and row["unit_cost"] == 2.9
 
 
+def test_own_work_is_all_profit():
+    """La preparación la hace el usuario: su coste pone el precio, pero no se resta (decisión del 25 diciembre 2026)."""
+    st = settings()
+    st["parts"]["labour_strip"]["margin_pct"] = 30.0            # como lo tiene él en el panel
+    lay = {"strips": [{"length_cm": 75}] * 3}
+    r = sp.quote(lay, None, sp.validate_settings(st))
+    x = line(r, "part:labour_strip")
+    assert (x["qty"], x["total"], x["net_total"], x["margin_total"]) == (3, 18.87, 15.6, 15.6)
+    assert x["own_work"] and x["cost_total"] == x["unit_cost"] == 0 and x["margin_pct"] is None
+    assert not line(r, "part:cable")["own_work"]
+    # sin la marca, como antes: el cliente paga lo mismo y solo cambian el coste y el beneficio
+    st["parts"]["labour_strip"]["own_work"] = False
+    before = sp.quote(lay, None, sp.validate_settings(st))
+    assert line(before, "part:labour_strip")["margin_total"] == 3.6
+    assert before["totals"]["total"] == r["totals"]["total"] and sp.public_view(before) == sp.public_view(r)
+    assert r["totals"]["margin_total"] == pytest.approx(before["totals"]["margin_total"] + 12)
+    assert "own_work" not in json.dumps(sp.public_view(r))
+    # ajustes y presupuestos guardados antes de la marca
+    old = copy.deepcopy(sp.DEFAULT_SETTINGS)
+    del old["parts"]["labour_strip"]["own_work"]
+    assert sp.validate_settings(old) == settings()
+    for x in before["lines"]:
+        del x["own_work"]
+    shown = sp.with_own_work(before, settings())
+    assert shown["totals"] == r["totals"] and line(shown, "part:labour_strip")["margin_total"] == 15.6
+    assert line(before, "part:labour_strip")["margin_total"] == 3.6         # lo guardado no se toca
+    assert sp.with_own_work(r, settings()) is r
+
+
 def test_settings_saved_before_letters_are_kept():
     old = copy.deepcopy(sp.DEFAULT_SETTINGS)
     for k in ("letter_grams", "letter_diffuser_grams", "letter_price"):
@@ -670,6 +699,21 @@ def test_admin_sees_a_quote_in_full(env):
     t = q["result"]["totals"]
     assert q["client"]["total"] == t["total"] == q["total"] and abs(t["net_total"] - t["cost_total"] - t["margin_total"]) < 0.05
     assert "part:mic" in [x["key"] for x in q["result"]["lines"]]
+    # guardado antes de contar aparte el trabajo propio: la preparación sale entera como beneficio, también en la lista
+    from rkbx_cloud.mixlight_shop import ShopQuote
+    with app.state.sessionmaker() as db:
+        row = db.get(ShopQuote, qid)
+        st = settings()
+        st["parts"]["labour_strip"]["own_work"] = False
+        old = sp.quote(lay, None, st)
+        for x in old["lines"]:
+            del x["own_work"]
+        row.result = old
+        db.commit()
+    seen = c.get(f"/mixlight/api/shop/admin/quotes/{qid}").json()["result"]
+    x = line(seen, "part:labour_strip")
+    assert x["margin_total"] == x["net_total"] > 0 and seen["totals"] == t
+    assert c.get("/mixlight/api/shop/admin/quotes").json()["quotes"][0]["result"]["totals"] == t
     assert q["print"]["items"] and q["print"]["minutes"] > 0          # piezas que hay que imprimir
     assert "print" not in c.get("/mixlight/api/shop/quotes").text
     assert c.get("/mixlight/api/shop/admin/quotes/nada").status_code == 404
@@ -915,7 +959,7 @@ def test_sleeves_have_one_fixed_price_and_match_what_is_printed():
             sold = [x for x in r["lines"] if x["key"] == "sleeves"]
             printed = sum(n for k, n in pieces_of(strip, **(only or {}))[0].items() if k.startswith("manguito_"))
             assert sum(x["qty"] for x in sold) == printed == qty == r["strips"][0]["sleeves"], (strip, only)
-            assert all(x["unit_price"] == (0.4 if not only else round(.4 + .2 * .2 * 1.21, 2)) for x in sold)
+            assert all(x["unit_price"] == (0.7 if not only else round(.7 + .2 * .2 * 1.21, 2)) for x in sold)
             public = sp.public_view(r)
             assert sum(x.get("sleeves", 0) for x in public["controllers"] + public["items"]) == qty
     # otro precio, o ninguno: entonces gramos × filamento y su margen, como lo demás

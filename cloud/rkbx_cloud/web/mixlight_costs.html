@@ -61,7 +61,7 @@
       <div class="tablewrap" id="tPsu"></div>
       <button type="button" data-add="psus">＋ Añadir fuente</button></section>
     <section class="panel"><h2>Artículos</h2>
-      <p class="muted small">Coste por unidad, metro o pedido. «Margen %» vacío = el general; «PVP fijo» (con IVA) tiene prioridad sobre el margen. «Dónde se compra» es el enlace a la tienda del artículo: solo lo ves tú.</p>
+      <p class="muted small">Coste por unidad, metro o pedido. «Margen %» vacío = el general; «PVP fijo» (con IVA) tiene prioridad sobre el margen. «Trabajo tuyo» = lo haces tú: su coste solo sirve para poner el precio y todo cuenta como beneficio. «Dónde se compra» es el enlace a la tienda del artículo: solo lo ves tú.</p>
       <div class="tablewrap" id="tParts"></div>
       <button type="button" data-add="parts">＋ Añadir artículo</button></section>
     <section class="panel"><h2>Gastos por pedido</h2><div class="row" id="orderParts"></div></section>
@@ -150,7 +150,7 @@
   <section id="quotes" class="pane panel" hidden>
     <h2>Presupuestos guardados</h2>
     <p class="muted small">Solicitudes de clientes (el pago aún no está activo). Clic en una fila para ver su desglose.</p>
-    <p class="muted small">Beneficio = precio sin IVA menos el coste de los artículos, antes de tus impuestos y de la comisión de cobro.</p>
+    <p class="muted small">Beneficio = precio sin IVA menos el coste de los artículos (tu trabajo no resta), antes de tus impuestos y de la comisión de cobro.</p>
     <div class="tablewrap"><table>
       <thead><tr><th>Fecha</th><th>Cliente</th><th>Tiras</th><th>Densidad</th><th>Perfil</th><th class="num">Total</th><th class="num">Coste</th><th class="num">Beneficio</th><th>Versión</th><th></th></tr></thead>
       <tbody id="quoteRows"></tbody>
@@ -217,7 +217,7 @@ const COLS = {
   psus: [["id", "Id", "text"], ["label", "Nombre", "text"], ["label_en", "Nombre (inglés)", "text"], ["volts", "V", "num"], ["watts", "W", "num"],
     ["cost", "Coste", "num"], ["margin_pct", "Margen %", "opt"], ["price", "PVP fijo", "opt"], ["url", "Dónde se compra", "url"]],
   parts: [["id", "Id", "text"], ["label", "Nombre", "text"], ["label_en", "Nombre (inglés)", "text"], ["unit", "Unidad", "unit"],
-    ["cost", "Coste", "num"], ["margin_pct", "Margen %", "opt"], ["price", "PVP fijo", "opt"], ["url", "Dónde se compra", "url"]],
+    ["cost", "Coste", "num"], ["own_work", "Trabajo tuyo", "bool"], ["margin_pct", "Margen %", "opt"], ["price", "PVP fijo", "opt"], ["url", "Dónde se compra", "url"]],
 };
 // Enlace de compra: el campo y un botón para abrirlo
 const urlCell = (v, attr = "") => `<input type="url" placeholder="https://…" ${attr} value="${esc(v || "")}" style="min-width:150px">` +
@@ -334,7 +334,7 @@ function fillSimSelects() {
 $("simRun").onclick = runSim;
 const pct = (v) => v === null || v === undefined ? "–" : v.toLocaleString(LOCALE) + " %";
 const lineRow = (l, b) => `<tr class="${l.margin_total < 0 ? "neg" : ""}">${b ? "<td><b>Total</b></td><td></td><td></td>" :
-  `<td>${/^https?:/i.test(l.url || "") ? `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)} ↗</a>` : esc(l.label)}</td><td class="num">${l.qty.toLocaleString(LOCALE)} ${esc(l.unit)}</td><td class="num">${money(l.unit_cost)}</td>`}
+  `<td>${/^https?:/i.test(l.url || "") ? `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)} ↗</a>` : esc(l.label)}</td><td class="num">${l.qty.toLocaleString(LOCALE)} ${esc(l.unit)}</td><td class="num">${l.own_work ? "trabajo tuyo" : money(l.unit_cost)}</td>`}
   <td class="num">${money(l.cost_total)}</td><td class="num">${money(l.total)}</td><td class="num">${money(l.net_total)}</td>
   <td class="num ${l.margin_total < 0 ? "neg" : "pos"}">${money(l.margin_total)}</td><td class="num">${pct(l.margin_pct)}</td></tr>`;
 async function runSim() {

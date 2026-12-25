@@ -129,8 +129,9 @@ DEFAULT_SETTINGS: dict[str, Any] = {
                  "hook_grams": 3.1, "tilt15_grams": 4.3, "tilt30_grams": 6.0, "tilt45_grams": 6.9,
                  "tie_grams": 7.1, "mount_every_cm": 60.0,
                  # Manguito de refuerzo en cada unión: el mismo PVP (con IVA) sea cual sea (decisión del usuario,
-                 # 25 diciembre 2026). Gramos: de 9,0 a 10,4 según Bambu Studio
-                 "sleeve_grams": 10.0, "sleeve_price": 0.4,
+                 # 25 diciembre 2026): 0,40 € de filamento y margen + 0,30 €
+                 # por la media hora de impresora. Gramos: de 9,0 a 10,4 según Bambu Studio
+                 "sleeve_grams": 10.0, "sleeve_price": 0.7,
                  "margin_pct": None, "price_per_m": None, "url": "",
                  # al vender solo los perfiles, puntos que se suman al margen (decisión del usuario, 24 dic 2026)
                  "only_margin_pct": 20.0},
@@ -151,7 +152,9 @@ DEFAULT_SETTINGS: dict[str, Any] = {
                   "unit": "m", "cost": 0.6, "margin_pct": None, "price": None},
         "labour_strip": {"label": "Preparación de la tira (corte, soldadura y prueba)",
                          "label_en": "Strip preparation (cutting, soldering and testing)",
-                         "unit": "ud", "cost": 4.0, "margin_pct": None, "price": None},
+                         "unit": "ud", "cost": 4.0, "margin_pct": None, "price": None,
+                         # lo hace el usuario: su coste solo sirve para poner el precio (25 diciembre 2026)
+                         "own_work": True},
         "shipping": {"label": "Envío", "label_en": "Shipping",
                      "unit": "pedido", "cost": 5.5, "margin_pct": None, "price": 6.9},
         # Coste y margen dados por el usuario (23 diciembre 2026)
@@ -241,6 +244,10 @@ def _upgrade(data: dict) -> dict:
     if isinstance(parts, dict) and not (isinstance(board, dict) and "mic_part" in board):
         # guardados antes de vender el micrófono (23 diciembre 2026)
         data = {**data, "parts": {"mic": copy.deepcopy(DEFAULT_SETTINGS["parts"]["mic"]), **parts}}
+    parts, labour = data.get("parts"), (data.get("labour") or {}) if isinstance(data.get("labour"), dict) else {}
+    own = parts.get(labour.get("part")) if isinstance(parts, dict) and isinstance(labour.get("part"), str) else None
+    if isinstance(own, dict) and "own_work" not in own:     # guardados antes de contar aparte el trabajo propio
+        data = {**data, "parts": {**parts, labour["part"]: {**own, "own_work": True}}}
     if isinstance(board, dict) and "mic_part" not in board:
         data = {**data, "board": {**data["board"], "mic_part": "mic"}}
     types = data.get("strip_types")
@@ -316,7 +323,7 @@ def validate_settings(data: Any) -> dict:
             "unit": unit, "cost": number(f"parts.{key}.cost", p.get("cost")),
             "margin_pct": number(f"parts.{key}.margin_pct", p.get("margin_pct"), -100, 1000, optional=True),
             "price": number(f"parts.{key}.price", p.get("price"), 0, 1e7, optional=True),
-            "url": link(f"parts.{key}.url", p.get("url"))}
+            "url": link(f"parts.{key}.url", p.get("url")), "own_work": p.get("own_work") is True}
     out["parts"] = clean_parts
 
     def part_ref(where: str, key, optional=True):
@@ -449,7 +456,7 @@ class _Cart:
         self.s, self.lang, self.lines, self.extra_pct = settings, lang, {}, extra_pct   # extra: solo en los perfiles
 
     def add(self, key: str, label: str, unit: str, qty: float, cost: float, margin_pct=None, price=None,
-            kind: str = "part", url: str = ""):
+            kind: str = "part", url: str = "", own_work: bool = False):
         if qty <= 0:
             return
         line = self.lines.get(key)
@@ -457,7 +464,8 @@ class _Cart:
             net, gross = unit_prices(cost, margin_pct, price, self.s,
                                      self.extra_pct if kind == "finish" else 0.0)
             line = self.lines[key] = {"key": key, "kind": kind, "label": label, "unit": unit, "qty": 0.0,
-                                      "url": url or "", "unit_cost": cost, "unit_net": net, "unit_price": _r2(gross)}
+                                      "url": url or "", "unit_cost": cost, "unit_net": net, "unit_price": _r2(gross),
+                                      "own_work": own_work}
         line["qty"] += qty
 
     def add_part(self, part_key: str | None, qty: float, kind: str = "part", url: str = ""):
@@ -465,7 +473,7 @@ class _Cart:
             return
         p = self.s["parts"][part_key]
         self.add("part:" + part_key, _label(p, self.lang), p["unit"], qty, p["cost"], p["margin_pct"], p["price"],
-                 kind, url or p.get("url"))
+                 kind, url or p.get("url"), bool(p.get("own_work")))
 
     def result(self) -> list[dict]:
         out = []
@@ -474,10 +482,12 @@ class _Cart:
             total = _r2(line["unit_price"] * qty)
             vat = self.s["vat_pct"] / 100
             net = total / (1 + vat)
-            cost = line["unit_cost"] * qty
+            # Lo que hace el usuario a mano no le cuesta dinero: todo el neto es beneficio (decisión suya)
+            unit_cost = 0.0 if line["own_work"] else line["unit_cost"]
+            cost = unit_cost * qty
             out.append({"key": line["key"], "kind": line["kind"], "label": line["label"], "unit": line["unit"],
                         "url": line["url"], "qty": qty, "unit_price": line["unit_price"], "total": total,
-                        "unit_cost": _r2(line["unit_cost"]), "cost_total": _r2(cost), "net_total": _r2(net),
+                        "unit_cost": _r2(unit_cost), "own_work": line["own_work"], "cost_total": _r2(cost), "net_total": _r2(net),
                         "vat_total": _r2(total - net), "margin_total": _r2(net - cost),
                         "margin_pct": round((net - cost) / cost * 100, 1) if cost > 0 else None})
         return out
@@ -722,6 +732,15 @@ def _totals(lines: list[dict]) -> dict:
            for k in ("total", "cost_total", "net_total", "vat_total", "margin_total")}
     tot["margin_pct"] = round(tot["margin_total"] / tot["cost_total"] * 100, 1) if tot["cost_total"] else None
     return tot
+
+
+def with_own_work(result: dict, settings: dict) -> dict:
+    """Un presupuesto guardado antes de contar aparte el trabajo propio, con ese trabajo como beneficio. Lo que
+    paga el cliente no cambia, ni lo guardado: es solo para enseñarlo."""
+    own = {"part:" + k for k, p in settings["parts"].items() if p.get("own_work")}
+    lines = [{**x, "own_work": True, "unit_cost": 0.0, "cost_total": 0.0, "margin_total": x["net_total"],
+              "margin_pct": None} if x["key"] in own and "own_work" not in x else x for x in result.get("lines", [])]
+    return {**result, "lines": lines, "totals": _totals(lines)} if lines != result.get("lines") else result
 
 
 def printed_finish(settings: dict) -> dict | None:
