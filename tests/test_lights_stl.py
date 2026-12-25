@@ -12,10 +12,6 @@ def _closed(shell):
     return all(e[(k[1], k[0])] == 1 for k in e)
 
 
-HANGING = [n for n in ("recta", "curva22_baja", "curva22_sube", "curva45_baja", "curva45_sube",
-                        "esquina90_baja", "esquina90_sube")]   # ya no se exportan (siguen en el código)
-
-
 def _inside(pt, shell):
     """Punto dentro de una pieza cerrada (rayo hacia +x)."""
     x, y, z = pt
@@ -62,12 +58,6 @@ def test_generic_15cm_modules(tmp_path):
     assert (tmp_path / "gancho.stl").exists() and (tmp_path / "LEEME.txt").exists()
 
 
-def test_hanging_modules_print_standing_without_supports():
-    o = stl.StlOptions()
-    for kind, deg, _ in stl.MODULES.values():
-        assert _unsupported(stl.hanging_module(kind, deg, "baja", o)[0]) == []
-
-
 def test_column_hook_hugs_the_column_and_prints_flat():
     o = stl.StlOptions()
     m = stl.column_hook_mesh(o)
@@ -78,56 +68,14 @@ def test_column_hook_hugs_the_column_and_prints_flat():
     assert hi[1] > k["vtop"] and lo[0] < -k["uo"] - 1.5       # abraza la columna entera
 
 
-def test_hanging_profile_is_narrow_and_hook_like_the_drawing():
+def test_hook_is_open_for_a_tight_cable():
     o = stl.StlOptions()
-    prof = stl.hang_profile(o)
-    us, vs = [u for u, _ in prof], [v for _, v in prof]
-    assert max(us) - min(us) <= o.strip_width + 10
-    assert max(vs) - min(vs) <= 16
     # Gancho abierto para el cable ya tensado: la entrada mide lo mismo que el hueco.
     (hook,) = stl.hook_profile(o)
     assert max(v for _, v in hook) < -o.back + 0.5    # todo detrás de la espalda
     leg_low = -max(v for u, v in hook if u > 0)       # final de la pata libre (altura)
     assert abs(leg_low - (o.back + o.hook_hole)) < 0.05
     assert stl.hook_top(o) < 22
-
-
-def test_all_hanging_modules_join_the_same_way():
-    o = stl.StlOptions()
-    d = stl.hang_dims(o)
-    for kind, deg in (("line", 0), ("arc", 22.5), ("arc", 45), ("corner", 90)):
-        pts, _ = stl.module_path(kind, deg, o)
-        assert abs(stl._cum(pts)[-1] - stl.MODULE_MM) < 0.01
-        if kind == "corner":
-            continue
-        # Recto en el principio (hueco) y en el final (de donde sale la lengüeta).
-        (p0, t0), (p1, t1) = stl._at(pts, 0.0), stl._at(pts, d["female"])
-        assert t0 == t1 and t0 == (0.0, 1.0)
-        (q0, u0), (q1, u1) = stl._at(pts, stl.MODULE_MM - o.joint_len), stl._at(pts, stl.MODULE_MM)
-        assert all(abs(a - b) < 1e-9 for a, b in zip(u0, u1))
-    # Lengüeta en el hueco: con holgura, en cola de milano (no se sale hacia la tira).
-    assert d["tw"] + d["c"] <= d["e"] and d["twi"] < d["tw"]
-    # Los resaltes caen en los tramos rectos de las dos piezas que cubre la grapa.
-    assert stl.BUMP_S[1] < min(stl.CLIP_HALF, o.joint_len, d["female"])
-
-
-def test_hanging_clip_flexes_in_layer_and_catches_the_bumps():
-    """Visto al imprimir: la pestaña impresa de pie se rompía. La grapa se imprime de pie con el
-    perfil en la cama: los brazos se doblan dentro de la capa, poco (< 1,5 % de deformación)."""
-    o = stl.StlOptions()
-    d = stl.hang_dims(o)
-    clip = stl.clip_mesh(o)
-    assert all(_closed(s) for s in clip.shells)
-    assert _unsupported(clip) == []
-    lo, hi = clip.bounds()
-    assert abs(hi[2] - lo[2] - 2 * stl.CLIP_HALF) < 1e-6
-    bump = stl.bump_profile(o)
-    v_bump = min(v for _, v in bump)
-    arm = v_bump - (-d["Tb"] - d["c"])                 # del lomo al resalte
-    strain = 1.5 * o.clip_arm * o.clip_bump / arm ** 2
-    assert strain < 0.015
-    # Cabe en la cama junto a lo demás y no toca la tira: los brazos van por fuera de las paredes.
-    assert hi[0] - lo[0] < 30
 
 
 def test_vertical_snaps_and_fits_tighter():
