@@ -109,6 +109,14 @@ Un `fx` desconocido no debe romper nada (el simulador hace un pulso breve).
 - Cada compás llega `{"fx": "sync", "bpm": 131.5, "phase": 0.0}` en el instante del primer beat del
   compás. No cambia el efecto ni el color: solo re-alinea el reloj de beats y el BPM (si se mueve el
   pitch, las luces no se desfasan). Conserva el n.º de beat para alternancias y persecuciones.
+- **Efectos perdidos** (25 diciembre 2026): el UDP no avisa si un paquete no llega. Los efectos que cambian el
+  fondo llevan un número, `n`, y el `sync` repite el que tiene que estar puesto:
+  `{"fx": "sync", "n": 812, "bpm": 131.5, "phase": 8.0, "set": "wave", "color": "#ff0000", "beats": 4}`. `set` es el
+  efecto, con sus parámetros y su `n`, y `phase` son los beats que lleva (puede pasar de 1). Cada zona guarda el `n`
+  de su efecto: si no tiene ninguno o es menor, lo pone por donde va; si es el mismo o mayor, solo ajusta el reloj.
+  Con capas en zonas distintas llega un `sync` por capa. Sin compases (reposo, deck parado) se repite cada 4 s. Los
+  efectos temporales (strobe, subidas, redobles) no se repiten. Un comando sin `n` (página de la placa, botones de
+  prueba) se queda hasta el efecto siguiente. Un programa anterior ignora `set` y `n`.
 - La app ya adelanta todos los envíos `lights.latency_compensation_ms` (calibrable con el botón
   **Latencia…**: metrónomo con un `flash` de 80 ms en cada beat) y los programa al milisegundo,
   así que el ESP32 debe aplicar cada comando en cuanto lo recibe.

@@ -86,9 +86,10 @@ def test_engine_does_not_send_the_same_effect_twice():
     from rkbx_lights.engine import LightsEngine
     from rkbx_lights.show import LightCommand
     sent = []
-    eng = LightsEngine.__new__(LightsEngine)
-    from rkbx_lights.show import BaseTracker
-    eng._base, eng._sent_at, eng.schedule, eng.send = BaseTracker(), {}, None, sent.append
+    from rkbx_lights.config import LightsConfig
+    from rkbx_practice.config import DetectionConfig, MixerConfig
+    eng = LightsEngine(LightsConfig(), MixerConfig(), DetectionConfig(), shows=lambda _t: None,
+                       grids=lambda _p: None, send=sent.append)
     cmd = LightCommand("wave", {"color": "#00f", "beats": 4})
     assert eng._dispatch(cmd, when=10.0) and not eng._dispatch(LightCommand("wave", dict(cmd.params)), when=10.0)
     assert not eng._dispatch(LightCommand("wave", dict(cmd.params)), when=20.0)   # el fondo ya está

@@ -17,9 +17,12 @@ from dataclasses import dataclass, field
 class LightCommand:
     fx: str
     params: dict = field(default_factory=dict)
+    # Número del efecto de fondo: con él, una placa sabe si se ha perdido alguno (0 = sin número).
+    n: int = field(default=0, compare=False)
 
     def to_json(self) -> bytes:
-        return json.dumps({"fx": self.fx, **self.params}, ensure_ascii=False,
+        num = {"n": self.n} if self.n else {}
+        return json.dumps({"fx": self.fx, **num, **self.params}, ensure_ascii=False,
                           separators=(",", ":")).encode("utf-8")
 
     @classmethod

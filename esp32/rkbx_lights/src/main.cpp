@@ -95,6 +95,8 @@ static bool parseCommand(const char* data, size_t len, rl::Command& c) {
   static const rl::Command blank;            // (un temporal aquí ocuparía ~1 KB de pila)
   c = blank;
   c.fx = rl::parseFx(fx);
+  c.n = doc["n"] | 0u;                       // número del efecto, y el que repite un `sync`
+  if (c.fx == rl::Fx::Sync && !doc["set"].isNull()) c.set = rl::parseFx(doc["set"] | "");
   c.hasColor = readColor(doc["color"], c.color);
   c.hasColor2 = readColor(doc["color2"], c.color2);
   c.bpm = doc["bpm"] | 0.0f;                 // "live" ya llega resuelto desde el PC
@@ -281,17 +283,18 @@ static int boardInfo(char* buf, size_t size) {
   int n = snprintf(buf, size,
                    "{\"rkbx\":\"luces\",\"id\":\"%s\",\"host\":\"%s.local\",\"ip\":\"%u.%u.%u.%u\","
                    "\"strips\":%d,\"zones\":%d,\"zone0\":%d,\"ap\":%s,\"net\":\"%s\",\"mic\":%s,"
-                   "\"level\":%d,\"flash\":%d,\"build\":\"%s\",\"ota\":\"%s\",\"stack\":%lu,\"up\":%lu}",
+                   "\"level\":%d,\"flash\":%d,\"recovered\":%lu,\"build\":\"%s\",\"ota\":\"%s\",\"stack\":%lu,\"up\":%lu}",
                    boardId, hostName, ip[0], ip[1], ip[2], ip[3], engine.stripCount(),
                    engine.localZoneCount(), engine.zone0(), stationMode ? "false" : "true",
                    netMode == NetMode::Home ? "home" : netMode == NetMode::Master ? "master" : "client",
                    micPresent ? "true" : "false", savedPercent("bright"), savedPercent("flashb"),
+                   (unsigned long)engine.recovered(),
                    ota::build(), ota::state(), (unsigned long)udpStackFree, (unsigned long)(millis() / 1000));
   return n > 0 && n < (int)size ? n : 0;
 }
 
 static void replyHello(AsyncUDPPacket& packet) {
-  char buf[384];
+  char buf[448];
   int n = boardInfo(buf, sizeof(buf));
   if (n > 0) packet.write(reinterpret_cast<const uint8_t*>(buf), (size_t)n);
 }
@@ -307,7 +310,7 @@ static esp_err_t webPage(httpd_req_t* req) {
 }
 
 static esp_err_t webInfo(httpd_req_t* req) {
-  char buf[384];
+  char buf[448];
   int n = boardInfo(buf, sizeof(buf));
   httpd_resp_set_type(req, "application/json");
   return httpd_resp_send(req, buf, n);
@@ -923,6 +926,7 @@ static void micPoll(uint32_t now) {
     micActive = want;
     Serial.println(want ? "Modo micrófono: las luces siguen lo que oye la placa" : "Modo micrófono: manda la app");
     if (want) micShow.restart();
+    engine.forget();                        // al volver la app, su `sync` pone el efecto que toca
   }
   if (micActive) {
     static rl::Command out[4];
@@ -940,7 +944,8 @@ static void applyCommand(const rl::Command& c, uint32_t now) {
     return;
   }
   if (c.fx != rl::Fx::Brightness && c.fx != rl::Fx::Layout && c.fx != rl::Fx::Map) {
-    if (c.fx != rl::Fx::Sync) lastAppFxMs = now;
+    // Un `sync` que trae el efecto puesto también cuenta: la app sigue mandando
+    if (c.fx != rl::Fx::Sync || c.set != rl::Fx::None) lastAppFxMs = now;
     if (micActive && micMode == 1) return;    // manda el micrófono: los efectos de la app se ignoran
     if (micActive && c.fx == rl::Fx::Sync) return;
   }
@@ -1319,9 +1324,9 @@ void loop() {
   }
 
   if (now - lastStats >= 10000) {
-    Serial.printf("[%lus] paquetes %lu · inválidos %lu · perdidos %lu · %lu fps · sync %.1f BPM · pico %.0f W%s\n",
+    Serial.printf("[%lus] paquetes %lu · inválidos %lu · perdidos %lu · recuperados %lu · %lu fps · sync %.1f BPM · pico %.0f W%s\n",
                   (unsigned long)(now / 1000), (unsigned long)packetsReceived,
-                  (unsigned long)packetsInvalid, (unsigned long)packetsDropped,
+                  (unsigned long)packetsInvalid, (unsigned long)packetsDropped, (unsigned long)engine.recovered(),
                   (unsigned long)(frames * 1000 / (now - lastStats + 1)), engine.lastSyncBpm(), peakWatts,
                   limitedFrames ? " (limitado)" : "");
     if (micActive) Serial.printf("      micrófono: %.1f BPM · %s · nivel %.2f\n", mic.bpm(), micSectionName(), mic.rms());

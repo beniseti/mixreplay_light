@@ -901,6 +901,93 @@ int main() {
     CHECK(lum(px[0]) == 0 && lum(px[10]) == 0);                           // dura lo que su dibujo, no dur_ms
   }
 
+  // --- efectos perdidos: el `sync` de cada compás repite el que tiene que estar puesto (25 dic 2026)
+  {
+    Engine good, lost;                        // la misma orden llega a una placa y a la otra no
+    good.begin(1, 2, 20);
+    lost.begin(1, 2, 20);
+    RGB pg[20], pl[20];
+    RGB *og[1] = {pg}, *ol[1] = {pl};
+    auto same = [&](uint32_t t) {
+      good.render(t, og);
+      lost.render(t, ol);
+      for (int i = 0; i < 20; ++i) if (pg[i].r != pl[i].r || pg[i].g != pl[i].g || pg[i].b != pl[i].b) return false;
+      return true;
+    };
+    Command dark;                             // el apagón de antes del drop, en las dos
+    dark.fx = Fx::Off;
+    dark.n = 100;
+    good.apply(dark, 1000);
+    lost.apply(dark, 1000);
+    Command w;                                // el drop: a la segunda no le llega
+    w.fx = Fx::Wave;
+    w.hasColor = parseColor("rojo", w.color);
+    w.bpm = 120;
+    w.beats = 8;
+    w.phase = 0;
+    w.n = 101;
+    good.apply(w, 2000);
+    CHECK(!same(3900));
+    Command s = w;                            // un compás después
+    s.fx = Fx::Sync;
+    s.set = Fx::Wave;
+    s.phase = 4;
+    good.apply(s, 4000);
+    lost.apply(s, 4000);
+    CHECK(good.recovered() == 0 && lost.recovered() == 1);
+    CHECK(same(4300) && same(5150) && same(7777));       // igual que si hubiera llegado, también a mitad de la ola
+    lost.apply(s, 6000);
+    CHECK(lost.recovered() == 1);             // ya lo tiene: solo ajusta el reloj
+    // Un `sync` de antes que llega tarde no quita el efecto nuevo
+    Command r;
+    r.fx = Fx::Color;
+    r.hasColor = parseColor("verde", r.color);
+    r.n = 102;
+    lost.apply(r, 8000);
+    lost.apply(s, 8010);
+    CHECK(lost.baseMode(0) == Engine::Mode::Solid && lost.recovered() == 1);
+    // Puesto desde la página de la placa (sin número): se queda, como hasta ahora, hasta el efecto siguiente
+    Command own;
+    own.fx = Fx::Breathe;
+    lost.apply(own, 9000);
+    Command s2 = r;
+    s2.fx = Fx::Sync;
+    s2.set = Fx::Color;
+    lost.apply(s2, 9500);
+    CHECK(lost.baseMode(0) == Engine::Mode::Breathe);
+    s2.n = 103;
+    lost.apply(s2, 9600);
+    CHECK(lost.baseMode(0) == Engine::Mode::Solid);
+    // Al dejar el micrófono, el siguiente compás pone lo de la app
+    lost.forget();
+    lost.apply(own, 9700);
+    lost.apply(s2, 9800);
+    CHECK(lost.baseMode(0) == Engine::Mode::Solid);
+    // Dos capas: la de unas zonas no la pisa la de todas, que tiene un número menor
+    Command odd = own;
+    odd.n = 104;
+    odd.zoneMask = parseZones("odd", 1, 2);
+    lost.apply(odd, 10000);
+    lost.apply(s2, 10500);
+    CHECK(lost.baseMode(0) == Engine::Mode::Breathe && lost.baseMode(1) == Engine::Mode::Solid);
+    // Un `sync` de una app anterior o con un efecto que no es de fondo no pone nada
+    uint32_t before = lost.recovered();
+    s2.n = 0;
+    lost.apply(s2, 11000);
+    s2.n = 200;
+    s2.set = Fx::Strobe;
+    lost.apply(s2, 11100);
+    CHECK(lost.recovered() == before && !lost.hasOverlay(0, 11110));
+    // La cuenta da la vuelta sin confundirse
+    Engine wrap;
+    wrap.begin(1, 1, 10);
+    dark.n = 0xFFFFFFFFu;
+    wrap.apply(dark, 1000);
+    s.n = 3;
+    wrap.apply(s, 2000);
+    CHECK(wrap.baseMode(0) == Engine::Mode::Wave);
+  }
+
   if (failures) {
     printf("%d fallos\n", failures);
     return 1;

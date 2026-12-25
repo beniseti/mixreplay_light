@@ -583,11 +583,28 @@ int Engine::storeLevels(const Levels& l) {
   return slot;
 }
 
+// Efectos de fondo: se quedan puestos hasta el siguiente.
+static bool isBackground(Fx fx) {
+  return fx == Fx::Color || fx == Fx::Off || fx == Fx::Pulse || fx == Fx::Breathe || fx == Fx::Alternate ||
+         fx == Fx::Chase || fx == Fx::Wave || fx == Fx::Twinkle || fx == Fx::Jump || fx == Fx::Melody ||
+         fx == Fx::Kicks;
+}
+
 void Engine::apply(const Command& c, uint32_t now) {
   ++applied_;
-  if (c.fx == Fx::Sync) {
+  // `sync` con efecto (`set` y su número): solo para las zonas que no lo tienen, porque no les llegó.
+  const bool repeat = c.fx == Fx::Sync;
+  const Fx fx = repeat ? c.set : c.fx;
+  auto missing = [&](int local) {
+    uint32_t have = zones_[local].n;           // un número mayor es de un efecto posterior: no se toca
+    return c.zoneMask.test(zone0_ + local) && (have == 0 || (int32_t)(c.n - have) > 0);
+  };
+  if (repeat) {
     applySync(c, now);
-    return;
+    bool any = false;
+    for (int z = 0; c.n && isBackground(fx) && z < zones_n_ && !any; ++z) any = missing(z);
+    if (!any) return;
+    ++recovered_;
   }
   if (c.fx == Fx::Layout) {
     applyLayout(c);
@@ -602,12 +619,11 @@ void Engine::apply(const Command& c, uint32_t now) {
   // `phase`: punto del beat (0..1) en que se aplica → el reloj de beats empieza antes.
   uint32_t t0 = c.phase >= 0 ? now - (uint32_t)(c.phase * beatMs(bpm)) : now;
   int total = zoneCount();
-  bool follows = c.fx == Fx::Melody || c.fx == Fx::Kicks || c.fx == Fx::Roll ||
-                 c.fx == Fx::Rise;
+  bool follows = fx == Fx::Melody || fx == Fx::Kicks || fx == Fx::Roll || fx == Fx::Rise;
   int8_t pat = follows ? (int8_t)storeLevels(c.levels) : (int8_t)-1;
   for (int local = 0; local < zones_n_; ++local) {         // solo las zonas de esta placa
     int zi = zone0_ + local;
-    if (!c.zoneMask.test(zi)) continue;
+    if (!c.zoneMask.test(zi) || (repeat && !missing(local))) continue;
     // Persecución: orden de las zonas de izquierda a derecha en la sala (diseñador de escenario),
     // contando las de todas las placas (cada placa calcula lo mismo y dibuja solo las suyas).
     // `scope` (decisión del usuario): 1 = solo las zonas de esta placa, 2 = solo las de la misma tira.
@@ -618,7 +634,7 @@ void Engine::apply(const Command& c, uint32_t now) {
       return true;
     };
     int pos = 0, count = 0;
-    for (int zj = 0; c.fx == Fx::Chase && zj < total; ++zj) {
+    for (int zj = 0; fx == Fx::Chase && zj < total; ++zj) {
       if (!c.zoneMask.test(zj) || !same(zj)) continue;
       ++count;
       if (c.scope == 2 ? zj < zi : (gCx_[zj] < gCx_[zi] || (gCx_[zj] == gCx_[zi] && zj < zi))) ++pos;
@@ -629,11 +645,12 @@ void Engine::apply(const Command& c, uint32_t now) {
       b.since = t0;
       z.base = b;
       z.baseAt = now;
+      if (c.n) z.n = c.n;
       z.ov.fx = Fx::None;
       z.ov.pat = -1;
     };
-    auto over = [&](Fx fx, uint32_t dflt, RGB dfltColor) {
-      z.ov.fx = fx;
+    auto over = [&](Fx kind, uint32_t dflt, RGB dfltColor) {
+      z.ov.fx = kind;
       z.ov.start = now;
       z.ov.durMs = c.durMs ? c.durMs : dflt;
       z.ov.color = c.hasColor ? c.color : dfltColor;
@@ -645,7 +662,7 @@ void Engine::apply(const Command& c, uint32_t now) {
       z.ov.endBeats = c.endBeats > 0 ? c.endBeats : 0.5f;
       z.ov.accelBeats = c.accelBeats >= 0 ? c.accelBeats : 2;
       z.ov.strobeBeats = c.strobeBeats >= 0 ? c.strobeBeats : 0.5f;
-      z.ov.pat = fx == Fx::Roll || fx == Fx::Rise ? pat : (int8_t)-1;
+      z.ov.pat = kind == Fx::Roll || kind == Fx::Rise ? pat : (int8_t)-1;
       z.ov.color2 = c.hasColor2 ? c.color2 : z.ov.color;
       z.ov.from = clamp01(c.startPct / 100);
       z.ov.to = clamp01(c.endPct / 100);
@@ -665,7 +682,7 @@ void Engine::apply(const Command& c, uint32_t now) {
     b.split = c.split;
     b.maxPct = c.maxPct;
     b.stripsPct = c.stripsPct;
-    switch (c.fx) {
+    switch (fx) {
       case Fx::Color: b.mode = Mode::Solid; setBase(b); break;
       case Fx::Off: b.mode = Mode::Solid; b.color = RGB{0, 0, 0}; setBase(b); break;
       case Fx::Pulse:
@@ -714,8 +731,8 @@ void Engine::apply(const Command& c, uint32_t now) {
         break;
       case Fx::Melody:
       case Fx::Kicks:
-        b.mode = c.fx == Fx::Melody ? Mode::Melody : Mode::Kicks;
-        if (!c.hasColor && c.fx == Fx::Kicks) b.color = RGB{150, 0, 255};
+        b.mode = fx == Fx::Melody ? Mode::Melody : Mode::Kicks;
+        if (!c.hasColor && fx == Fx::Kicks) b.color = RGB{150, 0, 255};
         if (!c.hasColor2) b.color2 = b.color;
         b.pat = pat;
         setBase(b);
@@ -742,10 +759,7 @@ void Engine::apply(const Command& c, uint32_t now) {
     }
     // Arranque fuerte (pedido del usuario: «después de strobe → off el efecto tiene que comenzar
     // fuerte y luego ya puede relajar»): destello del color del efecto que se apaga en `punch` beats.
-    bool isBase = c.fx == Fx::Color || c.fx == Fx::Pulse || c.fx == Fx::Breathe || c.fx == Fx::Alternate ||
-                  c.fx == Fx::Chase || c.fx == Fx::Wave || c.fx == Fx::Twinkle || c.fx == Fx::Melody ||
-                  c.fx == Fx::Kicks;
-    if (c.punch > 0 && isBase) {
+    if (c.punch > 0 && isBackground(fx) && fx != Fx::Off) {
       z.ov.fx = Fx::Flash;
       z.ov.start = now;
       z.ov.durMs = (uint32_t)(c.punch * beatMs(bpm));

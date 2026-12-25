@@ -119,6 +119,11 @@ float riseLight(const Levels& l, float x, float beats, float from, float to, flo
 // Comando ya interpretado (el JSON se analiza en main.cpp con ArduinoJson).
 struct Command {
   Fx fx = Fx::None;
+  // Efectos perdidos (pedido del usuario, 25 diciembre 2026): los que cambian el fondo llevan un número, y el
+  // `sync` de cada compás repite el que tiene que estar puesto (`set`) con el suyo. Las zonas que no lo tengan
+  // lo ponen por donde va; las demás solo ajustan su reloj. 0 = sin número (página de la placa, monitor serie).
+  uint32_t n = 0;
+  Fx set = Fx::None;
   RGB color{0, 0, 0};
   bool hasColor = false;
   RGB color2{0, 0, 0};
@@ -238,6 +243,9 @@ class Engine {
   const StripLayout* layout() const { return layout_; }
   float lastSyncBpm() const { return lastSyncBpm_; }
   uint32_t commandsApplied() const { return applied_; }
+  uint32_t recovered() const { return recovered_; }   // efectos que no llegaron y puso un `sync`
+  // Olvida qué efectos de la app tiene puestos: el próximo `sync` los vuelve a poner (al dejar el micrófono).
+  void forget() { for (Zone& z : zones_) z.n = 0; }
 
   // Para pruebas y diagnóstico.
   enum class Mode : uint8_t { Solid, Pulse, Breathe, Alternate, Chase, Wave, Twinkle, Jump, Melody, Kicks };
@@ -273,6 +281,7 @@ class Engine {
   struct Zone {
     Base base, prev;
     uint32_t baseAt = 0;
+    uint32_t n = 0;          // número del último efecto de la app que cambió el fondo (0 = ninguno)
     Overlay ov;
   };
 
@@ -311,7 +320,7 @@ class Engine {
   Levels pats_[PATTERNS], noLevels_;
   int nextPat_ = 0;
   float lastSyncBpm_ = 0;
-  uint32_t applied_ = 0;
+  uint32_t applied_ = 0, recovered_ = 0;
   uint8_t master_ = 255, flash_ = 255;           // intensidad máxima general y de los destellos
 };
 

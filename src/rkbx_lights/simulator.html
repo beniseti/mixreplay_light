@@ -107,6 +107,7 @@ function apply(cmd) {
   const targets = FX.apply(cmd);
   if (fx === "sync") {
     document.getElementById("sync").textContent = `sync ${(Number(cmd.bpm) || 128).toFixed(1)} BPM (${FX.syncs})`;
+    if (cmd.set) document.getElementById("nowBase").textContent = FX.describeBases();
     return;
   }
   if (fx === "layout") { showLayout(); return; }

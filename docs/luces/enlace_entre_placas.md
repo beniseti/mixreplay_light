@@ -49,14 +49,15 @@ esquema de «módulo principal + módulos»:
   lo están; con la Wi-Fi de casa, el canal del router).
 - Límite: 250 bytes por paquete en ESP-NOW v1 (ESP-IDF 4.4, el de nuestro firmware). Las órdenes de efecto caben; el montaje
   (`layout`, hasta ~600 bytes) seguiría por UDP o habría que trocearlo.
-- La difusión no confirma la entrega: igual que el UDP de ahora, se compensa con el `sync` de cada compás.
+- La difusión no confirma la entrega: igual que el UDP de ahora, se compensa con el `sync` de cada compás, que repite el
+  efecto que tiene que estar puesto (hecho el 25 diciembre 2026).
 
 ## Recomendación
 
 1. **Seguir con UDP** para la app → placas: funciona, no hace falta cable y las órdenes son pequeñas.
 2. Si en real se ven luces desfasadas entre placas: **ESP-NOW desde la placa principal** a las demás. Sin cambios de hardware ni de
-   la PCB, solo firmware. Antes, medir en real cuánto se retrasan los paquetes con varias placas (el monitor serie ya cuenta paquetes
-   perdidos y fuera de orden).
+   la PCB, solo firmware. Antes, medir en real cuánto se retrasan los paquetes con varias placas (el monitor serie ya cuenta los
+   efectos que no llegaron: «recuperados»).
 3. **DMX no** para unir nuestras placas. Sí, más adelante, como **salida para focos DMX** de terceros (un MAX485 y un conector XLR en
    una variante de la placa), si se quiere vender para salas que ya tienen focos. Estudio en [salida_dmx.md](salida_dmx.md).
 

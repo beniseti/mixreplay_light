@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import bisect
 import logging
+import time
+from dataclasses import dataclass, replace
 from typing import Callable
 
 from rkbx_practice.config import MixerConfig, DetectionConfig
@@ -39,6 +41,9 @@ BEAT_FX = {"pulse", "alternate", "chase", "wave", "twinkle", "melody", "kicks"}
 # en ellos `phase` puede pasar de 1.
 LEVELS_FX = {"melody", "kicks"}
 
+# Cada cuánto se repite el efecto puesto cuando no hay compases que mandar (reposo, deck parado, sin rejilla).
+KEEP_S = 4.0
+
 ShowLookup = Callable[[str | None], LightShow | None]
 GridLookup = Callable[[str | None], BeatGrid | None]
 Sender = Callable[[LightCommand], object]
@@ -54,6 +59,68 @@ def beat_time(grid: BeatGrid, beat: float) -> float:
     elif frac and i > 0:
         t += frac * (grid.times[i] - grid.times[i - 1])
     return t
+
+
+@dataclass
+class _Held:
+    cmd: LightCommand
+    t: float                # instante (reloj de las lecturas) en el que su reloj iba por el beat `phase`
+    phase: float
+    bpm: float
+
+    def beats_at(self, t: float) -> float:
+        return max(0.0, self.phase + (t - self.t) * self.bpm / 60.0)
+
+
+class HeldEffects:
+    """Los efectos de fondo que tienen que estar puestos ahora (pedido del usuario, 25 diciembre 2026).
+
+    Un paquete UDP se puede perder, y una placa que perdía el del drop se quedaba apagada hasta el siguiente
+    cambio. Cada efecto que cambia el fondo lleva un número, y el `sync` de cada compás repite el efecto con
+    su número y los beats que lleva: la placa que no lo tenga lo pone en su sitio; las demás no hacen nada."""
+
+    MAX = 8                 # capas a la vez (subescenas en zonas distintas)
+
+    def __init__(self):
+        self.items: list[_Held] = []
+        # Sale de la hora: al volver a abrir la app sigue por encima de los números que recuerden las placas.
+        self._n = int(time.time() * 10) & 0xFFFFFFFF
+
+    def number(self, cmd: LightCommand, t: float) -> LightCommand:
+        """Apunta un efecto que se va a enviar en `t` y lo devuelve con su número si cambia el fondo."""
+        from .show import BACKGROUND, CLEARS_BASE, _all_zones
+        background = cmd.fx in BACKGROUND
+        if not background and cmd.fx not in CLEARS_BASE:
+            return cmd
+        self._n = (self._n + 1) & 0xFFFFFFFF or 1
+        cmd = replace(cmd, n=self._n)
+        if _all_zones(cmd.params):
+            self.items = []
+        else:                                   # solo unas zonas: lo demás sigue puesto debajo
+            zones = str(cmd.params["zones"])
+            self.items = [h for h in self.items if str(h.cmd.params.get("zones")) != zones]
+        if background:
+            bpm, phase = cmd.params.get("bpm"), cmd.params.get("phase")
+            self.items.append(_Held(cmd, t, float(phase or 0.0),
+                                    float(bpm) if isinstance(bpm, (int, float)) and bpm > 1 else 128.0))
+            self.items = self.items[-self.MAX:]
+        return cmd
+
+    def syncs(self, t: float, bpm: float | None = None) -> list[LightCommand]:
+        """Los `sync` de este instante, uno por efecto puesto. `bpm`: en el primer beat de un compás, el del
+        deck (los beats se redondean); sin él, solo se repite el efecto con su propio reloj."""
+        out = []
+        for h in self.items:
+            beats = h.beats_at(t)
+            punch = beats < 0.1                 # justo al empezar: con su arranque fuerte
+            h.t, h.phase = t, float(round(beats)) if bpm else round(beats, 3)
+            h.bpm = float(bpm) if bpm else h.bpm
+            params = {k: v for k, v in h.cmd.params.items() if k not in ("bpm", "phase") and (punch or k != "punch")}
+            out.append(LightCommand("sync", {"bpm": round(h.bpm, 2), "phase": h.phase, "set": h.cmd.fx, **params},
+                                    n=h.cmd.n))
+        if not out and bpm:
+            out.append(LightCommand("sync", {"bpm": round(float(bpm), 2), "phase": 0.0}))
+        return out
 
 
 class LightsEngine:
@@ -90,6 +157,9 @@ class LightsEngine:
         self._mode: tuple | None = None         # situación del último efecto automático enviado
         from .show import BaseTracker
         self._base = BaseTracker()              # fondo puesto: no se reenvía uno igual (pedido del usuario)
+        self._held = HeldEffects()              # fondos puestos, para repetirlos en cada compás
+        self._now = 0.0                         # instante de la lectura en curso
+        self._kept_at = 0.0                     # última vez que se mandó o repitió un efecto
         self._sent_at: dict = {}                # firma → instante de envío: dos iguales a la vez, uno
 
     # ------------------------------------------------------------------
@@ -152,6 +222,9 @@ class LightsEngine:
         return True
 
     def _send_now(self, cmd: LightCommand, delay_s: float = 0.0) -> None:
+        if cmd.fx != "sync":
+            cmd = self._held.number(cmd, self._now + delay_s)
+        self._kept_at = self._now + delay_s
         if self.schedule is not None and delay_s > 0.002:
             self.schedule(delay_s, lambda c=cmd: self.send(c))
         else:
@@ -196,6 +269,16 @@ class LightsEngine:
         self._send_rule(("fallback", key), self.cfg.fallback, "Efecto básico", t, bpm, ahead, track_id)
 
     def update(self, snap: LiveSnapshot) -> list[LightEvent]:
+        self._now = snap.t
+        fired = self._update(snap)
+        # Sin compases (reposo, deck parado, sin rejilla) también se repite lo que está puesto.
+        if self.enabled and not self.metronome and not 0 <= snap.t - self._kept_at < KEEP_S:
+            self._kept_at = snap.t
+            for cmd in self._held.syncs(snap.t):
+                self._send_now(cmd)
+        return fired
+
+    def _update(self, snap: LiveSnapshot) -> list[LightEvent]:
         if not self.enabled:
             self._set_status("Luces desactivadas (marca «Luces»).")
             self._mode = None
@@ -289,7 +372,8 @@ class LightsEngine:
             if self._dispatch(cmd, max(0.0, (t_ev - ahead) / rate), when=t_ev):
                 self.last_sent = (ev, snap.t)
             self._mode = ("show", key, ev.beat)
-        # Beats de la rejilla: `sync` en cada compás (BPM y fase reales al ESP32) y metrónomo.
+        # Beats de la rejilla: `sync` en cada compás (BPM y fase reales al ESP32, y el efecto que tiene
+        # que estar puesto) y metrónomo.
         numbers = self._grid.beat_numbers if self._grid is not None else []
         while self._next_beat < len(grid_times) and grid_times[self._next_beat] <= limit:
             b = self._next_beat
@@ -298,7 +382,8 @@ class LightsEngine:
             if self.metronome:
                 self._dispatch(LightCommand("flash", {"color": "blanco", "dur_ms": 80}), delay)
             elif numbers[b] == 1 and d.bpm:
-                self._dispatch(LightCommand("sync", {"bpm": round(float(d.bpm), 2), "phase": 0.0}), delay)
+                for cmd in self._held.syncs(snap.t + delay, float(d.bpm)):
+                    self._send_now(cmd, delay)
         if self.metronome:
             self._set_status(f"Calibración: destello en cada beat · latencia "
                              f"{self.cfg.latency_compensation_ms} ms")

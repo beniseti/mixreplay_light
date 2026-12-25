@@ -546,7 +546,9 @@ def test_engine_sends_bar_sync_and_beat_phase():
                        track_bpm=lambda tid: 120.0)
     play(eng, 0.0, 6.0, pos0=0.0)
     syncs = [c for c in sent if c.fx == "sync"]
-    assert len(syncs) >= 2 and syncs[0].params == {"bpm": 120.0, "phase": 0.0}   # un sync por compás
+    # Un sync por compás, con el efecto que tiene que estar puesto y los beats que lleva
+    assert [(c.params["set"], c.params["phase"]) for c in syncs] == [("wave", 4.0), ("alternate", 0.0), ("alternate", 4.0)]
+    assert all(c.params["bpm"] == 120.0 for c in syncs)
     alt = next(c for c in sent if c.fx == "alternate")
     assert alt.params["phase"] == 0.0                     # el evento cae justo en el beat
 

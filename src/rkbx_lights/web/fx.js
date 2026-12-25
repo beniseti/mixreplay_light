@@ -207,6 +207,9 @@ export function commandFromConfig(cfg) {
   return { strips, aspect: d / w };
 }
 
+// Efectos de fondo: se quedan puestos hasta el siguiente.
+const BACKGROUND = new Set(["color", "off", "pulse", "breathe", "alternate", "chase", "wave", "twinkle", "jump", "melody", "kicks"]);
+
 // x en ‰ → orden de izquierda a derecha (persecución), como el ESP32.
 export class LightFx {
   constructor() {
@@ -219,6 +222,7 @@ export class LightFx {
     this.brightness = 1;   // 0..1 (ya con la curva del ESP32)
     this.flash = 1;        // intensidad de los destellos (flash, strobe), nunca por debajo de la general
     this.syncs = 0;
+    this.recovered = 0;    // efectos que no llegaron y puso un `sync`
     this.lastFx = "";
     this.setLayout(this.strips, this.aspect);
   }
@@ -274,10 +278,11 @@ export class LightFx {
   }
 
   // Aplica un comando. Devuelve la lista de zonas afectadas (o null si no es un efecto de zonas).
-  apply(cmd, now0 = performance.now()) {
+  // `only` (interno): conjunto de zonas en las que se pone, para repetir uno que no llegó.
+  apply(cmd, now0 = performance.now(), only = null) {
     const fx = String(cmd.fx || "?").toLowerCase();
     this.lastFx = fx;
-    if (fx === "sync") { this.applySync(cmd, now0); return null; }
+    if (fx === "sync") { this.applySync(cmd, now0); this.applyMissing(cmd, now0); return null; }
     if (fx === "layout") { this.setLayout(cmd.strips, cmd.aspect); return null; }
     if (fx === "hello" || fx === "mic" || fx === "microfono") return null;   // órdenes para la placa
     if (fx === "brightness" || fx === "brillo") {            // intensidad máxima (misma curva que el ESP32)
@@ -317,7 +322,9 @@ export class LightFx {
     targets.forEach((z) => {
       const pos = rank.get(z);
       const st = this.zones[z - 1];
-      const setBase = (b) => { st.prevBase = st.base; st.base = { ...b, floor, since: now }; st.baseAt = now; st.overlay = null; };
+      if (only && !only.has(z)) return;
+      const setBase = (b) => { st.prevBase = st.base; st.base = { ...b, floor, since: now }; st.baseAt = now; st.overlay = null;
+                               if (cmd.n) st.n = Number(cmd.n) >>> 0; };
       const over = (o) => { st.overlay = { ...o, start: now, pos, count: targets.length }; };
       // Strobe, subidas y arcoíris ocupan las luces: se apaga el fondo anterior (como el ESP32).
       const clearBase = () => setBase({ mode: "solid", color: [0, 0, 0] });
@@ -366,12 +373,24 @@ export class LightFx {
       }
       // Arranque fuerte: destello del color del efecto que se apaga en `punch` beats (como el ESP32).
       const punch = Number(cmd.punch) || 0;
-      if (punch > 0 && ["color", "pulse", "breathe", "alternate", "chase", "wave", "twinkle", "melody", "kicks"].includes(fx)) {
+      if (punch > 0 && fx !== "off" && BACKGROUND.has(fx)) {
         const c = st.base.color && st.base.color.some((v) => v > 0) ? st.base.color : [255, 255, 255];
         st.overlay = { fx: "flash", dur: punch * 60000 / bpm, color: c, boost, start: now, pos, count: targets.length };
       }
     });
     return targets;
+  }
+
+  // El `sync` repite el efecto que tiene que estar puesto (`set`, con su número `n`): lo ponen solo las zonas
+  // que no lo tienen, por donde va; un número mayor es de un efecto posterior y no se toca. Como el ESP32.
+  applyMissing(cmd, now) {
+    const fx = String(cmd.set || "").toLowerCase(), n = Number(cmd.n) >>> 0;
+    if (!n || !BACKGROUND.has(fx)) return;
+    const only = new Set(this.expandZones(cmd.zones).filter((z) => {
+      const have = this.zones[z - 1].n || 0;
+      return !have || ((n - have) | 0) > 0;
+    }));
+    if (only.size) { this.recovered++; this.apply({ ...cmd, fx }, now, only); }
   }
 
   // `sync` (cada compás): BPM y fase reales del deck. Re-alinea los fondos que siguen el beat sin

@@ -137,5 +137,5 @@ ejemplo `{"fx":"wave","color":"azul","color2":"morado","bpm":128}`.
 
 El monitor serie muestra cada comando recibido con su hora (`[12.345] {"fx":"wave",…}`; los
 inválidos con `INVÁLIDO:`). Escribe `v` + Intro para cambiar entre nada / comandos / todo (con los
-`sync` de cada compás); el valor inicial es `LOG_COMMANDS` en `config.h`. Además, cada 10 s: paquetes recibidos, inválidos, perdidos, fps y el último BPM
+`sync` de cada compás); el valor inicial es `LOG_COMMANDS` en `config.h`. Además, cada 10 s: paquetes recibidos, inválidos, perdidos (no cabían en la cola), recuperados (efectos que no llegaron por la Wi-Fi y puso el `sync` del compás siguiente), fps y el último BPM
 de `sync`. El LED de la placa parpadea con cada comando.
