@@ -3,9 +3,9 @@
 Lo usa el panel de costes para decir qué hay que imprimir en cada presupuesto (``rkbx_cloud/print_plan.py``).
 Hace falta el Bambu Studio instalado (Windows) y los STL, que no están en el repositorio:
 
-    python cloud/tools/slice_print_pieces.py stl_luces/modulos_led_15cm <carpeta de las letras>
+    python cloud/tools/slice_print_pieces.py stl_luces/modulos_led_15cm stl_luces/manguitos_curvas/modulos_15cm <carpeta de las letras>
 
-(las letras: ``python -m rkbx_practice lights stl --letras``). Repetirlo si cambian las piezas; con ``--only
+(las letras: ``python -m rkbx_practice lights stl --letras``; los manguitos de ``modulos_22cm`` se llaman igual y no van). Repetirlo si cambian las piezas; con ``--only
 gancho,vertical`` se rehacen solo esas. No abre ventanas ni toca los perfiles del usuario: usa una carpeta
 temporal. El tiempo de las piezas pequeñas sale de una placa con dos copias: una sola tarda más, porque la
 impresora frena para que se enfríe cada capa, y en un pedido casi nunca va sola.

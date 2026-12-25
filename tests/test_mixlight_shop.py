@@ -857,7 +857,8 @@ def test_print_plan_of_shapes():
     chain = {"shape": "chain", "pieces": [{"kind": "curve", "deg": 90, "cm": 30}, {"kind": "line", "cm": 30},
                                           {"kind": "curve", "deg": -90, "cm": 15}]}
     assert pieces_of(chain)[0] == {"curva45_derecha": 2, "vertical": 2, "curva90_izquierda": 1, "difusor_solape_recto": 2,
-                                   "difusor_solape_curva45_derecha": 2, "difusor_solape_curva90_izquierda": 1}
+                                   "difusor_solape_curva45_derecha": 2, "difusor_solape_curva90_izquierda": 1,
+                                   "manguito_curva45_B": 1, "manguito_curva90_B": 1}
     for odd in ({"shape": "corner", "bend": 60, "length_cm": 60}, {"shape": "arc", "bend": 180, "length_cm": 75},
                 {"shape": "path", "points": [[0, 0], [1, 0], [1, .4]]}):
         got, p = pieces_of(odd)
@@ -868,16 +869,30 @@ def test_print_plan_of_mounts_and_zigzag():
     row = {"index": 1, "printed": True, "parts": 1, "requested_cm": 45, "profile_cm": 45}
     got, _ = print_plan.strip_pieces({"bend": -90}, {**row, "shape": "zigzag", "modules": 3, "mount": "tilt30", "mounts": 2})
     assert sorted(got) == sorted(["zag", "zig", "zag"] + ["difusor_zigzag_A"] * 4 + ["difusor_zigzag_B"] * 2
-                                 + ["gancho_inclinable_30"] * 2)
+                                 + ["gancho_inclinable_30"] * 2 + ["manguito_zag_a_zig", "manguito_zig_a_zag"])
+
+
+def test_print_plan_of_sleeves():
+    """Manguitos de refuerzo: el lado (A o B) sale de encajar los STL en cada junta (25 diciembre 2026)."""
+    sleeves = lambda *mods, closed=False: print_plan._sleeves(list(mods), closed)  # noqa: E731
+    for c in ("curva22", "curva45", "curva90"):
+        assert sleeves("vertical", c + "_derecha", "vertical") == ([f"manguito_{c}_A", f"manguito_{c}_B"], 0)
+        assert sleeves("vertical", c + "_izquierda", "vertical") == ([f"manguito_{c}_B", f"manguito_{c}_A"], 0)
+    assert sleeves("curva45_derecha", "esquina90_derecha", "vertical") == (["manguito_curva45_B"], 0)   # la esquina acaba recta
+    assert sleeves("vertical", "vertical") == ([], 0)
+    assert sleeves("curva45_derecha", "curva45_derecha", closed=True) == ([], 2)       # no hay pieza de curva con curva
+    _, p = pieces_of({"shape": "circle", "length_cm": 120})
+    assert len(p["notes"]) == 1 and "8 de sus juntas" in p["notes"][0]
+    assert not pieces_of({"shape": "arc", "bend": 90, "length_cm": 15})[1]["notes"]
 
 
 def test_print_plan_from_real_quotes():
     """Lo que calcula la tienda y las piezas que hay que imprimir cuadran: zigzag, curva de 90° y cada soporte."""
-    zig = {"zig": 3, "zag": 2, "difusor_zigzag_B": 6, "difusor_zigzag_A": 4}
+    zig = {"zig": 3, "zag": 2, "difusor_zigzag_B": 6, "difusor_zigzag_A": 4, "manguito_zig_a_zag": 2, "manguito_zag_a_zig": 2}
     assert pieces_of({"shape": "zigzag", "length_cm": 75})[0] == zig               # empieza por «zig»
     assert pieces_of({"shape": "zigzag", "length_cm": 75, "bend": 45}, only_profiles=True)[0] == zig
     assert pieces_of({"shape": "zigzag", "length_cm": 75, "bend": -45})[0] == {
-        "zag": 3, "zig": 2, "difusor_zigzag_A": 6, "difusor_zigzag_B": 4}
+        "zag": 3, "zig": 2, "difusor_zigzag_A": 6, "difusor_zigzag_B": 4, "manguito_zag_a_zig": 2, "manguito_zig_a_zag": 2}
     ring = {"shape": "circle", "length_cm": 60, "piece_deg": 90}
     assert pieces_of(ring)[0] == {"curva90_derecha": 4, "difusor_solape_curva90_derecha": 4}
     assert pieces_of({"shape": "arc", "bend": -90, "length_cm": 15})[0] == {
@@ -890,7 +905,7 @@ def test_print_plan_from_real_quotes():
             strip = {**strip, "mount": mount}
             for only in ({}, ONLY):
                 got, p = pieces_of(strip, **only)
-                assert got[piece] == qty and not p["notes"], (strip, only)
+                assert got[piece] == qty and len(p["notes"]) == (strip["shape"] == "circle" if "shape" in strip else 0), (strip, only)
                 r = sp.quote({"strips": [strip]}, only or None, settings())
                 assert line(r, "mount:" + mount)["qty"] == qty                      # las mismas que se cobran
     assert "gancho" not in pieces_of({"length_cm": 60, "mount": "hook", "finish": "aluminium"})[0]
@@ -912,6 +927,7 @@ def test_every_printed_piece_has_its_time_and_name():
     sides = ("derecha", "izquierda")
     ids |= {f"{pre}{c}_{s}" for c in print_plan.CURVES.values() for s in sides for pre in ("", "difusor_solape_")}
     ids |= {f"esquina90_{s}" for s in sides} | {f"difusor_solape_esquina90_{s}_{e}" for s in sides for e in ("hueco", "macho")}
+    ids |= {f"manguito_{c}_{e}" for c in print_plan.CURVES.values() for e in "AB"}
     ids |= {k for k in print_plan.LABELS if not re.search(r"(curva\d\d|esquina90)$", k)}
     assert not ids - set(known)
     for p in ids:

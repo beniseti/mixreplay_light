@@ -2,7 +2,7 @@
  "printer": "Bambu Lab A1 mini",
  "preset": "0.20mm Standard",
  "filament": "Bambu PLA Basic",
- "sliced": "2026-12-24",
+ "sliced": "2026-12-25",
  "plate_min": 0.9,
  "pieces": {
   "Difusor_con_enganche_lateral_y_curva_central": {
@@ -433,9 +433,49 @@
    "min": 63.2,
    "g": 40.7
   },
+  "manguito_curva22_A": {
+   "min": 30.0,
+   "g": 9.2
+  },
+  "manguito_curva22_B": {
+   "min": 30.1,
+   "g": 9.3
+  },
+  "manguito_curva45_A": {
+   "min": 30.4,
+   "g": 9.1
+  },
+  "manguito_curva45_B": {
+   "min": 30.4,
+   "g": 9.1
+  },
+  "manguito_curva90_A": {
+   "min": 31.0,
+   "g": 9.1
+  },
+  "manguito_curva90_B": {
+   "min": 31.1,
+   "g": 9.1
+  },
   "manguito_union": {
    "min": 34.5,
    "g": 10.4
+  },
+  "manguito_zag_a_zig": {
+   "min": 31.8,
+   "g": 9.2
+  },
+  "manguito_zig_a_zag": {
+   "min": 31.7,
+   "g": 9.2
+  },
+  "manguito_zigzag_A": {
+   "min": 30.8,
+   "g": 9.1
+  },
+  "manguito_zigzag_B": {
+   "min": 30.9,
+   "g": 9.1
   },
   "prueba_junta_solapada": {
    "min": 2.0,
