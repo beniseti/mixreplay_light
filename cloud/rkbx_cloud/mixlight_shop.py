@@ -116,8 +116,12 @@ EN = {
     "El controlador {n} lleva {k} tiras y cada uno admite {max}: se añaden {extra} más":
         "Controller {n} has {k} strips and each one takes {max}: {extra} more added",
     "El controlador {n} no tiene tiras": "Controller {n} has no strips",
-    "La tira {n} gasta {watts} W y cada salida aguanta {max} W: hazla más corta o divídela en dos":
-        "Strip {n} uses {watts} W and each output can handle {max} W: make it shorter or split it in two",
+    "Tira {n}: toda en blanco pediría {watts} W y su salida da {max} W. El controlador "
+    "la limita sola: su blanco queda como mucho al {pct} % de su brillo":
+        "Strip {n}: all in white it would draw {watts} W and its output gives {max} W. The controller "
+        "limits it by itself: its white stays at {pct}% of its brightness at most",
+    "La tira {n} mide {m} m y cada una admite {max} m: hazla más corta o divídela en dos":
+        "Strip {n} is {m} m long and each one can be up to {max} m: make it shorter or split it in two",
     "El controlador {n} lleva {m} m de tira y cada uno admite {max} m: pasa alguna tira a otro controlador":
         "Controller {n} has {m} m of strip and each one takes {max} m: move a strip to another controller",
     "Controlador {n}: con todo en blanco pediría {watts} W y su fuente da {max} W. "

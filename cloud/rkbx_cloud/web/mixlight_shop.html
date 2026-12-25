@@ -290,6 +290,8 @@ async function loadLayout() {
     if (raw) {
       if (back) $("backLink").href = "../escenario/" + back;
       setLayout(JSON.parse(raw), back ? "escenario" : "saved");
+      // desde el Configurador se viene a comprar: en el móvil, directo al presupuesto (en el ordenador ya está al lado)
+      if (back && matchMedia("(max-width: 900px)").matches) requestAnimationFrame(() => $("cart").scrollIntoView());
       return;
     }
   } catch (e) { /* sigue con el de ejemplo */ }
@@ -399,8 +401,8 @@ function render() {
     el.innerHTML = `<div class="row" style="justify-content:space-between"><span>${c.meters.toLocaleString(LOCALE)} m de ${c.max_m.toLocaleString(LOCALE)} m</span>
       <span class="muted">${c.psu_watts ? `Fuente de ${c.psu_watts} W` : "Ninguna fuente llega"}${!over && c.watts > c.max_w ? " · blanco al " + Math.floor(100 * c.max_w / Math.ceil(c.watts)) + " %" : ""}</span></div>
       <div class="meter ${over ? "over" : ""}"><i style="width:${w}%"></i></div>`
-      + r.warnings.filter((x) => r.over_limit.includes(x.code) && (/^(strip_power|too_many_pixels)$/.test(x.code)
-        ? c.strips.includes(Number(x.params.n)) : Number(x.params.n) === c.index)).map((x) => `<div class="warn bad">${esc(x.text)}</div>`).join("");
+      + r.warnings.filter((x) => /^(strip_power|strip_length|too_many_pixels)$/.test(x.code) ? c.strips.includes(Number(x.params.n))
+        : r.over_limit.includes(x.code) && Number(x.params.n) === c.index).map((x) => `<div class="warn ${r.over_limit.includes(x.code) ? "bad" : ""}">${esc(x.text)}</div>`).join("");
   });
   // cuánto más (o menos) cuesta cada perfil que el impreso, con el largo de esa tira
   r.strips.forEach((s) => {

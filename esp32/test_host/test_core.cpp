@@ -759,15 +759,33 @@ int main() {
     StripLayout st[2] = {{100, 1, 0}, {100, 1, 0}};
     for (int i = 0; i < 100; ++i) a[i] = b2[i] = RGB{255, 255, 255};
     float w = 0;
-    uint8_t k = powerScale(out, st, 2, 80.0f, 0.72f, &w);
+    uint8_t k[4];
+    // lo que sale por una tira de px píxeles en blanco con ese brillo
+    auto sent = [](int px, uint8_t b) { return px * 0.72f * ((255 * (b + 1)) >> 8) / 255.0f; };
+    CHECK(powerScale(out, st, 2, 80.0f, 0.0f, 0.72f, k, &w));
     CHECK(fabsf(w - 144.0f) < 0.01f);                       // todo en blanco pediría 144 W
-    float after = 144.0f * ((255 * (k + 1)) >> 8) / 255.0f; // lo que sale con ese brillo
-    CHECK(after <= 80.0f && after > 77.0f);                 // justo por debajo de 80 W
+    float after = sent(100, k[0]) + sent(100, k[1]);
+    CHECK(k[0] == k[1] && after <= 80.0f && after > 77.0f);  // justo por debajo de 80 W
     CHECK(a[0].r == 255);                                   // los píxeles no cambian
-    for (int i = 0; i < 100; ++i) a[i] = b2[i] = RGB{255, 0, 0};   // rojo puro: 48 W, no se toca
-    CHECK(powerScale(out, st, 2, 80.0f, 0.72f, &w) == 255 && fabsf(w - 48.0f) < 0.01f);
+    CHECK(!powerScale(out, st, 2, 0.0f, 0.0f, 0.72f, k) && k[0] == 255 && k[1] == 255);   // sin límites
+    for (int i = 0; i < 100; ++i) a[i] = b2[i] = RGB{255, 0, 0};   // rojo puro: 24 W por tira, no se toca
+    CHECK(!powerScale(out, st, 2, 80.0f, 36.0f, 0.72f, k, &w) && k[0] == 255 && fabsf(w - 48.0f) < 0.01f);
+
+    // cada salida, 36 W: 255 cm (51 píxeles, 36,7 W) baja un poco; la de al lado (50, 36 W) no se toca
     for (int i = 0; i < 100; ++i) a[i] = b2[i] = RGB{255, 255, 255};
-    CHECK(powerScale(out, st, 2, 0.0f, 0.72f) == 255);      // sin límite
+    StripLayout s1[2] = {{51, 1, 0}, {50, 1, 0}};
+    CHECK(powerScale(out, s1, 2, 80.0f, 36.0f, 0.72f, k));
+    CHECK(k[1] == 255 && k[0] < 255 && sent(51, k[0]) <= 36.0f && sent(51, k[0]) > 35.0f);
+    // una sola tira en blanco y las demás apagadas: no llega a 80 W, pero su salida sigue en 36
+    for (int i = 0; i < 100; ++i) b2[i] = RGB{0, 0, 0};
+    CHECK(powerScale(out, st, 2, 80.0f, 36.0f, 0.72f, k));
+    CHECK(k[1] == 255 && sent(100, k[0]) <= 36.0f && sent(100, k[0]) > 35.0f);
+    // cuatro tiras de 2,5 m en blanco: ninguna pasa de su salida, pero entre todas piden 144 W
+    RGB* o4[4] = {a, a, a, a};
+    StripLayout s4[4] = {{50, 1, 0}, {50, 1, 0}, {50, 1, 0}, {100, 1, 0}};
+    CHECK(powerScale(o4, s4, 4, 80.0f, 36.0f, 0.72f, k));
+    after = 3 * sent(50, k[0]) + sent(100, k[3]);
+    CHECK(after <= 80.0f && after > 76.0f && k[3] < k[0] && sent(100, k[3]) <= 36.0f);
   }
 
   // --- efectos que siguen el tema: mismas cuentas que fx.js (tests/test_light_patterns.py)

@@ -34,7 +34,7 @@ export const EN = {
   "Habitación": "Bedroom",
   "Sala vacía": "Empty room",
   "Precio de estas luces": "Price of these lights",
-  "Ver el presupuesto": "See the quote",
+  "Comprar": "Buy",
   "Pon tu primera tira para ver lo que cuesta.": "Add your first strip to see what it costs.",
   "Con IVA y envío. 1 controlador y {m} m de tira.": "With VAT and shipping. 1 controller and {m} m of strip.",
   "Con IVA y envío. {n} controladores y {m} m de tira.": "With VAT and shipping. {n} controllers and {m} m of strip.",

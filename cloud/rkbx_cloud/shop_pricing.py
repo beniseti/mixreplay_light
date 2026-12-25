@@ -18,8 +18,9 @@ Cálculo (:func:`quote`), **todo por metro**:
   (1 + margen de potencia), como mucho lo que admite la placa (``board.max_amps``: jack redondo de 80 W)
   → la más pequeña del catálogo con la tensión de la tira que lo cubra. Si con todo en blanco pedirían
   más, el firmware baja el brillo de esa imagen (límite de potencia) y se avisa del % de brillo al que queda
-  el blanco. Cada controlador lleva como mucho ``board.max_m`` metros (10) y cada tira lo que
-  aguanta su salida (``board.max_amps_strip``).
+  el blanco. Lo mismo con cada tira si pasa de lo que aguanta su salida (``board.max_amps_strip``, 36 W).
+  Cada controlador lleva como mucho ``board.max_m`` metros (10) y cada tira ``board.max_m_strip`` (5: más
+  larga, el final luce menos porque la tensión cae por el camino).
 - **Tira**: el largo se redondea hacia arriba al **corte mínimo** (``leds_per_cut`` LEDs); los
   **puntos de luz** son LEDs / ``leds_per_pixel`` (WS2811 de 12 V: 1 chip cada 3 LEDs).
 - **Forma**: una de las de ``lights.layout`` o **compuesta** (``shape: "chain"``, ``pieces``: recta,
@@ -48,8 +49,8 @@ MAX_BOARDS = 64           # lo que cabe en la memoria del ESP32; para el cliente
 MAX_PARTS = 8             # partes por tira (como layout.js)
 MAX_TOTAL_STRIPS = 256
 # Avisos de que un controlador pasa de lo que admite: con uno de estos no se puede guardar el presupuesto
-# (decisión del usuario, 23 diciembre 2026). `power_limited` no: el firmware se limita solo.
-OVER_LIMIT = ("board_length", "strip_power", "no_psu", "too_many_pixels", "too_many_strips", "too_many_boards")
+# (decisión del usuario, 23 diciembre 2026). `power_limited` y `strip_power` no: el firmware se limita solo.
+OVER_LIMIT = ("board_length", "strip_length", "no_psu", "too_many_pixels", "too_many_strips", "too_many_boards")
 MAX_LEDS = 1000           # puntos de luz por tira
 CM_PER_LED = 5.0          # largo por defecto de un punto de luz (layout.CM_PER_LED)
 SHAPES = ("line", "vline", "arc", "circle", "corner", "rect", "zigzag", "text")
@@ -84,7 +85,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "power": {"margin_pct": 25.0, "board_watts": 1.0},
     # Placa de 150 W (docs/pcb_luces_150w.md): 4 salidas, 12,5 A en total y 3 A por tira (su conector JST-SM)
     # Placa con jack redondo (decisión del usuario, 21 diciembre 2026): fuente de 80 W (6,67 A) y hasta 10 m.
-    "board": {"part": "board", "max_strips": 4, "max_amps": 6.67, "max_amps_strip": 3.0, "max_m": 10.0,
+    "board": {"part": "board", "max_strips": 4, "max_amps": 6.67, "max_amps_strip": 3.0, "max_m": 10.0, "max_m_strip": 5.0,
               # la placa trae el conector; el micrófono se añade a cada controlador que lo pida (`mic`)
               "mic_part": "mic"},
     "cables": {"connector_part": "connector", "connectors_per_strip": 1,
@@ -393,6 +394,8 @@ def validate_settings(data: Any) -> dict:
                     "max_amps_strip": number("board.max_amps_strip", b.get(
                         "max_amps_strip", DEFAULT_SETTINGS["board"]["max_amps_strip"]), 0.1, 100),
                     "max_m": number("board.max_m", b.get("max_m", DEFAULT_SETTINGS["board"]["max_m"]), 0.5, 200),
+                    "max_m_strip": number("board.max_m_strip", b.get(
+                        "max_m_strip", DEFAULT_SETTINGS["board"]["max_m_strip"]), 0.5, 200),
                     "mic_part": part_ref("board.mic_part", b.get("mic_part"))}     # vacío = no se ofrece
     c = out.get("cables") if isinstance(out.get("cables"), dict) else {}
     out["cables"] = {"connector_part": part_ref("cables.connector_part", c.get("connector_part")),
@@ -834,8 +837,13 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
             _curve_warnings(warn, i + 1, m["curves"])
         strip_w = settings["board"]["max_amps_strip"] * volts
         if row["watts"] > strip_w + 1e-9:
-            warn("strip_power", "La tira {n} gasta {watts} W y cada salida aguanta {max} W: hazla más corta o "
-                 "divídela en dos", n=i + 1, watts=_fmt(math.ceil(row["watts"])), max=_fmt(round(strip_w)))
+            asked = math.ceil(row["watts"])
+            warn("strip_power", "Tira {n}: toda en blanco pediría {watts} W y su salida da {max} W. El controlador "
+                 "la limita sola: su blanco queda como mucho al {pct} % de su brillo",
+                 n=i + 1, watts=_fmt(asked), max=_fmt(round(strip_w)), pct=int(100 * strip_w / asked))
+        if real_m > settings["board"]["max_m_strip"] + 1e-9:
+            warn("strip_length", "La tira {n} mide {m} m y cada una admite {max} m: hazla más corta o divídela en dos",
+                 n=i + 1, m=_fmt(round(real_m, 2)), max=_fmt(settings["board"]["max_m_strip"]))
         if pixels > MAX_LEDS:
             warn("too_many_pixels", "La tira {n} tendría {pixels} puntos de luz: como mucho {max} por tira",
                  n=i + 1, pixels=pixels, max=MAX_LEDS)
@@ -873,6 +881,7 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
     # controladores: hasta `max_strips` tiras cada uno, y cada uno con su fuente
     max_strips = min(MAX_STRIPS, settings["board"]["max_strips"])
     max_w = settings["board"]["max_amps"] * volts
+    strip_max_w = settings["board"]["max_amps_strip"] * volts
     max_m = settings["board"]["max_m"]
     controllers: list[dict] = []
     for c, rows in by_ctrl.items():
@@ -889,7 +898,9 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
             if not chunk:
                 warn("empty_board", "El controlador {n} no tiene tiras", n=n)
             metres = sum(r["length_cm"] for r in chunk) / 100
-            watts = metres * st["watts_per_m"] + settings["power"]["board_watts"]
+            # cada tira, como mucho lo que da su salida: el firmware la limita antes que el total
+            watts = (sum(min(r["length_cm"] / 100 * st["watts_per_m"], strip_max_w) for r in chunk)
+                     + settings["power"]["board_watts"])
             needed = min(watts * (1 + settings["power"]["margin_pct"] / 100), max_w)
             if metres > max_m + 1e-9:
                 warn("board_length", "El controlador {n} lleva {m} m de tira y cada uno admite {max} m: "

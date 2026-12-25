@@ -74,7 +74,7 @@
   .limits + .note { margin-bottom: 48px; }
   .limits div b { display: block; font: 600 clamp(44px, 3.6vw, 64px)/1.1 var(--ml-font-display); letter-spacing: -.02em; color: var(--ml-amber); }
   .limits div span { font-size: 14px; color: var(--ml-muted); }
-  .shapes { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 16px; }
+  .shapes { display: grid; grid-template-columns: repeat(var(--n, 8), minmax(0, 1fr)); gap: 16px; }    /* --n: cuántas hay, siempre en una fila */
   .shapes figure { margin: 0; text-align: center; }
   .shapes canvas { display: block; width: 100%; aspect-ratio: 1; background: #050302; border: 1px solid var(--ml-line); border-radius: var(--ml-radius); }
   .shapes figcaption { margin-top: 10px; font: 500 15px/1.2 var(--ml-font-display); }
@@ -125,7 +125,7 @@
     .cta .btn { flex: 1 1 100%; justify-content: center; }
     .fx, .limits { gap: 12px; }
     .fx article { padding: 12px; } .fx h3 { font-size: 17px; } .fx p { font-size: 13px; line-height: 1.5; }
-    .shapes { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .shapes { gap: 12px 8px; } .shapes figcaption { font-size: 13px; }
   }
   @media (prefers-reduced-motion: reduce) { .timeline i { display: none; } }
 </style>
@@ -228,7 +228,8 @@
     <div class="faq">
       <div><h3>¿Necesito focos o una interfaz DMX?</h3><p>No. Mixlight mueve tiras LED con su propio controlador, que recibe los efectos por Wi-Fi. No controla focos DMX.</p></div>
       <div><h3>¿En qué se diferencia de una tira con modo música?</h3><p>Una tira con micrófono reacciona a lo que ya ha sonado. Mixlight conoce el tema antes de que llegue cada parte, así que puede apagar las tiras un beat antes del drop y encenderlas con el golpe.</p></div>
-      <div><h3>¿Cuántos metros de tira puedo poner?</h3><p>Hasta 10 metros y 4 tiras por controlador. Si necesitas más, puedes juntar varios controladores en la misma red.</p></div>
+      <div><h3>¿Cuántos metros de tira puedo poner?</h3><p>Hasta 10 metros y 4 tiras por controlador, de 5 metros cada una como mucho. Si necesitas más, puedes juntar varios controladores en la misma red.</p></div>
+      <div><h3>¿Puedo comprar solo la perfilería?</h3><p>Sí. En la <a href="/mixlight/tienda/?solo=perfiles">tienda</a> puedes pedir solo los perfiles impresos en 3D, con su difusor, sin tira LED, controlador ni fuente. Admiten tiras de hasta 12 mm de ancho.</p></div>
       <div><h3>¿Tengo que programar las luces de cada tema?</h3><p>No. Los efectos salen solos del análisis del tema. Si quieres cambiar los de uno en concreto, hay un editor.</p></div>
       <div><h3>¿Puedo verlo antes de comprar nada?</h3><p>Sí, en el navegador. Hay una sesión de ejemplo en 3D y también puedes subir una grabación tuya.</p></div>
     </div>
@@ -337,6 +338,7 @@
     $("limits").innerHTML = [[lim.strips_per_board, T.outputs], [lim.segments_per_strip, T.parts],
       [lim.strips_per_board * lim.segments_per_strip, T.zones], [lim.pixels_per_strip, T.pixels]]
       .map(([n, t]) => `<div><b>${n}</b><span>${esc(t)}</span></div>`).join("");
+    $("shapes").style.setProperty("--n", cat.shapes.length);
     $("shapes").innerHTML = cat.shapes.map((s) => `<figure title="${esc(L(s.description))}"><canvas data-shape="${esc(s.id)}"></canvas><figcaption>${esc(L(s.name))}</figcaption></figure>`).join("");
     const WORD = [[[.1, .66], [.1, .34], [.2, .5], [.3, .34], [.3, .66]], [[.42, .34], [.42, .66]],       // M I X
       [[.54, .34], [.76, .66]], [[.76, .34], [.54, .66]]];

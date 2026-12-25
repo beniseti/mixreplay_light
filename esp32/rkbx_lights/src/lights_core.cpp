@@ -219,16 +219,33 @@ uint8_t brightnessFromPercent(float pct) {
   return (uint8_t)(v < 1 ? 1 : (v > 255 ? 255 : v + 0.5f));
 }
 
-uint8_t powerScale(const RGB* const* out, const StripLayout* strips, int n, float maxWatts, float pixelWatts,
-                   float* watts) {
-  uint32_t sum = 0;                                 // suma de canales (0..255 cada uno)
-  for (int s = 0; s < n; ++s)
-    for (int i = 0; i < strips[s].pixels; ++i) sum += out[s][i].r + out[s][i].g + out[s][i].b;
-  float w = sum * (pixelWatts / (3.0f * 255.0f));
-  if (watts) *watts = w;
-  if (maxWatts <= 0 || w <= maxWatts) return 255;
-  int k = (int)(256.0f * maxWatts / w) - 1;         // hacia abajo: nunca se pasa del límite
+// Brillo de salida (0..255) que deja w vatios justo por debajo de max (hacia abajo: nunca se pasa).
+static uint8_t wattsScale(float w, float max) {
+  if (max <= 0 || w <= max) return 255;
+  int k = (int)(256.0f * max / w) - 1;
   return (uint8_t)(k < 0 ? 0 : k);
+}
+
+bool powerScale(const RGB* const* out, const StripLayout* strips, int n, float maxWatts, float stripWatts,
+                float pixelWatts, uint8_t* scale, float* watts) {
+  float asked = 0, total = 0;                       // lo que pide la imagen y lo que queda tras el paso 1
+  for (int s = 0; s < n; ++s) {
+    uint32_t sum = 0;                               // suma de canales (0..255 cada uno)
+    for (int i = 0; i < strips[s].pixels; ++i) sum += out[s][i].r + out[s][i].g + out[s][i].b;
+    float w = sum * (pixelWatts / (3.0f * 255.0f));
+    scale[s] = wattsScale(w, stripWatts);
+    asked += w;
+    total += w * (scale[s] + 1) / 256.0f;
+  }
+  if (watts) *watts = asked;
+  int all = wattsScale(total, maxWatts) + 1;
+  bool limited = false;
+  for (int s = 0; s < n; ++s) {
+    int k = ((scale[s] + 1) * all) / 256 - 1;
+    scale[s] = (uint8_t)(k < 0 ? 0 : k);
+    if (scale[s] < 255) limited = true;
+  }
+  return limited;
 }
 
 ZoneSet parseZones(const char* spec, const StripLayout* strips, int n) {

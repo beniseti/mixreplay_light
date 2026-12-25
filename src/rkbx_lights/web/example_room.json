@@ -11,8 +11,13 @@
  },
  "controllers": [
   {
-   "name": "Habitación",
-   "x": 0.9,
+   "name": "Habitación 1",
+   "x": 0.84,
+   "y": 0.06
+  },
+  {
+   "name": "Habitación 2",
+   "x": 0.96,
    "y": 0.06
   }
  ],
@@ -60,7 +65,7 @@
   {
    "leds": 80,
    "segments": 8,
-   "pin": 14,
+   "pin": 32,
    "x": 0.007,
    "y": 0.58,
    "z": 2.02,
@@ -68,7 +73,7 @@
    "reverse": false,
    "shape": "text",
    "text": "MIXLIGHT",
-   "controller": 0
+   "controller": 1
   }
  ],
  "objects": [

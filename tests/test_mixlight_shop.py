@@ -226,10 +226,17 @@ def test_each_controller_has_its_own_supply():
     assert sp.public_view(r)["controllers"][0]["max_m"] == 10
     r = sp.quote({"strips": [{"length_cm": 130}] * 4}, None, st)   # 5,2 m: cabe sin limitar
     assert not r["warnings"] and r["controllers"][0]["psu"] == "psu-12v-80"
-    r = sp.quote({"strips": [{"length_cm": 300}]}, None, st)       # 43 W por una salida de 3 A
-    assert [w["code"] for w in r["warnings"]] == ["strip_power"] and r["warnings"][0]["params"]["max"] == "36"
+    r = sp.quote({"strips": [{"length_cm": 240}]}, None, st)       # 34,6 W: cabe en su salida
+    assert not r["warnings"]
+    r = sp.quote({"strips": [{"length_cm": 255}]}, None, st)       # 36,7 W por una salida de 3 A: baja sola
+    w = r["warnings"]
+    assert [x["code"] for x in w] == ["strip_power"] and w[0]["params"] == {"n": 1, "watts": "37", "max": "36", "pct": 97}
+    r = sp.quote({"strips": [{"length_cm": 495}, {"length_cm": 90}]}, None, st)
+    assert [x["params"]["pct"] for x in r["warnings"]] == [50]     # 72 W → 36; la otra tira, entera
+    assert r["controllers"][0]["watts"] == round(36 + 0.9 * 14.4 + 1, 1)
     r = sp.quote({"strips": [{"length_cm": 500}] * 4}, {"strip_type": "ws2811-12v-144"}, st)      # 20 m
-    assert {w["code"] for w in r["warnings"]} == {"strip_power", "board_length"} and r["controllers"][0]["psu"] == "psu-12v-80"
+    assert {w["code"] for w in r["warnings"]} == {"strip_power", "board_length"} and not {w["code"] for w in sp.quote(
+        {"strips": [{"length_cm": 500}]}, None, st)["warnings"]} & set(sp.OVER_LIMIT) and r["controllers"][0]["psu"] == "psu-12v-80"
 
 
 def test_fixed_price_and_item_margin():
@@ -690,11 +697,30 @@ def test_over_the_limit_cannot_be_saved(env):
 
     over, r = save([{"length_cm": 255}] * 4)                              # 10,2 m
     assert "board_length" in over and r.status_code == 400
-    over, r = save([{"length_cm": 300}])                                  # una salida con más de 3 A
-    assert over == ["strip_power"] and r.status_code == 400 and "36 W" in r.json()["error"]
+    over, r = save([{"length_cm": 525}])                                  # una tira de más de 5 m
+    assert over == ["strip_length"] and r.status_code == 400 and "5 m" in r.json()["error"]
+    over, r = save([{"length_cm": 300}])                                  # una salida con más de 3 A: se limita sola
+    assert over == [] and r.status_code == 201
     over, r = save([{"length_cm": 240}] * 4)                              # 140 W en blanco: se limita solo
     assert over == [] and r.status_code == 201
-    assert len(c.get("/mixlight/api/shop/quotes").json()["quotes"]) == 1
+    assert len(c.get("/mixlight/api/shop/quotes").json()["quotes"]) == 2
+
+
+def test_example_stages_have_no_power_warnings():
+    """Los escenarios de ejemplo se pueden comprar tal cual: ninguna tira ni controlador pasa de sus vatios."""
+    st = settings()
+    for f in sorted((ROOT / "src" / "rkbx_lights" / "web").glob("example_*.json")):
+        lay = json.loads(f.read_text(encoding="utf-8"))
+        for s in lay["strips"]:
+            s.pop("leds")
+            if s["shape"] in ("circle", "arc"):            # como fitStrip: piezas enteras de 90, 45 o 22,5°
+                deg = 360 if s["shape"] == "circle" else abs(s["bend"])
+                s["length_cm"] = min((round(deg / k) * 15 for k in (90, 45, 22.5)), key=lambda x: abs(x - s["length_cm"]))
+            elif s["shape"] != "text":
+                assert s["length_cm"] % 15 == 0, f.name     # sale igual en la tienda
+        if lay["strips"]:
+            r = sp.quote(lay, None, st)
+            assert r["warnings"] == [] and r["boards"] == len(lay["controllers"]), f.name
 
 
 ONLY = {"only_profiles": True}

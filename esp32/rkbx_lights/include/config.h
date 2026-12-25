@@ -43,6 +43,10 @@
 // reprogramar con la orden «vatios N» del monitor serie (0 = sin límite).
 #define BRIGHTNESS 255
 #define POWER_MAX_WATTS 80
+// Lo que aguanta cada salida (decisión del usuario, 24 diciembre 2026): 3 A del conector JST-SM = 36 W, por
+// debajo de los 4 A de su fusible. La tira que se pasa baja su brillo ella sola, sin tocar las demás. No
+// depende de la fuente: «vatios N» no lo cambia.
+#define POWER_MAX_STRIP_WATTS 36
 #define PIXEL_WATTS 0.72f
 
 // Fotogramas por segundo del dibujo.

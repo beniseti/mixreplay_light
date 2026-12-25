@@ -27,7 +27,12 @@ imagen lo justo (`rl::powerScale`). Lo normal se ve igual; solo un strobe blanco
 | 8 m | Brillo completo | ~70 % |
 | 10 m | Brillo completo | ~55 % |
 
-- El límite se cambia en el **monitor serie** (PlatformIO → *Monitor*, 115200 baudios): `vatios 80` pone 80 W (se guarda en la
+**Cada salida tiene además su propio límite de 36 W** (3 A del conector JST-SM, por debajo de los 4 A de su fusible): si una tira
+pediría más, baja el brillo **solo de esa tira** y las demás siguen igual. Primero se mira cada salida y después el total de 80 W.
+En blanco al 100 %, una tira de 2,55 m queda al 97 %, una de 3 m al 81 % y una de 5 m al 50 %; con un color puro (rojo, verde o
+azul) se gasta un tercio y no baja nada. Es fijo (`POWER_MAX_STRIP_WATTS` en `config.h`): la orden `vatios` no lo cambia.
+
+- El límite total se cambia en el **monitor serie** (PlatformIO → *Monitor*, 115200 baudios): `vatios 80` pone 80 W (se guarda en la
   placa), `vatios 0` lo quita (no lo hagas con esta fuente: cortaría en un strobe y el ESP32 se reiniciaría). `info` muestra el
   límite actual y cada 10 s sale «pico N W» con lo más que se ha pedido, y «(limitado)» si se bajó alguna imagen.
 - La cuenta usa **0,72 W por luz en blanco** (WS2811 de 12 V, 3 LEDs por chip; `PIXEL_WATTS` en `config.h`). **Sin medir todavía**:
@@ -39,7 +44,8 @@ imagen lo justo (`rl::powerScale`). Lo normal se ve igual; solo un strobe blanco
 |---|---|
 | Fuente | **80 W** (6,67 A a 12 V), clavija **5,5 × 2,1 mm**, centro positivo |
 | Tira por controlador | **10 m** (la tienda avisa a partir de 5,5 m de que los destellos blancos saldrán más flojos) |
-| Cada tira | **3 A = 36 W** (unos 2,5 m de 60 LED/m), por el conector JST-SM |
+| Cada salida | **3 A = 36 W** (unos 2,5 m de 60 LED/m en blanco), por el conector JST-SM; el firmware no deja pasar de ahí |
+| Largo de cada tira | **5 m** en la tienda: más larga, el final luce menos porque la tensión cae por el camino |
 
 Ojo con la clavija: la placa lleva el jack de **patilla de 2,0 mm** (DC-007B-20), para fuentes con clavija de **5,5 × 2,1 mm**
 (en Mean Well, las que acaban en **-P1J**). Una fuente de 5,5 × 2,5 mm entraría floja y haría mal contacto.

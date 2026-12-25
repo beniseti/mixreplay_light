@@ -861,7 +861,7 @@ def test_design_from_an_empty_room_and_see_its_price(client):
         design, total = lay(), page.inner_text("#price")
         assert [(s["shape"], s.get("mount")) for s in design["strips"]][-1] == ("zigzag", "tilt30")
         page.click('.ml-bar a[href$="/mixlight/tienda/"]')                  # el enlace del menú, igual que el botón
-        page.wait_for_function("document.querySelector('#total').textContent.includes('€')")
+        page.wait_for_function("document.querySelector('#total')?.textContent.includes('€')")
         assert page.inner_text("#total") == total and page.inner_text("#srcTag") == "Del Configurador"
         assert page.locator("#builder .strip").count() == 2
         assert page.locator('#builder [data-f="shape"]').last.input_value() == "zigzag"
@@ -877,7 +877,7 @@ def test_design_from_an_empty_room_and_see_its_price(client):
         page.wait_for_function("window.mixlightStage !== undefined")
         assert lay() == design and "volver" not in page.url
         page.click("#toShop")
-        page.wait_for_function("document.querySelector('#total').textContent.includes('€')")
+        page.wait_for_function("document.querySelector('#total')?.textContent.includes('€')")
         page.go_back()                                                    # «Atrás» tampoco lo pierde
         page.wait_for_function("window.mixlightStage !== undefined")
         assert lay() == design

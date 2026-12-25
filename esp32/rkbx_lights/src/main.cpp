@@ -601,18 +601,19 @@ static void fixPins(rl::StripLayout* l, int n) {
 // ---------------------------------------------------------------------------
 // Envío a las tiras
 // ---------------------------------------------------------------------------
-static uint8_t outBrightness = BRIGHTNESS;   // brillo global (0-255), lo aplica el envío
+static uint8_t outScale[rl::MAX_STRIPS];     // brillo de salida de cada tira (0-255), lo aplica el envío
 static float maxWatts = POWER_MAX_WATTS;     // límite de potencia (orden «vatios»; 0 = sin límite)
 static float peakWatts = 0;                  // lo más que se ha pedido desde la última estadística
 static uint32_t limitedFrames = 0;           // imágenes que se han bajado por el límite
 
-// Brillo de salida de la imagen actual para no pasar de maxWatts (no toca los píxeles).
-static uint8_t powerLimitedBrightness() {
+// Brillo de salida de cada tira con la imagen actual, para no pasar de lo que aguanta su salida ni de lo
+// que da la fuente (no toca los píxeles).
+static void limitPower() {
   float w = 0;
-  uint8_t k = rl::powerScale(ledPtrs, engine.layout(), engine.stripCount(), maxWatts, PIXEL_WATTS, &w);
+  if (rl::powerScale(ledPtrs, engine.layout(), engine.stripCount(), maxWatts, POWER_MAX_STRIP_WATTS, PIXEL_WATTS,
+                     outScale, &w))
+    ++limitedFrames;
   if (w > peakWatts) peakWatts = w;
-  if (k < 255) ++limitedFrames;
-  return k;
 }
 
 #if LED_OUTPUT_BITBANG
@@ -664,7 +665,7 @@ static void setupWire() {
 }
 
 static void showLeds() {
-  outBrightness = powerLimitedBrightness();
+  limitPower();
   // Tiempos (ns) como FastLED: 800 kHz → 0: 320 alto + 960 bajo, 1: 640 + 640.
   // 400 kHz (tiras lentas) → el doble.
   const uint32_t mhz = getCpuFrequencyMhz();
@@ -676,7 +677,7 @@ static void showLeds() {
     const uint8_t* px = reinterpret_cast<const uint8_t*>(leds[s]);
     for (int i = 0; i < n; ++i)
       for (int k = 0; k < 3; ++k)
-        wireBuf[i * 3 + k] = (uint8_t)((px[i * 3 + wireOrder[k]] * (outBrightness + 1)) >> 8);
+        wireBuf[i * 3 + k] = (uint8_t)((px[i * 3 + wireOrder[k]] * (outScale[s] + 1)) >> 8);
     sendWire(hwPins[s], wireBuf, (size_t)n * 3, t0h, t1h, period);
   }
   // Las tiras guardan el color cuando la línea queda en bajo > 50 µs (siguiente fotograma: ms).
@@ -684,7 +685,10 @@ static void showLeds() {
 
 #else
 static void showLeds() {
-  FastLED.setBrightness(powerLimitedBrightness());
+  limitPower();
+  // La corrección de color de cada controlador es un brillo propio por tira (FastLED solo tiene uno global)
+  for (int s = 0; s < engine.stripCount(); ++s)
+    if (controllers[s]) controllers[s]->setCorrection(CRGB(outScale[s], outScale[s], outScale[s]));
   FastLED.show();
 }
 #endif
@@ -693,7 +697,6 @@ static void showLeds() {
 // el envío a las tiras va siempre al 100 %.
 static void setOutBrightness(uint8_t master, uint8_t flash) {
   engine.setBrightness(master, flash);
-  outBrightness = 255;
 #if !LED_OUTPUT_BITBANG
   FastLED.setBrightness(255);
 #endif
@@ -1057,6 +1060,7 @@ static bool serialCommand(char* line) {
       Serial.printf("Límite de potencia: %.0f W (%.2f W por luz en blanco)\n", maxWatts, PIXEL_WATTS);
     else
       Serial.println("Límite de potencia: sin límite");
+    Serial.printf("Límite de cada salida: %d W\n", (int)POWER_MAX_STRIP_WATTS);
     Serial.printf("Memoria libre: %lu bytes · pila de la red: %lu de 4096\n", (unsigned long)ESP.getFreeHeap(),
                   (unsigned long)udpStackFree);
     printLayout("ahora");
