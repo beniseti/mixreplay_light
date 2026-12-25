@@ -1174,6 +1174,12 @@ def test_buyers_confirm_they_have_tried_the_app(env):
     r = c.post(url, json={"layout": lay, "checked": "sí"}, headers={**H, "x-lang": "en"})
     assert r.status_code == 400 and r.json()["code"] == "not_checked" and "supported version" in r.json()["error"]
     assert c.post(url, json={"layout": lay, "choices": {"only_profiles": True}}, headers=H).status_code == 201
+    # Con micrófono no hace falta, pero tiene que llevarlo cada controlador
+    mic = {"strips": [{"length_cm": 75, "controller": 0}, {"length_cm": 75, "controller": 1}], "controllers": [{"mic": True}, {"mic": True}]}
+    r = c.post(url, json={"layout": mic}, headers=H)
+    assert r.status_code == 201 and "checked" not in r.json()["result"].get("choices", {})
+    mic["controllers"][1]["mic"] = False
+    assert c.post(url, json={"layout": mic}, headers=H).json()["code"] == "not_checked"
     qid = c.post(url, json={"layout": lay, "checked": True}, headers=H).json()["id"]
     q = c.get(f"/mixlight/api/shop/admin/quotes/{qid}").json()
     assert q["result"]["choices"]["checked"] is True

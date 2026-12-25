@@ -384,7 +384,8 @@ def register(app: FastAPI) -> None:
             over = next((w for w in result["warnings"] if w["code"] in shop_pricing.OVER_LIMIT), None)
             if over:                                    # la página ya no deja; por si llega de otro modo
                 raise ServiceError(400, over["message"], code="over_limit", params=over["params"])
-            if not result.get("only_profiles"):
+            # Con micrófono en todos los controladores no hay programa de DJ que comprobar (decisión del usuario)
+            if not result.get("only_profiles") and not all(x["mic"] for x in result["controllers"]):
                 checked = data.get("checked") is True
                 if must_check and not checked:
                     raise ServiceError(400, "Confirma antes que tienes una versión compatible y que has visto tus controles en la pantalla", code="not_checked")
