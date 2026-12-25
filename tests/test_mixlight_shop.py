@@ -52,13 +52,14 @@ def test_simple_strip_by_hand():
     st["cables"]["cable_m_per_strip"] = 0
     st["parts"]["board"]["price"] = None                  # placa con margen: 16,5 × 1,5 × 1,2
     r = sp.quote({"strips": [{"length_cm": 100}]}, None, st)
-    assert [x["key"] for x in r["lines"]] == ["strip:ws2811-12v-60", "printed", "psu:psu-12v-36", "part:board"]
+    assert [x["key"] for x in r["lines"]] == ["strip:ws2811-12v-60", "printed", "sleeves", "psu:psu-12v-36", "part:board"]
     strip = line(r, "strip:ws2811-12v-60")
     assert strip["qty"] == 1.0 and strip["unit_price"] == round(4.2 * 1.5 * 1.2, 2)
     assert strip["cost_total"] == 4.2 and strip["net_total"] == round(strip["total"] / 1.2, 2)
     assert line(r, "part:board")["total"] == round(16.5 * 1.5 * 1.2, 2)
     # 25 g cada 15 cm, 20 €/kg, en piezas enteras: 100 cm → 7 piezas
     assert line(r, "printed")["total"] == round(25 / 15 * 100 * 20 / 1000 * 1.5 * 1.2 * 1.05, 2)
+    assert line(r, "sleeves")["qty"] == 6 and line(r, "sleeves")["total"] == round(6 * .4, 2)      # 7 piezas, 6 uniones
     s = r["strips"][0]
     assert (s["leds"], s["pixels"], s["length_cm"]) == (60, 20, 100.0)
     assert r["totals"]["total"] == round(sum(x["total"] for x in r["lines"]), 2)
@@ -106,8 +107,9 @@ def test_profile_aluminium_only_for_straight():
     # el impreso va en piezas de 15 cm enteras: 100 cm → 7 piezas (105 cm, 175 g)
     assert line(r, "printed")["qty"] == 4.2 and line(r, "part:end_cap")["qty"] == 6
     assert line(r, "printed_base")["qty"] == 1
-    assert r["strips"][0]["grams"] == 175.0 and r["strips"][4]["grams"] == 100.0 and r["strips"][5]["grams"] == 0
-    assert r["printing"]["meters"] == 4.2 and r["printing"]["grams"] == pytest.approx(4200 / 6 + 100, abs=0.3)
+    # más 10 g por manguito: 6 en las abiertas, 7 en las cerradas y ninguno en el aluminio
+    assert [s["grams"] for s in r["strips"]] == [235.0, 245.0, 235.0, 245.0, 100.0, 0, 0]
+    assert r["printing"]["meters"] == 4.2 and r["printing"]["grams"] == 1060.0
     assert r["strips"][6]["shape"] == "line"                 # forma desconocida → recta
     mix = sp.quote({"strips": [{"length_cm": 100, "finish": "aluminium"}, {"length_cm": 100}]}, None, st)
     assert [s["finish"] for s in mix["strips"]] == ["aluminium", "printed"] and "+" in mix["finish"]["id"]
@@ -168,17 +170,23 @@ def test_mounts_only_cost_when_chosen():
 
 
 def test_old_layouts_and_settings_keep_their_price():
-    """Curva de 90°, zigzag y ganchos no cambian el precio de nada que no los use (importes del 23 diciembre 2026)."""
+    """Curva de 90°, zigzag y ganchos no cambian el precio de nada que no los use (importes del 23 diciembre 2026);
+    los manguitos suman solo lo suyo."""
     saved = copy.deepcopy(sp.DEFAULT_SETTINGS)                 # ajustes guardados antes de los ganchos
-    for k in [m[2] for m in sp.MOUNTS.values()] + ["mount_every_cm"]:
+    for k in [m[2] for m in sp.MOUNTS.values()] + ["mount_every_cm", "sleeve_grams", "sleeve_price"]:
         del saved["printing"][k]
     st = sp.validate_settings(saved)
     assert st == settings()
     lay = {"strips": [{"length_cm": 75}, {"shape": "vline", "length_cm": 100}, {"shape": "circle", "length_cm": 120},
                       {"shape": "rect", "length_cm": 240}, {"shape": "arc", "bend": 90, "length_cm": 30},
                       {"shape": "corner", "length_cm": 60}, {"shape": "text", "text": "DJ"}]}
-    assert sp.quote(lay, None, st)["totals"]["total"] == 360.9
-    assert sp.quote(sp.EXAMPLE_LAYOUT, None, st)["totals"]["total"] == 176.53
+    r = sp.quote(lay, None, st)
+    # rectas de 5, 7 (100 cm) y 2 y 4 piezas (arco y esquina) y, cerrados, círculo de 8 y marco de 16
+    assert line(r, "sleeves")["qty"] == 4 + 6 + 8 + 16 + 1 + 3
+    assert r["totals"]["total"] == pytest.approx(360.9 + 38 * .4)
+    r = sp.quote(sp.EXAMPLE_LAYOUT, None, st)
+    assert line(r, "sleeves")["qty"] == sum(s["sleeves"] for s in r["strips"]) == 17
+    assert r["totals"]["total"] == pytest.approx(176.53 + 17 * .4)
 
 
 def test_drawn_figure():
@@ -732,7 +740,7 @@ def test_only_printed_profiles():
     lay = {"strips": [{"length_cm": 75, "finish": "aluminium"}, {"shape": "vline", "length_cm": 80, "controller": 1},
                       {"shape": "text", "text": "MIX"}], "controllers": [{"mic": True}, {}]}
     full, r = sp.quote(lay, None, st), sp.quote(lay, ONLY, st)
-    assert [x["key"] for x in r["lines"]] == ["printed", "printed_base", "printed_letters", "part:shipping"]
+    assert [x["key"] for x in r["lines"]] == ["printed", "printed_base", "printed_letters", "sleeves", "part:shipping"]
     assert line(r, "printed")["qty"] == 1.65                       # 5 + 6 piezas de 15 cm, también la de aluminio
     for key, cost in (("printed", 25 / 15 * 100 * 0.02), ("printed_base", 2.0), ("printed_letters", 2.9)):
         assert line(r, key)["unit_price"] == round(cost * 1.8, 2)
@@ -766,7 +774,7 @@ def test_only_profiles_with_zigzag_and_mounts():
     lay = {"strips": [{"shape": "zigzag", "length_cm": 75, "mount": "tilt30"},
                       {"length_cm": 120, "mount": "hook", "finish": "aluminium"}, {"shape": "vline", "length_cm": 75, "mount": "tie"}]}
     full, r = sp.quote(lay, None, st), sp.quote(lay, ONLY, st)
-    assert [x["key"] for x in r["lines"]] == ["printed", "printed_base", "mount:tilt30", "mount:hook", "part:shipping"]
+    assert [x["key"] for x in r["lines"]] == ["printed", "printed_base", "mount:tilt30", "mount:hook", "sleeves", "part:shipping"]
     zig = 5 * sp.ZIGZAG_CM * sp.ZIGZAG_RUN / 100                         # el recorrido de la ola, no de punta a punta
     assert line(r, "printed")["qty"] == pytest.approx(zig + 1.2 + .75, abs=.001)
     assert r["strips"][0]["modules"] == full["strips"][0]["modules"] == 5
@@ -775,7 +783,7 @@ def test_only_profiles_with_zigzag_and_mounts():
     assert (tilt["qty"], hook["qty"]) == (3, 3) and tilt["kind"] == hook["kind"] == "finish"
     assert tilt["unit_price"] == round(6.0 * .02 * 1.8, 2) and line(full, "mount:tilt30")["unit_price"] == round(6.0 * .02 * 1.6, 2)
     assert "mount:hook" not in [x["key"] for x in full["lines"]]         # ahí es de aluminio: lleva sus clips
-    assert r["strips"][0]["grams"] == round(zig * 100 * 25 / 15 + 3 * 6.0, 1) == full["strips"][0]["grams"]
+    assert r["strips"][0]["grams"] == round(zig * 100 * 25 / 15 + 3 * 6.0 + 4 * 10, 1) == full["strips"][0]["grams"]
     item = sp.public_view(r)["items"][0]
     assert [(m["id"], m["qty"]) for m in item["mounts"]] == [("tilt30", 3), ("hook", 3)]
     assert sp.public_view(r)["total"] == r["totals"]["total"]
@@ -832,13 +840,14 @@ def pieces_of(strip, **choices):
 
 def test_print_plan_of_straight_and_column():
     straight = {"vertical": 4, "vertical_final": 1, "difusor_solape_medio": 1, "difusor_solape_recto": 4,
-                "difusor_solape_medio_final": 1}
+                "difusor_solape_medio_final": 1, "manguito_union": 4}
     got, p = pieces_of({"length_cm": 75})
-    assert got == straight and not p["notes"] and p["qty"] == 11
+    assert got == straight and not p["notes"] and p["qty"] == 15
     assert pieces_of({"shape": "vline", "length_cm": 75})[0] == {**straight, "vertical_base_v2": 1, "tapon_vertical": 1}
     # Tres partes separadas por cable: tres barras, cada una con su final
     assert pieces_of({"length_cm": 90, "segments": 3, "gap_cm": 20})[0] == {
-        "vertical": 3, "vertical_final": 3, "difusor_solape_medio": 3, "difusor_solape_recto": 3, "difusor_solape_medio_final": 3}
+        "vertical": 3, "vertical_final": 3, "difusor_solape_medio": 3, "difusor_solape_recto": 3, "difusor_solape_medio_final": 3,
+        "manguito_union": 3}
     # El aluminio se compra: solo se imprime la base de la vertical
     assert pieces_of({"length_cm": 75, "finish": "aluminium"})[0] == {}
     assert pieces_of({"shape": "vline", "length_cm": 75, "finish": "aluminium"})[0] == {"vertical_base_v2": 1}
@@ -852,14 +861,15 @@ def test_print_plan_of_shapes():
     assert pieces_of({"shape": "corner", "bend": 90, "split": .5, "length_cm": 60})[0] == {
         "vertical": 2, "vertical_final": 1, "esquina90_derecha": 1, "difusor_solape_recto": 2,
         "difusor_solape_esquina90_derecha_hueco": 1, "difusor_solape_esquina90_derecha_macho": 1,
-        "difusor_solape_medio": 1, "difusor_solape_medio_final": 1}
+        "difusor_solape_medio": 1, "difusor_solape_medio_final": 1, "manguito_union": 3}
     got = pieces_of({"shape": "rect", "ratio": 2, "length_cm": 180})[0]        # marco cerrado: sin final
     assert got["esquina90_derecha"] == 4 and got["vertical"] == 8 == got["difusor_solape_recto"] and "vertical_final" not in got
+    assert got["manguito_union"] == 12
     chain = {"shape": "chain", "pieces": [{"kind": "curve", "deg": 90, "cm": 30}, {"kind": "line", "cm": 30},
                                           {"kind": "curve", "deg": -90, "cm": 15}]}
     assert pieces_of(chain)[0] == {"curva45_derecha": 2, "vertical": 2, "curva90_izquierda": 1, "difusor_solape_recto": 2,
                                    "difusor_solape_curva45_derecha": 2, "difusor_solape_curva90_izquierda": 1,
-                                   "manguito_45der_a_45der": 1, "manguito_curva45_B": 1, "manguito_curva90_B": 1}
+                                   "manguito_45der_a_45der": 1, "manguito_curva45_B": 1, "manguito_union": 1, "manguito_curva90_B": 1}
     for odd in ({"shape": "corner", "bend": 60, "length_cm": 60}, {"shape": "arc", "bend": 180, "length_cm": 75},
                 {"shape": "path", "points": [[0, 0], [1, 0], [1, .4]]}):
         got, p = pieces_of(odd)
@@ -879,12 +889,43 @@ def test_print_plan_of_sleeves():
     for c in ("curva22", "curva45", "curva90"):
         assert sleeves("vertical", c + "_derecha", "vertical") == [f"manguito_{c}_A", f"manguito_{c}_B"]
         assert sleeves("vertical", c + "_izquierda", "vertical") == [f"manguito_{c}_B", f"manguito_{c}_A"]
-    assert sleeves("curva45_derecha", "esquina90_derecha", "vertical") == ["manguito_curva45_B"]   # la esquina acaba recta
-    assert sleeves("vertical", "vertical") == []
+    assert sleeves("curva45_derecha", "esquina90_derecha", "vertical") == ["manguito_curva45_B", "manguito_union"]   # la esquina acaba recta
+    assert sleeves("vertical", "vertical") == ["manguito_union"] and sleeves("vertical") == []
     assert sleeves("curva22_derecha", "curva90_izquierda") == ["manguito_22der_a_90izq"]            # dónde empieza y dónde acaba
     assert sleeves("curva90_izquierda", "curva22_derecha") == ["manguito_90izq_a_22der"]
     assert sleeves("curva45_derecha", "curva45_derecha", closed=True) == ["manguito_45der_a_45der"] * 2
     assert print_plan.label("manguito_22der_a_90izq") == "Manguito de refuerzo, de curva de 22° derecha a 90° izquierda"
+
+
+def test_sleeves_have_one_fixed_price_and_match_what_is_printed():
+    """Un manguito por unión, todos al mismo precio (decisión del usuario), y se cobran los mismos que se imprimen."""
+    st = settings()
+    curve = {"kind": "curve", "deg": 45, "cm": 15}
+    cases = [({"length_cm": 75}, 4), ({"length_cm": 15}, 0), ({"shape": "vline", "length_cm": 75}, 4),
+             ({"length_cm": 90, "segments": 3, "gap_cm": 20}, 3), ({"shape": "circle", "length_cm": 120}, 8),
+             ({"shape": "arc", "bend": 90, "length_cm": 60}, 3), ({"shape": "corner", "length_cm": 60}, 3),
+             ({"shape": "rect", "ratio": 2, "length_cm": 180}, 12), ({"shape": "zigzag", "length_cm": 75}, 4),
+             ({"shape": "chain", "pieces": [{"kind": "line", "cm": 30}, curve, curve, {"kind": "corner", "deg": 90, "cm": 15}]}, 4),
+             ({"shape": "text", "text": "DJ"}, 0), ({"length_cm": 75, "finish": "aluminium"}, 0)]
+    for strip, qty in cases:
+        for only in (None, ONLY):
+            if only and strip.get("finish"):
+                continue                                                # suelto, también esa se imprime
+            r = sp.quote({"strips": [strip]}, only, st)
+            sold = [x for x in r["lines"] if x["key"] == "sleeves"]
+            printed = sum(n for k, n in pieces_of(strip, **(only or {}))[0].items() if k.startswith("manguito_"))
+            assert sum(x["qty"] for x in sold) == printed == qty == r["strips"][0]["sleeves"], (strip, only)
+            assert all(x["unit_price"] == (0.4 if not only else round(.4 + .2 * .2 * 1.21, 2)) for x in sold)
+            public = sp.public_view(r)
+            assert sum(x.get("sleeves", 0) for x in public["controllers"] + public["items"]) == qty
+    # otro precio, o ninguno: entonces gramos × filamento y su margen, como lo demás
+    st["printing"]["sleeve_price"] = 1.5
+    assert line(sp.quote({"strips": [{"length_cm": 75}]}, None, sp.validate_settings(st)), "sleeves")["total"] == 6.0
+    st["printing"]["sleeve_price"] = None
+    assert line(sp.quote({"strips": [{"length_cm": 75}]}, None, sp.validate_settings(st)), "sleeves")["unit_cost"] == .2
+    # pasar una recta a aluminio también quita sus manguitos: la diferencia que ve el cliente es la real
+    a, b = (sp.quote({"strips": [{"length_cm": 75, "finish": f}]}, None, settings()) for f in ("printed", "aluminium"))
+    assert a["strips"][0]["finish_diff"]["aluminium"] == pytest.approx(b["totals"]["total"] - a["totals"]["total"], abs=.011)
 
 
 def test_print_plan_from_real_quotes():

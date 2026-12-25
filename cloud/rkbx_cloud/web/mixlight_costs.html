@@ -48,7 +48,7 @@
     <section class="panel"><h2>Tipos de tira (densidad)</h2><div class="tablewrap" id="tStrip"></div>
       <button type="button" data-add="strip_types">＋ Añadir tipo de tira</button></section>
     <section class="panel"><h2>Perfil impreso en 3D</h2>
-      <p class="muted small">Se calcula por metro: gramos de una pieza ÷ su largo × precio por kilo. Solo cuenta el filamento: ni luz ni horas de impresora. La base es la de las tiras verticales. Las letras van por unidad: gramos de la letra y su difusor × precio por kilo, o el «PVP fijo por letra» (con IVA) si lo pones; la tira LED de dentro se cobra aparte, por metro. Los ganchos y soportes, también por unidad: uno cerca de cada extremo y uno cada tantos centímetros. Sus gramos están estimados, sin pesar.</p>
+      <p class="muted small">Se calcula por metro: gramos de una pieza ÷ su largo × precio por kilo. Solo cuenta el filamento: ni luz ni horas de impresora. La base es la de las tiras verticales. Las letras van por unidad: gramos de la letra y su difusor × precio por kilo, o el «PVP fijo por letra» (con IVA) si lo pones; la tira LED de dentro se cobra aparte, por metro. Los ganchos y soportes, también por unidad: uno cerca de cada extremo y uno cada tantos centímetros. Sus gramos están estimados, sin pesar. Los manguitos de refuerzo, uno en cada unión y todos al mismo precio (con IVA).</p>
       <p class="muted small">Quien compra solo los perfiles paga ese margen extra, que se suma al de siempre: con un 60 % y 20 puntos más, un 80 %. También se suma a los precios fijos.</p>
       <div class="grid4" id="printing"></div>
       <p class="small" id="printPerM"></p></section>
@@ -202,7 +202,8 @@ const PRINTING = [["piece_grams", "Gramos de una pieza"], ["piece_cm", "Largo de
   ["base_grams", "Gramos de la base vertical"], ["letter_grams", "Gramos de una letra"],
   ["letter_diffuser_grams", "Gramos del difusor de una letra"], ["letter_price", "PVP fijo por letra"],
   ["hook_grams", "Gramos de un gancho"], ["tilt15_grams", "Gramos del gancho inclinado 15°"], ["tilt30_grams", "Gramos del gancho inclinado 30°"],
-  ["tilt45_grams", "Gramos del gancho inclinado 45°"], ["tie_grams", "Gramos del soporte para bridas"], ["mount_every_cm", "Un gancho cada (cm)"], ["margin_pct", "Margen %"], ["price_per_m", "PVP fijo/m"], ["only_margin_pct", "Margen extra al vender solo los perfiles (puntos)"], ["url", "Dónde se compra"]];
+  ["tilt45_grams", "Gramos del gancho inclinado 45°"], ["tie_grams", "Gramos del soporte para bridas"], ["mount_every_cm", "Un gancho cada (cm)"],
+  ["sleeve_grams", "Gramos de un manguito de refuerzo"], ["sleeve_price", "PVP fijo por manguito (uno en cada unión)"], ["margin_pct", "Margen %"], ["price_per_m", "PVP fijo/m"], ["only_margin_pct", "Margen extra al vender solo los perfiles (puntos)"], ["url", "Dónde se compra"]];
 const PARTREF = [["board.part", "Artículo de la placa"], ["board.mic_part", "Artículo del micrófono (vacío: no se ofrece)"], ["cables.connector_part", "Artículo del conector"],
   ["cables.cable_part", "Artículo del cable"], ["labour.part", "Artículo de la preparación"]];
 const getp = (o, path) => path.split(".").reduce((a, k) => a && a[k], o);
@@ -290,7 +291,7 @@ function renderEditor() {
     : `<input type="number" step="any" data-pr="${k}" value="${esc(DRAFT.printing[k] ?? "")}">`}</label>`).join("");
   $("printing").querySelectorAll("[data-pr]").forEach((el) => el.onchange = () => {
     const k = el.dataset.pr;
-    DRAFT.printing[k] = k === "url" ? el.value.trim() : el.value === "" ? (["margin_pct", "price_per_m", "letter_price"].includes(k) ? null : 0) : Number(el.value);
+    DRAFT.printing[k] = k === "url" ? el.value.trim() : el.value === "" ? (["margin_pct", "price_per_m", "letter_price", "sleeve_price"].includes(k) ? null : 0) : Number(el.value);
     if (k === "url") renderEditor();
     dirty();
   });

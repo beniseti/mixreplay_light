@@ -75,7 +75,7 @@
  "line: \"Recta\", curve: \"Curva\", corner: \"Esquina\", length: \"Largo\", remove: \"Quitar\",\n  tightest: \"Muy cerrada · 90°\", tight: \"Cerrada · 45°\", wide: \"Abierta · 22,5°\", angle: \"Giro\"": "line: \"Straight\", curve: \"Curve\", corner: \"Corner\", length: \"Length\", remove: \"Remove\",\n  tightest: \"Very tight · 90°\", tight: \"Tight · 45°\", wide: \"Wide · 22.5°\", angle: \"Turn\"",
  ">Impreso en 3D</span>": ">3D printed</span>",
  "Cada forma se imprime en 3D para tu montaje.": "Every shape is 3D printed for your layout.",
- "Piezas de 15 cm que encajan entre sí, sin pegamento ni tornillos: rectas, curvas, esquinas y marcos. Por eso los largos van de 15 en 15 cm.": "15 cm pieces that snap together, with no glue or screws: straights, curves, corners and frames. That's why lengths go in 15 cm steps.",
+ "Piezas de 15 cm que encajan entre sí, sin pegamento ni tornillos: rectas, curvas, esquinas y marcos. Por eso los largos van de 15 en 15 cm. Con cada unión va un manguito de refuerzo: ponerlo es opcional, solo hace la estructura más firme.": "15 cm pieces that snap together, with no glue or screws: straights, curves, corners and frames. That's why lengths go in 15 cm steps. Every joint comes with a reinforcing sleeve: fitting it is optional, it just makes the structure firmer.",
  "\"Ø 19 cm · 4 piezas\"": "\"Ø 19 cm · 4 pieces\"",
  "\"Ø 38 cm · 8 piezas\"": "\"Ø 38 cm · 8 pieces\"",
  "\"Ø 76 cm · 16 piezas\"": "\"Ø 76 cm · 16 pieces\"",
@@ -106,5 +106,6 @@
  "0 = van pegadas": "0 = joined together",
  "Controlador de tiras LED para DJ, a medida · Mixlight": "LED strip controller for DJs, made to measure · Mixlight",
  "Calcula el precio de tus luces de DJ: controlador con su fuente y hasta 4 tiras LED rectas, en arco, en círculo o con letras, cortadas a tu medida.": "Work out the price of your DJ lights: a controller with its power supply and up to 4 LED strips, straight, curved, circular or as letters, cut to size.",
+ "\"manguito de refuerzo (opcional al montar)\" : \"manguitos de refuerzo (opcionales al montar)\"": "\"reinforcing sleeve (optional to fit)\" : \"reinforcing sleeves (optional to fit)\"",
  "Ver cómo se montan y se cuelgan": "See how to build and hang them"
 }

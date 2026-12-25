@@ -34,6 +34,7 @@ LABELS = {
     "gancho_inclinable_15": ("Gancho inclinable, 15°", "Tilting hook, 15°"),
     "gancho_inclinable_30": ("Gancho inclinable, 30°", "Tilting hook, 30°"),
     "gancho_inclinable_45": ("Gancho inclinable, 45°", "Tilting hook, 45°"),
+    "manguito_union": ("Manguito de refuerzo, recta con recta", "Reinforcing sleeve, straight to straight"),
     "manguito_curva22": ("Manguito de refuerzo, recta con curva abierta", "Reinforcing sleeve, straight to wide curve"),
     "manguito_curva45": ("Manguito de refuerzo, recta con curva de 45°", "Reinforcing sleeve, straight to 45° curve"),
     "manguito_curva90": ("Manguito de refuerzo, recta con curva de 90°", "Reinforcing sleeve, straight to 90° curve"),
@@ -125,9 +126,9 @@ def _modules(strip: dict, row: dict) -> tuple[list[str], bool] | None:
 
 
 def _sleeves(mods: list[str], closed: bool) -> list[str]:
-    """Manguitos que refuerzan las juntas de una barra con curvas o en zigzag. Entre dos rectas no se pone.
+    """El manguito que refuerza cada junta de una barra (decisión del usuario: uno en todas las uniones).
 
-    De curva a curva, el nombre dice dónde empieza y dónde acaba (``manguito_45der_a_90izq``). De recta a curva, A y
+    Entre dos rectas, también las de las esquinas, ``manguito_union``. De curva a curva, el nombre dice dónde empieza y dónde acaba (``manguito_45der_a_90izq``). De recta a curva, A y
     B son uno el espejo del otro: A va a la entrada de una curva a la derecha y a la salida de una a la izquierda.
     Comprobado encajando los STL en cada junta."""
     out = []
@@ -140,7 +141,18 @@ def _sleeves(mods: list[str], closed: bool) -> list[str]:
         elif bent:
             name, hand = bent[0].split("_")
             out.append(f"manguito_{name}_" + ("A" if (hand == "derecha") == (bent[0] == b) else "B"))
+        else:
+            out.append("manguito_union")
     return out
+
+
+def joints(strip: dict, row: dict) -> int:
+    """Uniones entre módulos de una tira impresa, y por tanto manguitos: los que se cobran y los que se imprimen."""
+    if not row.get("printed") or row["shape"] == "text":
+        return 0
+    mods, closed = _modules(strip, row) or (["?"] * max(1, round(_num(row.get("profile_cm"), 0) / CM)),
+                                            row["shape"] in ("circle", "rect") or bool(strip.get("closed")))
+    return max(1, row.get("parts") or 1) * (len(mods) - (not closed))
 
 
 def _bar(mods: list[str], closed: bool) -> list[str]:

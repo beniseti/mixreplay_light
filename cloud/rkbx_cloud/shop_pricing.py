@@ -29,6 +29,8 @@ Cálculo (:func:`quote`), **todo por metro**:
   vale para todas las formas; el de aluminio (``straight_only``), solo para rectas y verticales.
 - **Zigzag**: piezas «zig» y «zag» alternadas; ``length_cm`` es lo que ocupa de punta a punta.
 - **Sujeción** (``mount``, opcional): ganchos o soportes para bridas, impresos, según el largo.
+- **Manguitos de refuerzo**: uno en cada unión entre módulos impresos, al mismo precio todos
+  (``printing.sleeve_price``). Van siempre en el pedido, aunque la estructura se sostiene sin ellos.
 - **Cables y conectores** por tira, **preparación** por tira y **gastos fijos** por pedido (envío).
 
 También se venden **solo los perfiles impresos** (``choices["only_profiles"]``, :func:`quote_profiles`): las
@@ -41,6 +43,8 @@ from __future__ import annotations
 import copy
 import math
 from typing import Any
+
+from .print_plan import joints
 
 # Límites del firmware (los mismos que src/rkbx_lights/layout.py; el servidor no importa el
 # complemento de luces: un test comprueba que coinciden).
@@ -124,6 +128,9 @@ DEFAULT_SETTINGS: dict[str, Any] = {
                  # `estimate_print_grams.py`, sin pesar. Uno cerca de cada extremo y uno cada `mount_every_cm`
                  "hook_grams": 3.1, "tilt15_grams": 4.3, "tilt30_grams": 6.0, "tilt45_grams": 6.9,
                  "tie_grams": 7.1, "mount_every_cm": 60.0,
+                 # Manguito de refuerzo en cada unión: el mismo PVP (con IVA) sea cual sea (decisión del usuario,
+                 # 25 diciembre 2026; el importe, por confirmar). Gramos: de 9,0 a 10,4 según Bambu Studio
+                 "sleeve_grams": 10.0, "sleeve_price": 0.4,
                  "margin_pct": None, "price_per_m": None, "url": "",
                  # al vender solo los perfiles, puntos que se suman al margen (decisión del usuario, 24 dic 2026)
                  "only_margin_pct": 20.0},
@@ -375,13 +382,14 @@ def validate_settings(data: Any) -> dict:
     out["printing"] = {"piece_cm": number("printing.piece_cm", pr.get("piece_cm"), 1, 1000),
                        **{k: number(f"printing.{k}", pr.get(k), 0, 1e5) for k in ("piece_grams", "cost_per_kg",
                                                                                 "base_grams", "letter_grams",
-                                                                                "letter_diffuser_grams",
+                                                                                "letter_diffuser_grams", "sleeve_grams",
                                                                                 *(m[2] for m in MOUNTS.values()))},
                        "mount_every_cm": number("printing.mount_every_cm", pr.get("mount_every_cm"), 15, 1000),
                        "margin_pct": number("printing.margin_pct", pr.get("margin_pct"), -100, 1000, optional=True),
                        "only_margin_pct": number("printing.only_margin_pct", pr.get("only_margin_pct"), 0, 1000),
                        "price_per_m": number("printing.price_per_m", pr.get("price_per_m"), optional=True),
                        "letter_price": number("printing.letter_price", pr.get("letter_price"), optional=True),
+                       "sleeve_price": number("printing.sleeve_price", pr.get("sleeve_price"), optional=True),
                        "url": link("printing.url", pr.get("url"))}
     out["psus"] = items("psus", {"volts": n(1, 48), "watts": n(1, 5000), "cost": n(),
                                  "margin_pct": n(-100, 1000, True), "price": n(0, 1e7, True), "url": link})
@@ -653,13 +661,15 @@ def _grams(m: dict, prof_m: float, fin: dict, printing: dict) -> float:
             + m["letters"] * (printing["letter_grams"] + printing["letter_diffuser_grams"]))
 
 
-def _with_mounts(row: dict, m: dict, grams: float, printing: dict) -> dict:
-    """Completa una fila con sus piezas, sus ganchos y todo su filamento."""
+def _with_mounts(row: dict, s: dict, m: dict, grams: float, printing: dict) -> dict:
+    """Completa una fila con sus piezas, sus ganchos, sus manguitos y todo su filamento."""
     if m["modules"]:
         row["modules"] = m["modules"]
     row["mounts"] = _mounts(row, printing["mount_every_cm"])
     if row["mounts"]:
         grams += row["mounts"] * printing[MOUNTS[row["mount"]][2]]
+    row["sleeves"] = joints(s, row)
+    grams += row["sleeves"] * printing["sleeve_grams"]
     row.update(grams=round(grams, 1), print_cost=_r2(grams * printing["cost_per_kg"] / 1000))
     return row
 
@@ -698,6 +708,9 @@ def _fill_profiles(cart: _Cart, rows: list[dict]) -> None:
     for key, qty in _mounts_of(rows, printing).items():
         cart.add("mount:" + key, MOUNTS[key][lang == "en"], "ud", qty, printing[MOUNTS[key][2]] * per_g,
                  printing["margin_pct"], kind="finish", url=printing.get("url"))
+    cart.add("sleeves", "Reinforcing sleeves" if lang == "en" else "Manguitos de refuerzo", "ud",
+             sum(r["sleeves"] for r in rows), printing["sleeve_grams"] * per_g, printing["margin_pct"],
+             printing["sleeve_price"], kind="finish", url=printing.get("url"))
     if caps:
         cart.add_part("end_cap", caps, "finish")
     if clips:
@@ -743,7 +756,7 @@ def quote_profiles(layout: Any, choices: dict, settings: dict, lang: str = "es")
                "tramos": [round(x, 1) for x in m["tramos"]], "finish": fin["id"],
                "finish_label": _label(fin, lang), "printed": True, "letters": m["letters"], "text": m["text"],
                "profile_cm": round(prof_m * 100, 1), "mount": m["mount"], "controller": None}
-        rows.append(_with_mounts(row, m, _grams(m, prof_m, fin, printing), printing))
+        rows.append(_with_mounts(row, s, m, _grams(m, prof_m, fin, printing), printing))
         _curve_warnings(warn, i + 1, m["curves"])
 
     def cart_of(own: list[dict]) -> _Cart:
@@ -765,7 +778,7 @@ def quote_profiles(layout: Any, choices: dict, settings: dict, lang: str = "es")
     bars = [r for r in rows if r["shape"] != "text"]
     metres = round(sum(r["profile_cm"] for r in rows) / 100, 3)
     items = [{"kind": "profiles", "strips": [r["index"] for r in bars], "meters": metres,
-              "mounts": _public_mounts(bars, printing, lang), "price": 0.0}] if bars else []
+              "mounts": _public_mounts(bars, printing, lang), "sleeves": sum(r["sleeves"] for r in bars), "price": 0.0}] if bars else []
     items += texts
     # Los céntimos del redondeo, a la primera línea: la suma es siempre el total
     items[0]["price"] = _r2(tot["total"] - sum(e["price"] for e in extras) - sum(x["price"] for x in items[1:]))
@@ -831,7 +844,7 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
                "tramos": [round(x, 1) for x in tramos], "finish": fin["id"], "finish_label": _label(fin, lang),
                "printed": fin["printed"], "letters": m["letters"], "text": text, "profile_cm": round(prof_m * 100, 1),
                "mount": m["mount"]}
-        strips_out.append(_with_mounts(row, m, _grams(m, prof_m, fin, printing), printing))
+        strips_out.append(_with_mounts(row, s, m, _grams(m, prof_m, fin, printing), printing))
         by_ctrl[ctrl if 0 <= ctrl < n_ctrl else 0].append(row)
         if fin["printed"]:
             _curve_warnings(warn, i + 1, m["curves"])
@@ -936,6 +949,7 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
                 for f in settings["finishes"]:
                     alt = {**r, "finish": f["id"], "printed": f["printed"],
                            "profile_cm": round(_profile_m({**r, "modules": 0}, r["length_cm"] / 100, f, settings) * 100, 1)}
+                    alt["sleeves"] = joints({}, alt)
                     other = _Cart(settings, lang)
                     fill(other, chunk[:k] + [alt] + chunk[k + 1:], psu, mic)
                     sums[f["id"]] = sum(line["total"] for line in other.result())
@@ -950,6 +964,7 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
                                 "profiles": [{"id": f["id"], "label": _label(f, lang), "qty": count[f["id"]]}
                                              for f in settings["finishes"] if count[f["id"]]],
                                 "mounts": _public_mounts(chunk, printing, lang),
+                                "sleeves": sum(r["sleeves"] for r in chunk),
                                 "price": _r2(own_total)})
     boards = len(controllers)
     if boards > MAX_BOARDS:
@@ -989,7 +1004,7 @@ def _fmt(v: float) -> str:
 
 
 PUBLIC_STRIP = ("index", "shape", "length_cm", "pixels", "controller", "finish", "finish_diff")
-PUBLIC_CONTROLLER = ("index", "strips", "meters", "max_m", "watts", "max_w", "psu_watts", "profiles", "mounts", "mic", "texts",
+PUBLIC_CONTROLLER = ("index", "strips", "meters", "max_m", "watts", "max_w", "psu_watts", "profiles", "mounts", "sleeves", "mic", "texts",
                      "base_price", "price")
 
 

@@ -19,7 +19,7 @@
   <section class="print3d">
     <span class="tag on">Impreso en 3D</span>
     <div><b>Cada forma se imprime en 3D para tu montaje.</b>
-      <p>Piezas de 15 cm que encajan entre sí, sin pegamento ni tornillos: rectas, curvas, esquinas y marcos. Por eso los largos van de 15 en 15 cm. <a href="/mixlight/guias/montar-barras-led/">Ver cómo se montan y se cuelgan</a></p></div>
+      <p>Piezas de 15 cm que encajan entre sí, sin pegamento ni tornillos: rectas, curvas, esquinas y marcos. Por eso los largos van de 15 en 15 cm. Con cada unión va un manguito de refuerzo: ponerlo es opcional, solo hace la estructura más firme. <a href="/mixlight/guias/montar-barras-led/">Ver cómo se montan y se cuelgan</a></p></div>
   </section>
 
   <div class="layout2">
@@ -377,7 +377,8 @@ function render() {
   // Los textos van en su propia línea, con su precio (decisión del usuario)
   const bars = (c) => r.strips.filter((s) => s.controller === c.index && s.shape !== "text");
   const barLen = (c) => bars(c).reduce((a, s) => a + s.length_cm, 0) / 100;
-  const mounts = (x) => (x.mounts || []).map((m) => `<li>${m.qty} × ${esc(m.label)}</li>`).join("");
+  const mounts = (x) => (x.mounts || []).map((m) => `<li>${m.qty} × ${esc(m.label)}</li>`).join("")
+    + (x.sleeves ? `<li>${x.sleeves} ${x.sleeves === 1 ? "manguito de refuerzo (opcional al montar)" : "manguitos de refuerzo (opcionales al montar)"}</li>` : "");
   const only = r.only_profiles;
   const shapes = r.strips.filter((s) => s.shape !== "text").map((s) => `<li>${SHAPES[s.shape] || s.shape} · ${len(s.length_cm / 100)}${s.shape === "vline" ? ", con su base" : ""}</li>`).join("");
   $("lines").innerHTML = (only ? r.items.map((x) => x.kind === "text"
