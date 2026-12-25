@@ -445,7 +445,7 @@ function applyShape(list, shape) {
       s.text = s.text || "MIX";
       const n = LY.textLetters(s.text).length;
       s.leds = n * 10; s.segments = Math.min(8, n);
-    }
+    } else if (shape !== "text" && s.shape === "text") s.segments = 1;      // deja de ser un texto: una sola parte
     if (!local && s.shape === "zigzag") s.leds = Math.max(1, Math.round(s.leds / ZIGZAG_RUN));      // de vuelta a una recta
     s.shape = shape; s.bend = null;
     if (!LY.canMount(s)) delete s.mount;
@@ -474,7 +474,7 @@ function addStrip(shape = "line") {
   spots.sort((a, b) => Math.hypot(a[0] - .5, a[1] - .5) - Math.hypot(b[0] - .5, b[1] - .5));
   const free = spots.find(([x, y]) => !L.strips.some(s => Math.hypot((s.x - x) * W, (s.y - y) * D) < 0.25)) || [0.5, 0.5];
   const cm = (W >= 6 ? 150 : 75) * (shape === "circle" || shape === "rect" ? 2 : 1);
-  L.strips.push({ leds: cm / 5, segments: Math.min(3, zones), length_cm: cm, x: free[0], y: free[1], z: 0, angle: 0, reverse: false,
+  L.strips.push({ leds: cm / 5, segments: 1, length_cm: cm, x: free[0], y: free[1], z: 0, angle: 0, reverse: false,
                   shape: "line", split: 0.5, ratio: 2, controller: board, pin: LY.freePin(L, board) });
   const i = L.strips.length - 1;
   applyShape([i], shape);

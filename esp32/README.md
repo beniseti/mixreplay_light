@@ -2,7 +2,7 @@
 
 Programa para un **ESP32 (ESP32-WROOM-32D, «ESP32D»)** que recibe los comandos de la app por
 **UDP** (protocolo en [`docs/luces/protocolo_luces.md`](../docs/luces/protocolo_luces.md)) y los ejecuta en
-**3 tiras × 3 secciones = 9 zonas**, con los mismos efectos que el simulador del navegador.
+las tiras del montaje (de fábrica, 3 tiras de una sola parte cada una), con los mismos efectos que el simulador del navegador.
 
 | Pieza | Elección | Por qué |
 |---|---|---|

@@ -423,7 +423,7 @@ function render() {
 }
 
 $("add").onclick = () => {
-  const last = L.strips[L.strips.length - 1] || { leds: 14, segments: 3, controller: 0 };
+  const last = L.strips[L.strips.length - 1] || { leds: 14, controller: 0 };
   let board = last.controller || 0;
   if (LY.stripsOnBoard(L, board) >= LY.MAX_STRIPS) {
     board = L.controllers.findIndex((_, b) => LY.stripsOnBoard(L, b) < LY.MAX_STRIPS);
@@ -433,7 +433,7 @@ $("add").onclick = () => {
       L.controllers.push({ name: t("Placa {n}", { n: board + 1 }) });
     }
   }
-  const s = { leds: last.leds, segments: Math.min(last.segments, LY.MAX_ZONES - LY.totalZones(L)) || 1, controller: board,
+  const s = { leds: last.leds, segments: 1, controller: board,
               pin: LY.freePin(L, board) };
   L.strips.push(s);
   LY.fillDefaults(L);

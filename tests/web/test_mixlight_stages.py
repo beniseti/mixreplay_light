@@ -193,6 +193,7 @@ def test_buttons_in_the_browser(client):
         page.click("#testWave")                            # sin tiras no se rompe nada
         for _ in range(5):
             page.click("#addStrip")
+        assert {s["segments"] for s in lay()["strips"]} == {1}      # una tira nueva, una parte
         page.click('[data-shape="circle"]')                # hay una elegida: le cambia la forma
         page.fill("#length", "300")
         page.press("#length", "Enter")
@@ -205,7 +206,9 @@ def test_buttons_in_the_browser(client):
         page.click("#delObj")
         assert lay()["strips"] == [] and lay()["objects"] == [] and not asked
         page.click('[data-shape="text"]')                  # nada elegido: añade una con esa forma
-        assert lay()["strips"][0]["text"] == "MIX"
+        assert lay()["strips"][0]["text"] == "MIX" and lay()["strips"][0]["segments"] == 3      # una por letra
+        page.click('[data-shape="line"]')                  # y al dejar de ser un texto, una sola
+        assert lay()["strips"][0]["segments"] == 1
         page.click("#reset")
         assert len(asked) == 1 and lay()["strips"] == []
         # teclas: Shift + arrastrar sube y baja sin mover; R gira; + y − cambian el tamaño

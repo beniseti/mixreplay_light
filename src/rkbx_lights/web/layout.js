@@ -65,7 +65,7 @@ const r4 = (v) => Math.round(v * 10000) / 10000;
 // Valores por defecto (como normalize_layout): posición, largo, placas.
 export function fillDefaults(layout) {
   const L = layout || {};
-  if (!Array.isArray(L.strips)) L.strips = [0, 1, 2].map(() => ({ leds: 14, segments: 3 }));
+  if (!Array.isArray(L.strips)) L.strips = [0, 1, 2].map(() => ({ leds: 14, segments: 1 }));
   const [w, d] = stageSize(L);
   L.stage = { ...L.stage, width_m: w, depth_m: d };      // conserva el ambiente (look, height_m)
   if (!Array.isArray(L.controllers) || !L.controllers.length) L.controllers = [{ name: "Placa 1" }];

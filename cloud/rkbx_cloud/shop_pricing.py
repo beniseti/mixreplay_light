@@ -192,12 +192,12 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     ],
 }
 
-# Montaje de ejemplo: el del usuario (3 tiras rectas de 75 cm, múltiplo de las piezas de 15 cm, 15 puntos de luz, 3 partes) + una forma compuesta
+# Montaje de ejemplo: el del usuario (3 tiras rectas de 75 cm, múltiplo de las piezas de 15 cm, 15 puntos de luz, 1 parte) + una forma compuesta
 EXAMPLE_LAYOUT: dict[str, Any] = {
     "strips": [
-        {"leds": 15, "segments": 3, "pin": 32, "x": 0.3, "y": 0.25, "angle": 0, "length_cm": 75},
-        {"leds": 15, "segments": 3, "pin": 33, "x": 0.7, "y": 0.25, "angle": 0, "length_cm": 75},
-        {"leds": 15, "segments": 3, "pin": 27, "x": 0.5, "y": 0.5, "angle": 0, "length_cm": 75},
+        {"leds": 15, "segments": 1, "pin": 32, "x": 0.3, "y": 0.25, "angle": 0, "length_cm": 75},
+        {"leds": 15, "segments": 1, "pin": 33, "x": 0.7, "y": 0.25, "angle": 0, "length_cm": 75},
+        {"leds": 15, "segments": 1, "pin": 27, "x": 0.5, "y": 0.5, "angle": 0, "length_cm": 75},
         {"pin": 14, "x": 0.5, "y": 0.75, "angle": 0, "shape": "chain",
          "pieces": [{"kind": "curve", "deg": 90, "cm": 30}, {"kind": "line", "cm": 15}, {"kind": "line", "cm": 15},
                     {"kind": "curve", "deg": -90, "cm": 30}]},

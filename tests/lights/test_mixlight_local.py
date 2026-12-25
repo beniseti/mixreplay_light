@@ -323,7 +323,7 @@ def test_escenario_page_in_browser(browser, server):
     page.wait_for_function("window.mixlightStage !== undefined")
     page.wait_for_timeout(500)
     assert page.locator("#view canvas").count() == 1
-    assert page.evaluate("window.mixlightStage.fx.zoneCount") == 9
+    assert page.evaluate("window.mixlightStage.fx.zoneCount") == 3      # 3 tiras de una parte
     page.click("#vtop")
     page.click("#testWave")                                    # anima y manda a las luces
     for _ in range(50):                                        # con el PC cargado tarda más de medio segundo
@@ -365,6 +365,10 @@ def test_tiras_page_in_browser(browser, server):
     saved = json.loads((server.test_dir / "config.local.json").read_text(encoding="utf-8"))
     strips = saved["lights"]["layout"]["strips"]
     assert len(strips) == 4 and strips[0]["leds"] == 20 and strips[0]["length_cm"] == 100
+    assert {s["segments"] for s in strips} == {1}                # también la tira nueva
+    parts = page.locator(".card").first.locator("input[type=number]").nth(1)
+    parts.fill("2")
+    parts.dispatch_event("change")
     cable = page.locator(".card").first.locator("input[type=number]").last     # cable entre partes
     cable.fill("30")
     cable.dispatch_event("change")
@@ -376,7 +380,7 @@ def test_tiras_page_in_browser(browser, server):
     page.click("#tGo")                                           # último punto de la tira 1
     page.wait_for_timeout(400)
     fx = [c.fx for c in server.test_sender.sent]
-    assert fx[-1] == "last" and server.test_sender.sent[-1].params["zones"] == "3"
+    assert fx[-1] == "last" and server.test_sender.sent[-1].params["zones"] == "2"
     page.click("#ledClose")
     page.click("text=Buscar placas")
     page.wait_for_selector(".found")

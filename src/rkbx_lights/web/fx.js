@@ -210,8 +210,7 @@ export function commandFromConfig(cfg) {
 // x en ‰ → orden de izquierda a derecha (persecución), como el ESP32.
 export class LightFx {
   constructor() {
-    this.strips = [normStrip({ leds: 14, segments: 3 }, 0, 3), normStrip({ leds: 14, segments: 3 }, 1, 3),
-                   normStrip({ leds: 14, segments: 3 }, 2, 3)];
+    this.strips = [0, 1, 2].map((i) => normStrip({ leds: 14, segments: 1 }, i, 3));
     this.aspect = 0.75;
     this.objects = [];
     this.owner = [];       // una entrada por zona: {strip, seg, a, n, leds, k0, cx}

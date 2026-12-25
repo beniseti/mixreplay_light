@@ -777,6 +777,8 @@ def test_up_down_up_is_not_a_prebuild_chain():
 
 def test_layout_normalize_limits_and_old_format():
     from rkbx_lights.layout import StripLayout, normalize_layout, total_zones, zone_table
+    assert [s.segments for s in normalize_layout(None)] == [1, 1, 1]      # por defecto, una parte por tira
+    assert normalize_layout({"strips": [{"leds": 20}]})[0].segments == 1
     old = normalize_layout({"strips": 3, "sections_per_strip": 3, "leds_per_section": 5})
     assert [(s.leds, s.segments, s.pin) for s in old] == [(15, 3, 32), (15, 3, 33), (15, 3, 27)]
     lay = normalize_layout({"strips": [{"leds": 20, "segments": 4}, {"leds": 2, "segments": 5},

@@ -425,17 +425,17 @@
       "strips": [
         {
           "leds": 14,
-          "segments": 3,
+          "segments": 1,
           "pin": 32
         },
         {
           "leds": 14,
-          "segments": 3,
+          "segments": 1,
           "pin": 33
         },
         {
           "leds": 14,
-          "segments": 3,
+          "segments": 1,
           "pin": 27
         }
       ]

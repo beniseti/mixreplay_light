@@ -58,9 +58,9 @@ class LightsConfig:
     simulator_http_port: int = 8765   # página http://127.0.0.1:8765/
     simulator_leds: int = 60          # (obsoleto: se usa layout)
     web_port: int = 8767              # páginas de Mixlight en el PC (Escenario, Mis tiras): 127.0.0.1
-    # Montaje: 3 tiras con 3 secciones cada una = 9 zonas (tira 1 → zonas 1-3, tira 2 → 4-6…).
+    # Por defecto, 3 tiras de una sola parte cada una (3 zonas).
     # Montaje (ventana «Mis tiras…»): por tira, sus píxeles, partes (segmentos) y pin del ESP32.
-    layout: dict = field(default_factory=lambda: {"strips": [{"leds": 14, "segments": 3, "pin": p}
+    layout: dict = field(default_factory=lambda: {"strips": [{"leds": 14, "segments": 1, "pin": p}
                                                              for p in (32, 33, 27)]})
     send_to_simulator: bool = False   # además del ESP32, enviar al simulador local
     # Catálogo de efectos del ESP32 con sus parámetros por defecto (cada uno los suyos).

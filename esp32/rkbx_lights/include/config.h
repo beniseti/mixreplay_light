@@ -9,7 +9,7 @@
 // En WS2811 de 12 V cada chip controla un grupo de 3 LEDs = 1 PÍXEL (se corta cada 3 LEDs).
 //   60 LEDs/m → 20 píxeles/m → 70 cm ≈ 14 · 30 LEDs/m → 10 píxeles/m → 70 cm = 7.
 #define DEFAULT_STRIPS 3
-#define DEFAULT_SEGMENTS 3
+#define DEFAULT_SEGMENTS 1
 #define DEFAULT_PIXELS 14
 
 // Pin de fábrica de cada tira (1..8). Los 4 primeros son las salidas T1-T4 de la PCB (docs/luces/pcb_luces*.md).

@@ -7,11 +7,11 @@ envía al ESP32 con el comando `layout`, que lo guarda en su memoria.
 Formato en config.json:
 
 ```json
-"layout": {"strips": [{"leds": 14, "segments": 3, "pin": 32}, {"leds": 14, "segments": 3, "pin": 33}]}
+"layout": {"strips": [{"leds": 14, "segments": 1, "pin": 32}, {"leds": 14, "segments": 1, "pin": 33}]}
 ```
 
 - `leds`: píxeles direccionables de la tira (en WS2811 de 12 V, 1 píxel = grupo de 3 LEDs).
-- `segments`: zonas en que se divide la tira (a partes iguales).
+- `segments`: zonas en que se divide la tira (a partes iguales); 1 por defecto.
 - Las zonas se numeran tira a tira: tira 1 → 1..s1, tira 2 → s1+1.., etc.
 - `pin`: GPIO del ESP32 donde va el cable de datos (se elige una vez; de `SAFE_PINS`). Cambiar
   píxeles o partes se aplica al momento; cambiar pines o el número de tiras reinicia el ESP32.
@@ -325,7 +325,7 @@ def normalize_layout(raw) -> list[StripLayout]:
                 if shape == "text" and not text:
                     shape = "line"
                 strips.append(StripLayout(
-                    int(s.get("leds", s.get("pixels", 14)) or 1), int(s.get("segments", 3) or 1),
+                    int(s.get("leds", s.get("pixels", 14)) or 1), int(s.get("segments", 1) or 1),
                     int(pin) if pin is not None else None,
                     num("x"), num("y"), num("angle", 0.0) or 0.0, bool(s.get("reverse", False)),
                     num("length_cm"), shape if shape in SHAPES else "line", num("bend"),
@@ -339,7 +339,7 @@ def normalize_layout(raw) -> list[StripLayout]:
         leds = int(raw.get("leds_per_section", 5) or 5) * seg
         strips = [StripLayout(leds, seg) for _ in range(n)]
     if not strips:
-        strips = [StripLayout(14, 3) for _ in range(3)]
+        strips = [StripLayout(14, 1) for _ in range(3)]
     boards = MAX_BOARDS
     if isinstance(raw, dict) and isinstance(raw.get("controllers"), list) and raw["controllers"]:
         boards = min(MAX_BOARDS, len(raw["controllers"]))
