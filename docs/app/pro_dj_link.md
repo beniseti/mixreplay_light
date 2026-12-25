@@ -24,7 +24,7 @@ documentación pública de quienes han descifrado el protocolo (enlaces al final
 
 La pestaña está en la guía oficial de iluminación (7.2.19, capítulo 11): se activa en Preferencias → Extensiones →
 Iluminación → «Use PRO DJ LINK Lighting». La frase la manda el reproductor, así que **no hay que analizar el USB**; el
-tema tiene que llevar el análisis de frases hecho en Rekordbox. Un moderador del foro de Pioneer decía que solo
+tema tiene que llevar el análisis de frases hecho en Rekordbox. Una respuesta del foro de Pioneer decía que solo
 funciona con CDJ-3000, y otros lo han visto con la OPUS-QUAD. No está comprobado que Rekordbox guarde en memoria la
 posición y qué tema es, que es lo que necesita Mixlight.
 
@@ -48,7 +48,7 @@ de reproductor (1-4), que con cuatro equipos no queda libre.
 
 | Equipo | Qué se espera |
 |---|---|
-| CDJ-3000 | Lo mejor: posición exacta. La CDJ-3000X, previsiblemente igual; sin comprobar |
+| CDJ-3000 | Lo mejor: posición exacta. Con la CDJ-3000X, otro programa solo recibe de momento tempo y tiempo, sin el tema |
 | CDJ-2000NXS2, CDJ-2000NXS, XDJ-1000 y MK2, XDJ-700 | Bien: la posición se calcula con cada beat y la rejilla |
 | XDJ-XZ | Bien, con sus rarezas. También por el cable USB al ordenador |
 | XDJ-AZ | Bien con 2 decks; en modo de 4, otro programa ya lo hace en Windows |
@@ -104,5 +104,6 @@ En la sala: el ordenador de Mixlight va por cable al switch de los reproductores
 - [prolink-monitor](https://github.com/fidow/prolink-monitor): XDJ-AZ en Windows; los faders no se transmiten.
 - [OPUS-QUAD](https://github.com/kyleawayan/opus-quad-pro-dj-link-analysis).
 - [Deckbench](https://github.com/commit-collective/deckbench): simulador.
+- [LJ-Link](https://github.com/skyplayser/LJ-Link): qué equipos le funcionan y qué no.
 - [Guía de iluminación de Rekordbox 7.2.19](https://cdn.rekordbox.com/files/20260825084250/rekordbox-7219_lighting_operation_guide_EN.pdf) (capítulo 11) y [hilo del foro sobre CDJ-3000](https://community.pioneerdj.com/hc/en-us/community/posts/22977958712985).
 - [Equipos con LINK](https://rekordbox.com/en/support/faq/connecting-to-dj-units/) (rekordbox.com; la tabla es de la app para móvil).
