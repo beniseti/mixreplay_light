@@ -248,6 +248,28 @@ def test_each_controller_has_its_own_supply():
         {"strips": [{"length_cm": 500}]}, None, st)["warnings"]} & set(sp.OVER_LIMIT) and r["controllers"][0]["psu"] == "psu-12v-80"
 
 
+def test_supply_is_never_bigger_than_the_board():
+    """El jack de la placa aguanta 8 A: una fuente mayor no se elige aunque sea la única que llega."""
+    lay = {"strips": [{"length_cm": 150}, {"length_cm": 150}, {"length_cm": 240}]}       # 78,8 W en blanco
+    big = {"id": "big", "label": "100 W", "volts": 12, "watts": 100, "cost": 19}
+    small = [p for p in sp.DEFAULT_SETTINGS["psus"] if p["watts"] < 80]
+    r = sp.quote(lay, None, settings(psus=[*small, big]))
+    assert r["controllers"][0]["psu"] is None and [w["code"] for w in r["warnings"]] == ["no_psu"]
+    assert r["warnings"][0]["params"]["max"] == "96" and "no_psu" in sp.OVER_LIMIT
+    # guardados antes del tope, sin ninguna que dé para la placa entera: entra la de 8 A y se conserva lo demás
+    old = settings(psus=[*small, big])
+    del old["board"]["max_psu_amps"]
+    st = sp.validate_settings(old)
+    assert st["board"]["max_psu_amps"] == 8 and [p["id"] for p in st["psus"]] == [*(p["id"] for p in small), "big", "psu-12v-96"]
+    r = sp.quote(lay, None, st)
+    assert r["controllers"][0]["psu"] == "psu-12v-96" and not r["warnings"] and sp.validate_settings(st) == st
+    # quien ya tenía la de 80 W se queda como estaba
+    old = settings()
+    del old["board"]["max_psu_amps"]
+    old["psus"] = [p for p in old["psus"] if p["watts"] <= 80]
+    assert sp.validate_settings(old)["psus"] == old["psus"]
+
+
 def test_fixed_price_and_item_margin():
     st = settings()
     st["parts"]["cable"]["margin_pct"] = 0.0

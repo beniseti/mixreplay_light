@@ -125,7 +125,8 @@ Ojo con la clavija: la placa lleva el jack de **patilla de 2,0 mm** (DC-007B-20)
 | — | Fuente **Mean Well GST90A12-P1J** (12 V, 80 W) | 1 | Con su cable de red C13 (se vende aparte) |
 
 **Sin fusible general**: los rearmables protegen cada tira y un corto en la placa lo corta la protección de la fuente. Por eso la
-fuente **tiene que ser de marca y con protección contra cortos**.
+fuente **tiene que llevar marcado CE y protección contra cortos**. Vale también una genérica de 12 V y 8 A (96 W) con la
+misma clavija (decisión del 25 de diciembre de 2026); de más de 8 A no, por el jack.
 
 ## Micrófono (MAX9814)
 

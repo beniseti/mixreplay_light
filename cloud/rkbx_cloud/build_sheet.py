@@ -217,7 +217,7 @@ def _material(result: dict) -> list[dict]:
             supplies[c["psu_watts"]] = supplies.get(c["psu_watts"], 0) + 1
     n = len(result["controllers"])
     items = [f"{_n(n, 'controlador', 'controladores')}: placa de 80 W, ESP32 y 74AHCT125 en su zócalo"]
-    items += [f"{_n(k, 'fuente', 'fuentes')} de 12 V y {num(w)} W, de marca, con protección contra cortos y clavija de 5,5 × 2,1 mm"
+    items += [f"{_n(k, 'fuente', 'fuentes')} de 12 V y {num(w)} W, con marcado CE, protección contra cortos y clavija de 5,5 × 2,1 mm"
               + (" (Mean Well GST90A12-P1J)" if w == 80 else "") for w, k in sorted(supplies.items())]
     items += [f"{num(qty(key))} × {what}" for key, what in (
         ("part:mic", "micrófono MAX9814"), ("part:connector", "pareja de conectores JST-SM de 3 pines")) if qty(key)]

@@ -16,7 +16,8 @@ Cálculo (:func:`quote`), **todo por metro**:
   cada ``controllers[]`` (al menos uno) y los que hagan falta si alguno pasa de ese número de tiras.
 - **Fuente de cada controlador**: vatios por metro × metros de sus tiras + vatios de la placa, ×
   (1 + margen de potencia), como mucho lo que admite la placa (``board.max_amps``: jack redondo de 80 W)
-  → la más pequeña del catálogo con la tensión de la tira que lo cubra. Si con todo en blanco pedirían
+  → la más pequeña del catálogo con la tensión de la tira que lo cubra y que no pase de lo que aguanta el jack
+  (``board.max_psu_amps``, 8 A); si no hay, aviso ``no_psu`` y no se puede guardar. Si con todo en blanco pedirían
   más, el firmware baja el brillo de esa imagen (límite de potencia) y se avisa del % de brillo al que queda
   el blanco. Lo mismo con cada tira si pasa de lo que aguanta su salida (``board.max_amps_strip``, 36 W).
   Cada controlador lleva como mucho ``board.max_m`` metros (10) y cada tira ``board.max_m_strip`` (5: más
@@ -95,6 +96,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     # Placa de 150 W (docs/luces/pcb_luces_150w.md): 4 salidas, 12,5 A en total y 3 A por tira (su conector JST-SM)
     # Placa con jack redondo (decisión del usuario, 21 diciembre 2026): fuente de 80 W (6,67 A) y hasta 10 m.
     "board": {"part": "board", "max_strips": 4, "max_amps": 6.67, "max_amps_strip": 3.0, "max_m": 10.0, "max_m_strip": 5.0,
+              # Fuente más grande que se puede enchufar: los 8 A del jack (JXTCONN DC-007B-20). Una mayor no se elige nunca
+              "max_psu_amps": 8.0,
               # la placa trae el conector; el micrófono se añade a cada controlador que lo pida (`mic`)
               "mic_part": "mic"},
     "cables": {"connector_part": "connector", "connectors_per_strip": 1,
@@ -181,14 +184,11 @@ DEFAULT_SETTINGS: dict[str, Any] = {
          "volts": 12, "watts": 80, "cost": 28.0, "margin_pct": None, "price": None,
          # Mean Well GST90A12-P1J: la P1M, que es la de serie, lleva clavija de 2,5 mm y no vale para el jack de la placa
          "url": "https://www.meanwell.com/Upload/PDF/GST90A/GST90A-SPEC.PDF"},
-        {"id": "psu-12v-100", "label": "Fuente 12 V · 100 W (8,5 A)", "label_en": "12 V power supply · 100 W (8.5 A)",
-         "volts": 12, "watts": 100, "cost": 19.0, "margin_pct": None, "price": None},
-        {"id": "psu-12v-150", "label": "Fuente 12 V · 150 W (12,5 A)", "label_en": "12 V power supply · 150 W (12.5 A)",
-         "volts": 12, "watts": 150, "cost": 24.0, "margin_pct": None, "price": None},
-        {"id": "psu-12v-240", "label": "Fuente 12 V · 240 W (20 A)", "label_en": "12 V power supply · 240 W (20 A)",
-         "volts": 12, "watts": 240, "cost": 34.0, "margin_pct": None, "price": None},
-        {"id": "psu-12v-360", "label": "Fuente 12 V · 360 W (30 A)", "label_en": "12 V power supply · 360 W (30 A)",
-         "volts": 12, "watts": 360, "cost": 42.0, "margin_pct": None, "price": None},
+        # Genérica, con el visto bueno del usuario (25 diciembre 2026). Coste: lo que valía ese día, con IVA
+        {"id": "psu-12v-96", "label": "Fuente de sobremesa 12 V · 96 W (8 A), clavija 5,5 × 2,1 mm",
+         "label_en": "12 V desktop power supply · 96 W (8 A), 5.5 × 2.1 mm plug",
+         "volts": 12, "watts": 96, "cost": 14.89, "margin_pct": None, "price": None,
+         "url": "https://es.aliexpress.com/item/1005005763465796.html"},
     ],
 }
 
@@ -270,6 +270,18 @@ def _upgrade(data: dict) -> dict:
         p80 = next(p for p in DEFAULT_SETTINGS["psus"] if p["watts"] == 80)
         data = {**data, "psus": [{**p, **{k: p80[k] for k in ("label", "label_en", "url")}} if _wrong_plug(p) else p
                                  for p in psus]}
+    board, psus = data.get("board"), data.get("psus")
+    if isinstance(board, dict) and "max_psu_amps" not in board:
+        # guardados antes del tope de la fuente (25 diciembre 2026): si ninguna de las que caben en el jack da para
+        # la placa entera, se añade la de 96 W; antes la tienda saltaba a la de 100 W
+        top = DEFAULT_SETTINGS["board"]["max_psu_amps"]
+        data = {**data, "board": {**board, "max_psu_amps": top}}
+        need = _float(board.get("max_amps"), DEFAULT_SETTINGS["board"]["max_amps"]) * 12 - 0.5
+        if isinstance(psus, list) and psus and not any(
+                isinstance(p, dict) and _float(p.get("volts"), 0) == 12 and need <= _float(p.get("watts"), 0) <= top * 12
+                for p in psus):
+            p96 = next(p for p in DEFAULT_SETTINGS["psus"] if p["id"] == "psu-12v-96")
+            data["psus"] = [*(p for p in psus if not (isinstance(p, dict) and p.get("id") == p96["id"])), copy.deepcopy(p96)]
     types = data.get("strip_types")
     gone = ("ws2811-12v-120", "ws2811-12v-144")
     if isinstance(types, list) and any(isinstance(t, dict) and t.get("id") in gone for t in types):
@@ -429,6 +441,8 @@ def validate_settings(data: Any) -> dict:
                     "max_amps_strip": number("board.max_amps_strip", b.get(
                         "max_amps_strip", DEFAULT_SETTINGS["board"]["max_amps_strip"]), 0.1, 100),
                     "max_m": number("board.max_m", b.get("max_m", DEFAULT_SETTINGS["board"]["max_m"]), 0.5, 200),
+                    "max_psu_amps": number("board.max_psu_amps", b.get(
+                        "max_psu_amps", DEFAULT_SETTINGS["board"]["max_psu_amps"]), 0.1, 100),
                     "max_m_strip": number("board.max_m_strip", b.get(
                         "max_m_strip", DEFAULT_SETTINGS["board"]["max_m_strip"]), 0.5, 200),
                     "mic_part": part_ref("board.mic_part", b.get("mic_part"))}     # vacío = no se ofrece
@@ -953,6 +967,7 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
     max_strips = min(MAX_STRIPS, settings["board"]["max_strips"])
     max_w = settings["board"]["max_amps"] * volts
     strip_max_w = settings["board"]["max_amps_strip"] * volts
+    psu_max_w = settings["board"]["max_psu_amps"] * volts
     max_m = settings["board"]["max_m"]
     controllers: list[dict] = []
     for c, rows in by_ctrl.items():
@@ -981,15 +996,17 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
                 warn("board_length", "El controlador {n} lleva {m} m de tira y cada uno admite {max} m: "
                      "pasa alguna tira a otro controlador", n=n, m=_fmt(round(metres, 2)), max=_fmt(max_m))
             elif white < WHITE_WARN_PCT:
-                warn("power_limited", "Controlador {n}: con todo en blanco pediría {watts} W y su fuente da {max} W. "
+                warn("power_limited", "Controlador {n}: con todo en blanco pediría {watts} W y la placa admite {max} W. "
                      "El controlador lo limita solo: el blanco con todo encendido queda al {pct} % de su brillo",
                      n=n, watts=_fmt(math.ceil(watts)), max=_fmt(round(max_w)),
                      pct=white)
-            psu = min((p for p in settings["psus"] if p["volts"] == volts and p["watts"] >= needed - 0.5),
+            # la más pequeña que llega, y nunca mayor de lo que aguanta el jack de la placa
+            psu = min((p for p in settings["psus"] if p["volts"] == volts and needed - 0.5 <= p["watts"] <= psu_max_w + 0.5),
                       key=lambda p: (p["watts"], p["cost"]), default=None)
             if psu is None:
-                warn("no_psu", "Ninguna fuente de {volts} V del catálogo da los {watts} W del controlador {n}",
-                     volts=_fmt(volts), watts=_fmt(round(needed)), n=n)
+                warn("no_psu", "Ninguna fuente de {volts} V del catálogo da los {watts} W del controlador {n} "
+                     "sin pasar de los {max} W que admite la placa",
+                     volts=_fmt(volts), watts=_fmt(round(needed)), n=n, max=_fmt(round(psu_max_w)))
             own_cart = _Cart(settings, lang)
             fill(own_cart, chunk, psu, mic)
             fill(cart, chunk, psu, mic)

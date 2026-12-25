@@ -11,7 +11,7 @@ tabla: son las que mandan.
 
 | | Máximo | Por qué |
 |---|---|---|
-| Fuente | 12 V, 80 W (6,67 A) | La mayor de marca con clavija redonda: Mean Well GST90A12-**P1J** |
+| Fuente | 12 V, 80 W (6,67 A) | Mean Well GST90A12-**P1J**, o la genérica de 8 A (96 W). Nunca más de 8 A: es lo que aguanta el conector |
 | Placa entera | 76 W | Lo limita el programa, para que la fuente no vaya al límite |
 | Cada salida | 36 W = 3 A | El conector JST-SM aguanta 3 A |
 | Tiras por placa | 4, una por salida | |
@@ -34,7 +34,7 @@ de 3 m queda al 81 % y una de 5 m al 50 %; una placa con 8 m, al 60 % y con 10 m
 
 ## La fuente
 
-- De marca y **con protección contra cortos**. La placa no lleva fusible general: un corto en ella lo corta la fuente.
+- Con **marcado CE** y **protección contra cortos**. La placa no lleva fusible general: un corto en ella lo corta la fuente.
 - Clavija de **5,5 × 2,1 mm**, positivo en el centro. En Mean Well, las que acaban en **P1J**. Las **P1M** son de 2,5 mm: entran flojas, hacen mal
   contacto y se calientan.
 - Nunca más de 12 V. Una de 24 V quema las tiras y la placa.

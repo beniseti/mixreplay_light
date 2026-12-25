@@ -111,6 +111,7 @@
   "\"Margen de cable sobre el plano %\"": "\"Cable margin over the plan %\"",
   "\"Metros de cable por tira, como máximo\"": "\"Metres of cable per strip, at most\"",
   "<th class=\"num\">Cable a la placa</th>": "<th class=\"num\">Cable to the board</th>",
+  "\"Amperios de la fuente, como mucho\"": "\"Power supply amps, at most\"",
   "\"Metros de cada tira, como mucho\"": "\"Metres per strip, at most\"",
   "\"Preparaciones por tira\"": "\"Preparations per strip\"",
   "\"Artículo de la placa\"": "\"Board item\"",
