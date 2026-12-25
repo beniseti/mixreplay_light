@@ -46,7 +46,7 @@ azul) se gasta un tercio y no baja nada. Es fijo (`POWER_MAX_STRIP_WATTS` en `co
 | Tira por controlador | **10 m** (la tienda avisa a partir de 5,5 m de que los destellos blancos saldrán más flojos) |
 | Cada salida | **3 A = 36 W** (unos 2,5 m de 60 LED/m en blanco), por el conector JST-SM; el firmware no deja pasar de ahí |
 | Largo de cada tira | **5 m** en la tienda: más larga, el final luce menos porque la tensión cae por el camino |
-| Cable de la placa a cada tira | **5 m de 0,75 mm² (AWG18)**, holgura incluida; ver abajo |
+| Cable de la placa a cada tira | **5 m**, holgura incluida: con un cable de 0,75 mm² (AWG18) o con **dos de 3 hilos de AWG22**. Uno solo de AWG22, **2,5 m** |
 
 ## Cable de la placa a la tira: 5 m como mucho
 
@@ -71,6 +71,32 @@ Lo peor que deja pasar el firmware en cada salida son 36 W = 3 A. Con eso, a 5 m
 - Más lejos: acerca la placa (puede ir colgada en la pared o en el techo) o pon otra junto a la tira.
 - Son **cálculos con las hojas de datos, sin medir en las tiras**. Para comprobarlo, pon la tira en blanco (orden `blanco` del
   monitor serie) y mide con el polímetro entre la masa de la placa y la de la tira.
+
+### Montaje con cable de 3 hilos de AWG22
+
+| De la placa a la tira, holgura incluida | Cables |
+|---|---|
+| Hasta 2,5 m | **1** |
+| De 2,5 a 5 m | **2**, de la misma borna a la misma tira |
+| Más de 5 m | No: acerca la placa |
+
+![A qué tornillo va cada hilo con dos cables](cables_tira.svg)
+
+Con la fuente desenchufada:
+
+1. **Cable 1:** sus tres hilos (+12, DAT y GND) entran en la tira por el conector JST-SM de 3 pines.
+2. **Cable 2:** solo se usan +12 y GND. En la placa van a los mismos tornillos que los del cable 1. En la tira, a los dos hilos sueltos que
+   muchas traen junto al JST o, si no los hay, soldados a +12 y GND del principio.
+3. **El hilo de datos del cable 2 no se conecta en ningún lado.** Córtalo y aísla las dos puntas: unido al otro, estropea la señal.
+4. Con el polímetro en continuidad, comprueba que +12 da con +12 y GND con GND, y que **+12 y GND no pitan entre sí**. No te fíes de los
+   colores: cambian según el fabricante.
+
+- **El cable 2 siempre sale de la misma borna.** Así pasa por el fusible de esa tira. Directo a la fuente se lo salta, y en la borna de
+  otra tira junta dos fusibles y dos límites de 36 W.
+- **Con un solo cable**, aísla por separado los dos hilos sueltos de la tira: tienen 12 V cuando está encendida.
+- Con dos cables, la masa sube 0,45 V a 5 m con 3 A, como con uno de 0,75 mm². También está calculado, sin medir.
+
+### La clavija de la fuente
 
 Ojo con la clavija: la placa lleva el jack de **patilla de 2,0 mm** (DC-007B-20), para fuentes con clavija de **5,5 × 2,1 mm**
 (en Mean Well, las que acaban en **-P1J**). Una fuente de 5,5 × 2,5 mm entraría floja y haría mal contacto.
