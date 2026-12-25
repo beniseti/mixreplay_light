@@ -187,6 +187,14 @@ export function boardPos(layout, i) {
   return [(i + 1) / (n + 1), 0.92];
 }
 
+// Cable de la placa a la entrada de datos de una tira, en cm: a lo largo, a lo ancho y hacia arriba, como va
+// un cable por paredes y techo (la placa, en el suelo). Con esto cobra el cable la tienda (`wire_cm`).
+export function wireCm(layout, i) {
+  const s = layout.strips[i], st = stageSize(layout), n = layout.controllers.length, c = Number(s.controller) || 0;
+  const [bx, by] = boardPos(layout, c >= 0 && c < n ? c : 0), [x, y] = stripPoint(s, 0, st);
+  return Math.round((Math.abs(x - bx * st[0]) + Math.abs(y - by * st[1]) + Math.max(0, stripHeight(s, 0))) * 100);
+}
+
 export function objectSize(o) {
   const [dw, dd] = OBJECT_SIZE[o.kind] || [0.5, 0.5];
   return [Number(o.width_m) || dw, Number(o.depth_m) || dd];

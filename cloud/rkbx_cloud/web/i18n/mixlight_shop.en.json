@@ -40,7 +40,7 @@
  "line: \"Recta\", vline: \"Vertical\", arc: \"Arco\", circle: \"Círculo\", corner: \"Esquina\", rect: \"Rectángulo\"": "line: \"Straight\", vline: \"Vertical\", arc: \"Arc\", circle: \"Circle\", corner: \"Corner\", rect: \"Rectangle\"",
  "\"El montaje no tiene tiras\"": "\"The layout has no strips\"",
  "escenario: \"Del Configurador\", saved: \"Tu montaje\", example: \"Ejemplo\", pasted: \"Pegado\", file: \"Archivo\"": "escenario: \"From the Configurator\", saved: \"Your layout\", example: \"Example\", pasted: \"Pasted\", file: \"File\"",
- "Lo que has diseñado en el Configurador. Los largos se ajustan a piezas de 15 cm.": "What you designed in the Configurator. Lengths are adjusted to 15 cm pieces.",
+ "Lo que has diseñado en el Configurador. Los largos se ajustan a piezas de 15 cm y el cable se calcula según dónde has puesto cada controlador.": "What you designed in the Configurator. Lengths are adjusted to 15 cm pieces and the cable depends on where you placed each controller.",
  "Seguir en el Configurador": "Back to the Configurator",
  "\"Montaje pegado a mano.\"": "\"Layout pasted by hand.\"",
  "\"Montaje leído del archivo.\"": "\"Layout read from the file.\"",
@@ -107,5 +107,6 @@
  "Controlador de tiras LED para DJ, a medida · Mixlight": "LED strip controller for DJs, made to measure · Mixlight",
  "Calcula el precio de tus luces de DJ: controlador con su fuente y hasta 4 tiras LED rectas, en arco, en círculo o con letras, cortadas a tu medida.": "Work out the price of your DJ lights: a controller with its power supply and up to 4 LED strips, straight, curved, circular or as letters, cut to size.",
  "\"manguito de refuerzo (opcional al montar)\" : \"manguitos de refuerzo (opcionales al montar)\"": "\"reinforcing sleeve (optional to fit)\" : \"reinforcing sleeves (optional to fit)\"",
+ "de cable del controlador a sus tiras": "of cable from the controller to its strips",
  "Ver cómo se montan y se cuelgan": "See how to build and hang them"
 }

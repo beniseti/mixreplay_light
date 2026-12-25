@@ -574,6 +574,47 @@ def test_letter_price():
     assert row["unit_price"] == 7.5 and row["total"] == 45.0 and row["unit_cost"] == 2.9
 
 
+def test_cable_follows_the_plan():
+    """El cable de cada tira sale de dónde están la placa y la tira en el Configurador, con un 15 % de margen y 2 m
+    como poco (decisión del usuario, 25 diciembre 2026). Sin plano, los 2 m de siempre."""
+    st = settings()
+    lay = {"strips": [{"length_cm": 75, "wire_cm": 400}, {"length_cm": 75, "wire_cm": 90}, {"length_cm": 75},
+                      {"length_cm": 90, "segments": 3, "gap_cm": 20, "wire_cm": 805}]}
+    r = sp.quote(lay, None, st)
+    assert [s["wire_m"] for s in r["strips"]] == [4.6, 2.0, 2.0, 9.3] and not r["warnings"]      # 9,2575 → 9,3
+    assert line(r, "part:cable")["qty"] == 18.3 and r["controllers"][0]["wire_m"] == 17.9        # y 40 cm entre partes
+    public = sp.public_view(r)
+    assert public["controllers"][0]["wire_m"] == 17.9 and "wire_m" not in public["strips"][0]
+    # demasiado lejos: avisa, pero se puede pedir
+    r = sp.quote({"strips": [{"length_cm": 75, "wire_cm": 1200}]}, None, st)
+    assert [w["code"] for w in r["warnings"]] == ["wire_long"] and sp.public_view(r)["over_limit"] == []
+    for bad in (None, "x", -300, float("nan"), [], True):
+        assert sp.quote({"strips": [{"length_cm": 75, "wire_cm": bad}]}, None, st)["strips"][0]["wire_m"] == 2.0, bad
+    # solo los perfiles: no llevan cable
+    assert not [x for x in sp.quote(lay, ONLY, st)["lines"] if x["key"] == "part:cable"]
+    old = copy.deepcopy(sp.DEFAULT_SETTINGS)                    # ajustes guardados antes
+    del old["cables"]["cable_spare_pct"], old["cables"]["max_wire_m"]
+    assert sp.validate_settings(old) == st
+    st["cables"].update(cable_m_per_strip=0, cable_spare_pct=0)
+    assert sp.quote(lay, None, sp.validate_settings(st))["strips"][0]["wire_m"] == 4.0
+
+
+def test_example_stages_have_boards_near_their_strips():
+    """Como `wireCm` de layout.js: en los ejemplos ninguna tira queda a más de 10 m de cable de su controlador."""
+    LY = pytest.importorskip("rkbx_lights.layout")
+    for f in sorted((ROOT / "src" / "rkbx_lights" / "web").glob("example_*.json")):
+        lay = json.loads(f.read_text(encoding="utf-8"))
+        w, d = lay["stage"]["width_m"], lay["stage"]["depth_m"]
+        assert [s["controller"] for s in lay["strips"]] == sorted(s["controller"] for s in lay["strips"])
+        pins = [(s["controller"], s["pin"]) for s in lay["strips"]]
+        assert len(set(pins)) == len(pins), f.name
+        for s, strip in zip(lay["strips"], LY.normalize_layout(lay)):
+            b = lay["controllers"][s["controller"]]
+            x, y = LY.strip_point(strip, 0, (w, d))
+            h = max(0.0, (s.get("z") or 0) if s.get("upright") else LY.strip_height(strip, 0))
+            assert abs(x - b["x"] * w) + abs(y - b["y"] * d) + h < 10.0, (f.name, s)
+
+
 def test_own_work_is_all_profit():
     """La preparación la hace el usuario: su coste pone el precio, pero no se resta (decisión del 25 diciembre 2026)."""
     st = settings()

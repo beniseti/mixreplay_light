@@ -601,13 +601,13 @@
  "controllers": [
   {
    "name": "Torres izquierda 1",
-   "x": 0.3373,
-   "y": 0.15
+   "x": 0.0135,
+   "y": 0.2975
   },
   {
    "name": "Torres izquierda 2",
-   "x": 0.3534,
-   "y": 0.15
+   "x": 0.3096,
+   "y": 0.0175
   },
   {
    "name": "Torres izquierda 3",
@@ -616,7 +616,7 @@
   },
   {
    "name": "Torres izquierda 4",
-   "x": 0.3857,
+   "x": 0.4838,
    "y": 0.15
   },
   {
@@ -626,22 +626,22 @@
   },
   {
    "name": "Torres derecha 2",
-   "x": 0.6304,
-   "y": 0.15
+   "x": 0.6788,
+   "y": 0.0175
   },
   {
    "name": "Torres derecha 3",
-   "x": 0.6466,
-   "y": 0.15
-  },
-  {
-   "name": "Torres derecha 4",
    "x": 0.6627,
    "y": 0.15
   },
   {
+   "name": "Torres derecha 4",
+   "x": 0.9865,
+   "y": 0.2975
+  },
+  {
    "name": "Tótem 1",
-   "x": 0.4838,
+   "x": 0.3373,
    "y": 0.15
   },
   {
@@ -661,8 +661,8 @@
   },
   {
    "name": "Árboles izquierda 2",
-   "x": 0.04,
-   "y": 0.4105
+   "x": 0.0981,
+   "y": 0.9825
   },
   {
    "name": "Árboles derecha 1",
@@ -671,8 +671,8 @@
   },
   {
    "name": "Árboles derecha 2",
-   "x": 0.96,
-   "y": 0.4105
+   "x": 0.8865,
+   "y": 0.9825
   },
   {
    "name": "Claro izquierda 1",
@@ -681,8 +681,8 @@
   },
   {
    "name": "Claro izquierda 2",
-   "x": 0.2419,
-   "y": 0.63
+   "x": 0.2096,
+   "y": 0.9825
   },
   {
    "name": "Claro izquierda 3",
@@ -691,28 +691,28 @@
   },
   {
    "name": "Claro izquierda 4",
-   "x": 0.2742,
-   "y": 0.63
+   "x": 0.3096,
+   "y": 0.9825
   },
   {
    "name": "Claro derecha 1",
-   "x": 0.7258,
+   "x": 0.7742,
    "y": 0.63
   },
   {
    "name": "Claro derecha 2",
-   "x": 0.7419,
-   "y": 0.63
+   "x": 0.7904,
+   "y": 0.9825
   },
   {
    "name": "Claro derecha 3",
-   "x": 0.7581,
+   "x": 0.7258,
    "y": 0.63
   },
   {
    "name": "Claro derecha 4",
-   "x": 0.7742,
-   "y": 0.63
+   "x": 0.6904,
+   "y": 0.9825
   },
   {
    "name": "Pista",

@@ -12,93 +12,93 @@
  "controllers": [
   {
    "name": "Casa 1",
-   "x": 0.3211,
-   "y": 0.3
+   "x": 0.2694,
+   "y": 0.025
   },
   {
    "name": "Casa 2",
-   "x": 0.3444,
-   "y": 0.3
-  },
-  {
-   "name": "Casa 3",
-   "x": 0.3677,
-   "y": 0.3
-  },
-  {
-   "name": "Ventanas 1",
-   "x": 0.6206,
-   "y": 0.3
-  },
-  {
-   "name": "Ventanas 2",
-   "x": 0.6439,
-   "y": 0.3
-  },
-  {
-   "name": "Ventanas 3",
-   "x": 0.6673,
-   "y": 0.3
-  },
-  {
-   "name": "Ventanas 4",
    "x": 0.6906,
    "y": 0.3
   },
   {
-   "name": "Escenario 1",
+   "name": "Casa 3",
    "x": 0.4767,
    "y": 0.35
   },
   {
-   "name": "Escenario 2",
-   "x": 0.5,
-   "y": 0.35
+   "name": "Ventanas 1",
+   "x": 0.3677,
+   "y": 0.3
   },
   {
-   "name": "Escenario 3",
+   "name": "Ventanas 2",
    "x": 0.5233,
    "y": 0.35
   },
   {
-   "name": "Camino izquierda 1",
+   "name": "Ventanas 3",
+   "x": 0.3211,
+   "y": 0.3
+  },
+  {
+   "name": "Ventanas 4",
+   "x": 0.6439,
+   "y": 0.3
+  },
+  {
+   "name": "Escenario 1",
    "x": 0.2545,
    "y": 0.7214
   },
   {
-   "name": "Camino izquierda 2",
-   "x": 0.2778,
-   "y": 0.7214
-  },
-  {
-   "name": "Camino izquierda 3",
+   "name": "Escenario 2",
    "x": 0.3011,
    "y": 0.7214
   },
   {
-   "name": "Camino derecha 1",
+   "name": "Escenario 3",
    "x": 0.6989,
    "y": 0.7214
   },
   {
-   "name": "Camino derecha 2",
-   "x": 0.7222,
-   "y": 0.7214
+   "name": "Camino izquierda 1",
+   "x": 0.3028,
+   "y": 0.975
   },
   {
-   "name": "Camino derecha 3",
+   "name": "Camino izquierda 2",
+   "x": 0.3306,
+   "y": 0.975
+  },
+  {
+   "name": "Camino izquierda 3",
+   "x": 0.3583,
+   "y": 0.975
+  },
+  {
+   "name": "Camino derecha 1",
+   "x": 0.6972,
+   "y": 0.975
+  },
+  {
+   "name": "Camino derecha 2",
    "x": 0.7455,
    "y": 0.7214
   },
   {
+   "name": "Camino derecha 3",
+   "x": 0.6694,
+   "y": 0.975
+  },
+  {
    "name": "Árboles 1",
-   "x": 0.02,
-   "y": 0.0357
+   "x": 0.0194,
+   "y": 0.1964
   },
   {
    "name": "Árboles 2",
-   "x": 0.0433,
-   "y": 0.0357
+   "x": 0.9806,
+   "y": 0.1821
   }
  ],
  "strips": [
@@ -653,28 +653,28 @@
    "controller": 16
   },
   {
-   "leds": 45,
-   "segments": 2,
-   "pin": 33,
-   "x": 0.8778,
-   "y": 0.1821,
-   "z": 0.05,
-   "angle": 0.0,
-   "reverse": false,
-   "length_cm": 225,
-   "shape": "vline",
-   "controller": 16
-  },
-  {
    "leds": 36,
    "segments": 2,
-   "pin": 32,
+   "pin": 33,
    "x": 0.0611,
    "y": 0.6536,
    "z": 0.05,
    "angle": 0.0,
    "reverse": false,
    "length_cm": 180,
+   "shape": "vline",
+   "controller": 16
+  },
+  {
+   "leds": 45,
+   "segments": 2,
+   "pin": 32,
+   "x": 0.8778,
+   "y": 0.1821,
+   "z": 0.05,
+   "angle": 0.0,
+   "reverse": false,
+   "length_cm": 225,
    "shape": "vline",
    "controller": 17
   },

@@ -752,6 +752,7 @@ window.addEventListener("beforeunload", (ev) => { if (dirty) { ev.preventDefault
 let priceTimer = 0, priceTurn = 0, shop = null;
 const forShop = () => {                      // sin los puntos de luz: en la tienda salen del largo y la densidad
   const l = LY.clone(L);
+  l.strips.forEach((s, i) => { s.wire_cm = LY.wireCm(L, i); });      // antes de quitar nada: la forma dice por dónde entra
   l.strips.forEach(s => { delete s.leds; if (s.shape === "text") s.letter_zones = s.segments > 1; });
   return l;
 };

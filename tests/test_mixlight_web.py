@@ -863,6 +863,15 @@ def test_design_from_an_empty_room_and_see_its_price(client):
         page.click('.ml-bar a[href$="/mixlight/tienda/"]')                  # el enlace del menú, igual que el botón
         page.wait_for_function("document.querySelector('#total')?.textContent.includes('€')")
         assert page.inner_text("#total") == total and page.inner_text("#srcTag") == "Del Configurador"
+        # el cable, según dónde están la placa y la tira: por paredes y techo, hasta donde entra
+        cart = page.evaluate("JSON.parse(sessionStorage.getItem('mixlight.cart_layout')).strips.map((s) => s.wire_cm)")
+        want = page.evaluate("""async (l) => { const LY = await import("../static/layout.js");
+          const one = (s) => LY.wireCm({stage: {width_m: 4, depth_m: 3}, controllers: [{x: .1, y: .1}],
+                                        strips: [{x: .5, y: .5, z: 2, length_cm: 100, leds: 20, segments: 1, ...s}]}, 0);
+          return [l.strips.map((_, i) => LY.wireCm(l, i)), one({shape: "line"}), one({shape: "line", reverse: true}),
+                  one({shape: "vline"}), one({shape: "vline", reverse: true})]; }""", design)
+        assert want == [cart, 430, 530, 480, 580] and all(c > 0 for c in cart)
+        assert "de cable del controlador a sus tiras" in page.inner_text("#lines")
         assert page.locator("#builder .strip").count() == 2
         assert page.locator('#builder [data-f="shape"]').last.input_value() == "zigzag"
         assert page.locator('#builder [data-f="mount"]').last.input_value() == "tilt30"

@@ -170,17 +170,17 @@
    "shape": "line"
   },
   {
-   "leds": 42,
+   "leds": 48,
    "segments": 1,
    "pin": 33,
-   "x": 0.8155,
-   "y": 0.2875,
-   "angle": 90.0,
+   "x": 0.1845,
+   "y": 0.8562,
+   "angle": 0.0,
    "reverse": false,
-   "length_cm": 210,
-   "z": 3.06,
-   "controller": 6,
-   "shape": "line"
+   "length_cm": 240,
+   "shape": "vline",
+   "z": 0.1,
+   "controller": 6
   },
   {
    "leds": 42,
@@ -534,17 +534,17 @@
    "controller": 19
   },
   {
-   "leds": 48,
+   "leds": 42,
    "segments": 1,
    "pin": 32,
-   "x": 0.1845,
-   "y": 0.8562,
-   "angle": 0.0,
+   "x": 0.8155,
+   "y": 0.2875,
+   "angle": 90.0,
    "reverse": false,
-   "length_cm": 240,
-   "shape": "vline",
-   "z": 0.1,
-   "controller": 20
+   "length_cm": 210,
+   "z": 3.06,
+   "controller": 20,
+   "shape": "line"
   },
   {
    "leds": 42,
@@ -689,133 +689,133 @@
  "controllers": [
   {
    "name": "Fondo izquierda 1",
-   "x": 0.2605,
-   "y": 0.02
+   "x": 0.2023,
+   "y": 0.0219
   },
   {
    "name": "Fondo izquierda 2",
-   "x": 0.2795,
-   "y": 0.02
+   "x": 0.4295,
+   "y": 0.0219
   },
   {
    "name": "Fondo derecha 1",
-   "x": 0.7205,
-   "y": 0.02
+   "x": 0.5705,
+   "y": 0.0219
   },
   {
    "name": "Fondo derecha 2",
-   "x": 0.7395,
-   "y": 0.02
+   "x": 0.7977,
+   "y": 0.0219
   },
   {
    "name": "Barandillas 1",
-   "x": 0.02,
-   "y": 0.1213
+   "x": 0.1795,
+   "y": 0.0219
   },
   {
    "name": "Barandillas 2",
-   "x": 0.02,
-   "y": 0.1475
-  },
-  {
-   "name": "Barandillas 3",
-   "x": 0.02,
-   "y": 0.1738
-  },
-  {
-   "name": "Barandillas 4",
-   "x": 0.02,
-   "y": 0.2
-  },
-  {
-   "name": "Barandillas 5",
-   "x": 0.02,
-   "y": 0.2263
-  },
-  {
-   "name": "Barandillas 6",
-   "x": 0.02,
-   "y": 0.2525
-  },
-  {
-   "name": "Barandillas 7",
-   "x": 0.02,
-   "y": 0.2787
-  },
-  {
-   "name": "Techo 1",
-   "x": 0.98,
-   "y": 0.1869
-  },
-  {
-   "name": "Techo 2",
-   "x": 0.98,
-   "y": 0.2131
-  },
-  {
-   "name": "Pista izquierda 1",
    "x": 0.06,
    "y": 0.5281
   },
   {
-   "name": "Pista izquierda 2",
-   "x": 0.06,
-   "y": 0.5544
+   "name": "Barandillas 3",
+   "x": 0.1841,
+   "y": 0.9781
   },
   {
-   "name": "Pista izquierda 3",
-   "x": 0.06,
-   "y": 0.5806
+   "name": "Barandillas 4",
+   "x": 0.9841,
+   "y": 0.3594
   },
   {
-   "name": "Pista izquierda 4",
-   "x": 0.06,
-   "y": 0.6069
-  },
-  {
-   "name": "Pista izquierda 5",
-   "x": 0.06,
-   "y": 0.6331
-  },
-  {
-   "name": "Pista izquierda 6",
-   "x": 0.06,
-   "y": 0.6594
-  },
-  {
-   "name": "Pista izquierda 7",
-   "x": 0.06,
-   "y": 0.6856
-  },
-  {
-   "name": "Pista izquierda 8",
-   "x": 0.06,
-   "y": 0.7119
-  },
-  {
-   "name": "Pista derecha 1",
-   "x": 0.94,
-   "y": 0.5938
-  },
-  {
-   "name": "Pista derecha 2",
+   "name": "Barandillas 5",
    "x": 0.94,
    "y": 0.62
   },
   {
+   "name": "Barandillas 6",
+   "x": 0.3114,
+   "y": 0.0219
+  },
+  {
+   "name": "Barandillas 7",
+   "x": 0.5023,
+   "y": 0.0219
+  },
+  {
+   "name": "Techo 1",
+   "x": 0.4977,
+   "y": 0.9781
+  },
+  {
+   "name": "Techo 2",
+   "x": 0.475,
+   "y": 0.9781
+  },
+  {
+   "name": "Pista izquierda 1",
+   "x": 0.06,
+   "y": 0.5544
+  },
+  {
+   "name": "Pista izquierda 2",
+   "x": 0.5205,
+   "y": 0.9781
+  },
+  {
+   "name": "Pista izquierda 3",
+   "x": 0.6886,
+   "y": 0.9781
+  },
+  {
+   "name": "Pista izquierda 4",
+   "x": 0.3341,
+   "y": 0.9781
+  },
+  {
+   "name": "Pista izquierda 5",
+   "x": 0.5432,
+   "y": 0.9781
+  },
+  {
+   "name": "Pista izquierda 6",
+   "x": 0.3114,
+   "y": 0.9781
+  },
+  {
+   "name": "Pista izquierda 7",
+   "x": 0.06,
+   "y": 0.5806
+  },
+  {
+   "name": "Pista izquierda 8",
+   "x": 0.8205,
+   "y": 0.0219
+  },
+  {
+   "name": "Pista derecha 1",
+   "x": 0.3568,
+   "y": 0.0219
+  },
+  {
+   "name": "Pista derecha 2",
+   "x": 0.6432,
+   "y": 0.0219
+  },
+  {
    "name": "Pista derecha 3",
-   "x": 0.94,
-   "y": 0.6462
+   "x": 0.8023,
+   "y": 0.9781
   },
   {
    "name": "Fondo de la planta 1",
-   "x": 0.4905,
-   "y": 0.97
+   "x": 0.0159,
+   "y": 0.8781
   },
   {
    "name": "Fondo de la planta 2",
-   "x": 0.5095,
-   "y": 0.97
+   "x": 0.825,
+   "y": 0.9781
   }
  ],
  "objects": [

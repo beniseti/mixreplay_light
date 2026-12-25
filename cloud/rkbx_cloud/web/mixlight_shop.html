@@ -137,7 +137,7 @@ function setLayout(layout, source) {
   LAYOUT = FIG.shopLayout(layout, OPTS.max_strips_per_board);
   const labels = {escenario: "Del Configurador", saved: "Tu montaje", example: "Ejemplo", pasted: "Pegado", file: "Archivo"};
   const hints = {
-    escenario: "Lo que has diseñado en el Configurador. Los largos se ajustan a piezas de 15 cm.",
+    escenario: "Lo que has diseñado en el Configurador. Los largos se ajustan a piezas de 15 cm y el cable se calcula según dónde has puesto cada controlador.",
     example: "Montaje de ejemplo: 3 tiras rectas de 75 cm y una con forma compuesta. Cámbialo a tu gusto aquí debajo.",
     pasted: "Montaje pegado a mano.", file: "Montaje leído del archivo."};
   $("srcTag").textContent = labels[source] || source;
@@ -387,7 +387,8 @@ function render() {
     : `<div class="item"><b>Perfiles impresos en 3D</b><b class="mono">${money(x.amount)}</b><ul>${shapes}${mounts(x)}</ul></div>`).join("") : "") + r.controllers.map((c) => `<div class="item"><b>${r.boards > 1 ? `Controlador ${c.index}` : "Controlador"}</b><b class="mono">${money(c.amount)}</b>
     <ul>${c.psu_watts ? `<li>Fuente de ${c.psu_watts} W</li>` : ""}
       ${c.mic ? `<li>Micrófono</li>` : ""}
-      ${bars(c).length ? `<li>${bars(c).length} ${bars(c).length === 1 ? "tira" : "tiras"} (${len(barLen(c))})<ul>${c.profiles.map((f) => `<li>${profile(f)}</li>`).join("")}${mounts(c)}</ul></li>` : ""}</ul></div>`
+      ${bars(c).length ? `<li>${bars(c).length} ${bars(c).length === 1 ? "tira" : "tiras"} (${len(barLen(c))})<ul>${c.profiles.map((f) => `<li>${profile(f)}</li>`).join("")}${mounts(c)}</ul></li>` : ""}
+      ${c.wire_m ? `<li>${len(c.wire_m)} de cable del controlador a sus tiras</li>` : ""}</ul></div>`
     + c.texts.map((x) => `<div class="item"><b>Texto «${esc(x.text)}»</b><b class="mono">${money(x.amount)}</b>
       <ul><li>${x.letters} ${x.letters === 1 ? "letra impresa en 3D" : "letras impresas en 3D"}, con su tira LED</li></ul></div>`).join("")).join("")
     + r.extras.map((e) => `<div class="item"><b>${esc(e.label)}</b><b class="mono">${money(e.amount)}</b></div>`).join("")
@@ -402,7 +403,7 @@ function render() {
     el.innerHTML = `<div class="row" style="justify-content:space-between"><span>${c.meters.toLocaleString(LOCALE)} m de ${c.max_m.toLocaleString(LOCALE)} m</span>
       <span class="muted">${c.psu_watts ? `Fuente de ${c.psu_watts} W` : "Ninguna fuente llega"}${!over && c.watts > c.max_w ? " · blanco al " + Math.floor(100 * c.max_w / Math.ceil(c.watts)) + " %" : ""}</span></div>
       <div class="meter ${over ? "over" : ""}"><i style="width:${w}%"></i></div>`
-      + r.warnings.filter((x) => /^(strip_power|strip_length|too_many_pixels)$/.test(x.code) ? c.strips.includes(Number(x.params.n))
+      + r.warnings.filter((x) => /^(strip_power|strip_length|too_many_pixels|wire_long)$/.test(x.code) ? c.strips.includes(Number(x.params.n))
         : r.over_limit.includes(x.code) && Number(x.params.n) === c.index).map((x) => `<div class="warn ${r.over_limit.includes(x.code) ? "bad" : ""}">${esc(x.text)}</div>`).join("");
   });
   // cuánto más (o menos) cuesta cada perfil que el impreso, con el largo de esa tira

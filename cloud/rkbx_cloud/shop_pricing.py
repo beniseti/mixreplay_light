@@ -93,7 +93,11 @@ DEFAULT_SETTINGS: dict[str, Any] = {
               # la placa trae el conector; el micrófono se añade a cada controlador que lo pida (`mic`)
               "mic_part": "mic"},
     "cables": {"connector_part": "connector", "connectors_per_strip": 1,
-               "cable_part": "cable", "cable_m_per_strip": 2.0,
+               "cable_part": "cable",
+               # De la placa a cada tira: lo que mide en el Configurador (`wire_cm` de la tira, por paredes y techo)
+               # más un margen y, como poco, `cable_m_per_strip`, que es lo que lleva un montaje sin plano.
+               # Más lejos de `max_wire_m`, aviso: límite por probar con las tiras (25 diciembre 2026)
+               "cable_m_per_strip": 2.0, "cable_spare_pct": 15.0, "max_wire_m": 10.0,
                # partes separadas por cable (`gap_cm` de la tira): conectores en cada unión
                "connectors_per_joint": 2},
     "labour": {"part": "labour_strip", "per_strip": 1},
@@ -417,6 +421,8 @@ def validate_settings(data: Any) -> dict:
                      "connectors_per_strip": number("cables.connectors_per_strip", c.get("connectors_per_strip"), 0, 20),
                      "cable_part": part_ref("cables.cable_part", c.get("cable_part")),
                      "cable_m_per_strip": number("cables.cable_m_per_strip", c.get("cable_m_per_strip"), 0, 100),
+                     **{k: number(f"cables.{k}", c.get(k, DEFAULT_SETTINGS["cables"][k]), lo, 1000)
+                        for k, lo in (("cable_spare_pct", 0), ("max_wire_m", 0.5))},
                      "connectors_per_joint": number("cables.connectors_per_joint",
                                                     c.get("connectors_per_joint", 2), 0, 20)}
     lb = out.get("labour") if isinstance(out.get("labour"), dict) else {}
@@ -621,6 +627,13 @@ def _mounts_of(rows: list[dict], printing: dict) -> dict[str, int]:
 
 def _public_mounts(rows: list[dict], printing: dict, lang: str) -> list[dict]:
     return [{"id": k, "label": MOUNTS[k][lang == "en"], "qty": q} for k, q in _mounts_of(rows, printing).items()]
+
+
+def _wire(s: dict, cables: dict) -> tuple[float, float]:
+    """(metros de la placa a la tira según el plano, metros de cable que se cobran). Sin plano, el mínimo."""
+    way = max(0.0, min(500.0, _float(s.get("wire_cm"), 0.0) / 100))
+    spare = math.ceil(way * (1 + cables["cable_spare_pct"] / 100) * 10 - 1e-6) / 10       # de 10 en 10 cm
+    return way, max(cables["cable_m_per_strip"], spare)
 
 
 def _measure(s: dict) -> dict:
@@ -863,6 +876,11 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
                "tramos": [round(x, 1) for x in tramos], "finish": fin["id"], "finish_label": _label(fin, lang),
                "printed": fin["printed"], "letters": m["letters"], "text": text, "profile_cm": round(prof_m * 100, 1),
                "mount": m["mount"]}
+        way, row["wire_m"] = _wire(s, settings["cables"])
+        if way > settings["cables"]["max_wire_m"] + 1e-9:
+            warn("wire_long", "La tira {n} queda a {m} m de cable de su controlador. A más de {max} m puede perder "
+                 "brillo o parpadear: acerca el controlador o ponle uno más cerca",
+                 n=i + 1, m=_fmt(round(way, 1)), max=_fmt(settings["cables"]["max_wire_m"]))
         strips_out.append(_with_mounts(row, s, m, _grams(m, prof_m, fin, printing), printing))
         by_ctrl[ctrl if 0 <= ctrl < n_ctrl else 0].append(row)
         if fin["printed"]:
@@ -907,7 +925,7 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
                 gap_m += r["gap_cm"] / 100 * (r["segments"] - 1)
         cart.add_part(cb["connector_part"], cb["connectors_per_strip"] * len(rows)
                       + cb.get("connectors_per_joint", 2) * joints, "cable")
-        cart.add_part(cb["cable_part"], cb["cable_m_per_strip"] * len(rows) + gap_m, "cable")
+        cart.add_part(cb["cable_part"], sum(r["wire_m"] for r in rows) + gap_m, "cable")
         cart.add_part(settings["labour"]["part"], settings["labour"]["per_strip"] * len(rows), "labour")
 
     # controladores: hasta `max_strips` tiras cada uno, y cada uno con su fuente
@@ -977,6 +995,7 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
             controllers.append({"index": n, "strips": [r["index"] for r in chunk], "meters": round(metres, 3),
                                 "watts": round(watts, 1), "needed_w": round(needed, 1), "max_w": round(max_w, 1),
                                 "max_m": max_m, "mic": mic, "texts": texts,
+                                "wire_m": round(sum(r["wire_m"] for r in chunk), 1),
                                 "amps": round(watts / volts, 2), "psu": psu["id"] if psu else None,
                                 "psu_watts": psu["watts"] if psu else None,
                                 "psu_label": _label(psu, lang) if psu else None,
@@ -1023,7 +1042,7 @@ def _fmt(v: float) -> str:
 
 
 PUBLIC_STRIP = ("index", "shape", "length_cm", "pixels", "controller", "finish", "finish_diff")
-PUBLIC_CONTROLLER = ("index", "strips", "meters", "max_m", "watts", "max_w", "psu_watts", "profiles", "mounts", "sleeves", "mic", "texts",
+PUBLIC_CONTROLLER = ("index", "strips", "meters", "max_m", "wire_m", "watts", "max_w", "psu_watts", "profiles", "mounts", "sleeves", "mic", "texts",
                      "base_price", "price")
 
 

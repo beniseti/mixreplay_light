@@ -12,8 +12,8 @@
  "controllers": [
   {
    "name": "Árbol 1",
-   "x": 0.3994,
-   "y": 0.2429
+   "x": 0.4972,
+   "y": 0.025
   },
   {
    "name": "Árbol 2",
@@ -27,43 +27,43 @@
   },
   {
    "name": "Escenario 2",
-   "x": 0.5,
-   "y": 0.3286
+   "x": 0.3994,
+   "y": 0.2429
   },
   {
    "name": "Escenario 3",
-   "x": 0.5233,
-   "y": 0.3286
-  },
-  {
-   "name": "Bastones izquierda 1",
    "x": 0.2323,
    "y": 0.7
   },
   {
-   "name": "Bastones izquierda 2",
-   "x": 0.2556,
-   "y": 0.7
+   "name": "Bastones izquierda 1",
+   "x": 0.3028,
+   "y": 0.975
   },
   {
-   "name": "Bastones izquierda 3",
+   "name": "Bastones izquierda 2",
    "x": 0.2789,
    "y": 0.7
   },
   {
+   "name": "Bastones izquierda 3",
+   "x": 0.3306,
+   "y": 0.975
+  },
+  {
    "name": "Bastones derecha 1",
-   "x": 0.7211,
+   "x": 0.7677,
    "y": 0.7
   },
   {
    "name": "Bastones derecha 2",
-   "x": 0.7444,
+   "x": 0.7211,
    "y": 0.7
   },
   {
    "name": "Bastones derecha 3",
-   "x": 0.7677,
-   "y": 0.7
+   "x": 0.6806,
+   "y": 0.975
   },
   {
    "name": "Puestos 1",
@@ -72,13 +72,13 @@
   },
   {
    "name": "Puestos 2",
-   "x": 0.0333,
-   "y": 0.4571
+   "x": 0.5233,
+   "y": 0.3286
   },
   {
    "name": "Puestos 3",
-   "x": 0.0333,
-   "y": 0.4871
+   "x": 0.9806,
+   "y": 0.5393
   }
  ],
  "strips": [
@@ -201,17 +201,17 @@
    "controller": 3
   },
   {
-   "leds": 39,
+   "leds": 30,
    "segments": 2,
    "pin": 32,
-   "x": 0.6639,
-   "y": 0.4393,
-   "z": 0.42,
-   "angle": 0.0,
+   "x": 0.1708,
+   "y": 0.5719,
+   "z": 2.132,
+   "angle": -82.0,
    "reverse": false,
-   "length_cm": 195,
-   "shape": "vline",
-   "controller": 4
+   "length_cm": 150,
+   "controller": 4,
+   "shape": "line"
   },
   {
    "leds": 39,
@@ -409,17 +409,17 @@
    "shape": "line"
   },
   {
-   "leds": 30,
+   "leds": 39,
    "segments": 2,
    "pin": 32,
-   "x": 0.1708,
-   "y": 0.5719,
-   "z": 2.132,
-   "angle": -82.0,
+   "x": 0.6639,
+   "y": 0.4393,
+   "z": 0.42,
+   "angle": 0.0,
    "reverse": false,
-   "length_cm": 150,
-   "controller": 12,
-   "shape": "line"
+   "length_cm": 195,
+   "shape": "vline",
+   "controller": 12
   },
   {
    "leds": 33,
