@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QPainter, QPen
+from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from . import theme
@@ -76,7 +76,13 @@ class LiveMixer(QWidget):
     def _text(self, p: QPainter, rect: QRectF, text: str, size=8.0, color="TEXT", bold=False, mono=False,
               align=Qt.AlignCenter) -> None:
         p.setPen(_c(color))
-        p.setFont(self._font(size, bold, mono))
+        f = self._font(size, bold, mono)
+        w = QFontMetricsF(f).horizontalAdvance(text)
+        if mono and w > rect.width() > 0:       # un número cortado engaña: se hace más pequeño
+            f.setPointSizeF(size * rect.width() / w * 0.97)
+        elif w > rect.width() > 0:
+            text = QFontMetricsF(f).elidedText(text, Qt.ElideRight, rect.width())
+        p.setFont(f)
         p.drawText(rect, align, text)
 
     def _knob(self, p: QPainter, c: QPointF, r: float, v, label: str, color: str) -> None:
@@ -144,12 +150,13 @@ class LiveMixer(QWidget):
         if fxon is True:
             self._text(p, QRectF(r.left() + 60, r.top() + 4, 70, 16), "FX ON", 7, "#FF2BD6", True, True)
         tv = self._val(n, "track_path")
-        name = "✗" if tv is ERROR else ("—" if tv is MISSING else (track_name(tv) or tr("(vacío)")))
+        name = "✗" if tv is ERROR else ("—" if tv is MISSING else (self.deck_vals[n - 1].get("title") or track_name(tv) or tr("(vacío)")))
         self._text(p, QRectF(r.left() + pad, r.top() + 20, r.width() - 2 * pad, 16), name, 8,
                    "#ff4d4d" if tv is ERROR else "TEXT", align=Qt.AlignLeft | Qt.AlignVCenter)
         # plato: gira con la posición (33⅓ rpm)
-        side = min(r.height() - 46, r.width() * 0.45)
-        disc = QRectF(r.left() + pad, r.top() + 40, side, side)
+        tall = r.height() > r.width() * 1.5        # deck alto y estrecho: el plato encima y los números debajo
+        side = min(r.width() - 2 * pad, r.height() * 0.5) if tall else min(r.height() - 46, r.width() * 0.45)
+        disc = QRectF(r.center().x() - side / 2 if tall else r.left() + pad, r.top() + 44, side, side)
         p.setPen(QPen(_c("BORDER"), 1))
         p.setBrush(_c("BG"))
         p.drawEllipse(disc)
@@ -164,7 +171,8 @@ class LiveMixer(QWidget):
             p.drawLine(QPointF(c.x() + math.cos(ang) * side * 0.34, c.y() - math.sin(ang) * side * 0.34),
                        QPointF(c.x() + math.cos(ang) * side * 0.48, c.y() - math.sin(ang) * side * 0.48))
         # BPM y tiempo
-        info = QRectF(disc.right() + pad, disc.top(), r.right() - disc.right() - 2 * pad, side)
+        info = (QRectF(r.left() + pad, disc.bottom() + 6, r.width() - 2 * pad, 84) if tall else
+                QRectF(disc.right() + pad, disc.top(), r.right() - disc.right() - 2 * pad, side))
         bv = self._val(n, "bpm")
         b = _num(bv)
         btxt = "✗" if bv is ERROR else ("—" if b is None else f"{b:.2f}")
@@ -208,7 +216,7 @@ class LiveMixer(QWidget):
         area = QRectF(r.left() + 6, top, r.width() - 12, r.bottom() - top - xf_h - 6)
         cw = area.width() / len(order)
         knob_zone = area.height() * 0.6
-        rad = max(7.0, min(cw * 0.24, knob_zone / len(KNOBS) * 0.3, 15.0))
+        rad = max(6.0, min(cw * 0.24, ((knob_zone - 14) / len(KNOBS) - 18) / 2, 15.0))     # que quepa su nombre debajo
         colors = {"gain": "TEXT", "eq_high": "ACCENT", "eq_mid": "ACCENT", "eq_low": "ACCENT", "color_fx": "#C6FF3D"}
         for i, n in enumerate(order):
             col = QRectF(area.left() + i * cw, area.top(), cw, area.height())

@@ -81,6 +81,15 @@ GUIDES = (
                "LED lights for a DJ bedroom or booth",
                "Where to put LED strips in a DJ room, which type to buy, how many watts the power supply needs, and an "
                "example set-up with measurements.")}),
+    Guide("check", "/mixlight/guias/comprobar-mi-equipo/", "2026-12-25", {
+        "es": ("Comprueba que Mixlight funciona con tu equipo",
+               "Comprueba que Mixlight funciona con tu equipo",
+               "Antes de comprar las luces: cómo ver en dos minutos que tu versión de Rekordbox, Serato DJ o Mixxx es compatible "
+               "y que la app ve tus temas y tus faders."),
+        "en": ("Check that Mixlight works with your gear",
+               "Check that Mixlight works with your gear",
+               "Before you buy the lights: how to see in two minutes that your version of Rekordbox, Serato DJ or Mixxx is "
+               "supported and that the app sees your tracks and faders.")}),
     Guide("build", "/mixlight/guias/montar-barras-led/", "2026-12-24", {
         "es": ("Cómo montar y colgar las barras LED, paso a paso · Mixlight",
                "Cómo se montan y se cuelgan las barras LED",

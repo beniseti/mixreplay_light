@@ -187,6 +187,7 @@ class UiConfig:
     language: str = "es"       # "es" o "en" (menú Idioma)
     module: str = "all"        # módulo al abrir: "all" (pestañas), "practice" o "lights" (solo luces)
     light_view: bool = False   # panel lateral con las luces (simulador dentro de la ventana)
+    setup_check: str = ""      # tutorial «Comprobar mi equipo»: "done", "later" o "" (sale al abrir la app instalada)
     splash: bool = True        # animación de arranque (también RKBX_NO_SPLASH=1 para quitarla)
 
     def __post_init__(self) -> None:

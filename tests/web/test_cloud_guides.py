@@ -65,3 +65,15 @@ def test_no_media_is_left_unused():
     used = {u.rsplit("/", 1)[1].split("?")[0] for f in guides.WEB.rglob("*.html")
             for u in media_urls(f.read_text(encoding="utf-8"))}
     assert {f.name for f in MEDIA.iterdir()} == used
+
+
+def test_check_guide_steps_match_its_video():
+    """Los pasos de «Comprobar mi equipo» son los del guion del vídeo (cloud/tools/make_check_video.py)."""
+    import re
+    es, en = ((guides.FOLDER / f"check.{lang}.html").read_text(encoding="utf-8") for lang in ("es", "en"))
+    steps = [re.findall(r'data-t="([\d.]+)"', h) for h in (es, en)]
+    assert steps[0] == steps[1] == ["0", "2.5", "8.5", "11.8", "22.3", "32.7"]
+    assert "comprobar-es.mp4" in es and "comprobar-en.mp4" in en
+    for f in guides.FOLDER.glob("*.html"):                       # sin el script, el vídeo no arranca ni marca pasos
+        html = f.read_text(encoding="utf-8")
+        assert ('class="anim' in html) == ("/static/guide-steps.js" in html), f.name

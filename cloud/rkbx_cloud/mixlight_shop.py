@@ -81,6 +81,8 @@ EN = {
     "El montaje no tiene tiras": "The layout has no strips",
     "El montaje es demasiado grande": "The layout is too large",
     "Opción no válida: {value}": "Invalid option: {value}",
+    "Confirma antes que tienes una versión compatible y que has visto tus controles en la pantalla":
+        "First confirm that you have a supported version and that you've seen your controls on screen",
     "Has llegado al máximo de {n} presupuestos guardados": "You've reached the maximum of {n} saved quotes",
     "Ese presupuesto no existe": "That quote doesn't exist",
     "Esa versión de los ajustes no existe": "That settings version doesn't exist",
@@ -180,6 +182,10 @@ def doc_url(s) -> str:
     return f"https://github.com/{s.offsets_github_repo}/blob/{s.offsets_github_ref}/docs/luces/corriente_mixlight.md"
 
 
+CHECKED = {True: "Versión compatible y controles: el cliente dice que lo ha comprobado.",
+           False: "Versión compatible y controles: el cliente NO lo ha comprobado."}
+
+
 def quote_mail(quote_id: str, email: str, note: str | None, layout: dict, result: dict, s) -> tuple[str, str, str]:
     """(asunto, texto, HTML) del aviso de un presupuesto nuevo, con su hoja de montaje. Siempre en español."""
     t = result["totals"]
@@ -189,6 +195,7 @@ def quote_mail(quote_id: str, email: str, note: str | None, layout: dict, result
         f"{email} ha guardado un presupuesto en la tienda.",
         f"Total: {money(t['total'])} (IVA incluido)",
         f"Coste: {money(t['cost_total'])} · Beneficio: {money(t['margin_total'])}",
+        *([CHECKED[result["choices"]["checked"]]] if "checked" in result["choices"] else []),
         f"Ver el desglose: {panel}#presupuesto-{quote_id}", f"Hoja para imprimir, sin precios: {panel}/hoja/{quote_id}"]}
     sections = [head, *build_sheet.sheet(layout, result, text_block(note), doc_url(s))]
     subject = f"[Mixlight] Presupuesto nuevo: {money(t['total'])}, de {email}"
@@ -210,6 +217,10 @@ def register(app: FastAPI) -> None:
     Session_ = app.state.sessionmaker
     Base.metadata.create_all(Session_.kw["bind"], tables=[ShopSettings.__table__, ShopQuote.__table__])
     from .app import COOKIE, CSRF_HEADER  # import tardío: app.py importa este módulo
+
+    # Decisión del usuario: antes de comprar hay que haber visto los controles en la app. Obligatorio en cuanto
+    # se puede descargar; mientras, la casilla está pero no impide guardar.
+    must_check = bool(s.mixlight_download_url)
 
     def user_of(request: Request, db, required: bool = True) -> User | None:
         """Misma autenticación que el resto del servidor (cookie del navegador o Bearer de la app)."""
@@ -329,7 +340,7 @@ def register(app: FastAPI) -> None:
             version, st = current_settings(db)
             user = user_of(request, db, required=False)
             return api({**shop_pricing.public_options(st, i18n.current()), "settings_version": version,
-                        "payment_available": False, "logged_in": user is not None,
+                        "must_check": must_check, "payment_available": False, "logged_in": user is not None,
                         "is_admin": bool(user and user.is_admin)})
 
     @app.get("/mixlight/api/shop/example-layout")
@@ -373,6 +384,11 @@ def register(app: FastAPI) -> None:
             over = next((w for w in result["warnings"] if w["code"] in shop_pricing.OVER_LIMIT), None)
             if over:                                    # la página ya no deja; por si llega de otro modo
                 raise ServiceError(400, over["message"], code="over_limit", params=over["params"])
+            if not result.get("only_profiles"):
+                checked = data.get("checked") is True
+                if must_check and not checked:
+                    raise ServiceError(400, "Confirma antes que tienes una versión compatible y que has visto tus controles en la pantalla", code="not_checked")
+                result["choices"]["checked"] = checked
             q = ShopQuote(user_id=user.id, settings_version=version, layout=data["layout"],
                           choices=result["choices"], result=result, total=result["totals"]["total"],
                           note=str(data.get("note") or "")[:1000] or None)

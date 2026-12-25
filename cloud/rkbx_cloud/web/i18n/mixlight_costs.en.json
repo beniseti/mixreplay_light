@@ -48,6 +48,8 @@
   "} letras · ${": "} letters · ${",
  "\"letra a letra\" : \"todo a la vez\"": "\"letter by letter\" : \"all at once\"",
  "<b>Nota del cliente:</b>": "<b>Customer's note:</b>",
+ "<b>Versión y controles:</b> dice que lo ha comprobado": "<b>Version and controls:</b> says they've checked it",
+ "<b>Versión y controles:</b> no lo ha comprobado": "<b>Version and controls:</b> not checked",
  "<h3>Lo que ha pedido</h3>": "<h3>What they ordered</h3>",
  "<b>Controlador ${k.index}</b>": "<b>Controller ${k.index}</b>",
  "\"Sin fuente\"": "\"No power supply\"",

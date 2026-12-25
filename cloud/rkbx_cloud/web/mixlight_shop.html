@@ -70,6 +70,13 @@
         <span id="vatLabel">IVA</span><span class="mono" id="vat">–</span></div>
       <div class="total"><span>Total</span><b id="total">–</b></div>
       <div id="warnings" style="margin-top:8px"></div>
+      <div class="first" id="tryFirst">
+        <h3>Antes de comprar, pruébalo con tu equipo</h3>
+        <p><a href="../#descargar" target="_blank" rel="noopener">Descarga Mixlight</a>, es gratis. Al abrirlo te guía paso a paso para comprobar que ve tu programa, tus temas y tus faders. <a href="/mixlight/guias/comprobar-mi-equipo/" target="_blank" rel="noopener">Ver cómo se hace</a></p>
+        <p id="dlSoon" hidden>La descarga para Windows aún no está disponible. Mientras tanto puedes guardar el presupuesto sin marcar la casilla.</p>
+        <label class="tick"><input type="checkbox" id="checked"> <span>Tengo una de las <a href="../#requisitos" target="_blank" rel="noopener">versiones compatibles</a> y he visto en la pantalla los mismos movimientos que hago en mi equipo.</span></label>
+        <p>Si algo no responde, <a href="mailto:soporte@mixreplay.com">escríbenos</a> antes de comprar.</p>
+      </div>
       <div class="note" style="margin-top:12px">El pago aún no está disponible: guarda el presupuesto y te escribiremos cuando se pueda encargar.</div>
       <p class="small" style="margin:12px 0 0">¿Es para un club? <a href="../clubs/">Lo instalamos en tu sala, en compra o alquiler</a>.</p>
       <div style="display:grid;gap:8px;margin-top:12px">
@@ -164,7 +171,7 @@ function stripRow(s, i) {
 function renderBuilder() {
   const max = OPTS.max_strips_per_board;
   // Solo perfiles: una lista, sin repartirlos entre controladores
-  $("addCtrl").hidden = $("densityPanel").hidden = state.only_profiles;
+  $("addCtrl").hidden = $("densityPanel").hidden = $("tryFirst").hidden = state.only_profiles;
   $("builder").innerHTML = state.only_profiles ? `<div class="ctrl">${LAYOUT.strips.map(stripRow).join("")}
       <div class="row"><button type="button" data-addstrip="">＋ Añadir perfil</button></div></div>` : LAYOUT.controllers.map((_, c) => {
     const own = LAYOUT.strips.map((s, i) => [s, i]).filter(([s]) => s.controller === c);
@@ -435,9 +442,16 @@ async function loadQuotes() {
       <td class="num">${money(q.total)}</td><td><span class="tag">Solicitado</span></td></tr>`).join("");
   } catch (e) { $("myQuotes").hidden = true; }
 }
+// La casilla vale para esta pestaña: entrar en la cuenta o volver del Configurador no la borra
+$("checked").onchange = () => { try { sessionStorage.setItem("mixlight.checked", $("checked").checked ? "1" : ""); } catch (e) { /* da igual */ } say($("saveMsg"), ""); };
 $("saveBtn").onclick = async () => {
+  if (OPTS.must_check && !state.only_profiles && !$("checked").checked) {
+    say($("saveMsg"), "Marca la casilla cuando lo hayas comprobado. Si algo no responde, escríbenos antes de comprar.", "bad");
+    $("checked").focus();
+    return;
+  }
   try {
-    await api("POST", "../api/shop/quotes", {layout: LAYOUT, choices: state});
+    await api("POST", "../api/shop/quotes", {layout: LAYOUT, choices: state, checked: $("checked").checked});
     say($("saveMsg"), "Presupuesto guardado. Te avisaremos cuando se pueda encargar.", "ok");
     loadQuotes();
   } catch (e) { say($("saveMsg"), e.message, "bad"); }
@@ -477,6 +491,8 @@ $("loginSave").onclick = () => { try { sessionStorage.setItem("mixlight.cart_lay
   let only = new URLSearchParams(location.search).get("solo") === "perfiles";
   try { only = only || (!location.search.includes("from=escenario") && sessionStorage.getItem("mixlight.cart_only") === "1"); } catch (e) { /* da igual */ }
   $("what").hidden = !OPTS.only_profiles;
+  $("dlSoon").hidden = OPTS.must_check;
+  try { $("checked").checked = !!sessionStorage.getItem("mixlight.checked"); } catch (e) { /* da igual */ }
   setWhat(only);
   await loadLayout();
   if (OPTS.logged_in) loadQuotes();

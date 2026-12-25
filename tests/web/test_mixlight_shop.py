@@ -1153,3 +1153,29 @@ def test_new_quote_is_mailed_with_its_pieces(env, monkeypatch):
     monkeypatch.setattr(mail, "send", broken)
     assert c.post("/mixlight/api/shop/quotes", json={"layout": lay, "choices": {"only_profiles": True}}, headers=H).status_code == 201
     assert len(c.get("/mixlight/api/shop/quotes").json()["quotes"]) == 2
+
+
+def test_buyers_confirm_they_have_tried_the_app(env):
+    """Casilla «versión compatible y controles vistos»: obligatoria si Mixlight se puede descargar; se ve en el panel."""
+    from dataclasses import replace
+    from fastapi.testclient import TestClient
+    from rkbx_cloud import mixlight_shop
+    from rkbx_cloud.app import create_app
+    app, c = env
+    lay = {"strips": [{"length_cm": 75}]}
+    url = "/mixlight/api/shop/quotes"
+    login(app, c)
+    assert c.get("/mixlight/api/shop/options").json()["must_check"] is False       # aún sin descarga
+    assert c.post(url, json={"layout": lay}, headers=H).status_code == 201
+    app = create_app(replace(app.state.settings, mixlight_download_url="https://x.test/Mixlight.exe"))
+    c = TestClient(app, follow_redirects=False)
+    login(app, c, "jefe@example.com", admin=True)
+    assert c.get("/mixlight/api/shop/options").json()["must_check"] is True
+    r = c.post(url, json={"layout": lay, "checked": "sí"}, headers={**H, "x-lang": "en"})
+    assert r.status_code == 400 and r.json()["code"] == "not_checked" and "supported version" in r.json()["error"]
+    assert c.post(url, json={"layout": lay, "choices": {"only_profiles": True}}, headers=H).status_code == 201
+    qid = c.post(url, json={"layout": lay, "checked": True}, headers=H).json()["id"]
+    q = c.get(f"/mixlight/api/shop/admin/quotes/{qid}").json()
+    assert q["result"]["choices"]["checked"] is True
+    body = mixlight_shop.quote_mail(qid, "a@example.com", None, q["layout"], q["result"], app.state.settings)[1]
+    assert mixlight_shop.CHECKED[True] in body

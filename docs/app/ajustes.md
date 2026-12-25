@@ -107,6 +107,7 @@ hiciste, aquí se ajusta.
 | `module` | `"all"` | Qué abre: `"all"` (pestañas), `"practice"` (solo práctica) o `"lights"` (solo luces) |
 | `light_view` | `false` | Abre el panel lateral con las luces. Luces → Ver luces en la ventana |
 | `splash` | `true` | Animación de arranque. **`false`**: abre directamente |
+| `setup_check` | `""` | Tutorial «Comprobar mi equipo» que sale una vez al abrir la app instalada: `"done"` (hecho) o `"later"` (lo dejaste). **`""`**: vuelve a salir. También está en Ayuda |
 
 ---
 

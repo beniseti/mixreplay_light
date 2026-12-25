@@ -47,6 +47,7 @@ GUIDES = {
     "/mixlight/guias/": "/mixlight/guides/",
     "/mixlight/guias/luces-led-rekordbox-serato/": "/mixlight/guides/led-lights-rekordbox-serato/",
     "/mixlight/guias/luces-habitacion-dj/": "/mixlight/guides/dj-room-led-lights/",
+    "/mixlight/guias/comprobar-mi-equipo/": "/mixlight/guides/check-your-gear/",
     "/mixlight/guias/montar-barras-led/": "/mixlight/guides/build-led-bars/",
 }
 GUIDES_EN = {v: k for k, v in GUIDES.items()}

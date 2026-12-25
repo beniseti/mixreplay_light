@@ -545,6 +545,7 @@ function quoteDetail(q) {
   return `<div class="qdetail">
     <div class="qsums">${cell("Subtotal", money(c.subtotal))}${cell(`IVA (${num(r.vat_pct)} %)`, money(c.vat))}${cell("Total", money(c.total))}
       ${cell("Coste", money(t.cost_total))}${cell("Beneficio", money(t.margin_total), t.margin_total < 0 ? "neg" : "pos")}</div>
+    ${r.choices && "checked" in r.choices ? (r.choices.checked ? `<p><b>Versión y controles:</b> dice que lo ha comprobado</p>` : `<p><b>Versión y controles:</b> no lo ha comprobado</p>`) : ""}
     ${q.note ? `<p><b>Nota del cliente:</b> ${esc(q.note)}</p>` : ""}
     <h3>Lo que ha pedido</h3>
     ${r.only_profiles ? `<p><b>Solo los perfiles impresos</b> <span class="muted">${num(r.meters)} m · ${num(r.printing.grams)} g de filamento</span></p>

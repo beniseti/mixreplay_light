@@ -921,6 +921,7 @@ class MainWindow(QMainWindow):
         if is_mixlight():                  # edición «solo Mixlight»: la ventana es solo el módulo de luces
             self.module = "lights"
         self._last_snapshot: LiveSnapshot | None = None
+        self._last_status: ConnectionStatus | None = None
         self._compact = False
 
         from .. import addons
@@ -1071,6 +1072,7 @@ class MainWindow(QMainWindow):
             m.addAction(act)
 
         m = mb.addMenu(tr("Ay&uda"))
+        self._action(m, "&Comprobar mi equipo…", self.show_setup_check)
         self._action(m, "&Acerca de…", self.about)
 
     # --- acciones ---------------------------------------------------------------
@@ -1262,6 +1264,7 @@ class MainWindow(QMainWindow):
                 sig.connect(getattr(new, name))
             new._bridge = bridge
         new._last_snapshot = self._last_snapshot
+        new._last_status = self._last_status
         for addon_id, ui in new.addon_uis.items():
             old = self.addon_uis.get(addon_id)
             if hasattr(ui, "take_over"):
@@ -1332,7 +1335,16 @@ class MainWindow(QMainWindow):
             playing, key=lambda x: (x.playing is True, x.fader or 0.0))
         return self.library.track(d.track_id), d.deck
 
+    def live_status(self) -> ConnectionStatus | None:
+        return self._last_status
+
+    def show_setup_check(self) -> None:
+        """Tutorial: ¿la app ve lo que pasa en este equipo? (Ayuda y, tras instalar, una vez al abrir)."""
+        from .setup_check import SetupCheckDialog
+        SetupCheckDialog(self).exec()
+
     def on_status(self, status: ConnectionStatus) -> None:
+        self._last_status = status
         color = (NEON_MODE_COLORS if theme.is_neon() else MODE_COLORS)[status.mode]
         version = f" {status.version}" if status.version else ""
         text = tr("{software}{version} — {mode}", software=getattr(status, "software", "Rekordbox"),
@@ -1400,6 +1412,9 @@ def open_main_window(cfg: AppConfig, library: InMemoryLibrary, ctl: PracticeCont
     win.set_account_state(account_state)
     ctl.start_live(bridge)
     win.show()
+    from .setup_check import should_offer
+    if should_offer(cfg):
+        QTimer.singleShot(800, win.show_setup_check)
     return win
 
 

@@ -78,6 +78,11 @@ tr.neg td { color: var(--ml-red, #FF3B30); }
 .total b { font: 600 34px/1 var(--ml-font-display, "Big Shoulders Display", "Oswald", sans-serif); color: var(--ml-amber, #F0632F); }
 .sum { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 14px; }
 .sum span:nth-child(even) { text-align: right; font-family: var(--ml-font-mono, "IBM Plex Mono", monospace); }
+.first { margin-top: 14px; padding: 12px 14px; border: 1px solid rgba(255,255,255,.14); border-radius: 10px; font-size: 14px; }
+.first h3 { margin: 0 0 6px; font-size: 15px; }
+.tick { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0 2px; cursor: pointer; }
+.tick input { width: 18px; height: 18px; margin: 2px 0 0; flex: none; accent-color: var(--ml-amber, #F0632F); }
+.first p { margin: 6px 0 0; color: var(--ml-muted, #A0A0A6); }
 .note { border: 1px dashed var(--ml-amber-2, #FF9A6C); color: var(--ml-warm-white, #F5F5F2); background: rgba(255,154,108,.07);
   border-radius: var(--ml-radius, 6px); padding: 10px 12px; font-size: 13px; }
 .warn { border-left: 3px solid var(--ml-amber-2, #FF9A6C); padding: 6px 10px; background: rgba(255,154,108,.06); font-size: 13px; margin: 4px 0; }
