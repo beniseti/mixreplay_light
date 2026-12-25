@@ -149,10 +149,9 @@ ol.tracks li.warnrow .rel { color: var(--warn); }
 
 .faq { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 56px; }
 .faq p { color: var(--t2); font-size: 15px; margin-top: 6px; }
-.soon { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.soon > div { background: var(--s1); border: 1px solid var(--line); border-radius: 16px; padding: 24px; display: grid; gap: 8px; align-content: start; }
-.soon .tag { font-size: 13px; color: var(--t3); }
-.soon p { color: var(--t2); font-size: 15px; }
+.lights { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.lights > div { background: var(--s1); border: 1px solid var(--line); border-radius: 16px; padding: 24px; display: grid; gap: 8px; align-content: start; }
+.lights p { color: var(--t2); font-size: 15px; }
 .sha { margin-top: 12px; font-size: 13px; color: var(--t3); }
 .sha a { color: var(--t2); }
 .plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
@@ -187,7 +186,7 @@ footer p { max-width: 40em; margin-top: 8px; }
   .hero { padding-block: 32px 64px; } section { padding-block: 64px; }
   .app-body { grid-template-columns: minmax(0, 1fr); } .mixer { display: none; }
   .wv.zm { height: 80px; }
-  .feat, .steps, .plans, .soon, .faq { grid-template-columns: minmax(0, 1fr); }
+  .feat, .steps, .plans, .lights, .faq { grid-template-columns: minmax(0, 1fr); }
   .feat > div:nth-child(even) { padding-left: 0; border-left: 0; }
   .cta { grid-template-columns: minmax(0, 1fr); padding: 24px; }
   footer .wrap { grid-template-columns: minmax(0, 1fr); }
@@ -199,7 +198,7 @@ footer p { max-width: 40em; margin-top: 8px; }
 <header>
   <div class="wrap">
     <a class="brand" href="#inicio" aria-label="{{BRAND}}, inicio"><span class="logo" aria-hidden="true"><i style="height:40%;background:var(--d1)"></i><i style="height:100%;background:var(--d2)"></i><i style="height:65%;background:var(--d1)"></i><i style="height:85%;background:var(--d2)"></i></span>{{BRAND}}</a>
-    <nav class="links"><a href="#funciones">Funciones</a><a href="#sesiones">Sesiones</a><a href="#como-funciona">Cómo funciona</a><a href="#proximamente">Próximamente</a><a href="#planes">Planes</a><a href="/mixlight/">Mixlight</a></nav>
+    <nav class="links"><a href="#funciones">Funciones</a><a href="#sesiones">Sesiones</a><a href="#como-funciona">Cómo funciona</a><a href="#planes">Planes</a><a href="/mixlight/">Mixlight</a></nav>
     <div class="right">{{LANGS}}<a class="enter" href="/entrar" id="navEnter">Entrar</a><a class="btn main" href="#descargar">Descargar</a></div>
   </div>
 </header>
@@ -324,12 +323,12 @@ footer p { max-width: 40em; margin-top: 8px; }
   </div>
 </section>
 
-<section id="proximamente">
+<section id="mixlight">
   <div class="wrap">
-    <div class="head"><h2>Lo que viene</h2><p>Los siguientes pasos en los que estamos trabajando. Todavía no están disponibles.</p></div>
-    <div class="soon">
-      <div><span class="tag">Próximamente</span><h3>Mixlight: luces automáticas</h3><p>Luces LED que siguen tu mezcla solas: leen el análisis del tema (beats, frases, subidas y drops) y cambian de efecto al ritmo del tema que suena. Funciona con el mismo programa de DJ que {{BRAND}}.</p><p><a href="/mixlight/">Ver Mixlight</a></p></div>
-      <div><span class="tag">Próximamente</span><h3>El controlador de luces, listo para enchufar</h3><p>La placa montada y probada, con sus tiras y su fuente a la medida de tu escenario. Lo conectas, eliges la Wi-Fi y las luces empiezan a seguir tu mezcla.</p><p><a href="/mixlight/tienda/">Configurar el controlador</a></p></div>
+    <div class="head"><h2>Luces que siguen tu mezcla</h2><p>Mixlight es nuestro programa de luces LED para DJs. Se instala aparte y se entra con la misma cuenta que en {{BRAND}}.</p></div>
+    <div class="lights">
+      <div><h3>Mixlight: luces automáticas</h3><p>Luces LED que siguen tu mezcla solas: leen el análisis del tema (beats, frases, subidas y drops) y cambian de efecto al ritmo del tema que suena. Funciona con el mismo programa de DJ que {{BRAND}}.</p><p><a href="/mixlight/">Ver Mixlight</a></p></div>
+      <div><h3>El controlador de luces, listo para enchufar</h3><p>La placa montada y probada, con sus tiras y su fuente a la medida de tu escenario. Lo conectas, eliges la Wi-Fi y las luces empiezan a seguir tu mezcla. En la tienda eliges las tiras y ves el precio.</p><p><a href="/mixlight/tienda/">Configurar el controlador</a></p></div>
     </div>
   </div>
 </section>

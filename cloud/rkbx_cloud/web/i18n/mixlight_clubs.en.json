@@ -46,7 +46,7 @@
  "¿Y si los DJs vienen con un USB?": "What if the DJs turn up with a USB stick?",
  "Si pinchan en reproductores, sin ordenador, el controlador escucha la música con un micrófono. Las luces van al ritmo, pero no saben por adelantado cuándo llega el drop.": "If they play on media players, without a computer, the controller listens to the music with a microphone. The lights follow the beat, but they don't know in advance when the drop is coming.",
  "¿Mueve los focos que ya tengo?": "Does it drive the fixtures I already have?",
- "No. Mixlight controla sus barras LED y no manda señal DMX. Tus focos siguen funcionando como hasta ahora.": "No. Mixlight controls its own LED bars and doesn't send DMX. Your fixtures keep working as they do now.",
+ "Todavía no. Mixlight controla sus barras LED y tus focos siguen funcionando como hasta ahora. Estamos estudiando la salida DMX para más adelante, sin fecha.": "Not yet. Mixlight controls its own LED bars and your fixtures keep working as they do now. We are looking into DMX output for later, with no date.",
  "¿Puedo ver cómo quedaría?": "Can I see what it would look like?",
  "Sí. Mira <a": "Yes. Look at <a",
  ">un club de dos plantas en 3D</a> con una sesión de ejemplo, o dibuja tu sala en el <a": ">a two-floor club in 3D</a> with an example set, or draw your room in the <a",

@@ -126,9 +126,10 @@ def test_pages_render(env):
     s, app, c = env
     home = c.get("/")
     assert "Planes" in home.text and "{{BRAND}}" not in home.text and "MixReplay" in home.text
-    # Nada de luces como función actual; solo en «Próximamente» (pedido del usuario, diciembre 2026)
-    before_soon = home.text.split('id="proximamente"')[0]
-    assert "luces" not in before_soon.lower() and 'id="proximamente"' in home.text
+    # Las luces, solo en el apartado de Mixlight, y no como algo pendiente (decisión del usuario, 25 diciembre 2026)
+    before, lights = home.text.split('<section id="mixlight">')
+    lights = lights.split("</section>")[0]
+    assert "luces" not in before.lower() and 'href="/mixlight/"' in lights and "Próximamente" not in lights
     assert "Crear cuenta" in c.get("/entrar").text
     assert c.get("/static/demo_sessions.json").json()["playlists"]
     plans = c.get("/api/v1/plans").json()

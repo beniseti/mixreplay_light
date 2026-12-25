@@ -58,6 +58,6 @@ esquema de «módulo principal + módulos»:
    la PCB, solo firmware. Antes, medir en real cuánto se retrasan los paquetes con varias placas (el monitor serie ya cuenta paquetes
    perdidos y fuera de orden).
 3. **DMX no** para unir nuestras placas. Sí, más adelante, como **salida para focos DMX** de terceros (un MAX485 y un conector XLR en
-   una variante de la placa), si se quiere vender para salas que ya tienen focos.
+   una variante de la placa), si se quiere vender para salas que ya tienen focos. Estudio en [salida_dmx.md](salida_dmx.md).
 
 Nada de esto está probado en real.
