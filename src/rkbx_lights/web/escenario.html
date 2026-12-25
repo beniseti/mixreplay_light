@@ -66,6 +66,7 @@
   #priceBox b { font-size: 24px; font-variant-numeric: tabular-nums; }
   #priceBox.old b { opacity: .5; }                            /* calculando el nuevo */
   #priceBox p { margin: 0; }
+  #priceBox .bad, #cableInfo.bad { color: var(--ml-red); }
   #priceBox .btn { margin-top: 6px; justify-self: start; }
   @media (max-width: 860px) {
     body { height: auto; overflow: auto; }
@@ -134,6 +135,8 @@
       <h3 data-i18n>Precio de estas luces</h3>
       <b id="price" aria-live="polite">–</b>
       <p class="dim small" id="priceInfo"></p>
+      <p class="bad small" id="farInfo" hidden></p>
+      <button class="btn" id="bringBoards" data-i18n hidden>Acercar los controladores</button>
       <button class="btn primary" id="toShop" data-i18n>Comprar</button>
     </div>
     <h2 id="selTitle"></h2>
@@ -149,6 +152,7 @@
     </div>
     <div id="stripBox">
       <p class="dim small" id="boardInfo" data-i18n-title="Se cambia en «Mis tiras»"></p>
+      <p class="small only-cloud" id="cableInfo"></p>
       <button class="btn danger only-cloud" id="stripDel" data-i18n>Quitar la tira</button>
       <button class="btn" id="flip" data-i18n-title="El cable de datos entra por el otro extremo (la flecha cambia de lado)" data-i18n>⇄ Cambiar el sentido</button>
       <label class="field" id="bendField"><span id="bendLabel"></span>
@@ -280,6 +284,7 @@ import { isFixed, sceneryHeight } from "../static/scenery.js";
 import { saveDraft, setupShare, takeDraft } from "../static/share-stage.js";
 
 const $ = (id) => document.getElementById(id);
+let priceTimer = 0, priceTurn = 0, shop = null;        // precio: lo que se ha cargado de la tienda
 const info = await boot();
 const local = info.mode === "local";
 $("modeInfo").textContent = local ? "PC" : "";
@@ -456,10 +461,13 @@ function boardSpot(n) {
 function addStrip(shape = "line") {
   const [W, D] = stageSize(L), zones = LY.MAX_ZONES - LY.totalZones(L);
   let board = L.controllers.findIndex((_, i) => LY.stripsOnBoard(L, i) < LY.MAX_STRIPS);
-  if (board < 0 && L.controllers.length < LY.MAX_BOARDS) {
-    board = L.controllers.length;
-    L.controllers.push({ name: t("Placa {n}", { n: board + 1 }), ...boardSpot(board) });
-  }
+  const newBoard = () => {
+    if (L.controllers.length >= LY.MAX_BOARDS) return -1;
+    const n = L.controllers.length;
+    L.controllers.push({ name: t("Placa {n}", { n: n + 1 }), ...boardSpot(n) });
+    return n;
+  };
+  if (board < 0) board = newBoard();
   if (board < 0 || zones < 1) { toast(t("Has llegado al máximo de tiras"), "bad"); return; }
   const spots = [];
   for (const y of [1, 2, 3, 4, 5, 6, 7]) for (const x of [1, 2, 3, 4, 5]) spots.push([x / 6, y / 8]);
@@ -471,12 +479,34 @@ function addStrip(shape = "line") {
   const i = L.strips.length - 1;
   applyShape([i], shape);
   if (LY.totalZones(L) > LY.MAX_ZONES) L.strips[i].segments = 1;       // un texto pide una parte por letra
+  if (!local) placeBoard(i, newBoard);
   stage.setLayout(L);
   stage.select([["strip", i]], ["strip", i]);
   stage.partColors();
   commit();
 }
 $("addStrip").onclick = () => addStrip();
+// Placa de una tira nueva: la primera con sitio que llegue con su cable (se acerca si hace falta); si no, una nueva.
+const cableLimit = () => (shop && shop[1].cable) || LY.CABLE;
+function placeBoard(i, newBoard) {
+  const s = L.strips[i], first = s.controller;
+  for (let b = 0; b < L.controllers.length; b++) {
+    if (LY.stripsOnBoard(L, b) - (s.controller === b ? 1 : 0) >= LY.MAX_STRIPS) continue;
+    s.controller = b;
+    if (LY.bringBoard(L, b, cableLimit())) { s.pin = LY.freePin({ strips: L.strips.filter(x => x !== s) }, b); return; }
+  }
+  const b = newBoard();
+  s.controller = b < 0 ? first : b;
+  s.pin = LY.freePin({ strips: L.strips.filter(x => x !== s) }, s.controller);
+  if (b >= 0) LY.bringBoard(L, b, cableLimit());
+}
+$("bringBoards").onclick = () => {
+  const lim = cableLimit(), boards = new Set(LY.farStrips(L, lim).map(i => L.strips[i].controller || 0));
+  const stuck = [...boards].filter(b => !LY.bringBoard(L, b, lim));
+  stage.setLayout(L);
+  commit();
+  if (stuck.length) toast(t("Hay tiras demasiado separadas para un solo controlador: júntalas o quita alguna."), "bad");
+};
 
 // --- panel lateral ---------------------------------------------------------------------------
 function showPanel() {
@@ -505,7 +535,7 @@ function showPanel() {
     $("selHint").textContent = "";
   } else if (sel.length === 1 && sel[0][0] === "board") {
     $("selTitle").textContent = (L.controllers[sel[0][1]] || {}).name || t("Placa {n}", { n: sel[0][1] + 1 });
-    $("selHint").textContent = t("Se cambia en «Mis tiras»");
+    $("selHint").textContent = local ? t("Se cambia en «Mis tiras»") : t("Ponla cerca de sus tiras. Con Mayús y arrastrando sube a la pared o al techo.");
   } else {
     $("selTitle").textContent = isObj ? objectName(L.objects[fi].kind) : t("Tira {n}", { n: fi + 1 });
     $("selHint").textContent = "";
@@ -517,6 +547,9 @@ function showPanel() {
     const b = L.controllers[s.controller || 0] || {};
     const board = b.name || t("Placa {n}", { n: (s.controller || 0) + 1 });      // el pin, solo en el PC
     $("boardInfo").textContent = local ? t("Conectada a {board} · pin {pin}", { board, pin: s.pin ?? "?" }) : t("Conectada a {board}", { board });
+    const lim = cableLimit(), wire = LY.cableM(LY.wireCm(L, fi), lim), far = wire > lim.max_m + 1e-9, m = (v) => v.toLocaleString(document.documentElement.lang || "es");
+    $("cableInfo").textContent = far ? t("Necesita {m} m de cable y el máximo es {max} m", { m: m(wire), max: m(lim.max_m) }) : t("{m} m de cable (máximo {max} m)", { m: m(wire), max: m(lim.max_m) });
+    $("cableInfo").classList.toggle("bad", far); $("cableInfo").classList.toggle("dim", !far);
     const curvy = s.shape === "arc" || s.shape === "corner";
     $("bendField").hidden = !curvy; $("sideFlip").hidden = !curvy && s.shape !== "zigzag";
     $("zigzagInfo").hidden = s.shape !== "zigzag"; $("length").step = s.shape === "zigzag" ? ZIGZAG_CM : 5;
@@ -749,30 +782,38 @@ window.addEventListener("beforeunload", (ev) => { if (dirty) { ev.preventDefault
 
 // --- precio (solo en la web) -------------------------------------------------------------------------
 // Lo calcula la tienda con las mismas medidas que usará al abrirla (figures.js), así sale el mismo total.
-let priceTimer = 0, priceTurn = 0, shop = null;
 const forShop = () => {                      // sin los puntos de luz: en la tienda salen del largo y la densidad
   const l = LY.clone(L);
   l.strips.forEach((s, i) => { s.wire_cm = LY.wireCm(L, i); });      // antes de quitar nada: la forma dice por dónde entra
   l.strips.forEach(s => { delete s.leds; if (s.shape === "text") s.letter_zones = s.segments > 1; });
   return l;
 };
+// Tiras a las que no llega el cable de su controlador: con alguna no se puede comprar.
+function showFar() {
+  const lim = cableLimit(), far = LY.farStrips(L, lim), max = lim.max_m.toLocaleString(document.documentElement.lang);
+  $("farInfo").hidden = $("bringBoards").hidden = !far.length;
+  if (far.length) $("farInfo").textContent = far.length === 1 ? t("La tira {n} pasa de los {max} m de cable hasta su controlador.", { n: far[0] + 1, max })
+    : t("{n} tiras pasan de los {max} m de cable hasta su controlador.", { n: far.length, max });
+}
 function showPrice() {
   if (local) return;
   clearTimeout(priceTimer);
   const turn = ++priceTurn, box = $("priceBox"), some = L.strips.length > 0;
   $("toShop").disabled = !some;
+  showFar();
   box.classList.toggle("old", some);
   if (!some) { $("price").textContent = "–"; $("priceInfo").textContent = t("Pon tu primera tira para ver lo que cuesta."); return; }
   priceTimer = setTimeout(async () => {
     try {
       shop = shop || await Promise.all([import("../tienda/figures.js"), api("shop/options")]);
       const [fig, opts] = shop;
+      showFar();
       const r = await api("shop/quote", { method: "POST", body: { layout: fig.shopLayout(forShop(), opts.max_strips_per_board), choices: {} } });
       if (turn !== priceTurn) return;
       const n = r.boards, vals = { n, m: (Math.round(r.controllers.reduce((a, c) => a + c.meters, 0) * 10) / 10).toLocaleString(document.documentElement.lang) };
       $("price").textContent = r.total.toLocaleString(document.documentElement.lang === "en" ? "en-GB" : "es-ES", { style: "currency", currency: r.currency });
       $("priceInfo").textContent = t(n === 1 ? "Con IVA y envío. 1 controlador y {m} m de tira." : "Con IVA y envío. {n} controladores y {m} m de tira.", vals)
-        + (r.over_limit.length ? " " + t("Hay tiras demasiado largas para una salida o un controlador: el presupuesto dice cuáles.") : "");
+        + (r.over_limit.some(c => c !== "wire_long") ? " " + t("Hay tiras demasiado largas para una salida o un controlador: el presupuesto dice cuáles.") : "");
     } catch (e) {
       if (turn !== priceTurn) return;
       shop = null;

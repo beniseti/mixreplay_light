@@ -114,6 +114,7 @@ def clean_layout(data, cat: dict) -> dict:
         out = {"name": text(c.get("name"), 40) or f"Placa {i + 1}"}
         _num(c, out, "x", 0, 1)
         _num(c, out, "y", 0, 1)
+        _num(c, out, "z", 0, 20)                    # colgada en la pared o en el techo (solo la web)
         controllers.append(out)
     controllers = controllers or [{"name": "Placa 1"}]
     strips = []

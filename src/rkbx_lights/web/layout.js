@@ -187,12 +187,50 @@ export function boardPos(layout, i) {
   return [(i + 1) / (n + 1), 0.92];
 }
 
-// Cable de la placa a la entrada de datos de una tira, en cm: a lo largo, a lo ancho y hacia arriba, como va
-// un cable por paredes y techo (la placa, en el suelo). Con esto cobra el cable la tienda (`wire_cm`).
+// Altura de una placa (m): en el suelo, o colgada en la pared o en el techo (`z`, solo en la web).
+export const boardHeight = (layout, i) => Number((layout.controllers[i] || {}).z) || 0;
+
+// Cable de la placa a la entrada de datos de una tira, en cm: a lo largo, a lo ancho y hacia arriba o hacia
+// abajo, como va un cable por paredes y techo. Con esto cobra el cable la tienda (`wire_cm`).
 export function wireCm(layout, i) {
   const s = layout.strips[i], st = stageSize(layout), n = layout.controllers.length, c = Number(s.controller) || 0;
-  const [bx, by] = boardPos(layout, c >= 0 && c < n ? c : 0), [x, y] = stripPoint(s, 0, st);
-  return Math.round((Math.abs(x - bx * st[0]) + Math.abs(y - by * st[1]) + Math.max(0, stripHeight(s, 0))) * 100);
+  const k = c >= 0 && c < n ? c : 0, [bx, by] = boardPos(layout, k), [x, y] = stripPoint(s, 0, st);
+  return Math.round((Math.abs(x - bx * st[0]) + Math.abs(y - by * st[1])
+    + Math.abs(Math.max(0, stripHeight(s, 0)) - boardHeight(layout, k))) * 100);
+}
+
+// Límite de cable de cada tira (decisión del usuario, 25 diciembre 2026): `max_m` de cable de verdad, con el
+// `spare_pct` de margen. Los que mandan son los de la tienda (`shop/options`); estos, mientras no llegan.
+export const CABLE = { max_m: 5, spare_pct: 15 };
+export const cableM = (cm, c = CABLE) => Math.ceil(cm / 100 * (1 + c.spare_pct / 100) * 10 - 1e-6) / 10;
+export const farStrips = (layout, c = CABLE) => layout.strips.map((_, i) => i).filter(i => cableM(wireCm(layout, i), c) > c.max_m + 1e-9);
+
+// Lleva la placa `b` al sitio más cercano desde el que llega a todas sus tiras; si desde su altura no puede,
+// la sube. Devuelve false, sin moverla, si no hay ninguno (sus tiras están demasiado separadas).
+export function bringBoard(layout, b, c = CABLE) {
+  const st = stageSize(layout), ins = layout.strips.filter(s => (Number(s.controller) || 0) === b)
+    .map(s => [...stripPoint(s, 0, st), Math.max(0, stripHeight(s, 0))]);
+  if (!ins.length) return true;
+  const p0 = boardPos(layout, b), x0 = p0[0] * st[0], y0 = p0[1] * st[1], z0 = boardHeight(layout, b);
+  const fits = (x, y, z) => ins.every(p => cableM(Math.round((Math.abs(p[0] - x) + Math.abs(p[1] - y) + Math.abs(p[2] - z)) * 100), c) <= c.max_m + 1e-9);
+  if (fits(x0, y0, z0)) return true;
+  const range = (k, v, max) => [Math.max(0, Math.min(v, ...ins.map(p => p[k]))), Math.min(max, Math.max(v, ...ins.map(p => p[k])))];
+  const [xa, xb] = range(0, x0, st[0]), [ya, yb] = range(1, y0, st[1]), hs = ins.map(p => p[2]);
+  for (const z of [z0, Math.round((Math.min(...hs) + Math.max(...hs)) * 10) / 20]) {
+    let best = null;
+    for (let x = xa; x <= xb + 1e-9; x += 0.1) for (let y = ya; y <= yb + 1e-9; y += 0.1) {
+      const far = z === z0 ? Math.abs(x - x0) + Math.abs(y - y0)            // colgada: junto a una de sus tiras, no en el aire
+        : Math.min(...ins.map(p => Math.abs(x - p[0]) + Math.abs(y - p[1])));
+      if ((!best || far < best[0]) && fits(x, y, z)) best = [far, x, y];
+    }
+    if (!best) continue;
+    const it = layout.controllers[b];
+    it.x = Math.round(best[1] / st[0] * 10000) / 10000;
+    it.y = Math.round(best[2] / st[1] * 10000) / 10000;
+    if (z !== z0) it.z = z;
+    return true;
+  }
+  return false;
 }
 
 export function objectSize(o) {

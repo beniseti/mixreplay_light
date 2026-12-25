@@ -235,21 +235,6 @@
    "shape": "line"
   },
   {
-   "leds": 192,
-   "segments": 6,
-   "pin": 27,
-   "x": 0.5,
-   "y": 0.225,
-   "angle": 0.0,
-   "reverse": false,
-   "length_cm": 960,
-   "shape": "arc",
-   "z": 6.3,
-   "upright": true,
-   "bend": -90,
-   "controller": 8
-  },
-  {
    "leds": 45,
    "segments": 2,
    "pin": 32,
@@ -276,9 +261,24 @@
    "shape": "line"
   },
   {
-   "leds": 176,
+   "leds": 192,
    "segments": 6,
    "pin": 32,
+   "x": 0.5,
+   "y": 0.225,
+   "angle": 0.0,
+   "reverse": false,
+   "length_cm": 960,
+   "shape": "arc",
+   "z": 6.3,
+   "upright": true,
+   "bend": -90,
+   "controller": 10
+  },
+  {
+   "leds": 176,
+   "segments": 6,
+   "pin": 33,
    "x": 0.5,
    "y": 0.201,
    "angle": 0.0,
@@ -601,93 +601,94 @@
  "controllers": [
   {
    "name": "Torres izquierda 1",
-   "x": 0.0135,
+   "x": 0.1058,
    "y": 0.2975
   },
   {
    "name": "Torres izquierda 2",
-   "x": 0.3096,
-   "y": 0.0175
+   "x": 0.3077,
+   "y": 0.1725
   },
   {
    "name": "Torres izquierda 3",
-   "x": 0.3696,
-   "y": 0.15
+   "x": 0.3443,
+   "y": 0.165
   },
   {
    "name": "Torres izquierda 4",
-   "x": 0.4838,
+   "x": 0.4442,
    "y": 0.15
   },
   {
    "name": "Torres derecha 1",
-   "x": 0.6143,
-   "y": 0.15
+   "x": 0.5904,
+   "y": 0.165
   },
   {
    "name": "Torres derecha 2",
    "x": 0.6788,
-   "y": 0.0175
+   "y": 0.1325
   },
   {
    "name": "Torres derecha 3",
    "x": 0.6627,
-   "y": 0.15
+   "y": 0.29
   },
   {
    "name": "Torres derecha 4",
-   "x": 0.9865,
+   "x": 0.8993,
    "y": 0.2975
   },
   {
    "name": "Tótem 1",
-   "x": 0.3373,
+   "x": 0.3577,
    "y": 0.15
   },
   {
    "name": "Tótem 2",
-   "x": 0.5,
+   "x": 0.5308,
    "y": 0.15
   },
   {
    "name": "Tótem 3",
-   "x": 0.5162,
-   "y": 0.15
+   "x": 0.353,
+   "y": 0.2,
+   "z": 5.85
   },
   {
    "name": "Árboles izquierda 1",
    "x": 0.04,
-   "y": 0.3895
+   "y": 0.3425
   },
   {
    "name": "Árboles izquierda 2",
-   "x": 0.0981,
-   "y": 0.9825
+   "x": 0.1131,
+   "y": 0.8725
   },
   {
    "name": "Árboles derecha 1",
    "x": 0.96,
-   "y": 0.3895
+   "y": 0.3425
   },
   {
    "name": "Árboles derecha 2",
-   "x": 0.8865,
-   "y": 0.9825
+   "x": 0.8831,
+   "y": 0.8775
   },
   {
    "name": "Claro izquierda 1",
-   "x": 0.2258,
+   "x": 0.2115,
    "y": 0.63
   },
   {
    "name": "Claro izquierda 2",
-   "x": 0.2096,
-   "y": 0.9825
+   "x": 0.2077,
+   "y": 0.875
   },
   {
    "name": "Claro izquierda 3",
    "x": 0.2581,
-   "y": 0.63
+   "y": 0.61
   },
   {
    "name": "Claro izquierda 4",
@@ -697,12 +698,12 @@
   {
    "name": "Claro derecha 1",
    "x": 0.7742,
-   "y": 0.63
+   "y": 0.61
   },
   {
    "name": "Claro derecha 2",
    "x": 0.7904,
-   "y": 0.9825
+   "y": 0.87
   },
   {
    "name": "Claro derecha 3",

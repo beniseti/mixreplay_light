@@ -46,6 +46,31 @@ azul) se gasta un tercio y no baja nada. Es fijo (`POWER_MAX_STRIP_WATTS` en `co
 | Tira por controlador | **10 m** (la tienda avisa a partir de 5,5 m de que los destellos blancos saldrán más flojos) |
 | Cada salida | **3 A = 36 W** (unos 2,5 m de 60 LED/m en blanco), por el conector JST-SM; el firmware no deja pasar de ahí |
 | Largo de cada tira | **5 m** en la tienda: más larga, el final luce menos porque la tensión cae por el camino |
+| Cable de la placa a cada tira | **5 m de 0,75 mm² (AWG18)**, holgura incluida; ver abajo |
+
+## Cable de la placa a la tira: 5 m como mucho
+
+Decisión del 25 de diciembre de 2026. La corriente de los LED vuelve por el cable de masa (GND) y, con la resistencia del cable, la
+masa de la tira sube respecto a la de la placa. Los datos se miden contra esa masa: si sube más de **0,5 V**, la señal en reposo
+queda fuera de lo que admite la entrada del WS2811 y puede parpadear, sobre todo en los destellos blancos.
+
+Lo peor que deja pasar el firmware en cada salida son 36 W = 3 A. Con eso, a 5 m la masa sube:
+
+| Cable | Masa a 5 m con 3 A |
+|---|---|
+| 0,33 mm² (AWG22) | 0,89 V: **no vale** (2,5 m como mucho) |
+| 0,5 mm² (AWG20) | 0,60 V: **no vale** (4 m como mucho) |
+| **0,75 mm² (AWG18)** | **0,44 V** |
+| 1,5 mm² (AWG16-15) | 0,27 V |
+
+- El límite de vatios recorta la **media**: baja el tiempo que los LED están encendidos, no la corriente de cada instante. Por eso no
+  permite alargar el cable, y el total de 80 W tampoco (una sola tira ya puede pedir sus 3 A).
+- El conector **JST-SM solo admite hasta 0,33 mm² (AWG22)**: lleva el cable grueso hasta la tira y suelda al final un latiguillo de
+  AWG22 de unos 10-15 cm con el conector.
+- Los datos no permiten mucho más: con los 330 Ω de R1-R4, a partir de unos 5 m la señal llega justa.
+- Más lejos: acerca la placa (puede ir colgada en la pared o en el techo) o pon otra junto a la tira.
+- Son **cálculos con las hojas de datos, sin medir en las tiras**. Para comprobarlo, pon la tira en blanco (orden `blanco` del
+  monitor serie) y mide con el polímetro entre la masa de la placa y la de la tira.
 
 Ojo con la clavija: la placa lleva el jack de **patilla de 2,0 mm** (DC-007B-20), para fuentes con clavija de **5,5 × 2,1 mm**
 (en Mean Well, las que acaban en **-P1J**). Una fuente de 5,5 × 2,5 mm entraría floja y haría mal contacto.

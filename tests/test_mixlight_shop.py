@@ -579,28 +579,34 @@ def test_cable_follows_the_plan():
     como poco (decisión del usuario, 25 diciembre 2026). Sin plano, los 2 m de siempre."""
     st = settings()
     lay = {"strips": [{"length_cm": 75, "wire_cm": 400}, {"length_cm": 75, "wire_cm": 90}, {"length_cm": 75},
-                      {"length_cm": 90, "segments": 3, "gap_cm": 20, "wire_cm": 805}]}
+                      {"length_cm": 90, "segments": 3, "gap_cm": 20, "wire_cm": 305}]}
     r = sp.quote(lay, None, st)
-    assert [s["wire_m"] for s in r["strips"]] == [4.6, 2.0, 2.0, 9.3] and not r["warnings"]      # 9,2575 → 9,3
-    assert line(r, "part:cable")["qty"] == 18.3 and r["controllers"][0]["wire_m"] == 17.9        # y 40 cm entre partes
+    assert [s["wire_m"] for s in r["strips"]] == [4.6, 2.0, 2.0, 3.6] and not r["warnings"]      # 3,5075 → 3,6
+    assert line(r, "part:cable")["qty"] == 12.6 and r["controllers"][0]["wire_m"] == 12.2        # y 40 cm entre partes
     public = sp.public_view(r)
-    assert public["controllers"][0]["wire_m"] == 17.9 and "wire_m" not in public["strips"][0]
-    # demasiado lejos: avisa, pero se puede pedir
-    r = sp.quote({"strips": [{"length_cm": 75, "wire_cm": 1200}]}, None, st)
-    assert [w["code"] for w in r["warnings"]] == ["wire_long"] and sp.public_view(r)["over_limit"] == []
+    assert public["controllers"][0]["wire_m"] == 12.2 and "wire_m" not in public["strips"][0]
+    # como mucho 5 m de cable, con su margen (decisión del usuario, 25 diciembre 2026): más lejos no se puede pedir
+    far = lambda cm, s=st: sp.public_view(sp.quote({"strips": [{"length_cm": 75, "wire_cm": cm}]}, None, s))
+    assert far(434)["over_limit"] == [] and far(434)["warnings"] == []           # 4,991 → 5,0 m
+    assert far(435)["over_limit"] == ["wire_long"] and far(435)["warnings"][0]["params"] == {"n": 1, "m": "5.1", "max": "5"}
+    assert sp.public_options(st)["cable"] == {"max_m": 5.0, "spare_pct": 15.0}
+    more = copy.deepcopy(st)
+    more["cables"]["max_cable_m"] = 8.0                         # se cambia en el panel de costes
+    assert far(435, sp.validate_settings(more))["over_limit"] == []
     for bad in (None, "x", -300, float("nan"), [], True):
         assert sp.quote({"strips": [{"length_cm": 75, "wire_cm": bad}]}, None, st)["strips"][0]["wire_m"] == 2.0, bad
     # solo los perfiles: no llevan cable
     assert not [x for x in sp.quote(lay, ONLY, st)["lines"] if x["key"] == "part:cable"]
     old = copy.deepcopy(sp.DEFAULT_SETTINGS)                    # ajustes guardados antes
-    del old["cables"]["cable_spare_pct"], old["cables"]["max_wire_m"]
+    del old["cables"]["cable_spare_pct"], old["cables"]["max_cable_m"]
+    old["cables"]["max_wire_m"] = 10.0                          # el límite de antes, que solo avisaba: ya no cuenta
     assert sp.validate_settings(old) == st
     st["cables"].update(cable_m_per_strip=0, cable_spare_pct=0)
     assert sp.quote(lay, None, sp.validate_settings(st))["strips"][0]["wire_m"] == 4.0
 
 
 def test_example_stages_have_boards_near_their_strips():
-    """Como `wireCm` de layout.js: en los ejemplos ninguna tira queda a más de 10 m de cable de su controlador."""
+    """Como `wireCm` de layout.js: en los ejemplos ninguna tira necesita más de 5 m de cable (con el 15 % de margen)."""
     LY = pytest.importorskip("rkbx_lights.layout")
     for f in sorted((ROOT / "src" / "rkbx_lights" / "web").glob("example_*.json")):
         lay = json.loads(f.read_text(encoding="utf-8"))
@@ -611,8 +617,13 @@ def test_example_stages_have_boards_near_their_strips():
         for s, strip in zip(lay["strips"], LY.normalize_layout(lay)):
             b = lay["controllers"][s["controller"]]
             x, y = LY.strip_point(strip, 0, (w, d))
-            h = max(0.0, (s.get("z") or 0) if s.get("upright") else LY.strip_height(strip, 0))
-            assert abs(x - b["x"] * w) + abs(y - b["y"] * d) + h < 10.0, (f.name, s)
+            h = max(0.0, LY.strip_height(strip, 0))
+            if s.get("upright"):                                # de pie: lo que en planta sería el fondo es la altura
+                u, v = LY.shape_local(strip, 0, LY.path_m(strip))
+                a = math.radians(strip.angle)
+                x, y, h = strip.x * w + math.cos(a) * u, strip.y * d + math.sin(a) * u, max(0.0, strip.z + v)
+            way = abs(x - b["x"] * w) + abs(y - b["y"] * d) + abs(h - b.get("z", 0.0))
+            assert way * 1.15 <= 5.01, (f.name, s)
 
 
 def test_own_work_is_all_profit():

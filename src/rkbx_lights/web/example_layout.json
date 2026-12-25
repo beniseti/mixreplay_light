@@ -222,6 +222,45 @@
    "shape": "line"
   },
   {
+   "leds": 33,
+   "segments": 1,
+   "pin": 32,
+   "x": 0.75,
+   "y": 0.4833,
+   "angle": 90.0,
+   "reverse": false,
+   "length_cm": 165,
+   "z": 0.03,
+   "controller": 9,
+   "shape": "line"
+  },
+  {
+   "leds": 33,
+   "segments": 1,
+   "pin": 33,
+   "x": 0.75,
+   "y": 0.65,
+   "angle": 90.0,
+   "reverse": false,
+   "length_cm": 165,
+   "z": 0.03,
+   "controller": 9,
+   "shape": "line"
+  },
+  {
+   "leds": 33,
+   "segments": 1,
+   "pin": 27,
+   "x": 0.75,
+   "y": 0.8167,
+   "angle": 90.0,
+   "reverse": false,
+   "length_cm": 165,
+   "z": 0.03,
+   "controller": 9,
+   "shape": "line"
+  },
+  {
    "leds": 48,
    "segments": 1,
    "pin": 32,
@@ -231,57 +270,18 @@
    "reverse": false,
    "length_cm": 240,
    "z": 0.03,
-   "controller": 9,
-   "shape": "line"
-  },
-  {
-   "leds": 33,
-   "segments": 1,
-   "pin": 33,
-   "x": 0.75,
-   "y": 0.4833,
-   "angle": 90.0,
-   "reverse": false,
-   "length_cm": 165,
-   "z": 0.03,
-   "controller": 9,
-   "shape": "line"
-  },
-  {
-   "leds": 33,
-   "segments": 1,
-   "pin": 32,
-   "x": 0.75,
-   "y": 0.65,
-   "angle": 90.0,
-   "reverse": false,
-   "length_cm": 165,
-   "z": 0.03,
    "controller": 10,
    "shape": "line"
   },
   {
-   "leds": 33,
+   "leds": 48,
    "segments": 1,
    "pin": 33,
-   "x": 0.75,
-   "y": 0.8167,
-   "angle": 90.0,
+   "x": 0.6714,
+   "y": 0.9,
+   "angle": 0.0,
    "reverse": false,
-   "length_cm": 165,
-   "z": 0.03,
-   "controller": 10,
-   "shape": "line"
-  },
-  {
-   "leds": 33,
-   "segments": 1,
-   "pin": 27,
-   "x": 0.25,
-   "y": 0.4833,
-   "angle": 90.0,
-   "reverse": false,
-   "length_cm": 165,
+   "length_cm": 240,
    "z": 0.03,
    "controller": 10,
    "shape": "line"
@@ -313,14 +313,14 @@
    "shape": "line"
   },
   {
-   "leds": 48,
+   "leds": 33,
    "segments": 1,
    "pin": 32,
-   "x": 0.6714,
-   "y": 0.9,
-   "angle": 0.0,
+   "x": 0.25,
+   "y": 0.4833,
+   "angle": 90.0,
    "reverse": false,
-   "length_cm": 240,
+   "length_cm": 165,
    "z": 0.03,
    "controller": 12,
    "shape": "line"
@@ -341,14 +341,14 @@
   {
    "leds": 33,
    "segments": 1,
-   "pin": 32,
+   "pin": 27,
    "x": 0.25,
    "y": 0.8167,
    "angle": 90.0,
    "reverse": false,
    "length_cm": 165,
    "z": 0.03,
-   "controller": 13,
+   "controller": 12,
    "shape": "line"
   },
   {
@@ -568,32 +568,32 @@
   {
    "name": "Techo 2",
    "x": 0.4607,
-   "y": 0.965
+   "y": 0.91
   },
   {
    "name": "Suelo y esquinas 1",
-   "x": 0.2536,
-   "y": 0.965
+   "x": 0.2513,
+   "y": 0.6904
   },
   {
    "name": "Suelo y esquinas 2",
-   "x": 0.6536,
-   "y": 0.965
+   "x": 0.6503,
+   "y": 0.8282
   },
   {
    "name": "Suelo y esquinas 3",
-   "x": 0.025,
+   "x": 0.1107,
    "y": 0.395
   },
   {
    "name": "Suelo y esquinas 4",
-   "x": 0.975,
-   "y": 0.405
+   "x": 0.8214,
+   "y": 0.4108
   },
   {
    "name": "Suelo y esquinas 5",
    "x": 0.5464,
-   "y": 0.965
+   "y": 0.77
   },
   {
    "name": "Suelo y esquinas 6",
@@ -602,8 +602,8 @@
   },
   {
    "name": "Suelo y esquinas 7",
-   "x": 0.2893,
-   "y": 0.965
+   "x": 0.2714,
+   "y": 0.8008
   },
   {
    "name": "Suelo y esquinas 8",

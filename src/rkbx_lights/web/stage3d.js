@@ -17,7 +17,7 @@
 //            asDj: "Ver como DJ", asCrowd: "Ver como espectador", exitPov: "Salir de esta vista"},   textos (idioma)
 //     onSelect(selection, focus),    cambia la selección: selection = [["strip", i] | ["board", i] | ["object", i]]
 //     onChange(layout, final, lift), se ha movido algo (final = al soltar / al girar; lift = subiendo o bajando)
-//     liftObjects: true,             Mayús + arrastrar sube también cabina, altavoces y decorado (no solo tiras)
+//     liftObjects: true,             Mayús + arrastrar sube también placas, cabina, altavoces y decorado (no solo tiras)
 //   }
 //
 // Devuelve:
@@ -44,7 +44,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "./vendor/three/OrbitControls.js";
 import { LightFx, commandFromConfig, stageSize, partColor, zigzagPieces } from "./fx.js";
-import { BOARD_COLORS, BOARD_W_M, BOARD_H_M, boardPos, objectSize, stripPoint, stripHeight, ledT, pieces, textShape, MAX_HEIGHT_M } from "./layout.js";
+import { BOARD_COLORS, BOARD_W_M, BOARD_H_M, boardPos, boardHeight, objectSize, stripPoint, stripHeight, ledT, pieces, textShape, MAX_HEIGHT_M } from "./layout.js";
 import { contactShadow, groundTexture, horizon, isFixed, isOutdoor, isScenery, outdoorGroup, sceneryGroup } from "./scenery.js";
 import { HD } from "./detail.js";
 
@@ -481,16 +481,16 @@ export function createStage(target, layout, opts = {}) {
         const [bx, by] = boardPos(L, i), col = new THREE.Color(BOARD_COLORS[i % BOARD_COLORS.length]);
         const chosen = sel.board.has(i);
         const box = new THREE.Mesh(new THREE.BoxGeometry(BOARD_W_M, 0.035, BOARD_H_M), new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(0.45) }));
-        box.position.set(bx * st[0], 0.018, by * st[1]);
+        box.position.set(bx * st[0], 0.018 + boardHeight(L, i), by * st[1]);
         box.userData = { kind: "board", index: i };
         itemGroup.add(box);
         const e = new THREE.LineSegments(new THREE.EdgesGeometry(box.geometry), new THREE.LineBasicMaterial({ color: chosen ? AMBER : col }));
         e.position.copy(box.position);
         itemGroup.add(e);
-        if (o.labels) { const lab = textSprite(c.name || `${i + 1}`, BOARD_COLORS[i % BOARD_COLORS.length], 26); lab.position.set(box.position.x, 0.2, box.position.z); itemGroup.add(lab); }
+        if (o.labels) { const lab = textSprite(c.name || `${i + 1}`, BOARD_COLORS[i % BOARD_COLORS.length], 26); lab.position.set(box.position.x, box.position.y + 0.18, box.position.z); itemGroup.add(lab); }
         L.strips.forEach((s) => {
           if ((s.controller || 0) !== i) return;
-          const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(box.position.x, 0.04, box.position.z), point3(s, 0, st)]);
+          const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(box.position.x, box.position.y + 0.02, box.position.z), point3(s, 0, st)]);
           const line = new THREE.Line(g, new THREE.LineDashedMaterial({ color: col, dashSize: 0.08, gapSize: 0.06 }));
           line.computeLineDistances();
           itemGroup.add(line);
@@ -781,8 +781,9 @@ export function createStage(target, layout, opts = {}) {
   }
 
   let drag = null, down = null;
-  const canLift = (kind) => kind === "strip" || (kind === "object" && o.liftObjects !== false);
-  const heightOf = (kind, i) => (kind === "board" ? 0 : Number((kind === "strip" ? L.strips : L.objects)[i].z) || 0);
+  const canLift = (kind) => kind === "strip" || o.liftObjects !== false;
+  const itemOf = (kind, i) => (kind === "board" ? L.controllers : kind === "strip" ? L.strips : L.objects)[i];
+  const heightOf = (kind, i) => Number(itemOf(kind, i).z) || 0;
   // Desde dónde se arrastra. lift (Mayús): en vez de moverse por el suelo, sube y baja.
   function startDrag(ev, kind, idx, lift) {
     const hgt = heightOf(kind, idx), p0 = floorAt(ev, hgt);
@@ -851,7 +852,7 @@ export function createStage(target, layout, opts = {}) {
     if (drag.lift) {
       const up = (drag.y0 - ev.clientY) / drag.perM;
       drag.from.forEach(([[k, i], , z]) => {
-        if (canLift(k)) (k === "strip" ? L.strips : L.objects)[i].z = Math.max(0, Math.min(MAX_HEIGHT_M, Math.round((z + up) * 20) / 20));
+        if (canLift(k)) itemOf(k, i).z = Math.max(0, Math.min(MAX_HEIGHT_M, Math.round((z + up) * 20) / 20));
       });
       drag.moved = true;
       buildStrips();

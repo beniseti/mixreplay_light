@@ -122,9 +122,9 @@ EN = {
         "limits it by itself: its white stays at {pct}% of its brightness at most",
     "La tira {n} mide {m} m y cada una admite {max} m: hazla más corta o divídela en dos":
         "Strip {n} is {m} m long and each one can be up to {max} m: make it shorter or split it in two",
-    "La tira {n} queda a {m} m de cable de su controlador. A más de {max} m puede perder brillo o parpadear: "
+    "La tira {n} necesita {m} m de cable hasta su controlador y el máximo es {max} m: "
     "acerca el controlador o ponle uno más cerca":
-        "Strip {n} is {m} m of cable away from its controller. Beyond {max} m it may lose brightness or flicker: "
+        "Strip {n} needs {m} m of cable to its controller and the maximum is {max} m: "
         "move the controller closer or add one nearer",
     "El controlador {n} lleva {m} m de tira y cada uno admite {max} m: pasa alguna tira a otro controlador":
         "Controller {n} has {m} m of strip and each one takes {max} m: move a strip to another controller",

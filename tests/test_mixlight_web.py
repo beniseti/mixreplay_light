@@ -893,6 +893,23 @@ def test_design_from_an_empty_room_and_see_its_price(client):
         got = page.evaluate("""async () => { const LY = await import("../static/layout.js");
           return [LY.pickedStage(), LY.pickedStage(LY.LIT_STAGES), LY.LIT_STAGES.map(([id]) => id)]; }""")
         assert got[:2] == ["vacia", "discoteca"] and "vacia" not in got[2]      # sin luces no hay vista previa
+        # el cable de cada tira, 5 m como mucho: si no llega, lo dice y acerca el controlador (o lo cuelga)
+        assert not page.is_visible("#farInfo") and not page.is_visible("#bringBoards")
+        page.evaluate("""() => { const l = window.mixlightStage.getLayout(); Object.assign(l.controllers[0], {x: 0, y: 0});
+          Object.assign(l.strips[0], {x: .9, y: .9}); Object.assign(l.strips[1], {x: .8, y: .9});
+          document.querySelector("#roomW").dispatchEvent(new Event("change")); }""")
+        page.wait_for_function("!document.querySelector('#farInfo').hidden")
+        assert "2 tiras pasan de los 5 m" in page.inner_text("#farInfo")
+        page.click("#bringBoards")
+        page.wait_for_function("document.querySelector('#farInfo').hidden")
+        got = page.evaluate("""async () => { const LY = await import("../static/layout.js");
+          const make = (strips) => ({stage: {width_m: 20, depth_m: 10}, controllers: [{x: 0, y: 0}],
+            strips: strips.map((s) => ({leds: 20, segments: 1, length_cm: 100, shape: "vline", controller: 0, ...s}))});
+          const out = [[{x: .5, y: .5, z: 1}], [{x: .5, y: .5, z: 6}], [{x: .1, y: .5, z: 0}, {x: .9, y: .5, z: 0}]].map((s) => {
+            const l = make(s), ok = LY.bringBoard(l, 0); return [ok, LY.farStrips(l).length, l.controllers[0].z || 0, l.controllers[0].x]; });
+          return [LY.farStrips(window.mixlightStage.getLayout()), ...out]; }""")
+        assert got[:3] == [[], [True, 0, 0, got[1][3]], [True, 0, 6, got[2][3]]] and got[1][3] > 0
+        assert got[3] == [False, 2, 0, 0]                                 # no hay sitio que llegue a las dos: no se mueve
         b.close()
     assert not errors
 

@@ -54,7 +54,7 @@ MAX_PARTS = 8             # partes por tira (como layout.js)
 MAX_TOTAL_STRIPS = 256
 # Avisos de que un controlador pasa de lo que admite: con uno de estos no se puede guardar el presupuesto
 # (decisión del usuario, 23 diciembre 2026). `power_limited` y `strip_power` no: el firmware se limita solo.
-OVER_LIMIT = ("board_length", "strip_length", "no_psu", "too_many_pixels", "too_many_strips", "too_many_boards")
+OVER_LIMIT = ("wire_long", "board_length", "strip_length", "no_psu", "too_many_pixels", "too_many_strips", "too_many_boards")
 MAX_LEDS = 1000           # puntos de luz por tira
 CM_PER_LED = 5.0          # largo por defecto de un punto de luz (layout.CM_PER_LED)
 SHAPES = ("line", "vline", "arc", "circle", "corner", "rect", "zigzag", "text")
@@ -96,8 +96,10 @@ DEFAULT_SETTINGS: dict[str, Any] = {
                "cable_part": "cable",
                # De la placa a cada tira: lo que mide en el Configurador (`wire_cm` de la tira, por paredes y techo)
                # más un margen y, como poco, `cable_m_per_strip`, que es lo que lleva un montaje sin plano.
-               # Más lejos de `max_wire_m`, aviso: límite por probar con las tiras (25 diciembre 2026)
-               "cable_m_per_strip": 2.0, "cable_spare_pct": 15.0, "max_wire_m": 10.0,
+               # Más de `max_cable_m` (con el margen) no se puede pedir (decisión del usuario, 25 diciembre 2026).
+               # 5 m: con 3 A (los 36 W que deja pasar cada salida) y 0,75 mm² la masa de la tira sube 0,43 V; más de
+               # 0,5 V y el WS2811 puede leer mal los datos. Calculado (docs/pcb_luces_80w.md), sin medir en las tiras
+               "cable_m_per_strip": 2.0, "cable_spare_pct": 15.0, "max_cable_m": 5.0,
                # partes separadas por cable (`gap_cm` de la tira): conectores en cada unión
                "connectors_per_joint": 2},
     "labour": {"part": "labour_strip", "per_strip": 1},
@@ -152,7 +154,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
                  "unit": "ud", "cost": 0.12, "margin_pct": None, "price": None},
         "connector": {"label": "Conector JST-SM de 3 pines (pareja)", "label_en": "3-pin JST-SM connector (pair)",
                       "unit": "ud", "cost": 0.45, "margin_pct": None, "price": None},
-        "cable": {"label": "Cable de 3 hilos (12 V · datos · GND)", "label_en": "3-core cable (12 V · data · GND)",
+        "cable": {"label": "Cable de 3 hilos de 0,75 mm² (12 V · datos · GND)",
+                  "label_en": "3-core 0.75 mm² cable (12 V · data · GND)",
                   "unit": "m", "cost": 0.6, "margin_pct": None, "price": None},
         "labour_strip": {"label": "Preparación de la tira (corte, soldadura y prueba)",
                          "label_en": "Strip preparation (cutting, soldering and testing)",
@@ -422,7 +425,7 @@ def validate_settings(data: Any) -> dict:
                      "cable_part": part_ref("cables.cable_part", c.get("cable_part")),
                      "cable_m_per_strip": number("cables.cable_m_per_strip", c.get("cable_m_per_strip"), 0, 100),
                      **{k: number(f"cables.{k}", c.get(k, DEFAULT_SETTINGS["cables"][k]), lo, 1000)
-                        for k, lo in (("cable_spare_pct", 0), ("max_wire_m", 0.5))},
+                        for k, lo in (("cable_spare_pct", 0), ("max_cable_m", 0.5))},
                      "connectors_per_joint": number("cables.connectors_per_joint",
                                                     c.get("connectors_per_joint", 2), 0, 20)}
     lb = out.get("labour") if isinstance(out.get("labour"), dict) else {}
@@ -877,10 +880,10 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
                "printed": fin["printed"], "letters": m["letters"], "text": text, "profile_cm": round(prof_m * 100, 1),
                "mount": m["mount"]}
         way, row["wire_m"] = _wire(s, settings["cables"])
-        if way > settings["cables"]["max_wire_m"] + 1e-9:
-            warn("wire_long", "La tira {n} queda a {m} m de cable de su controlador. A más de {max} m puede perder "
-                 "brillo o parpadear: acerca el controlador o ponle uno más cerca",
-                 n=i + 1, m=_fmt(round(way, 1)), max=_fmt(settings["cables"]["max_wire_m"]))
+        if way and row["wire_m"] > settings["cables"]["max_cable_m"] + 1e-9:
+            warn("wire_long", "La tira {n} necesita {m} m de cable hasta su controlador y el máximo es {max} m: "
+                 "acerca el controlador o ponle uno más cerca",
+                 n=i + 1, m=_fmt(row["wire_m"]), max=_fmt(settings["cables"]["max_cable_m"]))
         strips_out.append(_with_mounts(row, s, m, _grams(m, prof_m, fin, printing), printing))
         by_ctrl[ctrl if 0 <= ctrl < n_ctrl else 0].append(row)
         if fin["printed"]:
@@ -1098,6 +1101,7 @@ def public_options(settings: dict, lang: str = "es") -> dict:
                      for f in settings["finishes"]],
         "mounts": [{"id": k, "label": m[lang == "en"]} for k, m in MOUNTS.items()],
         "max_strips_per_board": min(MAX_STRIPS, settings["board"]["max_strips"]),
+        "cable": {"max_m": settings["cables"]["max_cable_m"], "spare_pct": settings["cables"]["cable_spare_pct"]},
         "mic": bool(settings["board"]["mic_part"]),
         "only_profiles": printed_finish(settings) is not None,
     }
