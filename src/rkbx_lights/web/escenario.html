@@ -505,7 +505,7 @@ $("bringBoards").onclick = () => {
   const stuck = [...boards].filter(b => !LY.bringBoard(L, b, lim));
   stage.setLayout(L);
   commit();
-  if (stuck.length) toast(t("Hay tiras demasiado separadas para un solo controlador: júntalas o quita alguna."), "bad");
+  if (stuck.length) toast(t("Hay tiras demasiado separadas para un solo controlador o con mucho cable entre sus partes: acórtalo, júntalas o quita alguna."), "bad");
 };
 
 // --- panel lateral ---------------------------------------------------------------------------
@@ -547,7 +547,7 @@ function showPanel() {
     const b = L.controllers[s.controller || 0] || {};
     const board = b.name || t("Placa {n}", { n: (s.controller || 0) + 1 });      // el pin, solo en el PC
     $("boardInfo").textContent = local ? t("Conectada a {board} · pin {pin}", { board, pin: s.pin ?? "?" }) : t("Conectada a {board}", { board });
-    const lim = cableLimit(), wire = LY.cableM(LY.wireCm(L, fi), lim), far = wire > lim.max_m + 1e-9, m = (v) => v.toLocaleString(document.documentElement.lang || "es");
+    const lim = cableLimit(), wire = LY.needM(L, fi, lim), far = wire > lim.max_m + 1e-9, m = (v) => v.toLocaleString(document.documentElement.lang || "es");
     $("cableInfo").textContent = far ? t("Necesita {m} m de cable y el máximo es {max} m", { m: m(wire), max: m(lim.max_m) }) : t("{m} m de cable (máximo {max} m)", { m: m(wire), max: m(lim.max_m) });
     $("cableInfo").classList.toggle("bad", far); $("cableInfo").classList.toggle("dim", !far);
     const curvy = s.shape === "arc" || s.shape === "corner";

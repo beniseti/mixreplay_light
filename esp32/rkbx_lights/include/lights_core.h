@@ -175,9 +175,13 @@ uint8_t brightnessFromPercent(float pct);
 //   1. la tira que pasa de stripWatts baja ella sola (lo que aguanta su salida: conector y fusible);
 //   2. si aun así la suma pasa de maxWatts (la fuente), bajan todas por igual.
 // No cambia los píxeles (así una imagen que se vuelve a enviar sin redibujar no se oscurece cada vez). Un
-// límite <= 0 no se aplica. watts = lo que pediría la imagen sin limitar. Devuelve si ha bajado alguna.
+// límite <= 0 no se aplica. idleWatts = lo que gasta cada píxel aunque esté apagado: no baja con el brillo, así que
+// se descuenta de maxWatts. watts = lo que pediría la imagen sin limitar. Devuelve si ha bajado alguna.
 bool powerScale(const RGB* const* out, const StripLayout* strips, int n, float maxWatts, float stripWatts,
-                float pixelWatts, uint8_t* scale, float* watts = nullptr);
+                float pixelWatts, uint8_t* scale, float* watts = nullptr, float idleWatts = 0);
+// Número de la salida al encender (decisión del usuario, 25 diciembre 2026): la salida `strip` (0 = TIRA 1) enseña
+// strip + 1 puntos separados al principio de la tira (juntos si es tan corta que no caben).
+bool bootDot(int strip, int i, int pixels);
 bool parseColor(const char* text, RGB& out);           // nombre (es/en) o #rrggbb
 // "all", "odd"/"impares", "even"/"pares", "strip:N"/"tira:N", "section:N"/"seccion:N", "1,5,9".
 // Las zonas se numeran tira a tira (tira 1: 1..s1, tira 2: s1+1..). «section:N» = el segmento N

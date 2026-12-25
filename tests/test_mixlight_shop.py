@@ -229,10 +229,11 @@ def test_each_controller_has_its_own_supply():
     c0 = r["controllers"][0]
     assert [w["code"] for w in r["warnings"]] == ["power_limited"] and c0["psu"] == "psu-12v-80"
     need = math.ceil(c0["watts"])
-    assert r["warnings"][0]["params"]["pct"] == 80 * 100 // need == 68
+    # lo que hace la placa: 76 W menos los 160 puntos en reposo, repartidos entre los 115,2 W de los LED
+    assert need == 117 and r["warnings"][0]["params"]["pct"] == int(100 * (76 - 160 * 0.031) / 115.2) == 61
     assert c0["max_w"] == 80 and c0["max_m"] == 10 and r["warnings"][0]["params"]["max"] == "80"
     assert sp.public_view(r)["controllers"][0]["max_m"] == 10
-    r = sp.quote({"strips": [{"length_cm": 130}] * 4}, None, st)   # 5,2 m: cabe sin limitar
+    r = sp.quote({"strips": [{"length_cm": 130}] * 4}, None, st)   # 5,2 m: el blanco baja un 3 %, no se nota: sin aviso
     assert not r["warnings"] and r["controllers"][0]["psu"] == "psu-12v-80"
     r = sp.quote({"strips": [{"length_cm": 240}]}, None, st)       # 34,6 W: cabe en su salida
     assert not r["warnings"]
@@ -242,7 +243,7 @@ def test_each_controller_has_its_own_supply():
     r = sp.quote({"strips": [{"length_cm": 495}, {"length_cm": 90}]}, None, st)
     assert [x["params"]["pct"] for x in r["warnings"]] == [50]     # 72 W → 36; la otra tira, entera
     assert r["controllers"][0]["watts"] == round(36 + 0.9 * 14.4 + 1, 1)
-    r = sp.quote({"strips": [{"length_cm": 500}] * 4}, {"strip_type": "ws2811-12v-144"}, st)      # 20 m
+    r = sp.quote({"strips": [{"length_cm": 500}] * 4}, None, st)      # 20 m
     assert {w["code"] for w in r["warnings"]} == {"strip_power", "board_length"} and not {w["code"] for w in sp.quote(
         {"strips": [{"length_cm": 500}]}, None, st)["warnings"]} & set(sp.OVER_LIMIT) and r["controllers"][0]["psu"] == "psu-12v-80"
 
@@ -530,13 +531,39 @@ def test_separated_parts_are_cut_and_printed_one_by_one():
     assert sum(l["qty"] for l in q["lines"] if l["key"] == "part:end_cap") == 8      # dos tapas por parte
 
 
-def test_densities_and_old_120_upgraded():
-    """Decisión del usuario (20 dic 2026): no hay tiras de 120 LED/m, son de 144."""
-    assert [t["leds_per_m"] for t in sp.DEFAULT_SETTINGS["strip_types"]] == [30, 60, 144]
+def test_densities_without_144():
+    """Decisión del usuario (25 dic 2026): sin tiras de 144 LED/m, tampoco en los ajustes ya guardados."""
+    assert [t["leds_per_m"] for t in sp.DEFAULT_SETTINGS["strip_types"]] == [30, 60]
     old = copy.deepcopy(sp.DEFAULT_SETTINGS)
-    old["strip_types"][2] = {**old["strip_types"][2], "id": "ws2811-12v-120", "leds_per_m": 120}
-    st = sp.validate_settings(old)
-    assert [t["id"] for t in st["strip_types"]][2] == "ws2811-12v-144"
+    old["strip_types"][1]["cost_per_m"] = 5.5
+    dense = {**old["strip_types"][1], "leds_per_m": 144, "watts_per_m": 28.8}
+    for kind in ("ws2811-12v-120", "ws2811-12v-144"):
+        st = sp.validate_settings({**old, "strip_types": [*old["strip_types"], {**dense, "id": kind}]})
+        assert [(t["id"], t["cost_per_m"]) for t in st["strip_types"]] == [("ws2811-12v-30", 2.6), ("ws2811-12v-60", 5.5)], kind
+        only = sp.validate_settings({**old, "strip_types": [{**dense, "id": kind}]})
+        assert [t["id"] for t in only["strip_types"]] == ["ws2811-12v-30", "ws2811-12v-60"]
+
+
+def test_power_limit_matches_firmware():
+    h = (ROOT / "esp32" / "rkbx_lights" / "include" / "config.h").read_text(encoding="utf-8")
+    value = lambda name: float(re.search(rf"#define {name} ([0-9.]+)", h)[1])
+    assert value("POWER_MAX_WATTS") == sp.FIRMWARE_WATTS and value("PIXEL_IDLE_WATTS") == sp.IDLE_W_PER_PIXEL
+    assert value("POWER_MAX_STRIP_WATTS") == sp.DEFAULT_SETTINGS["board"]["max_amps_strip"] * 12
+    for t in sp.DEFAULT_SETTINGS["strip_types"]:
+        assert t["watts_per_m"] == pytest.approx(t["leds_per_m"] / t["leds_per_pixel"] * value("PIXEL_WATTS"))
+
+
+def test_cable_between_parts_counts():
+    """El cable que une las partes de una tira cuenta dentro de los 5 m (25 dic 2026)."""
+    st = settings()
+    def quote(**strip):
+        return sp.public_view(sp.quote({"strips": [{"length_cm": 180, **strip}]}, None, st))
+    ok = quote(segments=4, gap_cm=100, wire_cm=90)                          # 2 + 3 m
+    assert ok["over_limit"] == [] and ok["warnings"] == []
+    far = quote(segments=4, gap_cm=110, wire_cm=90)
+    assert far["over_limit"] == ["wire_long"] and far["warnings"][0]["params"] == {"n": 1, "m": "5.3", "max": "5"}
+    assert quote(segments=4, gap_cm=1000)["over_limit"] == ["wire_long"]     # sin plano también
+    assert quote(segments=1, gap_cm=1000, wire_cm=90)["over_limit"] == []    # una sola parte: no hay cable en medio
 
 
 def test_printed_profile_in_whole_pieces_and_public_density():

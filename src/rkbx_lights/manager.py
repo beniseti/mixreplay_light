@@ -7,6 +7,7 @@ se genera en segundo plano a partir del análisis de Rekordbox y las reglas de `
 from __future__ import annotations
 
 import logging
+import sys
 import threading
 from pathlib import Path
 
@@ -20,6 +21,36 @@ from .show import LightShow, ShowStore, generate_show
 from .udp import UdpSender
 
 log = logging.getLogger(__name__)
+
+
+def _timer_resolution(on: bool) -> None:
+    """Relojes de Windows a 1 ms (de serie van a 15,6 y los efectos salían hasta 20 ms tarde, medido).
+    Cada encendido lleva su apagado, así solo se pide mientras hay un efecto esperando su momento."""
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+        (ctypes.windll.winmm.timeBeginPeriod if on else ctypes.windll.winmm.timeEndPeriod)(1)
+    except (OSError, AttributeError):
+        log.debug("Sin precisión de 1 ms en los temporizadores")
+
+
+def run_at(delay_s: float, fn) -> threading.Timer:
+    """Llama a ``fn`` dentro de ``delay_s`` segundos, en su hilo, con 1-2 ms de error como mucho."""
+    def fire():
+        try:
+            fn()
+        finally:
+            _timer_resolution(False)
+
+    timer = threading.Timer(delay_s, fire)
+    timer.daemon = True
+    _timer_resolution(True)
+    try:
+        timer.start()
+    except RuntimeError:                         # sin hilos libres: se manda ya, mejor que perderlo
+        fire()
+    return timer
 
 
 class LightsManager:
@@ -56,16 +87,11 @@ class LightsManager:
             t = library.track(tid) if tid else None
             return palette_for(t.camelot_str if t and t.camelot else None, tid) if tid else None
 
-        def schedule(delay_s: float, fn) -> None:
-            timer = threading.Timer(delay_s, fn)   # envío en el milisegundo exacto del evento
-            timer.daemon = True
-            timer.start()
-
         self.engine = LightsEngine(
             cfg.lights, cfg.mixer, cfg.detection, shows=self.cached_show,
             grids=self.grid_now, send=self.sender.send,
             track_bpm=lambda tid: (library.track(tid).bpm if tid and library.track(tid) else None),
-            track_palette=track_palette, schedule=schedule,
+            track_palette=track_palette, schedule=run_at,
             poll_s=cfg.live.poll_interval_ms / 1000.0)
 
     # --- análisis y archivos ----------------------------------------

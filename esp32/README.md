@@ -47,7 +47,7 @@ ESP32 GPIO 27 ── 330 Ω ── DIN tira 3
   app (**Mis tiras…**). El ESP32 lo guarda en su memoria. Píxeles y partes se aplican al momento;
   pines o número de tiras, con un reinicio automático de un segundo. Los valores de fábrica
   (`DEFAULT_STRIPS`, `DEFAULT_PIXELS`, `DEFAULT_SEGMENTS`, `DEFAULT_PINS`) están en
-  `include/config.h`, junto con `COLOR_ORDER` (comprueba con el barrido de arranque: tira 1 roja,
+  `include/config.h`, junto con `COLOR_ORDER` (comprueba con los puntos de arranque: tira 1 rojo,
   2 verde, 3 azul…) y el brillo. Con muchas luces por tira bajan los fps (1000 píxeles ≈ 30 fps).
 
 ## Compilar y subir (PlatformIO)
@@ -103,7 +103,8 @@ gestor de librerías, crea un sketch `rkbx_lights` y copia dentro `src/main.cpp`
 
 ## Uso
 
-1. Al arrancar hace un barrido (tira 1 roja, 2 verde, 3 azul) para comprobar el cableado y el orden
+1. Al arrancar se llenan todas de naranja y cada tira se queda con tantos puntos como el número de su salida (1 rojo, 2 verdes,
+   3 azules, 4 blancos), hasta que la placa está lista: sirve para saber cuál es cada una y comprobar el orden
    de color, y queda en reposo con destellos suaves.
 2. Red (en este orden):
    - **Wi-Fi de casa**: copia `include/secrets.example.h` como `include/secrets.h` y pon tu

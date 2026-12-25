@@ -126,6 +126,10 @@ EN = {
     "acerca el controlador o ponle uno más cerca":
         "Strip {n} needs {m} m of cable to its controller and the maximum is {max} m: "
         "move the controller closer or add one nearer",
+    "La tira {n} suma {m} m de cable, contando el que une sus partes, y el máximo es {max} m: "
+    "acerca el controlador o acorta el cable entre partes":
+        "Strip {n} adds up to {m} m of cable, counting the one between its parts, and the maximum is {max} m: "
+        "move the controller closer or shorten the cable between parts",
     "El controlador {n} lleva {m} m de tira y cada uno admite {max} m: pasa alguna tira a otro controlador":
         "Controller {n} has {m} m of strip and each one takes {max} m: move a strip to another controller",
     "Controlador {n}: con todo en blanco pediría {watts} W y su fuente da {max} W. "

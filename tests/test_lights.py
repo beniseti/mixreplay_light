@@ -1444,3 +1444,18 @@ def test_breakdowns_alternate_twinkle_and_slow_follow(mode):
     assert [ev[b].fx for b in (41, 121, 201)] == ["twinkle", "follow", "twinkle"]
     assert ev[121].params["strobe_beats"] == 0 and ev[121].params["dur_ms"] == 20000      # 40 beats a 120 BPM
     assert ev[161].fx not in (None, "follow")                                             # luego vuelve el groove
+
+
+def test_effects_leave_on_time():
+    """Los efectos programados salen en su momento: con los relojes de Windows de serie llegaban 5-20 ms tarde."""
+    import statistics
+    import threading
+    import time
+
+    from rkbx_lights.manager import run_at
+    late = []
+    for k in range(30):
+        done, delay, t0 = threading.Event(), 0.003 + (k % 15) * 0.001, time.perf_counter()
+        run_at(delay, lambda: (late.append(time.perf_counter() - t0 - delay), done.set()))
+        assert done.wait(1)
+    assert min(late) > -0.002 and statistics.median(late) < 0.004

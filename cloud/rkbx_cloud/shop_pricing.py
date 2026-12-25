@@ -55,6 +55,11 @@ MAX_TOTAL_STRIPS = 256
 # Avisos de que un controlador pasa de lo que admite: con uno de estos no se puede guardar el presupuesto
 # (decisión del usuario, 23 diciembre 2026). `power_limited` y `strip_power` no: el firmware se limita solo.
 OVER_LIMIT = ("wire_long", "board_length", "strip_length", "no_psu", "too_many_pixels", "too_many_strips", "too_many_boards")
+# Lo que deja pasar el programa de la placa (config.h; un test comprueba que coinciden): vatios de todas las
+# tiras y lo que gasta cada punto de luz aunque esté apagado, que va dentro.
+FIRMWARE_WATTS = 76.0
+IDLE_W_PER_PIXEL = 0.031
+WHITE_WARN_PCT = 90       # el blanco entre el 90 y el 100 % no se nota: sin aviso
 MAX_LEDS = 1000           # puntos de luz por tira
 CM_PER_LED = 5.0          # largo por defecto de un punto de luz (layout.CM_PER_LED)
 SHAPES = ("line", "vline", "arc", "circle", "corner", "rect", "zigzag", "text")
@@ -100,6 +105,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
                # 5 m: con 3 A (los 36 W que deja pasar cada salida) y 0,75 mm² la masa de la tira sube 0,43 V; más de
                # 0,5 V y el WS2811 puede leer mal los datos. Calculado (docs/pcb_luces_80w.md), sin medir en las tiras
                "cable_m_per_strip": 2.0, "cable_spare_pct": 15.0, "max_cable_m": 5.0,
+               # El cable entre las partes de una tira cuenta dentro de ese máximo (25 diciembre 2026)
                # partes separadas por cable (`gap_cm` de la tira): conectores en cada unión
                "connectors_per_joint": 2},
     "labour": {"part": "labour_strip", "per_strip": 1},
@@ -111,11 +117,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
         {"id": "ws2811-12v-60", "label": "WS2811 12 V · 60 LED/m", "label_en": "WS2811 12 V · 60 LEDs/m",
          "leds_per_m": 60, "leds_per_pixel": 3, "leds_per_cut": 3, "volts": 12, "watts_per_m": 14.4,
          "cost_per_m": 4.2, "margin_pct": None, "price_per_m": None, "default": True},
-        # 144 LED/m (decisión del usuario, 20 diciembre 2026: «120 LED no existe, son 144»); consumo y coste
-        # estimados (0,2 W por LED como las demás), pendientes de la hoja del proveedor
-        {"id": "ws2811-12v-144", "label": "WS2811 12 V · 144 LED/m", "label_en": "WS2811 12 V · 144 LEDs/m",
-         "leds_per_m": 144, "leds_per_pixel": 3, "leds_per_cut": 3, "volts": 12, "watts_per_m": 28.8,
-         "cost_per_m": 9.5, "margin_pct": None, "price_per_m": None, "default": False},
+        # Sin 144 LED/m (decisión del usuario, 25 diciembre 2026): los 80 W solo darían para unos 2 m por controlador
     ],
     # Perfiles. El primero es el básico: lo llevan todas las formas que no admiten el elegido
     "finishes": [
@@ -234,8 +236,8 @@ def _num(v, default=None):
 
 def _upgrade(data: dict) -> dict:
     """Versiones guardadas antes del 16 diciembre 2026: la placa pasa de 5 A a la de 150 W, y las de antes
-    de calcular por metro reciben los perfiles nuevos; el resto de costes se conserva. La tira de 120 LED/m
-    pasa a la de 144 (20 diciembre 2026)."""
+    de calcular por metro reciben los perfiles nuevos; el resto de costes se conserva. Las de 120 y
+    144 LED/m se quitan (25 diciembre 2026)."""
     board = data.get("board")
     if isinstance(board, dict) and "max_m" not in board and board.get("max_amps") in (5, 12.5):
         # la placa de 5 A o la de 150 W → la del jack redondo de 80 W (21 diciembre 2026)
@@ -258,10 +260,10 @@ def _upgrade(data: dict) -> dict:
     if isinstance(board, dict) and "mic_part" not in board:
         data = {**data, "board": {**data["board"], "mic_part": "mic"}}
     types = data.get("strip_types")
-    if isinstance(types, list) and any(isinstance(t, dict) and t.get("id") == "ws2811-12v-120" for t in types):
-        new = next(t for t in DEFAULT_SETTINGS["strip_types"] if t["id"] == "ws2811-12v-144")
-        data = {**data, "strip_types": [copy.deepcopy(new) if isinstance(t, dict) and t.get("id") == "ws2811-12v-120"
-                                        else t for t in types]}
+    gone = ("ws2811-12v-120", "ws2811-12v-144")
+    if isinstance(types, list) and any(isinstance(t, dict) and t.get("id") in gone for t in types):
+        keep = [t for t in types if not (isinstance(t, dict) and t.get("id") in gone)]
+        data = {**data, "strip_types": keep or copy.deepcopy(DEFAULT_SETTINGS["strip_types"])}
     fins = data.get("finishes")
     if not isinstance(fins, list) or not any(isinstance(f, dict) and "straight_part" in f for f in fins):
         return data
@@ -880,7 +882,12 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
                "printed": fin["printed"], "letters": m["letters"], "text": text, "profile_cm": round(prof_m * 100, 1),
                "mount": m["mount"]}
         way, row["wire_m"] = _wire(s, settings["cables"])
-        if way and row["wire_m"] > settings["cables"]["max_cable_m"] + 1e-9:
+        between = gap_cm / 100 * (segments - 1)
+        if between and row["wire_m"] + between > settings["cables"]["max_cable_m"] + 1e-9:
+            warn("wire_long", "La tira {n} suma {m} m de cable, contando el que une sus partes, y el máximo es {max} m: "
+                 "acerca el controlador o acorta el cable entre partes",
+                 n=i + 1, m=_fmt(round(row["wire_m"] + between, 2)), max=_fmt(settings["cables"]["max_cable_m"]))
+        elif way and row["wire_m"] > settings["cables"]["max_cable_m"] + 1e-9:
             warn("wire_long", "La tira {n} necesita {m} m de cable hasta su controlador y el máximo es {max} m: "
                  "acerca el controlador o ponle uno más cerca",
                  n=i + 1, m=_fmt(row["wire_m"]), max=_fmt(settings["cables"]["max_cable_m"]))
@@ -954,15 +961,19 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
             # cada tira, como mucho lo que da su salida: el firmware la limita antes que el total
             watts = (sum(min(r["length_cm"] / 100 * st["watts_per_m"], strip_max_w) for r in chunk)
                      + settings["power"]["board_watts"])
+            # % de brillo al que queda el blanco con todo encendido: lo que hace rl::powerScale en el ESP32
+            led_w = watts - settings["power"]["board_watts"]
+            room = min(FIRMWARE_WATTS, max_w) - IDLE_W_PER_PIXEL * sum(r["pixels"] for r in chunk)
+            white = min(100, int(100 * room / led_w)) if led_w > 0 else 100
             needed = min(watts * (1 + settings["power"]["margin_pct"] / 100), max_w)
             if metres > max_m + 1e-9:
                 warn("board_length", "El controlador {n} lleva {m} m de tira y cada uno admite {max} m: "
                      "pasa alguna tira a otro controlador", n=n, m=_fmt(round(metres, 2)), max=_fmt(max_m))
-            elif watts > max_w + 1e-9:
+            elif white < WHITE_WARN_PCT:
                 warn("power_limited", "Controlador {n}: con todo en blanco pediría {watts} W y su fuente da {max} W. "
                      "El controlador lo limita solo: el blanco con todo encendido queda al {pct} % de su brillo",
                      n=n, watts=_fmt(math.ceil(watts)), max=_fmt(round(max_w)),
-                     pct=int(100 * max_w / math.ceil(watts)))       # lo que hace rl::powerScale en el ESP32
+                     pct=white)
             psu = min((p for p in settings["psus"] if p["volts"] == volts and p["watts"] >= needed - 0.5),
                       key=lambda p: (p["watts"], p["cost"]), default=None)
             if psu is None:

@@ -611,7 +611,7 @@ static uint32_t limitedFrames = 0;           // imágenes que se han bajado por 
 static void limitPower() {
   float w = 0;
   if (rl::powerScale(ledPtrs, engine.layout(), engine.stripCount(), maxWatts, POWER_MAX_STRIP_WATTS, PIXEL_WATTS,
-                     outScale, &w))
+                     outScale, &w, PIXEL_IDLE_WATTS))
     ++limitedFrames;
   if (w > peakWatts) peakWatts = w;
 }
@@ -989,20 +989,36 @@ static void applyCommand(const rl::Command& c, uint32_t now) {
   }
 }
 
+// Al encender (decisión del usuario, 25 diciembre 2026): todas las tiras se llenan a la vez de naranja Mixlight y cada
+// una se queda con tantos puntos como el número de su salida, de su color (TIRA 1 un punto rojo, 2 dos verdes, 3 tres
+// azules, 4 cuatro blancos). Dura 1 s con cualquier largo; los puntos siguen puestos mientras busca la Wi-Fi.
+static uint32_t bootShownAt = 0;
+
 static void bootAnimation() {
-  // Barrido corto para comprobar el cableado: tira 1 roja, 2 verde, 3 azul, 4 blanca…
   const CRGB colors[rl::MAX_STRIPS] = {CRGB::Red,    CRGB::Green, CRGB::Blue,   CRGB::White,
                                        CRGB::Yellow, CRGB::Cyan,  CRGB::Purple, CRGB::Orange};
-  for (int s = 0; s < engine.stripCount(); ++s) {
-    for (int i = 0; i < engine.layout()[s].pixels; ++i) {
-      leds[s][i] = colors[s];
-      showLeds();
-      delay(engine.layout()[s].pixels > 100 ? 2 : 40);   // barrido visible sin tardar mucho
+  const CRGB orange(222, 32, 7);              // #F0632F sin la curva gamma de una pantalla
+  const uint32_t fillMs = 600, fadeMs = 400, start = millis();
+  for (uint32_t t = 0; t <= fillMs + fadeMs; t = millis() - start) {
+    for (int s = 0; s < engine.stripCount(); ++s) {
+      const int n = engine.layout()[s].pixels;
+      const int lit = t >= fillMs ? n : (int)((uint32_t)n * t / fillMs) + 1;
+      const uint8_t fade = t <= fillMs ? 255 : 255 - 255 * (t - fillMs) / fadeMs;
+      for (int i = 0; i < n; ++i) {
+        CRGB c = i < lit ? orange : CRGB(CRGB::Black);
+        c.nscale8(fade);
+        if (t > fillMs && rl::bootDot(s, i, n)) c = colors[s];
+        leds[s][i] = c;
+      }
     }
+    showLeds();
+    delay(10);
   }
-  delay(300);
-  for (int s = 0; s < rl::MAX_STRIPS; ++s) fill_solid(leds[s], rl::MAX_PIXELS, CRGB::Black);
+  for (int s = 0; s < engine.stripCount(); ++s)
+    for (int i = 0; i < engine.layout()[s].pixels; ++i)
+      leds[s][i] = rl::bootDot(s, i, engine.layout()[s].pixels) ? colors[s] : CRGB(CRGB::Black);
   showLeds();
+  bootShownAt = millis();
 }
 
 // ---------------------------------------------------------------------------
@@ -1234,6 +1250,7 @@ void setup() {
     }
   }
   if (!wifiDisabled) startNetwork();
+  while (bootShownAt && millis() - bootShownAt < 1500) delay(10);   // que dé tiempo a contar los puntos
 
   // Reposo hasta que llegue el primer comando: destellos suaves (como lights.idle en la app).
   rl::Command idle;

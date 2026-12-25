@@ -907,7 +907,13 @@ def test_design_from_an_empty_room_and_see_its_price(client):
             strips: strips.map((s) => ({leds: 20, segments: 1, length_cm: 100, shape: "vline", controller: 0, ...s}))});
           const out = [[{x: .5, y: .5, z: 1}], [{x: .5, y: .5, z: 6}], [{x: .1, y: .5, z: 0}, {x: .9, y: .5, z: 0}]].map((s) => {
             const l = make(s), ok = LY.bringBoard(l, 0); return [ok, LY.farStrips(l).length, l.controllers[0].z || 0, l.controllers[0].x]; });
+          // el cable entre partes cuenta dentro de los 5 m, también al acercar la placa
+          const cut = (gap) => { const l = {stage: {width_m: 20, depth_m: 10}, controllers: [{x: .1, y: .5}], strips: [{x: .5, y: .5, z: 0,
+            length_cm: 100, leds: 20, segments: 3, gap_cm: gap, shape: "line", controller: 0}]};
+            const ok = LY.bringBoard(l, 0); return [ok, LY.farStrips(l).length, LY.needM(l, 0) <= 5]; };
+          window.cuts = [cut(150), cut(300)];
           return [LY.farStrips(window.mixlightStage.getLayout()), ...out]; }""")
+        assert page.evaluate("window.cuts") == [[True, 0, True], [False, 1, False]]
         assert got[:3] == [[], [True, 0, 0, got[1][3]], [True, 0, 6, got[2][3]]] and got[1][3] > 0
         assert got[3] == [False, 2, 0, 0]                                 # no hay sitio que llegue a las dos: no se mueve
         b.close()

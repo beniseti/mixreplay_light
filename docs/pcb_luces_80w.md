@@ -17,24 +17,26 @@ jack de la placa (JXTCONN DC-007B-20) aguanta 8 A, así que va sobrado.
 
 ## Hasta 10 m de tira: el límite de potencia del firmware
 
-80 W son **5,5 m de tira de 60 LED/m en blanco al 100 %**. Con efectos normales se gasta mucho menos (colores, luces apagadas o a
-medias), así que el firmware **calcula lo que gastaría cada imagen antes de enviarla** y, si pasaría de 80 W, baja el brillo de esa
+La placa deja pasar **76 W** en total, para que la fuente de 80 no vaya al límite. Son **5 m de tira de 60 LED/m en blanco al 100 %**. Con efectos normales se gasta mucho menos (colores, luces apagadas o a
+medias), así que el firmware **calcula lo que gastaría cada imagen antes de enviarla** y, si pasaría de 76 W, baja el brillo de esa
 imagen lo justo (`rl::powerScale`). Lo normal se ve igual; solo un strobe blanco con todo encendido sale más flojo:
 
 | Metros (60 LED/m) | Efectos normales | Strobe blanco en todas las tiras |
 |---|---|---|
-| Hasta 5,5 m | Brillo completo | Brillo completo |
-| 8 m | Brillo completo | ~70 % |
-| 10 m | Brillo completo | ~55 % |
+| Hasta 5 m | Brillo completo | Brillo completo |
+| 8 m | Brillo completo | ~60 % |
+| 10 m | Brillo completo | ~48 % |
 
 **Cada salida tiene además su propio límite de 36 W** (3 A del conector JST-SM, por debajo de los 4 A de su fusible): si una tira
-pediría más, baja el brillo **solo de esa tira** y las demás siguen igual. Primero se mira cada salida y después el total de 80 W.
+pediría más, baja el brillo **solo de esa tira** y las demás siguen igual. Primero se mira cada salida y después el total de 76 W.
 En blanco al 100 %, una tira de 2,55 m queda al 97 %, una de 3 m al 81 % y una de 5 m al 50 %; con un color puro (rojo, verde o
 azul) se gasta un tercio y no baja nada. Es fijo (`POWER_MAX_STRIP_WATTS` en `config.h`): la orden `vatios` no lo cambia.
 
-- El límite total se cambia en el **monitor serie** (PlatformIO → *Monitor*, 115200 baudios): `vatios 80` pone 80 W (se guarda en la
+- El límite total se cambia en el **monitor serie** (PlatformIO → *Monitor*, 115200 baudios): `vatios 76` pone 76 W (se guarda en la
   placa), `vatios 0` lo quita (no lo hagas con esta fuente: cortaría en un strobe y el ESP32 se reiniciaría). `info` muestra el
   límite actual y cada 10 s sale «pico N W» con lo más que se ha pedido, y «(limitado)» si se bajó alguna imagen.
+- Dentro de los 76 W va lo que gasta cada chip **aunque esté apagado**: 0,031 W por luz, unos 6 W con 10 m de 60 LED/m
+  (`PIXEL_IDLE_WATTS`). Si alguna vez usaste `vatios`, la placa recuerda ese número: escribe `vatios 76`.
 - La cuenta usa **0,72 W por luz en blanco** (WS2811 de 12 V, 3 LEDs por chip; `PIXEL_WATTS` en `config.h`). **Sin medir todavía**:
   la primera vez, mide la corriente con el polímetro durante un strobe blanco (o mira que la fuente no se apague) y ajusta.
 
@@ -43,7 +45,7 @@ azul) se gasta un tercio y no baja nada. Es fijo (`POWER_MAX_STRIP_WATTS` en `co
 | | Máximo |
 |---|---|
 | Fuente | **80 W** (6,67 A a 12 V), clavija **5,5 × 2,1 mm**, centro positivo |
-| Tira por controlador | **10 m** (la tienda avisa a partir de 5,5 m de que los destellos blancos saldrán más flojos) |
+| Tira por controlador | **10 m** (la tienda avisa a partir de 5,6 m de que los destellos blancos saldrán más flojos) |
 | Cada salida | **3 A = 36 W** (unos 2,5 m de 60 LED/m en blanco), por el conector JST-SM; el firmware no deja pasar de ahí |
 | Largo de cada tira | **5 m** en la tienda: más larga, el final luce menos porque la tensión cae por el camino |
 | Cable de la placa a cada tira | **5 m**, holgura incluida: con un cable de 0,75 mm² (AWG18) o con **dos de 3 hilos de AWG22**. Uno solo de AWG22, **2,5 m** |

@@ -42,12 +42,16 @@
 // de 12 V (3 LEDs) en blanco al 100 % gasta ~60 mA = 0,72 W (14,4 W/m con 60 LED/m). Se cambia sin
 // reprogramar con la orden «vatios N» del monitor serie (0 = sin límite).
 #define BRIGHTNESS 255
-#define POWER_MAX_WATTS 80
+// 76 W y no 80 (decisión del usuario, 25 diciembre 2026): el ESP32 gasta ~1 W y la fuente no debe ir al límite.
+// Dentro va lo que gasta cada chip aunque esté apagado (PIXEL_IDLE_WATTS): 2,6 mA por su resistencia de 2,7 kΩ
+// a 12 V, calculado (medido por otros: 1,27 W con 50 chips, que incluye el controlador).
+#define POWER_MAX_WATTS 76
 // Lo que aguanta cada salida (decisión del usuario, 24 diciembre 2026): 3 A del conector JST-SM = 36 W, por
 // debajo de los 4 A de su fusible. La tira que se pasa baja su brillo ella sola, sin tocar las demás. No
 // depende de la fuente: «vatios N» no lo cambia.
 #define POWER_MAX_STRIP_WATTS 36
 #define PIXEL_WATTS 0.72f
+#define PIXEL_IDLE_WATTS 0.031f
 
 // Fotogramas por segundo del dibujo.
 #define FRAMES_PER_SECOND 200

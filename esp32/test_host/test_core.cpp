@@ -786,6 +786,22 @@ int main() {
     CHECK(powerScale(o4, s4, 4, 80.0f, 36.0f, 0.72f, k));
     after = 3 * sent(50, k[0]) + sent(100, k[3]);
     CHECK(after <= 80.0f && after > 76.0f && k[3] < k[0] && sent(100, k[3]) <= 36.0f);
+    // lo que gastan los chips en reposo cuenta y no baja con el brillo: 250 píxeles, 7,75 W
+    CHECK(powerScale(o4, s4, 4, 76.0f, 36.0f, 0.72f, k, &w, 0.031f));
+    after = 3 * sent(50, k[0]) + sent(100, k[3]) + 250 * 0.031f;
+    CHECK(after <= 76.0f && after > 73.0f && fabsf(w - (180.0f + 7.75f)) < 0.01f);
+    CHECK(!powerScale(out, st, 2, 0.0f, 0.0f, 0.72f, k, nullptr, 0.031f) && k[0] == 255);   // sin límites
+    CHECK(powerScale(o4, s4, 4, 5.0f, 0.0f, 0.72f, k, nullptr, 0.031f) && k[0] < 5);        // ni para el reposo: casi a oscuras
+  }
+
+  // --- al encender: tantos puntos como el número de la salida
+  {
+    for (int s = 0; s < MAX_STRIPS; ++s) {
+      int on = 0;
+      for (int i = 0; i < 50; ++i) on += bootDot(s, i, 50);
+      CHECK(on == s + 1 && bootDot(s, 0, 50) && !bootDot(s, 1, 50));
+    }
+    CHECK(bootDot(3, 0, 5) && bootDot(3, 1, 5) && bootDot(3, 3, 5) && !bootDot(3, 4, 5));   // muy corta: juntos
   }
 
   // --- efectos que siguen el tema: mismas cuentas que fx.js (tests/test_light_patterns.py)

@@ -227,18 +227,21 @@ static uint8_t wattsScale(float w, float max) {
 }
 
 bool powerScale(const RGB* const* out, const StripLayout* strips, int n, float maxWatts, float stripWatts,
-                float pixelWatts, uint8_t* scale, float* watts) {
-  float asked = 0, total = 0;                       // lo que pide la imagen y lo que queda tras el paso 1
+                float pixelWatts, uint8_t* scale, float* watts, float idleWatts) {
+  float asked = 0, total = 0, idle = 0;                       // lo que pide la imagen y lo que queda tras el paso 1
   for (int s = 0; s < n; ++s) {
     uint32_t sum = 0;                               // suma de canales (0..255 cada uno)
     for (int i = 0; i < strips[s].pixels; ++i) sum += out[s][i].r + out[s][i].g + out[s][i].b;
     float w = sum * (pixelWatts / (3.0f * 255.0f));
     scale[s] = wattsScale(w, stripWatts);
     asked += w;
+    idle += strips[s].pixels * idleWatts;
     total += w * (scale[s] + 1) / 256.0f;
   }
-  if (watts) *watts = asked;
-  int all = wattsScale(total, maxWatts) + 1;
+  if (watts) *watts = asked + idle;
+  // Lo que gastan los chips en reposo no baja con el brillo: se quita antes del límite (0 = sin límite).
+  float room = maxWatts > 0 ? (maxWatts - idle > 1.0f ? maxWatts - idle : 1.0f) : 0;
+  int all = wattsScale(total, room) + 1;
   bool limited = false;
   for (int s = 0; s < n; ++s) {
     int k = ((scale[s] + 1) * all) / 256 - 1;
@@ -246,6 +249,11 @@ bool powerScale(const RGB* const* out, const StripLayout* strips, int n, float m
     if (scale[s] < 255) limited = true;
   }
   return limited;
+}
+
+bool bootDot(int strip, int i, int pixels) {
+  int n = strip + 1;
+  return pixels >= 2 * n - 1 ? i % 2 == 0 && i / 2 < n : i < n;
 }
 
 ZoneSet parseZones(const char* spec, const StripLayout* strips, int n) {

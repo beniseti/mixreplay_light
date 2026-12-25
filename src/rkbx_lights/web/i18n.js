@@ -38,7 +38,8 @@ export const EN = {
   "Acercar los controladores": "Move the controllers closer",
   "La tira {n} pasa de los {max} m de cable hasta su controlador.": "Strip {n} needs more than {max} m of cable to its controller.",
   "{n} tiras pasan de los {max} m de cable hasta su controlador.": "{n} strips need more than {max} m of cable to their controller.",
-  "Hay tiras demasiado separadas para un solo controlador: júntalas o quita alguna.": "Some strips are too far apart for a single controller: bring them together or remove one.",
+  "Hay tiras demasiado separadas para un solo controlador o con mucho cable entre sus partes: acórtalo, júntalas o quita alguna.":
+    "Some strips are too far apart for a single controller, or have too much cable between their parts: shorten it, bring them together or remove one.",
   "Ponla cerca de sus tiras. Con Mayús y arrastrando sube a la pared o al techo.": "Place it near its strips. Hold Shift and drag to raise it up the wall or to the ceiling.",
   "Necesita {m} m de cable y el máximo es {max} m": "Needs {m} m of cable and the maximum is {max} m",
   "{m} m de cable (máximo {max} m)": "{m} m of cable (maximum {max} m)",

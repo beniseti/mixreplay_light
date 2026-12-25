@@ -203,16 +203,19 @@ export function wireCm(layout, i) {
 // `spare_pct` de margen. Los que mandan son los de la tienda (`shop/options`); estos, mientras no llegan.
 export const CABLE = { max_m: 5, spare_pct: 15 };
 export const cableM = (cm, c = CABLE) => Math.ceil(cm / 100 * (1 + c.spare_pct / 100) * 10 - 1e-6) / 10;
-export const farStrips = (layout, c = CABLE) => layout.strips.map((_, i) => i).filter(i => cableM(wireCm(layout, i), c) > c.max_m + 1e-9);
+// El que une las partes de la tira también cuenta (25 diciembre 2026): la corriente pasa por los dos.
+export const partsCableM = (s) => (s.shape === "text" ? 0 : gapM(s) * (Math.max(1, Number(s.segments) || 1) - 1));
+export const needM = (layout, i, c = CABLE) => Math.round((cableM(wireCm(layout, i), c) + partsCableM(layout.strips[i])) * 100) / 100;
+export const farStrips = (layout, c = CABLE) => layout.strips.map((_, i) => i).filter(i => needM(layout, i, c) > c.max_m + 1e-9);
 
 // Lleva la placa `b` al sitio más cercano desde el que llega a todas sus tiras; si desde su altura no puede,
 // la sube. Devuelve false, sin moverla, si no hay ninguno (sus tiras están demasiado separadas).
 export function bringBoard(layout, b, c = CABLE) {
   const st = stageSize(layout), ins = layout.strips.filter(s => (Number(s.controller) || 0) === b)
-    .map(s => [...stripPoint(s, 0, st), Math.max(0, stripHeight(s, 0))]);
+    .map(s => [...stripPoint(s, 0, st), Math.max(0, stripHeight(s, 0)), partsCableM(s)]);
   if (!ins.length) return true;
   const p0 = boardPos(layout, b), x0 = p0[0] * st[0], y0 = p0[1] * st[1], z0 = boardHeight(layout, b);
-  const fits = (x, y, z) => ins.every(p => cableM(Math.round((Math.abs(p[0] - x) + Math.abs(p[1] - y) + Math.abs(p[2] - z)) * 100), c) <= c.max_m + 1e-9);
+  const fits = (x, y, z) => ins.every(p => cableM(Math.round((Math.abs(p[0] - x) + Math.abs(p[1] - y) + Math.abs(p[2] - z)) * 100), c) + p[3] <= c.max_m + 1e-9);
   if (fits(x0, y0, z0)) return true;
   const range = (k, v, max) => [Math.max(0, Math.min(v, ...ins.map(p => p[k]))), Math.min(max, Math.max(v, ...ins.map(p => p[k])))];
   const [xa, xb] = range(0, x0, st[0]), [ya, yb] = range(1, y0, st[1]), hs = ins.map(p => p[2]);
