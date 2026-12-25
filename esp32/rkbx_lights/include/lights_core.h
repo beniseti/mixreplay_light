@@ -1,5 +1,5 @@
 // Núcleo de efectos de luces (sin dependencias de Arduino: se prueba también en el PC).
-// Implementa el protocolo de docs/protocolo_luces.md con la misma lógica que el simulador
+// Implementa el protocolo de docs/luces/protocolo_luces.md con la misma lógica que el simulador
 // (src/rkbx_practice/lights/simulator.html), para que el ESP32 se vea igual que el simulador.
 #pragma once
 #include <stddef.h>

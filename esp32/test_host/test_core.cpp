@@ -377,7 +377,7 @@ int main() {
   box.reverse = true;                                            // al revés: empieza por el final
   shapeLocal(box, 1.0f, ub, vb);
   CHECK(fabsf(ub + 0.2f) < 1e-4f && fabsf(vb + 0.1f) < 1e-4f);
-  // tira vertical (vline): vista desde arriba es un punto (mismos puntos que tests/test_lights.py)
+  // tira vertical (vline): vista desde arriba es un punto (mismos puntos que tests/lights/test_lights.py)
   CHECK(parseShape("vline") == Shape::VLine && parseShape("vertical") == Shape::VLine);
   StripGeometry col = {0.3f, 0.6f, 30.0f, 0.5f, false, (uint8_t)Shape::VLine, 0.0f, 0.5f, 2.0f, 0.0f};
   const float vts[3] = {0.0f, 0.5f, 1.0f};
@@ -804,7 +804,7 @@ int main() {
     CHECK(bootDot(3, 0, 5) && bootDot(3, 1, 5) && bootDot(3, 3, 5) && !bootDot(3, 4, 5));   // muy corta: juntos
   }
 
-  // --- efectos que siguen el tema: mismas cuentas que fx.js (tests/test_light_patterns.py)
+  // --- efectos que siguen el tema: mismas cuentas que fx.js (tests/lights/test_light_patterns.py)
   {
     Levels l;
     l.parse("0f8");

@@ -10,7 +10,7 @@ Diseño y decisiones: ver [CLAUDE.md](CLAUDE.md).
 ## Instalación (Windows 10/11, Python 3.11+)
 
 ```powershell
-cd rkbx-practise-tool
+cd mixreplay_light
 python -m venv .venv
 .venv\Scripts\activate
 pip install -e .[tools,dev,audio]
@@ -25,7 +25,7 @@ grabar el audio de las sesiones; sin ellas las sesiones se guardan sin audio.
 ## Uso diario (Rekordbox 7.2.3 con controladora)
 
 ```powershell
-cd C:\Users\Casa\Desktop\rkbx-practise-tool
+cd C:\Users\Casa\Desktop\mixreplay_light
 .venv\Scripts\activate
 git pull
 python -m rkbx_practice ui

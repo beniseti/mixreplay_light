@@ -1,6 +1,6 @@
 // Mixlight — renderizador común de efectos (sin dibujo).
 //
-// Aplica los comandos de luces (los mismos JSON que recibe el ESP32 por UDP, docs/protocolo_luces.md)
+// Aplica los comandos de luces (los mismos JSON que recibe el ESP32 por UDP, docs/luces/protocolo_luces.md)
 // y calcula el color de cada LED. Lo usan el simulador (simulator.html) y la escena 3D (stage3d.js),
 // así las dos ven exactamente lo mismo que las tiras de verdad. Misma lógica que el firmware
 // (esp32/rkbx_lights/src/lights_core.cpp) y misma geometría que layout.py (shape_local).
@@ -46,7 +46,7 @@ export function hsv(h, s, v) {
   return r.map(x => x * 255);
 }
 // Pseudoaleatorio estable por LED (para los destellos).
-// Efectos que siguen el tema (`levels`, ver docs/protocolo_luces.md): el dibujo llega en el comando y aquí solo
+// Efectos que siguen el tema (`levels`, ver docs/luces/protocolo_luces.md): el dibujo llega en el comando y aquí solo
 // se toca con el reloj de beats. Mismas cuentas que lights_core.cpp. `x` = beats desde el principio.
 const digits = (t) => t === "track" ? [] : typeof t === "string" || typeof t === "number" ? [...String(t)].map((c) => parseInt(c, 16)).filter((v) => v >= 0) : [];
 export function melodyLevel(lv, x) {                 // 4 niveles por beat, unidos con una línea; sin dibujo, sube y baja

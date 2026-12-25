@@ -5,7 +5,7 @@ tira LED cortar, qué cables preparar, las notas de corriente y las pruebas que 
 nuevo y en ``/mixlight/admin/costes/hoja/<id>``, para imprimirla. Solo las ve el administrador, siempre en español.
 
 Una sección es ``{"title", "level", "text": [párrafos], "table": (cabecera, filas) | None, "items": [...], "check"}``.
-Las cuentas de corriente son las de ``docs/corriente_mixlight.md``: **calculadas, sin medir en las tiras**. Una forma u
+Las cuentas de corriente son las de ``docs/luces/corriente_mixlight.md``: **calculadas, sin medir en las tiras**. Una forma u
 opción nueva en la tienda necesita aquí su prueba (:func:`_order_tests`).
 """
 from __future__ import annotations

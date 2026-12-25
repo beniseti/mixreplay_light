@@ -120,7 +120,7 @@ class Settings:
     founder_calibration_months: int = 6
     # Se bajan solos de GitHub (repositorio público) cada N minutos; 0 = no (pruebas). En producción
     # `from_env` pone 15 si no se indica OFFSETS_SYNC_MINUTES.
-    offsets_github_repo: str = "beniseti/rkbx-practise-tool"
+    offsets_github_repo: str = "beniseti/mixreplay_light"
     offsets_github_ref: str = "main"
     offsets_github_path: str = "data/offsets"
     offsets_sync_minutes: float = 0
@@ -128,7 +128,7 @@ class Settings:
     # «Próximamente»), páginas y estáticos compartidos con el PC (`src/rkbx_lights/web`) y planos DIY
     mixlight_download_url: str | None = None
     mixlight_web_dir: str = str(REPO_ROOT / "src" / "rkbx_lights" / "web")
-    mixlight_docs_dir: str = str(REPO_ROOT / "docs")
+    mixlight_docs_dir: str = str(REPO_ROOT / "docs" / "luces")
     # Demo «pon luces a tu sesión» (/mixlight/prueba/): código que analiza el audio, límites y horas que
     # se guarda. De una grabación más larga se usan los últimos `light_demo_minutes` (se recorta por delante)
     # y no se conserva el resto; `light_demo_max` = pruebas por cuenta cada 30 días.

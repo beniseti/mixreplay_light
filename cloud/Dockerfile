@@ -12,8 +12,8 @@ COPY src/rkbx_lights/web /srv/mixlight_web
 # Demo «pon luces a tu sesión» (/mixlight/prueba/): el mismo análisis y generador de efectos que la app
 COPY src/rkbx_practice /srv/src/rkbx_practice
 COPY src/rkbx_lights /srv/src/rkbx_lights
-COPY docs/esquema_luces.png docs/placa_luces.png docs/placa_luces_t2.png /srv/docs/
-COPY docs/pcb/mixreplay_luces_gerbers.zip docs/pcb/pcb_luces_top.png docs/pcb/pcb_luces_bottom.png /srv/docs/pcb/
+COPY docs/luces/esquema_luces.png docs/luces/placa_luces.png docs/luces/placa_luces_t2.png /srv/docs/
+COPY docs/luces/pcb/mixreplay_luces_gerbers.zip docs/luces/pcb/pcb_luces_top.png docs/luces/pcb/pcb_luces_bottom.png /srv/docs/pcb/
 ENV REVIEW_HTML=/srv/review.html OFFSETS_DIR=/srv/offsets PYTHONUNBUFFERED=1 \
     MIXLIGHT_WEB_DIR=/srv/mixlight_web MIXLIGHT_DOCS_DIR=/srv/docs LIGHTS_SRC_DIR=/srv/src
 RUN useradd --create-home app

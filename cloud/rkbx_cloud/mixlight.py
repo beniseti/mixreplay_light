@@ -5,7 +5,7 @@ cuenta (cookie de MixReplay). Rutas:
 
 - ``/mixlight/``: landing; capacidades pintadas desde ``api/catalog`` (catálogo automático,
   ``web/mixlight_catalog.json``, generado con ``cloud/tools/make_mixlight_catalog.py``).
-- ``/mixlight/diy/``: planos para montarlo (placa de puntos y PCB), generados desde ``docs/*.md``
+- ``/mixlight/diy/``: planos para montarlo (placa de puntos y PCB), generados desde ``docs/luces/*.md``
   con ``cloud/tools/make_mixlight_diy.py`` (``web/mixlight_diy.json``). Solo se sirven los archivos
   que enlazan esos documentos (``/mixlight/diy/files/…``).
 - ``/mixlight/static/…``: archivos compartidos con la página local del PC (``src/rkbx_lights/web``,

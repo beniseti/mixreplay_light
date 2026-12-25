@@ -12,7 +12,7 @@
 #define DEFAULT_SEGMENTS 3
 #define DEFAULT_PIXELS 14
 
-// Pin de fábrica de cada tira (1..8). Los 4 primeros son las salidas T1-T4 de la PCB (docs/pcb_luces*.md).
+// Pin de fábrica de cada tira (1..8). Los 4 primeros son las salidas T1-T4 de la PCB (docs/luces/pcb_luces*.md).
 // Los que se pueden elegir en la app son seguros para salida en un ESP32-WROOM-32D:
 // sin 0, 2, 5, 12 y 15 (arranque), 1 y 3 (USB), 6-11 (flash), 34-39 (entrada).
 #define DEFAULT_PINS {32, 33, 27, 14, 25, 26, 13, 4}

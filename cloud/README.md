@@ -60,7 +60,7 @@ enlaces compartidos (`/s/…`) se ven en el idioma de quien los abre. Las págin
 español y se traducen con `rkbx_cloud/web/i18n/<página>.en.json` (la revisión, con
 `src/rkbx_practice/review/review.en.json`); los textos legales en inglés son `terms.en.html` y
 `privacy.en.html`; los mensajes del servidor, `rkbx_cloud/i18n.py` (`EN`). Al cambiar un texto en
-español hay que cambiar su pareja: `pytest tests/test_cloud_i18n.py` avisa de lo que falte.
+español hay que cambiar su pareja: `pytest tests/web/test_cloud_i18n.py` avisa de lo que falte.
 
 ## Demo pública
 
@@ -81,7 +81,7 @@ python -m rkbx_cloud serve --port 8000  # SQLite y archivos en cloud/data/ (SECR
 Abre http://127.0.0.1:8000, crea una cuenta y, en la app: Archivo → «Cuenta en la nube…» con
 servidor `http://127.0.0.1:8000` (o `python -m rkbx_practice cloud login --url http://127.0.0.1:8000`).
 
-Tests (desde la raíz del repositorio): `pytest tests/test_cloud.py tests/test_cloud_client.py`.
+Tests (desde la raíz del repositorio): `pytest tests/web/test_cloud.py tests/web/test_cloud_client.py`.
 
 ## Desplegar
 

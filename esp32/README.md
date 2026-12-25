@@ -1,7 +1,7 @@
 # Firmware de luces (ESP32)
 
 Programa para un **ESP32 (ESP32-WROOM-32D, «ESP32D»)** que recibe los comandos de la app por
-**UDP** (protocolo en [`docs/protocolo_luces.md`](../docs/protocolo_luces.md)) y los ejecuta en
+**UDP** (protocolo en [`docs/luces/protocolo_luces.md`](../docs/luces/protocolo_luces.md)) y los ejecuta en
 **3 tiras × 3 secciones = 9 zonas**, con los mismos efectos que el simulador del navegador.
 
 | Pieza | Elección | Por qué |
@@ -12,16 +12,16 @@ Programa para un **ESP32 (ESP32-WROOM-32D, «ESP32D»)** que recibe los comandos
 | Latencia | Wi-Fi sin ahorro de energía, cola entre recepción y dibujo, 200 fps | El ahorro de energía del Wi-Fi añade decenas de ms |
 
 La lógica de los efectos (`src/lights_core.cpp`) no depende de Arduino y se prueba en el PC:
-`tests/test_esp32_core.py` la compila con `g++` y ejecuta `test_host/test_core.cpp`.
+`tests/lights/test_esp32_core.py` la compila con `g++` y ejecuta `test_host/test_core.cpp`.
 
 ## Montaje (WS2811 de 12 V, fuente de 12 V / 150 W)
 
-![Esquema de montaje](../docs/montaje_luces.png)
+![Esquema de montaje](../docs/luces/montaje_luces.png)
 
 (El dibujo es del primer montaje, con los GPIO 25 y 26: ahora la tira 1 va en el **32** y la 2 en el **33**, como en la PCB.)
 
 **Placa de puntos** (5 × 7 cm, ESP32 de 38 pines, conversor IIC, 330 Ω; tiras en GPIO 32/33/27/14 y +12 V/GND en dos empalmes) con lista de material y
-comprobaciones con el polímetro: [`docs/placa_luces.md`](../docs/placa_luces.md).
+comprobaciones con el polímetro: [`docs/luces/placa_luces.md`](../docs/luces/placa_luces.md).
 
 ```
 Fuente 12 V ──┬──────────── +12 V tira 1, tira 2, tira 3 (cada tira con su cable desde la fuente)
@@ -40,7 +40,7 @@ ESP32 GPIO 27 ── 330 Ω ── DIN tira 3
   del ESP32), HV = 5 V (regulador), GND común; GPIO 32/33/27 → LV1-3, HV1-3 → 330 Ω → DIN.
   Es un conversor lento (MOSFET + resistencias de 10 kΩ): suele valer para WS2811 con cables
   cortos; si alguna tira parpadea, prueba el GPIO directo a DIN o un 74AHCT125.
-- Condensador de 100–1000 µF (16 V o más) entre +12 V y GND en la entrada de cada tira (opcional; ver `docs/placa_luces.md`).
+- Condensador de 100–1000 µF (16 V o más) entre +12 V y GND en la entrada de cada tira (opcional; ver `docs/luces/placa_luces.md`).
 - **Montaje sin reprogramar:** cuántas tiras (1-8), en qué pin va cada una (se elige una vez:
   4, 13, 14, 16-19, 21-23, 25-27, 32 o 33), cuántos píxeles (1-1000; en WS2811 de 12 V, 1 píxel =
   1 chip = 3 LEDs; 70 cm a 60 LEDs/m ≈ 14) y cuántas partes (1-8) tiene cada una se cambia en la

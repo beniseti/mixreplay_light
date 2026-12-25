@@ -1,6 +1,6 @@
-// Luces para rkbx-practise-tool en un ESP32 (ESP32-WROOM-32D / "ESP32D").
+// Luces para mixreplay_light en un ESP32 (ESP32-WROOM-32D / "ESP32D").
 //
-// Recibe comandos JSON por UDP (docs/protocolo_luces.md) y los ejecuta en 3 tiras × 3 secciones.
+// Recibe comandos JSON por UDP (docs/luces/protocolo_luces.md) y los ejecuta en 3 tiras × 3 secciones.
 //   · Recepción: AsyncUDP (por eventos, en la tarea de red) → análisis con ArduinoJson → cola.
 //   · Dibujo: en loop() (otro núcleo) se vacía la cola, se calcula cada LED (lights_core) y
 //     FastLED lo envía por RMT a las 3 tiras.

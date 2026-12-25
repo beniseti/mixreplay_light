@@ -92,7 +92,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "vat_pct": 21.0,                 # IVA de España (los precios se muestran con IVA incluido)
     "default_margin_pct": 60.0,
     "power": {"margin_pct": 25.0, "board_watts": 1.0},
-    # Placa de 150 W (docs/pcb_luces_150w.md): 4 salidas, 12,5 A en total y 3 A por tira (su conector JST-SM)
+    # Placa de 150 W (docs/luces/pcb_luces_150w.md): 4 salidas, 12,5 A en total y 3 A por tira (su conector JST-SM)
     # Placa con jack redondo (decisión del usuario, 21 diciembre 2026): fuente de 80 W (6,67 A) y hasta 10 m.
     "board": {"part": "board", "max_strips": 4, "max_amps": 6.67, "max_amps_strip": 3.0, "max_m": 10.0, "max_m_strip": 5.0,
               # la placa trae el conector; el micrófono se añade a cada controlador que lo pida (`mic`)
@@ -103,7 +103,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
                # más un margen y, como poco, `cable_m_per_strip`, que es lo que lleva un montaje sin plano.
                # Más de `max_cable_m` (con el margen) no se puede pedir (decisión del usuario, 25 diciembre 2026).
                # 5 m: con 3 A (los 36 W que deja pasar cada salida) y 0,75 mm² la masa de la tira sube 0,43 V; más de
-               # 0,5 V y el WS2811 puede leer mal los datos. Calculado (docs/pcb_luces_80w.md), sin medir en las tiras
+               # 0,5 V y el WS2811 puede leer mal los datos. Calculado (docs/luces/pcb_luces_80w.md), sin medir en las tiras
                "cable_m_per_strip": 2.0, "cable_spare_pct": 15.0, "max_cable_m": 5.0,
                # El cable entre las partes de una tira cuenta dentro de ese máximo (25 diciembre 2026)
                # partes separadas por cable (`gap_cm` de la tira): conectores en cada unión

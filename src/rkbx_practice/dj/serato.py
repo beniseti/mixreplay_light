@@ -1,6 +1,6 @@
 """Serato DJ: tema cargado por el historial y mandos por el MIDI de la controladora.
 
-Serato no tiene SDK ni salida de datos (docs/otros_programas_dj.md). Sin leer su memoria
+Serato no tiene SDK ni salida de datos (docs/app/otros_programas_dj.md). Sin leer su memoria
 (decisión del usuario):
 
 - **Tema cargado**: el historial. Serato DJ 4.x lo guarda en ``master.sqlite``

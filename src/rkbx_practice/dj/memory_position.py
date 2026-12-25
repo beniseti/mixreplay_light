@@ -9,7 +9,7 @@ serato`). Si existe la tabla de la versión EXACTA (o, de prueba, la más cercan
 como en Rekordbox) se lee con `DeckReader` (solo `ReadProcessMemory`, nunca se escribe) y sustituye
 a la posición estimada.
 
-**Ojo con la licencia**: la investigación (`docs/otros_programas_dj.md`) dejó la memoria de Serato
+**Ojo con la licencia**: la investigación (`docs/app/otros_programas_dj.md`) dejó la memoria de Serato
 como último recurso porque su EULA probablemente lo prohíbe. Por eso solo se lee si el usuario ha
 calibrado (o puesto) una tabla y `dj.<programa>.memory_position` no está desactivado.
 """

@@ -1,5 +1,5 @@
-"""Genera `rkbx_cloud/web/mixlight_diy.json`: los planos DIY de Mixlight (`docs/placa_luces.md`,
-`docs/pcb_luces.md` y sus versiones `.en.md`) convertidos a HTML, y la lista de archivos que
+"""Genera `rkbx_cloud/web/mixlight_diy.json`: los planos DIY de Mixlight (`docs/luces/placa_luces.md`,
+`docs/luces/pcb_luces.md` y sus versiones `.en.md`) convertidos a HTML, y la lista de archivos que
 enlazan (imágenes y el zip de Gerbers), que son los únicos que sirve el servidor en
 `/mixlight/diy/files/…`. Un test comprueba que el JSON coincide con los Markdown.
 
@@ -18,7 +18,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DOCS = ROOT / "docs"
+DOCS = ROOT / "docs" / "luces"
 OUT = ROOT / "cloud" / "rkbx_cloud" / "web" / "mixlight_diy.json"
 
 # id → archivo Markdown (en español; el inglés es <nombre>.en.md)

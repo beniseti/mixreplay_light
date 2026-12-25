@@ -177,7 +177,7 @@ def run_quote(layout, choices, settings) -> dict:
 
 
 def doc_url(s) -> str:
-    return f"https://github.com/{s.offsets_github_repo}/blob/{s.offsets_github_ref}/docs/corriente_mixlight.md"
+    return f"https://github.com/{s.offsets_github_repo}/blob/{s.offsets_github_ref}/docs/luces/corriente_mixlight.md"
 
 
 def quote_mail(quote_id: str, email: str, note: str | None, layout: dict, result: dict, s) -> tuple[str, str, str]:
