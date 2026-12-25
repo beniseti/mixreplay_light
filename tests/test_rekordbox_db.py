@@ -1,5 +1,6 @@
 """Adaptador de master.db con un doble de pyrekordbox (no hace falta Rekordbox)."""
 
+from pathlib import Path
 from types import SimpleNamespace as NS
 
 import pytest
@@ -35,6 +36,8 @@ def make_fake_db(log):
         def __init__(self, **kwargs):
             log.append(("open", kwargs))
             self.session = FakeSession(log)
+            self._file = open(kwargs["path"], "rb")      # como el pool de SQLAlchemy: close() no lo cierra
+            self.engine = NS(dispose=lambda: (self._file.close(), log.append("dispose")))
 
         def get_content(self):
             return [c1, c2]
@@ -64,6 +67,8 @@ def test_reads_library_from_copy(tmp_path, monkeypatch):
     assert opened["path"] != str(db_file)            # se abre una COPIA
     assert opened["db_dir"] == str(tmp_path)
     assert "rollback" in log and "close" in log
+    assert log.index("dispose") > log.index("close")
+    assert not Path(opened["path"]).parent.exists()  # la copia no se queda en la carpeta temporal
     assert db_file.read_bytes() == b"original"
 
     t1 = lib.track("1")
@@ -76,6 +81,21 @@ def test_reads_library_from_copy(tmp_path, monkeypatch):
     assert [t.id for t in lib.tracks_of("10")] == ["1", "2"]     # carpeta recursiva
     assert [t.id for t in lib.tracks_of("12")] == ["1"]          # lista inteligente
     assert lib.share_dir == tmp_path / "share"
+
+
+def test_copy_is_removed_when_the_database_does_not_open(tmp_path, monkeypatch):
+    db_file = tmp_path / "master.db"
+    db_file.write_bytes(b"original")
+    opened = []
+
+    def broken(**kwargs):
+        opened.append(Path(kwargs["path"]))
+        raise RuntimeError("clave incorrecta")
+
+    monkeypatch.setattr(rekordbox_db, "_import_pyrekordbox", lambda: broken)
+    with pytest.raises(LibraryError):
+        open_rekordbox_library(LibraryConfig(master_db_path=str(db_file)))
+    assert not opened[0].parent.exists() and db_file.exists()
 
 
 def test_missing_db(tmp_path, monkeypatch):

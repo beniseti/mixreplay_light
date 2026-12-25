@@ -75,6 +75,16 @@ def _copy_database(db_path: Path) -> Path:
     return tmp_dir / db_path.name
 
 
+def _remove_copy(copy: Path | None) -> None:
+    """Borra la copia temporal; si no se puede, lo deja escrito en el registro."""
+    if copy is None:
+        return
+    try:
+        shutil.rmtree(copy.parent)
+    except OSError as exc:
+        log.warning("No se pudo borrar la copia temporal de master.db (%s): %s", copy.parent, exc)
+
+
 def _safe(obj, attr, default=None):
     try:
         value = getattr(obj, attr)
@@ -141,6 +151,7 @@ def open_rekordbox_library(cfg: LibraryConfig) -> InMemoryLibrary:
     try:
         db = Rekordbox6Database(**kwargs)
     except Exception as exc:  # noqa: BLE001
+        _remove_copy(tmp_copy)
         raise LibraryError(f"No se pudo abrir master.db: {exc}") from exc
 
     try:
@@ -157,14 +168,17 @@ def open_rekordbox_library(cfg: LibraryConfig) -> InMemoryLibrary:
             if kind != NodeKind.FOLDER:
                 contents[str(pl.ID)] = _playlist_content_ids(db, pl)
     finally:
+        engine = getattr(db, "engine", None)
         try:
             # Solo cerramos la sesión; nunca commit.
             db.session.rollback()
             db.close()
         except Exception:  # noqa: BLE001
             pass
-        if tmp_copy is not None:
-            shutil.rmtree(tmp_copy.parent, ignore_errors=True)
+        if engine is not None:
+            # close() deja la conexión en el pool: con el archivo abierto, Windows no deja borrar la copia.
+            engine.dispose()
+        _remove_copy(tmp_copy)
 
     lib = InMemoryLibrary(tracks, nodes, contents)
     lib.share_dir = original.parent / "share" if original is not None else None
