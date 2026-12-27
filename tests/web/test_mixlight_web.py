@@ -594,6 +594,29 @@ def test_dj_and_crowd_views_only_turn_the_camera(client):
         b.close()
 
 
+def test_every_strip_of_the_example_stages_lights_up():
+    """`fx.js` se quedaba con las 32 primeras tiras: las demás no se encendían nunca en la web."""
+    import shutil
+    import subprocess
+    if not shutil.which("node"):
+        pytest.skip("hace falta node")
+    web = ROOT / "src" / "rkbx_lights" / "web"
+    stages = {f.stem: json.loads(f.read_text(encoding="utf-8"))["strips"] for f in web.glob("example_*.json")}
+    js = f"""import {{ readFileSync }} from "node:fs";
+import {{ LightFx }} from {json.dumps((web / "fx.js").as_uri())};
+const out = {{}};
+for (const [name, strips] of Object.entries(JSON.parse(readFileSync(0, "utf8")))) {{
+  const f = new LightFx(); f.setLayout(strips, 1); f.apply({{ fx: "color", color: "#ffffff" }}, 0);
+  const lit = new Set(); f.forEachLed(1000, (s, i, z, c) => {{ if (c[0] > 200) lit.add(s); }});
+  out[name] = lit.size;
+}}
+console.log(JSON.stringify(out));"""
+    r = subprocess.run(["node", "--input-type=module", "-e", js], input=json.dumps(stages), capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert max(map(len, stages.values())) > 32
+    assert json.loads(r.stdout) == {name: len(strips) for name, strips in stages.items()}
+
+
 def test_example_stages_fit_the_limits():
     """Discoteca, club grande (dos plantas) y rave: dentro de los límites y la app entiende sus tiras."""
     from collections import Counter

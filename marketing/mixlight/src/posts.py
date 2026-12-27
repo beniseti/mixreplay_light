@@ -2,6 +2,7 @@ r"""Imágenes de las publicaciones (1080 × 1440), historias (1080 × 1920) y fo
 
     python marketing\mixlight\src\posts.py            todo
     python marketing\mixlight\src\posts.py --stills   antes, si cambian los escenarios: las fotos 3D (build/stills)
+    python marketing\mixlight\src\posts.py --stills p_room p_club        solo esas fotos
 """
 from __future__ import annotations
 
@@ -17,6 +18,14 @@ from reels import orbit  # noqa: E402
 
 SIM = "3D simulation"
 WEB = "mixreplay.com/mixlight/ig"
+
+
+def kit(stage):
+    """«41 strips, 20 controllers»: lo que lleva ese escenario en la web."""
+    lay = json.loads((render.WEB / f"example_{stage}.json").read_text(encoding="utf-8"))
+    s, c = len(lay["strips"]), len(lay["controllers"])
+    return f"{s} strips, {c} controller{'s' * (c != 1)}"
+
 
 # Fotos 3D: escenario, tema, beat, tonalidad (colores), cámara y tamaño
 TALL, WIDE, STORY = (1080, 1440), (920, 780), (1080, 1920)
@@ -51,10 +60,10 @@ POSTS = {
     "posts/A_reads_the_track_6": {"t": "Drop", "p": "Full colour on the first beat. See it on a set of yours, link in bio.", "ph": "w_drop", "n": "6/6", "sim": 1},
     # Carrusel B: cuatro sitios (los escenarios de la web)
     "posts/B_four_places_1": {"t": "Four places you could light with LED strips", "bg": "p_rave", "big": 1, "n": "1/5"},
-    "posts/B_four_places_2": {"t": "Your bedroom", "p": "4 strips, 1 controller", "bg": "p_room", "n": "2/5"},
-    "posts/B_four_places_3": {"t": "A small club", "p": "23 strips, 6 controllers", "bg": "p_disco", "n": "3/5"},
-    "posts/B_four_places_4": {"t": "A club with two floors", "p": "24 strips, 7 controllers", "bg": "p_club", "n": "4/5"},
-    "posts/B_four_places_5": {"t": "A party in the woods", "p": "28 strips, 8 controllers", "bg": "p_rave", "n": "5/5"},
+    "posts/B_four_places_2": {"t": "Your bedroom", "p": kit("room"), "bg": "p_room", "n": "2/5"},
+    "posts/B_four_places_3": {"t": "A small club", "p": kit("layout"), "bg": "p_disco", "n": "3/5"},
+    "posts/B_four_places_4": {"t": "A club with two floors", "p": kit("club"), "bg": "p_club", "n": "4/5"},
+    "posts/B_four_places_5": {"t": "A party in the woods", "p": kit("rave"), "bg": "p_rave", "n": "5/5"},
     # Carrusel C: qué necesitas
     "posts/C_what_you_need_1": {"t": "What you need to run Mixlight", "big": 1, "p": "Read this before you buy anything.", "bg": "p_room", "n": "1/4"},
     "posts/C_what_you_need_2": {"t": "What you already have", "n": "2/4", "list": [["A Windows computer", "It runs the lights while you play."], ["Your DJ software", "Rekordbox, Serato DJ or Mixxx. Specific versions, listed on our site."], ["Your mixer or controller", "If it syncs with the software, keep playing the way you do now."]]},
@@ -72,9 +81,11 @@ POSTS = {
 }
 
 
-def stills(pw):
+def stills(pw, only=()):
     d = HERE / "build" / "stills"; d.mkdir(parents=True, exist_ok=True)
     for name, (stage, track, beat, key, c, size, dumb) in STILLS.items():
+        if only and name not in only:
+            continue
         start = int(beat) - 2                                  # basta: al empezar se pone el efecto que ya sonaba
         reel = {"track": track, "key": key, "segments": [{"beats": (start, beat + .001), "stage": stage, "cam": (c, c), "dumb": dumb}], "texts": []}
         reel, dur, _ = render.resolve(reel)
@@ -90,7 +101,7 @@ def main():
     data = json.loads((HERE / "build" / "warehouse.json").read_text(encoding="utf-8"))
     with sync_playwright() as pw:
         if "--stills" in sys.argv or not (HERE / "build" / "stills").exists():
-            stills(pw)
+            stills(pw, [a for a in sys.argv[1:] if a in STILLS])
         b = pw.chromium.launch(args=["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"]); p = b.new_page(viewport={"width": 1080, "height": 1440})
         p.on("pageerror", lambda e: print("ERROR", e))
         p.goto(render.serve().replace("scene.html", "posts.html"))

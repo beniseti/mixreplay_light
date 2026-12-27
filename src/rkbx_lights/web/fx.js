@@ -232,7 +232,7 @@ export class LightFx {
   // strips/aspect en el formato del comando «layout»; objects (cabina, altavoces) solo para dibujo.
   setLayout(strips, aspect, objects) {
     if (Array.isArray(objects)) this.objects = objects.filter(o => o && (o.kind === "booth" || o.kind === "speaker"));
-    const raw = (Array.isArray(strips) ? strips : []).slice(0, 32);
+    const raw = (Array.isArray(strips) ? strips : []).slice(0, 256);      // MAX_TOTAL_STRIPS de layout.js
     const ok = raw.map((s, i) => normStrip(s, i, raw.length));
     if (ok.length || (Array.isArray(strips) && !strips.length)) this.strips = ok;      // [] = sala vacía (web)
     if (aspect && Number(aspect) > 0) this.aspect = Number(aspect);
