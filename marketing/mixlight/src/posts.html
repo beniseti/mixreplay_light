@@ -15,8 +15,8 @@ p{font-size:40px;line-height:1.42;color:#B4B4BC;margin-top:30px}
 h1.bx,h2.bx{line-height:1.24}
 .ph{border-radius:14px;border:1px solid #26262B;background-size:cover;background-position:50% 55%;flex:1;margin-top:52px}
 .ft{display:flex;justify-content:space-between;align-items:center;margin-top:auto;padding-top:44px;font:500 27px "Geist Mono";color:#8A8A93}
-.bg+.in .ft span{background:#0D0D0F;padding:8px 13px;color:#C9C9CF}
-.bars{display:flex;align-items:center;gap:.1em;height:1em}.bars i{width:.145em;border-radius:.08em;background:#F0632F}
+.bg+.in .ft>span{background:#0D0D0F;padding:8px 13px;color:#C9C9CF}
+.beams{flex:none;width:1.25em;height:.9em;background:url(/web/logo.svg) center/contain no-repeat}
 .lg{display:flex;align-items:center;gap:.26em;font:600 38px Geist;letter-spacing:-.03em;color:#F5F5F2}
 .bg+.in .ft .lg{background:#0D0D0F;padding:8px 14px}
 ul{list-style:none;padding:0;margin-top:50px}li{border-top:1px solid #26262B;padding:32px 0;font-size:40px;line-height:1.35;color:#B4B4BC}
@@ -28,7 +28,7 @@ li b{display:block;font-weight:600;font-size:46px;color:#F5F5F2;letter-spacing:-
 .two>div{display:flex;flex-direction:column}.two .ph{flex:1}
 </style></head><body><div id="r"></div>
 <script>
-const LOGO = `<span class="lg"><span class="bars"><i style="height:46%"></i><i style="height:100%"></i><i style="height:66%"></i><i style="height:34%"></i></span>Mixlight</span>`;
+const LOGO = `<span class="lg"><span class="beams"></span>Mixlight</span>`;
 const ph = (n) => `<div class="ph" style="background-image:url(build/stills/${n}.jpg)"></div>`;
 const ROLE = { intro: "Intro", groove: "Groove", breakdown: "Breakdown", buildup: "Build-up", drop: "Drop", outro: "Outro" };
 function map(D) {                                       // un trozo del tema: energía por beat y secciones detectadas

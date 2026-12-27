@@ -103,10 +103,11 @@ def main():
             low = p.evaluate("() => { const f = document.querySelector('.ft').getBoundingClientRect(); return f.bottom - document.querySelector('.p').getBoundingClientRect().height; }")
             if low > -40: print("NO CABE", name, low)
             f = OUT / f"{name}.png"; f.parent.mkdir(exist_ok=True); p.screenshot(path=str(f))
-        bars = '<div style="width:1080px;height:1080px;background:%s;display:flex;align-items:center;justify-content:center;gap:44px">%s</div>'
-        bar = '<i style="width:74px;height:%dpx;border-radius:37px;background:#F0632F"></i>'
+        # Foto de perfil: se ve en un círculo, así que el logo queda bien dentro
+        logo = (render.WEB / "logo.svg").read_text(encoding="utf-8").replace("<svg ", '<svg width="600" height="432" ', 1)
         p.set_viewport_size({"width": 1080, "height": 1080})
-        p.set_content("<style>*{margin:0}</style>" + bars % ("#0D0D0F", "".join(bar % h for h in (230, 500, 330, 170))))
+        p.set_content('<style>*{margin:0}</style><div style="width:1080px;height:1080px;background:#0D0D0F;display:flex;'
+                      f'align-items:center;justify-content:center">{logo}</div>')
         (OUT / "perfil").mkdir(exist_ok=True); p.screenshot(path=str(OUT / "perfil" / "perfil.png"))
         # Portadas de las destacadas: se ven en un círculo pequeño, así que solo un dibujo
         O = 'fill="none" stroke="#F0632F" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"'
