@@ -59,69 +59,45 @@
   .ok { color: var(--cut-ok); } .bad { color: var(--cut-bad); }
   #empty, #noaudio { color: var(--muted); padding: 24px; text-align: center; }
   .hint { color: var(--muted); font-size: 12px; }
-  .val { font-variant-numeric: tabular-nums; text-align: right; color: var(--muted); }
-  #clash { margin-top: 8px; font-size: 13px; min-height: 18px; }
   .warn { color: #E2A336; }
-  /* modo real: mesa de mezclas que se mueve con la sesión */
-  #mixer { margin-top: 10px; display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; padding: 16px;
-           background: var(--deep); border: 1px solid var(--line); border-radius: 12px; }
-  .strip { flex: 0 1 120px; min-width: 0; background: var(--panel2); border: 1px solid var(--line); border-radius: 14px; padding: 10px 8px 12px;
-           display: flex; flex-direction: column; align-items: center; gap: 6px; transition: box-shadow .2s, border-color .2s; }
-  .strip.on { border-color: rgba(240,240,245,.28); }
-  .strip .ch, .platter .pn { font: 500 12px Geist, system-ui, sans-serif; }
-  .strip .tr { font-size: 11px; color: var(--muted); width: 100%; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 15px; }
-  .knob { display: flex; flex-direction: column; align-items: center; font-size: 10px; color: var(--muted); }
-  .knob svg { width: 46px; height: 46px; display: block; }
-  .knob .v { font-variant-numeric: tabular-nums; }
-  .fadersec { display: flex; gap: 10px; align-items: stretch; height: 150px; margin-top: 4px; }
-  .fadersec svg { height: 150px; width: 44px; display: block; }
-  .meterv { width: 10px; background: var(--deep); border-radius: 3px; position: relative; overflow: hidden; }
-  .meterv i { position: absolute; left: 0; right: 0; bottom: 0; background: #4CC38A; }
-  .strip .fv { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .strip .air { font-size: 11px; color: #5A5A62; }
-  .strip.on .air { color: var(--accent); }
-  .platter { flex: 0 1 250px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; align-self: center; }
-  .platter svg { width: 100%; max-width: 250px; height: auto; display: block; }
-  .platter .pn { font-size: 12px; font-weight: 500; }
-  .platter .pt { font-size: 11px; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .platter .ring { transition: stroke .2s, opacity .2s; }
-  .platter.on .ring { stroke: var(--accent); }
-  .platter:not(.on) .ring { opacity: .35; }
-  .mixstrips { display: flex; flex-wrap: nowrap; justify-content: center; gap: 14px; flex: 0 0 auto; }
-  #mixer { align-items: center; }
-  .strip.clash { border-color: #E2A336; }
-  .knob.sm svg { width: 36px; height: 36px; }
-  .mixcol { display: flex; flex-direction: column; align-items: center; gap: 10px; flex: 0 0 auto; min-width: 0; }
-  .fxpanel { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; max-width: 100%;
-             background: var(--panel2); border: 1px solid var(--line); border-radius: 14px; padding: 8px 14px; font-size: 11px; color: var(--muted);
-             transition: box-shadow .2s, border-color .2s; }
-  .fxpanel.on { border-color: var(--beatfx); }
-  .fxpanel .lamp { width: 12px; height: 12px; border-radius: 50%; background: #2A2A30; flex: 0 0 auto; }
-  .fxpanel.on .lamp { background: var(--beatfx); }
-  .fxpanel .fxl { font: 500 11px Geist, system-ui, sans-serif; }
-  .fxpanel .fxn { font: 500 13px var(--mono); color: var(--text); min-width: 64px; text-align: center; }
-  .fxpanel .fxb, .fxpanel .fxc { font: 500 12px var(--mono); min-width: 44px; text-align: center; }
-  .platter .pwave { width: 100%; max-width: 250px; height: 46px; display: block; background: #0D0D0F;
-    border: 1px solid rgba(240,240,245,.1); border-radius: 8px; }
-  /* Efectos activos ahora (pedido del usuario: que se vea claro cuándo se activan) */
-  .nowfx { order: -1; flex: 1 1 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; min-height: 30px; }
-  .nowfx .idle { font: 12px Geist, system-ui, sans-serif; color: var(--muted); align-self: center; }
-  .nowfx .pill { --c: var(--accent); font: 500 13px Geist, system-ui, sans-serif; color: var(--c); padding: 4px 12px;
+  /* Reproductores y mesa (booth.js): lo que está activo ahora, en una línea de alto fijo, y debajo el equipo */
+  #mixer { margin-top: 10px; padding: 8px 12px 12px; background: var(--deep); border: 1px solid var(--line); border-radius: 12px; }
+  #deskbar { display: flex; align-items: center; gap: 6px 12px; margin-bottom: 6px; }
+  #nowfx { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 8px; height: 30px; overflow: hidden; color: var(--muted); font-size: 12px; }
+  #nowfx .pill { --c: var(--accent); flex: 0 0 auto; font-weight: 500; color: var(--c); padding: 2px 10px; white-space: nowrap;
     border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--c) 10%, transparent); }
-  .nowfx .pill.beatfx { --c: var(--beatfx); } .nowfx .pill.colorfx { --c: var(--colorfx); } .nowfx .pill.loop { --c: var(--loop); }
-  .nowfx .pill.new { animation: fxpop .4s ease-out; }
-  @keyframes fxpop { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-  .platter .pfx { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; min-height: 18px; }
-  .platter .pfx b { font: 500 11px Geist, system-ui, sans-serif; padding: 1px 8px; border-radius: 6px; color: #0D0D0F; }
-  .platter .pfx b.beatfx { background: var(--beatfx); } .platter .pfx b.colorfx { background: var(--colorfx); }
-  .platter .pfx b.loop { background: var(--loop); }
-    .strip.bfx { outline: 2px solid var(--beatfx); outline-offset: 2px; }
-  .strip.cfx .knob[data-key="color"] svg { outline: 1px solid var(--colorfx); outline-offset: 2px; border-radius: 50%; }
-  .strip .fxtag { font: 500 11px Geist, system-ui, sans-serif; color: var(--beatfx); min-height: 13px; }
-  .fxpanel .fxl, .strip .fxtag, .platter .ploop { white-space: nowrap; overflow: hidden; max-width: 100%; min-width: 0; }
-  .platter .ploop { font: 500 11px Geist, system-ui, sans-serif; color: var(--loop); min-height: 15px; }
-  .dstat { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; margin-top: 5px; min-height: 0; }
-  .dstat:empty { display: none; }
+  #nowfx .beatfx, .tags .beatfx { --c: var(--beatfx); } #nowfx .colorfx, .tags .colorfx { --c: var(--colorfx); }
+  #nowfx .loop, .tags .loop { --c: var(--loop); } #nowfx .clash { --c: #E2A336; }
+  #gear { flex: none; display: flex; gap: 12px; color: var(--muted); font-size: 12px; } #gear[hidden] { display: none; }
+  #gear label { display: inline-flex; align-items: center; gap: 6px; } #gear select { padding: 3px 6px; font-size: 13px; }
+  #booth { height: 460px; }
+  .table { height: 100%; display: flex; align-items: center; justify-content: center; gap: 12px; }
+  .table svg { display: block; width: 100%; height: 100%; font-family: Geist, "Segoe UI", system-ui, sans-serif; }
+  .deck, .desk { flex: none; min-width: 0; } .deck { position: relative; display: flex; flex-direction: column; gap: 4px; transition: width .35s; }
+  .dhead { display: flex; align-items: center; gap: 8px; height: 38px; min-width: 0; }
+  .dn { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 8px; background: #2A2A30; color: var(--muted); font-size: 14px; font-weight: 600; }
+  .deck.playing .dn { background: var(--dk); color: #0D0D0F; }
+  .dt { min-width: 0; display: grid; line-height: 1.3; } .dt > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ttl { font-weight: 500; } .sub { font-size: 12px; color: var(--muted); } .st { margin-right: 8px; } .deck.on .st { color: var(--text); font-weight: 500; }
+  .unit { position: relative; } .unit canvas { position: absolute; border-radius: 0; cursor: default; background: none; }
+  .deck:not(.playing) .unit { opacity: .62; } .unit, .strip { transition: opacity .25s; }
+  .tags { position: absolute; top: 40px; right: 2px; z-index: 1; display: flex; gap: 5px; pointer-events: none; } .own .tags { top: 54px; right: 14px; }
+  .tags b { flex: 0 0 auto; font: 500 11px/18px Geist, system-ui, sans-serif; padding: 0 7px; border-radius: 6px; color: #0D0D0F; background: var(--c); white-space: nowrap; }
+  .deck.mini { opacity: .75; } .deck.mini .dhead { justify-content: center; } .deck.mini .dt, .deck.mini .tags b { display: none; }
+  .lamp { opacity: 0; } .lamp.lit { opacity: 1; } .unused { opacity: .38; }
+  .strip:not(.on) { opacity: .6; } .strip.on > .body { stroke: rgba(240,240,245,.34); } .strip.bfx > .body { stroke: var(--beatfx); } .strip.clash > .body { stroke: #E2A336; stroke-width: 3; }
+  /* la ficha de cada deck con el aspecto MixReplay */
+  .own .deck { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; }
+  .own .deck.on { border-color: rgba(240,240,245,.34); }
+  .own .unit { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+  .own .unit canvas { position: static; flex: 0 0 27%; height: 27%; background: var(--deep); border-radius: 8px; }
+  .own .jogbox { flex: 1 1 0; min-height: 0; }
+  .own .times { display: flex; justify-content: space-between; font: 500 12px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; } .own .tight .times :nth-child(2) { display: none; }
+  .own .times :first-child { color: var(--text); }
+  .own .wide .unit { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 38%) minmax(0, 1fr); gap: 4px 10px; }
+  .own .wide .jogbox { grid-area: 1 / 1 / 3 / 2; } .own .wide .unit canvas { grid-area: 1 / 2; height: 100%; } .own .wide .times { grid-area: 2 / 2; }
+  .table.pile { display: grid; grid-template: "d0 m d1" "d2 m d3" / auto auto auto; justify-items: center; }
+  .table.stack { display: grid; grid-template: "d0 d1" "m m" "d2 d3" / auto auto; height: auto; align-items: start; justify-items: center; }
   #tlBox { margin: 10px 0 8px; }
   .tlhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
   .tlhead b { font: 700 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--cyan, #22E5FF); }
@@ -153,31 +129,23 @@
      si aun así no cabe, solo se desplaza por dentro el panel que no cabe. */
   @media (min-width: 1100px) and (min-height: 560px) {
     body { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
-    header { padding: 8px 16px; flex: 0 0 auto; }
+    header { padding: 8px 16px; flex: 0 0 auto; flex-wrap: nowrap; } header > * { flex: none; }
+    #sessions { flex: 0 1 auto; min-width: 200px; } #info { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     main { flex: 1 1 auto; min-height: 0; padding: 10px 16px; grid-template-rows: minmax(0, 1fr); }
-    #player { overflow-y: auto; max-height: 100%; padding: 10px; }
+    #player { overflow-y: auto; height: 100%; padding: 10px; display: flex; flex-direction: column; } #player > * { flex: none; }
     #listCard { position: static; max-height: none; height: 100%; grid-row: 1; }
     main > #empty { grid-row: 1; grid-column: 1 / -1; }
     #overview { height: clamp(36px, 6vh, 84px); }
     #detail { height: clamp(64px, 13vh, 190px); }
-    #mixer { margin-top: 8px; padding: 8px 12px; gap: 12px; }
-    .platter { flex-basis: min(250px, 30vh); }
-    .platter svg { max-width: min(250px, 30vh); }
-    .strip { gap: 3px; padding: 6px 8px 8px; }
-    .knob svg { width: clamp(26px, 4.4vh, 46px); height: clamp(26px, 4.4vh, 46px); }
-    .knob.sm svg { width: clamp(22px, 3.4vh, 36px); height: clamp(22px, 3.4vh, 36px); }
-    .fadersec, .fadersec svg { height: clamp(80px, 15vh, 150px); }
+    #mixer { margin-top: 8px; flex: 1 1 0; min-height: 300px; padding: 4px 10px 8px; display: flex; flex-direction: column; }
+    #booth { flex: 1 1 0; min-height: 0; height: auto; } #deskbar { margin-bottom: 4px; flex: none; }
     .controls { margin-top: 8px; }
     .legend { margin-top: 6px; }
-    #clash { margin-top: 4px; min-height: 0; }
     #noaudio { padding: 8px; }
   }
   @media (min-width: 1100px) and (min-height: 560px) and (max-height: 780px) {   /* portátiles */
     #detail { height: 10vh; }
-    .platter { flex-basis: 27vh; } .platter svg { max-width: 27vh; }
-    .fadersec, .fadersec svg { height: 13vh; }
-    .strip .air { display: none; }
-    .controls button { padding: 5px 12px; }
+    .controls button { padding: 5px 12px; } .legend .hint { display: none; }
   }
   /* Móvil y tableta: play y tiempo arriba del todo y siempre a la vista al bajar por la página (visto por el
      usuario: quedaban debajo de los platos y la mesa, fuera de la pantalla). */
@@ -186,7 +154,7 @@
     #player { display: contents; }
     #player > div:not([id]):not([class]) { display: none; }
     .controls { order: -1; position: sticky; top: 0; z-index: 5; margin: 0 -16px; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
-    .legend, #clash { margin-top: 0; }
+    .legend, #mixer { margin-top: 0; }
   }
   @media (max-width: 640px) {
     main { padding-top: 0 !important; }
@@ -196,10 +164,9 @@
     #now { order: 2; flex: 1 1 100%; } #now:empty { display: none; }
   }
   @media (max-width: 640px) { header, main { padding: 10px 16px; } #detail { height: 150px; }
-    #mixer { gap: 8px; padding: 10px 6px; } .platter { flex-basis: 46%; }
-    .mixcol { flex: 1 1 100%; } .mixstrips { width: 100%; gap: 8px; } .strip { flex: 1 1 0; }
-    .platter { order: 0 !important; } .mixcol { order: 1 !important; } .knob svg { width: 40px; height: 40px; }
-    .knob.sm svg { width: 32px; height: 32px; } }
+    #mixer { padding: 6px; } #deskbar { flex-direction: column-reverse; align-items: stretch; } #nowfx { flex: none; overflow-x: auto; }
+    #gear label { flex: 1 1 0; min-width: 0; flex-direction: column; align-items: stretch; gap: 2px; } #gear select { width: 100%; font-size: 16px; } }
+  @media (max-width: 763.98px) { #booth { height: auto; } }
   /* Resumen en vídeo */
   dialog { color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px;
            width: min(1040px, calc(100vw - 24px)); max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow: auto; }
@@ -249,7 +216,16 @@
     <canvas id="overview" title="Toda la sesión: clic para ir a ese punto"></canvas>
     <div style="height:8px"></div>
     <canvas id="detail" title="Zoom: clic para ir · rueda para acercar/alejar"></canvas>
-    <div id="mixer" hidden aria-label="Mesa de mezclas en este punto"></div>
+    <div id="mixer" hidden aria-label="Mesa de mezclas en este punto">
+      <div id="deskbar">
+        <div id="nowfx" aria-live="polite"></div>
+        <div id="gear" hidden>
+          <label>Reproductores <select id="gearPlayer"></select></label>
+          <label>Mesa <select id="gearMixer"></select></label>
+        </div>
+      </div>
+      <div id="booth"></div>
+    </div>
     <div id="noaudio" hidden>Esta sesión no tiene audio grabado: solo se pueden ver las marcas.</div>
     <div class="controls">
       <button id="prevMix" title="Mezcla anterior (P)">⏮ Mezcla</button>
@@ -271,7 +247,6 @@
       <label id="lg-note" hidden><input type="checkbox" data-kind="note" checked><span class="sw" style="background:var(--note)"></span>Notas</label>
       <span class="hint">Teclas: espacio · ← → · N / P · + / − zoom</span>
     </div>
-    <div id="clash"></div>
     <audio id="audio" preload="metadata"></audio>
   </section>
   <section class="card" id="listCard" hidden>
@@ -319,6 +294,7 @@
     </div>
   </div>
 </dialog>
+<script src="/review/booth.js"></script>
 <script>
 "use strict";
 // URLs relativas: la misma página sirve en el PC (/) y en la nube (/r/ y /s/<enlace>/).
@@ -460,7 +436,7 @@ async function loadSession(id) {
     const r = await fetch(`mixer/${encodeURIComponent(id)}`);
     if (r.ok) MIX = parseMixer(await r.json());
   }
-  buildMixer();
+  nowKey = ""; buildMixer();
   applyView();
   $("noaudio").hidden = !!a.file;
   $("noaudio").textContent = a.file ? "" : `Esta sesión no tiene audio grabado${a.error ? " (" + dataText(a.error) + ")" : ""}: solo se pueden ver las marcas.`;
@@ -470,6 +446,7 @@ async function loadSession(id) {
     ((S.beat_fx || []).length ? ` · ${S.beat_fx.length} Beat FX` : "") +
     ((S.color_fx || []).length ? ` · ${S.color_fx.length} Color FX` : "") +
     (a.device ? ` · audio: ${a.device}` : "");
+  $("info").title = $("info").textContent;
   $("lg-loop").hidden = !(S.loops || []).length;
   $("lg-beatfx").hidden = !(S.beat_fx || []).length;
   $("lg-colorfx").hidden = !(S.color_fx || []).length;
@@ -838,7 +815,6 @@ function draw() {
   g.strokeStyle = "rgba(255,255,255,.55)"; g.strokeRect(a / duration * W, 1, Math.max(3, (b - a) / duration * W), H - 2);
   drawRange($("detail"), a, b, true);
   if (MIX) updateMixer(t);
-  else $("clash").textContent = "";
   $("time").textContent = `${fmt(t)} / ${fmt(duration)}`;
   $("now").innerHTML = currentTrack(t);
   $("play").textContent = hasAudio() && !audio.paused ? "❚❚ Pausa" : "▶ Play";
@@ -859,7 +835,6 @@ function draw() {
 }
 let lastCur = -1;
 
-const colorNote = (v) => v == null ? "" : v < 0.47 ? " graves" : v > 0.53 ? " agudos" : " apagado";
 function trackOnDeck(deck, t) {
   let cur = null;
   // el que ya estaba en el deck al empezar a grabar (no tiene evento de carga) y, después, las cargas
@@ -870,8 +845,8 @@ function trackOnDeck(deck, t) {
 
 // ----------------------------------------------------------------- mesa de mezclas (única vista)
 function applyView() {
-  $("mixer").hidden = false;
-  if (!MIX) $("mixer").innerHTML = '<span class="hint">Esta sesión no tiene registro de faders y EQ: no se puede mostrar la mesa.</span>';
+  $("mixer").hidden = false; $("gear").hidden = !MIX;
+  if (!MIX) { $("nowfx").innerHTML = '<span class="hint">Esta sesión no tiene registro de faders y EQ: no se puede mostrar la mesa.</span>'; $("booth").hidden = true; }
   draw();
 }
 
@@ -892,59 +867,7 @@ function mixInterp(t) {
     fx: {on: a.fx.on, level: lerp(a.fx.level, b.fx.level)}};
 }
 
-const KNOB_MIN = -135, KNOB_MAX = 135;   // grados: 0 % a la izquierda, 50 % arriba, 100 % a la derecha
-function polar(cx, cy, r, deg) { const a = (deg - 90) * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; }
-function arc(cx, cy, r, d0, d1) {
-  if (Math.abs(d1 - d0) < 0.5) return "";
-  const [x0, y0] = polar(cx, cy, r, Math.min(d0, d1)), [x1, y1] = polar(cx, cy, r, Math.max(d0, d1));
-  return `M${x0.toFixed(2)} ${y0.toFixed(2)} A${r} ${r} 0 ${Math.abs(d1 - d0) > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
-}
-function knobSvg(color) {
-  return `<svg viewBox="0 0 64 64" aria-hidden="true">
-    <path d="${arc(32, 32, 27, KNOB_MIN, KNOB_MAX)}" fill="none" stroke="#2A2A30" stroke-width="4" stroke-linecap="round"/>
-    <path class="val" d="" fill="none" stroke="${color}" stroke-width="4" stroke-linecap="round"/>
-    <line x1="32" y1="3" x2="32" y2="7" stroke="#6c757d" stroke-width="2"/>
-    <circle cx="32" cy="32" r="20" fill="#1E1E23" stroke="#34343B" stroke-width="2"/>
-    <circle cx="32" cy="32" r="15" fill="#161619"/>
-    <g class="ptr"><line x1="32" y1="31" x2="32" y2="14" stroke="#e6e8eb" stroke-width="3" stroke-linecap="round"/></g>
-  </svg>`;
-}
-// Gira un knob: con «fromMin» el arco sale del mínimo (LEVEL); si no, del centro (EQ, TRIM, COLOR)
-function setKnob(kn, v, fromMin) {
-  const deg = KNOB_MIN + (v == null ? (fromMin ? 0 : 0.5) : Math.max(0, Math.min(1, v))) * (KNOB_MAX - KNOB_MIN);
-  kn.querySelector(".ptr").setAttribute("transform", `rotate(${deg.toFixed(1)} 32 32)`);
-  kn.querySelector(".val").setAttribute("d", v == null ? "" : arc(32, 32, 27, fromMin ? KNOB_MIN : 0, deg));
-  kn.querySelector(".v").textContent = pct(v);
-}
-function faderSvg() {
-  // recorrido 0..1 de y=135 (abajo) a y=15 (arriba)
-  const ticks = [0, .25, .5, .75, 1].map((v) => `<line x1="2" x2="10" y1="${135 - v * 120}" y2="${135 - v * 120}" stroke="#3a3f4a"/>`).join("");
-  return `<svg viewBox="0 0 44 150" aria-hidden="true">${ticks}
-    <rect x="19" y="12" width="6" height="126" rx="3" fill="#0D0D0F" stroke="#2A2A30"/>
-    <rect class="fill" x="20" y="135" width="4" height="0" rx="2" fill="var(--accent)" opacity=".55"/>
-    <g class="cap"><rect x="9" y="-8" width="26" height="16" rx="3" fill="#D8D8DE" stroke="#8A8A92"/>
-      <line x1="11" x2="33" y1="0" y2="0" stroke="#0D0D0F" stroke-width="2"/></g></svg>`;
-}
-
-// Plato simulado: gira a 33⅓ rpm mientras el tema de ese deck está en play
-const RPM = 100 / 3;
-function platterSvg(k) {
-  const grooves = [78, 72, 66, 60, 54, 48].map((r) => `<circle cx="100" cy="100" r="${r}" fill="none" stroke="#1E1E23" stroke-width="1"/>`).join("");
-  const col = k % 2 ? "#FF2BD6" : "#22E5FF";
-  return `<svg viewBox="0 0 200 200" aria-hidden="true">
-    <circle cx="100" cy="100" r="96" fill="#0D0D0F" stroke="#2A2A30" stroke-width="2"/>
-    <circle class="ring" cx="100" cy="100" r="92" fill="none" stroke="#3a3f4a" stroke-width="3"/>
-    <g class="disc">
-      <circle cx="100" cy="100" r="86" fill="#141417"/>${grooves}
-      <circle cx="100" cy="100" r="34" fill="${col}" opacity=".85"/>
-      <circle cx="100" cy="100" r="34" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="2"/>
-      <rect x="97" y="14" width="6" height="26" rx="3" fill="#e6e8eb"/>
-    </g>
-    <text class="cbpm" x="100" y="106" text-anchor="middle" font-size="19" font-weight="800" fill="#111" font-family="Geist Mono, Consolas, monospace">–</text>
-    <text x="100" y="121" text-anchor="middle" font-size="8" font-weight="700" fill="#111" letter-spacing="1.5">BPM</text>
-  </svg>`;
-}
-
+const RPM = 100 / 3;        // los platos giran a 33⅓ rpm mientras su tema está en play
 function playSecondsAt(k, t) {
   if (!MIX) return 0;
   const rows = MIX.rows;
@@ -998,38 +921,22 @@ function drawDeckWave(c, w, pos) {
   g.fillStyle = css("--accent"); g.fillRect(W / 2 - 1, 0, 2, H);
 }
 
+// Equipo elegido por el usuario; se recuerda en este navegador
+const booth = Booth.create($("booth")), GEAR = {player: "mixreplay", mixer: "mixreplay"};
+booth.onresize = () => draw();
+try { Object.assign(GEAR, JSON.parse(localStorage.getItem("mixreplay.gear") || "{}")); } catch (_) { /* sin almacenamiento: el de siempre */ }
+for (const [id, key, list] of [["gearPlayer", "player", Booth.PLAYERS], ["gearMixer", "mixer", Booth.MIXERS]]) {
+  if (!Object.hasOwn(list, GEAR[key])) GEAR[key] = "mixreplay";
+  for (const [k, g] of Object.entries(list)) $(id).append(new Option(g.name, k, false, k === GEAR[key]));
+  $(id).onchange = (ev) => {
+    GEAR[key] = ev.target.value;
+    try { localStorage.setItem("mixreplay.gear", JSON.stringify(GEAR)); } catch (_) { /* se usa solo ahora */ }
+    buildMixer(); draw();
+  };
+}
 function buildMixer() {
-  const box = $("mixer");
-  if (!MIX) { box.innerHTML = ""; return; }
-  const knobs = [["high", "HI", css("--eq-high")], ["mid", "MID", css("--eq-mid")], ["low", "LOW", css("--eq-low")]];
-  let html = "";
-  const loops = (S.loops || []).length > 0;
-  const plat = (k) => `<div class="platter" data-k="${k}" style="order:${k === 0 ? 0 : k === 1 ? 2 : 3}">${platterSvg(k)}` +
-    (Object.keys(MIX.waves).length ? '<canvas class="pwave" title="Onda del tema en este deck (graves azul, medios naranja, agudos blanco); la línea es lo que suena"></canvas>' : "") +
-    `<span class="pn">Deck ${k + 1}</span><span class="pt">–</span>${loops ? '<span class="ploop"></span>' : ""}<span class="pfx"></span></div>`;
-  const knob = (key, label, col, sm) => `<div class="knob${sm ? " sm" : ""}" data-key="${key}">${knobSvg(col)}<span>${label} <b class="v">–</b></span></div>`;
-  let strips = "";
-  // Orden de los canales como en la mesa de Rekordbox: con 4 decks, 3 · 1 · 2 · 4
-  const chOrder = MIX.decks >= 4 ? [2, 0, 1, 3] : [...Array(MIX.decks).keys()];
-  for (const k of chOrder) {
-    strips += `<div class="strip" data-k="${k}"><span class="ch">Deck ${k + 1}</span><span class="tr"></span>` +
-      (MIX.has.gain ? knob("gain", "TRIM", css("--gain"), true) : "") +
-      knobs.map(([key, label, col]) => knob(key, label, col, false)).join("") +
-      (MIX.has.color ? knob("color", "COLOR", css("--colorfx"), true) : "") +
-      `<div class="fadersec"><div class="meterv"><i style="height:0%"></i></div>${faderSvg()}</div>` +
-      `<span class="fv">Fader –</span><span class="air">Suena</span><span class="fxtag"></span></div>`;
-  }
-  // Panel de Beat FX: solo si la sesión tiene efectos o el registro guarda su estado
-  const fx = (S.beat_fx || []).length > 0 || MIX.has.fx;
-  const fxPanel = !fx ? "" : `<div class="fxpanel" aria-label="Beat FX"><span class="lamp"></span><span class="fxl">Beat FX</span>` +
-    `<span class="fxn">–</span><span class="fxb">–</span>` +
-    `<div class="knob sm" data-fx="level">${knobSvg(css("--beatfx"))}<span>LEVEL <b class="v">–</b></span></div>` +
-    `<span class="fxc">–</span></div>`;
-  const anyFx = fx || (S.color_fx || []).length || loops;
-  if (anyFx) html += '<div class="nowfx" aria-live="polite"></div>';
-  for (let k = 0; k < MIX.decks; k++) html += plat(k);
-  html += `<div class="mixcol" style="order:1"><div class="mixstrips">${strips}</div>${fxPanel}</div>`;
-  box.innerHTML = html;
+  $("booth").hidden = !MIX;
+  if (MIX) booth.build({count: MIX.decks, has: MIX.has, waves: Object.keys(MIX.waves).length > 0, ...GEAR});
 }
 
 function levelAt(t) {
@@ -1040,128 +947,47 @@ function levelAt(t) {
   return m / 255;
 }
 
+const NEAR_S = 10;          // un deck «se usa» si está en play a menos de estos segundos de aquí
 function updateMixer(t) {
-  const r = mixInterp(t);
-  const box = $("mixer");
-  if (!box.firstChild || !box.querySelector(".strip")) buildMixer();
-  const level = levelAt(t);
-  const strips = box.querySelectorAll(".strip");
-  const lowOpenCount = r ? r.d.filter((d) => audible(d) && lowOpen(d)).length : 0;
-  strips.forEach((el) => {
-    const k = Number(el.dataset.k);
-    const d = r ? r.d[k] : null;
-    const tr = trackOnDeck(k + 1, t);
-    el.querySelector(".tr").textContent = tr ? name(tr) : "";
-    el.querySelector(".tr").title = tr ? name(tr) : "";
-    for (const kn of el.querySelectorAll(".knob")) {
-      const key = kn.dataset.key, v = d ? d[key] : null;
-      setKnob(kn, v, false);
-      if (key === "color") {
-        const c = spansAt("colorfx", t).filter((e) => e.deck === k + 1).pop();
-        kn.title = c ? [colorName(c.d.fx), sideText(c.d.side)].filter(Boolean).join(" · ") : (v == null ? "" : colorNote(v).trim());
-      } else kn.title = v == null ? "" : (v < 0.1 ? "cortado" : v < 0.4 ? "bajado" : v > 0.6 ? "subido" : "al centro");
-    }
-    const f = d && d.fader != null ? Math.max(0, Math.min(1, d.fader)) : 0;
-    const y = 135 - f * 120;
-    el.querySelector(".cap").setAttribute("transform", `translate(0 ${y.toFixed(1)})`);
-    const fill = el.querySelector(".fill");
-    fill.setAttribute("y", y.toFixed(1)); fill.setAttribute("height", (135 - y).toFixed(1));
-    el.querySelector(".fv").textContent = `Fader ${d ? pct(d.fader) : "–"}`;
-    const on = audible(d);
-    el.classList.toggle("on", !!on);
-    el.classList.toggle("clash", lowOpenCount >= 2 && on && lowOpen(d));
-    el.querySelector(".meterv i").style.height = `${on ? Math.round(level * f * 100) : 0}%`;
-  });
-  box.querySelectorAll(".platter").forEach((el) => {
-    const k = Number(el.dataset.k), d = r ? r.d[k] : null;
-    const deg = (playSecondsAt(k, t) * RPM / 60 * 360) % 360;
-    el.querySelector(".disc").setAttribute("transform", `rotate(${deg.toFixed(1)} 100 100)`);
-    el.classList.toggle("on", spinning(d));
-    const tr = trackOnDeck(k + 1, t);
-    el.querySelector(".pt").textContent = tr ? `${name(tr)}${tr.bpm ? " · " + tr.bpm + " BPM" : ""}` : "–";
-    el.querySelector(".pt").title = el.querySelector(".pt").textContent;
-    // BPM en el centro del plato (pedido del usuario): el real con pitch si se grabó; si no, el del tema
-    const bpm = d && d.bpm != null ? d.bpm : tr && tr.bpm ? Number(tr.bpm) : null;
-    const cb = el.querySelector(".cbpm");
-    if (cb) cb.textContent = bpm == null ? "–" : bpm.toFixed(bpm >= 100 ? 1 : 2);
-    const cv = el.querySelector(".pwave");
-    if (cv) drawDeckWave(cv, tr && MIX.waves[tr.anlz_path], deckPosAt(k, t));
-    const pl = el.querySelector(".ploop");
-    if (pl) { const lp = spansAt("loop", t).filter((e) => e.deck === k + 1).pop(); fitText(pl, lp ? `Loop ${fb(lp.d.beats)} ${(lp.d.beats ?? 1) > 1 ? "beats" : "beat"}` : "", lp ? "Loop" : ""); }
-  });
-  // Beat FX: encendido, efecto, beat, nivel y canal (del registro si lo hay; si no, del evento activo)
-  const fxp = box.querySelector(".fxpanel");
-  if (fxp) {
-    const fe = spansAt("beatfx", t).pop();
-    const on = r && r.fx && r.fx.on != null ? !!r.fx.on : !!fe;
-    const lvl = r && r.fx && r.fx.level != null ? r.fx.level : fe ? fe.d.level_max : null;
-    const bt = fe ? (fe.d.beats || []).filter(Boolean) : [];
-    fxp.classList.toggle("on", on);
-    fxp.querySelector(".fxn").textContent = fe ? fxName(fe.d.fx) : "–";
-    fitText(fxp.querySelector(".fxl"), "Beat FX", "FX");
-    fxp.querySelector(".fxb").textContent = bt.length ? beatsText([bt[bt.length - 1]]) : "–";
-    fxp.querySelector(".fxc").textContent = fe ? chanShort(fe.d.channel) : "–";
-    setKnob(fxp.querySelector(".knob"), lvl, true);
-  }
-  updateNowFx(t, box);
-  $("clash").innerHTML = lowOpenCount >= 2 ? '<span class="warn">Ahora suenan los graves de dos decks a la vez</span>' : "";
-}
-
-// Pedido del usuario: si no cabe, texto corto (Beat FX → FX, «LOOP 4 BEATS» → LOOP).
-function fitText(el, long, short) {
-  if (!el) return;
-  el.textContent = long;
-  el.title = "";
-  if (short != null && long && el.scrollWidth > el.clientWidth + 1) { el.textContent = short; el.title = long; }
-}
-
-// Lo que está activo ahora: píldoras arriba (destellan al empezar), insignias en cada plato y marcas en
-// cada canal de la mesa.
-let nowKey = "";
-function updateNowFx(t, box) {
-  const bar = box.querySelector(".nowfx");
+  const r = mixInterp(t), level = levelAt(t);
   const bfx = spansAt("beatfx", t), cfx = spansAt("colorfx", t), lps = spansAt("loop", t);
-  const pills = [];
+  const lows = r ? r.d.filter((d) => audible(d) && lowOpen(d)).length : 0;
+  const decks = [...Array(MIX.decks).keys()].map((k) => {
+    const d = r ? r.d[k] : {}, tr = trackOnDeck(k + 1, t), wave = tr && MIX.waves[tr.anlz_path], pos = deckPosAt(k, t);
+    const bpm = d.bpm != null ? d.bpm : tr && tr.bpm ? Number(tr.bpm) : null, length = wave ? wave.low.length / wave.perS : null;
+    const on = !!r && !!audible(d), color = cfx.find((e) => e.deck === k + 1), loop = lps.filter((e) => e.deck === k + 1).pop(), fx = bfx.find((e) => fxDecks(e.d).includes(k + 1));
+    return {...d, wave, pos, audible: on, playing: !!r && spinning(d), clash: lows >= 2 && on && lowOpen(d), level: on ? level * d.fader : 0,
+      title: tr ? tr.title || name(tr) : "", bpm: bpm == null ? "–" : bpm.toFixed(bpm >= 100 ? 1 : 2), info: tr ? [bpm && `${bpm.toFixed(1)} BPM`, tr.camelot, tr.artist].filter(Boolean).join(" · ") : "",
+      pitch: d.bpm != null && tr && tr.bpm ? d.bpm / Number(tr.bpm) - 1 : null, progress: pos != null && length ? pos / length : null,
+      time: pos == null ? "" : fmt(pos), left: pos == null || !length ? "" : `−${fmt(Math.max(0, length - pos))}`,
+      angle: playSecondsAt(k, t) * RPM * 6 % 360, near: playSecondsAt(k, t + NEAR_S) - playSecondsAt(k, t - NEAR_S) > 0.5,
+      fx: !!fx, loop, colorName: color ? colorName(color.d.fx) : "",
+      tags: [fx && ["beatfx", fxName(fx.d.fx)], color && ["colorfx", `${colorName(color.d.fx)} ${sideArrow(color.d.side)}`], loop && ["loop", loopText(loop)]]
+        .filter(Boolean).map(([c, x]) => `<b class="${c}">${esc(x)}</b>`).join("")};
+  });
+  if (!decks.some((d) => d.near)) for (const d of decks) d.near = true;
+  // Beat FX: del registro si lo hay; si no, del efecto apuntado en la sesión
+  const fe = bfx[bfx.length - 1], beats = fe ? (fe.d.beats || []).filter(Boolean) : [];
+  const fx = {on: r && r.fx.on != null ? !!r.fx.on || !!fe : !!fe, level: r && r.fx.level != null ? r.fx.level : fe ? fe.d.level_max : null, name: fe ? fxName(fe.d.fx) : "",
+    beats: beats.length ? beatsText([beats[beats.length - 1]]) : "", channel: fe ? chanShort(fe.d.channel) : "", decks: fe ? fxDecks(fe.d) : []};
+  booth.update({decks, fx, level, drawWave: (c, d) => drawDeckWave(c, d.wave, d.pos)});
+  updateNow(bfx, cfx, lps, lows);
+}
+const loopText = (e) => `Loop ${fb(e.d.beats)} ${(e.d.beats ?? 1) > 1 ? "beats" : "beat"}`;
+
+// Lo que está activo ahora, encima del equipo: choque de graves, Beat FX, Color FX y loops
+let nowKey = "";
+function updateNow(bfx, cfx, lps, lows) {
+  const pills = lows >= 2 ? [["clash", "Suenan los graves de dos decks a la vez"]] : [];
   for (const e of bfx) {
-    const ds = fxDecks(e.d);
+    const ds = fxDecks(e.d), beats = (e.d.beats || []).filter(Boolean);
     const where = e.d.deck_guessed ? `deck ${e.d.deck} (supuesto)` : ds.length ? chanText(ds.join("+")) : "";
-    const beats = (e.d.beats || []).filter(Boolean);
-    pills.push({k: `b${e.t}`, cls: "beatfx", short: `FX ${ds.join("+")}`.trim(), txt: [fxName(e.d.fx), beats.length ? beatsText([beats[beats.length - 1]]) : "", where].filter(Boolean).join(" · ")});
+    pills.push(["beatfx", [fxName(e.d.fx), beats.length ? beatsText([beats[beats.length - 1]]) : "", where].filter(Boolean).join(" · ")]);
   }
-  for (const e of cfx) pills.push({k: `c${e.t}`, cls: "colorfx", short: `D${e.deck} ${sideArrow(e.d.side)}`, txt: [`${colorName(e.d.fx)}`, `deck ${e.deck}`, `${sideArrow(e.d.side)} ${e.d.depth_max != null ? pct(e.d.depth_max) : ""}`.trim()].join(" · ")});
-  for (const e of lps) pills.push({k: `l${e.t}`, cls: "loop", short: `Loop D${e.deck ?? "?"}`, txt: `Loop ${fb(e.d.beats)} ${(e.d.beats ?? 1) > 1 ? "beats" : "beat"} · deck ${e.deck ?? "?"}`});
-  if (bar) {
-    const key = pills.map((p) => p.k + p.txt).join("|");
-    if (key !== nowKey) {
-      const before = new Set([...bar.querySelectorAll(".pill")].map((x) => x.dataset.k));
-      bar.innerHTML = pills.length ? pills.map((p) => `<span class="pill ${p.cls}${before.has(p.k) ? "" : " new"}" data-k="${p.k}">${esc(p.txt)}</span>`).join("")
-        : '<span class="idle">SIN EFECTOS AHORA</span>';
-      nowKey = key;
-    }
-    // Si las píldoras no caben en una línea, versión corta
-    const ps = [...bar.querySelectorAll(".pill")];
-    ps.forEach((x, i) => { x.textContent = pills[i].txt; });
-    if (ps.length && bar.scrollHeight > ps[0].offsetHeight + 12) ps.forEach((x, i) => { x.textContent = pills[i].short; x.title = pills[i].txt; });
-  }
-  box.querySelectorAll(".platter").forEach((el) => {
-    const n = Number(el.dataset.k) + 1;
-    const tags = [];
-    const b = bfx.find((e) => fxDecks(e.d).includes(n));
-    if (b) tags.push(["beatfx", (b.d.fx ? fxName(b.d.fx) : "FX")]);
-    const c = cfx.find((e) => e.deck === n);
-    if (c) tags.push(["colorfx", `${colorName(c.d.fx)} ${sideArrow(c.d.side)}`]);
-    el.classList.toggle("bfx", !!b);
-    const box2 = el.querySelector(".pfx");
-    if (box2) { const h = tags.map(([cl, x]) => `<b class="${cl}">${esc(x)}</b>`).join(""); if (box2.innerHTML !== h) box2.innerHTML = h; }
-  });
-  box.querySelectorAll(".strip").forEach((el) => {
-    const n = Number(el.dataset.k) + 1;
-    const b = bfx.find((e) => fxDecks(e.d).includes(n));
-    el.classList.toggle("bfx", !!b);
-    el.classList.toggle("cfx", cfx.some((e) => e.deck === n));
-    const tag = el.querySelector(".fxtag");
-    if (tag) fitText(tag, b ? `${b.d.fx ? fxName(b.d.fx) : "FX"}` : "", b ? "FX" : "");
-  });
+  for (const e of cfx) pills.push(["colorfx", `${colorName(e.d.fx)} · deck ${e.deck} · ${sideArrow(e.d.side)} ${e.d.depth_max != null ? pct(e.d.depth_max) : ""}`.trim()]);
+  for (const e of lps) pills.push(["loop", `${loopText(e)} · deck ${e.deck ?? "?"}`]);
+  const html = pills.map(([c, x]) => `<span class="pill ${c}">${esc(x)}</span>`).join("") || "Sin efectos ahora";
+  if (html !== nowKey) { nowKey = html; $("nowfx").innerHTML = html; }
 }
 
 function zoomRange(t) {

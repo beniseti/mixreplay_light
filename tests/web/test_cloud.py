@@ -220,7 +220,7 @@ def test_summary_of_own_sessions(env, monkeypatch):
     data, rate = sf.read(io.BytesIO(r.content))
     assert r.headers["content-type"] == "audio/wav" and len(data) == 60 * rate and abs(data[0] - 0.2) < 0.001
     assert c.get(f"/r/clip/{sid}?start=500").status_code == 422
-    for name in ("summary.js", "video.js"):
+    for name in ("booth.js", "summary.js", "video.js"):
         r = c.get(f"/review/{name}")
         assert r.status_code == 200 and r.headers["content-type"].startswith("text/javascript")
     assert c.get("/review/server.py").status_code == 404

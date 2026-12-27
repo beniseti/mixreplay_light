@@ -1233,7 +1233,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
     @app.get("/review/{name}")
     def review_script(name: str):
         """Módulos de la página de revisión (los mismos que sirve la app en el PC)."""
-        if name not in ("summary.js", "video.js"):
+        if name not in ("booth.js", "summary.js", "video.js"):
             raise ServiceError(404, "No existe")
         return Response(Path(s.review_html).with_name(name).read_bytes(), media_type="text/javascript",
                         headers={"Cache-Control": "public, max-age=300"})

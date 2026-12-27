@@ -35,7 +35,7 @@ PAGE_EN = Path(__file__).with_name("review.en.json")   # parejas español → in
 ID_RE = re.compile(r"^session-[0-9A-Za-z_-]+$")
 AUDIO_TYPES = {".flac": "audio/flac", ".wav": "audio/wav", ".ogg": "audio/ogg", ".mp3": "audio/mpeg"}
 CHUNK = 256 * 1024
-SCRIPTS = ("summary.js", "video.js")    # la nube sirve los mismos en /review/
+SCRIPTS = ("booth.js", "summary.js", "video.js")    # la nube sirve los mismos en /review/
 MAX_CLIP_S = 70.0                       # un tema puede llenar los 60 s del resumen, y se busca el golpe a los lados
 
 

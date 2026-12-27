@@ -43,6 +43,7 @@ if WITH_PRACTICE:
         (str(ROOT / "data" / "demo_library.json"), "data"),
         (str(SRC / "rkbx_practice/review/review.html"), "rkbx_practice/review"),
         (str(SRC / "rkbx_practice/review/review.en.json"), "rkbx_practice/review"),
+        (str(SRC / "rkbx_practice/review/booth.js"), "rkbx_practice/review"),
         (str(SRC / "rkbx_practice/review/summary.js"), "rkbx_practice/review"),
         (str(SRC / "rkbx_practice/review/video.js"), "rkbx_practice/review"),
     ]

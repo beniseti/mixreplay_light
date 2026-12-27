@@ -28,7 +28,7 @@ def test_video_module_is_the_same_as_in_mixlight():
 def test_summary_files_are_packaged():
     for f, text in (("cloud/Dockerfile", "src/rkbx_practice/review/{}"), ("packaging/rkbx_practice.spec", "rkbx_practice/review/{}")):
         body = (ROOT / f).read_text(encoding="utf-8")
-        assert all(text.format(n) in body for n in ("summary.js", "video.js")), f
+        assert all(text.format(n) in body for n in ("booth.js", "summary.js", "video.js")), f
 
 
 # ------------------------------------------------------------ elección de los trozos (Node)
@@ -144,7 +144,7 @@ def test_server_gives_the_clip_and_the_scripts(server):
     pytest.importorskip("soundfile")
     ctype, body = _get(server.url + f"clip/{STEM}?start=10&length=5")
     assert ctype == "audio/wav" and body[:4] == b"RIFF" and len(body) == 44 + 5 * RATE * 2
-    for name in ("summary.js", "video.js"):
+    for name in ("booth.js", "summary.js", "video.js"):
         ctype, body = _get(server.url + f"review/{name}")
         assert ctype.startswith("text/javascript") and body == (REVIEW / name).read_bytes()
     assert json.loads(_get(server.url + "api/sessions")[1])[0]["can_summary"] is True

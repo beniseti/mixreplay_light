@@ -6,7 +6,7 @@ COPY cloud/pyproject.toml cloud/pyproject.toml
 COPY cloud/rkbx_cloud cloud/rkbx_cloud
 RUN pip install --no-cache-dir ./cloud
 COPY src/rkbx_practice/review/review.html src/rkbx_practice/review/review.en.json \
-     src/rkbx_practice/review/summary.js src/rkbx_practice/review/video.js /srv/
+     src/rkbx_practice/review/booth.js src/rkbx_practice/review/summary.js src/rkbx_practice/review/video.js /srv/
 # Mixlight (/mixlight): páginas, CSS, JS, fuentes y Three.js compartidos con el PC, y los planos DIY
 # (solo los archivos que enlazan; lista en rkbx_cloud/web/mixlight_diy.json)
 COPY src/rkbx_lights/web /srv/mixlight_web
