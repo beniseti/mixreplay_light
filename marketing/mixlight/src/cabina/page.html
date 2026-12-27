@@ -1,0 +1,12 @@
+<!doctype html><body style="margin:0"><canvas id=c></canvas>
+<script type="importmap">{"imports":{"three":"/web/vendor/three/three.module.min.js"}}</script><script type="module">
+import{engine}from"./pt.js";import*as S from"./scene.js";
+let eng,sz,cur,sc;const put=(n,d)=>fetch("/put/"+n,{method:"POST",body:d.buffer});
+const img=new Image();img.src="/build/atlas.png";await img.decode();
+window.info=()=>({strips:S.STRIPS,lights:S.LIGHTS,packs:S.PACKS,coarse:S.COARSE,crowd:S.CROWD.length,plane:Object.fromEntries([...["cdj1","cdj2","mix"].map(k=>["face_"+k,S.plane.face(k)]),...["cdj1","cdj2"].flatMap(k=>[["jog_"+k,S.plane.jog(k)],["screen_"+k,S.plane.screen(k)]]),["lap",S.plane.lap()]])});
+window.size=(w,h)=>{const c=document.createElement("canvas");document.body.replaceChildren(c);eng=engine(c,w,h);eng.screen(img);cur=null};
+// o = opciones de scene(); pack = −1 (todas, en blanco) o la capa; coarse = capas gruesas; R = zona
+window.shot=async(o,pack,coarse,spp,file,R)=>{const t0=performance.now(),k=JSON.stringify([o.crowd,o.hype,o.st,o.cam,o.hands]);let i={};if(k!==cur){sc=S.scene(o);i=eng.load(sc);cur=k}const t1=performance.now();
+ sc.mode=o.mode||0;sc.maxb=o.mode&&o.mode<4?1:(o.maxb||5);eng.emit(sc,sc.lights.map(l=>{const n=coarse?l.coarse:l.fine,p=S.POWER(l.fine),e=[0,0,0];if(pack<0)return[p,p,p];if(o.rgb)return o.rgb[l.fine].map(v=>v*p);if((n/3|0)===pack)e[n%3]=p;return e}));
+ eng.seed=(o.seed||0)*4099;eng.spp(spp,R);await put(file,eng.read(R));return[i.tris,Math.round(t1-t0),Math.round(performance.now()-t1)]};
+document.title="ready"</script>

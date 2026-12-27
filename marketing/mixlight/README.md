@@ -11,6 +11,7 @@
 | [otras_redes.md](otras_redes.md) | Textos para TikTok, YouTube y Facebook, anuncio y correo de lanzamiento |
 | `reels/` | Seis vídeos (1080 × 1920, con música) y la portada de cada uno |
 | `posts/` | Tres carruseles (A, B, C) y cuatro imágenes sueltas (1080 × 1440) |
+| `cabina/` | Una mezcla entera vista por el DJ, con lo que hacen las luces en cada momento (1920 × 1080, 50 s, en español e inglés) y sus portadas |
 | `historias/` · `perfil/` | Tres historias (1080 × 1920), la foto de perfil y las portadas de las destacadas |
 | `salas/` | Hoja A4 en PDF para clubs y colectivos, en español e inglés, con QR |
 
@@ -36,3 +37,23 @@ python marketing\mixlight\src\make_page.py
 Los textos y los planos de los reels están en `src/reels.py`; los de las imágenes, en `src/posts.py`.
 
 **Los reels van sin estrobos**, por las personas fotosensibles: donde la app haría uno, el vídeo enseña la subida normal. Mixlight en directo sí los usa.
+
+## Rehacer el vídeo de la cabina
+
+`cabina/` se dibuja con el mismo trazador de rayos que el vídeo de clubs y la guía de montaje. La mezcla (dos temas propios y lo que hace el DJ con los faders y los graves) está en `src/cabina/mix.py`; las luces son las que manda el motor de Mixlight con esa mezcla.
+
+```powershell
+python marketing\mixlight\src\cabina\mix.py
+python marketing\mixlight\src\cabina\gear.py
+python marketing\mixlight\src\cabina\hands.py
+python marketing\mixlight\src\cabina\atlas.py
+python marketing\mixlight\src\cabina\build_pt.py
+python marketing\mixlight\src\cabina\trace.py
+node marketing\mixlight\src\cabina\leds.mjs
+python marketing\mixlight\src\cabina\cut.py --pack
+python marketing\mixlight\src\cabina\cut.py
+```
+
+- `trace.py` tarda cerca de hora y media con una RTX 2060 y ocupa unos 14 GB en `src/cabina/build` (fuera de git). Si se para, sigue por donde iba. **Al cambiar la escena o la mezcla hay que borrar `build/hdr`, `build/crowd` y los `.npy`**; los textos, las pantallas, la cámara y el brillo se cambian solo con `cut.py`.
+- `cut.py --look 5 7.9 25` saca solo esos compases, para probar.
+- Equipo sin marca, música sin derechos de nadie y sin estrobos: ninguna luz se enciende más de 3 veces por segundo.
