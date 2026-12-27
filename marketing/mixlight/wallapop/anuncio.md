@@ -22,7 +22,7 @@ Incluye:
 - Difusores, tapón y base de 16 cm
 - Embellecedores para tapar el cable por detrás
 
-COLORES A ELEGIR, al mismo precio. Puedes mezclarlos: por ejemplo, módulos negros y base naranja. El difusor va en blanco.
+COLORES A ELEGIR, al mismo precio. Puedes mezclarlos: por ejemplo, módulos negros y base naranja. El difusor es transparente.
 
 NO incluye tira LED, fuente ni controlador. La imagen es una simulación 3D.
 
