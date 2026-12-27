@@ -267,9 +267,8 @@ El correo (SMTP) es opcional y solo sirve para «He olvidado la contraseña».
 
 ## Pendiente de comprobar en real
 
-- Pagos con Paddle *sandbox* (checkout, webhooks, portal y cambio de plan) y `paddle setup|check`:
-  implementado según su documentación y probado con webhooks firmados y una API de Paddle simulada,
-  sin cuenta real.
+- Paddle: la compra, los avisos, el cambio de plazas y `paddle check` funcionan con la cuenta real. Falta ver que un
+  cambio de plazas de menos de 5 € se cobra en la renovación, y `paddle setup` solo está probado con una API simulada.
 - Cloudflare R2 (URLs prefirmadas generadas con boto3 y probadas sin red), PostgreSQL y la imagen
   Docker (no se pudo construir aquí: sin servicio Docker).
 - Esquema de base de datos creado con `create_all`; para cambios futuros convendrá Alembic.
