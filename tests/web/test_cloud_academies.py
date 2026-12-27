@@ -335,26 +335,33 @@ def test_admin_stop_survives_paddle_notices(shop):
 
 
 def test_changing_seats_moves_to_the_right_price(shop, monkeypatch):
-    calls = []
+    calls, when = [], []
+    ends = (datetime.now(timezone.utc) + timedelta(days=15)).isoformat()         # queda medio mes
 
-    def change(env, key, sub, price, quantity):
+    def change(env, key, sub, price, quantity, now):
         calls.append((price, quantity))
+        when.append(now)
         return {"data": {"id": sub, "status": "active", "customer_id": "ctm_9", "items": [{"price": old if price == "pri_viejo" else {"id": price}, "quantity": quantity}],
-                         "current_billing_period": {"ends_at": "2027-01-28T10:00:00Z"}}}
+                         "current_billing_period": {"ends_at": ends}}}
     monkeypatch.setattr(paddle, "change_quantity", change)
     seats = lambda n, c=shop.owner: c.post(f"{A}/seats", json={"seats": n})  # noqa: E731
     assert seats(5).status_code == 403                                                        # aún no tiene academia
     old = {"id": "pri_viejo", "custom_data": {"app": "rkbx_cloud", "plan": "academy_1"}}    # precio antiguo, marcado por `paddle setup`
-    paid(shop, shop.owner, 3, at="2026-12-20T10:00:00Z", items=[{"price": old, "quantity": 3}])
+    paid(shop, shop.owner, 3, at="2026-12-20T10:00:00Z", items=[{"price": old, "quantity": 3}],
+         current_billing_period={"ends_at": ends})
     code = shop.owner.get(A).json()["academy"]["code"]
     assert seats(6).json()["academy"]["seats"] == 6 and calls[-1] == ("pri_viejo", 6)        # mismo tramo: conserva su precio
     assert seats(30).json()["academy"]["seats"] == 30 and calls[-1] == ("pri_a30", 30)
     assert seats(30).status_code == 200 and len(calls) == 2                                  # sin cambios no se llama a Paddle
+    assert when == [False, True]                             # 3 plazas y medio mes son 4,50 €: al recibo siguiente
     people = [shop.person(f"a{i}@example.com") for i in range(2)]
     for i, p in enumerate(people):
         assert shop.join(p, code, f"A{i}").status_code == 200
     assert seats(1).status_code == 409 and seats(0).status_code == 400 and seats(2, people[0]).status_code == 403
     assert seats(2).json()["academy"]["seats"] == 2 and calls[-1] == ("pri_a1", 2)
+    assert when[-1] is False                                                                 # quitar plazas no cobra nada
+    r = seats(6).json()
+    assert r["charged_now"] is True and seats(2).json()["charged_now"] is False
 
     def declined(*a, **k):
         raise paddle.PaddleError(400, "payment declined", "subscription_payment_declined")

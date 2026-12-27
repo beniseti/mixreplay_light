@@ -53,7 +53,6 @@
  "aria-label=\"Plazas\"": "aria-label=\"Places\"",
  ">Cambiar las plazas<": ">Change the places<",
  ">Gestionar suscripción<": ">Manage subscription<",
- "Al añadir plazas pagas ahora solo lo que queda de mes; al quitarlas, la diferencia queda a tu favor. Para cancelar o cambiar la tarjeta, «Gestionar suscripción».": "When you add places you pay now only for the rest of the month; when you remove them, the difference stays as credit. To cancel or change the card, use “Manage subscription”.",
  "`Suscripción cancelada: la academia sigue activa hasta el ${day}.`": "`Subscription cancelled: the academy stays active until ${day}.`",
  "al mes. Próximo pago: ${day}.`": "a month. Next payment: ${day}.`",
  "al mes, IVA incluido`": "a month, VAT included`",
@@ -62,8 +61,10 @@
  "\"Pago recibido. Activando la academia…\"": "\"Payment received. Activating the academy…\"",
  "\"Academia activa. Pasa el enlace a tus alumnos.\"": "\"Academy active. Send the link to your students.\"",
  "\"El pago está hecho; la academia se activará en unos minutos (recarga la página).\"": "\"The payment went through; the academy will be active in a few minutes (reload the page).\"",
- "\"Plazas cambiadas.\"": "\"Places changed.\"",
  "`Con ${more} plazas pagas menos: ${fmtEur(more * seatPrice(OFFER.tiers, more))} al mes.`": "`With ${more} places you pay less: ${fmtEur(more * seatPrice(OFFER.tiers, more))} a month.`",
  "¿Cambiar a ${n} plazas? Pagarás ${fmtEur(n * seatPrice(OFFER.tiers, n))} al mes.": "Change to ${n} places? You’ll pay ${fmtEur(n * seatPrice(OFFER.tiers, n))} a month.",
- "¿Llevas una academia? <a href=\"#crear\">Créala en esta página</a>.": "Do you run an academy? <a href=\"#crear\">Create it on this page</a>."
+ "¿Llevas una academia? <a href=\"#crear\">Créala en esta página</a>.": "Do you run an academy? <a href=\"#crear\">Create it on this page</a>.",
+ "Al añadir plazas pagas solo lo que queda de mes: si son menos de <span id=\"small\">5 €</span>, en el recibo siguiente; si es más, ahora. Al quitarlas, la diferencia se descuenta del recibo siguiente. Para cancelar o cambiar la tarjeta, «Gestionar suscripción».": "When you add places you pay only for the rest of the month: on your next bill if it’s less than <span id=\"small\">€5</span>, or now if it’s more. When you remove them, the difference is taken off your next bill. To cancel or change the card, use “Manage subscription”.",
+ "\"Plazas cambiadas. Se ha cobrado lo que queda de mes.\"": "\"Places changed. The rest of the month has been charged.\"",
+ "\"Plazas cambiadas. La diferencia va en el recibo siguiente.\"": "\"Places changed. The difference goes on your next bill.\""
 }

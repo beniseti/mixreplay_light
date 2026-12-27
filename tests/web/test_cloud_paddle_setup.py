@@ -207,6 +207,24 @@ def test_request_never_sends_key_outside_paddle():
         raise AssertionError("debía negarse")
 
 
+def test_seats_charged_now_or_on_the_next_bill():
+    from rkbx_cloud import paddle
+    sent = []
+
+    class Reply:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self): return b'{"data": {}}'
+
+    def opener(req, timeout=None):
+        sent.append(json.loads(req.data))
+        return Reply()
+    for now in (True, False):
+        paddle.change_quantity("sandbox", "k", "sub_1", "pri_1", 7, now=now, opener=opener)
+    assert [x["proration_billing_mode"] for x in sent] == ["prorated_immediately", "prorated_next_billing_period"]
+    assert sent[0]["items"] == [{"price_id": "pri_1", "quantity": 7}]
+
+
 def test_env_file_roundtrip(tmp_path, monkeypatch):
     monkeypatch.setattr(ps.os, "environ", dict(ps.os.environ))          # `load_env_file` escribe en el entorno
     f = tmp_path / ".env"

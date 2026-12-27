@@ -80,7 +80,7 @@
       <h3>Plazas y pago</h3>
       <p id="payInfo"></p>
       <div class="row"><input id="newSeats" type="number" min="1" required inputmode="numeric" aria-label="Plazas" style="width:110px"><button>Cambiar las plazas</button><button type="button" id="portal">Gestionar suscripción</button></div>
-      <p class="hint">Al añadir plazas pagas ahora solo lo que queda de mes; al quitarlas, la diferencia queda a tu favor. Para cancelar o cambiar la tarjeta, «Gestionar suscripción».</p>
+      <p class="hint">Al añadir plazas pagas solo lo que queda de mes: si son menos de <span id="small">5 €</span>, en el recibo siguiente; si es más, ahora. Al quitarlas, la diferencia se descuenta del recibo siguiente. Para cancelar o cambiar la tarjeta, «Gestionar suscripción».</p>
     </form>
     <div class="msg" id="tMsg" role="status"></div>
   </section>
@@ -127,7 +127,7 @@ function show(a) {
   if (a.paid) {
     const day = a.renews ? new Date(a.renews).toLocaleDateString(LOCALE, {dateStyle: "long"}) : "";
     $("payInfo").textContent = a.ending ? `Suscripción cancelada: la academia sigue activa hasta el ${day}.` : `${a.seats} × ${fmtEur(seatPrice(OFFER.tiers, a.seats))} al mes. Próximo pago: ${day}.`;
-    $("newSeats").value = a.seats; $("newSeats").max = OFFER.max_seats; $("newSeats").min = Math.max(1, a.used_seats);
+    $("small").textContent = fmtEur(OFFER.small_charge_eur); $("newSeats").value = a.seats; $("newSeats").max = OFFER.max_seats; $("newSeats").min = Math.max(1, a.used_seats);
   }
   $("tInfo").textContent = a.active ? `${a.used_seats} de ${a.seats} plazas · plan ${a.plan_label} en cada cuenta${until}` : "La suscripción no está activa. Tus alumnos siguen en la lista: al volver a activarla no tienen que entrar otra vez.";
   $("invite").hidden = !a.active;
@@ -145,7 +145,7 @@ function show(a) {
 }
 async function act(box, method, path, body) {
   say($(box), "");
-  try { const d = await api(method, path, body); show(d.academy ?? null); return true; }
+  try { const d = await api(method, path, body); show(d.academy ?? null); return d; }
   catch (e) { say($(box), e.message, "err"); return false; }
 }
 function total() {
@@ -176,7 +176,8 @@ $("seatsForm").onsubmit = async (e) => {
   e.preventDefault();
   const n = Number($("newSeats").value);
   if (n === A.seats || !confirm(`¿Cambiar a ${n} plazas? Pagarás ${fmtEur(n * seatPrice(OFFER.tiers, n))} al mes.`)) return;
-  if (await act("tMsg", "POST", "/api/v1/academy/seats", {seats: n})) say($("tMsg"), "Plazas cambiadas.", "ok");
+  const d = await act("tMsg", "POST", "/api/v1/academy/seats", {seats: n});
+  if (d) say($("tMsg"), d.charged_now ? "Plazas cambiadas. Se ha cobrado lo que queda de mes." : "Plazas cambiadas. La diferencia va en el recibo siguiente.", "ok");
 };
 $("portal").onclick = async () => {
   try { location.href = (await api("POST", "/api/v1/billing/portal")).url; } catch (e) { say($("tMsg"), e.message, "err"); }

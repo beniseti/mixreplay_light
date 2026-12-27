@@ -45,6 +45,9 @@ from .settings import Settings
 log = logging.getLogger(__name__)
 
 PLANS = (NORMAL, PRO)
+# Un cambio de plazas por menos de esto va en el recibo siguiente: cada cobro suelto paga los 0,50 fijos de Paddle, y
+# por debajo de 0,65 € Paddle no cobra (decisión del usuario, 27 diciembre 2026)
+SMALL_CHARGE_EUR = 5.0
 TEACHERS = ("owner", "teacher")
 MAX_SEATS = 2000
 MAX_NOTES = 200                          # por sesión
@@ -264,7 +267,7 @@ def offer(s: Settings) -> dict:
     return {"tiers": [{"from": x.first, "price_eur": x.price_eur,
                        "off_pct": round(100 * (1 - x.price_eur / p.price_eur))} for x in tiers],
             "max_sessions": p.max_sessions, "max_session_s": p.max_session_s,
-            "max_seats": ACADEMY_MAX_SEATS, "available": _configured(s) and s.paddle_env == "production"}
+            "max_seats": ACADEMY_MAX_SEATS, "small_charge_eur": SMALL_CHARGE_EUR, "available": _configured(s) and s.paddle_env == "production"}
 
 
 def _configured(s: Settings) -> bool:
@@ -336,7 +339,16 @@ def apply_subscription(s: Settings, db: Session, user: User, sub: Subscription, 
     return f"{user.email}: academia {a.name}, {sub.status}, {seats} plazas"
 
 
-def change_seats(s: Settings, db: Session, user: User, value) -> None:
+def _due_now(s: Settings, sub: Subscription, before: int, after: int) -> float:
+    """Lo que Paddle cobraría hoy por el cambio (negativo = a favor de la academia)."""
+    left = 1.0
+    if sub.current_period_end:
+        left = min(1.0, max(0.0, (aware(sub.current_period_end) - utcnow()) / timedelta(days=30)))
+    return left * (after * academy_tier(s, after).price_eur - before * academy_tier(s, before).price_eur)
+
+
+def change_seats(s: Settings, db: Session, user: User, value) -> bool:
+    """→ si la diferencia se cobra ahora (si no, va en el recibo siguiente)."""
     found = membership(db, user)
     if found is None or found[0].role != "owner":
         raise ServiceError(403, "Solo la cuenta que gestiona la academia puede hacer esto")
@@ -349,14 +361,15 @@ def change_seats(s: Settings, db: Session, user: User, value) -> None:
                                 "«Gestionar suscripción» para cambiar las plazas.")
     _fits(db, a, seats)
     if seats == a.seats:
-        return
+        return False
     # sin salir de su tramo conserva su precio, aunque el de la web haya cambiado
     tier = academy_tier(s, seats)
     price = sub.price_ids[0] if tier == academy_tier(s, a.seats) else tier.paddle_price_id
     if not price:
         raise ServiceError(409, "Esta academia no se paga en la web")
+    now = _due_now(s, sub, a.seats, seats) >= SMALL_CHARGE_EUR
     try:
-        res = paddle.change_quantity(s.paddle_env, s.paddle_api_key, sub.id, price, seats)
+        res = paddle.change_quantity(s.paddle_env, s.paddle_api_key, sub.id, price, seats, now=now)
     except Exception as e:  # noqa: BLE001
         if "declined" in f"{e} {getattr(e, 'code', '')}".lower():
             raise ServiceError(402, "Tu banco ha rechazado el cobro de la diferencia. Revisa el método de pago en "
@@ -367,6 +380,7 @@ def change_seats(s: Settings, db: Session, user: User, value) -> None:
     if data and data.get("id") == sub.id:          # sin esperar al aviso
         service._apply_subscription(s, db, data, utcnow())
     db.commit()
+    return now
 
 
 def monthly_income(s: Settings, db: Session) -> float:
@@ -621,12 +635,12 @@ def register(app: FastAPI, auth: Callable, require_confirmed: Callable, limit: C
 
     @app.post("/api/v1/academy/seats")
     async def seats_route(request: Request):
-        limit(request, "academy_seats", 10, 600)
+        limit(request, "academy_seats", 20, 600)
         data = await body_json(request)
         with Session_() as db:
             user = auth(request, db)
-            change_seats(s, db, user, data.get("seats"))
-            return {"academy": info(s, db, user)}
+            now = change_seats(s, db, user, data.get("seats"))
+            return {"academy": info(s, db, user), "charged_now": now}
 
     @app.post("/api/v1/academy/join")
     async def join_route(request: Request):
