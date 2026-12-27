@@ -144,7 +144,9 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
             html = i18n.translate_html(src.read_text(encoding="utf-8"),
                                        i18n.load_pairs(WEB / "i18n" / f"{src.stem}.en.json"))
         html = html.replace("{{LANGS}}", i18n.lang_switch(here(request)))
-        if "{{TOP}}" in html:                           # guías de Mixlight: su cabecera
+        icons = ICON_LINKS
+        if "{{TOP}}" in html:                           # guías de Mixlight: su cabecera y su icono
+            icons = mixlight.ICON_LINKS
             html = html.replace("{{TOP}}", mixlight.top_bar(here(request), s.brand_name))
         for k, v in (values or {}).items():
             html = html.replace("{{" + k + "}}", v)
@@ -152,7 +154,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
             html = seo.tag(html, s, i18n.es_url(here(request)), kind, extra)
         if noindex:      # textos legales con los datos del titular: fuera de los buscadores (usuario)
             html = html.replace("<head>", '<head>\n<meta name="robots" content="noindex, nofollow">', 1)
-        html = html.replace("</head>", ICON_LINKS + i18n.LOGOUT + "</head>", 1)
+        html = html.replace("</head>", icons + i18n.LOGOUT + "</head>", 1)
         resp = HTMLResponse(html.replace("{{BRAND}}", escape(s.brand_name)), status_code=status)
         resp.headers["Content-Language"] = i18n.current()
         if noindex:

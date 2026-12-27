@@ -4,7 +4,7 @@
 La de MixReplay es una captura de la vista previa de su portada; la de Mixlight, una foto de la escena 3D
 (``cloud/tools/social/mixlight_drop.jpg``, de la campaña). Repetir si cambian la portada o los textos.
 
-    python cloud/tools/make_social_cards.py      (necesita playwright con Chromium y las dependencias de cloud/)
+    python cloud/tools/make_social_cards.py [mixreplay|mixlight]      (necesita playwright con Chromium y las dependencias de cloud/)
 """
 
 from __future__ import annotations
@@ -39,7 +39,11 @@ def card(product: str, title: str, sub: str, note: str, picture: str) -> str:
     font = "".join(f"@font-face{{font-family:Geist;font-weight:{w};src:url({data_uri((FONTS / f'Geist-{n}.woff2').read_bytes(), 'font/woff2')})}}"
                    for w, n in ((400, "Regular"), (600, "SemiBold")))
     name, a, b = LOGO[product]
-    bars = "".join(f'<i style="height:{h}px;background:{c}"></i>' for h, c in ((14, a), (30, a), (22, b), (10, b)))
+    if product == "mixlight":
+        logo = data_uri((ROOT / "src/rkbx_lights/web/logo.svg").read_bytes(), "image/svg+xml")
+        bars = f'<b style="width:42px;height:30px;background:url({logo}) center/contain no-repeat"></b>'
+    else:
+        bars = "".join(f'<i style="height:{h}px;background:{c}"></i>' for h, c in ((14, a), (30, a), (22, b), (10, b)))
     pic = ("left:560px;top:95px;width:720px;border:1px solid #2A2A2F;border-radius:12px" if product == "mixreplay"
            else "right:0;top:0;height:100%;width:640px;object-fit:cover;object-position:50% 60%")
     return f"""<!doctype html><meta charset="utf-8"><style>{font}
@@ -78,11 +82,14 @@ def serve(folder: str):
 
 def main() -> None:
     from playwright.sync_api import sync_playwright
+    only = sys.argv[1:] or ["mixreplay", "mixlight"]
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder, sync_playwright() as pw:
         server, base = serve(folder)
         browser = pw.chromium.launch()
         shots = {"mixlight": data_uri((ROOT / "cloud/tools/social/mixlight_drop.jpg").read_bytes(), "image/jpeg")}
         for (product, lang), (title, sub, note) in TEXTS.items():
+            if product not in only:
+                continue
             if product == "mixreplay":
                 p = browser.new_page(viewport={"width": 1440, "height": 900}, device_scale_factor=2, locale=lang)
                 p.goto(f"{base}{'/en' if lang == 'en' else ''}/?web=1", wait_until="networkidle")

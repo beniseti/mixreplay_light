@@ -44,8 +44,6 @@ log = logging.getLogger(__name__)
 WEB = Path(__file__).with_name("web")
 MAX_BODY = 256_000          # un montaje de 32 tiras ocupa unos pocos KB
 MAX_QUOTES_PER_USER = 50
-ICON_LINKS = ('<link rel="icon" href="/favicon.ico" sizes="any">'
-              '<link rel="icon" type="image/png" href="/static/icon.png">\n')
 
 
 # ------------------------------------------------------------------ base de datos
@@ -272,7 +270,7 @@ def register(app: FastAPI) -> None:
         src = WEB / name
         html = i18n.translate_html(src.read_text(encoding="utf-8"),
                                    i18n.load_pairs(WEB / "i18n" / f"{src.stem}.en.json"))
-        from .mixlight import top_bar
+        from .mixlight import ICON_LINKS, top_bar
         html = html.replace("{{TOP}}", top_bar(i18n.prefix() + request.url.path, s.brand_name))
         if noindex:
             html = html.replace("<head>", '<head>\n<meta name="robots" content="noindex, nofollow">', 1)

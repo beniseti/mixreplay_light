@@ -38,7 +38,7 @@ el código: `$env:RKBX_EDITION="mixlight"; python -m rkbx_practice ui`.
 - `installer.iss` (Inno Setup): un solo archivo; `ISCC /DEdition=<edición>` da cada instalador.
   Los `Guid` **no deben cambiar** entre versiones. Al instalar se borra `addons\lights` (el antiguo
   complemento de luces, que taparía al Mixlight incluido).
-- `make_icon.py`: iconos (`app.ico` de MixReplay, `app_mixlight.ico` en magenta).
+- `make_icon.py`: iconos (`app.ico` de MixReplay, `app_mixlight.ico` con los dos haces de Mixlight) y los PNG de sus páginas web).
 
 ## Dónde guarda las cosas la app instalada
 

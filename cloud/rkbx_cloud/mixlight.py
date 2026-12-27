@@ -135,7 +135,11 @@ def lang_switch(here: str) -> str:
     return '<nav class="ml-langs" aria-label="Idioma / Language">' + "".join(items) + "</nav>"
 
 
-LOGO = '<span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Mixlight'
+LOGO = '<span class="mark" aria-hidden="true"></span>Mixlight'
+# Icono de la pestaña de todas las páginas de Mixlight (packaging/make_icon.py hace los PNG)
+ICON_LINKS = (f'<link rel="icon" type="image/svg+xml" href="{BASE}/static/mixlight-icon.svg">'
+              f'<link rel="icon" type="image/png" href="{BASE}/static/mixlight-icon.png">'
+              f'<link rel="apple-touch-icon" href="{BASE}/static/mixlight-touch-icon.png">\n')
 # Menú de la cabecera común: (dirección tras /mixlight/, texto)
 MENU = (("", "Inicio"), ("vista-previa/", "Vista previa"), ("escenario/", "Configurador"), ("prueba/", "Con tu sesión"),
         ("tienda/", "Controlador"), ("clubs/", "Clubs"))
@@ -165,7 +169,7 @@ def top_bar(here: str, brand: str, wide: bool = False) -> str:
 
 
 def _send(html: str, status: int = 200) -> HTMLResponse:
-    resp = HTMLResponse(html.replace("</head>", i18n.LOGOUT + "</head>", 1), status_code=status)
+    resp = HTMLResponse(html.replace("</head>", ICON_LINKS + i18n.LOGOUT + "</head>", 1), status_code=status)
     resp.headers["Content-Language"] = i18n.current()
     return resp
 

@@ -31,8 +31,13 @@ function mount() {
     const logo = document.createElement("a");
     logo.className = "ml-logo brand";
     logo.href = "../" + (tk ? `?t=${encodeURIComponent(tk)}` : "");
-    logo.innerHTML = '<span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Mixlight';
+    logo.innerHTML = '<span class="mark" aria-hidden="true"></span>Mixlight';
     own.replaceWith(logo);
+  }
+  if (!document.querySelector('link[rel~="icon"]')) {          // en la web lo pone el servidor
+    const icon = document.createElement("link");
+    icon.rel = "icon"; icon.type = "image/svg+xml"; icon.href = "../static/mixlight-icon.svg";
+    document.head.append(icon);
   }
   const en = (document.documentElement.lang || lang0).startsWith("en");
   let nav = document.querySelector(".ml-nav");

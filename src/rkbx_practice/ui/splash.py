@@ -5,7 +5,8 @@ Ventana sin marco con el fondo de la web (grafito liso): las cuatro barras del l
 una tras otra, se mueven como un ecualizador mientras se carga la biblioteca de Rekordbox, el nombre
 aparece letra a letra y abajo corre una línea clara. Al terminar la carga (y como pronto
 `MIN_SHOW_S` después de empezar) las barras vuelven a la forma del logo, la ventana se funde y se
-abre la pantalla de inicio (o la ventana principal si no hace falta cuenta).
+abre la pantalla de inicio (o la ventana principal si no hace falta cuenta). En Mixlight, en lugar de
+las barras, los dos haces del logo bajan y su luz sube y baja despacio.
 
 La carga de la biblioteca va en un hilo para que la animación no se congele. Se desactiva con
 `ui.splash: false` o la variable `RKBX_NO_SPLASH=1`.
@@ -25,8 +26,8 @@ from PySide6.QtWidgets import QApplication
 
 from . import theme
 from .i18n import tr
-from .neon import LogoMark, NeonBackground
-from ..branding import APP_NAME, APP_VERSION
+from .neon import LogoMark, NeonBackground, paint_beams
+from ..branding import APP_NAME, APP_VERSION, is_mixlight
 
 MIN_SHOW_S = 1.8        # lo que dura como poco (la animación completa de entrada)
 SETTLE_S = 0.45         # las barras vuelven a la forma del logo
@@ -113,6 +114,15 @@ class Splash(NeonBackground):
             out.append(frac * grow * level)
         return out
 
+    def _beam_levels(self, t: float) -> tuple[float, float, float]:
+        """Mixlight: cuánto han bajado los haces y la luz de cada uno (se turnan, sin apagarse)."""
+        grow = _ease_out(t / 0.7)
+        k = _ease_out((t - 0.7) / 0.4) if t > 0.7 else 0.0
+        if self._done_at is not None and t > self._done_at:          # vuelta al logo
+            k *= 1.0 - _ease_out((t - self._done_at) / SETTLE_S)
+        wave = 0.5 + 0.5 * math.sin((t - 0.7) * 3.2)
+        return grow, 1.0 - 0.55 * k * wave, 1.0 - 0.55 * k * (1.0 - wave)
+
     def paintEvent(self, ev) -> None:  # noqa: N802 (Qt)
         super().paintEvent(ev)
         t = self.elapsed()
@@ -128,12 +138,15 @@ class Splash(NeonBackground):
         p.setBrush(Qt.NoBrush)
         p.drawRect(QRectF(0.5, 0.5, w - 1, h - 1))
 
-        # Barras del logo (planas, sin halo: diseño «Cabina»)
+        # Logo (plano, sin halo: diseño «Cabina»)
         bar_h, bar_w, gap = 78.0, 13.0, 10.0
         total = 4 * bar_w + 3 * gap
         x0, cy = (w - total) / 2, h * 0.36
         p.setPen(Qt.NoPen)
-        for i, ((_, which), frac) in enumerate(zip(LogoMark.BARS, self._bar_fracs(t))):
+        if is_mixlight():
+            grow, left, right = self._beam_levels(t)
+            paint_beams(p, QRectF(0, cy - bar_h / 2, w, bar_h), left, right, grow)
+        for i, ((_, which), frac) in enumerate(zip(LogoMark.BARS, () if is_mixlight() else self._bar_fracs(t))):
             c = QColor(cyan if which == "cyan" else pink)
             bh = max(0.0, bar_h * frac)
             if bh < bar_w:                      # aún no ha crecido: nada (ni halo plano)

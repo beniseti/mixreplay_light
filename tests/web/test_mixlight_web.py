@@ -206,6 +206,8 @@ def test_every_page_has_the_logo_and_a_way_home(client):
             html = client.get(f"{pre}/mixlight/{p}").text
             assert html.count('class="ml-bar') == 1 and "{{" not in html, (pre, p)
             assert f'<a class="ml-logo" href="{pre}/mixlight/"' in html, (pre, p)
+            assert html.count('href="/mixlight/static/mixlight-icon.svg"') == 1, (pre, p)     # su icono, no el de MixReplay
+            assert 'href="/favicon.ico"' not in html, (pre, p)
             assert f'<a class="other" href="{pre}/?web=1">' in html, (pre, p)       # con sesión, «/» lleva a /r/
             if current is not None:
                 assert f'href="{pre}/mixlight/{current}" aria-current="page"' in html, (pre, p)
