@@ -11,6 +11,7 @@ opción nueva en la tienda necesita aquí su prueba (:func:`_order_tests`).
 from __future__ import annotations
 
 import math
+import re
 from html import escape
 
 from . import print_plan
@@ -126,11 +127,11 @@ def _folder(piece: str) -> str:
     """Dónde está el STL de una pieza, dentro de ``stl_luces``."""
     if piece.startswith(("letra_", "difusor_")) and piece.count("_") == 1:
         return "letras"
-    if piece.startswith("manguito_") and piece != "manguito_union":
-        return "manguitos_curvas/modulos_15cm"
-    if piece.startswith("difusor_solape") and "curva90" not in piece:
-        return "modulos_led_15cm/3_difusores"
-    return "modulos_led_15cm/2_estructura"
+    kinds = {"difusor": "3_difusores", "embellecedor": "4_embellecedores", "gancho": "5_ganchos", "tapon": "6_tapones"}
+    sub = "1_base" if piece.startswith("vertical_base") else kinds.get(piece.split("_")[0], "2_modulos")
+    if m := re.fullmatch(r"embellecedor_union_(\w+?)_a_(\w+)", piece):
+        sub += "" if m[1] == m[2] == "recto" else f"/uniones_desde_{m[1]}"
+    return "juego_actual_15cm/" + sub
 
 
 def _printing(layout, result: dict) -> list[dict]:
@@ -140,10 +141,13 @@ def _printing(layout, result: dict) -> list[dict]:
     black, white = plan["grams"] - plan["diffuser_grams"], plan["diffuser_grams"]
     texts = [r["text"] for r in result["strips"] if r["shape"] == "text"]
     how = [f"{plan['printer']}, perfil «{plan['preset']}» y {plan['filament']}, sin cambiar nada.",
+           f"Los difusores B, aparte: perfil «{plan['diffuser_preset']}» y relleno al {plan['diffuser_infill'][:-1]} % (Bambu Studio "
+           "pide cambiar el patrón: di que sí), con la cara lisa sobre la cama.",
            f"Estructura: {num(black, 0)} g. Difusores, en PLA blanco: {num(white, 0)} g.",
            "Deja cada pieza como sale del STL, sin girarla ni ponerle soportes: así están calculados los tiempos.",
-           "Si estrenas filamento, imprime antes «modulos_led_15cm/1_probar_primero/prueba_junta_solapada.stl» y dos "
-           "módulos, y comprueba que encajan con clic y que el difusor entra."]
+           "Si estrenas filamento, imprime antes dos módulos rectos, un «difusor_B_recto» y un "
+           "«embellecedor_union_recto_a_recto», y comprueba que todo encaja con clic y que el difusor entra.",
+           "No mezcles piezas de juegos anteriores: los difusores B no casan con los de antes."]
     if texts:
         how.append("Las letras se generan con: " + " y ".join(f'python -m rkbx_practice lights stl --letras "{t}"' for t in texts))
     out = [_section(f"Piezas que hay que imprimir: {plan['qty']} · {print_plan.duration(plan['minutes'])} · {num(plan['grams'])} g",
@@ -326,7 +330,8 @@ def _order_tests(strips: list[dict], rows: list[tuple[dict, dict, int]], result:
         items.append(f"Son más de {OWN_WIFI_BOARDS} controladores: hace falta un router. Pruébalo con el PC conectado por cable.")
     # Montaje: también en los pedidos de solo perfiles
     if bars := pick(lambda r: r["printed"] and r["shape"] != "text"):
-        items.append(f"Barras de {_listed(bars)}: montadas enteras antes de embalar. Las uniones hacen clic, los manguitos entran y el difusor "
+        items.append(f"Barras de {_listed(bars)}: montadas enteras antes de embalar. Las uniones hacen clic, cada embellecedor encaja con el cable "
+                     "debajo y el difusor "
                      "desliza sin forzar.")
     if closed := pick(lambda r: r["shape"] in ("circle", "rect")):
         items.append(f"Formas cerradas ({_listed(closed)}): se cierran sin torcerse y quedan planas sobre la mesa.")
@@ -351,7 +356,7 @@ def _packing(rows, result: dict) -> list[dict]:
         f"{_n(n, 'controlador', 'controladores')} y {_n(sum(bool(c.get('psu_watts')) for c in result['controllers']), 'fuente', 'fuentes')}, "
         "con sus cables de red.",
         f"{_n(len(rows), 'tira', 'tiras')} con sus cables y etiquetadas: controlador y salida (por ejemplo, «1 · TIRA 2»).",
-        "Las piezas impresas contadas, con los manguitos y los ganchos.",
+        "Las piezas impresas contadas, con los embellecedores, las guías del cable y los ganchos.",
         "Los valores medidos, apuntados y guardados con el pedido."])]
 
 

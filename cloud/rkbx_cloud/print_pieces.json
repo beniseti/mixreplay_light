@@ -2,35 +2,33 @@
  "printer": "Bambu Lab A1 mini",
  "preset": "0.20mm Standard",
  "filament": "Bambu PLA Basic",
- "sliced": "2026-12-25",
+ "diffuser_preset": "0.16mm Optimal",
+ "diffuser_infill": "100%",
+ "sliced": "2026-12-27",
  "plate_min": 0.9,
  "pieces": {
-  "Difusor_con_enganche_lateral_y_curva_central": {
-   "min": 7.3,
-   "g": 2.6
+  "curva22_derecha_cable_v2": {
+   "min": 40.2,
+   "g": 20.7
   },
-  "curva22_derecha": {
-   "min": 36.6,
-   "g": 20.9
+  "curva22_izquierda_cable_v2": {
+   "min": 40.2,
+   "g": 20.7
   },
-  "curva22_izquierda": {
-   "min": 36.8,
-   "g": 20.9
+  "curva45_derecha_cable_v2": {
+   "min": 40.9,
+   "g": 20.7
   },
-  "curva45_derecha": {
-   "min": 37.7,
-   "g": 20.9
+  "curva45_izquierda_cable_v2": {
+   "min": 40.8,
+   "g": 20.7
   },
-  "curva45_izquierda": {
-   "min": 37.6,
-   "g": 20.9
-  },
-  "curva90_derecha": {
-   "min": 38.7,
+  "curva90_derecha_cable_v2": {
+   "min": 40.8,
    "g": 21.1
   },
-  "curva90_izquierda": {
-   "min": 38.9,
+  "curva90_izquierda_cable_v2": {
+   "min": 40.8,
    "g": 21.1
   },
   "difusor_0": {
@@ -80,6 +78,70 @@
   "difusor_B": {
    "min": 29.4,
    "g": 17.4
+  },
+  "difusor_B_curva22_derecha": {
+   "min": 20.0,
+   "g": 7.1
+  },
+  "difusor_B_curva22_izquierda": {
+   "min": 20.3,
+   "g": 7.1
+  },
+  "difusor_B_curva45_derecha": {
+   "min": 20.5,
+   "g": 7.1
+  },
+  "difusor_B_curva45_izquierda": {
+   "min": 20.6,
+   "g": 7.1
+  },
+  "difusor_B_curva90_derecha": {
+   "min": 20.5,
+   "g": 7.1
+  },
+  "difusor_B_curva90_izquierda": {
+   "min": 20.2,
+   "g": 7.1
+  },
+  "difusor_B_esquina90_derecha_hueco": {
+   "min": 10.3,
+   "g": 3.6
+  },
+  "difusor_B_esquina90_derecha_macho": {
+   "min": 10.3,
+   "g": 3.6
+  },
+  "difusor_B_esquina90_izquierda_hueco": {
+   "min": 10.2,
+   "g": 3.6
+  },
+  "difusor_B_esquina90_izquierda_macho": {
+   "min": 10.2,
+   "g": 3.6
+  },
+  "difusor_B_medio": {
+   "min": 10.2,
+   "g": 3.6
+  },
+  "difusor_B_medio_base": {
+   "min": 5.6,
+   "g": 2.0
+  },
+  "difusor_B_medio_final": {
+   "min": 10.0,
+   "g": 3.5
+  },
+  "difusor_B_recto": {
+   "min": 19.8,
+   "g": 7.0
+  },
+  "difusor_B_zigzag_A": {
+   "min": 11.7,
+   "g": 4.0
+  },
+  "difusor_B_zigzag_B": {
+   "min": 11.6,
+   "g": 4.0
   },
   "difusor_C": {
    "min": 24.7,
@@ -189,93 +251,361 @@
    "min": 18.6,
    "g": 9.5
   },
-  "difusor_solape_curva22_derecha": {
-   "min": 7.0,
-   "g": 2.5
+  "embellecedor_guia": {
+   "min": 4.3,
+   "g": 1.1
   },
-  "difusor_solape_curva22_izquierda": {
-   "min": 7.0,
-   "g": 2.5
+  "embellecedor_union_22der_a_22der": {
+   "min": 12.9,
+   "g": 5.2
   },
-  "difusor_solape_curva45_derecha": {
-   "min": 7.3,
-   "g": 2.5
+  "embellecedor_union_22der_a_22izq": {
+   "min": 12.8,
+   "g": 5.2
   },
-  "difusor_solape_curva45_izquierda": {
-   "min": 7.4,
-   "g": 2.5
+  "embellecedor_union_22der_a_45der": {
+   "min": 12.9,
+   "g": 5.2
   },
-  "difusor_solape_curva90_derecha": {
-   "min": 7.3,
-   "g": 2.5
+  "embellecedor_union_22der_a_45izq": {
+   "min": 12.9,
+   "g": 5.2
   },
-  "difusor_solape_curva90_izquierda": {
-   "min": 7.4,
-   "g": 2.5
+  "embellecedor_union_22der_a_90der": {
+   "min": 12.8,
+   "g": 5.2
   },
-  "difusor_solape_esquina90_derecha_hueco": {
-   "min": 3.5,
-   "g": 1.3
+  "embellecedor_union_22der_a_90izq": {
+   "min": 12.7,
+   "g": 5.2
   },
-  "difusor_solape_esquina90_derecha_macho": {
-   "min": 3.6,
-   "g": 1.3
+  "embellecedor_union_22der_a_recto": {
+   "min": 12.8,
+   "g": 5.2
   },
-  "difusor_solape_esquina90_izquierda_hueco": {
-   "min": 3.5,
-   "g": 1.3
+  "embellecedor_union_22der_a_zag": {
+   "min": 12.9,
+   "g": 5.2
   },
-  "difusor_solape_esquina90_izquierda_macho": {
-   "min": 3.6,
-   "g": 1.3
+  "embellecedor_union_22der_a_zig": {
+   "min": 12.8,
+   "g": 5.2
   },
-  "difusor_solape_medio": {
-   "min": 3.5,
-   "g": 1.3
+  "embellecedor_union_22izq_a_22der": {
+   "min": 12.9,
+   "g": 5.2
   },
-  "difusor_solape_medio_final": {
-   "min": 3.5,
-   "g": 1.3
+  "embellecedor_union_22izq_a_22izq": {
+   "min": 13.1,
+   "g": 5.2
   },
-  "difusor_solape_recto": {
-   "min": 7.0,
-   "g": 2.5
+  "embellecedor_union_22izq_a_45der": {
+   "min": 12.9,
+   "g": 5.2
   },
-  "difusor_zigzag_A": {
-   "min": 4.0,
-   "g": 1.4
+  "embellecedor_union_22izq_a_45izq": {
+   "min": 12.9,
+   "g": 5.2
   },
-  "difusor_zigzag_B": {
-   "min": 4.1,
-   "g": 1.4
+  "embellecedor_union_22izq_a_90der": {
+   "min": 12.8,
+   "g": 5.2
   },
-  "esquina90_derecha": {
-   "min": 35.5,
-   "g": 20.6
+  "embellecedor_union_22izq_a_90izq": {
+   "min": 12.9,
+   "g": 5.2
   },
-  "esquina90_izquierda": {
-   "min": 35.3,
-   "g": 20.6
+  "embellecedor_union_22izq_a_recto": {
+   "min": 12.7,
+   "g": 5.2
   },
-  "gancho": {
-   "min": 5.1,
-   "g": 2.8
+  "embellecedor_union_22izq_a_zag": {
+   "min": 12.8,
+   "g": 5.2
   },
-  "gancho_bridas": {
-   "min": 11.5,
-   "g": 6.1
+  "embellecedor_union_22izq_a_zig": {
+   "min": 12.8,
+   "g": 5.2
   },
-  "gancho_inclinable_15": {
-   "min": 7.2,
-   "g": 3.6
+  "embellecedor_union_45der_a_22der": {
+   "min": 13.0,
+   "g": 5.2
   },
-  "gancho_inclinable_30": {
-   "min": 9.6,
-   "g": 5.0
+  "embellecedor_union_45der_a_22izq": {
+   "min": 13.0,
+   "g": 5.2
   },
-  "gancho_inclinable_45": {
-   "min": 10.5,
-   "g": 5.7
+  "embellecedor_union_45der_a_45der": {
+   "min": 12.9,
+   "g": 5.2
+  },
+  "embellecedor_union_45der_a_45izq": {
+   "min": 13.0,
+   "g": 5.2
+  },
+  "embellecedor_union_45der_a_90der": {
+   "min": 12.8,
+   "g": 5.2
+  },
+  "embellecedor_union_45der_a_90izq": {
+   "min": 12.9,
+   "g": 5.2
+  },
+  "embellecedor_union_45der_a_recto": {
+   "min": 12.8,
+   "g": 5.2
+  },
+  "embellecedor_union_45der_a_zag": {
+   "min": 12.8,
+   "g": 5.2
+  },
+  "embellecedor_union_45der_a_zig": {
+   "min": 12.9,
+   "g": 5.2
+  },
+  "embellecedor_union_45izq_a_22der": {
+   "min": 13.0,
+   "g": 5.2
+  },
+  "embellecedor_union_45izq_a_22izq": {
+   "min": 13.0,
+   "g": 5.2
+  },
+  "embellecedor_union_45izq_a_45der": {
+   "min": 12.9,
+   "g": 5.2
+  },
+  "embellecedor_union_45izq_a_45izq": {
+   "min": 12.8,
+   "g": 5.2
+  },
+  "embellecedor_union_45izq_a_90der": {
+   "min": 12.9,
+   "g": 5.2
+  },
+  "embellecedor_union_45izq_a_90izq": {
+   "min": 12.7,
+   "g": 5.2
+  },
+  "embellecedor_union_45izq_a_recto": {
+   "min": 12.9,
+   "g": 5.2
+  },
+  "embellecedor_union_45izq_a_zag": {
+   "min": 12.9,
+   "g": 5.2
+  },
+  "embellecedor_union_45izq_a_zig": {
+   "min": 12.7,
+   "g": 5.2
+  },
+  "embellecedor_union_90der_a_22der": {
+   "min": 12.9,
+   "g": 5.2
+  },
+  "embellecedor_union_90der_a_22izq": {
+   "min": 12.8,
+   "g": 5.2
+  },
+  "embellecedor_union_90der_a_45der": {
+   "min": 12.9,
+   "g": 5.2
+  },
+  "embellecedor_union_90der_a_45izq": {
+   "min": 13.0,
+   "g": 5.2
+  },
+  "embellecedor_union_90der_a_90der": {
+   "min": 12.8,
+   "g": 5.2
+  },
+  "embellecedor_union_90der_a_90izq": {
+   "min": 12.9,
+   "g": 5.2
+  },
+  "embellecedor_union_90der_a_recto": {
+   "min": 12.6,
+   "g": 5.2
+  },
+  "embellecedor_union_90der_a_zag": {
+   "min": 12.9,
+   "g": 5.2
+  },
+  "embellecedor_union_90der_a_zig": {
+   "min": 12.8,
+   "g": 5.2
+  },
+  "embellecedor_union_90izq_a_22der": {
+   "min": 12.9,
+   "g": 5.2
+  },
+  "embellecedor_union_90izq_a_22izq": {
+   "min": 12.8,
+   "g": 5.2
+  },
+  "embellecedor_union_90izq_a_45der": {
+   "min": 12.7,
+   "g": 5.2
+  },
+  "embellecedor_union_90izq_a_45izq": {
+   "min": 12.8,
+   "g": 5.2
+  },
+  "embellecedor_union_90izq_a_90der": {
+   "min": 12.9,
+   "g": 5.2
+  },
+  "embellecedor_union_90izq_a_90izq": {
+   "min": 12.7,
+   "g": 5.2
+  },
+  "embellecedor_union_90izq_a_recto": {
+   "min": 12.8,
+   "g": 5.2
+  },
+  "embellecedor_union_90izq_a_zag": {
+   "min": 12.9,
+   "g": 5.2
+  },
+  "embellecedor_union_90izq_a_zig": {
+   "min": 12.9,
+   "g": 5.2
+  },
+  "embellecedor_union_recto_a_22der": {
+   "min": 12.8,
+   "g": 5.2
+  },
+  "embellecedor_union_recto_a_22izq": {
+   "min": 12.7,
+   "g": 5.2
+  },
+  "embellecedor_union_recto_a_45der": {
+   "min": 12.8,
+   "g": 5.2
+  },
+  "embellecedor_union_recto_a_45izq": {
+   "min": 12.7,
+   "g": 5.2
+  },
+  "embellecedor_union_recto_a_90der": {
+   "min": 12.7,
+   "g": 5.2
+  },
+  "embellecedor_union_recto_a_90izq": {
+   "min": 12.7,
+   "g": 5.2
+  },
+  "embellecedor_union_recto_a_recto": {
+   "min": 12.6,
+   "g": 5.3
+  },
+  "embellecedor_union_recto_a_zag": {
+   "min": 12.8,
+   "g": 5.2
+  },
+  "embellecedor_union_recto_a_zig": {
+   "min": 12.8,
+   "g": 5.2
+  },
+  "embellecedor_union_zag_a_22der": {
+   "min": 12.8,
+   "g": 5.2
+  },
+  "embellecedor_union_zag_a_22izq": {
+   "min": 12.9,
+   "g": 5.2
+  },
+  "embellecedor_union_zag_a_45der": {
+   "min": 12.8,
+   "g": 5.2
+  },
+  "embellecedor_union_zag_a_45izq": {
+   "min": 13.1,
+   "g": 5.2
+  },
+  "embellecedor_union_zag_a_90der": {
+   "min": 12.8,
+   "g": 5.2
+  },
+  "embellecedor_union_zag_a_90izq": {
+   "min": 12.9,
+   "g": 5.2
+  },
+  "embellecedor_union_zag_a_recto": {
+   "min": 12.7,
+   "g": 5.2
+  },
+  "embellecedor_union_zag_a_zag": {
+   "min": 12.9,
+   "g": 5.2
+  },
+  "embellecedor_union_zag_a_zig": {
+   "min": 12.8,
+   "g": 5.2
+  },
+  "embellecedor_union_zig_a_22der": {
+   "min": 12.8,
+   "g": 5.2
+  },
+  "embellecedor_union_zig_a_22izq": {
+   "min": 12.8,
+   "g": 5.2
+  },
+  "embellecedor_union_zig_a_45der": {
+   "min": 12.9,
+   "g": 5.2
+  },
+  "embellecedor_union_zig_a_45izq": {
+   "min": 12.8,
+   "g": 5.2
+  },
+  "embellecedor_union_zig_a_90der": {
+   "min": 12.8,
+   "g": 5.2
+  },
+  "embellecedor_union_zig_a_90izq": {
+   "min": 12.7,
+   "g": 5.2
+  },
+  "embellecedor_union_zig_a_recto": {
+   "min": 12.8,
+   "g": 5.2
+  },
+  "embellecedor_union_zig_a_zag": {
+   "min": 12.9,
+   "g": 5.2
+  },
+  "embellecedor_union_zig_a_zig": {
+   "min": 12.8,
+   "g": 5.2
+  },
+  "esquina90_derecha_cable_v2": {
+   "min": 38.7,
+   "g": 20.5
+  },
+  "esquina90_izquierda_cable_v2": {
+   "min": 38.3,
+   "g": 20.4
+  },
+  "gancho_bridas_cable": {
+   "min": 13.8,
+   "g": 7.1
+  },
+  "gancho_cable": {
+   "min": 6.7,
+   "g": 3.4
+  },
+  "gancho_inclinable_15_cable": {
+   "min": 8.5,
+   "g": 4.2
+  },
+  "gancho_inclinable_30_cable": {
+   "min": 10.6,
+   "g": 5.4
+  },
+  "gancho_inclinable_45_cable": {
+   "min": 12.2,
+   "g": 6.8
   },
   "letra_0": {
    "min": 74.8,
@@ -433,225 +763,33 @@
    "min": 63.2,
    "g": 40.7
   },
-  "manguito_22der_a_22der": {
-   "min": 30.9,
-   "g": 9.2
-  },
-  "manguito_22der_a_22izq": {
-   "min": 30.1,
-   "g": 9.2
-  },
-  "manguito_22der_a_45der": {
-   "min": 31.1,
-   "g": 9.1
-  },
-  "manguito_22der_a_45izq": {
-   "min": 30.5,
-   "g": 9.3
-  },
-  "manguito_22der_a_90der": {
-   "min": 31.5,
-   "g": 9.0
-  },
-  "manguito_22der_a_90izq": {
-   "min": 31.3,
-   "g": 9.2
-  },
-  "manguito_22izq_a_22der": {
-   "min": 30.1,
-   "g": 9.2
-  },
-  "manguito_22izq_a_22izq": {
-   "min": 30.7,
-   "g": 9.2
-  },
-  "manguito_22izq_a_45der": {
-   "min": 30.5,
-   "g": 9.2
-  },
-  "manguito_22izq_a_45izq": {
-   "min": 31.0,
-   "g": 9.2
-  },
-  "manguito_22izq_a_90der": {
-   "min": 31.4,
-   "g": 9.2
-  },
-  "manguito_22izq_a_90izq": {
-   "min": 31.5,
-   "g": 9.1
-  },
-  "manguito_45der_a_22der": {
-   "min": 31.1,
-   "g": 9.1
-  },
-  "manguito_45der_a_22izq": {
-   "min": 30.4,
-   "g": 9.1
-  },
-  "manguito_45der_a_45der": {
-   "min": 31.3,
-   "g": 9.0
-  },
-  "manguito_45der_a_45izq": {
-   "min": 29.9,
-   "g": 9.1
-  },
-  "manguito_45der_a_90der": {
-   "min": 31.7,
-   "g": 9.1
-  },
-  "manguito_45der_a_90izq": {
-   "min": 30.7,
-   "g": 9.2
-  },
-  "manguito_45izq_a_22der": {
-   "min": 30.3,
-   "g": 9.1
-  },
-  "manguito_45izq_a_22izq": {
-   "min": 31.0,
-   "g": 9.1
-  },
-  "manguito_45izq_a_45der": {
-   "min": 29.9,
-   "g": 9.1
-  },
-  "manguito_45izq_a_45izq": {
-   "min": 31.2,
-   "g": 9.1
-  },
-  "manguito_45izq_a_90der": {
-   "min": 30.8,
-   "g": 9.2
-  },
-  "manguito_45izq_a_90izq": {
-   "min": 31.6,
-   "g": 9.1
-  },
-  "manguito_90der_a_22der": {
-   "min": 31.1,
-   "g": 9.0
-  },
-  "manguito_90der_a_22izq": {
-   "min": 30.6,
-   "g": 9.0
-  },
-  "manguito_90der_a_45der": {
-   "min": 31.3,
-   "g": 9.1
-  },
-  "manguito_90der_a_45izq": {
-   "min": 30.3,
-   "g": 9.0
-  },
-  "manguito_90der_a_90der": {
-   "min": 31.8,
-   "g": 9.2
-  },
-  "manguito_90der_a_90izq": {
-   "min": 29.6,
-   "g": 9.0
-  },
-  "manguito_90izq_a_22der": {
-   "min": 30.6,
-   "g": 9.0
-  },
-  "manguito_90izq_a_22izq": {
-   "min": 31.0,
-   "g": 9.1
-  },
-  "manguito_90izq_a_45der": {
-   "min": 30.2,
-   "g": 9.0
-  },
-  "manguito_90izq_a_45izq": {
-   "min": 31.3,
-   "g": 9.2
-  },
-  "manguito_90izq_a_90der": {
-   "min": 29.6,
-   "g": 9.0
-  },
-  "manguito_90izq_a_90izq": {
-   "min": 31.7,
-   "g": 9.2
-  },
-  "manguito_curva22_A": {
-   "min": 30.0,
-   "g": 9.2
-  },
-  "manguito_curva22_B": {
-   "min": 30.1,
-   "g": 9.3
-  },
-  "manguito_curva45_A": {
-   "min": 30.4,
-   "g": 9.1
-  },
-  "manguito_curva45_B": {
-   "min": 30.4,
-   "g": 9.1
-  },
-  "manguito_curva90_A": {
-   "min": 31.0,
-   "g": 9.1
-  },
-  "manguito_curva90_B": {
-   "min": 31.1,
-   "g": 9.1
-  },
-  "manguito_union": {
-   "min": 34.5,
-   "g": 10.4
-  },
-  "manguito_zag_a_zig": {
-   "min": 31.8,
-   "g": 9.2
-  },
-  "manguito_zig_a_zag": {
-   "min": 31.7,
-   "g": 9.2
-  },
-  "manguito_zigzag_A": {
-   "min": 30.8,
-   "g": 9.1
-  },
-  "manguito_zigzag_B": {
-   "min": 30.9,
-   "g": 9.1
-  },
-  "prueba_junta_solapada": {
-   "min": 2.0,
-   "g": 0.8
-  },
   "tapon_vertical": {
-   "min": 4.1,
+   "min": 4.2,
    "g": 1.3
   },
   "tapon_vertical_cable": {
    "min": 4.2,
    "g": 1.1
   },
-  "vertical": {
-   "min": 36.7,
+  "vertical_base_v3": {
+   "min": 135.3,
+   "g": 100.8
+  },
+  "vertical_cable_v2": {
+   "min": 38.7,
    "g": 20.8
   },
-  "vertical_base_v2": {
-   "min": 131.2,
-   "g": 99.6
-  },
-  "vertical_final": {
-   "min": 35.3,
+  "vertical_final_cable": {
+   "min": 37.2,
    "g": 20.3
   },
-  "zag": {
-   "min": 42.3,
+  "zag_cable_v2": {
+   "min": 43.7,
    "g": 23.2
   },
-  "zig": {
-   "min": 42.1,
-   "g": 23.2
+  "zig_cable_v2": {
+   "min": 43.8,
+   "g": 23.1
   }
  }
 }

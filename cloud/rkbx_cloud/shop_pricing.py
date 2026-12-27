@@ -30,8 +30,8 @@ Cálculo (:func:`quote`), **todo por metro**:
   vale para todas las formas; el de aluminio (``straight_only``), solo para rectas y verticales.
 - **Zigzag**: piezas «zig» y «zag» alternadas; ``length_cm`` es lo que ocupa de punta a punta.
 - **Sujeción** (``mount``, opcional): ganchos o soportes para bridas, impresos, según el largo.
-- **Manguitos de refuerzo**: uno en cada unión entre módulos impresos, al mismo precio todos
-  (``printing.sleeve_price``). Van siempre en el pedido, aunque la estructura se sostiene sin ellos.
+- **Embellecedores**: uno en cada unión entre módulos impresos, al mismo precio todos
+  (``printing.sleeve_price``; hasta el 27 diciembre 2026 eran manguitos, de ahí el nombre). Van siempre en el pedido.
 - **Cables y conectores** por tira, **preparación** por tira y **gastos fijos** por pedido (envío).
 
 También se venden **solo los perfiles impresos** (``choices["only_profiles"]``, :func:`quote_profiles`): las
@@ -139,10 +139,9 @@ DEFAULT_SETTINGS: dict[str, Any] = {
                  # `estimate_print_grams.py`, sin pesar. Uno cerca de cada extremo y uno cada `mount_every_cm`
                  "hook_grams": 3.1, "tilt15_grams": 4.3, "tilt30_grams": 6.0, "tilt45_grams": 6.9,
                  "tie_grams": 7.1, "mount_every_cm": 60.0,
-                 # Manguito de refuerzo en cada unión: el mismo PVP (con IVA) sea cual sea (decisión del usuario,
-                 # 25 diciembre 2026): 0,40 € de filamento y margen + 0,30 €
-                 # por la media hora de impresora. Gramos: de 9,0 a 10,4 según Bambu Studio
-                 "sleeve_grams": 10.0, "sleeve_price": 0.7,
+                 # Embellecedor en cada unión: el mismo PVP (con IVA) sea cual sea. El importe lo puso el usuario para
+                 # el manguito de antes (25 diciembre 2026). Gramos: de 5,1 a 5,3 según Bambu Studio
+                 "sleeve_grams": 5.3, "sleeve_price": 0.7,
                  "margin_pct": None, "price_per_m": None, "url": "",
                  # al vender solo los perfiles, puntos que se suman al margen (decisión del usuario, 24 dic 2026)
                  "only_margin_pct": 20.0},
@@ -282,6 +281,10 @@ def _upgrade(data: dict) -> dict:
                 for p in psus):
             p96 = next(p for p in DEFAULT_SETTINGS["psus"] if p["id"] == "psu-12v-96")
             data["psus"] = [*(p for p in psus if not (isinstance(p, dict) and p.get("id") == p96["id"])), copy.deepcopy(p96)]
+    pr = data.get("printing")
+    if isinstance(pr, dict) and pr.get("sleeve_grams") == 10 and pr.get("sleeve_price") is not None:
+        # el manguito pesaba 10 g; el embellecedor que lo sustituye, la mitad (27 diciembre 2026). El precio no cambia
+        data = {**data, "printing": {**pr, "sleeve_grams": DEFAULT_SETTINGS["printing"]["sleeve_grams"]}}
     types = data.get("strip_types")
     gone = ("ws2811-12v-120", "ws2811-12v-144")
     if isinstance(types, list) and any(isinstance(t, dict) and t.get("id") in gone for t in types):
@@ -715,7 +718,7 @@ def _grams(m: dict, prof_m: float, fin: dict, printing: dict) -> float:
 
 
 def _with_mounts(row: dict, s: dict, m: dict, grams: float, printing: dict) -> dict:
-    """Completa una fila con sus piezas, sus ganchos, sus manguitos y todo su filamento."""
+    """Completa una fila con sus piezas, sus ganchos, sus embellecedores y todo su filamento."""
     if m["modules"]:
         row["modules"] = m["modules"]
     row["mounts"] = _mounts(row, printing["mount_every_cm"])
@@ -761,7 +764,7 @@ def _fill_profiles(cart: _Cart, rows: list[dict]) -> None:
     for key, qty in _mounts_of(rows, printing).items():
         cart.add("mount:" + key, MOUNTS[key][lang == "en"], "ud", qty, printing[MOUNTS[key][2]] * per_g,
                  printing["margin_pct"], kind="finish", url=printing.get("url"))
-    cart.add("sleeves", "Reinforcing sleeves" if lang == "en" else "Manguitos de refuerzo", "ud",
+    cart.add("sleeves", "Joint covers" if lang == "en" else "Embellecedores", "ud",
              sum(r["sleeves"] for r in rows), printing["sleeve_grams"] * per_g, printing["margin_pct"],
              printing["sleeve_price"], kind="finish", url=printing.get("url"))
     if caps:
