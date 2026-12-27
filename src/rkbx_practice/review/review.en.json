@@ -94,5 +94,7 @@
  "Sin efectos ahora": "No effects right now",
  "Suenan los graves de dos decks a la vez": "The bass of two decks is playing at the same time",
  "<label>Reproductores <select": "<label>Players <select",
- "<label>Mesa <select": "<label>Mixer <select"
+ "<label>Mesa <select": "<label>Mixer <select",
+ "<label>Reproductor<select": "<label>Player<select",
+ "<label>Mesa<select id=\"sumMixer\"><option value=\"\">Sin mesa</option>": "<label>Mixer<select id=\"sumMixer\"><option value=\"\">No mixer</option>"
 }

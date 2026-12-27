@@ -181,6 +181,7 @@ def test_summary_opens_put_together_and_can_be_changed(server):
         page.check('[name=sumShape][value=wide]')
         assert page.evaluate("[document.getElementById('sumCanvas').width, document.getElementById('sumCanvas').height]") == [960, 540]
         assert page.is_disabled("#sumAdd") and page.is_disabled("[data-do=del]")     # solo hay un tema
+        assert not page.is_visible("#sumGear")                   # sin registro del mezclador no hay equipo que mover
         page.click("#sumClose")
         assert not page.is_visible("#sumDlg") and page.is_visible("#sumOpen")
         assert not errors

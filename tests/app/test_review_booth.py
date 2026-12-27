@@ -3,6 +3,7 @@
 import base64
 import json
 import re
+import wave
 from pathlib import Path
 
 import pytest
@@ -16,7 +17,7 @@ PLAYERS = ["mixreplay", "nxs2", "cdj3000", "sc6000"]
 MIXERS = ["mixreplay", "a9", "v10", "x96", "x92"]
 
 
-def _session(folder, decks):
+def _session(folder, decks, sound=False):
     """40 s: suenan los decks 1 y 2; el fader del 1 sube, su LOW baja y su COLOR gira; Beat FX en el canal 1."""
     path = "/pioneer/usbanlz/p1/anlz0000.dat"
     cols = ["t"] + [f"d{n}_{k}" for n in range(1, decks + 1) for k in ("fader", "high", "mid", "low", "gain", "color", "playing", "pos", "bpm")]
@@ -36,7 +37,13 @@ def _session(folder, decks):
         "transitions": [], "fader_cuts": [], "bass_swaps": [], "loops": [], "color_fx": [],
         "beat_fx": [{"start": START + "10", "end": START + "30", "duration_s": 20, "fx": "Echo", "beats": ["1/2"], "channel": "1",
                      "deck": 1, "level_max": .8}],
-        "audio": None}), encoding="utf-8")
+        "audio": {"file": f"{STEM}.wav", "peaks_file": f"{STEM}.peaks", "peaks_per_s": 20, "duration_s": 40.0,
+                  "started_at": START + "00"} if sound else None}), encoding="utf-8")
+    if sound:
+        with wave.open(str(folder / f"{STEM}.wav"), "wb") as w:
+            w.setnchannels(1), w.setsampwidth(2), w.setframerate(8000)
+            w.writeframes(bytes(range(0, 64)) * 10000)
+        (folder / f"{STEM}.peaks").write_bytes(bytes([200] * 800))
 
 
 @pytest.fixture
@@ -54,14 +61,17 @@ def pages(tmp_path):
             srv.stop()
             pytest.skip("sin navegador")
 
-        def open_(decks=4, width=1366, height=650):
-            _session(tmp_path, decks)
+        def open_(decks=4, width=1366, height=650, summary=False):
+            _session(tmp_path, decks, summary)
             page = b.new_context(viewport={"width": width, "height": height}, reduced_motion="reduce").new_page()
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.route("**/fonts.googleapis.com/**", lambda r: r.abort())
-            page.goto(srv.url + f"?s={STEM}")
+            page.goto(srv.url + f"?s={STEM}" + ("&resumen=1" if summary else ""))
             page.wait_for_function("LOADED !== null")
-            page.evaluate("seek(20, false)")
+            if summary:
+                page.wait_for_selector("#sumMake:not([disabled])", timeout=20000)
+            else:
+                page.evaluate("seek(20, false)")
             return page
         yield open_
         b.close()
@@ -160,6 +170,70 @@ def test_only_a_player_that_shares_its_side_shrinks(pages):
     page = pages(4)
     page.select_option("#gearPlayer", "nxs2")
     assert page.eval_on_selector_all("#booth .deck.mini", "l => l.map(e => e.dataset.k).sort()") == ["2", "3"]
+
+
+# El vídeo del resumen no puede usar el SVG de la página: booth.js lo pinta en un canvas. Se compara, pieza a pieza, con lo
+# que dibuja el navegador: devuelve la diferencia media (0-255) y la parte de los píxeles que no se parecen.
+COMPARE = """async ([png, box, what]) => {
+  const im = new Image(); im.src = 'data:image/png;base64,' + png; await im.decode();
+  const w = im.width, h = im.height, make = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', {willReadFrequently: true}); g.fillStyle = '#0D0D0F'; g.fillRect(0, 0, w, h); return g; };
+  const a = make(), b = make(), p = Booth.painter({count: MIX.decks, has: MIX.has, ...GEAR});
+  a.drawImage(im, 0, 0); p.update(mixState(20));
+  if (what === 'desk') p.drawMixer(b, box.dx, box.dy, box.h); else p.drawPlayer(b, 0, box.dx, box.dy, box.h);
+  // A un cuarto de tamaño: el suavizado de las letras, que no es igual, deja de contar
+  const small = (g) => { const c = document.createElement('canvas'); c.width = w >> 2; c.height = h >> 2; const q = c.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(g.canvas, 0, 0, c.width, c.height); return q.getImageData(0, 0, c.width, c.height).data; };
+  const x = small(a), y = small(b);
+  let sum = 0, off = 0;
+  for (let i = 0; i < x.length; i += 4) { const d = (Math.abs(x[i] - y[i]) + Math.abs(x[i + 1] - y[i + 1]) + Math.abs(x[i + 2] - y[i + 2])) / 3; sum += d; if (d > 25) off++; }
+  return [sum * 4 / x.length, off * 4 / x.length];
+}"""
+
+
+def test_the_video_draws_the_same_equipment_as_the_page(pages):
+    page = pages(4, 1920, 960)
+    page.add_style_tag(content="#booth, #booth * { transition: none !important; } #booth .tags { display: none !important; } #mixer, #player { background: #0D0D0F !important; }")
+    page.evaluate("document.fonts.ready.then(() => 1)")
+    worst = {}
+    for player, mixer in [("nxs2", "mixreplay"), ("cdj3000", "a9"), ("sc6000", "v10"), ("nxs2", "x96"), ("nxs2", "x92")]:
+        page.select_option("#gearPlayer", player)
+        page.select_option("#gearMixer", mixer)
+        page.evaluate("seek(20, false)")
+        for what, css in (("desk", "#booth .desk svg"), ("deck", "#booth .deck[data-k='0'] .unit svg")):
+            r = page.locator(css).first.bounding_box()
+            x, y = int(r["x"]), int(r["y"])
+            png = page.screenshot(clip={"x": x, "y": y, "width": int(r["width"]), "height": int(r["height"])})
+            box = {"dx": r["x"] - x, "dy": r["y"] - y, "h": r["height"]}
+            worst[mixer if what == "desk" else player] = page.evaluate(COMPARE, [base64.b64encode(png).decode(), box, what])
+    assert len(worst) == 8 and all(mean < 2.5 and off < .02 for mean, off in worst.values()), worst
+
+
+def test_the_summary_video_uses_the_chosen_equipment(pages):
+    page = pages(4, summary=True)
+    chosen = "[document.getElementById('sumPlayer').value, document.getElementById('sumMixer').value]"
+    url = page.url + "&resumen=1"
+
+    def again():
+        page.goto(url)
+        page.wait_for_selector("#sumMake:not([disabled])", timeout=20000)
+    shot = "document.getElementById('sumCanvas').toDataURL()"
+    assert page.evaluate(chosen) == ["mixreplay", ""]                                   # el plato de siempre
+    assert page.eval_on_selector_all("#sumPlayer option", "l => l.map(o => o.value)") == PLAYERS
+    assert page.eval_on_selector_all("#sumMixer option", "l => l.map(o => o.value)") == ["", *MIXERS]
+    for shape in ("story", "square", "wide"):
+        page.check(f"[name=sumShape][value={shape}]", force=True)
+        seen = set()
+        for player, mixer in [("mixreplay", ""), ("mixreplay", "mixreplay"), *[(p, "") for p in PLAYERS[1:]], *[("cdj3000", m) for m in MIXERS]]:
+            page.select_option("#sumPlayer", player)
+            page.select_option("#sumMixer", mixer)
+            seen.add(page.evaluate(shot))
+        assert len(seen) == 10, shape                                                   # cada equipo cambia el vídeo
+    # Se recuerda para el siguiente resumen, sin cambiar el de la página
+    again()
+    assert page.evaluate(chosen) == ["cdj3000", "x92"] and page.input_value("#gearMixer") == "mixreplay"
+    # Sin elegir nada para el vídeo, el equipo de la página
+    page.evaluate("localStorage.removeItem('mixreplay.gear.video'); localStorage.setItem('mixreplay.gear', JSON.stringify({player: 'sc6000', mixer: 'a9'}))")
+    again()
+    assert page.evaluate(chosen) == ["sc6000", "a9"]
 
 
 def test_booth_texts_have_both_languages():

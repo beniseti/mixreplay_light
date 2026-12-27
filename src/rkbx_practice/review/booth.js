@@ -459,8 +459,104 @@ const Booth = (() => {
         if (u.tag !== d.tags) { u.tag = d.tags; u.tags.innerHTML = d.tags; }
       }
     }
-    const api = {build, update, layout, onresize: null};
+    const api = {build, update, layout, onresize: null, parts: () => ({P, M, mw, mixer, decks})};
     return api;
   }
-  return {create, PLAYERS, MIXERS};
+
+  // ------------------------------------------------------------ el mismo equipo en un canvas (vídeo del resumen)
+  // Pinta en un canvas los SVG de arriba: solo entiende las piezas que usan (rect, circle, path, text, g y svg).
+  // Lo que se mueve se vuelve a leer en cada fotograma; lo fijo, una vez.
+  const MOVES = ".ptr, .cap, .disc, .val, .fill, .prog, .deckfill, .mt > *, [data-t]";
+  const FAMILY = 'Geist, "Segoe UI", system-ui, sans-serif';
+  function read(n) {
+    const el = n.el, a = (name, d = null) => el.getAttribute(name) ?? d, num = (name, d = 0) => +a(name, d);
+    n.fill = a("fill", "#000"); n.stroke = a("stroke", "none"); n.width = num("stroke-width", 1); n.cap = a("stroke-linecap", "butt"); n.alpha = num("opacity", 1);
+    n.dash = a("stroke-dasharray") ? a("stroke-dasharray").split(" ").map(Number) : null;
+    n.moves = a("transform") ? [...a("transform").matchAll(/(\w+)\(([^)]*)\)/g)].map(([, what, v]) => [what, ...v.split(/[ ,]+/).map(Number)]) : null;
+    if (n.tag === "path") { if (n.d !== a("d", "")) { n.d = a("d", ""); n.shape = n.d ? new Path2D(n.d) : null; } }
+    else if (n.tag === "rect") { n.shape = new Path2D(); const w = num("width"), h = num("height"); if (w > 0 && h > 0) n.shape.roundRect(num("x"), num("y"), w, h, Math.min(num("rx"), w / 2, h / 2)); }
+    else if (n.tag === "circle") { n.shape = new Path2D(); n.shape.arc(num("cx"), num("cy"), num("r"), 0, 7); }
+    else if (n.tag === "text") { n.x = num("x"); n.y = num("y"); n.anchor = {middle: .5, end: 1}[a("text-anchor")] || 0; n.font = `${a("font-style", "normal")} ${a("font-weight", "400")} ${a("font-size")}px ${FAMILY}`; }
+    else if (n.tag === "svg" && el.parentElement.closest("svg")) { n.moves = [["translate", num("x"), num("y")]]; n.shape = new Path2D(); n.shape.rect(0, 0, num("width"), num("height")); }
+  }
+  function compile(el) {
+    const n = {el, tag: el.tagName.toLowerCase(), live: el.matches(MOVES), lamp: el.classList.contains("lamp"), strip: el.classList.contains("strip"), unused: el.classList.contains("unused"), body: el.classList.contains("body")};
+    read(n);
+    if (n.tag === "text") n.runs = [...el.childNodes].map((c) => c.nodeType === 3 ? {node: c, fill: n.fill, font: n.font} : {node: c, fill: c.getAttribute("fill"), font: n.font.replace("400", c.getAttribute("font-weight") || "400")});
+    else n.kids = [...el.children].filter((c) => c.tagName !== "title").map((c) => compile(c));
+    return n;
+  }
+  // Atenúa un grupo entero de una vez, como hace el navegador: se dibuja aparte (del tamaño del equipo) y se pone encima.
+  // Con «keep» (canales que no usa la sesión: no se mueven) se guarda dibujado.
+  const sheet = {};
+  let view = null;                                           // el equipo que se está pintando: dónde está y cuánto ocupa
+  function faded(g, alpha, draw, keep) {
+    if (alpha >= 1) { draw(g); return; }
+    const {base, w, h, s} = view, slot = keep || sheet, inner = base.inverse().multiply(g.getTransform());
+    if (!slot.pic) slot.pic = document.createElement("canvas").getContext("2d");
+    const q = slot.pic, c = q.canvas;
+    if (!keep || slot.s !== s) {
+      if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } else { q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, w, h); }
+      q.globalAlpha = 1; q.setTransform(new DOMMatrix([s, 0, 0, s, 0, 0]).multiply(inner));
+      draw(q); slot.s = s;
+    }
+    g.save(); g.setTransform(1, 0, 0, 1, base.e, base.f); g.globalAlpha = alpha; g.drawImage(c, 0, 0); g.restore();
+  }
+  function paint(g, n) {
+    if (n.lamp && !n.el.classList.contains("lit")) return;
+    if (n.live) read(n);
+    if (n.moves) {
+      g.save();
+      for (const [what, x, y = 0] of n.moves) if (what === "rotate") g.rotate(x * Math.PI / 180); else g.translate(x, y);
+    }
+    if (n.tag === "text") {
+      const runs = n.el.childNodes.length > 1 ? n.runs : [{node: n.el, fill: n.fill, font: n.font}];
+      const widths = runs.map((r) => { g.font = r.font; return g.measureText(r.node.textContent).width; });
+      let x = n.x - n.anchor * widths.reduce((a, b) => a + b, 0);
+      g.textAlign = "left"; g.textBaseline = "alphabetic"; g.globalAlpha = n.alpha;
+      runs.forEach((r, i) => { g.font = r.font; g.fillStyle = r.fill; g.fillText(r.node.textContent, x, n.y); x += widths[i]; });
+      g.globalAlpha = 1;
+    } else if (n.kids.length || n.tag === "g" || n.tag === "svg") {
+      const on = n.strip && n.el.classList.contains("on");
+      if (n.shape) g.clip(n.shape);
+      faded(g, n.unused ? .38 : n.strip && !on ? .6 : 1, (q) => { for (const k of n.kids) paint(q, k); }, n.unused && n);
+    } else if (n.shape) {
+      let {stroke, width} = n;
+      if (n.body) {
+        const c = n.el.parentElement.classList;
+        if (c.contains("clash")) { stroke = "#E2A336"; width = 3; } else if (c.contains("bfx")) stroke = "#FF2BD6"; else if (c.contains("on")) stroke = "rgba(240,240,245,.34)";
+      }
+      g.globalAlpha = n.alpha;
+      if (n.fill !== "none") { g.fillStyle = n.fill; g.fill(n.shape); }
+      if (stroke !== "none") { g.strokeStyle = stroke; g.lineWidth = width; g.lineCap = n.cap; if (n.dash) g.setLineDash(n.dash); g.stroke(n.shape); if (n.dash) g.setLineDash([]); }
+      g.globalAlpha = 1;
+    }
+    if (n.moves) g.restore();
+  }
+  // player y mixer: ancho / alto de cada uno (0 = el reproductor MixReplay, que lo dibuja el resumen, o sin mesa)
+  function painter({count, has, player, mixer}) {
+    const b = create(document.createElement("div"));
+    b.build({count, has, waves: false, player, mixer: mixer || "mixreplay"});
+    const {P, M, mw, mixer: desk, decks} = b.parts(), at = (g, x, y, s, draw) => { g.save(); g.translate(x, y); g.scale(s, s); draw(); g.restore(); };
+    const piece = (g, x, y, s, W, H, draw) => at(g, x, y, s, () => { view = {base: g.getTransform(), s, w: Math.ceil(W * s), h: Math.ceil(H * s)}; draw(); });
+    const table = mixer && compile(desk.root.querySelector("svg")), units = P.draw ? decks.map((d) => [d.k, compile(d.root.querySelector(".unit svg"))]) : [], wave = P.draw && P.draw().wave;
+    let state = null;
+    return {
+      player: P.draw ? P.w / P.h : 0, mixer: mixer ? mw / M.h : 0,
+      update(s) { state = s; b.update(s); },
+      drawMixer(g, x, y, h) { piece(g, x, y, h / M.h, mw, M.h, () => paint(g, table)); },
+      drawPlayer(g, k, x, y, h) {
+        const s = h / P.h, d = state.decks[k];
+        piece(g, x, y, s, P.w, P.h, () => faded(g, d.playing ? 1 : .62, (q) => {
+          paint(q, units.find(([j]) => j === k)[1]);
+          q.save();                                          // en píxeles enteros: si no, la onda sale apagada
+          const m = q.getTransform().translate(wave[0], wave[1]), W = Math.round(wave[2] * s), H = Math.round(wave[3] * s);
+          q.setTransform(1, 0, 0, 1, Math.round(m.e), Math.round(m.f));
+          state.paintWave(q, W, H, d);
+          q.restore();
+        }));
+      },
+    };
+  }
+  return {create, painter, PLAYERS, MIXERS};
 })();

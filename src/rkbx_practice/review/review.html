@@ -181,7 +181,7 @@
   .sumView canvas, .sumView video { width: auto; height: auto; max-width: 100%; max-height: 100%; min-height: 0; border-radius: 0; cursor: default; }
   .sumForm { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
   .sumOpts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-  .sumOpts > div { display: grid; gap: 6px; align-content: start; }
+  .sumOpts > div, .sumOpts > label { display: grid; gap: 6px; align-content: start; min-width: 0; } #sumGear { grid-template-columns: repeat(2, minmax(0, 1fr)); } #sumGear[hidden] { display: none; } #sumGear select { width: 100%; }
   .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
   .seg label { position: relative; text-align: center; } .seg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
   .seg span { display: block; padding: 7px 4px; color: var(--muted); white-space: nowrap; } .seg input:checked + span { background: #2A2A30; color: var(--text); }
@@ -197,7 +197,7 @@
   #sumDlg fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; } #sumDlg fieldset[hidden] { display: none; } #sumDlg fieldset:disabled { opacity: .5; }
   #sumMsg { color: #E2A336; } #sumDone { display: grid; gap: 10px; } #sumDlg button:disabled { opacity: .5; cursor: default; }
   @media (max-width: 760px) { dialog { padding: 14px; } .sumGrid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-    .sumView { position: static; } .sumView > div:first-child { height: 38vh; } .sumOpts { grid-template-columns: 1fr 1fr; } .sumOpts > :last-child { grid-column: 1 / -1; }
+    .sumView { position: static; } .sumView > div:first-child { height: 38vh; } .sumOpts { grid-template-columns: 1fr 1fr; } .sumOpts:not(#sumGear) > :last-child { grid-column: 1 / -1; }
     .sumRow { flex-wrap: wrap; } .sumRow select, .sumRow b { flex: 1 1 100%; } }
 </style>
 <meta name="brand" content="{{BRAND}}" data-site="{{SITE}}">
@@ -279,6 +279,10 @@
           <div>Duración<div class="seg" role="radiogroup" aria-label="Duración"><label><input type="radio" name="sumLen" value="30"><span>30 s</span></label><label><input type="radio" name="sumLen" value="60" checked><span>60 s</span></label></div></div>
           <div>Mínimo por tema<div class="seg" role="radiogroup" aria-label="Mínimo por tema"><label><input type="radio" name="sumMin" value="5"><span>5 s</span></label><label><input type="radio" name="sumMin" value="10" checked><span>10 s</span></label></div></div>
           <div>Formato<div class="seg" role="radiogroup" aria-label="Formato"><label><input type="radio" name="sumShape" value="story" checked><span>Vertical</span></label><label><input type="radio" name="sumShape" value="square"><span>Cuadrado</span></label><label><input type="radio" name="sumShape" value="wide"><span>Horizontal</span></label></div></div>
+        </div>
+        <div class="sumOpts" id="sumGear">
+          <label>Reproductor<select id="sumPlayer"></select></label>
+          <label>Mesa<select id="sumMixer"><option value="">Sin mesa</option></select></label>
         </div>
         <small id="sumInfo"></small>
         <ol id="sumList"></ol>
@@ -900,6 +904,9 @@ const WAVE_WINDOW_S = 8;    // segundos visibles (la mitad antes y la mitad desp
 function drawDeckWave(c, w, pos) {
   const [g, W, H] = setup(c);
   g.clearRect(0, 0, W, H);
+  paintDeckWave(g, W, H, w, pos);
+}
+function paintDeckWave(g, W, H, w, pos) {
   const mid = H / 2;
   if (!w || pos == null) {
     g.strokeStyle = "#2A2A30"; g.beginPath(); g.moveTo(0, mid); g.lineTo(W, mid); g.stroke();
@@ -948,7 +955,8 @@ function levelAt(t) {
 }
 
 const NEAR_S = 10;          // un deck «se usa» si está en play a menos de estos segundos de aquí
-function updateMixer(t) {
+// Cómo está cada mando en el instante t (también para el vídeo del resumen)
+function mixState(t) {
   const r = mixInterp(t), level = levelAt(t);
   const bfx = spansAt("beatfx", t), cfx = spansAt("colorfx", t), lps = spansAt("loop", t);
   const lows = r ? r.d.filter((d) => audible(d) && lowOpen(d)).length : 0;
@@ -970,8 +978,12 @@ function updateMixer(t) {
   const fe = bfx[bfx.length - 1], beats = fe ? (fe.d.beats || []).filter(Boolean) : [];
   const fx = {on: r && r.fx.on != null ? !!r.fx.on || !!fe : !!fe, level: r && r.fx.level != null ? r.fx.level : fe ? fe.d.level_max : null, name: fe ? fxName(fe.d.fx) : "",
     beats: beats.length ? beatsText([beats[beats.length - 1]]) : "", channel: fe ? chanShort(fe.d.channel) : "", decks: fe ? fxDecks(fe.d) : []};
-  booth.update({decks, fx, level, drawWave: (c, d) => drawDeckWave(c, d.wave, d.pos)});
-  updateNow(bfx, cfx, lps, lows);
+  return {decks, fx, level, bfx, cfx, lps, lows, drawWave: (c, d) => drawDeckWave(c, d.wave, d.pos), paintWave: (g, W, H, d) => paintDeckWave(g, W, H, d.wave, d.pos)};
+}
+function updateMixer(t) {
+  const s = mixState(t);
+  booth.update(s);
+  updateNow(s.bfx, s.cfx, s.lps, s.lows);
 }
 const loopText = (e) => `Loop ${fb(e.d.beats)} ${(e.d.beats ?? 1) > 1 ? "beats" : "beat"}`;
 
@@ -1109,6 +1121,7 @@ function change(redraw = true) {                      // algo ha cambiado: se vu
     try {
       const made = await buildReel(clips, total(), load);
       if (mine !== turn || !dlg.open) return;
+      for (const c of made.clips) c.deck = deckOf(c);
       reel = made; $("sumPlay").disabled = $("sumMake").disabled = false; frame(preview());
     } catch (e) { if (mine === turn) say(`No se pudo leer el audio: ${e.message}`); }
   }, redraw ? 0 : 350);
@@ -1170,6 +1183,34 @@ function drag(c, i) {
     const d = {ArrowLeft: -1, ArrowRight: 1, PageDown: -10, PageUp: 10}[ev.key];
     if (d && !job) { ev.preventDefault(); move(i, clips[i].start + d); }
   });
+}
+
+// --- equipo que sale en el vídeo: el de la página hasta que se elija otro aquí
+const skin = {player: "", mixer: ""}, OWN = "mixreplay.gear.video";
+let gear = null;
+for (const [id, list] of [["sumPlayer", Booth.PLAYERS], ["sumMixer", Booth.MIXERS]]) for (const [k, p] of Object.entries(list)) $(id).append(new Option(p.name, k));
+function readSkin() {
+  let own = null;
+  try { own = JSON.parse(localStorage.getItem(OWN)); } catch (_) { /* sin almacenamiento */ }
+  skin.player = own && Object.hasOwn(Booth.PLAYERS, own.player) ? own.player : GEAR.player;
+  skin.mixer = own && (own.mixer === "" || Object.hasOwn(Booth.MIXERS, own.mixer)) ? own.mixer : GEAR.mixer === "mixreplay" ? "" : GEAR.mixer;
+  $("sumPlayer").value = skin.player; $("sumMixer").value = skin.mixer; $("sumGear").hidden = !MIX;
+  dress();
+}
+function dress() {                                    // sin registro del mezclador, o con lo de siempre, solo el plato
+  gear = MIX && (skin.mixer || skin.player !== "mixreplay") ? Booth.painter({count: MIX.decks, has: MIX.has, ...skin}) : null;
+  INFO.gear = gear && {player: gear.player, mixer: gear.mixer, drawPlayer: gear.drawPlayer, drawMixer: gear.drawMixer, update: (t) => gear.update(mixState(t))};
+}
+for (const [id, key] of [["sumPlayer", "player"], ["sumMixer", "mixer"]]) $(id).onchange = (ev) => {
+  skin[key] = ev.target.value;
+  try { localStorage.setItem(OWN, JSON.stringify(skin)); } catch (_) { /* se usa solo ahora */ }
+  dress(); if (!src) frame(preview());
+};
+function deckOf(c) {                                  // en qué deck suena de verdad el trozo (un tema puede volver en otro)
+  const t = c.start + (c.to - c.from) / 2, r = mixInterp(t), on = r ? r.d.map((d, k) => [d, k + 1]).filter(([d]) => audible(d)) : [];
+  const same = on.filter(([, k]) => { const x = trackOnDeck(k, t); return x && (x.title || "") === c.song.title; });
+  const best = (same.length ? same : on).sort((a, b) => b[0].fader - a[0].fader)[0];
+  return best ? best[1] : c.song.deck;
 }
 
 // --- vista previa con sonido
@@ -1272,10 +1313,10 @@ async function open() {
   audio.pause();
   blob = null; job = null; link = null; say(""); busy();
   dlg.showModal();
-  readSession(); size(); auto();
+  readSession(); readSkin(); size(); auto();
   const id = LOADED;
   if (location.pathname.endsWith("/r/")) fetch(`/api/v1/sessions/${encodeURIComponent(id)}/share`).then((r) => r.json()).then((d) => { if (id === LOADED) link = d.share && d.share.url; }).catch(() => {});
-  try { await Promise.all(["500 30px Geist", "600 30px Geist", '400 30px "Geist Mono"', '500 30px "Geist Mono"'].map((f) => document.fonts.load(f))); } catch (_) { /* las del sistema */ }
+  try { await Promise.all(["400 30px Geist", "500 30px Geist", "600 30px Geist", '400 30px "Geist Mono"', '500 30px "Geist Mono"'].map((f) => document.fonts.load(f))); } catch (_) { /* las del sistema */ }
   if (dlg.open && !src && !job) frame(preview());
 }
 $("sumOpen").onclick = open;

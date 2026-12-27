@@ -4,7 +4,7 @@
 //   const picks = autoPick(map, 30, 5);           los temas que caben (los más intensos), en su orden
 //   const clips = arrange(map, picks, 30);        [{song, start, len}]: qué trozo de cada uno y cuánto dura
 //   const reel = await buildReel(clips, 30, load) el audio montado, con cada corte en un golpe
-//   drawFrame(g, w, h, t, reel, info)             un fotograma del vídeo
+//   drawFrame(g, w, h, t, reel, info)             un fotograma del vídeo (info.gear: el equipo elegido, de booth.js)
 //
 // Aquí no hay textos para el usuario: los pone la página, que es la que se traduce.
 
@@ -316,8 +316,9 @@ function wrap(g, text, max, lines) {
   });
 }
 
+const deckOf = (c) => c.deck || c.song.deck, onRight = (c) => (deckOf(c) - 1) % 2 === 1;
 function platter(g, x, y, r, clip, t, kick) {
-  const col = DECK[(clip.song.deck - 1) % 2], ring = (rad, w, c, a = 1) => { g.globalAlpha = a; g.beginPath(); g.arc(x, y, rad, 0, 7); g.strokeStyle = c; g.lineWidth = w; g.stroke(); g.globalAlpha = 1; };
+  const col = DECK[(deckOf(clip) - 1) % 2], ring = (rad, w, c, a = 1) => { g.globalAlpha = a; g.beginPath(); g.arc(x, y, rad, 0, 7); g.strokeStyle = c; g.lineWidth = w; g.stroke(); g.globalAlpha = 1; };
   const disc = (rad, c) => { g.beginPath(); g.arc(x, y, rad, 0, 7); g.fillStyle = c; g.fill(); };
   disc(r, "#08080A"); ring(r, r * 0.012, "#2A2A30");
   ring(r * 0.955, r * (0.016 + 0.026 * kick), col, 0.35 + 0.65 * kick);
@@ -336,7 +337,23 @@ function platter(g, x, y, r, clip, t, kick) {
   } else disc(r * 0.04, "#0D0D0F");
 }
 
-// info: {brand, site, name (nombre de la sesión)}
+// El equipo elegido: el reproductor del deck que suena y, si se quiere, la mesa a su lado. Los decks 1 y 3 van a la
+// izquierda de la mesa y el 2 y el 4 a la derecha: al pasar de un lado al otro, la cámara se mueve.
+// box: {x, y, h, gap} de todo el grupo; k: 0..1, lo que va de cambio de tema
+function equipment(g, G, box, clip, prev, t, k, kick) {
+  const { x, y, h, gap } = box, pw = h * (G.player || 1), mw = h * G.mixer, far = x + pw + gap;
+  const player = (c, px) => {
+    G.update(c.start + t - c.from);
+    if (G.player) G.drawPlayer(g, deckOf(c) - 1, px, y, h); else platter(g, px + h / 2, y + h / 2, h / 2, c, t, kick);
+  };
+  const spot = (c) => x + (mw && onRight(c) ? mw + gap : 0), desk = (c) => x + (onRight(c) ? 0 : pw + gap);
+  const moves = prev && k < 1 && (!mw || onRight(prev) !== onRight(clip)), side = mw && !onRight(clip) ? -1 : 1;
+  if (moves) player(prev, spot(prev) - side * (mw ? far : g.canvas.width) * k);
+  player(clip, spot(clip) + (moves ? side * (mw ? far : g.canvas.width) * (1 - k) : 0));
+  if (mw) G.drawMixer(g, moves ? desk(prev) + (desk(clip) - desk(prev)) * k : desk(clip), y, h);
+}
+
+// info: {brand, site, name (nombre de la sesión), gear (opcional)}
 export function drawFrame(g, w, h, t, reel, info) {
   const u = Math.min(w, h) / 1080, tall = h > w * 1.2, wide = w > h * 1.2, pad = 72 * u;
   const i = Math.max(0, reel.clips.findIndex((c, k) => t < c.to || k === reel.clips.length - 1)), clip = reel.clips[i], B = reel.bands;
@@ -345,14 +362,34 @@ export function drawFrame(g, w, h, t, reel, info) {
   const P = tall ? { x: w / 2, y: 720 * u, r: 380 * u, wy: 1250 * u, wh: 105 * u, tx: pad, ty: 1475 * u, tw: w - 2 * pad, name: 250 * u, bar: h - 190 * u, foot: h - 112 * u, big: 58 }
     : wide ? { x: 460 * u, y: 430 * u, r: 310 * u, wy: 850 * u, wh: 80 * u, tx: 860 * u, ty: 370 * u, tw: w - 860 * u - pad, name: 150 * u, bar: h - 112 * u, foot: h - 48 * u, big: 64 }
       : { x: 268 * u, y: 330 * u, r: 200 * u, wy: 730 * u, wh: 90 * u, tx: 512 * u, ty: 275 * u, tw: w - 512 * u - pad, name: 96 * u, bar: h - 142 * u, foot: h - 66 * u, big: 46 };
+  // Con equipo: el hueco de cada formato, y lo que ocupa de verdad en él
+  const G = info.gear;
+  let box = null, lines = tall ? 2 : 3, edge = P.tx - 24 * u;
+  if (G) {
+    const gap = 24 * u, wide1 = (G.player || 1) + G.mixer, fitted = (W, H) => Math.min(H, (W - (G.mixer ? gap : 0)) / wide1);
+    let h1;
+    if (tall) { h1 = fitted(w - 80 * u, 780 * u); box = { x: (w - h1 * wide1 - (G.mixer ? gap : 0)) / 2, y: 705 * u - h1 / 2 }; P.name = Math.min(330 * u, box.y - 70 * u); }
+    else if (!G.mixer) { h1 = wide ? 620 * u : 450 * u; box = { x: P.x - h1 * wide1 / 2, y: P.y - h1 / 2 }; }
+    else if (wide) {
+      h1 = fitted(1110 * u, 620 * u); box = { x: pad, y: 410 * u - h1 / 2 };
+      P.tx = pad + h1 * wide1 + gap + 56 * u; P.tw = w - P.tx - pad; P.big = 54; edge = P.tx - 24 * u;
+    } else {                                         // cuadrado: el tema pasa debajo, a todo lo ancho
+      h1 = fitted(w - 2 * pad, 470 * u); box = { x: (w - h1 * wide1 - gap) / 2, y: 365 * u - h1 / 2 };
+      Object.assign(P, { tx: pad, tw: w - 2 * pad, name: 84 * u, wy: 690 * u, wh: 55 * u, ty: 853 * u, big: 42 }); lines = 1; edge = w;
+    }
+    Object.assign(box, { h: h1, gap });
+  }
   g.fillStyle = "#0D0D0F"; g.fillRect(0, 0, w, h);
 
   // Al cambiar de tema, el plato nuevo entra por la derecha y empuja al anterior
   const since = t - clip.from, k = i && since < 0.3 ? 1 - Math.pow(1 - since / 0.3, 3) : 1, travel = tall ? w : P.x + P.r;
   g.save();
-  if (!tall) { g.beginPath(); g.rect(0, 0, P.tx - 24 * u, P.wy - P.wh); g.clip(); }
-  if (k < 1) platter(g, P.x - travel * k, P.y, P.r, reel.clips[i - 1], t, kick);
-  platter(g, P.x + (k < 1 ? travel * (1 - k) : 0), P.y, P.r, clip, t, kick);
+  if (!tall) { g.beginPath(); g.rect(0, 0, edge, P.wy - P.wh); g.clip(); }
+  if (G) equipment(g, G, box, clip, reel.clips[i - 1], t, k, kick);
+  else {
+    if (k < 1) platter(g, P.x - travel * k, P.y, P.r, reel.clips[i - 1], t, kick);
+    platter(g, P.x + (k < 1 ? travel * (1 - k) : 0), P.y, P.r, clip, t, kick);
+  }
   g.restore();
 
   // Onda de lo que suena, con el instante actual en el centro
@@ -378,7 +415,7 @@ export function drawFrame(g, w, h, t, reel, info) {
   if (clip.song.artist) { g.font = `500 ${34 * u}px ${SANS}`; g.fillText(wrap(g, clip.song.artist, P.tw, 1)[0], P.tx, y - (P.big + 12) * u); }
   if (clip.song.title) {
     g.font = `600 ${P.big * u}px ${SANS}`; g.fillStyle = "#F2F2F4";
-    for (const line of wrap(g, clip.song.title, P.tw, tall ? 2 : 3)) { g.fillText(line, P.tx, y); y += P.big * 1.16 * u; }
+    for (const line of wrap(g, clip.song.title, P.tw, lines)) { g.fillText(line, P.tx, y); y += P.big * 1.16 * u; }
   }
   const facts = [clip.song.bpm && `${Math.round(clip.song.bpm)} BPM`, clip.song.camelot].filter(Boolean).join("  ·  ");
   g.font = `400 ${30 * u}px ${MONO}`; g.fillStyle = "#A6A6AE"; g.fillText(facts, P.tx, y);
