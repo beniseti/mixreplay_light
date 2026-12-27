@@ -22,9 +22,11 @@ Incluye:
 - Difusores, tapón y base de 16 cm
 - Embellecedores para tapar el cable por detrás
 
+COLORES A ELEGIR, al mismo precio. Puedes mezclarlos: por ejemplo, módulos negros y base naranja. El difusor va en blanco.
+
 NO incluye tira LED, fuente ni controlador. La imagen es una simulación 3D.
 
-El precio es el de esta columna de 90 cm. Se imprime por encargo. Si la quieres más alta o más baja, va de 15 en 15 cm: pregúntame por el chat antes de comprar.
+Se imprime por encargo. También hago piezas a medida: otras alturas, círculos, marcos, zigzag o letras. Pregúntame por el chat.
 
 Mixlight
 ```
