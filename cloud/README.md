@@ -54,15 +54,17 @@ generado con el motor de sesiones de la app y su biblioteca de ejemplo:
 
 ## Academias
 
-`/academias` explica la suscripción para academias y recoge las peticiones de precio (llegan por correo a
-`SUPPORT_EMAIL` y se ven en `/admin#academies`). No se cobra en la web: cuando una academia haya pagado,
+`/academias` explica la suscripción y calcula el precio: **2,49 € al mes por alumno**, 2,24 € desde 10, 1,99 € desde
+20 y 1,74 € desde 50 (`PRICE_ACADEMY_EUR`, IVA incluido). La academia paga en `/academia` con Paddle y se activa
+sola; ahí mismo cambia las plazas, y cancela en «Gestionar suscripción».
 
-1. que quien la gestiona se cree una cuenta y confirme el correo;
-2. en `/admin#academies`, «Activar academia» con ese correo, el plan de cada cuenta, las plazas y la fecha de fin;
-3. en `/academia` tiene el enlace para sus alumnos y la lista con las sesiones que suben.
+**Para abrir el pago** hacen falta los precios en Paddle, uno por tramo: `python -m rkbx_cloud paddle setup`, copiar
+las líneas `PADDLE_PRICE_ACADEMY_*` a `.env` y reiniciar. Hasta entonces la web dice que el pago se abre en breve y
+ofrece escribir a `SUPPORT_EMAIL`.
 
-Al pasar la fecha (o con «Parar»), las cuentas vuelven al plan que tuvieran y los profesores dejan de ver las
-sesiones. Las tablas nuevas se crean solas al arrancar el servidor.
+También se puede activar una a mano en `/admin#academies` (correo de quien la gestiona, plan, plazas y fecha de fin).
+Al acabar, las cuentas vuelven al plan que tuvieran y los profesores dejan de ver las sesiones. Parar una academia
+que paga con Paddle **no para el cobro**: hay que cancelarlo en Paddle.
 
 ## Comprobador del equipo (Mixlight)
 
@@ -149,7 +151,7 @@ precios y avisos de una no valen en la otra: se hace todo una vez en cada una.
    - Producto «MixReplay Cloud» (impuesto `standard`; `--tax-category saas` para otro).
    - Un precio mensual en euros por plan, con el importe de `PRICE_NORMAL_EUR` / `PRICE_PRO_EUR`,
      **IVA incluido** (`tax_mode: internal`; la web anuncia el precio final) y cantidad 1 →
-     `PADDLE_PRICE_NORMAL`, `PADDLE_PRICE_PRO`.
+     `PADDLE_PRICE_NORMAL`, `PADDLE_PRICE_PRO`; y uno por tramo de alumnos de academia → `PADDLE_PRICE_ACADEMY_*`.
    - Destino de avisos `BASE_URL/api/paddle/webhook` con los eventos `subscription.*` →
      `PADDLE_WEBHOOK_SECRET`. Necesita un `BASE_URL` https público: con `127.0.0.1` se salta (sin
      avisos los planes no se activan; repítelo al publicar el servidor).

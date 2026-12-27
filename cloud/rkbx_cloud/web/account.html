@@ -185,26 +185,9 @@ function renderPlans() {
   for (const b of document.querySelectorAll("[data-change]")) b.onclick = () => changePlan(b.dataset.change);
 }
 
-function loadPaddle() {
-  return new Promise((ok, fail) => {
-    if (window.Paddle) return ok();
-    const sc = document.createElement("script");
-    sc.src = "https://cdn.paddle.com/paddle/v2/paddle.js";
-    sc.onload = () => {
-      if (BILLING.env !== "production") Paddle.Environment.set("sandbox");
-      Paddle.Initialize({token: BILLING.client_token, eventCallback: (ev) => {
-        if (ev.name === "checkout.completed") waitForPlan();
-      }});
-      ok();
-    };
-    sc.onerror = () => fail(new Error("No se pudo cargar el sistema de pago"));
-    document.head.appendChild(sc);
-  });
-}
-
 async function buy(plan) {
   try {
-    await loadPaddle();
+    await loadPaddle(BILLING.env, BILLING.client_token, waitForPlan, "No se pudo cargar el sistema de pago");
     Paddle.Checkout.open({items: [{priceId: BILLING.prices[plan], quantity: 1}],
                           customer: {email: ME.email}, customData: {user_id: ME.user_id || undefined}});
   } catch (e) { say($("planMsg"), e.message, "err"); }

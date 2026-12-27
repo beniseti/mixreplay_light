@@ -2,12 +2,15 @@
 
 - El alumno sube sus sesiones como siempre y el profesor las abre en la misma página de revisión, con el análisis
   mientras suenan, y deja notas en el segundo exacto (:class:`~.db.SessionNote`).
-- El precio lo decide el usuario y **todavía no está puesto**: la web (``/academias``) recoge peticiones y un
-  administrador activa cada academia en ``/admin#academies`` con sus plazas, el plan de cada cuenta y hasta cuándo.
-  El panel enseña lo que puede costar el almacenamiento (:func:`seat_cost`) para no cobrar por debajo.
+- **Se paga por alumno y mes** (``PRICE_ACADEMY_EUR``: 2,49 € con IVA, sin mínimo, y más barato desde 10, 20 y 50
+  alumnos; decisión del usuario): quien la gestiona elige las plazas y paga en Paddle con una sola suscripción cuya
+  cantidad son las plazas, con el precio de su tramo. El aviso de Paddle crea la academia (:func:`apply_subscription`) y, mientras se pague, sigue activa.
+- Un administrador puede además activar una a mano en ``/admin#academies`` (plazas, plan y fecha de fin); el panel
+  enseña lo que puede costar guardarla (:func:`seat_cost`).
 - Mientras la academia está activa, sus cuentas tienen al menos su plan (:func:`live_plan`, que usa
   ``service.effective_plan``). Al acabar o al salir vuelven al suyo, con los días de gracia de siempre.
-- Papeles: ``owner`` (la cuenta que la gestiona; no gasta plaza), ``teacher`` y ``student``.
+- Papeles: ``owner`` (la cuenta que la gestiona; no gasta plaza y **conserva su propio plan**: si no, una academia de un
+  alumno saldría más barata que el plan Normal), ``teacher`` y ``student`` (cada uno, una plaza).
 - El profesor **solo ve lo que el alumno sube desde que entra**, nunca lo anterior ni lo bloqueado por una
   retirada, y no puede descargarlo ni compartirlo. Al salir el alumno, deja de verlo.
 - Las notas no salen nunca en los enlaces públicos ni en la demo.
@@ -18,6 +21,7 @@ con las sesiones de un alumno). API: ``/api/v1/academy…``, ``/api/v1/academies
 
 from __future__ import annotations
 
+import logging
 import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Callable
@@ -29,14 +33,16 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, object_session
 from starlette.background import BackgroundTask
 
-from . import i18n, mail, service
-from .db import Academy, AcademyMember, AcademyRequest, CloudSession, SessionNote, User, aware, utcnow
+from . import i18n, mail, paddle, service
+from .db import Academy, AcademyMember, AcademyRequest, CloudSession, SessionNote, Subscription, User, aware, utcnow
 from .founder import ALPHABET
 from .mixlight_stages import text, text_block
-from .plans import NORMAL, PRO, max_session_gb, plans
+from .plans import ACADEMY_MAX_SEATS, NORMAL, PRO, academy_tier, academy_tiers, max_session_gb, plans
 from .security import EMAIL_RE
 from .service import ServiceError
 from .settings import Settings
+
+log = logging.getLogger(__name__)
 
 PLANS = (NORMAL, PRO)
 TEACHERS = ("owner", "teacher")
@@ -56,8 +62,22 @@ EN = {
     "La cuenta que gestiona la academia no puede salir de ella": "The account that manages the academy can't leave it",
     "Solo un profesor de la academia puede hacer esto": "Only a teacher at the academy can do this",
     "Solo la cuenta que gestiona la academia puede hacer esto": "Only the account that manages the academy can do this",
-    "Gestionas una academia. Escríbenos para cerrarla o pasarla a otra cuenta antes de borrar la tuya.":
-        "You manage an academy. Write to us to close it or move it to another account before deleting yours.",
+    "Gestionas una academia activa. Cuando acabe podrás borrar tu cuenta; si no quieres esperar, escríbenos.":
+        "You manage an active academy. You can delete your account once it ends; if you don't want to wait, write to us.",
+    "El pago en la web no está disponible todavía. Escríbenos y te la activamos.":
+        "Paying online isn't available yet. Write to us and we'll activate it for you.",
+    "Escribe el nombre de la academia": "Enter the academy's name",
+    "Elige entre 1 y {n} alumnos": "Choose between 1 and {n} students",
+    "Tu academia ya está activa": "Your academy is already active",
+    "Ya estás en una academia. Sal de ella para crear la tuya.": "You're already in an academy. Leave it to create your own.",
+    "Hay {n} cuentas dentro de la academia: quita alguna antes de bajar las plazas":
+        "There are {n} accounts in the academy: remove some before reducing the places",
+    "La suscripción está cancelada y acaba al final del periodo. Quita la cancelación en «Gestionar suscripción» para cambiar las plazas.":
+        "The subscription is cancelled and ends when the period does. Undo the cancellation in “Manage subscription” to change the places.",
+    "No se pudieron cambiar las plazas. Inténtalo más tarde.": "The places could not be changed. Please try again later.",
+    "Esta academia no se paga en la web": "This academy isn't paid for online",
+    "Esta academia la paga su dueño en Paddle: aquí solo se puede parar o reactivar":
+        "This academy is paid for by its owner through Paddle: here you can only stop or restart it",
     "Escribe la nota": "Write the note",
     "Esta sesión ya tiene {n} notas, el máximo": "This session already has {n} notes, the maximum",
     "Rellena tu nombre, el correo y la academia": "Fill in your name, email and academy",
@@ -77,8 +97,19 @@ t = i18n.t
 
 
 # ------------------------------------------------------------------ consultas
+def subscription(a: Academy) -> Subscription | None:
+    """La suscripción de Paddle que la paga ahora mismo, si la hay."""
+    db = object_session(a)
+    sub = db.get(Subscription, a.subscription_id) if db is not None and a.subscription_id else None
+    return sub if sub is not None and sub.status in paddle.ACTIVE_STATUSES else None
+
+
 def is_live(a: Academy, now: datetime | None = None) -> bool:
-    return a.disabled_at is None and (a.until is None or aware(a.until) > (now or utcnow()))
+    if a.disabled_at is not None:
+        return False
+    if a.subscription_id:                          # manda el pago, no la fecha
+        return subscription(a) is not None
+    return a.until is None or aware(a.until) > (now or utcnow())
 
 
 def membership(db: Session, user: User) -> tuple[AcademyMember, Academy] | None:
@@ -88,10 +119,10 @@ def membership(db: Session, user: User) -> tuple[AcademyMember, Academy] | None:
 
 
 def live_plan(user: User) -> str | None:
-    """Plan que le da su academia, si está activa."""
+    """Plan que le da su academia, si está activa (a quien la gestiona, ninguno: conserva el suyo)."""
     db = object_session(user)
     found = membership(db, user) if db is not None else None
-    return found[1].plan if found and is_live(found[1]) else None
+    return found[1].plan if found and found[0].role != "owner" and is_live(found[1]) else None
 
 
 def used_seats(db: Session, a: Academy) -> int:
@@ -151,7 +182,6 @@ def student_session(db: Session, user: User, member_id: str, cs_id: str) -> Clou
 
 # ------------------------------------------------------------------ alumno y profesor
 def new_code() -> str:
-    import secrets
     return "ACAD-" + "-".join("".join(secrets.choice(ALPHABET) for _ in range(4)) for _ in range(2))
 
 
@@ -189,7 +219,7 @@ def close_own(db: Session, user: User) -> None:
     if found is None or found[0].role != "owner":
         return
     if is_live(found[1]):
-        raise ServiceError(409, "Gestionas una academia. Escríbenos para cerrarla o pasarla a otra cuenta antes de borrar la tuya.")
+        raise ServiceError(409, "Gestionas una academia activa. Cuando acabe podrás borrar tu cuenta; si no quieres esperar, escríbenos.")
     db.delete(found[1])
     db.flush()
 
@@ -202,6 +232,11 @@ def info(s: Settings, db: Session, user: User) -> dict | None:
     me, a = found
     out = {"name": a.name, "role": me.role, "active": is_live(a),
            "until": aware(a.until).isoformat() if a.until else None, "plan_label": t(plans(s)[a.plan].label)}
+    if me.role == "owner":
+        sub = subscription(a)
+        out |= {"used_seats": used_seats(db, a), "paid": sub is not None,
+                "renews": aware(sub.current_period_end).isoformat() if sub and sub.current_period_end else None,
+                "ending": bool(sub and sub.scheduled_change)}
     if me.role not in TEACHERS or not is_live(a):
         return out
     reviewed = select(SessionNote.session_id).where(SessionNote.by_teacher.is_(True))
@@ -219,6 +254,124 @@ def info(s: Settings, db: Session, user: User) -> dict | None:
                         "url": i18n.url(f"/academia/alumno/{m.id}/")})
     return out | {"code": a.code, "seats": a.seats, "used_seats": used_seats(db, a), "members": members,
                   "invite_url": f"{s.base_url.rstrip('/')}/academia?codigo={a.code}"}
+
+
+# ------------------------------------------------------------------ pago (Paddle)
+def offer(s: Settings) -> dict:
+    """Precio de la web. ``available``: se puede pagar (en sandbox, solo los administradores: :func:`can_buy`)."""
+    tiers = academy_tiers(s)
+    p = tiers[0]
+    return {"tiers": [{"from": x.first, "price_eur": x.price_eur,
+                       "off_pct": round(100 * (1 - x.price_eur / p.price_eur))} for x in tiers],
+            "max_sessions": p.max_sessions, "max_session_s": p.max_session_s,
+            "max_seats": ACADEMY_MAX_SEATS, "available": _configured(s) and s.paddle_env == "production"}
+
+
+def _configured(s: Settings) -> bool:
+    return bool(s.paddle_client_token) and all(x.paddle_price_id for x in academy_tiers(s))
+
+
+def can_buy(s: Settings, user: User) -> bool:
+    return _configured(s) and (s.paddle_env == "production" or bool(user.is_admin))
+
+
+def _seats(value) -> int:
+    try:
+        n = int(value)
+    except (TypeError, ValueError):
+        n = 0
+    if not 1 <= n <= ACADEMY_MAX_SEATS:
+        raise ServiceError(400, "Elige entre 1 y {n} alumnos", params={"n": ACADEMY_MAX_SEATS})
+    return n
+
+
+def _fits(db: Session, a: Academy, seats: int) -> None:
+    used = used_seats(db, a)
+    if seats < used:
+        raise ServiceError(409, "Hay {n} cuentas dentro de la academia: quita alguna antes de bajar las plazas", params={"n": used})
+
+
+def checkout(s: Settings, db: Session, user: User, data: dict) -> dict:
+    """Datos con los que la página abre el pago de Paddle. La academia se crea al llegar el aviso de pago."""
+    if not can_buy(s, user):
+        raise ServiceError(409, "El pago en la web no está disponible todavía. Escríbenos y te la activamos.")
+    name, seats, found = text(data.get("name"), 120), _seats(data.get("seats")), membership(db, user)
+    if found is not None:                          # la que gestiona y se acabó: se renueva con sus alumnos
+        if found[0].role != "owner":
+            raise ServiceError(409, "Ya estás en una academia. Sal de ella para crear la tuya.")
+        if is_live(found[1]) or subscription(found[1]) is not None:
+            raise ServiceError(409, "Tu academia ya está activa")
+        _fits(db, found[1], seats)
+        name = name or found[1].name
+    if not name:
+        raise ServiceError(400, "Escribe el nombre de la academia")
+    return {"env": s.paddle_env, "client_token": s.paddle_client_token, "price_id": academy_tier(s, seats).paddle_price_id,
+            "quantity": seats, "email": user.email, "custom_data": {"user_id": user.id, "academy": name}}
+
+
+def apply_subscription(s: Settings, db: Session, user: User, sub: Subscription, seats: int, name) -> str:
+    """Aviso de Paddle sobre la suscripción de una academia: la crea, la renueva o cambia sus plazas."""
+    a = db.scalar(select(Academy).where(Academy.subscription_id == sub.id))
+    if a is None:
+        if sub.status not in paddle.ACTIVE_STATUSES:
+            return f"{user.email}: academia {sub.status}"
+        found = membership(db, user)
+        if found is not None and (found[0].role != "owner" or subscription(found[1]) is not None):
+            # no debería pasar (`checkout` lo impide); ha pagado, así que hay que mirarlo a mano
+            log.error("Suscripción de academia %s de %s: ya está en la academia %s", sub.id, user.email, found[1].id)
+            mail.send(s, s.support_email, f"[{s.brand_name}] Una academia ha pagado y no se ha podido activar",
+                      f"{user.email} ha pagado la suscripción {sub.id} ({seats} plazas), pero su cuenta ya está en otra "
+                      f"academia ({found[1].name}). Devuélvele el pago en Paddle o cambia su cuenta en {s.base_url}/admin#academies")
+            return f"{user.email}: ya está en otra academia"
+        if found is not None:
+            a = found[1]
+        else:
+            a = Academy(code=new_code(), name=text(name, 120) or user.email, plan=NORMAL, seats=seats)
+            db.add(a)
+            db.flush()
+            db.add(AcademyMember(academy_id=a.id, user_id=user.id, role="owner"))
+        a.subscription_id, a.plan, a.until, a.disabled_at = sub.id, NORMAL, None, None
+    a.seats = seats
+    db.flush()
+    return f"{user.email}: academia {a.name}, {sub.status}, {seats} plazas"
+
+
+def change_seats(s: Settings, db: Session, user: User, value) -> None:
+    found = membership(db, user)
+    if found is None or found[0].role != "owner":
+        raise ServiceError(403, "Solo la cuenta que gestiona la academia puede hacer esto")
+    a, seats = found[1], _seats(value)
+    sub = subscription(a)
+    if sub is None or not sub.price_ids or not s.paddle_api_key:
+        raise ServiceError(409, "Esta academia no se paga en la web")
+    if sub.scheduled_change:
+        raise ServiceError(409, "La suscripción está cancelada y acaba al final del periodo. Quita la cancelación en "
+                                "«Gestionar suscripción» para cambiar las plazas.")
+    _fits(db, a, seats)
+    if seats == a.seats:
+        return
+    # sin salir de su tramo conserva su precio, aunque el de la web haya cambiado
+    tier = academy_tier(s, seats)
+    price = sub.price_ids[0] if tier == academy_tier(s, a.seats) else tier.paddle_price_id
+    if not price:
+        raise ServiceError(409, "Esta academia no se paga en la web")
+    try:
+        res = paddle.change_quantity(s.paddle_env, s.paddle_api_key, sub.id, price, seats)
+    except Exception as e:  # noqa: BLE001
+        if "declined" in f"{e} {getattr(e, 'code', '')}".lower():
+            raise ServiceError(402, "Tu banco ha rechazado el cobro de la diferencia. Revisa el método de pago en "
+                                    "«Gestionar suscripción» y vuelve a intentarlo.") from e
+        log.exception("Plazas de la academia en Paddle")
+        raise ServiceError(502, "No se pudieron cambiar las plazas. Inténtalo más tarde.") from e
+    data = res.get("data") if isinstance(res, dict) else None
+    if data and data.get("id") == sub.id:          # sin esperar al aviso
+        service._apply_subscription(s, db, data, utcnow())
+    db.commit()
+
+
+def monthly_income(s: Settings, db: Session) -> float:
+    return sum(a.seats * academy_tier(s, a.seats).price_eur
+               for a in db.scalars(select(Academy).where(Academy.subscription_id.is_not(None))) if subscription(a))
 
 
 # ------------------------------------------------------------------ notas
@@ -334,13 +487,14 @@ def admin_list(s: Settings, db: Session) -> dict:
         owner = db.scalar(select(User.email).join(AcademyMember, AcademyMember.user_id == User.id)
                           .where(AcademyMember.academy_id == a.id, AcademyMember.role == "owner"))
         out.append({"id": a.id, "name": a.name, "email": owner, "code": a.code, "plan": a.plan, "seats": a.seats,
-                    "used_seats": used_seats(db, a), "active": a.disabled_at is None, "live": is_live(a),
+                    "used_seats": used_seats(db, a), "active": a.disabled_at is None, "paid": subscription(a) is not None, "live": is_live(a),
                     "until": (aware(a.until) - timedelta(days=1)).date().isoformat() if a.until else None,
                     "created_at": aware(a.created_at).isoformat()})
     keys = ("id", "status", "lang", "name", "email", "academy", "students", "message")
     requests = [{"created_at": aware(r.created_at).isoformat(), **{k: getattr(r, k) for k in keys}}
                 for r in db.scalars(select(AcademyRequest).order_by(AcademyRequest.created_at.desc()).limit(300))]
-    return {"academies": out, "requests": requests, "seat_cost": seat_cost(s)}
+    return {"academies": out, "requests": requests, "seat_cost": seat_cost(s),
+            "tiers": offer(s)["tiers"]}
 
 
 def metrics(db: Session) -> dict:
@@ -373,11 +527,12 @@ def register(app: FastAPI, auth: Callable, require_confirmed: Callable, limit: C
         return RedirectResponse(i18n.url("/academias") + (f"?{q}" if q else ""), status_code=301)
 
     @app.get("/academia")
-    def academy_page(request: Request, codigo: str | None = None):
+    def academy_page(request: Request, codigo: str | None = None, plazas: str | None = None):
         with Session_() as db:
             if auth(request, db, required=False) is None:
-                back = i18n.url("/academia" + (f"?codigo={quote(codigo)}" if codigo else ""))
-                new = "&registro=1" if codigo else ""          # quien llega con una invitación casi nunca tiene cuenta
+                q = f"?codigo={quote(codigo)}" if codigo else f"?plazas={quote(plazas)}" if plazas else ""
+                back = i18n.url("/academia" + q)
+                new = "&registro=1" if q else ""               # con una invitación o para crear una: casi nunca tiene cuenta
                 return RedirectResponse(i18n.url(f"/entrar?next={quote(back, safe='/')}{new}"), status_code=303)
         return page("academia.html", request)
 
@@ -452,7 +607,26 @@ def register(app: FastAPI, auth: Callable, require_confirmed: Callable, limit: C
     @app.get("/api/v1/academy")
     def mine(request: Request):
         with Session_() as db:
-            return {"academy": info(s, db, auth(request, db))}
+            user = auth(request, db)
+            return {"academy": info(s, db, user), "offer": offer(s) | {"available": can_buy(s, user),
+                                                                    "live": s.paddle_env == "production"}}
+
+    @app.post("/api/v1/academy/checkout")
+    async def buy(request: Request):
+        data = await body_json(request)
+        with Session_() as db:
+            user = auth(request, db)
+            require_confirmed(user)
+            return checkout(s, db, user, data)
+
+    @app.post("/api/v1/academy/seats")
+    async def seats_route(request: Request):
+        limit(request, "academy_seats", 10, 600)
+        data = await body_json(request)
+        with Session_() as db:
+            user = auth(request, db)
+            change_seats(s, db, user, data.get("seats"))
+            return {"academy": info(s, db, user)}
 
     @app.post("/api/v1/academy/join")
     async def join_route(request: Request):
@@ -533,8 +707,9 @@ def register(app: FastAPI, auth: Callable, require_confirmed: Callable, limit: C
             db.commit()
             body = (f"Academia: {r.academy}\nAlumnos: {r.students or '—'}\nNombre: {r.name}\nCorreo: {r.email}\n"
                     f"Idioma: {'inglés' if r.lang == 'en' else 'español'}\n\nMensaje:\n{r.message or '—'}\n\n"
-                    f"Contéstale y actívala en {s.base_url}/admin#academies")
-            subject = f"[{s.brand_name}] Una academia pide precio: {r.academy}"
+                    f"Contéstale. Las academias se activan solas al pagar en {s.base_url}/academia; a mano, en "
+                    f"{s.base_url}/admin#academies")
+            subject = f"[{s.brand_name}] Una academia pregunta: {r.academy}"
         return JSONResponse({"ok": True}, background=BackgroundTask(mail.send, s, s.support_email, subject, body))
 
     # -------------------------------------------------------- panel de administración
@@ -585,6 +760,8 @@ def register(app: FastAPI, auth: Callable, require_confirmed: Callable, limit: C
             a = db.get(Academy, academy_id)
             if a is None:
                 raise ServiceError(404, "No existe")
+            if subscription(a) is not None and set(data) - {"active"}:
+                raise ServiceError(409, "Esta academia la paga su dueño en Paddle: aquí solo se puede parar o reactivar")
             for k, v in _settings(data).items():
                 setattr(a, k, v)
             db.commit()

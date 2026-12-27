@@ -40,9 +40,24 @@
         <h2>Qué verá tu profesor</h2>
         <p>Las sesiones que subas a partir de ahora: podrá escucharlas con su análisis y dejarte notas. Las que ya tenías no las ve.</p>
         <p>También verá tu nombre y tu correo. Puedes salir cuando quieras, y entonces deja de ver tus sesiones.</p>
-        <p class="hint">¿Llevas una academia? <a href="/academias">Mira cómo funciona y pide precio</a>.</p>
+        <p class="hint">¿Llevas una academia? <a href="#crear">Créala en esta página</a>.</p>
       </div>
     </div>
+  </section>
+
+  <section class="card" id="buyBox" hidden>
+    <span id="crear"></span>
+    <form class="join" id="buyForm">
+      <h2 id="buyTitle">Crear una academia</h2>
+      <label>Nombre de la academia <input id="acName" required maxlength="120" autocomplete="organization"></label>
+      <label>Cuántos alumnos <input id="acSeats" type="number" min="1" required inputmode="numeric"></label>
+      <div aria-live="polite"><p id="acTotal"></p><p class="warn" id="acMore"></p></div>
+      <p class="hint">Cada profesor que añadas cuenta como un alumno. Esta cuenta, la que gestiona la academia, no cuenta y conserva su plan. Puedes cambiar el número cuando quieras. <a href="/academias">Cómo funciona</a></p>
+      <button class="primary" id="buyGo">Pagar y crear la academia</button>
+      <p class="hint" id="buyTest" hidden>Pago de prueba (sandbox, solo administradores)</p>
+      <p class="hint" id="buyOff" hidden>El pago en la web todavía no está abierto. <a href="/academias#contacto">Escríbenos</a> y te la activamos.</p>
+      <div class="msg" id="buyMsg" role="status"></div>
+    </form>
   </section>
 
   <section class="card" id="studentBox" hidden>
@@ -61,6 +76,12 @@
       <div class="row"><button class="primary" id="copyInvite">Copiar enlace</button><button id="newCode" hidden>Cambiar el código</button></div>
       <p class="hint">También pueden escribir el código <b id="inviteCode"></b> en su cuenta. Tu clase lo comparte: si se escapa, cámbialo y el anterior deja de valer.</p>
     </div>
+    <form id="seatsForm" hidden>
+      <h3>Plazas y pago</h3>
+      <p id="payInfo"></p>
+      <div class="row"><input id="newSeats" type="number" min="1" required inputmode="numeric" aria-label="Plazas" style="width:110px"><button>Cambiar las plazas</button><button type="button" id="portal">Gestionar suscripción</button></div>
+      <p class="hint">Al añadir plazas pagas ahora solo lo que queda de mes; al quitarlas, la diferencia queda a tu favor. Para cancelar o cambiar la tarjeta, «Gestionar suscripción».</p>
+    </form>
     <div class="msg" id="tMsg" role="status"></div>
   </section>
 
@@ -77,10 +98,19 @@
 <footer><a href="/academias">Academias</a> · <a href="/terminos">Términos de uso</a> · <a href="/privacidad">Privacidad</a> · <a href="mailto:soporte@mixreplay.com">soporte@mixreplay.com</a></footer>
 <script src="/static/common.js"></script>
 <script>
-let A = null;
+let A = null, OFFER = {tiers: [{from: 1, price_eur: 0}], max_seats: 1, available: false};
 function show(a) {
   A = a;
-  const teacher = a && a.role !== "student";
+  const teacher = a && a.role !== "student", renew = !!a && a.role === "owner" && !a.active;
+  $("buyBox").hidden = !(renew || !a);
+  if (!$("buyBox").hidden) {
+    $("buyTitle").textContent = renew ? "Volver a activar la academia" : "Crear una academia";
+    $("buyGo").textContent = renew ? "Pagar y activar" : "Pagar y crear la academia";
+    if (renew) { $("acName").value = a.name; $("acSeats").value = Math.max(1, a.used_seats); }
+    $("acSeats").max = OFFER.max_seats; $("buyGo").disabled = !OFFER.available; $("buyOff").hidden = OFFER.available;
+    $("buyTest").hidden = !OFFER.available || OFFER.live;
+    total();
+  }
   $("joinBox").hidden = !!a;
   $("studentBox").hidden = !a || teacher;
   $("teacherBox").hidden = !teacher;
@@ -93,7 +123,13 @@ function show(a) {
     return;
   }
   $("tName").textContent = a.name;
-  $("tInfo").textContent = a.active ? `${a.used_seats} de ${a.seats} plazas · plan ${a.plan_label} en cada cuenta${until}` : "La suscripción no está activa. Escríbenos para renovarla: tus alumnos siguen en la lista.";
+  $("seatsForm").hidden = !a.paid;
+  if (a.paid) {
+    const day = a.renews ? new Date(a.renews).toLocaleDateString(LOCALE, {dateStyle: "long"}) : "";
+    $("payInfo").textContent = a.ending ? `Suscripción cancelada: la academia sigue activa hasta el ${day}.` : `${a.seats} × ${fmtEur(seatPrice(OFFER.tiers, a.seats))} al mes. Próximo pago: ${day}.`;
+    $("newSeats").value = a.seats; $("newSeats").max = OFFER.max_seats; $("newSeats").min = Math.max(1, a.used_seats);
+  }
+  $("tInfo").textContent = a.active ? `${a.used_seats} de ${a.seats} plazas · plan ${a.plan_label} en cada cuenta${until}` : "La suscripción no está activa. Tus alumnos siguen en la lista: al volver a activarla no tienen que entrar otra vez.";
   $("invite").hidden = !a.active;
   if (!a.active) return;
   $("inviteUrl").value = a.invite_url; $("inviteCode").textContent = a.code;
@@ -112,6 +148,39 @@ async function act(box, method, path, body) {
   try { const d = await api(method, path, body); show(d.academy ?? null); return true; }
   catch (e) { say($(box), e.message, "err"); return false; }
 }
+function total() {
+  const n = Math.max(0, Math.floor(Number($("acSeats").value) || 0));
+  const one = seatPrice(OFFER.tiers, n), more = cheaperSeats(OFFER.tiers, n);
+  $("acTotal").textContent = `${n} × ${fmtEur(one)} = ${fmtEur(n * one)} al mes, IVA incluido`;
+  $("acMore").textContent = more ? `Con ${more} plazas pagas menos: ${fmtEur(more * seatPrice(OFFER.tiers, more))} al mes.` : "";
+}
+$("acSeats").oninput = total;
+$("buyForm").onsubmit = async (e) => {
+  e.preventDefault(); say($("buyMsg"), "");
+  try {
+    const d = await api("POST", "/api/v1/academy/checkout", {name: $("acName").value, seats: $("acSeats").value});
+    await loadPaddle(d.env, d.client_token, waitForAcademy, "No se pudo cargar el sistema de pago");
+    Paddle.Checkout.open({items: [{priceId: d.price_id, quantity: d.quantity}], customer: {email: d.email}, customData: d.custom_data});
+  } catch (err) { say($("buyMsg"), err.message, "err"); }
+};
+async function waitForAcademy() {
+  say($("buyMsg"), "Pago recibido. Activando la academia…", "ok");
+  for (let i = 0; i < 30; i++) {
+    await new Promise((r) => setTimeout(r, 2000));
+    const d = await api("GET", "/api/v1/academy").catch(() => null);
+    if (d && d.academy && d.academy.active) { show(d.academy); say($("tMsg"), "Academia activa. Pasa el enlace a tus alumnos.", "ok"); return; }
+  }
+  say($("buyMsg"), "El pago está hecho; la academia se activará en unos minutos (recarga la página).", "ok");
+}
+$("seatsForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const n = Number($("newSeats").value);
+  if (n === A.seats || !confirm(`¿Cambiar a ${n} plazas? Pagarás ${fmtEur(n * seatPrice(OFFER.tiers, n))} al mes.`)) return;
+  if (await act("tMsg", "POST", "/api/v1/academy/seats", {seats: n})) say($("tMsg"), "Plazas cambiadas.", "ok");
+};
+$("portal").onclick = async () => {
+  try { location.href = (await api("POST", "/api/v1/billing/portal")).url; } catch (e) { say($("tMsg"), e.message, "err"); }
+};
 $("joinForm").onsubmit = async (e) => {
   e.preventDefault();
   if (await act("joinMsg", "POST", "/api/v1/academy/join", {code: $("code").value, name: $("name").value})) history.replaceState(null, "", location.pathname);
@@ -130,8 +199,13 @@ $("members").onclick = (e) => {
   else if (confirm(`¿Quitar a ${b.dataset.name}? Dejaréis de ver sus sesiones y su cuenta volverá a su plan.`)) act("tMsg", "DELETE", path);
 };
 (async () => {
-  $("code").value = new URLSearchParams(location.search).get("codigo") || "";
-  try { show((await api("GET", "/api/v1/academy")).academy); }
+  const q = new URLSearchParams(location.search);
+  $("code").value = q.get("codigo") || ""; $("acSeats").value = q.get("plazas") || 10;
+  try {
+    const d = await api("GET", "/api/v1/academy");
+    OFFER = d.offer; show(d.academy);
+    if (!d.academy && q.get("plazas")) { $("buyBox").after($("joinBox")); $("acName").focus(); }
+  }
   catch (e) { if (e.status === 401) location.href = "/entrar"; else { $("joinBox").hidden = false; say($("joinMsg"), e.message, "err"); } }
 })();
 </script>

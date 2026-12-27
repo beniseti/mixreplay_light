@@ -148,7 +148,7 @@
 
   <section class="card" id="academies">
     <h2>Academias</h2>
-    <p class="hint">Cada academia da su plan a los alumnos y profesores que entran con su código. Actívala cuando la hayas cobrado; al pasar
+    <p class="hint">Cada academia da su plan a los alumnos y profesores que entran con su código. Las que pagan en la web se activan solas. Aquí puedes activar otra a mano; al pasar
       la fecha de fin, sus cuentas vuelven al plan que tuvieran.</p>
     <form id="acForm" class="grid" style="align-items:end">
       <label>Correo de quien la gestiona <input name="email" type="email" required></label>
@@ -161,8 +161,8 @@
     <p class="hint" id="acCost"></p>
     <div class="msg" id="acMsg"></div>
     <div id="acList" class="hint">…</div>
-    <h2 style="margin-top:24px">Peticiones de precio</h2>
-    <p class="hint">Lo que piden en la página de academias. También te llega por correo. Se borran solas al año.</p>
+    <h2 style="margin-top:24px">Mensajes de academias</h2>
+    <p class="hint">Lo que escriben en la página de academias. También te llega por correo. Se borran solas al año.</p>
     <div id="acReq" class="hint">…</div>
   </section>
 
@@ -342,13 +342,13 @@ function showAcademies(d) {
   $("acList").innerHTML = !d.academies.length ? "Todavía no hay ninguna." : d.academies.map((a) => `<form class="plan" data-ac="${esc(a.id)}" style="margin-bottom:8px">
     <div class="row" style="justify-content:space-between"><b>${esc(a.name)}</b><span class="${a.live ? "ok-t" : "warn"}">${a.live ? "Activa" : "Parada"}</span></div>
     <div>${esc(a.email || "sin cuenta que la gestione")} · ${esc(a.code)} · ${a.used_seats} de ${a.seats} plazas ocupadas</div>
-    <div class="row" style="margin-top:8px"><select name="plan" aria-label="Plan de cada cuenta" style="width:auto"><option value="normal"${a.plan === "normal" ? " selected" : ""}>Normal</option><option value="pro"${a.plan === "pro" ? " selected" : ""}>Pro</option></select>
+    <div class="row" style="margin-top:8px">${a.paid ? `<span>Paga con Paddle: ${a.seats} × ${fmtEur(seatPrice(d.tiers, a.seats))} al mes</span>` : `<select name="plan" aria-label="Plan de cada cuenta" style="width:auto"><option value="normal"${a.plan === "normal" ? " selected" : ""}>Normal</option><option value="pro"${a.plan === "pro" ? " selected" : ""}>Pro</option></select>
       <input name="seats" type="number" min="1" max="2000" value="${a.seats}" aria-label="Plazas" style="width:100px"><input name="until" type="date" value="${a.until || ""}" aria-label="Activa hasta" style="width:170px">
-      <button>Guardar</button><button type="button" data-on="${a.active ? "" : "1"}">${a.active ? "Parar" : "Reactivar"}</button></div></form>`).join("");
+      <button>Guardar</button>`}<button type="button" data-on="${a.active ? "" : "1"}">${a.active ? "Parar" : "Reactivar"}</button></div></form>`).join("");
   for (const f of $("acList").querySelectorAll("form")) {
     f.onsubmit = (ev) => { ev.preventDefault(); saveAcademy("POST", "/" + f.dataset.ac, Object.fromEntries(new FormData(f)), () => say($("acMsg"), "Guardado.", "ok")); };
     const b = f.querySelector("[data-on]");
-    b.onclick = () => { if (b.dataset.on || confirm("¿Parar esta academia? Sus cuentas vuelven al plan que tuvieran y los profesores dejan de ver las sesiones.")) saveAcademy("POST", "/" + f.dataset.ac, {active: !!b.dataset.on}); };
+    b.onclick = () => { if (b.dataset.on || confirm("¿Parar esta academia? Sus cuentas vuelven al plan que tuvieran y los profesores dejan de ver las sesiones. Si paga con Paddle, el cobro no se para: cancélalo allí.")) saveAcademy("POST", "/" + f.dataset.ac, {active: !!b.dataset.on}); };
   }
   $("acReq").innerHTML = !d.requests.length ? "Todavía no hay ninguna." : d.requests.map((r) => `<div class="plan" style="margin-bottom:8px">
     <div class="row" style="justify-content:space-between"><b>${esc(r.academy)}</b><span class="${r.status === "open" ? "warn" : "muted"}">${r.status === "open" ? "Por contestar" : "Contestado"}</span></div>

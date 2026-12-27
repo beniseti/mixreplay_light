@@ -128,6 +128,14 @@ def portal_url(env: str, api_key: str, customer_id: str, subscription_ids: list[
     return ((data.get("data") or {}).get("urls") or {}).get("general", {}).get("overview")
 
 
+def change_quantity(env: str, api_key: str, subscription_id: str, price_id: str, quantity: int,
+                    opener=urllib.request.urlopen) -> dict:
+    """Más o menos plazas en la suscripción de una academia, prorrateado."""
+    return request(env, api_key, "PATCH", f"/subscriptions/{subscription_id}",
+                   {"items": [{"price_id": price_id, "quantity": quantity}],
+                    "proration_billing_mode": "prorated_immediately"}, opener=opener)
+
+
 def change_plan(env: str, api_key: str, subscription_id: str, price_id: str,
                 opener=urllib.request.urlopen) -> dict:
     """Cambia el precio de una suscripción activa (subir o bajar de Normal a Pro), prorrateado."""

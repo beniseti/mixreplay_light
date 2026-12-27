@@ -358,7 +358,7 @@ footer p { max-width: 40em; margin-top: 8px; }
     <div class="head"><h2>Empieza gratis y guarda más cuando lo necesites</h2><p>El plan cuenta las sesiones que tienes subidas a la vez. Todos llevan el análisis completo y el enlace para compartir. La app es gratis, y grabar y revisar en tu PC no gasta sesiones.</p></div>
     <div class="plans" id="plans"></div>
     <p class="plans-note" id="plansNote"></p>
-    <p class="plans-note">¿Sois una academia? Hay <a href="/academias">una suscripción para todos los alumnos</a>.</p>
+    <p class="plans-note">¿Sois una academia? <a href="/academias">Una suscripción para todos los alumnos</a><span id="acPrice"></span>.</p>
   </div>
 </section>
 
@@ -613,6 +613,7 @@ footer p { max-width: 40em; margin-top: 8px; }
       <ul><li>${p.max_sessions} ${p.max_sessions === 1 ? "sesión" : "sesiones"} en tu cuenta</li>
         <li>Hasta ${hours} h por sesión</li><li>Audio sin pérdida (FLAC)</li><li>Enlace público para compartir</li></ul>
       <a class="btn${p.key === "pro" ? " main" : ""}" href="/entrar?registro=1">${p.key === "free" ? "Crear cuenta gratis" : p.available ? "Empezar" : "Próximamente"}</a></div>`; }).join("");
+    if (d.academy) $("acPrice").textContent = `, desde ${eur(d.academy.tiers.at(-1).price_eur)} al mes por alumno`;
     $("plansNote").textContent = `Precios al mes con IVA incluido. Pago mensual, cancela cuando quieras. ` +
       `Tu cuenta se puede usar en ${d.max_app_devices} PCs con la app.`;
     if (d.download_url) { $("dlBtn").href = "/descargar"; $("shaLink").href = d.download_url + ".sha256.txt"; $("shaLine").hidden = false; }

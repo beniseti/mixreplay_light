@@ -15,7 +15,7 @@ from . import paddle
 from .db import (AuthToken, CloudSession, ShareLink, SiteSetting, Subscription, User, WebhookEvent, aware,
                  utcnow)
 from .flac import HEADER_BYTES, parse_header
-from .plans import FREE, ORDER, plan_for_price, plans
+from .plans import ACADEMY, FREE, ORDER, is_academy_price, plan_for_price, plans
 from .security import new_token
 from .i18n import t
 from .settings import Settings
@@ -64,6 +64,11 @@ def effective_plan(s: Settings, user: User) -> str:
     return given if given in ORDER and ORDER.index(given) > ORDER.index(best) else best
 
 
+def own_subscription(user: User):
+    """Suscripción que paga el plan de la propia cuenta (la de una academia va aparte)."""
+    return next((x for x in user.subscriptions if x.status in paddle.ACTIVE_STATUSES and x.plan != ACADEMY), None)
+
+
 def session_count(db: Session, user: User, now: datetime | None = None,
                   include_uploading: bool = True) -> int:
     q = select(func.count()).select_from(CloudSession).where(CloudSession.user_id == user.id)
@@ -88,7 +93,7 @@ def account_info(s: Settings, db: Session, user: User) -> dict:
     plan = plans(s)[plan_key]
     used = session_count(db, user)
     since = aware(user.over_limit_since)
-    sub = next((x for x in user.subscriptions if x.status in paddle.ACTIVE_STATUSES), None)
+    sub = own_subscription(user)
     from .academies import is_live, membership
     academy = membership(db, user)
     return {
@@ -533,7 +538,9 @@ def _apply_subscription(s: Settings, db: Session, data: dict, occurred: datetime
     price_ids = [p["id"] for p in prices if p.get("id")]
     sub.status = data.get("status") or sub.status
     sub.price_ids = price_ids
-    sub.plan = plan_for_price(s, price_ids, prices)
+    seats = next((int(it.get("quantity") or 1) for it in data.get("items") or []
+                  if is_academy_price(s, it.get("price") or {})), None)
+    sub.plan = ACADEMY if seats is not None else plan_for_price(s, price_ids, prices)
     if sub.plan is None and price_ids:
         log.warning("Suscripción %s con precios que no son de ningún plan (%s): revisa PADDLE_PRICE_* en .env",
                     sub_id, ", ".join(price_ids))
@@ -546,6 +553,9 @@ def _apply_subscription(s: Settings, db: Session, data: dict, occurred: datetime
         user.paddle_customer_id = data["customer_id"]
     db.flush()
     db.refresh(user)
+    if seats is not None:
+        from .academies import apply_subscription
+        return apply_subscription(s, db, user, sub, seats, (data.get("custom_data") or {}).get("academy"))
     refresh_limit_state(s, db, user)
     return f"{user.email}: {sub.status} → plan {effective_plan(s, user)}"
 

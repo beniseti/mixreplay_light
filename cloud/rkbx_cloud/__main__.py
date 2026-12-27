@@ -78,14 +78,14 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.cmd == "prices":
-        from .plans import check_pricing, max_session_gb, monthly_cost_eur, plans
+        from .plans import academy_tiers, check_pricing, max_session_gb, monthly_cost_eur, plans
         print(f"Peor caso por sesión: {max_session_gb(s):.2f} GB · almacenamiento "
               f"{s.storage_cost_eur_gb_month} €/GB/mes · IVA incluido (hasta {s.vat_max_pct:g} %) · "
               f"comisión {s.payment_fee_pct} % + {s.payment_fee_fixed_eur} €")
-        for pl in plans(s).values():
+        for pl in (*plans(s).values(), *academy_tiers(s)):
             c = monthly_cost_eur(s, pl)
             margin = pl.price_eur - c["total"]
-            print(f"  {pl.label:7} {pl.max_sessions:3} sesiones  precio {pl.price_eur:6.2f} €  "
+            print(f"  {pl.label:18} {pl.max_sessions:3} sesiones  precio {pl.price_eur:6.2f} €  "
                   f"coste máx. {c['total']:5.2f} €  margen {margin:6.2f} €")
         problems = check_pricing(s)
         for pr in problems:
@@ -257,7 +257,8 @@ def _paddle(s, args) -> int:
         for t in todo:
             print(f" → {t}")
     current = {"PADDLE_ENV": s.paddle_env, "PADDLE_PRICE_NORMAL": s.paddle_price_normal,
-               "PADDLE_PRICE_PRO": s.paddle_price_pro, "PADDLE_WEBHOOK_SECRET": s.paddle_webhook_secret}
+               "PADDLE_PRICE_PRO": s.paddle_price_pro, "PADDLE_WEBHOOK_SECRET": s.paddle_webhook_secret,
+               **{f"PADDLE_PRICE_ACADEMY_{n}": v for n, v in s.paddle_price_academy.items()}}
     new = {k: v for k, v in r.env.items() if current.get(k) != v}
     if args.action == "setup" and new:
         if args.write:

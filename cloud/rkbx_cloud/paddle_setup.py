@@ -4,7 +4,8 @@
 
 - Producto «<BRAND_NAME> Cloud» (marcado con `custom_data.app`).
 - Un precio mensual en euros por plan de pago, con el importe de `PRICE_*_EUR`, **IVA incluido**
-  (`tax_mode: internal`) y cantidad 1 (marcado con `custom_data.plan`). Si en `.env` hay un precio
+  (`tax_mode: internal`) y cantidad 1 (marcado con `custom_data.plan`), y uno por tramo
+  de alumnos de academia (`PRICE_ACADEMY_EUR`), con la cantidad limitada a ese tramo. Si en `.env` hay un precio
   con otro importe, se crea uno nuevo: el antiguo sigue valiendo para quien ya pagaba con él
   (`plans.plan_for_price` reconoce la marca).
 - Destino de avisos `BASE_URL/api/paddle/webhook` con los eventos `subscription.*`; su secreto
@@ -25,7 +26,7 @@ from pathlib import Path
 
 from . import paddle
 from .paddle import PaddleError
-from .plans import APP_TAG, FREE, ORDER, check_pricing, plans
+from .plans import APP_TAG, FREE, ORDER, academy_tiers, check_pricing, plans
 from .settings import Settings
 
 SUBSCRIPTION_EVENTS = ("subscription.created", "subscription.updated", "subscription.activated",
@@ -33,6 +34,12 @@ SUBSCRIPTION_EVENTS = ("subscription.created", "subscription.updated", "subscrip
                        "subscription.resumed", "subscription.trialing", "subscription.imported")
 REQUIRED_EVENTS = ("subscription.created", "subscription.updated", "subscription.canceled")
 ENV_KEYS = {"normal": "PADDLE_PRICE_NORMAL", "pro": "PADDLE_PRICE_PRO"}
+
+
+def _env_key(pl) -> str:
+    return ENV_KEYS.get(pl.key) or f"PADDLE_PRICE_ACADEMY_{pl.first}"
+
+
 PERMISSIONS_HINT = ("la API key necesita permisos de lectura y escritura en Productos, Precios, "
                     "Notificaciones y Suscripciones, y de escritura en Sesiones del portal del cliente")
 
@@ -79,7 +86,8 @@ def is_public_https(url: str) -> bool:
         return "." in host and not host.endswith(".example.com") and host != "example.com"
 
 
-def price_problems(price: dict, amount: str, product_id: str | None = None) -> list[tuple[str, str]]:
+def price_problems(price: dict, amount: str, product_id: str | None = None, 
+                   seats: tuple[int, int] = (1, 1)) -> list[tuple[str, str]]:
     """Diferencias entre un precio de Paddle y lo que espera el servidor: (err|warn, texto)."""
     out = []
     if price.get("status") != "active":
@@ -97,6 +105,9 @@ def price_problems(price: dict, amount: str, product_id: str | None = None) -> l
         out.append(("err", "el IVA se suma al precio (tax_mode external); la web anuncia precios con IVA incluido"))
     elif mode != "internal":
         out.append(("warn", f"tax_mode {mode}: comprueba en Paddle que los precios de la cuenta incluyen el IVA"))
+    q = price.get("quantity") or {}
+    if seats[1] > 1 and (int(q.get("minimum") or 1) > seats[0] or int(q.get("maximum") or 100) < seats[1]):
+        out.append(("err", f"no deja contratar de {seats[0]} a {seats[1]} alumnos"))
     if price.get("trial_period"):
         out.append(("warn", "tiene periodo de prueba: durante la prueba el plan ya está activo sin pagar"))
     if product_id and price.get("product_id") != product_id:
@@ -181,7 +192,8 @@ def run(s: Settings, create: bool = False, tax_category: str = "standard",
 
 
 def _product_and_prices(s: Settings, r: Report, api: _Api, create: bool, tax_category: str) -> None:
-    paid = [plans(s)[k] for k in ORDER if k != FREE]
+    paid = [*(plans(s)[k] for k in ORDER if k != FREE), *academy_tiers(s)]
+    limits = {pl.key: (getattr(pl, "first", 1), getattr(pl, "last", 1)) for pl in paid}
     configured: dict[str, dict] = {}
     for pl in paid:
         if not pl.paddle_price_id:
@@ -191,10 +203,10 @@ def _product_and_prices(s: Settings, r: Report, api: _Api, create: bool, tax_cat
         except PaddleError as e:
             if e.status != 404:
                 raise
-            r.add("err", f"{ENV_KEYS[pl.key]}={pl.paddle_price_id} no existe en {s.paddle_env}")
+            r.add("err", f"{_env_key(pl)}={pl.paddle_price_id} no existe en {s.paddle_env}")
     ids = [p.paddle_price_id for p in paid if p.paddle_price_id]
     if len(ids) != len(set(ids)):
-        r.add("err", "PADDLE_PRICE_NORMAL y PADDLE_PRICE_PRO son el mismo precio")
+        r.add("err", "Hay dos PADDLE_PRICE_* con el mismo precio")
 
     # Producto: el de los precios configurados o el marcado por un `setup` anterior
     product = None
@@ -220,10 +232,10 @@ def _product_and_prices(s: Settings, r: Report, api: _Api, create: bool, tax_cat
     existing = None
     for pl in paid:
         amount = cents(pl.price_eur)
-        key = ENV_KEYS[pl.key]
+        key = _env_key(pl)
         price = configured.get(pl.key)
         if price:
-            problems = price_problems(price, amount, product["id"])
+            problems = price_problems(price, amount, product["id"], limits[pl.key])
             errs = [t for lv, t in problems if lv == "err"]
             for lv, t in problems:
                 if lv == "warn" or not create:
@@ -239,14 +251,14 @@ def _product_and_prices(s: Settings, r: Report, api: _Api, create: bool, tax_cat
         if existing is None:
             existing = api.list("/prices", {"product_id": product["id"], "status": "active", "per_page": 200})
         match = next((x for x in existing if (x.get("custom_data") or {}).get("plan") == pl.key
-                      and not [1 for lv, _ in price_problems(x, amount) if lv == "err"]), None)
+                      and not [1 for lv, _ in price_problems(x, amount, seats=limits[pl.key]) if lv == "err"]), None)
         if match is None and create:
             match = api("POST", "/prices", {
                 "product_id": product["id"], "name": pl.label,
-                "description": f"{pl.label}: {pl.max_sessions} sesiones en la nube, pago mensual",
+                "description": f"{pl.label}: {pl.max_sessions} sesiones en la nube{' por alumno' if limits[pl.key][1] > 1 else ''}, pago mensual",
                 "unit_price": {"amount": amount, "currency_code": "EUR"},
                 "billing_cycle": {"interval": "month", "frequency": 1},
-                "tax_mode": "internal", "quantity": {"minimum": 1, "maximum": 1},
+                "tax_mode": "internal", "quantity": dict(zip(("minimum", "maximum"), limits[pl.key])),
                 "custom_data": {"app": APP_TAG, "plan": pl.key}}).get("data")
             existing.append(match)
             r.created.append(f"precio {pl.label} {match['id']}")

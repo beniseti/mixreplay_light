@@ -28,4 +28,23 @@ function fmtDate(iso) {
   return isNaN(d) ? String(iso).slice(0, 16).replace("T", " ") : d.toLocaleString(LOCALE, {dateStyle: "medium", timeStyle: "short"});
 }
 function fmtEur(v) { return v ? v.toLocaleString(LOCALE, {style: "currency", currency: "EUR"}) : "0 €"; }
+// Academias: precio por alumno según cuántos son (el del tramo vale para todos)
+const seatPrice = (tiers, n) => tiers.reduce((p, t) => n >= t.from ? t.price_eur : p, tiers[0].price_eur);
+// Tramo siguiente que sale más barato que n plazas (p. ej. 20 plazas cuestan menos que 19)
+const cheaperSeats = (tiers, n) => tiers.map((t) => t.from).find((m) => m > n && m * seatPrice(tiers, m) < n * seatPrice(tiers, n) - .004) || 0;
+// Ventana de pago de Paddle (se carga solo al ir a pagar). done: al completarse el pago
+function loadPaddle(env, token, done, failText) {
+  return new Promise((ok, fail) => {
+    if (window.Paddle) return ok();
+    const sc = document.createElement("script");
+    sc.src = "https://cdn.paddle.com/paddle/v2/paddle.js";
+    sc.onload = () => {
+      if (env !== "production") Paddle.Environment.set("sandbox");
+      Paddle.Initialize({token, eventCallback: (ev) => { if (ev.name === "checkout.completed") done(); }});
+      ok();
+    };
+    sc.onerror = () => fail(new Error(failText));
+    document.head.appendChild(sc);
+  });
+}
 function fmtBytes(b) { return b > 1e9 ? (b / 1e9).toFixed(2) + " GB" : (b / 1e6).toFixed(0) + " MB"; }

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import timedelta
+from datetime import timedelta, timezone, datetime
 
 import pytest
 
@@ -13,10 +13,10 @@ pytest.importorskip("httpx")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from rkbx_cloud import mail, service  # noqa: E402
+from rkbx_cloud import mail, paddle, service  # noqa: E402
 from rkbx_cloud.app import create_app  # noqa: E402
 from rkbx_cloud.db import Academy, AcademyMember, AcademyRequest, CloudSession, SessionNote, User, utcnow  # noqa: E402
-from test_cloud import H, app_token, make_settings, register, upload  # noqa: E402
+from test_cloud import H, app_token, make_settings, register, upload, webhook  # noqa: E402
 
 A = "/api/v1/academy"
 ADMIN = "/api/v1/admin/academies"
@@ -25,8 +25,8 @@ ADMIN = "/api/v1/admin/academies"
 class Web:
     """Un servidor y un navegador por persona."""
 
-    def __init__(self, tmp_path):
-        self.app = create_app(make_settings(tmp_path))
+    def __init__(self, tmp_path, **kw):
+        self.app = create_app(make_settings(tmp_path, **kw))
         self.boss = self.person("admin@example.com")
         with self.db() as db:
             db.query(User).one().is_admin = True
@@ -72,7 +72,7 @@ def put(c, email, stem="session-20261206-210000"):
 def test_join_gives_the_plan_and_leaving_takes_it_back(web):
     a = web.activate()
     marta = web.person("marta@example.com")
-    assert marta.get(A).json() == {"academy": None} and marta.get("/api/v1/me").json()["plan"] == "free"
+    assert marta.get(A).json()["academy"] is None and marta.get("/api/v1/me").json()["plan"] == "free"
     assert web.join(marta, "ACAD-NADA-NADA").status_code == 404
     assert web.join(marta, a["code"], " ").status_code == 400
     r = web.join(marta, a["code"].lower())
@@ -80,7 +80,7 @@ def test_join_gives_the_plan_and_leaving_takes_it_back(web):
     me = marta.get("/api/v1/me").json()
     assert me["plan"] == "normal" and me["academy"] == {"name": "Escuela Norte", "role": "student", "active": True}
     assert web.join(marta, a["code"]).status_code == 409
-    assert web.owner.get("/api/v1/me").json()["plan"] == "normal"
+    assert web.owner.get("/api/v1/me").json()["plan"] == "free"             # quien la gestiona conserva su plan
     assert marta.post(f"{A}/leave").status_code == 200 and marta.get("/api/v1/me").json()["plan"] == "free"
     assert web.owner.post(f"{A}/leave").status_code == 409
 
@@ -257,7 +257,147 @@ def test_admin_panel(web):
     assert (m["academies"], m["academy_students"], m["open_academies"]) == (1, 0, 0)
 
 
-def test_price_request(web, sent):
+# ------------------------------------------------------------ pago con Paddle
+IDS = {1: "pri_a1", 10: "pri_a10", 20: "pri_a20", 50: "pri_a50"}
+
+
+@pytest.fixture
+def shop(tmp_path):
+    return Web(tmp_path, paddle_env="production", paddle_client_token="live_x", paddle_api_key="k", paddle_price_academy=IDS)
+
+
+def paid(web, c, seats, status="active", at="2026-12-28T10:00:00Z", name="Escuela Sur", sub="sub_ac", price="pri_a10", **kw):
+    uid = c.get("/api/v1/me").json()["user_id"]
+    data = {"id": sub, "status": status, "customer_id": "ctm_9", "custom_data": {"user_id": uid, "academy": name},
+            "items": [{"price": {"id": price}, "quantity": seats}], "current_billing_period": {"ends_at": "2027-01-28T10:00:00Z"}} | kw
+    r = webhook(TestClient(web.app), {"event_id": f"evt_{sub}_{at}_{status}_{seats}", "event_type": "subscription.updated",
+                                      "occurred_at": at, "data": data})
+    assert r.status_code == 200
+    return data
+
+
+def test_prices_per_student(shop):
+    d = shop.owner.get("/api/v1/plans").json()["academy"]
+    assert [(x["from"], x["price_eur"], x["off_pct"]) for x in d["tiers"]] == [(1, 2.49, 0), (10, 2.24, 10), (20, 1.99, 20), (50, 1.74, 30)]
+    assert d["available"] and d["max_sessions"] == 10
+    buy = lambda n, name="Escuela Sur": shop.owner.post(f"{A}/checkout", json={"name": name, "seats": n})  # noqa: E731
+    for n, price in ((1, "pri_a1"), (9, "pri_a1"), (10, "pri_a10"), (19, "pri_a10"), (20, "pri_a20"), (49, "pri_a20"), (50, "pri_a50"), ("500", "pri_a50")):
+        d = buy(n).json()
+        assert (d["price_id"], d["quantity"]) == (price, int(n))
+    assert d["custom_data"]["academy"] == "Escuela Sur" and d["env"] == "production"
+    for bad in (0, -1, 501, "x", None):
+        assert buy(bad).status_code == 400, bad
+    assert buy(5, " ").status_code == 400
+
+
+def test_buying_creates_the_academy(shop):
+    from rkbx_cloud.plans import academy_tiers, check_pricing
+    paid(shop, shop.owner, 12)
+    a = shop.owner.get(A).json()["academy"]
+    assert (a["name"], a["seats"], a["active"], a["paid"], a["ending"], a["role"]) == ("Escuela Sur", 12, True, True, False, "owner")
+    me = shop.owner.get("/api/v1/me").json()
+    assert me["plan"] == "free" and me["subscription"] is None                    # su cuenta sigue con su plan
+    marta = shop.person("marta@example.com")
+    shop.join(marta, a["code"])
+    assert marta.get("/api/v1/me").json()["plan"] == "normal"
+    assert shop.owner.post(f"{A}/checkout", json={"name": "Otra", "seats": 3}).status_code == 409      # ya está activa
+    assert marta.post(f"{A}/checkout", json={"name": "Otra", "seats": 3}).status_code == 409           # es alumna de otra
+    m = shop.boss.get("/api/v1/admin/metrics").json()
+    assert m["mrr_eur"] == round(12 * 2.24, 2) and m["academies"] == 1
+    row, = shop.boss.get(ADMIN).json()["academies"]
+    assert row["paid"] and shop.boss.post(f"{ADMIN}/{row['id']}", json={"seats": 99}).status_code == 409
+    # cancelada: sigue hasta el final del periodo y luego se acaba para todos
+    paid(shop, shop.owner, 12, at="2026-12-29T10:00:00Z", scheduled_change={"action": "cancel"})
+    assert shop.owner.get(A).json()["academy"]["ending"] and marta.get("/api/v1/me").json()["plan"] == "normal"
+    paid(shop, shop.owner, 12, "canceled", at="2027-01-28T10:00:00Z")
+    a = shop.owner.get(A).json()["academy"]
+    assert not a["active"] and marta.get("/api/v1/me").json()["plan"] == "free"
+    # se vuelve a contratar: la misma academia, con sus alumnos y su código
+    assert shop.owner.post(f"{A}/checkout", json={"name": "", "seats": 1}).json()["custom_data"]["academy"] == "Escuela Sur"
+    paid(shop, shop.owner, 1, at="2027-02-01T10:00:00Z", sub="sub_2", price="pri_a1")
+    a = shop.owner.get(A).json()["academy"]
+    assert a["active"] and a["seats"] == 1 and [x["name"] for x in a["members"]] == ["", "Marta"]
+    # un aviso atrasado de la suscripción de antes no la toca
+    paid(shop, shop.owner, 12, "canceled", at="2027-02-02T10:00:00Z")
+    assert shop.owner.get(A).json()["academy"]["active"]
+    assert check_pricing(shop.app.state.settings) == [] and len(academy_tiers(shop.app.state.settings)) == 4
+
+
+def test_admin_stop_survives_paddle_notices(shop):
+    paid(shop, shop.owner, 5, price="pri_a1")
+    row, = shop.boss.get(ADMIN).json()["academies"]
+    shop.boss.post(f"{ADMIN}/{row['id']}", json={"active": False})
+    paid(shop, shop.owner, 5, at="2026-12-29T10:00:00Z", price="pri_a1")
+    assert not shop.owner.get(A).json()["academy"]["active"]
+    assert shop.owner.post(f"{A}/checkout", json={"seats": 5}).status_code == 409             # no se paga dos veces
+    shop.boss.post(f"{ADMIN}/{row['id']}", json={"active": True})
+    assert shop.owner.get(A).json()["academy"]["active"]
+
+
+def test_changing_seats_moves_to_the_right_price(shop, monkeypatch):
+    calls = []
+
+    def change(env, key, sub, price, quantity):
+        calls.append((price, quantity))
+        return {"data": {"id": sub, "status": "active", "customer_id": "ctm_9", "items": [{"price": old if price == "pri_viejo" else {"id": price}, "quantity": quantity}],
+                         "current_billing_period": {"ends_at": "2027-01-28T10:00:00Z"}}}
+    monkeypatch.setattr(paddle, "change_quantity", change)
+    seats = lambda n, c=shop.owner: c.post(f"{A}/seats", json={"seats": n})  # noqa: E731
+    assert seats(5).status_code == 403                                                        # aún no tiene academia
+    old = {"id": "pri_viejo", "custom_data": {"app": "rkbx_cloud", "plan": "academy_1"}}    # precio antiguo, marcado por `paddle setup`
+    paid(shop, shop.owner, 3, at="2026-12-20T10:00:00Z", items=[{"price": old, "quantity": 3}])
+    code = shop.owner.get(A).json()["academy"]["code"]
+    assert seats(6).json()["academy"]["seats"] == 6 and calls[-1] == ("pri_viejo", 6)        # mismo tramo: conserva su precio
+    assert seats(20).json()["academy"]["seats"] == 20 and calls[-1] == ("pri_a20", 20)
+    assert seats(20).status_code == 200 and len(calls) == 2                                  # sin cambios no se llama a Paddle
+    people = [shop.person(f"a{i}@example.com") for i in range(2)]
+    for i, p in enumerate(people):
+        assert shop.join(p, code, f"A{i}").status_code == 200
+    assert seats(1).status_code == 409 and seats(0).status_code == 400 and seats(2, people[0]).status_code == 403
+    assert seats(2).json()["academy"]["seats"] == 2 and calls[-1] == ("pri_a1", 2)
+
+    def declined(*a, **k):
+        raise paddle.PaddleError(400, "payment declined", "subscription_payment_declined")
+    monkeypatch.setattr(paddle, "change_quantity", declined)
+    assert seats(9).status_code == 402 and shop.owner.get(A).json()["academy"]["seats"] == 2
+    later = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
+    paid(shop, shop.owner, 2, at=later, price="pri_a1", scheduled_change={"action": "cancel"})
+    assert seats(9).status_code == 409
+
+
+def test_paying_while_in_another_academy_is_reported(shop, sent):
+    a = shop.activate()
+    marta = shop.person("marta@example.com")
+    shop.join(marta, a["code"])
+    sent.clear()
+    paid(shop, marta, 5, price="pri_a1")
+    assert marta.get(A).json()["academy"]["name"] == "Escuela Norte"
+    (to, subject, body), = sent
+    assert to == shop.app.state.settings.support_email and "sub_ac" in body
+
+
+def test_sandbox_only_for_admins(tmp_path):
+    w = Web(tmp_path, paddle_env="sandbox", paddle_client_token="test_x", paddle_price_academy=IDS)
+    assert not w.owner.get("/api/v1/plans").json()["academy"]["available"]
+    assert not w.owner.get(A).json()["offer"]["available"] and w.boss.get(A).json()["offer"]["available"]
+    assert w.owner.post(f"{A}/checkout", json={"name": "X", "seats": 2}).status_code == 409
+    assert w.boss.post(f"{A}/checkout", json={"name": "X", "seats": 2}).status_code == 200
+    w.app.state.settings.paddle_price_academy = {1: "pri_a1"}                                 # falta algún tramo
+    assert not w.boss.get(A).json()["offer"]["available"]
+
+
+def test_tiers_from_env(monkeypatch):
+    from rkbx_cloud.settings import Settings
+    monkeypatch.setenv("PRICE_ACADEMY_EUR", "1:3, 15:2.5")
+    monkeypatch.setenv("PADDLE_PRICE_ACADEMY_15", "pri_x")
+    s = Settings.from_env()
+    assert s.price_academy_eur == ((1, 3.0), (15, 2.5)) and s.paddle_price_academy == {15: "pri_x"}
+    monkeypatch.setenv("PRICE_ACADEMY_EUR", "5:3,2:2")
+    with pytest.raises(ValueError):
+        Settings.from_env()
+
+
+def test_question_form(web, sent):
     form = {"academy": "Escuela Sur", "students": "25", "name": "Luis", "email": "Luis@Example.com", "message": "Hola\nqué tal"}
     c = TestClient(web.app)
     assert c.post("/api/v1/academies/request", json=form).json() == {"ok": True}
@@ -278,7 +418,7 @@ def test_pages_and_invitation(web):
     c = TestClient(web.app)
     r = c.get("/academia?codigo=ACAD-AAAA-BBBB", follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == "/entrar?next=/academia%3Fcodigo%3DACAD-AAAA-BBBB&registro=1"
-    for url, text in (("/academias", "Pide precio"), ("/en/academies", "Ask for a price")):
+    for url, text in (("/academias", "Cuantos más alumnos, menos paga cada uno"), ("/en/academies", "The more students, the lower the price")):
         r = c.get(url)
         assert r.status_code == 200 and text in r.text and "noindex" not in r.text
     assert c.get("/academias/?utm_source=ig", follow_redirects=False).headers["location"] == "/academias?utm_source=ig"

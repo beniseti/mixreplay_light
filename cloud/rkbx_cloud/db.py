@@ -257,6 +257,7 @@ class Academy(Base):
     seats: Mapped[int] = mapped_column(Integer)                              # sin contar a quien la gestiona
     until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # vacío = sin fecha de fin
     disabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    subscription_id: Mapped[str | None] = mapped_column(String(64), index=True)   # la que paga en Paddle (manda sobre `until`)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
@@ -348,6 +349,8 @@ def _migrate(engine) -> None:
         if "marketing_at" not in cols("users"):    # las cuentas que ya existían: sin consentimiento
             conn.execute(text(f"ALTER TABLE users ADD COLUMN marketing_at {ts}"))
             conn.execute(text("ALTER TABLE users ADD COLUMN marketing_source VARCHAR(16)"))
+        if "subscription_id" not in cols("academies"):
+            conn.execute(text("ALTER TABLE academies ADD COLUMN subscription_id VARCHAR(64)"))
         if "blocked_at" not in cols("sessions"):
             conn.execute(text(f"ALTER TABLE sessions ADD COLUMN blocked_at {ts}"))
         if "has_lights" not in cols("sessions"):

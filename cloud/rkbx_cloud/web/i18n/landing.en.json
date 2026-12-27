@@ -124,7 +124,6 @@
  "Eliges una playlist y la ordena por BPM y tonalidad. Mientras pinchas, tacha lo que cargas y te sugiere el siguiente tema.": "Pick a playlist and it sorts it by BPM and key. While you play, it crosses off what you load and suggests the next track.",
  "Empieza gratis y guarda más cuando lo necesites": "Start free and keep more when you need it",
  "El plan cuenta las sesiones que tienes subidas a la vez. Todos llevan el análisis completo y el enlace para compartir. La app es gratis, y grabar y revisar en tu PC no gasta sesiones.": "The plan counts the sessions you have uploaded at one time. They all include the full analysis and the link to share. The app is free, and recording and reviewing on your PC doesn’t use up sessions.",
- "¿Sois una academia? Hay <a href=\"/academias\">una suscripción para todos los alumnos</a>.": "Are you an academy? There is <a href=\"/academias\">one subscription for all your students</a>.",
  "Puedes empezar gratis, con el análisis completo. Los planes de pago son para tener más sesiones subidas y más largas.": "You can start for free, with the full analysis. Paid plans let you keep more and longer sessions.",
  "¿Puedo subir una grabación que ya tengo?": "Can I upload a recording I already have?",
  "No. El análisis sale de lo que la app lee mientras pinchas: qué tema hay en cada deck y cómo mueves los mandos. Un archivo de audio no lleva eso.": "No. The analysis comes from what the app reads while you play: which track is on each deck and how you move the controls. An audio file doesn’t carry that.",
@@ -142,5 +141,7 @@
  ">Planes<": ">Plans<",
  ">Paso ": ">Step ",
  "? \"sesión\" : \"sesiones\"} en tu cuenta</li>": "? \"session\" : \"sessions\"} in your account</li>",
- "href=\"/academias\">Academias<": "href=\"/academias\">Academies<"
+ "href=\"/academias\">Academias<": "href=\"/academias\">Academies<",
+ "¿Sois una academia? <a href=\"/academias\">Una suscripción para todos los alumnos</a>": "Are you an academy? <a href=\"/academias\">One subscription for all your students</a>",
+ "`, desde ${eur(d.academy.tiers.at(-1).price_eur)} al mes por alumno`": "`, from ${eur(d.academy.tiers.at(-1).price_eur)} a month per student`"
 }

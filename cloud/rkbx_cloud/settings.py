@@ -22,6 +22,14 @@ def _env(name: str, default: str | None = None) -> str | None:
     return v if v not in (None, "") else default
 
 
+def _tiers(value: str | None) -> tuple[tuple[int, float], ...]:
+    """``1:2.49,10:2.24``: desde cuántos alumnos y su precio."""
+    out = tuple((int(n), float(eur)) for n, eur in (x.split(":") for x in (value or "").split(",") if x.strip()))
+    if out and (out[0][0] != 1 or [n for n, _ in out] != sorted({n for n, _ in out})):
+        raise ValueError("PRICE_ACADEMY_EUR: los tramos van de menos a más y el primero empieza en 1 (1:2.49,10:2.24)")
+    return out
+
+
 def _float(name: str, default: float) -> float:
     return float(_env(name, str(default)))
 
@@ -62,9 +70,13 @@ class Settings:
     pro_sessions: int = 30
     price_normal_eur: float = 3.99
     price_pro_eur: float = 9.99
+    # Academias: € al mes por alumno (plan Normal) según cuántos son; el precio del tramo vale para todos
+    price_academy_eur: tuple[tuple[int, float], ...] = ((1, 2.49), (10, 2.24), (20, 1.99), (50, 1.74))
 
     # Costes para comprobar que ningún plan de pago cuesta menos de lo que cuesta mantenerlo.
-    storage_cost_eur_gb_month: float = 0.015
+    # R2 estándar: 0,0185 $ desde 2027 (antes 0,015; quien ya lo tenía, desde el 15 de marzo). Paddle: 5 % + 0,50 $ por
+    # cobro. Las dos se cuentan como si fueran euros, que es ponerse en lo peor (consultado el 27 de diciembre de 2026)
+    storage_cost_eur_gb_month: float = 0.0185
     payment_fee_pct: float = 5.0
     payment_fee_fixed_eur: float = 0.50
     vat_max_pct: float = 27.0                   # IVA más alto de la UE (Hungría): los precios lo incluyen
@@ -98,6 +110,7 @@ class Settings:
     paddle_webhook_secret: str | None = None
     paddle_price_normal: str | None = None
     paddle_price_pro: str | None = None
+    paddle_price_academy: dict[int, str] = field(default_factory=dict)      # {desde cuántos alumnos: pri_…}
 
     # Correo (opcional): confirmar la cuenta y recuperar la contraseña. Sin SMTP las cuentas
     # nuevas quedan confirmadas al crearlas.
@@ -154,6 +167,7 @@ class Settings:
     @classmethod
     def from_env(cls) -> "Settings":
         d = cls()
+        tiers = _tiers(_env("PRICE_ACADEMY_EUR")) or d.price_academy_eur
         s = cls(
             base_url=(_env("BASE_URL", d.base_url) or "").rstrip("/"),
             secret_key=_env("SECRET_KEY", "") or "",
@@ -173,6 +187,7 @@ class Settings:
             pro_sessions=_int("PRO_SESSIONS", d.pro_sessions),
             price_normal_eur=_float("PRICE_NORMAL_EUR", d.price_normal_eur),
             price_pro_eur=_float("PRICE_PRO_EUR", d.price_pro_eur),
+            price_academy_eur=tiers,
             storage_cost_eur_gb_month=_float("STORAGE_COST_EUR_GB_MONTH", d.storage_cost_eur_gb_month),
             payment_fee_pct=_float("PAYMENT_FEE_PCT", d.payment_fee_pct),
             payment_fee_fixed_eur=_float("PAYMENT_FEE_FIXED_EUR", d.payment_fee_fixed_eur),
@@ -193,6 +208,7 @@ class Settings:
             paddle_webhook_secret=_env("PADDLE_WEBHOOK_SECRET"),
             paddle_price_normal=_env("PADDLE_PRICE_NORMAL"),
             paddle_price_pro=_env("PADDLE_PRICE_PRO"),
+            paddle_price_academy={n: v for n, _ in tiers if (v := _env(f"PADDLE_PRICE_ACADEMY_{n}"))},
             smtp_host=_env("SMTP_HOST"),
             smtp_port=_int("SMTP_PORT", d.smtp_port),
             smtp_user=_env("SMTP_USER"),

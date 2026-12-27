@@ -53,7 +53,7 @@ def metrics(s: Settings, db: Session, now=None) -> dict:
             if sub.status in ("active", "trialing", "past_due") and price.get(sub.plan, 0) > price.get(best, 0):
                 best = sub.plan
         return price.get(best, 0)
-    mrr = sum(paying(u) for u in users)
+    mrr = sum(paying(u) for u in users) + academies.monthly_income(s, db)
     devices = db.scalar(select(func.count(func.distinct(AuthToken.device_id)))
                         .where(AuthToken.kind == "app")) or 0
     active_links = sum(1 for link in db.scalars(select(ShareLink).where(ShareLink.revoked_at.is_(None))).all()

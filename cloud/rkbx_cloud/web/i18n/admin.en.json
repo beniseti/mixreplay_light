@@ -146,15 +146,12 @@
  "¿Borrar esta petición? No se puede deshacer.": "Delete this request? This can't be undone.",
  ">Academias <i": ">Academies <i",
  "<h2>Academias</h2>": "<h2>Academies</h2>",
- "Cada academia da su plan a los alumnos y profesores que entran con su código. Actívala cuando la hayas cobrado; al pasar\n      la fecha de fin, sus cuentas vuelven al plan que tuvieran.": "Each academy gives its plan to the students and teachers who join with its code. Activate it once it has been paid for; after the end\n      date, its accounts go back to the plan they had.",
  ">Correo de quien la gestiona <": ">Email of whoever manages it <",
  ">Nombre de la academia <": ">Academy name <",
  ">Plan de cada cuenta <": ">Plan for each account <",
  ">Plazas <": ">Places <",
  ">Activa hasta (vacío = sin fecha) <": ">Active until (empty = no date) <",
  ">Activar academia<": ">Activate academy<",
- ">Peticiones de precio<": ">Price requests<",
- "Lo que piden en la página de academias. También te llega por correo. Se borran solas al año.": "What people ask for on the academies page. You also get it by email. They are deleted after a year.",
  "tile(\"Academias activas\"": "tile(\"Active academies\"",
  "tile(\"Alumnos de academias\"": "tile(\"Academy students\"",
  "tile(\"Academias por contestar\"": "tile(\"Academies to answer\"",
@@ -170,5 +167,10 @@
  "<button>Guardar</button>": "<button>Save</button>",
  "\"Guardado.\"": "\"Saved.\"",
  "¿Parar esta academia? Sus cuentas vuelven al plan que tuvieran y los profesores dejan de ver las sesiones.": "Stop this academy? Its accounts go back to the plan they had and teachers can no longer see the sessions.",
- "` · Alumnos: ${": "` · Students: ${"
+ "` · Alumnos: ${": "` · Students: ${",
+ "Cada academia da su plan a los alumnos y profesores que entran con su código. Las que pagan en la web se activan solas. Aquí puedes activar otra a mano; al pasar\n      la fecha de fin, sus cuentas vuelven al plan que tuvieran.": "Each academy gives its plan to the students and teachers who join with its code. The ones that pay online are activated on their own. Here you can activate another by hand; after\n      the end date, its accounts go back to the plan they had.",
+ ">Mensajes de academias<": ">Messages from academies<",
+ "Lo que escriben en la página de academias. También te llega por correo. Se borran solas al año.": "What people write on the academies page. You also get it by email. They are deleted after a year.",
+ "¿Parar esta academia? Sus cuentas vuelven al plan que tuvieran y los profesores dejan de ver las sesiones. Si paga con Paddle, el cobro no se para: cancélalo allí.": "Stop this academy? Its accounts go back to the plan they had and teachers can no longer see the sessions. If it pays through Paddle, billing doesn’t stop: cancel it there.",
+ ">Paga con Paddle: ${a.seats} × ${fmtEur(seatPrice(d.tiers, a.seats))} al mes<": ">Pays through Paddle: ${a.seats} × ${fmtEur(seatPrice(d.tiers, a.seats))} a month<"
 }

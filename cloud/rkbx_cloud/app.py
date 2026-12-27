@@ -712,7 +712,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
     @app.get("/api/v1/plans")
     def api_plans():
         return {"plans": service.plans_public(s), "max_session_s": s.max_session_s,
-                "grace_days": s.grace_days, "max_app_devices": s.max_app_devices,
+                "grace_days": s.grace_days, "max_app_devices": s.max_app_devices, "academy": academies.offer(s),
                 "download_url": s.download_url, "brand": s.brand_name, "support_email": s.support_email}
 
     @app.post("/api/v1/auth/register")
@@ -1093,7 +1093,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
                 "prices": {k: p[k].paddle_price_id for k in ORDER if k != FREE}}
 
     def active_sub(user: User):
-        return next((x for x in user.subscriptions if x.status in paddle.ACTIVE_STATUSES), None)
+        return service.own_subscription(user)
 
     @app.post("/api/v1/billing/portal")
     def billing_portal(request: Request):

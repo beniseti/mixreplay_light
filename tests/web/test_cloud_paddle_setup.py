@@ -88,6 +88,7 @@ def settings(**kw) -> Settings:
 def apply(s: Settings, env: dict) -> Settings:
     s.paddle_price_normal = env.get("PADDLE_PRICE_NORMAL", s.paddle_price_normal)
     s.paddle_price_pro = env.get("PADDLE_PRICE_PRO", s.paddle_price_pro)
+    s.paddle_price_academy = {n: env[k] for n in (1, 10, 20, 50) if (k := f"PADDLE_PRICE_ACADEMY_{n}") in env} or s.paddle_price_academy
     s.paddle_webhook_secret = env.get("PADDLE_WEBHOOK_SECRET", s.paddle_webhook_secret)
     return s
 
@@ -107,13 +108,16 @@ def test_setup_from_scratch_then_check_is_clean():
     for p in by_plan.values():
         assert p["tax_mode"] == "internal"                        # precios con IVA incluido
         assert p["billing_cycle"] == {"interval": "month", "frequency": 1}
-        assert p["quantity"] == {"minimum": 1, "maximum": 1}
+    assert {k: (p["quantity"]["minimum"], p["quantity"]["maximum"], p["unit_price"]["amount"]) for k, p in by_plan.items()} == {
+        "normal": (1, 1, "399"), "pro": (1, 1, "999"), "academy_1": (1, 9, "249"), "academy_10": (10, 19, "224"),
+        "academy_20": (20, 49, "199"), "academy_50": (50, 500, "174")}
     (ntf,) = api.notifications.values()
     assert ntf["destination"] == "https://mixreplay.com/api/paddle/webhook"
     assert set(e["name"] for e in ntf["subscribed_events"]) == set(ps.SUBSCRIPTION_EVENTS)
     assert ntf["traffic_source"] == "all"                         # sandbox: también los simulados
     assert r.env == {"PADDLE_ENV": "sandbox", "PADDLE_PRICE_NORMAL": by_plan["normal"]["id"],
-                     "PADDLE_PRICE_PRO": by_plan["pro"]["id"], "PADDLE_WEBHOOK_SECRET": "pdl_ntfset_secret"}
+                     "PADDLE_PRICE_PRO": by_plan["pro"]["id"], "PADDLE_WEBHOOK_SECRET": "pdl_ntfset_secret",
+                     **{f"PADDLE_PRICE_ACADEMY_{n}": by_plan[f"academy_{n}"]["id"] for n in (1, 10, 20, 50)}}
 
     apply(s, r.env)
     n_objects = (len(api.products), len(api.prices), len(api.notifications))
