@@ -107,22 +107,24 @@ function mean(cum, a, b) {                           // media entre los segundos
 
 // ------------------------------------------------------------------ qué trozo de cada tema
 // Los mejores trozos de `len` segundos del tema, el primero el más intenso: fuerza media, más si entra de golpe
-// (un drop), menos si suenan dos temas a la vez.
+// (un drop), menos si suenan dos temas a la vez. Se miran siempre LOOK segundos: con trozos de 5 s se escogían otros
+// momentos, y peores, que con los de 10 (visto por el usuario).
+const LOOK = 10;
 export function bestStarts(map, song, len, count = 4) {
   const all = [];
-  for (const [a, b] of song.segs) for (let s = a; s + len <= b + 1e-6; s += STEP) {
+  for (const [a, b] of song.segs) for (let s = a, look = Math.min(Math.max(len, LOOK), b - a); look >= len - 1e-6 && s + look <= b + 1e-6; s += STEP) {
     const rise = s - 2 >= a ? clamp(mean(map.cum, s, s + 2) - mean(map.cum, s - 2, s), 0, 1) : 0;
-    all.push({ start: s, rise, a, score: mean(map.cum, s, s + len) + 0.5 * rise - 0.3 * mean(map.cumBusy, s, s + len) });
+    all.push({ start: s, rise, a, score: mean(map.cum, s, s + look) + 0.5 * rise - 0.3 * mean(map.cumBusy, s, s + look) });
   }
   all.sort((x, y) => y.score - x.score);
-  const out = [], apart = Math.max(len, 8);
+  const out = [], apart = Math.max(len, LOOK);
   for (const c of all) {
     if (out.every((o) => Math.abs(o.start - c.start) >= apart)) out.push(c);
     if (out.length >= count) break;
   }
-  // Con sitio para ello, un compás de lo de antes: el drop se nota más si se oye llegar
-  const bar = 240 / (song.bpm || 125);
-  return out.map((c) => ({ score: c.score, drop: c.rise > 0.2 ? c.start : null, start: len >= 8 && c.rise > 0.2 && c.start - bar >= c.a ? c.start - bar : c.start }));
+  // Un compás de lo de antes (medio si se come casi todo el trozo): el drop se nota si se oye llegar
+  const bar = 240 / (song.bpm || 125), lead = bar <= 0.4 * len ? bar : bar / 2;
+  return out.map((c) => ({ score: c.score, drop: c.rise > 0.2 ? c.start : null, start: c.rise > 0.2 && c.start - lead >= c.a ? c.start - lead : c.start }));
 }
 
 export const maxClips = (total, min) => Math.floor(total / min);

@@ -43,6 +43,7 @@ const marks = [0, 60, 120, 180, 240, 300].map((t, i) => ({t, name: `T${i}`, bpm:
 const map = M.songsOf({duration: 304, mix: null, peaks, peaksPerS: 20, marks});
 const show = (total, min) => M.arrange(map, M.autoPick(map, total, min), total).map((c) => [c.song.title, c.start, c.len, c.drop]);
 out.a = show(30, 5); out.b = show(30, 10); out.c = show(60, 5); out.d = show(60, 10);
+out.short = M.arrange(map, M.autoPick(map, 30, 10), 15).map((c) => [c.song.title, c.start, c.len]);
 const picks = M.autoPick(map, 30, 10);
 picks[0].start = 1000; out.moved = M.arrange(map, picks, 30)[0].start;
 out.allot = [M.allot(60, [100, 100, 5]), M.allot(30, [4, 4])];
@@ -79,8 +80,14 @@ def test_picks_the_drops_of_the_tracks_that_fit(result):
         for name, start, length, drop in clips:
             at = int(name[1]) * 60 + 30
             assert drop == pytest.approx(at, abs=0.3)
-            # con 8 s o más entra un compás de antes (2 s a 120 BPM); con menos, en el drop
-            assert start == pytest.approx(at - (2 if length >= 8 else 0), abs=0.3)
+            # se oye llegar: un compás de antes (2 s a 120 BPM), también en los trozos cortos
+            assert start == pytest.approx(at - 2, abs=0.3)
+
+
+def test_short_parts_are_the_same_moments_as_long_ones(result):
+    """Visto por el usuario: con 10 s acertaba y con 5 s salían los peores trozos."""
+    assert [(c[0], c[1]) for c in result["short"]] == [(c[0], c[1]) for c in result["b"]]
+    assert [c[2] for c in result["short"]] == pytest.approx([5, 5, 5])
 
 
 def test_moving_a_part_never_leaves_its_track(result):
