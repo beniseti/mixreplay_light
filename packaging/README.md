@@ -26,6 +26,18 @@ el código: `$env:RKBX_EDITION="mixlight"; python -m rkbx_practice ui`.
    ediciones (`packaging\\dist\\<nombre>-<edición>`) y compila los tres instaladores.
 3. Prueba el instalador en un PC (o una máquina virtual) sin Python.
 
+## Comprobador del equipo, sin instalar
+
+`packaging\build_check.bat` genera **`Mixlight-Comprobar-mi-equipo.exe`** (un solo archivo de unos 50 MB, en
+`packaging\Output`): se abre con doble clic y enseña la ventana «Comprobar mi equipo» de Mixlight, sin cuenta, sin
+instalar y sin dejar nada en el PC (`src/rkbx_practice/ui/check_tool.py`). Reconoce el programa de DJ que esté
+abierto, también si se abre después. Al acabar, el `.bat` ejecuta `--autotest`, que comprueba que el `.exe` lleva
+todo lo que necesita. Sale en español o en inglés según Windows (`--lang es|en` lo fuerza).
+
+Usa las tablas de offsets del servidor y, sin internet, las que lleva dentro: conviene regenerarlo al publicar
+versiones nuevas. Es un único `.exe` a pesar de la LGPL de Qt porque quien quiera cambiar Qt puede volver a
+generarlo con `check.spec`. Sin firma, SmartScreen avisa igual que con los instaladores.
+
 ## Qué hace cada pieza
 
 - `launcher.py`: arranque del programa. Sin argumentos abre la ventana; sin consola, los

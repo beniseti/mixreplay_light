@@ -4,6 +4,9 @@ Va paso a paso y se marca solo: el programa de DJ está abierto, su versión sir
 faders de los decks 1 y 2 se mueven en la pantalla igual que en el equipo. Al lado, la mesa en vivo
 (:class:`.live_mixer.LiveMixer`). Vale para cualquier programa: solo mira el estado de la conexión y las lecturas.
 La tienda de Mixlight pide haberlo hecho antes de comprar.
+
+Con ``standalone`` es la ventana del comprobador sin instalar (:mod:`.check_tool`): no calibra ni guarda nada y,
+al acabar, dice el resultado en vez de cerrarse.
 """
 
 from __future__ import annotations
@@ -13,8 +16,8 @@ import time
 from dataclasses import dataclass, field
 from urllib.parse import quote
 
-from PySide6.QtCore import QTimer, QUrl
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtCore import Qt, QTimer, QUrl
+from PySide6.QtGui import QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from ..state import ConnectionMode
@@ -123,12 +126,16 @@ def should_offer(cfg) -> bool:
 
 
 class SetupCheckDialog(QDialog):
-    def __init__(self, win, clock=time.monotonic):
-        super().__init__(win)
+    def __init__(self, win, clock=time.monotonic, standalone: bool = False):
+        super().__init__(None if standalone else win)
         from . import neon, theme
         from .live_mixer import LiveMixer
-        self.win, self.cfg, self.clock = win, win.cfg, clock
-        self.check = SetupCheck(getattr(getattr(win.ctl, "backend", None), "capabilities", None))
+        self.win, self.cfg, self.clock, self.standalone = win, win.cfg, clock, standalone
+        self._confirmed = False
+        self._new_check()
+        if standalone:
+            self.setWindowFlag(Qt.WindowMinimizeButtonHint)
+            self.setWindowFlag(Qt.WindowContextHelpButtonHint, False)
         self.setWindowTitle(tr("Comprobar mi equipo"))
         self.resize(960, 640)
         root = QVBoxLayout(self)
@@ -165,6 +172,8 @@ class SetupCheckDialog(QDialog):
                 fr.setContentsMargins(0, 4, 0, 0)
                 self.calibrate_btn = QPushButton(tr("Calibrar…"))
                 self.calibrate_btn.clicked.connect(self.calibrate)
+                if standalone:
+                    self.calibrate_btn.hide()
                 self.versions_btn = QPushButton(tr("Versiones compatibles"))
                 self.versions_btn.clicked.connect(self.open_versions)
                 fr.addWidget(self.calibrate_btn)
@@ -195,7 +204,7 @@ class SetupCheckDialog(QDialog):
         self.result.setOpenExternalLinks(True)
         root.addWidget(self.result)
         brow = QHBoxLayout()
-        self.skip_btn = QPushButton(tr("Ahora no"))
+        self.skip_btn = QPushButton(tr("Cerrar") if standalone else tr("Ahora no"))
         self.skip_btn.clicked.connect(self.later)
         self.bad_btn = QPushButton(tr("Algo no cuadra"))
         self.bad_btn.clicked.connect(self.write_support)
@@ -215,6 +224,10 @@ class SetupCheckDialog(QDialog):
         self.timer.start(100)
         self.tick()
 
+    def _new_check(self) -> None:
+        self._backend = getattr(self.win.ctl, "backend", None)
+        self.check = SetupCheck(getattr(self._backend, "capabilities", None))
+
     # --- textos ------------------------------------------------------------------
     @property
     def program(self) -> str:
@@ -224,10 +237,22 @@ class SetupCheckDialog(QDialog):
     def texts(self, s: str) -> tuple[str, str]:
         p, st = self.program, self.check.status
         if s == "program":
+            opening = getattr(self.win, "opening", None)
+            if opening:
+                return tr("Conectando con {program}…", program=opening), ""
+            if self.standalone and self._backend is None:
+                return tr("Abre tu programa de DJ"), tr("Rekordbox, Serato DJ o Mixxx. Conecta también tu controladora.")
             return tr("Abre {program}", program=p), tr("Conecta también tu controladora.")
         if s == "version":
             v = f"{p} {st.version}" if st is not None and st.version else p
             if not self.check.done(s):
+                if self.standalone and self._backend is None:
+                    return tr("La versión de tu programa"), ""
+                if self.standalone:
+                    return tr("Tu versión de {program}", program=p), (
+                        tr("{version} aún no está en la lista de compatibles. Usa una de esas versiones, o instala "
+                           "Mixlight (gratis) y calíbrala tú: son unos 20 minutos.", version=v)
+                        if self.check.connected() else "")
                 return tr("Tu versión de {program}", program=p), (
                     tr("{version} aún no está preparado en este PC. Puedes calibrarlo aquí (unos 20 minutos) o "
                        "usar una de las versiones compatibles.", version=v) if self.check.connected() else "")
@@ -249,6 +274,8 @@ class SetupCheckDialog(QDialog):
 
     # --- refresco ------------------------------------------------------------------
     def tick(self) -> None:
+        if self.standalone and getattr(self.win.ctl, "backend", None) is not self._backend:
+            self._new_check()                   # se ha abierto un programa, u otro distinto
         c = self.check
         c.feed(self.win.live_status(), self.win._last_snapshot)
         cur = c.current()
@@ -270,6 +297,8 @@ class SetupCheckDialog(QDialog):
         self.fix_row.setVisible(cur == "version")
         self.note.setVisible(c.version_ok())
         self._update_mixer()
+        if self._confirmed:
+            return
         ready = cur is None
         self.ok_btn.setEnabled(ready)
         self.result.setText("<b>" + tr("Último paso: ¿se ha movido todo en la pantalla igual que en tu equipo?") + "</b>"
@@ -320,6 +349,9 @@ class SetupCheckDialog(QDialog):
         subject = tr("Comprobar mi equipo") + f" · {self.program}"
         body = tr("Cuéntanos qué no se mueve bien:") + "\n\n\n" + self.report()
         QDesktopServices.openUrl(QUrl(f"mailto:{SUPPORT}?subject={quote(subject)}&body={quote(body)}"))
+        if self.standalone:                     # puede no haber programa de correo en ese PC
+            QGuiApplication.clipboard().setText(body)
+            self.bad_btn.setText(tr("Copiado: escribe a {mail}", mail=SUPPORT))
 
     def _save(self, value: str) -> None:
         self.cfg.ui.setup_check = value
@@ -339,6 +371,12 @@ class SetupCheckDialog(QDialog):
         super().reject()
 
     def finish(self) -> None:
+        if self.standalone:
+            self._confirmed = True
+            self.result.setText("<b>" + tr("Tu equipo funciona con Mixlight. Ya puedes cerrar esta ventana.") + "</b>")
+            self.ok_btn.hide()
+            self.bad_btn.hide()
+            return
         self._save(DONE)
         self.accept()
 

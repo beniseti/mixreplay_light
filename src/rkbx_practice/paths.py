@@ -8,7 +8,8 @@
     (decisión del usuario);
   - complementos (p. ej. luces) en ``<carpeta de la app>\\addons`` o ``%APPDATA%\\<APP_ID>\\addons``.
 
-``RKBX_INSTALLED=1`` fuerza el modo instalado sin empaquetar (para probarlo).
+``RKBX_INSTALLED=1`` fuerza el modo instalado sin empaquetar (para probarlo). ``RKBX_DATA_DIR`` cambia la carpeta
+de datos propios (el comprobador sin instalar usa una temporal: ui/check_tool.py).
 """
 
 from __future__ import annotations
@@ -47,6 +48,8 @@ def resource_dir() -> Path:
 
 
 def user_data_dir() -> Path:
+    if os.environ.get("RKBX_DATA_DIR"):
+        return Path(os.environ["RKBX_DATA_DIR"])
     if sys.platform == "win32":
         base = Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming")
     else:
