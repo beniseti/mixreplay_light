@@ -1007,13 +1007,36 @@ def test_download_uses_account_origin_on_another_device(tmp_path):
         db.commit()
     m = c.get("/api/v1/admin/metrics").json()
     row = next(x for x in m["campaigns"] if x["content"] == "bio")
-    assert row["downloads_mixlight"] == 1 and row["signups"] == 1 and row["campaign"] == "lanzamiento"
+    assert row["downloads_mixlight"] == 1 and row["downloads_check"] == 0 and row["signups"] == 1 and row["campaign"] == "lanzamiento"
 
 
 def test_download_without_installer(tmp_path):
     c = make_client(tmp_path)
     r = c.get("/mixlight/descargar", follow_redirects=False)
     assert r.status_code == 302 and r.headers["location"] == "/mixlight/" and _clicks(c) == []
+
+
+def test_gear_checker_download(tmp_path):
+    """El comprobador se ofrece en cuanto su .exe está en la carpeta de descargas, sin reiniciar el servidor."""
+    from rkbx_cloud.settings import CHECK_TOOL
+    spec = (Path(__file__).parents[2] / "packaging/check.spec").read_text(encoding="utf-8")
+    assert f'NAME = "{CHECK_TOOL.removesuffix(".exe")}"' in spec
+    folder = tmp_path / "descargas"
+    folder.mkdir()
+    c = make_client(tmp_path, downloads_dir=str(folder))
+    guide, link = "/mixlight/guias/comprobar-mi-equipo/", 'href="/mixlight/comprobador"'
+    r = c.get("/mixlight/comprobador", follow_redirects=False)
+    assert r.status_code == 302 and r.headers["location"] == guide and _clicks(c) == []
+    page = c.get(guide).text
+    assert link not in page and "Próximamente" in page and "{{" not in page
+    assert c.get("/mixlight/api/shop/options").json()["check_tool"] is False
+    (folder / CHECK_TOOL).write_bytes(b"MZ-prueba")
+    assert link in c.get(guide).text and "Download the checker" in c.get("/en/mixlight/guides/check-your-gear/").text
+    opts = c.get("/mixlight/api/shop/options").json()
+    assert opts["check_tool"] is True and opts["must_check"] is True        # la casilla pasa a ser obligatoria
+    r = c.get("/mixlight/comprobador?utm_source=mixlight_ig", follow_redirects=True)
+    assert r.content == b"MZ-prueba" and CHECK_TOOL in r.headers["content-disposition"]
+    assert _clicks(c) == [("mixlight_check", "mixlight_ig", None, None)]
 
 
 def test_preview_controls_fit_on_a_phone(tmp_path):

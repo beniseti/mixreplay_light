@@ -15,6 +15,7 @@ cuenta (cookie de MixReplay). Rutas:
   (``<MIXLIGHT_WEB_DIR>/<nombre>.html``; 404 si no existe). «Mis tiras» y «Efectos» solo están en el
   PC; aquí sus direcciones llevan al escenario.
 - ``/mixlight/descargar``: cuenta el clic con su origen (:mod:`.sources`) y lleva a ``MIXLIGHT_DOWNLOAD_URL``.
+- ``/mixlight/comprobador``: lo mismo con el comprobador sin instalar, si está en la carpeta de descargas.
 - ``/mixlight/ig`` (``tt``, ``yt``, ``fb``) y ``/mixlight/ig/<publicación>``: enlaces cortos de las redes; ponen
   los UTM y llevan a la portada.
 - ``/mixlight/prueba/``: subir la grabación de una sesión y verla con luces (:mod:`.mixlight_demo`).
@@ -38,6 +39,7 @@ from . import clip, i18n, mixlight_demo, mixlight_stages, seo, sources
 from .db import CloudSession
 from .security import RateLimiter
 from .service import ServiceError
+from .settings import CHECK_TOOL
 
 WEB = Path(__file__).with_name("web")
 CATALOG_FILE = WEB / "mixlight_catalog.json"
@@ -226,6 +228,15 @@ def register(app: FastAPI, auth: Callable, client_ip: Callable[[Request], str]) 
         with Session_() as db:
             sources.count_download(db, request, "mixlight", auth(request, db, required=False))
         return RedirectResponse(s.mixlight_download_url, status_code=302, headers={"Cache-Control": "no-store"})
+
+    @app.get(BASE + "/comprobador")
+    def ml_check_tool(request: Request):
+        """Descarga el comprobador del equipo (un .exe que no se instala) y cuenta el clic con su origen."""
+        if not s.check_tool:
+            return RedirectResponse(i18n.url(BASE + "/guias/comprobar-mi-equipo/"), status_code=302)
+        with Session_() as db:
+            sources.count_download(db, request, "mixlight_check", auth(request, db, required=False))
+        return RedirectResponse(f"/descargas/{CHECK_TOOL}", status_code=302, headers={"Cache-Control": "no-store"})
 
     def short_link(code: str):
         def go(request: Request, content: str = "bio"):

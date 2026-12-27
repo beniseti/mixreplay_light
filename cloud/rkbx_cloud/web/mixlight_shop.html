@@ -72,7 +72,8 @@
       <div id="warnings" style="margin-top:8px"></div>
       <div class="first" id="tryFirst">
         <h3>Antes de comprar, pruébalo con tu equipo</h3>
-        <p><a href="../#descargar" target="_blank" rel="noopener">Descarga Mixlight</a>, es gratis. Al abrirlo te guía paso a paso para comprobar que ve tu programa, tus temas y tus faders. <a href="/mixlight/guias/comprobar-mi-equipo/" target="_blank" rel="noopener">Ver cómo se hace</a></p>
+        <p id="tryTool" hidden><a href="../comprobador">Descarga el comprobador para Windows</a> (gratis, unos 50 MB). No se instala ni pide cuenta: ábrelo con tu programa de DJ en marcha y sigue los pasos, son dos minutos. <a href="/mixlight/guias/comprobar-mi-equipo/" target="_blank" rel="noopener">Ver cómo se hace</a></p>
+        <p id="tryApp"><a href="../#descargar" target="_blank" rel="noopener">Descarga Mixlight</a>, es gratis. Al abrirlo te guía paso a paso para comprobar que ve tu programa, tus temas y tus faders. <a href="/mixlight/guias/comprobar-mi-equipo/" target="_blank" rel="noopener">Ver cómo se hace</a></p>
         <p id="dlSoon" hidden>La descarga para Windows aún no está disponible. Mientras tanto puedes guardar el presupuesto sin marcar la casilla.</p>
         <label class="tick"><input type="checkbox" id="checked"> <span>Tengo una de las <a href="../#requisitos" target="_blank" rel="noopener">versiones compatibles</a> y he visto en la pantalla los mismos movimientos que hago en mi equipo.</span></label>
         <p>Si algo no responde, <a href="mailto:soporte@mixreplay.com">escríbenos</a> antes de comprar.</p>
@@ -496,6 +497,8 @@ $("loginSave").onclick = () => { try { sessionStorage.setItem("mixlight.cart_lay
   try { only = only || (!location.search.includes("from=escenario") && sessionStorage.getItem("mixlight.cart_only") === "1"); } catch (e) { /* da igual */ }
   $("what").hidden = !OPTS.only_profiles;
   $("dlSoon").hidden = OPTS.must_check;
+  $("tryTool").hidden = !OPTS.check_tool;
+  $("tryApp").hidden = OPTS.check_tool;
   $("noPc").hidden = !OPTS.mic;
   try { $("checked").checked = !!sessionStorage.getItem("mixlight.checked"); } catch (e) { /* da igual */ }
   setWhat(only);

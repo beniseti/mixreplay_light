@@ -35,6 +35,9 @@ def _bool(name: str, default: bool) -> bool:
     return default if v is None else v.strip().lower() in ("1", "true", "yes", "si", "sí", "on")
 
 
+CHECK_TOOL = "Mixlight-Comprobar-mi-equipo.exe"      # packaging/build_check.bat
+
+
 @dataclass
 class Settings:
     base_url: str = "http://127.0.0.1:8000"
@@ -138,6 +141,11 @@ class Settings:
     light_demo_hours: float = 2
     light_demo_max: int = 3
     extra: dict = field(default_factory=dict)
+
+    @property
+    def check_tool(self) -> bool:
+        """¿Se puede descargar el comprobador de Mixlight? Basta con copiar el .exe a la carpeta de descargas."""
+        return (Path(self.downloads_dir) / CHECK_TOOL).is_file()
 
     @property
     def secure_cookies(self) -> bool:

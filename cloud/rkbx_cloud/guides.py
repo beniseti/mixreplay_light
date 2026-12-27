@@ -81,7 +81,7 @@ GUIDES = (
                "LED lights for a DJ bedroom or booth",
                "Where to put LED strips in a DJ room, which type to buy, how many watts the power supply needs, and an "
                "example set-up with measurements.")}),
-    Guide("check", "/mixlight/guias/comprobar-mi-equipo/", "2026-12-25", {
+    Guide("check", "/mixlight/guias/comprobar-mi-equipo/", "2026-12-27", {
         "es": ("Comprueba que Mixlight funciona con tu equipo",
                "Comprueba que Mixlight funciona con tu equipo",
                "Antes de comprar las luces: cómo ver en dos minutos que tu versión de Rekordbox, Serato DJ o Mixxx es compatible "
@@ -131,6 +131,8 @@ TEXTS = {"Inicio": "Home", "Guías": "Guides", "Más guías": "More guides", "Ac
          "Mira tu sesión con luces": "See your set with lights",
          "Sube una grabación y mírala con sus luces en un escenario 3D. Gratis, con cuenta.":
              "Upload a recording and watch it with its lights on a 3D stage. Free, with an account.",
+         "Descargar el comprobador para Windows": "Download the checker for Windows",
+         "Comprobador para Windows · Próximamente": "Checker for Windows · Coming soon",
          "Probar con tu sesión": "Try it with your set", "Ver las luces en 3D": "See the lights in 3D"}
 MONTHS = {"es": "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split(),
           "en": "January February March April May June July August September October November December".split()}
@@ -176,6 +178,13 @@ def body_of(guide: Guide) -> str:
     return i18n.translate_html(html, ())        # solo pasa los enlaces internos al inglés
 
 
+def check_button(s) -> str:
+    """Botón de descarga del comprobador (``{{CHECK_TOOL}}`` en la guía «Comprobar mi equipo»)."""
+    if s.check_tool:
+        return f'<a class="btn btn-primary" href="/mixlight/comprobador">{tx("Descargar el comprobador para Windows")}</a>'
+    return f'<span class="btn btn-off" aria-disabled="true">{tx("Comprobador para Windows · Próximamente")}</span>'
+
+
 def register(app: FastAPI, page) -> None:
     """``page(nombre, request)`` es el de :mod:`.app` (cabecera, idioma e icono)."""
     s = app.state.settings
@@ -201,7 +210,7 @@ def register(app: FastAPI, page) -> None:
         values = {
             "TITLE": escape(title), "DESC": escape(desc), "H1": escape(h1), "CRUMBS": crumbs,
             "DATE": tx("Actualizada el {date}", date=long_date(guide.updated)) if guide else "",
-            "BODY": body_of(guide) if guide else cards(index),
+            "BODY": body_of(guide).replace("{{CHECK_TOOL}}", check_button(s)) if guide else cards(index),
             "MORE": f"<h2>{tx('Más guías')}</h2>{rest}" if rest else "",
             "GUIDES": tx("Guías"), "GUIDES_URL": i18n.url(index), "HOME": tx("Inicio"),
             "PRIVACY": tx("Privacidad"), "TERMS": tx("Términos"), "SUPPORT": tx("Soporte"),

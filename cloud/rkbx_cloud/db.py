@@ -107,11 +107,11 @@ class WebhookEvent(Base):
 
 
 class DownloadClick(Base):
-    """Clic en «Descargar» (``/descargar`` y ``/mixlight/descargar``), con su origen (:mod:`.sources`)."""
+    """Clic en «Descargar» (``/descargar``, ``/mixlight/descargar`` y ``/mixlight/comprobador``), con su origen (:mod:`.sources`)."""
     __tablename__ = "download_clicks"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
-    product: Mapped[str | None] = mapped_column(String(16))      # mixreplay (o vacío, los de antes) | mixlight
+    product: Mapped[str | None] = mapped_column(String(16))      # mixreplay (o vacío, los de antes) | mixlight | mixlight_check
     source: Mapped[str | None] = mapped_column(String(40))
     campaign: Mapped[str | None] = mapped_column(String(40))
     content: Mapped[str | None] = mapped_column(String(40))

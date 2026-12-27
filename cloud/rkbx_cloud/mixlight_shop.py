@@ -216,9 +216,10 @@ def register(app: FastAPI) -> None:
     Base.metadata.create_all(Session_.kw["bind"], tables=[ShopSettings.__table__, ShopQuote.__table__])
     from .app import COOKIE, CSRF_HEADER  # import tardío: app.py importa este módulo
 
-    # Decisión del usuario: antes de comprar hay que haber visto los controles en la app. Obligatorio en cuanto
-    # se puede descargar; mientras, la casilla está pero no impide guardar.
-    must_check = bool(s.mixlight_download_url)
+    def must_check() -> bool:
+        """Decisión del usuario: antes de comprar hay que haber visto los controles en la pantalla. Obligatorio en
+        cuanto se puede descargar el comprobador o Mixlight; mientras, la casilla está pero no impide guardar."""
+        return s.check_tool or bool(s.mixlight_download_url)
 
     def user_of(request: Request, db, required: bool = True) -> User | None:
         """Misma autenticación que el resto del servidor (cookie del navegador o Bearer de la app)."""
@@ -338,7 +339,7 @@ def register(app: FastAPI) -> None:
             version, st = current_settings(db)
             user = user_of(request, db, required=False)
             return api({**shop_pricing.public_options(st, i18n.current()), "settings_version": version,
-                        "must_check": must_check, "payment_available": False, "logged_in": user is not None,
+                        "must_check": must_check(), "check_tool": s.check_tool, "payment_available": False, "logged_in": user is not None,
                         "is_admin": bool(user and user.is_admin)})
 
     @app.get("/mixlight/api/shop/example-layout")
@@ -385,7 +386,7 @@ def register(app: FastAPI) -> None:
             # Con micrófono en todos los controladores no hay programa de DJ que comprobar (decisión del usuario)
             if not result.get("only_profiles") and not all(x["mic"] for x in result["controllers"]):
                 checked = data.get("checked") is True
-                if must_check and not checked:
+                if not checked and must_check():
                     raise ServiceError(400, "Confirma antes que tienes una versión compatible y que has visto tus controles en la pantalla", code="not_checked")
                 result["choices"]["checked"] = checked
             q = ShopQuote(user_id=user.id, settings_version=version, layout=data["layout"],

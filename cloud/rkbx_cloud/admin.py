@@ -122,12 +122,13 @@ def _sources(db: Session, users, sessions, detail: bool = False) -> list[dict]:
         key = (src or "", campaign or "", content or "") if detail else (src or "",)
         return rows.setdefault(key, {
             "source": src or "", **({"campaign": key[1], "content": key[2]} if detail else {}),
-            "downloads": 0, "downloads_mixlight": 0, "signups": 0, "confirmed": 0, "active": 0, "lights": 0})
+            "downloads": 0, "downloads_mixlight": 0, "downloads_check": 0, "signups": 0, "confirmed": 0, "active": 0, "lights": 0})
     D = DownloadClick
+    columns = {"mixlight": "downloads_mixlight", "mixlight_check": "downloads_check"}
     for product, src, camp, cont, n in db.execute(
             select(D.product, D.source, D.campaign, D.content, func.count())
             .group_by(D.product, D.source, D.campaign, D.content)):
-        row(src, camp, cont)["downloads_mixlight" if product == "mixlight" else "downloads"] += n
+        row(src, camp, cont)[columns.get(product, "downloads")] += n
     with_sessions = {cs.user_id for cs in sessions}
     tried = set(db.scalars(select(LightDemo.user_id).where(LightDemo.generated.is_(True)).distinct()))
     for u in users:
@@ -137,7 +138,7 @@ def _sources(db: Session, users, sessions, detail: bool = False) -> list[dict]:
         r["confirmed"] += u.email_confirmed_at is not None
         r["active"] += u.id in with_sessions
     out = [r for r in rows.values() if not detail or r["campaign"] or r["content"]]
-    return sorted(out, key=lambda r: (-r["signups"], -r["downloads"] - r["downloads_mixlight"], r["source"],
+    return sorted(out, key=lambda r: (-r["signups"], -r["downloads"] - r["downloads_mixlight"] - r["downloads_check"], r["source"],
                                       r.get("campaign", ""), r.get("content", "")))
 
 

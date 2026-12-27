@@ -52,6 +52,12 @@ falta), y entrar / crear cuenta en `/entrar`. La demo de sesiones usa `web/demo_
 generado con el motor de sesiones de la app y su biblioteca de ejemplo:
 `python cloud/tools/make_landing_demo.py` (desde la raíz; hay que rehacerlo si cambia el motor).
 
+## Comprobador del equipo (Mixlight)
+
+Copia `packaging/Output/Mixlight-Comprobar-mi-equipo.exe` a `cloud/downloads/` del servidor, con ese nombre. La
+tienda, la guía y `/mixlight/comprobador` lo ofrecen al momento, sin tocar `.env` ni reiniciar, y la casilla
+«versión compatible» de la tienda pasa a ser obligatoria. Para quitarlo, borra el archivo.
+
 ## Idiomas
 
 La web está en **español** (`/`, `/entrar`, `/cuenta`…) e **inglés** (`/en/`, `/en/login`, `/en/account`…),
