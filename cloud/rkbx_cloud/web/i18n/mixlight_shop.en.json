@@ -85,7 +85,7 @@
  "line: \"Recta\", curve: \"Curva\", corner: \"Esquina\", length: \"Largo\", remove: \"Quitar\",\n  tightest: \"Muy cerrada · 90°\", tight: \"Cerrada · 45°\", wide: \"Abierta · 22,5°\", angle: \"Giro\"": "line: \"Straight\", curve: \"Curve\", corner: \"Corner\", length: \"Length\", remove: \"Remove\",\n  tightest: \"Very tight · 90°\", tight: \"Tight · 45°\", wide: \"Wide · 22.5°\", angle: \"Turn\"",
  ">Impreso en 3D</span>": ">3D printed</span>",
  "Cada forma se imprime en 3D para tu montaje.": "Every shape is 3D printed for your layout.",
- "Piezas de 15 cm que encajan entre sí, sin pegamento ni tornillos: rectas, curvas, esquinas y marcos. Por eso los largos van de 15 en 15 cm. Con cada unión va un embellecedor, que tapa por detrás la junta y el cable.": "15 cm pieces that snap together, with no glue or screws: straights, curves, corners and frames. That's why lengths go in 15 cm steps. Every joint comes with a cover that hides the join and the cable at the back.",
+ "Piezas de 15 cm que encajan entre sí, sin pegamento ni tornillos: rectas, curvas, esquinas y marcos. Por eso los largos van de 15 en 15 cm. Las barras de 60 cm o más llevan embellecedores en una de cada dos uniones, que tapan por detrás la junta y el cable.": "15 cm pieces that snap together, with no glue or screws: straights, curves, corners and frames. That's why lengths go in 15 cm steps. Bars of 60 cm or more get covers on every other joint, hiding the join and the cable at the back.",
  "\"Ø 19 cm · 4 piezas\"": "\"Ø 19 cm · 4 pieces\"",
  "\"Ø 38 cm · 8 piezas\"": "\"Ø 38 cm · 8 pieces\"",
  "\"Ø 76 cm · 16 piezas\"": "\"Ø 76 cm · 16 pieces\"",

@@ -30,7 +30,7 @@ Cálculo (:func:`quote`), **todo por metro**:
   vale para todas las formas; el de aluminio (``straight_only``), solo para rectas y verticales.
 - **Zigzag**: piezas «zig» y «zag» alternadas; ``length_cm`` es lo que ocupa de punta a punta.
 - **Sujeción** (``mount``, opcional): ganchos o soportes para bridas, impresos, según el largo.
-- **Embellecedores**: uno en cada unión entre módulos impresos, al mismo precio todos
+- **Embellecedores**: en barras de 4 módulos o más, una unión sí y otra no; al mismo precio todos
   (``printing.sleeve_price``; hasta el 27 diciembre 2026 eran manguitos, de ahí el nombre). Van siempre en el pedido.
 - **Cables y conectores** por tira, **preparación** por tira y **gastos fijos** por pedido (envío).
 
@@ -45,7 +45,7 @@ import copy
 import math
 from typing import Any
 
-from .print_plan import joints
+from .print_plan import covers
 
 # Límites del firmware (los mismos que src/rkbx_lights/layout.py; el servidor no importa el
 # complemento de luces: un test comprueba que coinciden).
@@ -139,7 +139,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
                  # `estimate_print_grams.py`, sin pesar. Uno cerca de cada extremo y uno cada `mount_every_cm`
                  "hook_grams": 3.1, "tilt15_grams": 4.3, "tilt30_grams": 6.0, "tilt45_grams": 6.9,
                  "tie_grams": 7.1, "mount_every_cm": 60.0,
-                 # Embellecedor en cada unión: el mismo PVP (con IVA) sea cual sea. El importe lo puso el usuario para
+                 # Embellecedor (una unión sí y otra no): el mismo PVP (con IVA) sea cual sea. El importe lo puso el usuario para
                  # el manguito de antes (25 diciembre 2026). Gramos: de 5,1 a 5,3 según Bambu Studio
                  "sleeve_grams": 5.3, "sleeve_price": 0.7,
                  "margin_pct": None, "price_per_m": None, "url": "",
@@ -724,7 +724,7 @@ def _with_mounts(row: dict, s: dict, m: dict, grams: float, printing: dict) -> d
     row["mounts"] = _mounts(row, printing["mount_every_cm"])
     if row["mounts"]:
         grams += row["mounts"] * printing[MOUNTS[row["mount"]][2]]
-    row["sleeves"] = joints(s, row)
+    row["sleeves"] = covers(s, row)
     grams += row["sleeves"] * printing["sleeve_grams"]
     row.update(grams=round(grams, 1), print_cost=_r2(grams * printing["cost_per_kg"] / 1000))
     return row
@@ -1031,7 +1031,7 @@ def quote(layout: Any, choices: dict | None, settings: dict, lang: str = "es") -
                 for f in settings["finishes"]:
                     alt = {**r, "finish": f["id"], "printed": f["printed"],
                            "profile_cm": round(_profile_m({**r, "modules": 0}, r["length_cm"] / 100, f, settings) * 100, 1)}
-                    alt["sleeves"] = joints({}, alt)
+                    alt["sleeves"] = covers({}, alt)
                     other = _Cart(settings, lang)
                     fill(other, chunk[:k] + [alt] + chunk[k + 1:], psu, mic)
                     sums[f["id"]] = sum(line["total"] for line in other.result())

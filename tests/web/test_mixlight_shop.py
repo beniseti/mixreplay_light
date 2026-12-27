@@ -59,7 +59,7 @@ def test_simple_strip_by_hand():
     assert line(r, "part:board")["total"] == round(16.5 * 1.5 * 1.2, 2)
     # 25 g cada 15 cm, 20 €/kg, en piezas enteras: 100 cm → 7 piezas
     assert line(r, "printed")["total"] == round(25 / 15 * 100 * 20 / 1000 * 1.5 * 1.2 * 1.05, 2)
-    assert line(r, "sleeves")["qty"] == 6 and line(r, "sleeves")["total"] == round(6 * .7, 2)      # 7 piezas, 6 uniones
+    assert line(r, "sleeves")["qty"] == 3 and line(r, "sleeves")["total"] == round(3 * .7, 2)      # 7 piezas, 6 uniones: una sí y otra no
     s = r["strips"][0]
     assert (s["leds"], s["pixels"], s["length_cm"]) == (60, 20, 100.0)
     assert r["totals"]["total"] == round(sum(x["total"] for x in r["lines"]), 2)
@@ -107,9 +107,9 @@ def test_profile_aluminium_only_for_straight():
     # el impreso va en piezas de 15 cm enteras: 100 cm → 7 piezas (105 cm, 175 g)
     assert line(r, "printed")["qty"] == 4.2 and line(r, "part:end_cap")["qty"] == 6
     assert line(r, "printed_base")["qty"] == 1
-    # más 5,3 g por embellecedor: 6 en las abiertas, 7 en las cerradas y ninguno en el aluminio
-    assert [s["grams"] for s in r["strips"]] == [206.8, 212.1, 206.8, 212.1, 100.0, 0, 0]
-    assert r["printing"]["meters"] == 4.2 and r["printing"]["grams"] == 937.8
+    # más 5,3 g por embellecedor: 3 en las abiertas, 4 en las cerradas y ninguno en el aluminio
+    assert [s["grams"] for s in r["strips"]] == [190.9, 196.2, 190.9, 196.2, 100.0, 0, 0]
+    assert r["printing"]["meters"] == 4.2 and r["printing"]["grams"] == 874.2
     assert r["strips"][6]["shape"] == "line"                 # forma desconocida → recta
     mix = sp.quote({"strips": [{"length_cm": 100, "finish": "aluminium"}, {"length_cm": 100}]}, None, st)
     assert [s["finish"] for s in mix["strips"]] == ["aluminium", "printed"] and "+" in mix["finish"]["id"]
@@ -182,11 +182,11 @@ def test_old_layouts_and_settings_keep_their_price():
                       {"shape": "corner", "length_cm": 60}, {"shape": "text", "text": "DJ"}]}
     r = sp.quote(lay, None, st)
     # rectas de 5, 7 (100 cm) y 2 y 4 piezas (arco y esquina) y, cerrados, círculo de 8 y marco de 16
-    assert line(r, "sleeves")["qty"] == 4 + 6 + 8 + 16 + 1 + 3
-    assert r["totals"]["total"] == pytest.approx(360.9 + 38 * .7)
+    assert line(r, "sleeves")["qty"] == 2 + 3 + 4 + 8 + 0 + 2
+    assert r["totals"]["total"] == pytest.approx(360.9 + 19 * .7)
     r = sp.quote(sp.EXAMPLE_LAYOUT, None, st)
-    assert line(r, "sleeves")["qty"] == sum(s["sleeves"] for s in r["strips"]) == 17
-    assert r["totals"]["total"] == pytest.approx(176.53 + 17 * .7)
+    assert line(r, "sleeves")["qty"] == sum(s["sleeves"] for s in r["strips"]) == 9
+    assert r["totals"]["total"] == pytest.approx(176.53 + 9 * .7)
 
 
 def test_drawn_figure():
@@ -940,7 +940,7 @@ def test_only_profiles_with_zigzag_and_mounts():
     assert (tilt["qty"], hook["qty"]) == (3, 3) and tilt["kind"] == hook["kind"] == "finish"
     assert tilt["unit_price"] == round(6.0 * .02 * 1.8, 2) and line(full, "mount:tilt30")["unit_price"] == round(6.0 * .02 * 1.6, 2)
     assert "mount:hook" not in [x["key"] for x in full["lines"]]         # ahí es de aluminio: lleva sus clips
-    assert r["strips"][0]["grams"] == round(zig * 100 * 25 / 15 + 3 * 6.0 + 4 * 5.3, 1) == full["strips"][0]["grams"]
+    assert r["strips"][0]["grams"] == round(zig * 100 * 25 / 15 + 3 * 6.0 + 2 * 5.3, 1) == full["strips"][0]["grams"]
     item = sp.public_view(r)["items"][0]
     assert [(m["id"], m["qty"]) for m in item["mounts"]] == [("tilt30", 3), ("hook", 3)]
     assert sp.public_view(r)["total"] == r["totals"]["total"]
@@ -997,16 +997,16 @@ def pieces_of(strip, **choices):
 
 def test_print_plan_of_straight_and_column():
     straight = {"vertical_cable_v2": 4, "vertical_final_cable": 1, "difusor_B_medio": 1, "difusor_B_recto": 4,
-                "difusor_B_medio_final": 1, "embellecedor_union_recto_a_recto": 4, "embellecedor_guia": 1}
+                "difusor_B_medio_final": 1, "embellecedor_union_recto_a_recto": 2, "embellecedor_guia": 1}
     got, p = pieces_of({"length_cm": 75})
-    assert got == straight and not p["notes"] and p["qty"] == 16
+    assert got == straight and not p["notes"] and p["qty"] == 14
     assert pieces_of({"shape": "vline", "length_cm": 75})[0] == {
         **{k: n for k, n in straight.items() if k not in ("difusor_B_medio", "embellecedor_guia")},      # sobre la base, otro difusor
         "difusor_B_medio_base": 1, "vertical_base_v3": 1, "tapon_vertical": 1}
     # Tres partes separadas por cable: tres barras, cada una con su final
     assert pieces_of({"length_cm": 90, "segments": 3, "gap_cm": 20})[0] == {
         "vertical_cable_v2": 3, "vertical_final_cable": 3, "difusor_B_medio": 3, "difusor_B_recto": 3, "difusor_B_medio_final": 3,
-        "embellecedor_union_recto_a_recto": 3, "embellecedor_guia": 3}
+        "embellecedor_guia": 3}                    # barras de 2 módulos: sin embellecedores
     # El aluminio se compra: solo se imprime la base de la vertical
     assert pieces_of({"length_cm": 75, "finish": "aluminium"})[0] == {}
     assert pieces_of({"shape": "vline", "length_cm": 75, "finish": "aluminium"})[0] == {"vertical_base_v3": 1}
@@ -1014,23 +1014,22 @@ def test_print_plan_of_straight_and_column():
 
 def test_print_plan_of_shapes():
     assert pieces_of({"shape": "circle", "length_cm": 120})[0] == {
-        "curva45_derecha_cable_v2": 8, "difusor_B_curva45_derecha": 8, "embellecedor_union_45der_a_45der": 8, "embellecedor_guia": 1}
+        "curva45_derecha_cable_v2": 8, "difusor_B_curva45_derecha": 8, "embellecedor_union_45der_a_45der": 4, "embellecedor_guia": 1}
     assert pieces_of({"shape": "arc", "bend": -90, "length_cm": 60})[0] == {
-        "curva22_izquierda_cable_v2": 4, "difusor_B_curva22_izquierda": 4, "embellecedor_union_22izq_a_22izq": 3, "embellecedor_guia": 1}
+        "curva22_izquierda_cable_v2": 4, "difusor_B_curva22_izquierda": 4, "embellecedor_union_22izq_a_22izq": 2, "embellecedor_guia": 1}
     assert pieces_of({"shape": "corner", "bend": 90, "split": .5, "length_cm": 60})[0] == {
         "vertical_cable_v2": 2, "vertical_final_cable": 1, "esquina90_derecha_cable_v2": 1, "difusor_B_recto": 2,
         "difusor_B_esquina90_derecha_hueco": 1, "difusor_B_esquina90_derecha_macho": 1,
-        "difusor_B_medio": 1, "difusor_B_medio_final": 1, "embellecedor_union_recto_a_recto": 3,
+        "difusor_B_medio": 1, "difusor_B_medio_final": 1, "embellecedor_union_recto_a_recto": 2,
         "embellecedor_guia": 1}
     got = pieces_of({"shape": "rect", "ratio": 2, "length_cm": 180})[0]        # marco cerrado: sin final
     assert got["esquina90_derecha_cable_v2"] == 4 and got["vertical_cable_v2"] == 8 == got["difusor_B_recto"] and "vertical_final_cable" not in got
-    assert got["embellecedor_union_recto_a_recto"] == 12
+    assert got["embellecedor_union_recto_a_recto"] == 6
     chain = {"shape": "chain", "pieces": [{"kind": "curve", "deg": 90, "cm": 30}, {"kind": "line", "cm": 30},
                                           {"kind": "curve", "deg": -90, "cm": 15}]}
     assert pieces_of(chain)[0] == {"curva45_derecha_cable_v2": 2, "vertical_cable_v2": 2, "curva90_izquierda_cable_v2": 1, "difusor_B_recto": 2,
                                    "difusor_B_curva45_derecha": 2, "difusor_B_curva90_izquierda": 1,
-                                   "embellecedor_union_45der_a_45der": 1, "embellecedor_union_45der_a_recto": 1, "embellecedor_union_recto_a_recto": 1,
-                                   "embellecedor_union_recto_a_90izq": 1, "embellecedor_guia": 1}
+                                   "embellecedor_union_45der_a_45der": 1, "embellecedor_union_recto_a_recto": 1, "embellecedor_guia": 1}
     for odd in ({"shape": "corner", "bend": 60, "length_cm": 60}, {"shape": "arc", "bend": 180, "length_cm": 75},
                 {"shape": "path", "points": [[0, 0], [1, 0], [1, .4]]}):
         got, p = pieces_of(odd)
@@ -1041,31 +1040,33 @@ def test_print_plan_of_mounts_and_zigzag():
     row = {"index": 1, "printed": True, "parts": 1, "requested_cm": 45, "profile_cm": 45}
     got, _ = print_plan.strip_pieces({"bend": -90}, {**row, "shape": "zigzag", "modules": 3, "mount": "tilt30", "mounts": 2})
     assert sorted(got) == sorted(["zag_cable_v2", "zig_cable_v2", "zag_cable_v2"] + ["difusor_B_zigzag_A"] * 4 + ["difusor_B_zigzag_B"] * 2
-                                 + ["gancho_inclinable_30_cable"] * 2 + ["embellecedor_guia", "embellecedor_union_zag_a_zig", "embellecedor_union_zig_a_zag"])
+                                 + ["gancho_inclinable_30_cable"] * 2 + ["embellecedor_guia"])
 
 
 def test_print_plan_of_joint_covers():
     """Embellecedores: el nombre dice qué módulo acaba y cuál empieza en esa junta (piezas del 27 diciembre 2026)."""
     def covers(*mods, closed=False):
         return [c.removeprefix("embellecedor_union_") for c in print_plan._covers([m + "_cable_v2" for m in mods], closed)]
-    assert covers("vertical", "curva45_derecha", "vertical") == ["recto_a_45der", "45der_a_recto"]
-    assert covers("vertical", "curva22_izquierda", "vertical") == ["recto_a_22izq", "22izq_a_recto"]
-    assert covers("curva45_derecha", "esquina90_derecha", "vertical") == ["45der_a_recto", "recto_a_recto"]     # la esquina acaba recta
-    assert covers("vertical") == [] and covers("vertical", "vertical", closed=True) == ["recto_a_recto"] * 2
-    assert covers("curva22_derecha", "curva90_izquierda") == ["22der_a_90izq"] and covers("zig", "zag") == ["zig_a_zag"]
+    v, right, left, corner = "vertical", "curva45_derecha", "curva22_izquierda", "esquina90_derecha"
+    assert covers(v) == covers(v, v, v) == covers(v, v, v, closed=True) == []           # hasta 3 módulos, ninguno
+    assert covers(v, v, v, v) == ["recto_a_recto"] * 2 and len(covers(*[v] * 5)) == 2 and len(covers(*[v] * 8)) == 4
+    assert covers(v, right, v, left) == ["recto_a_45der", "recto_a_22izq"]              # una junta sí y otra no
+    assert covers(right, corner, v, v) == ["45der_a_recto", "recto_a_recto"]             # la esquina acaba recta
+    assert covers(left, v, "curva90_izquierda", right, closed=True) == ["22izq_a_recto", "90izq_a_45der"]
+    assert covers("zig", "zag", "zig", "zag") == ["zig_a_zag"] * 2 and covers("zag", "zig", "zag", "zig") == ["zag_a_zig"] * 2
     assert print_plan.label("embellecedor_union_22der_a_recto") == "Embellecedor, de curva de 22° derecha a recta"
     assert print_plan.label("curva45_izquierda_cable_v2") == "Curva de 45°, izquierda"
 
 
 def test_joint_covers_have_one_fixed_price_and_match_what_is_printed():
-    """Un embellecedor por unión, todos al mismo precio (decisión del usuario), y se cobran los mismos que se imprimen."""
+    """Desde 4 módulos, una unión sí y otra no, todos al mismo precio (decisiones del usuario), y se cobran los mismos que se imprimen."""
     st = settings()
     curve = {"kind": "curve", "deg": 45, "cm": 15}
-    cases = [({"length_cm": 75}, 4), ({"length_cm": 15}, 0), ({"shape": "vline", "length_cm": 75}, 4),
-             ({"length_cm": 90, "segments": 3, "gap_cm": 20}, 3), ({"shape": "circle", "length_cm": 120}, 8),
-             ({"shape": "arc", "bend": 90, "length_cm": 60}, 3), ({"shape": "corner", "length_cm": 60}, 3),
-             ({"shape": "rect", "ratio": 2, "length_cm": 180}, 12), ({"shape": "zigzag", "length_cm": 75}, 4),
-             ({"shape": "chain", "pieces": [{"kind": "line", "cm": 30}, curve, curve, {"kind": "corner", "deg": 90, "cm": 15}]}, 4),
+    cases = [({"length_cm": 75}, 2), ({"length_cm": 45}, 0), ({"length_cm": 60}, 2), ({"shape": "vline", "length_cm": 75}, 2),
+             ({"length_cm": 90, "segments": 3, "gap_cm": 20}, 0), ({"shape": "circle", "length_cm": 120}, 4),
+             ({"shape": "arc", "bend": 90, "length_cm": 60}, 2), ({"shape": "corner", "length_cm": 60}, 2),
+             ({"shape": "rect", "ratio": 2, "length_cm": 180}, 6), ({"shape": "zigzag", "length_cm": 75}, 2),
+             ({"shape": "chain", "pieces": [{"kind": "line", "cm": 30}, curve, curve, {"kind": "corner", "deg": 90, "cm": 15}]}, 2),
              ({"shape": "text", "text": "DJ"}, 0), ({"length_cm": 75, "finish": "aluminium"}, 0)]
     for strip, qty in cases:
         for only in (None, ONLY):
@@ -1080,7 +1081,7 @@ def test_joint_covers_have_one_fixed_price_and_match_what_is_printed():
             assert sum(x.get("sleeves", 0) for x in public["controllers"] + public["items"]) == qty
     # otro precio, o ninguno: entonces gramos × filamento y su margen, como lo demás
     st["printing"]["sleeve_price"] = 1.5
-    assert line(sp.quote({"strips": [{"length_cm": 75}]}, None, sp.validate_settings(st)), "sleeves")["total"] == 6.0
+    assert line(sp.quote({"strips": [{"length_cm": 75}]}, None, sp.validate_settings(st)), "sleeves")["total"] == 3.0
     st["printing"]["sleeve_price"] = None
     assert line(sp.quote({"strips": [{"length_cm": 75}]}, None, sp.validate_settings(st)), "sleeves")["unit_cost"] == pytest.approx(.106, abs=.005)
     # los ajustes guardados con el manguito de 10 g pasan al peso del embellecedor, sin tocar el precio
@@ -1093,14 +1094,14 @@ def test_joint_covers_have_one_fixed_price_and_match_what_is_printed():
 
 def test_print_plan_from_real_quotes():
     """Lo que calcula la tienda y las piezas que hay que imprimir cuadran: zigzag, curva de 90° y cada soporte."""
-    zig = {"zig_cable_v2": 3, "zag_cable_v2": 2, "difusor_B_zigzag_B": 6, "difusor_B_zigzag_A": 4, "embellecedor_union_zig_a_zag": 2, "embellecedor_union_zag_a_zig": 2, "embellecedor_guia": 1}
+    zig = {"zig_cable_v2": 3, "zag_cable_v2": 2, "difusor_B_zigzag_B": 6, "difusor_B_zigzag_A": 4, "embellecedor_union_zig_a_zag": 2, "embellecedor_guia": 1}
     assert pieces_of({"shape": "zigzag", "length_cm": 75})[0] == zig               # empieza por «zig»
     assert pieces_of({"shape": "zigzag", "length_cm": 75, "bend": 45}, only_profiles=True)[0] == zig
     assert pieces_of({"shape": "zigzag", "length_cm": 75, "bend": -45})[0] == {
-        "zag_cable_v2": 3, "zig_cable_v2": 2, "difusor_B_zigzag_A": 6, "difusor_B_zigzag_B": 4, "embellecedor_union_zag_a_zig": 2, "embellecedor_union_zig_a_zag": 2, "embellecedor_guia": 1}
+        "zag_cable_v2": 3, "zig_cable_v2": 2, "difusor_B_zigzag_A": 6, "difusor_B_zigzag_B": 4, "embellecedor_union_zag_a_zig": 2, "embellecedor_guia": 1}
     ring = {"shape": "circle", "length_cm": 60, "piece_deg": 90}
     assert pieces_of(ring)[0] == {
-        "curva90_derecha_cable_v2": 4, "difusor_B_curva90_derecha": 4, "embellecedor_union_90der_a_90der": 4, "embellecedor_guia": 1}
+        "curva90_derecha_cable_v2": 4, "difusor_B_curva90_derecha": 4, "embellecedor_union_90der_a_90der": 2, "embellecedor_guia": 1}
     assert pieces_of({"shape": "arc", "bend": -90, "length_cm": 15})[0] == {
         "curva90_izquierda_cable_v2": 1, "difusor_B_curva90_izquierda": 1, "embellecedor_guia": 1}
     assert set(print_plan.MOUNTS) == set(sp.MOUNTS)

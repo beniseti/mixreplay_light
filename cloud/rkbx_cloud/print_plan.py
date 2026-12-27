@@ -17,6 +17,7 @@ from pathlib import Path
 
 DATA = Path(__file__).with_name("print_pieces.json")
 CM = 15.0                                   # largo de cada módulo
+COVERS_FROM = 4                             # módulos: las barras más cortas no llevan embellecedores
 CURVES = {22.5: "curva22", 45.0: "curva45", 90.0: "curva90"}
 MOUNTS = {"hook": "gancho_cable", "tilt15": "gancho_inclinable_15_cable", "tilt30": "gancho_inclinable_30_cable",
           "tilt45": "gancho_inclinable_45_cable", "tie": "gancho_bridas_cable"}
@@ -134,18 +135,21 @@ def _end(module: str) -> str:
 
 
 def _covers(mods: list[str], closed: bool) -> list[str]:
-    """El embellecedor de cada junta de una barra: tapa la unión y el cable por detrás. Hay uno para cada pareja
-    de módulos, y el nombre dice cuál acaba y cuál empieza ahí (comprobado encajando los STL)."""
-    return [f"embellecedor_union_{_end(a)}_a_{_end(b)}" for a, b in zip(mods, mods[1:] + mods[:1] if closed else mods[1:])]
+    """Los embellecedores de una barra: tapan la junta y el cable por detrás, **una junta sí y otra no** desde la
+    primera, y solo en barras de ``COVERS_FROM`` módulos o más (decisiones del usuario, 27 diciembre 2026). Hay uno para cada pareja de módulos, y el nombre dice cuál
+    acaba y cuál empieza ahí (comprobado encajando los STL)."""
+    if len(mods) < COVERS_FROM:
+        return []
+    return [f"embellecedor_union_{_end(a)}_a_{_end(b)}" for a, b in zip(mods, mods[1:] + mods[:1] if closed else mods[1:])][::2]
 
 
-def joints(strip: dict, row: dict) -> int:
-    """Uniones entre módulos de una tira impresa, y por tanto embellecedores: los que se cobran y los que se imprimen."""
+def covers(strip: dict, row: dict) -> int:
+    """Embellecedores de una tira impresa: los que se cobran y los que se imprimen. Cada parte empieza de nuevo."""
     if not row.get("printed") or row["shape"] == "text":
         return 0
     mods, closed = _modules(strip, row) or (["?"] * max(1, round(_num(row.get("profile_cm"), 0) / CM)),
                                             row["shape"] in ("circle", "rect") or bool(strip.get("closed")))
-    return max(1, row.get("parts") or 1) * (len(mods) - (not closed))
+    return max(1, row.get("parts") or 1) * len(_covers(mods, closed))
 
 
 def _bar(mods: list[str], closed: bool, column: bool = False) -> list[str]:
