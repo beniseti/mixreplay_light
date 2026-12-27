@@ -1214,3 +1214,78 @@ def test_buyers_confirm_they_have_tried_the_app(env):
     assert q["result"]["choices"]["checked"] is True
     body = mixlight_shop.quote_mail(qid, "a@example.com", None, q["layout"], q["result"], app.state.settings)[1]
     assert mixlight_shop.CHECKED[True] in body
+
+
+# ---------------------------------------------------------------- /mixlight/perfiles/: solo los perfiles, sin cuenta
+def test_profiles_page_is_the_shop_without_controllers(env):
+    _app, c = env
+    assert c.get("/mixlight/perfiles").headers["location"] == "/mixlight/perfiles/"
+    for pre, title, copy in (("", "Perfiles para tu tira LED, a medida", "Copiar presupuesto"),
+                             ("/en", "Profiles for your LED strip, made to measure", "Copy quote")):
+        html, shop = (c.get(f"{pre}/mixlight/{p}/").text for p in ("perfiles", "tienda"))
+        assert title in html and copy in html and "<body data-only>" in html
+        assert title not in shop and "<body data-only>" not in shop
+        for page in (html, shop):
+            assert page.count("<body") == page.count("<title>") == page.count("<h1") == 1
+            assert "<!--full-->" not in page and "<!--/only-->" not in page
+
+
+def test_profiles_page_copies_the_quote_in_the_browser(env, tmp_path):
+    """Lo que se copia dice las piezas y el precio de la pantalla, y no lleva enlaces (Wallapop no los admite)."""
+    sync_api = pytest.importorskip("playwright.sync_api")
+    _app, c = env
+
+    def relay(route):
+        req = route.request
+        headers = {k: v for k, v in req.headers.items() if k in ("content-type", "x-requested-with", "accept", "x-lang")}
+        r = c.request(req.method, req.url.replace("http://mix.test", ""), content=req.post_data_buffer, headers=headers)
+        route.fulfill(status=r.status_code, body=r.content, headers={"content-type": r.headers.get("content-type", "")})
+
+    with sync_api.sync_playwright() as p:
+        try:
+            b = p.chromium.launch()
+        except Exception as exc:  # noqa: BLE001 - sin Chromium instalado
+            pytest.skip(f"sin Chromium para Playwright: {exc}")
+        page = b.new_page(viewport={"width": 1280, "height": 900})
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.route("**/*", relay)
+        ready = "document.querySelector('#total').textContent.match(/\\d/) && !document.querySelector('#copyBtn').disabled"
+
+        def copied():
+            page.wait_for_function(ready)
+            page.evaluate("Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: async (t) => { window.COPIED = t; }}})")
+            page.click("#copyBtn")
+            page.wait_for_function("window.COPIED")
+            return page.evaluate("window.COPIED").replace("\xa0", " ")
+
+        page.goto("http://mix.test/mixlight/perfiles/")
+        text = copied()
+        assert "1. Vertical: 90 cm, con su base" in text and "2. Círculo: Ø 38 cm" in text
+        assert page.inner_text("#total").replace("\xa0", " ") in text and "Envío:" in text
+        assert "http" not in text and "mixreplay" not in text and "@" not in text
+        for hidden in ("#what", "#payBtn", "#tryFirst", "#addCtrl", "#densityPanel"):
+            assert not page.is_visible(hidden), hidden
+        page.screenshot(path=str(tmp_path / "perfiles.png"), full_page=True)
+        # todas las formas se describen, y con el soporte elegido
+        for shape, want in (("line", "Recta: "), ("arc", "Arco: 30 cm, giro 90°"), ("corner", "Esquina: "), ("rect", "Rectángulo: "),
+                            ("chain", "Compuesta: Curva 90°"), ("text", "Texto (letras): «MIX»"), ("zigzag", "Zigzag: ")):
+            page.select_option('[data-i="1"] [data-f="shape"]', shape)
+            text = copied()
+            assert want in text and "undefined" not in text and "NaN" not in text, (shape, text)
+        page.select_option('[data-i="1"] [data-f="mount"]', "hook")
+        assert "· Gancho" in copied()
+        # en el móvil no hay desplazamiento lateral
+        page.set_viewport_size({"width": 390, "height": 800})
+        assert page.evaluate("document.documentElement.scrollWidth") <= 390
+        page.screenshot(path=str(tmp_path / "perfiles_movil.png"), full_page=True)
+        page.goto("http://mix.test/en/mixlight/perfiles/")
+        text = copied()
+        assert "1. " in text and "with its base" in text and "Total incl. VAT: " in text
+        # la tienda sigue como estaba: ni recuerda «solo perfiles» ni enseña el botón de copiar
+        page.goto("http://mix.test/mixlight/tienda/")
+        page.wait_for_function("document.querySelector('#total').textContent.match(/\\d/)")
+        assert page.is_visible("#payBtn") and page.is_visible("#what") and not page.is_visible("#copyBtn")
+        assert page.is_checked("input[name=what][value=full]")
+        b.close()
+    assert not errors

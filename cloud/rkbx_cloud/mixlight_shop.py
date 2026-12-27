@@ -10,6 +10,8 @@ Rutas (``/en/…`` delante para inglés, ver :mod:`.i18n`):
 - ``GET /mixlight/tienda/``: configurador. Montaje, por orden: ``?from=escenario`` →
   ``sessionStorage["mixlight.cart_layout"]`` (el editor de escenario guarda ahí el JSON de
   ``lights.layout`` y abre la tienda); si no, el de ejemplo. También se puede pegar o subir un JSON.
+- ``GET /mixlight/perfiles/``: la misma página con solo los perfiles impresos, sin cuenta: copia el presupuesto en
+  texto para mandarlo por un chat (pedido del usuario, 27 diciembre 2026).
 - ``GET /mixlight/admin/costes``: panel de costes (solo ``is_admin``).
 - ``GET /mixlight/admin/costes/hoja/<id>``: hoja de montaje de un presupuesto (:mod:`.build_sheet`), para imprimirla.
 - API ``/mixlight/api/shop/…``: ``options``, ``example-layout``, ``quote`` (POST), ``quotes``
@@ -23,6 +25,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from datetime import datetime, timedelta
 from html import escape
 from pathlib import Path
@@ -210,6 +213,13 @@ def notify_quote(s, *args) -> None:
 
 
 # ------------------------------------------------------------------ web
+def variant(html: str, only: bool) -> str:
+    """La tienda (``<!--full-->…<!--/full-->``) o la página de solo los perfiles (``<!--only-->…<!--/only-->``)."""
+    drop = "full" if only else "only"
+    html = re.sub(rf"[ \t]*<!--{drop}-->.*?<!--/{drop}-->\n?", "", html, flags=re.S)
+    return re.sub(r"[ \t]*<!--/?(?:full|only)-->\n?", "", html)
+
+
 def register(app: FastAPI) -> None:
     s = app.state.settings
     Session_ = app.state.sessionmaker
@@ -267,10 +277,11 @@ def register(app: FastAPI) -> None:
         resp.headers["X-Robots-Tag"] = "noindex, nofollow"
         return resp
 
-    def page(name: str, request: Request, noindex: bool = False) -> HTMLResponse:
+    def page(name: str, request: Request, noindex: bool = False, only: bool = False) -> HTMLResponse:
         src = WEB / name
         html = i18n.translate_html(src.read_text(encoding="utf-8"),
                                    i18n.load_pairs(WEB / "i18n" / f"{src.stem}.en.json"))
+        html = variant(html, only)
         from .mixlight import ICON_LINKS, top_bar
         html = html.replace("{{TOP}}", top_bar(i18n.prefix() + request.url.path, s.brand_name))
         if noindex:
@@ -293,6 +304,14 @@ def register(app: FastAPI) -> None:
     @app.get("/mixlight/tienda/", response_class=HTMLResponse)
     def shop_page(request: Request):
         return page("mixlight_shop.html", request)
+
+    @app.get("/mixlight/perfiles", include_in_schema=False)
+    def profiles_noslash():
+        return RedirectResponse(i18n.prefix() + "/mixlight/perfiles/", status_code=308)
+
+    @app.get("/mixlight/perfiles/", response_class=HTMLResponse)
+    def profiles_page(request: Request):
+        return page("mixlight_shop.html", request, only=True)
 
     @app.get("/mixlight/tienda/shop.css")
     def shop_css():

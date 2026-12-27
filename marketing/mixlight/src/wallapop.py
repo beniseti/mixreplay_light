@@ -12,7 +12,8 @@ NO_LED = "Simulación 3D. La tira LED no está incluida."
 
 # archivo, imagen, recorte (x0, y0, x1, y1) o None, título, líneas
 CARDS = [
-    ("1_columna", "vertical", (0, 176, 816, 776), "Perfiles para tira LED, impresos en 3D", [NO_LED]),
+    ("1_columna", "vertical", (0, 176, 816, 776), "Columna para tira LED, impresa en 3D",
+     ["En la imagen, una de 30 cm. La tira LED no está incluida.", "Simulación 3D."]),
     ("2_figuras", "figuras", None, "Círculos, marcos, píldoras y zigzag",
      ["1  Círculo de 76 cm     2  De 38 cm     3  De 19 cm     4  Píldora de 98 × 38 cm",
       "5  Línea con desvío     6  Zigzag de 90 cm     7  Marco de 75 × 30 cm",

@@ -1,39 +1,56 @@
 # Anuncio de Wallapop: solo los perfiles
 
+**En Wallapop no se puede poner el enlace al configurador** ni en el anuncio ni por el chat. Su [política de anuncios](https://about.wallapop.com/politica-de-estandares-de-anuncio/) (diciembre de 2026) no admite enlaces que lleven fuera, ni anuncios de un catálogo entero, ni precios que no sean los del producto; pueden retirar el anuncio o suspender la cuenta. Por eso el anuncio es de una pieza concreta con su precio. Los enlaces solo caben en el perfil de una [cuenta PRO](https://about.wallapop.com/politica-del-uso-indebido-de-la-cuenta/), en la información del negocio.
+
 ## Título
 
 ```
-Perfiles para tira LED impresos en 3D, a medida
+Columna para tira LED de 90 cm, impresa en 3D
 ```
+
+## Precio
+
+El de una columna de 90 cm en el configurador, sin el envío: **8,21 €** el 27 de diciembre de 2026.
 
 ## Descripción
 
 ```
-Perfiles con difusor para montar tu propia tira LED (hasta 12 mm de ancho). Para cabina de DJ, habitación, estudio o local.
+Columna con difusor para montar tu propia tira LED (hasta 12 mm de ancho). Va de pie, para la mesa del DJ, la habitación o el estudio.
 
-PRECIO A CONSULTAR: depende de la forma y los metros. El precio del anuncio es orientativo.
+Incluye:
+- 6 módulos de 15 cm que encajan a presión, sin pegamento
+- Difusores, tapón y base de 16 cm
+- Embellecedores para tapar el cable por detrás
 
-Son módulos de 15 cm que encajan a presión:
-- Rectas, curvas, esquinas y zigzag
-- Columnas con base
-- Círculos de 19, 38 o 76 cm, marcos y píldoras
-- Ganchos para cable de acero y piezas para bridas
+NO incluye tira LED, fuente ni controlador. La imagen es una simulación 3D.
 
-NO incluye tira LED, fuente ni controlador. Las imágenes son simulaciones 3D.
-
-Se imprimen por encargo. Dime qué forma quieres, las medidas y si va de pie o colgada, y te paso precio y plazo.
+El precio es el de esta columna de 90 cm. Se imprime por encargo. Si la quieres más alta o más baja, va de 15 en 15 cm: pregúntame por el chat antes de comprar.
 
 Mixlight
 ```
 
-## Fotos, en este orden
+## Fotos
 
-`1_columna` · `2_figuras` · `3_union` · `4_colgar` · `5_circulo` · `6_tubo` · `7_sala`
+Primero una foto real de una columna impresa y después `1_columna.jpg`. Las demás imágenes enseñan otras piezas: son para otro anuncio o para otros sitios.
 
-Se rehacen con `python marketing/mixlight/src/wallapop.py`.
+## Cómo dar precio a quien pida otra medida
 
-## Respuesta para quien pregunte el precio
+1. Abre https://mixreplay.com/mixlight/perfiles/ y pon la forma y las medidas que te digan.
+2. Pulsa «Copiar presupuesto» y pégalo en el chat. El texto no lleva enlaces.
+3. En Wallapop el envío lo cobra la aplicación: cuenta solo la línea «Perfiles».
+
+## Dónde sí va el enlace
+
+Instagram, mensajes de otras aplicaciones, tu perfil si tienes cuenta PRO:
 
 ```
-¡Hola! Para darte precio necesito tres cosas: la forma (recta, columna, círculo, marco…), las medidas aproximadas y si va de pie, colgada de un cable o atada a un tubo. Van en tramos de 15 cm. ¿Tienes ya la tira LED? Tiene que ser de 12 mm de ancho como mucho.
+https://mixreplay.com/mixlight/perfiles/
 ```
+
+Texto para acompañarlo:
+
+```
+Perfiles con difusor para tu tira LED, impresos en 3D a medida: columnas, círculos, marcos, zigzag y letras. Elige la forma, mira el precio y mándame el presupuesto. No incluye tira LED, fuente ni controlador.
+```
+
+Las imágenes se rehacen con `python marketing/mixlight/src/wallapop.py`.

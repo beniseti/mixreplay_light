@@ -3,19 +3,40 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!--full-->
 <title>Controlador de tiras LED para DJ, a medida · Mixlight</title>
 <meta name="description" content="Calcula el precio de tus luces de DJ: controlador con su fuente y hasta 4 tiras LED rectas, en arco, en círculo o con letras, cortadas a tu medida.">
+<!--/full-->
+<!--only-->
+<title>Perfiles para tira LED impresos en 3D, a medida · Mixlight</title>
+<meta name="description" content="Diseña perfiles con difusor para tu tira LED: columnas, círculos, marcos, zigzag o letras, en piezas de 15 cm. Mira el precio al momento, sin cuenta.">
+<!--/only-->
 <link rel="stylesheet" href="/mixlight/static/mixlight.css">
 <link rel="stylesheet" href="/mixlight/tienda/shop.css">
+<style>body[data-only] .full, body:not([data-only]) .only { display: none !important; }</style>
 </head>
+<!--full-->
 <body>
+<!--/full-->
+<!--only-->
+<body data-only>
+<!--/only-->
 {{TOP}}
 <main>
+  <!--full-->
   <section class="hero">
     <span class="kicker">Tienda · controladores a medida</span>
     <h1>Tu escenario, listo para encender</h1>
     <p>Cada controlador lleva su propia fuente y tiene 4 salidas, una tira en cada una. Las tiras rectas se pueden dividir en partes, cada una con su efecto. Añade los controladores que necesites; calculamos la potencia de cada fuente y el precio.</p>
   </section>
+  <!--/full-->
+  <!--only-->
+  <section class="hero">
+    <span class="kicker">Solo los perfiles · impresos en 3D</span>
+    <h1>Perfiles para tu tira LED, a medida</h1>
+    <p>Elige la forma y las medidas y mira el precio. Cada perfil lleva su difusor y vale para tiras LED de hasta 12 mm de ancho. La tira, la fuente y el controlador los pones tú. ¿Lo quieres todo preparado? <a href="../tienda/">Mira las luces completas</a>.</p>
+  </section>
+  <!--/only-->
   <section class="print3d">
     <span class="tag on">Impreso en 3D</span>
     <div><b>Cada forma se imprime en 3D para tu montaje.</b>
@@ -24,7 +45,7 @@
 
   <div class="layout2">
     <div style="display:grid;gap:18px;min-width:0">
-      <section class="panel" id="what" hidden>
+      <section class="panel full" id="what" hidden>
         <h2>Qué quieres comprar</h2>
         <div class="choices two">
           <label class="choice"><input type="radio" name="what" value="full" checked>
@@ -46,7 +67,7 @@
           <button id="addCtrl" type="button">＋ Añadir controlador</button>
           <button id="exampleBtn" type="button">Usar el ejemplo</button>
         </div>
-        <details style="margin-top:10px"><summary class="small muted">Traer un montaje de Mixlight (JSON)</summary>
+        <details class="full" style="margin-top:10px"><summary class="small muted">Traer un montaje de Mixlight (JSON)</summary>
           <div class="row" style="margin-top:8px">
             <button id="pasteBtn" type="button">Pegar JSON…</button>
             <label class="btn" style="cursor:pointer">Subir archivo<input type="file" id="fileIn" accept="application/json,.json" hidden></label>
@@ -79,10 +100,13 @@
         <p>Si algo no responde, <a href="mailto:soporte@mixreplay.com">escríbenos</a> antes de comprar.</p>
         <p id="noPc" hidden>¿Pinchas sin ordenador? Pon micrófono en todos los controladores y no hace falta comprobarlo.</p>
       </div>
-      <div class="note" style="margin-top:12px">El pago aún no está disponible: guarda el presupuesto y te escribiremos cuando se pueda encargar.</div>
-      <p class="small" style="margin:12px 0 0">¿Es para un club? <a href="../clubs/">Lo instalamos en tu sala, en compra o alquiler</a>.</p>
+      <div class="note only" style="margin-top:12px">Copia el presupuesto y mándanoslo por el chat donde estemos hablando, o envíalo por correo. Te confirmamos el precio y el plazo.</div>
+      <div class="note full" style="margin-top:12px">El pago aún no está disponible: guarda el presupuesto y te escribiremos cuando se pueda encargar.</div>
+      <p class="small full" style="margin:12px 0 0">¿Es para un club? <a href="../clubs/">Lo instalamos en tu sala, en compra o alquiler</a>.</p>
       <div style="display:grid;gap:8px;margin-top:12px">
-        <button class="primary" id="payBtn" type="button" disabled title="Pago próximamente">Pago próximamente</button>
+        <button class="primary only" id="copyBtn" type="button">Copiar presupuesto</button>
+        <a class="btn only" id="mailBtn" href="mailto:soporte@mixreplay.com">Enviarlo por correo</a>
+        <button class="primary full" id="payBtn" type="button" disabled title="Pago próximamente">Pago próximamente</button>
         <button id="saveBtn" type="button">Guardar presupuesto</button>
         <a class="btn" id="loginSave" href="/entrar" hidden>Entra con tu cuenta para guardar el presupuesto</a>
       </div>
@@ -99,6 +123,12 @@
     </table></div>
   </section>
 </main>
+
+<dialog id="copyDlg">
+  <h2 style="margin-bottom:8px">Copia este texto</h2>
+  <textarea id="copyText" rows="12" readonly></textarea>
+  <form method="dialog" class="row" style="justify-content:flex-end;margin-top:10px"><button>Cerrar</button></form>
+</dialog>
 
 <dialog id="pasteDlg">
   <h2 style="margin-bottom:8px">Pegar el montaje</h2>
@@ -124,6 +154,12 @@ const SHAPES = {line: "Recta", vline: "Vertical", arc: "Arco", circle: "Círculo
 const PIECE = {line: "Recta", curve: "Curva", corner: "Esquina", length: "Largo", remove: "Quitar",
   tightest: "Muy cerrada · 90°", tight: "Cerrada · 45°", wide: "Abierta · 22,5°", angle: "Giro"};
 const STRAIGHT = ["line", "vline"];
+// Página /mixlight/perfiles/: la misma tienda, solo con los perfiles, sin controladores ni cuenta obligatoria
+const ONLY = document.body.hasAttribute("data-only");
+const KEEP = ONLY ? "mixlight.profiles_layout" : "mixlight.cart_layout";
+const ONLY_EXAMPLE = {strips: [{shape: "vline", length_cm: 90, x: .3, y: .6}, {shape: "circle", length_cm: 120, piece_deg: 45, x: .66, y: .5}],
+  stage: {width_m: 2, depth_m: 1.2}, controllers: [{name: "Placa 1"}]};
+const example = () => ONLY ? JSON.parse(JSON.stringify(ONLY_EXAMPLE)) : api("GET", "../api/shop/example-layout");
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 async function api(method, path, body) {
@@ -148,7 +184,7 @@ function setLayout(layout, source) {
   const labels = {escenario: "Del Configurador", saved: "Tu montaje", example: "Ejemplo", pasted: "Pegado", file: "Archivo"};
   const hints = {
     escenario: "Lo que has diseñado en el Configurador. Los largos se ajustan a piezas de 15 cm y el cable se calcula según dónde has puesto cada controlador.",
-    example: "Montaje de ejemplo: 3 tiras rectas de 75 cm y una con forma compuesta. Cámbialo a tu gusto aquí debajo.",
+    example: ONLY ? "Un ejemplo: una columna de 90 cm y un círculo. Cámbialo a tu gusto aquí debajo." : "Montaje de ejemplo: 3 tiras rectas de 75 cm y una con forma compuesta. Cámbialo a tu gusto aquí debajo.",
     pasted: "Montaje pegado a mano.", file: "Montaje leído del archivo."};
   $("srcTag").textContent = labels[source] || source;
   $("srcHint").textContent = hints[source] || "";
@@ -296,7 +332,7 @@ $("addCtrl").onclick = () => {
 async function loadLayout() {
   // Lo diseñado en el Configurador (escenario.html, goShop) o lo que había aquí antes de entrar en la cuenta
   try {
-    const raw = sessionStorage.getItem("mixlight.cart_layout"), back = sessionStorage.getItem("mixlight.cart_back");
+    const raw = sessionStorage.getItem(KEEP), back = ONLY ? null : sessionStorage.getItem("mixlight.cart_back");
     if (raw) {
       if (back) $("backLink").href = "../escenario/" + back;
       setLayout(JSON.parse(raw), back ? "escenario" : "saved");
@@ -305,7 +341,7 @@ async function loadLayout() {
       return;
     }
   } catch (e) { /* sigue con el de ejemplo */ }
-  setLayout(await api("GET", "../api/shop/example-layout"), "example");
+  setLayout(await example(), "example");
 }
 
 // vista desde arriba
@@ -358,7 +394,7 @@ function renderOptions() {
 function setWhat(only) {
   state.only_profiles = only && OPTS.only_profiles;
   document.querySelector(`input[name=what][value=${state.only_profiles ? "profiles" : "full"}]`).checked = true;
-  try { sessionStorage.setItem("mixlight.cart_only", state.only_profiles ? "1" : ""); } catch (e) { /* da igual */ }
+  if (!ONLY) try { sessionStorage.setItem("mixlight.cart_only", state.only_profiles ? "1" : ""); } catch (e) { /* da igual */ }
 }
 document.querySelectorAll("input[name=what]").forEach((el) => el.onchange = () => { setWhat(el.value === "profiles"); if (LAYOUT) { renderBuilder(); recalc(); } });
 
@@ -367,6 +403,7 @@ let seq = 0;
 async function recalc() {
   if (!OPTS || !LAYOUT) return;
   const my = ++seq;
+  $("copyBtn").disabled = true;                       // hasta tener el precio de lo que hay puesto
   try {
     const r = await api("POST", "../api/shop/quote", {layout: LAYOUT, choices: state});
     if (my !== seq) return;
@@ -383,6 +420,7 @@ const needsCheck = () => !state.only_profiles && !(RESULT && RESULT.controllers 
 function render() {
   $("tryFirst").hidden = !needsCheck();
   const r = RESULT;
+  $("copyBtn").disabled = false;
   const len = (m) => m.toLocaleString(LOCALE, {maximumFractionDigits: 2}) + " m";
   // Solo el precio final de cada controlador, con lo que lleva dentro; el desglose solo lo ve el administrador
   const profile = (f) => f.id === "printed" ? `${f.qty} ${f.qty === 1 ? "perfil impreso en 3D" : "perfiles impresos en 3D"}`
@@ -462,6 +500,33 @@ $("saveBtn").onclick = async () => {
   } catch (e) { say($("saveMsg"), e.message, "bad"); }
 };
 
+// ------------------------------------------------------------ copiar el presupuesto (solo los perfiles)
+// Texto sin enlaces ni datos: se pega en cualquier chat y dice todo lo que hace falta para imprimirlo
+function describe(s) {
+  const shape = s.shape || "line", cm = (v) => `${Number(v).toLocaleString(LOCALE)} cm`, deg = (v) => `${Math.abs(v).toLocaleString(LOCALE)}°`;
+  const name = SHAPES[shape], mount = !["vline", "text"].includes(shape) && OPTS.mounts.find((m) => m.id === s.mount);
+  let size = cm(lengthOf(s));
+  if (shape === "text") size = `«${s.text}»`;
+  else if (shape === "vline") size += ", con su base";
+  else if (shape === "circle") size = `Ø ${{90: 19, 45: 38, 22.5: 76}[pieceOf(s)]} cm`;
+  else if (shape === "arc") size += `, ${PIECE.angle.toLowerCase()} ${deg(s.bend || 180)}`;
+  else if (shape === "corner") { const L = lengthOf(s), a = snap(L * (s.split ?? .5)); size = `${cm(a)} + ${cm(snap(L - a))}`; }
+  else if (shape === "rect") size = rectSides(s).map(cm).join(" × ");
+  else if (shape === "chain") size = s.pieces.map((p) => `${PIECE[p.kind]}${p.kind === "line" ? "" : ` ${p.deg < 0 ? "−" : ""}${deg(p.deg)}`} ${cm(p.cm)}`).join(" + ");
+  return `${name}: ${size}${mount ? ` · ${mount.label}` : ""}`;
+}
+function quoteText() {
+  const r = RESULT, ship = r.extras.reduce((a, e) => a + e.amount, 0) * (1 + OPTS.vat_pct / 100);
+  return ["Perfiles Mixlight impresos en 3D, con difusor", ...LAYOUT.strips.map((s, i) => `${i + 1}. ${describe(s)}`), "",
+    `Perfiles: ${money(r.total - ship)}`, ...(ship ? [`Envío: ${money(ship)}`] : []), `Total con IVA: ${money(r.total)}`,
+    "No incluye tira LED, cables, conectores, controlador ni fuente."].join("\n");
+}
+$("copyBtn").onclick = async () => {
+  try { await navigator.clipboard.writeText(quoteText()); say($("saveMsg"), "Copiado. Pégalo en el chat.", "ok"); }
+  catch (e) { $("copyText").value = quoteText(); $("copyDlg").showModal(); $("copyText").select(); }      // el navegador no deja copiar solo
+};
+$("mailBtn").onclick = (e) => { if ($("copyBtn").disabled) e.preventDefault(); else $("mailBtn").href = `mailto:soporte@mixreplay.com?subject=${encodeURIComponent("Perfiles para tira LED")}&body=${encodeURIComponent(quoteText())}`; };
+
 // ------------------------------------------------------------ pegar / subir
 $("pasteBtn").onclick = () => { $("pasteText").value = LAYOUT ? JSON.stringify(LAYOUT, null, 2) : ""; $("pasteDlg").showModal(); };
 $("pasteCancel").onclick = () => $("pasteDlg").close();
@@ -476,16 +541,16 @@ $("fileIn").onchange = async () => {
   catch (e) { say($("layoutMsg"), "El JSON no es válido: " + e.message, "bad"); }
 };
 $("exampleBtn").onclick = async () => {
-  setLayout(await api("GET", "../api/shop/example-layout"), "example");
-  try { sessionStorage.removeItem("mixlight.cart_layout"); sessionStorage.removeItem("mixlight.cart_back"); } catch (e) { /* da igual */ }
+  setLayout(await example(), "example");
+  try { sessionStorage.removeItem(KEEP); if (!ONLY) sessionStorage.removeItem("mixlight.cart_back"); } catch (e) { /* da igual */ }
 };
 // Entrar no pierde el montaje: se guarda en la pestaña y se vuelve aquí
-$("loginSave").href = `${PFX}${PFX ? "/login" : "/entrar"}?next=${encodeURIComponent(PFX + "/mixlight/tienda/")}`;
-$("loginSave").onclick = () => { try { sessionStorage.setItem("mixlight.cart_layout", JSON.stringify(LAYOUT)); } catch (e) { /* da igual */ } };
+$("loginSave").href = `${PFX}${PFX ? "/login" : "/entrar"}?next=${encodeURIComponent(location.pathname)}`;
+$("loginSave").onclick = () => { try { sessionStorage.setItem(KEEP, JSON.stringify(LAYOUT)); } catch (e) { /* da igual */ } };
 
 (async function init() {
   try {
-    [OPTS, FIG] = await Promise.all([api("GET", "../api/shop/options"), import("./figures.js")]);
+    [OPTS, FIG] = await Promise.all([api("GET", "../api/shop/options"), import("../tienda/figures.js")]);
     ({PIECE_CM: P, MAX_PARTS, snap, partsOf, lengthOf, pieceOf, rectSides, cleanText, fitStrip} = FIG);
   } catch (e) { say($("layoutMsg"), e.message, "bad"); return; }
   document.querySelectorAll("a[data-pfx]").forEach((a) => { const h = a.getAttribute("href"); if (!h.startsWith("/en/")) a.href = PFX + h; });
@@ -493,7 +558,7 @@ $("loginSave").onclick = () => { try { sessionStorage.setItem("mixlight.cart_lay
   $("loginSave").hidden = OPTS.logged_in;
   renderOptions();
   // Lo que llega del Configurador se abre con las luces completas, que es el precio que se ve allí
-  let only = new URLSearchParams(location.search).get("solo") === "perfiles";
+  let only = ONLY || new URLSearchParams(location.search).get("solo") === "perfiles";
   try { only = only || (!location.search.includes("from=escenario") && sessionStorage.getItem("mixlight.cart_only") === "1"); } catch (e) { /* da igual */ }
   $("what").hidden = !OPTS.only_profiles;
   $("dlSoon").hidden = OPTS.must_check;

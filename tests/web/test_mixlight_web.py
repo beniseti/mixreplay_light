@@ -200,6 +200,7 @@ def test_static_files_only_allowed(client):
 def test_every_page_has_the_logo_and_a_way_home(client):
     """Pedido del usuario: desde cualquier página se vuelve a la portada (logo) y a MixReplay."""
     pages = {"": "", "escenario/": "escenario/", "vista-previa/": "vista-previa/", "prueba/": "prueba/", "tienda/": "tienda/", "clubs/": "clubs/",
+             "perfiles/": None,
              "diy/": None}
     for pre in ("", "/en"):
         for p, current in pages.items():
