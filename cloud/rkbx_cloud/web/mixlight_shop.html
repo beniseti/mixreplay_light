@@ -508,7 +508,7 @@ function describe(s) {
   let size = cm(lengthOf(s));
   if (shape === "text") size = `«${s.text}»`;
   else if (shape === "vline") size += ", con su base";
-  else if (shape === "circle") size = `Ø ${{90: 19, 45: 38, 22.5: 76}[pieceOf(s)]} cm`;
+  else if (shape === "circle") size = `Ø ${({90: 19, 45: 38, 22.5: 76})[pieceOf(s)]} cm`;
   else if (shape === "arc") size += `, ${PIECE.angle.toLowerCase()} ${deg(s.bend || 180)}`;
   else if (shape === "corner") { const L = lengthOf(s), a = snap(L * (s.split ?? .5)); size = `${cm(a)} + ${cm(snap(L - a))}`; }
   else if (shape === "rect") size = rectSides(s).map(cm).join(" × ");
