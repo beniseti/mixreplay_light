@@ -14,7 +14,7 @@ import cv2
 import numpy as np
 import moves as mv, screens as sc
 from gear import CDJ, EYE, MIX
-from mix import BAR, FPS
+from mix import BAR, BARS, FPS
 from trace import CROWD, crowd_rect, extra
 
 HERE = Path(__file__).resolve().parent; B = HERE / "build"; HDR = B / "hdr"; OUT = HERE.parents[1] / "cabina"; W, H = EYE["size"]; OW, OH = 1920, 1080
@@ -23,7 +23,7 @@ I = json.loads((B / "info.json").read_text()); S, L = I["strips"], I["lights"]; 
 LEDS = np.fromfile(B / "leds.bin", np.uint8).reshape(mv.N, -1, 48, 3).copy()
 def soften(a, b, sig):                                    # la subida, sin golpes de luz seguidos: por las personas fotosensibles
     x = (LEDS[a:b].astype(np.float32) / 255) ** 2.2; k = np.exp(-np.arange(-12, 13) ** 2 / 2 / sig ** 2); k /= k.sum(); e = np.pad(x.reshape(b - a, -1), ((12, 12), (0, 0)), "edge"); LEDS[a:b] = (sum(w * e[i:i + b - a] for i, w in enumerate(k)).reshape(x.shape) ** (1 / 2.2) * 255 + .5).astype(np.uint8)
-soften(16 * 48, round(23.75 * 48), 3.2); EXP, DIRECT, FOG = 2.7, 2.6, .0045
+soften(16 * 48, 19 * 48, 3.2); soften(32 * 48, round(32.75 * 48), 3.2); EXP, DIRECT, FOG = 2.7, 2.6, .0045
 load = lambda n, r: np.load(HDR / f"{n}.npy").reshape(r[3], r[2], 3).astype(np.float32); FULL = [0, 0, W, H]; M = mv.MIXR
 ss = mv.ss
 
@@ -107,17 +107,17 @@ def crowd(n):
     return np.load(B / "crowd" / f"{n}.npy"), np.load(B / "crowd" / f"{n}.i.npy")
 def phase(f):
     """Fotograma de baile: 12 por beat; en el breakdown, a media velocidad pero con sus propias posturas."""
-    a, b = round(12 * 48), round(20 * 48)
-    if f >= 24 * 48: return f"cb{f % 24:02d}"
-    return f"ca{(2 * f if f < a else 2 * a + (f - a) if f < b else 2 * a + (b - a) + 2 * (f - b)) % 48:02d}"
+    b = f / 48
+    if 20 <= b < 28 or b >= 36: return f"cb{f % 24:02d}"
+    return f"ca{int(sum((min(b, z) - a) * 48 * v for a, z, v in ((0, 12, 2), (12, 16, 1), (16, 20, 2), (28, 32, 1), (32, 36, 2)) if b > a) + 1e-6) % 48:02d}"
 
 
 # la cámara: (compás, inclinación, giro, campo de visión)
-CAM = [(0, -14.5, 0, 70), (.9, -15, .5, 69), (1.5, -22.5, 5.5, 54), (2.6, -21.5, 4.5, 55), (3.9, -26, 5.8, 50), (4.6, -25.5, 3, 52), (6.6, -25, 1, 53), (7.5, -27, -3, 44), (8.1, -27, -3, 44), (9.0, -23, -1.5, 56), (11.2, -17.5, 0, 64), (12.6, -12, 0, 69), (16, -11, 0, 67), (23.4, -9.5, 0, 57), (23.95, -9.5, 0, 57), (24.25, -12.5, 0, 71), (31, -13.5, 0, 72.5)]
+CAM = [(0, -14.5, 0, 70), (.9, -15, .5, 69), (1.5, -22.5, 5.5, 54), (2.6, -21.5, 4.5, 55), (3.9, -26, 5.8, 50), (4.6, -25.5, 3, 52), (6.6, -25, 1, 53), (7.5, -27, -3, 44), (8.1, -27, -3, 44), (9.0, -23, -1.5, 56), (11.2, -17.5, 0, 64), (12.6, -12, 0, 69), (16, -11, 0, 66), (18.9, -9.5, 0, 59), (19.95, -9.5, 0, 58), (20.25, -12.5, 0, 71), (23.5, -12, 1, 68), (24.1, -12.5, 0, 71), (28, -11.5, -1, 67), (32, -10, 0, 63), (35.6, -9, 0, 56), (35.95, -9, 0, 56), (36.25, -12.5, 0, 71), (44, -13.5, 0, 72.5)]
 _c = np.array(CAM, float)
 def camera(bar):
     from scipy.interpolate import PchipInterpolator
-    p, y, v = PchipInterpolator(_c[:, 0], _c[:, 1:])(min(bar, 31)); return p + .22 * math.sin(bar * 1.1), y + .5 * math.sin(bar * .55), v
+    p, y, v = PchipInterpolator(_c[:, 0], _c[:, 1:])(min(bar, BARS)); return p + .22 * math.sin(bar * 1.1), y + .5 * math.sin(bar * .55), v
 
 
 def homography(p, y, v):                                   # píxel de salida → píxel de la imagen grande, y proyección de puntos de la sala
@@ -144,17 +144,26 @@ def controls(bar):                                        # la zona de los mando
     return [mv.project([(x + i * a, mv.POS["mix"][1] + y + j * b, T) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]) for x, y, a, b in q]
 
 
-def frame(f, langs=("es",)):
-    bar = f / FPS / BAR; lin, col = colors(f); img = np.empty((H, W, 3), np.float32); np.dot(D.layers.reshape(-1, NX), col, out=img.reshape(-1, 3)); img *= D.tint; q = mv.pose(bar)
-    if q: l, t = D.mix[q]; x, y, w, h = M; img[y:y + h, x:x + w] = (l @ col) * t
-    i0 = np.minimum(D.du.astype(int), 46); u = (D.du - i0)[:, None]; e = lin[D.ds, i0] * (1 - u) + lin[D.ds, i0 + 1] * u; flat = img.reshape(-1, 3); flat[D.di] = flat[D.di] * (1 - D.dc) + e * D.dc * DIRECT
-    fb = cv2.resize((D.fbg @ col[:NL]).reshape(D.fh, D.fw, 3), None, fx=FS, fy=FS, interpolation=cv2.INTER_LINEAR)[:H, :W]; img += fb * D.far * FOG
-    # público
-    c, i = crowd(phase(f)); cg = np.zeros((9, 3), np.float32); n = np.zeros(9)
+def white(col):                                          # 1 = toda la sala en blanco: menos neblina y más luz, o el destello queda gris
+    m = col[:NL].mean(0); return float(ss((m.min() / max(m.max(), 1e-4) - .55) / .35) * ss(m.max() / .5))
+
+
+def people(flat, col, ph, w0):                             # el público, sumado sobre la sala
+    c, i = crowd(ph); cg = np.zeros((9, 3), np.float32); n = np.zeros(9)
     for l, v in zip(L, col): cg[l["group"]] += v; n[l["group"]] += 1
     cg /= n[:, None]; p = (c[:9].T @ cg) * c[9:12].T; al = c[12][:, None]; dep = 1 / c[13]; yy, xx = np.divmod(i, W); fv = (D.fcrowd @ col[:NL]).reshape(len(FD), -1, D.fw, 3); k = np.clip(np.searchsorted(FD, dep) - 1, 0, len(FD) - 2); t = ((dep - FD[k]) / (FD[k + 1] - FD[k]))[:, None]; a, b = (yy + C[1]) // FS - D.fy, xx // FS
     fx, fy = ((xx % FS) / FS)[:, None], (((yy + C[1]) % FS) / FS)[:, None]; b1 = np.minimum(b + 1, D.fw - 1); smp = lambda kk: (fv[kk, a, b] * (1 - fx) + fv[kk, a, b1] * fx) * (1 - fy) + (fv[kk, a + 1, b] * (1 - fx) + fv[kk, a + 1, b1] * fx) * fy
-    p += (smp(k) * (1 - t) + smp(k + 1) * t) * FOG * al; j = i + C[1] * W; flat[j] = flat[j] * (1 - al) + p
+    p += (smp(k) * (1 - t) + smp(k + 1) * t) * D.haze * al; j = i + C[1] * W; flat[j] = flat[j] * (1 - al * w0) + p * w0
+
+
+def frame(f, langs=("es",)):
+    bar = f / FPS / BAR; lin, col = colors(f); wh = white(col); D.haze = FOG * (1 - .5 * wh); img = np.empty((H, W, 3), np.float32); np.dot(D.layers.reshape(-1, NX), col, out=img.reshape(-1, 3)); img *= D.tint; q = mv.pose(bar)
+    if q: l, t = D.mix[q]; x, y, w, h = M; img[y:y + h, x:x + w] = (l @ col) * t
+    i0 = np.minimum(D.du.astype(int), 46); u = (D.du - i0)[:, None]; e = lin[D.ds, i0] * (1 - u) + lin[D.ds, i0 + 1] * u; flat = img.reshape(-1, 3); flat[D.di] = flat[D.di] * (1 - D.dc) + e * D.dc * DIRECT
+    fb = cv2.resize((D.fbg @ col[:NL]).reshape(D.fh, D.fw, 3), None, fx=FS, fy=FS, interpolation=cv2.INTER_LINEAR)[:H, :W]; img += fb * D.far * D.haze
+    # público
+    w1 = 1 if bar < 28 else ss((bar - 28) / .3)               # del drop al breakdown, el público cambia de baile sin salto
+    for ph, w in ([(phase(f), 1.)] if w1 >= 1 else [(f"cb{f % 24:02d}", 1.), (phase(f), w1)]): people(flat, col, ph, w)
     # manos y mandos que se mueven
     who = None; F = HDR / f"h{f:04d}.npy"
     if F.exists():
@@ -172,11 +181,11 @@ def frame(f, langs=("es",)):
     for k in (1, 2):
         o += screen(sc.platter(k, bar), f"jog_cdj{k}", .34); o += screen(sc.lamps(f"cdj{k}", bar), f"face_cdj{k}", .9)
     o += screen(sc.lamps("mix", bar), "face_mix", .9); out, base = [], o
-    fade = ss(bar / .35) * ss((31 - bar) / .5); eye = 1 + 1.3 * ss((bar - 12) / .8) * ss((19.5 - bar) / 3.5)            # el ojo se acostumbra a la sala a oscuras
+    fade = ss(bar / .35) * ss((BARS - bar) / .5); eye = 1 + 2.2 * ss((bar - 12) / .8) * ss((13.95 - bar) / .5) + .5 * ss((bar - 28) / .8) * ss((32.5 - bar) / 2)            # el ojo se acostumbra a la sala a oscuras
     for X in (sc.TXT[l] for l in langs):
         o = base + screen(sc.laptop(bar, LEDS[f], S, X), "lap", .3)
         for k in (1, 2): o += screen(sc.player(k, bar, X["lib"]), f"screen_cdj{k}", .34)
-        y = tone(o * fade, EXP * 1.15 * eye, .13); h = np.asarray(sc.hud(bar, LEDS[f], X)).astype(np.float32); a = h[..., 3:] / 255 * min(1, ss((31 - bar) / .5)); out.append((y * (1 - a) + h[..., :3] * a + .5).astype(np.uint8))
+        y = tone(o * fade, EXP * 1.15 * eye * (1 + .55 * wh), .13); h = np.asarray(sc.hud(bar, LEDS[f], X)).astype(np.float32); a = h[..., 3:] / 255 * min(1, ss((BARS - bar) / .5)); out.append((y * (1 - a) + h[..., :3] * a + .5).astype(np.uint8))
     return out
 
 
@@ -192,7 +201,7 @@ def main():
         for n, ims in enumerate(pool.imap(partial(frame, langs=langs), range(mv.N), 2)):
             for p, im, l in zip(enc, ims, langs):
                 p.stdin.write(im.tobytes())
-                if n == 26 * 48: cv2.imwrite(str(OUT / f"cabina_{l}.jpg"), im[..., ::-1], [1, 92])
+                if n == round(20.06 * 48): cv2.imwrite(str(OUT / f"cabina_{l}.jpg"), im[..., ::-1], [1, 92])
             if n % 200 == 0: print(n, round(time.time() - t0), "s", flush=True)
     for p, f in zip(enc, files): p.stdin.close(); p.wait(); print(f, round(f.stat().st_size / 1e6, 1), "MB")
 

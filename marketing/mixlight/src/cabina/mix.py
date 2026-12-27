@@ -23,27 +23,58 @@ from rkbx_practice.config import DetectionConfig, MixerConfig
 from rkbx_practice.library.anlz import BeatGrid
 from rkbx_practice.state import DeckState, LiveSnapshot
 
-BPM, FPS = 150.0, 30; BEAT = 60 / BPM; BAR = 4 * BEAT; BARS = 31; SR = mt.SR           # 12 fotogramas por beat, justos
+BPM, FPS = 150.0, 30; BEAT = 60 / BPM; BAR = 4 * BEAT; BARS = 44; SR = mt.SR           # 12 fotogramas por beat, justos
 # «at» = compás del vídeo en el que cae el principio del tema
 TRACKS = {"a": {"name": "Night Shift", "key": "1A", "at": -20, "root": 41.2, "form": [("Verse", 8), ("Chorus", 16), ("Outro", 8)]},
-          "b": {"name": "Afterglow", "key": "8A", "at": 4, "root": 46.25, "form": [("Verse", 8), ("Down", 4), ("Up", 4), ("Up", 4), ("Chorus", 16)]}}
+          "b": {"name": "Afterglow", "key": "8A", "at": 4, "root": 46.25, "form": [("Verse", 8), ("Down", 4), ("Up", 4), ("Chorus", 8), ("Down", 4), ("Up", 4), ("Chorus", 9)]}}
 # Lo que hace el DJ: (compás, valor), unidos con una curva suave
 CONTROLS = {"f1": [(8.9, 1), (11.2, 0)], "f2": [(4.6, 0), (6.6, 1)], "l1": [(7.9, .5), (8.05, 0)], "l2": [(7.9, 0), (8.05, .5)]}
 CONTROLS["l1"] = [(7.55, .5), (8.05, 0)]; CONTROLS["l2"] = [(7.55, 0), (8.05, .5)]
 LOAD, PLAY = 1.5, 4.0                                                                    # el tema 2 se carga y arranca
-RULES = {"pre_drop": {"fx": None, "params": {}}, **{f"style_{k}": {"fx": None, "params": {}} for k in ("riff", "offbeat")}}                                         # sin estrobos ni golpes de más de 3 por segundo: la subida sigue hasta el apagón
+# A 30 fotogramas por segundo, 16 destellos salen a saltos: 7,5 son dos fotogramas con luz y dos sin ella. Los riffs seguidos, sin
+# destellos en cada nota: los parpadeos rápidos, solo en el strobe y los redobles, que duran segundo y pico.
+STROBE_HZ = 7.5
+RULES = {f"style_{k}": {"fx": None, "params": {}} for k in ("riff", "offbeat")}
 
 
 def control(name, bar):
     k = CONTROLS[name]; (a, va), (b, vb) = k[0], k[1]; u = np.clip((np.asarray(bar, float) - a) / (b - a), 0, 1); return va + (vb - va) * u * u * (3 - 2 * u)
 
 
+def spice(k, x):
+    """Lo que le pasa al tema 2 en su segunda parte: golpes sueltos, dos huecos (uno con redoble) y una melodía. Beats desde su principio."""
+    if k != "b": return x
+    x = x.copy(); rng = np.random.default_rng(5); n = lambda b: int(round(b * BEAT * SR)); root = TRACKS["b"]["root"]; mt.rng = rng
+    def fade(a, b, g, tail=.05): u = np.arange(len(x)) / SR / BEAT; e = np.interp(u, [a - .02, a + tail, b - .02, b], [1, g, g, 1]).astype(np.float32); x[:] = x * e[:, None]
+    def put(b, y, g): i = n(b); m = min(len(y), len(x) - i); x[i:i + m] += (y[:m] * g).astype(np.float32).reshape(m, -1)
+    def stab(secs=.5):
+        m = int(secs * SR); t = np.arange(m) / SR; c = sum(mt.saw(root * 8 * 2 ** (q / 12), m, d) for q in (0, 3, 7, 12) for d in (-.005, .004)); y = mt.filt(c, "bandpass", [250, 6500]) * np.exp(-t * 13); y[:len(CL)] += CL * 1.6; return y / np.abs(y).max()
+    def pluck(f):
+        m = int(BEAT * .9 * SR); t = np.arange(m) / SR; return mt.filt(mt.saw(f, m) + mt.saw(f * 1.005, m), "lowpass", 3600) * np.exp(-t * 7) * np.minimum(1, t * 300)
+    CL = mt.clap(); fade(32, 48, .8, .4)
+    for b in HITS: put(b + .04, stab(), .8)
+    fade(78, 80, 0.); fade(96, 112, .3, .4)
+    for i, q in enumerate(MELODY): put(96 + i * .5, pluck(root * 8 * 2 ** (q / 12)), .30 * (.55 + .45 * np.sin(np.pi * (i % 8) / 7))) if q is not None else 0
+    fade(136.98, 140, .02)
+    for b in ROLL: put(b + .04, CL, .62 + .1 * (b - 137))
+    fade(150, 152, 0.)
+    return np.tanh(x * 1.05)
+
+
+HITS = (40, 42, 44, 46); ROLL = tuple(137 + i / 4 for i in range(12))
+MELODY = [0, 7, 12, 15, 19, None, None, None, -4, 3, 8, 12, 15, None, None, None, -2, 5, 10, 14, 17, None, None, None, 3, 8, 12, 15, 17, 15, 12, 8]
+
+
 def main():
     BUILD.mkdir(exist_ok=True); mt.BUILD = BUILD; mt.lights = lambda *a: None; info, audio = {}, {}
     for k, t in TRACKS.items():
         w = BUILD / f"{k}.wav"
-        if not w.exists(): mt.rng = np.random.default_rng(7 if k == "a" else 21); mt.make(k, {"bpm": BPM, "key": t["key"], "mode": "energia", "root": t["root"], "form": t["form"]})
+        if not w.exists(): mt.rng = np.random.default_rng(7 if k == "a" else 21); mt.make(k, {"bpm": BPM, "key": t["key"], "mode": "energia", "root": t["root"], "form": t["form"]}); fresh = True
+        else: fresh = False
         with wave.open(str(w)) as f: audio[k] = np.frombuffer(f.readframes(f.getnframes()), "<i2").reshape(-1, 2).astype(np.float32) / 32768
+        if fresh and k == "b":
+            audio[k] = spice(k, audio[k])
+            with wave.open(str(w), "wb") as f: f.setnchannels(2); f.setsampwidth(2); f.setframerate(SR); f.writeframes((audio[k] * 32000).astype("<i2").tobytes())
         n = sum(b for _, b in t["form"]) * 4; grid = BeatGrid([i * BEAT for i in range(n)], [i % 4 + 1 for i in range(n)], []); ph, at = [], 1
         for lab, b in t["form"]: ph.append(Phrase(at, lab)); at += b * 4
         a = analyze_audio(str(w), BPM, grid, ph); pal = palette_for(t["key"])
@@ -59,7 +90,9 @@ def main():
         d2 = DeckState(2, "b" if on else None, "b" if on else None, BPM if on else None, pb if on else None, None, float(control("f2", bar)), float(control("l2", bar)), .5, .5, playing=bar >= PLAY)
         eng.update(LiveSnapshot(t, datetime.now(), (d1, d2)))
         if not lead or lead[-1][1] != eng.lead_deck: lead.append((round(bar, 3), eng.lead_deck))
-    print("manda:", lead); cmds = [{"t": round(t, 4), **({"n": c.n} if c.n else {}), "fx": c.fx, **c.params} for t, c in sorted(out, key=lambda q: q[0])]
+    for i, (t, c) in enumerate(out):                      # las manos se dibujaron con este azul: el del motor sale un 8 % más oscuro con el tema largo
+        if 7.7 * BAR < t < 11.9 * BAR and c.params.get("color"): c.params.update(color="#006dd9", color2="#1316b8")
+    print("manda:", lead); cmds = [{"t": round(t, 4), **({"n": c.n} if c.n else {}), "fx": c.fx, **c.params, **({"hz": STROBE_HZ} if c.fx == "strobe" else {})} for t, c in sorted(out, key=lambda q: q[0])]
     for c in cmds:
         if c["fx"] != "sync": print(f"  {c['t'] / BAR:6.2f}", {k: (v if len(str(v)) < 30 else "…") for k, v in c.items() if k not in "tn"})
     # el sonido de la mezcla

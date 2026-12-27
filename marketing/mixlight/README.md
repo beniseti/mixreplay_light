@@ -11,7 +11,7 @@
 | [otras_redes.md](otras_redes.md) | Textos para TikTok, YouTube y Facebook, anuncio y correo de lanzamiento |
 | `reels/` | Seis vídeos (1080 × 1920, con música) y la portada de cada uno |
 | `posts/` | Tres carruseles (A, B, C) y cuatro imágenes sueltas (1080 × 1440) |
-| `cabina/` | Una mezcla entera vista por el DJ, con lo que hacen las luces en cada momento (1920 × 1080, 50 s, en español e inglés) y sus portadas |
+| `cabina/` | Una mezcla entera vista por el DJ, con lo que hacen las luces en cada momento (1920 × 1080, 70 s, en español e inglés; **con strobe**, y avisa al empezar) y sus portadas |
 | `historias/` · `perfil/` | Tres historias (1080 × 1920), la foto de perfil y las portadas de las destacadas |
 | `salas/` | Hoja A4 en PDF para clubs y colectivos, en español e inglés, con QR |
 
@@ -54,6 +54,6 @@ python marketing\mixlight\src\cabina\cut.py --pack
 python marketing\mixlight\src\cabina\cut.py
 ```
 
-- `trace.py` tarda cerca de hora y media con una RTX 2060 y ocupa unos 14 GB en `src/cabina/build` (fuera de git). Si se para, sigue por donde iba. **Al cambiar la escena o la mezcla hay que borrar `build/hdr`, `build/crowd` y los `.npy`**; los textos, las pantallas, la cámara y el brillo se cambian solo con `cut.py`.
+- `trace.py` tarda cerca de hora y media con una RTX 2060 y ocupa unos 14 GB en `src/cabina/build` (fuera de git). Si se para, sigue por donde iba. **Al cambiar la escena, o la mezcla antes del compás 12 (hasta ahí se ven las manos, dibujadas con sus luces), hay que borrar `build/hdr`, `build/crowd` y los `.npy`**; los textos, las pantallas, la cámara y el brillo se cambian solo con `cut.py`. La música y los efectos del compás 12 en adelante, con `mix.py` (borrando antes `build/b.wav`), `leds.mjs` y `cut.py`: cerca de una hora.
 - `cut.py --look 5 7.9 25` saca solo esos compases, para probar.
-- Equipo sin marca, música sin derechos de nadie y sin estrobos: ninguna luz se enciende más de 3 veces por segundo.
+- Equipo sin marca y música sin derechos de nadie. **A diferencia de los reels, este vídeo lleva strobe** (y un redoble), porque enseña los efectos: duran entre 0,4 y 1,2 s y el rótulo «Contiene destellos de luz» sale al empezar. Si se corta un trozo con ellos, tiene que llevar el mismo aviso. El strobe va a 7,5 destellos por segundo y no a 16, que a 30 fotogramas por segundo saldrían a saltos.
