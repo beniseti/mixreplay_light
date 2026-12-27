@@ -10,7 +10,6 @@
  "<label>Contraseña (mínimo 8 caracteres) <input": "<label>Password (at least 8 characters) <input",
  "<label>Contraseña nueva <input": "<label>New password <input",
  ">He olvidado la contraseña<": ">I forgot my password<",
- "El plan gratis incluye 1 sesión en la nube. La app de escritorio también usa esta cuenta (confirma el correo para entrar).": "The free plan includes 1 session in the cloud. The desktop app uses this account too (confirm your email to sign in).",
  "Pedimos registrarse para evitar los bots.": "We ask you to sign up to keep bots out.",
  ">Guardar contraseña<": ">Save password<",
  "\"Crea tu cuenta\"": "\"Create your account\"",
@@ -24,5 +23,6 @@
  ">Términos de uso</a>": ">Terms of use</a>",
  ">Privacidad</a>": ">Privacy</a>",
  ">Retirada de contenido</a>": ">Content removal</a>",
- "Quiero recibir por correo novedades y ofertas de MixReplay y Mixlight. Es opcional y puedo dejarlo cuando quiera en «Mi cuenta».": "I want to receive news and offers from MixReplay and Mixlight by email. It is optional and I can stop at any time in “My account”."
+ "Quiero recibir por correo novedades y ofertas de MixReplay y Mixlight. Es opcional y puedo dejarlo cuando quiera en «Mi cuenta».": "I want to receive news and offers from MixReplay and Mixlight by email. It is optional and I can stop at any time in “My account”.",
+ "El plan gratis incluye 1 sesión subida, con todo su análisis. Es la misma cuenta para la web y para la app; confirma el correo para usarla.": "The free plan includes 1 uploaded session, with its full analysis. It’s the same account for the web and the app; confirm your email to use it."
 }

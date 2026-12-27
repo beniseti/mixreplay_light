@@ -16,7 +16,7 @@
     --eq-high: #22E5FF; --eq-mid: #3DFFA2; --eq-low: #FF4D6D;
     --cut-ok: #3DFFA2; --cut-bad: #FF4D6D; --cut-unk: #A9A6BD; --swap: #9B7BFF; --load: #C9C6DA;
     /* loops, Beat FX, Color FX y ganancia (TRIM) */
-    --loop: #FF9F43; --beatfx: #FF2BD6; --colorfx: #C6FF3D; --gain: #B9A8FF;
+    --loop: #FF9F43; --beatfx: #FF2BD6; --colorfx: #C6FF3D; --gain: #B9A8FF; --note: #F2F2F4;
     --mono: "Geist Mono", ui-monospace, Consolas, monospace;
   }
   * { box-sizing: border-box; }
@@ -130,6 +130,15 @@
   #tracklist li:hover { background: rgba(255,255,255,.06); }
   #tracklist li.current { background: rgba(34,229,255,.12); }
   #tracklist .tt { font-family: var(--mono); color: var(--muted, #9a96a8); min-width: 4.5em; }
+  /* notas en un segundo de la sesión (solo en la web: las del dueño y las de su profesor) */
+  #noteBox { margin: 10px 0 12px; }
+  #noteBox textarea { display: block; width: 100%; min-height: 62px; resize: vertical; padding: 8px 10px; background: var(--deep); color: var(--text);
+                      border: 1px solid var(--line); border-radius: 10px; font: inherit; }
+  #noteBox textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+  #noteBox .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+  #noteMsg { color: var(--cut-bad); font-size: 12px; }
+  .noteText { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+  button.link { border: 0; background: none; padding: 0; color: var(--muted); font-size: 12px; text-decoration: underline; }
   /* lista de acciones (eventos) en un lateral en pantallas anchas; en el móvil, debajo */
   @media (min-width: 1100px) {
     main { grid-template-columns: minmax(0, 1fr) 380px; align-items: start; }
@@ -259,12 +268,17 @@
       <label id="lg-loop" hidden><input type="checkbox" data-kind="loop" checked><span class="sw" style="background:var(--loop)"></span>Loops</label>
       <label id="lg-beatfx" hidden><input type="checkbox" data-kind="beatfx" checked><span class="sw" style="background:var(--beatfx)"></span>Beat FX</label>
       <label id="lg-colorfx" hidden title="Knob COLOR de un deck fuera del centro. ◀ = girado a la izquierda, ▶ = a la derecha; el % es cuánto se giró desde el centro. Con el efecto FILTER, a la izquierda quita agudos y a la derecha quita graves."><input type="checkbox" data-kind="colorfx" checked><span class="sw" style="background:var(--colorfx)"></span>Color FX</label>
+      <label id="lg-note" hidden><input type="checkbox" data-kind="note" checked><span class="sw" style="background:var(--note)"></span>Notas</label>
       <span class="hint">Teclas: espacio · ← → · N / P · + / − zoom</span>
     </div>
     <div id="clash"></div>
     <audio id="audio" preload="metadata"></audio>
   </section>
   <section class="card" id="listCard" hidden>
+    <form id="noteBox" hidden>
+      <textarea id="noteText" maxlength="1000" rows="2" aria-label="Nota nueva" placeholder="Escribe una nota en este punto"></textarea>
+      <div class="acts"><button type="submit" id="noteAdd">Anotar</button><span id="noteMsg" role="alert"></span></div>
+    </form>
     <div id="tlBox" hidden>
       <div class="tlhead"><b>Tracklist</b><button id="tlCopy" title="Copia la lista con sus tiempos para pegarla en Mixcloud o SoundCloud junto con el audio">📋 Copiar</button></div>
       <ol id="tracklist"></ol>
@@ -311,7 +325,7 @@
 const $ = (id) => document.getElementById(id);
 const audio = $("audio");
 const WANT_SUMMARY = new URLSearchParams(location.search).has("resumen");
-const PREROLL = {transition: 6, cut: 3, swap: 4, load: 1, loop: 3, beatfx: 3, colorfx: 3};
+const PREROLL = {transition: 6, cut: 3, swap: 4, load: 1, loop: 3, beatfx: 3, colorfx: 3, note: 3};
 const SPANS = ["loop", "beatfx", "colorfx"];   // marcas con duración (inicio → fin) además de las transiciones
 let S = null;            // sesión cargada
 let events = [];         // marcas (segundos desde el inicio del audio)
@@ -321,7 +335,7 @@ let zoom = 60;           // segundos visibles en el zoom
 let MIX = null;          // registro del mezclador: {decks, has, rows: [{t, d: [{fader, high, mid, low, gain, color, playing}], fx: {on, level}}]}
 const LOW_OPEN = 0.35;   // graves «abiertos» (por encima: suenan los graves de ese deck)
 const AUDIBLE = 0.05;    // fader por encima: el deck se oye
-const show = {load: true, transition: true, cut: true, swap: true, loop: true, beatfx: true, colorfx: true};
+const show = {load: true, transition: true, cut: true, swap: true, loop: true, beatfx: true, colorfx: true, note: true};
 
 const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const ms = (iso) => iso ? new Date(iso).getTime() : NaN;
@@ -406,7 +420,7 @@ async function loadList() {
   const list = await res.json();
   const sel = $("sessions");
   sel.innerHTML = "";
-  for (const s of list) { if (s.lights_url) LIGHTS[s.id] = s.lights_url; if (s.can_summary) SUMS.add(s.id); }
+  for (const s of list) { if (s.lights_url) LIGHTS[s.id] = s.lights_url; if (s.can_summary) SUMS.add(s.id); if (s.notes) NOTED.add(s.id); }
   if (!list.length) { $("empty").hidden = false; return; }
   for (const s of list) {
     const o = document.createElement("option");
@@ -423,6 +437,7 @@ async function loadList() {
 
 async function loadSession(id) {
   LOADED = null; $("sumOpen").hidden = true;
+  NOTES = []; noteAt = null; $("noteBox").hidden = true; $("noteText").value = $("noteMsg").textContent = "";
   const res = await fetch(`api/session/${encodeURIComponent(id)}`);
   if (!res.ok) throw new Error(((await res.json().catch(() => ({}))).error) || res.status);
   S = await res.json();
@@ -458,6 +473,8 @@ async function loadSession(id) {
   $("lg-loop").hidden = !(S.loops || []).length;
   $("lg-beatfx").hidden = !(S.beat_fx || []).length;
   $("lg-colorfx").hidden = !(S.color_fx || []).length;
+  if (NOTED.has(id)) { try { NOTES = await notesApi("GET", encodeURIComponent(id)); $("noteBox").hidden = false; } catch (_) { NOTES = []; } }
+  $("lg-note").hidden = !NOTES.length;
   buildEvents();
   renderTracklist();
   $("player").hidden = false; $("listCard").hidden = false;
@@ -589,10 +606,35 @@ function buildEvents() {
       label: join(`${colorName(c.fx)}`, `deck ${c.deck ?? "?"}`, sideText(c.side), c.depth_max != null ? pct(c.depth_max) : "", secs(c.duration_s)),
       detail: join(trackTxt(trackFor(c.track_id, c.deck, a)), c.depth_max != null ? `giro máximo desde el centro ${pct(c.depth_max)}` : "")});
   }
+  for (const n of NOTES) events.push({kind: "note", t: n.t, d: n, label: n.mine ? "Tú" : n.author,
+    detail: `<span class="noteText">${esc(n.text)}</span>${n.mine ? `<br><button class="link" data-note="${esc(n.id)}">Borrar</button>` : ""}`});
   events.sort((a, b) => a.t - b.t);
 }
 
-const KIND_ES = {load: "Tema", transition: "Transición", cut: "Fader cut", swap: "Bass swap", loop: "Loop", beatfx: "Beat FX", colorfx: "Color FX"};
+// Notas (en la web): las escriben el dueño de la sesión y su profesor, cada una en un segundo
+let NOTES = [], noteAt = null;
+const NOTED = new Set();      // sesiones en las que se pueden escribir
+async function notesApi(method, path, body) {
+  const r = await fetch(`api/notes/${path}`, {method, headers: {"X-Requested-With": "rkbx", "Content-Type": "application/json"}, body: body && JSON.stringify(body)});
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || r.status);
+  return d;
+}
+function showNotes(list) { NOTES = list; $("lg-note").hidden = !NOTES.length; buildEvents(); renderList(); draw(); }
+async function saveNotes(method, path, body) {
+  $("noteMsg").textContent = ""; $("noteAdd").disabled = true;
+  try { showNotes(await notesApi(method, path, body)); return true; }
+  catch (e) { $("noteMsg").textContent = e.message; return false; }
+  finally { $("noteAdd").disabled = false; }
+}
+function noteLabel() { const t = noteAt ?? now(); const s = `Anotar en ${fmt(t)}`; if ($("noteAdd").textContent !== s) $("noteAdd").textContent = s; }
+$("noteText").oninput = () => { noteAt = $("noteText").value ? noteAt ?? now() : null; noteLabel(); };   // el segundo en que empieza a escribir
+$("noteBox").onsubmit = async (ev) => {
+  ev.preventDefault();
+  if (await saveNotes("POST", encodeURIComponent(LOADED), {t: noteAt ?? now(), text: $("noteText").value})) { $("noteText").value = ""; noteAt = null; noteLabel(); }
+};
+
+const KIND_ES = {load: "Tema", transition: "Transición", cut: "Fader cut", swap: "Bass swap", loop: "Loop", beatfx: "Beat FX", colorfx: "Color FX", note: "Nota"};
 function renderList() {
   const tb = $("events");
   tb.innerHTML = "";
@@ -603,6 +645,11 @@ function renderList() {
     tr.innerHTML = `<td class="t">${e.t < 0 ? "antes del audio" : fmt(e.t)}</td><td><span class="tag" style="background:${kindColor(e)};color:#111">${KIND_ES[e.kind]}</span></td>` +
       `<td><b>${esc(e.label)}</b><br><span class="hint">${e.detail}</span></td>`;
     tr.onclick = () => seek(e.t - (PREROLL[e.kind] || 0), true);
+    const del = tr.querySelector("[data-note]");
+    if (del) del.onclick = (ev) => {
+      ev.stopPropagation();
+      if (confirm("¿Borrar esta nota?")) saveNotes("DELETE", `${encodeURIComponent(LOADED)}/${del.dataset.note}`);
+    };
     tb.appendChild(tr);
   });
 }
@@ -614,6 +661,7 @@ function kindColor(e) {
   if (e.kind === "loop") return css("--loop");
   if (e.kind === "beatfx") return css("--beatfx");
   if (e.kind === "colorfx") return css("--colorfx");
+  if (e.kind === "note") return css("--note");
   return css("--load");
 }
 
@@ -770,6 +818,11 @@ function drawRange(c, a, b, detailed) {
     g.fillStyle = css("--swap"); g.beginPath(); g.moveTo(X, H - 2 - 2 * s); g.lineTo(X + s, H - 2); g.lineTo(X - s, H - 2); g.closePath(); g.fill();
     if (detailed) g.fillText(`bass ${e.d.from_deck}→${e.d.to_deck}`, X + s + 2, H - 22);
   }
+  // notas: una chincheta arriba
+  if (show.note) for (const e of events) if (e.kind === "note" && e.t >= a && e.t <= b) {
+    const X = x(e.t), s = detailed ? 5 : 3.5;
+    g.fillStyle = css("--note"); g.fillRect(X - .5, 0, 1, H); g.beginPath(); g.arc(X, s + 1, s, 0, 7); g.fill();
+  }
   // cursor
   if (t >= a && t <= b) { g.fillStyle = css("--accent"); g.fillRect(x(t) - 1, 0, 2, H); }
   return x;
@@ -789,7 +842,7 @@ function draw() {
   $("time").textContent = `${fmt(t)} / ${fmt(duration)}`;
   $("now").innerHTML = currentTrack(t);
   $("play").textContent = hasAudio() && !audio.paused ? "❚❚ Pausa" : "▶ Play";
-  markTracklist(t);
+  markTracklist(t); noteLabel();
   // fila actual de la lista
   let cur = -1;
   events.forEach((e, i) => { if (show[e.kind] && e.t <= t + 0.05) cur = i; });
@@ -1161,7 +1214,7 @@ for (const cb of document.querySelectorAll(".legend input")) cb.onchange = () =>
   show[cb.dataset.kind] = cb.checked; renderList(); draw();
 };
 document.addEventListener("keydown", (ev) => {
-  if (ev.target.tagName === "SELECT" || $("sumDlg").open) return;
+  if (["SELECT", "TEXTAREA"].includes(ev.target.tagName) || $("sumDlg").open) return;
   const k = ev.key;
   if (k === " ") { ev.preventDefault(); $("play").click(); }
   else if (k === "ArrowLeft") seek(now() - 5, false);

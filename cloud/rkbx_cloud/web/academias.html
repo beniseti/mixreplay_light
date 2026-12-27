@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Academias de DJ: revisa las sesiones de tus alumnos | {{BRAND}}</title>
+<meta name="description" content="Una suscripción para tu academia de DJ: el alumno sube su sesión y el profesor la escucha con cada transición a la vista y le deja notas en su segundo.">
+<link rel="preload" as="font" type="font/woff2" href="/mixlight/static/fonts/Geist-Regular.woff2" crossorigin>
+<link rel="stylesheet" href="/static/style.css">
+<style>
+  body { font-size: 16px; }
+  main { display: block; max-width: calc(1600px + 8vw); padding: 0 max(4vw, 16px); }
+  header.top { padding-inline: max(4vw, 16px); }
+  p { margin: 0; }
+  h1 { margin: 0; font-size: clamp(34px, 4.2vw, 54px); line-height: 1.06; }
+  main h2 { margin: 0; font-size: clamp(26px, 3vw, 38px); }
+  h3 { margin: 0; font-size: 17px; font-weight: 500; letter-spacing: -.01em; }
+  section { padding-block: 88px; border-top: 1px solid var(--line); }
+  section:first-child { border-top: 0; padding-block: 56px 88px; }
+  .two { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: center; }
+  .two.top0 { align-items: start; }
+  .lead { margin-top: 20px; font-size: 17px; color: var(--muted); max-width: 32em; }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+  .cta .btn { min-height: 44px; padding: 0 20px; font-size: 15px; }
+  .rev { background: var(--panel); border: 1px solid var(--line2); border-radius: 16px; overflow: hidden; }
+  .rev .bar1 { display: flex; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .rev svg { display: block; width: calc(100% - 32px); height: 132px; margin: 16px; border-radius: 8px; background: var(--bg); }
+  .rev ol { list-style: none; margin: 0; padding: 0 16px 16px; display: grid; gap: 2px; }
+  .rev li { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 12px; padding: 9px 10px; border-radius: 8px; font-size: 14px; color: var(--muted); }
+  .rev li.on { background: var(--s3); color: var(--text); }
+  .rev li b { display: block; font-weight: 500; color: var(--text); }
+  .rev li code { font-size: 13px; color: var(--dim); }
+  .steps3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; margin-top: 40px; }
+  .steps3 > div { padding-top: 18px; border-top: 1px solid var(--line2); display: grid; gap: 8px; align-content: start; }
+  .steps3 p, .qa p, .rows td { color: var(--muted); font-size: 15px; }
+  .rows th { width: 34%; color: var(--text); font-size: 15px; font-weight: 500; }
+  .rows th, .rows td { padding: 16px 16px 16px 0; }
+  .qa { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 56px; margin-top: 40px; }
+  .qa p { margin-top: 6px; }
+  form { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; }
+  form .full { grid-column: 1 / -1; }
+  textarea { min-height: 110px; resize: vertical; }
+  .hp { position: absolute; left: -9999px; }
+  footer { border-top: 1px solid var(--line); }
+  @media (max-width: 900px) {
+    .two, .steps3, .qa { grid-template-columns: minmax(0, 1fr); } .two { gap: 32px; }
+    section { padding-block: 56px; } section:first-child { padding-block: 32px 56px; }
+  }
+  @media (max-width: 640px) {
+    form { grid-template-columns: minmax(0, 1fr); }
+    .rows tr { display: block; padding: 14px 0; border-bottom: 1px solid var(--line); } .rows th, .rows td { display: block; width: auto; border: 0; padding: 0 0 4px; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/?web=1"><span class="logo" aria-hidden="true"><i style="height:40%;background:var(--d1)"></i><i style="height:100%;background:var(--d2)"></i><i style="height:65%;background:var(--d1)"></i><i style="height:85%;background:var(--d2)"></i></span>{{BRAND}}</a>
+  <span class="row">{{LANGS}}<a class="btn" href="/entrar?next=/academia" id="enter">Entrar</a></span>
+</header>
+<main>
+<section>
+  <div class="two">
+    <div>
+      <h1>Escucha las sesiones de tus alumnos viendo cómo mezclan</h1>
+      <p class="lead">El alumno se graba en casa y sube la sesión. Tú la abres en el navegador, ves sus faders, su ecualizador y cada transición mientras suena, y le dejas notas en el segundo que toca.</p>
+      <div class="cta"><a class="btn primary" href="#precio">Pedir precio</a><a class="btn" href="/demo/" id="demo" hidden>Ver una sesión de ejemplo</a></div>
+    </div>
+    <div class="rev" role="figure" aria-label="Ejemplo: la sesión de una alumna con las notas de su profesor">
+      <div class="bar1"><b style="font-weight:500">Sesiones de Marta</b><span class="muted">Semana 4 · 24 min</span></div>
+      <svg id="wave" viewBox="0 0 600 132" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <ol>
+        <li><code>07:42</code><span>Transición 1→2 · 31,2 s · tonalidad vecina</span></li>
+        <li class="on"><code>07:55</code><span><b>Profesor</b>Aquí suenan los dos bombos. Quita los graves del 1 antes de subir el 2 y prueba a hacerlo en el primer tiempo.</span></li>
+        <li><code>08:03</code><span>Bass swap 1→2 · fuera de compás</span></li>
+        <li><code>11:20</code><span><b>Profesor</b>Esta entrada está muy bien. Haz las demás así.</span></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Cómo se usa en clase</h2>
+  <div class="steps3">
+    <div><h3>Pasas un enlace a la clase</h3><p>Cada alumno crea su cuenta, entra en la academia con su nombre y ya tiene el plan. No paga nada.</p></div>
+    <div><h3>El alumno se graba y la sube</h3><p>La app de Windows graba el sonido y lo que hace en la mesa. Al parar, le ofrece subirla con su análisis.</p></div>
+    <div><h3>La escuchas y le dejas notas</h3><p>En tu lista ves quién ha subido algo y qué sesiones siguen sin notas. El alumno recibe un correo y las lee en su sitio mientras escucha.</p></div>
+  </div>
+</section>
+
+<section>
+  <div class="two top0">
+    <div><h2>Qué ve cada uno</h2><p class="lead">Las sesiones son del alumno. Por eso el acceso del profesor empieza y acaba con la academia.</p></div>
+    <table class="rows">
+      <tr><th scope="row">El profesor</th><td>El nombre y el correo de cada alumno, y las sesiones que suben desde que entran. Puede escucharlas y anotarlas, pero no descargarlas ni compartirlas.</td></tr>
+      <tr><th scope="row">El alumno</th><td>Sus sesiones y las notas que le han dejado. No ve las de sus compañeros.</td></tr>
+      <tr><th scope="row">Quien gestiona la academia</th><td>Lo mismo que un profesor. Además elige qué cuentas son de profesor y cambia el código de entrada.</td></tr>
+      <tr><th scope="row">Si alguien sale</th><td>El profesor deja de ver sus sesiones. El alumno las conserva, con sus notas, y su cuenta vuelve al plan que tuviera.</td></tr>
+    </table>
+  </div>
+</section>
+
+<section>
+  <h2>Antes de pedirlo</h2>
+  <div class="qa">
+    <div><h3>¿Qué necesita cada alumno?</h3><p>Un ordenador con Windows 10 u 11 y Rekordbox, Serato DJ o Mixxx en una <a href="/?web=1#compatibilidad">versión compatible</a>. El profesor solo necesita un navegador.</p></div>
+    <div><h3>¿Sirve para sesiones grabadas en un club con USB?</h3><p>No. El análisis sale del programa de DJ del ordenador, así que tiene que estar en marcha mientras se pincha.</p></div>
+    <div><h3>¿Puede haber varios profesores?</h3><p>Sí. Cada profesor ocupa una plaza, como un alumno. La cuenta que gestiona la academia no gasta ninguna.</p></div>
+    <div><h3>¿Y si un alumno se va a mitad de curso?</h3><p>Lo quitas de la lista y su plaza queda libre para otro.</p></div>
+  </div>
+</section>
+
+<section id="precio">
+  <div class="two top0">
+    <div><h2>Pide precio para tu academia</h2><p class="lead">Es una sola suscripción y depende de cuántos alumnos sois. Cuéntanoslo y te contestamos por correo.</p></div>
+    <div class="card">
+      <form id="ask">
+        <label>Academia <input name="academy" required maxlength="160" autocomplete="organization"></label>
+        <label>Cuántos alumnos <input name="students" maxlength="60" inputmode="numeric"></label>
+        <label>Tu nombre <input name="name" required maxlength="120" autocomplete="name"></label>
+        <label>Correo <input name="email" type="email" required maxlength="320" autocomplete="email"></label>
+        <label class="full">Lo que quieras contarnos (opcional) <textarea name="message" maxlength="1000"></textarea></label>
+        <label class="hp" aria-hidden="true">Web <input name="website" tabindex="-1" autocomplete="off"></label>
+        <p class="full hint">Usamos estos datos para contestarte. Más en la <a href="/privacidad">política de privacidad</a>.</p>
+        <div class="full" style="margin-top:12px"><button class="primary">Enviar</button></div>
+        <div class="msg full" id="askMsg" role="status"></div>
+      </form>
+      <div id="done" hidden><h3>Recibido</h3><p class="lead" style="margin-top:8px">Te contestaremos por correo con el precio para tu academia.</p></div>
+    </div>
+  </div>
+</section>
+</main>
+<footer><a href="/?web=1">{{BRAND}}</a> · <a href="/guias/">Guías</a> · <a href="/terminos">Términos de uso</a> · <a href="/privacidad">Privacidad</a> · <a href="mailto:soporte@mixreplay.com">soporte@mixreplay.com</a></footer>
+<script src="/static/common.js"></script>
+<script>
+(() => {   // onda del ejemplo: un carril por deck, la transición y las dos notas
+  let s = 5, out = '<rect x="150" width="130" height="132" fill="rgba(240,240,245,.06)"/>';
+  const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
+  for (const [cy, col, from, to] of [[36, "#22E5FF", 0, 280], [98, "#FF2BD6", 150, 600]]) for (let x = from; x < to; x += 5) {
+    const vol = Math.min(1, (x - from + 5) / (from ? 60 : 1), (to - x) / (to < 600 ? 60 : 1)), h = ((x / 5 % 4 ? .45 : .9) + rnd() * .2) * 25 * vol;
+    out += `<rect x="${x}" y="${(cy - h).toFixed(1)}" width="3" height="${(h * 2).toFixed(1)}" fill="${col}" opacity=".8"/>`;
+  }
+  for (const x of [205, 505]) out += `<rect x="${x - 1}" width="2" height="132" fill="#F2F2F4"/><rect x="${x - 5}" width="10" height="10" fill="#F2F2F4"/>`;
+  $("wave").innerHTML = out;
+})();
+$("ask").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const b = ev.target.querySelector("button");
+  b.disabled = true; say($("askMsg"), "");
+  try { await api("POST", "/api/v1/academies/request", Object.fromEntries(new FormData(ev.target))); ev.target.hidden = true; $("done").hidden = false; }
+  catch (e) { say($("askMsg"), e.message, "err"); }
+  b.disabled = false;
+};
+api("GET", "/api/v1/demo").then((d) => { $("demo").hidden = !d.available; }).catch(() => {});
+api("GET", "/api/v1/session").then((d) => { if (d.logged_in) { $("enter").href = "/academia"; $("enter").textContent = "Mi academia"; } }).catch(() => {});
+</script>
+</body>
+</html>

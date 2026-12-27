@@ -89,7 +89,7 @@ def test_server_messages_have_translations():
     import ast
     root = Path(__file__).resolve().parents[2] / "cloud" / "rkbx_cloud"
     missing = []
-    for f in ("app.py", "service.py", "mixlight_demo.py"):
+    for f in ("app.py", "service.py", "mixlight_demo.py", "academies.py"):
         tree = ast.parse((root / f).read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.Call) and getattr(node.func, "id", None) in ("ServiceError", "err", "tr") \
@@ -103,7 +103,7 @@ def test_server_messages_have_translations():
 
 
 # ------------------------------------------------------------ parejas de traducción de las páginas
-PAGES = [(WEB / f"{n}.html", WEB / "i18n" / f"{n}.en.json") for n in ("landing", "entrar", "account", "gone", "admin",
+PAGES = [(WEB / f"{n}.html", WEB / "i18n" / f"{n}.en.json") for n in ("landing", "academias", "academia", "entrar", "account", "gone", "admin",
                                                                       "mixlight", "mixlight_clubs", "mixlight_diy", "mixlight_try")] + \
         [(REVIEW / "review.html", REVIEW / "review.en.json")]
 

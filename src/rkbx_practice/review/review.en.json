@@ -29,7 +29,7 @@
  "` · desfase medio ${": "` · average offset ${",
  "'<span class=\"ok\">sí</span>'": "'<span class=\"ok\">yes</span>'",
  "`separación ${s.gap_beats.toFixed(1)} beats · compás ${yn(s.on_bar)} · frase ${yn(s.on_phrase)}`": "`gap ${s.gap_beats.toFixed(1)} beats · on bar ${yn(s.on_bar)} · on phrase ${yn(s.on_phrase)}`",
- "{load: \"Tema\", transition: \"Transición\", cut: \"Fader cut\", swap: \"Bass swap\", loop: \"Loop\", beatfx: \"Beat FX\", colorfx: \"Color FX\"}": "{load: \"Track\", transition: \"Transition\", cut: \"Fader cut\", swap: \"Bass swap\", loop: \"Loop\", beatfx: \"Beat FX\", colorfx: \"Color FX\"}",
+ "{load: \"Tema\", transition: \"Transición\", cut: \"Fader cut\", swap: \"Bass swap\", loop: \"Loop\", beatfx: \"Beat FX\", colorfx: \"Color FX\", note: \"Nota\"}": "{load: \"Track\", transition: \"Transition\", cut: \"Fader cut\", swap: \"Bass swap\", loop: \"Loop\", beatfx: \"Beat FX\", colorfx: \"Color FX\", note: \"Note\"}",
  "\"antes del audio\"": "\"before the audio\"",
  "`Mezclando <b>": "`Mixing <b>",
  "`Sonando: <b>": "`Playing: <b>",
@@ -89,5 +89,12 @@
  "`No se pudo compartir (${e.message || e.name}). Descárgalo y súbelo tú.`": "`Could not share it (${e.message || e.name}). Download it and upload it yourself.`",
  "`Vídeo descargado y texto copiado: súbelo en la pestaña de ${ev.target.textContent}.`": "`Video downloaded and text copied: upload it in the ${ev.target.textContent} tab.`",
  "\"Texto copiado, con los temas del resumen.\"": "\"Text copied, with the tracks in the highlights.\"",
- "\"No se pudo copiar el texto.\"": "\"Could not copy the text.\""
+ "\"No se pudo copiar el texto.\"": "\"Could not copy the text.\"",
+ "></span>Notas</label>": "></span>Notes</label>",
+ "aria-label=\"Nota nueva\" placeholder=\"Escribe una nota en este punto\"": "aria-label=\"New note\" placeholder=\"Write a note at this point\"",
+ ">Anotar</button>": ">Add note</button>",
+ "`Anotar en ${": "`Add note at ${",
+ "n.mine ? \"Tú\"": "n.mine ? \"You\"",
+ "\">Borrar</button>`": "\">Delete</button>`",
+ "¿Borrar esta nota?": "Delete this note?"
 }

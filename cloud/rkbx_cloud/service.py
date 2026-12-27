@@ -59,7 +59,9 @@ def effective_plan(s: Settings, user: User) -> str:
         if sub.status in paddle.ACTIVE_STATUSES and sub.plan in ORDER:
             if ORDER.index(sub.plan) > ORDER.index(best):
                 best = sub.plan
-    return best
+    from .academies import live_plan
+    given = live_plan(user)                        # su academia
+    return given if given in ORDER and ORDER.index(given) > ORDER.index(best) else best
 
 
 def session_count(db: Session, user: User, now: datetime | None = None,
@@ -87,6 +89,8 @@ def account_info(s: Settings, db: Session, user: User) -> dict:
     used = session_count(db, user)
     since = aware(user.over_limit_since)
     sub = next((x for x in user.subscriptions if x.status in paddle.ACTIVE_STATUSES), None)
+    from .academies import is_live, membership
+    academy = membership(db, user)
     return {
         "user_id": user.id,
         "email": user.email,
@@ -105,6 +109,7 @@ def account_info(s: Settings, db: Session, user: User) -> dict:
         "is_admin": user.is_admin,
         "is_calibrator": bool(user.is_calibrator),
         "profile": user.profile,
+        "academy": {"name": academy[1].name, "role": academy[0].role, "active": is_live(academy[1])} if academy else None,
         "promo": None if user.promo_until is None or aware(user.promo_until) <= utcnow() else {
             "plan": user.promo_plan, "until": aware(user.promo_until).isoformat()},
         "can_calibrate": True,                    # abierto a todos (decisión del usuario, 13 dic. 2026)
@@ -580,7 +585,8 @@ def cleanup(s: Settings, db: Session, storage: Storage, now: datetime | None = N
             db.delete(cs)
             out["deleted_over_limit"] += 1
         user.over_limit_since = None
-    from . import mixlight_clubs, mixlight_demo
+    from . import academies, mixlight_clubs, mixlight_demo
+    out["academy_requests"] = academies.cleanup(db, now)
     out["club_requests"] = mixlight_clubs.cleanup(db, now)
     out["light_demos"] = mixlight_demo.cleanup(s, db, storage, now)
     for tok in db.scalars(select(AuthToken).where(AuthToken.expires_at.is_not(None))).all():

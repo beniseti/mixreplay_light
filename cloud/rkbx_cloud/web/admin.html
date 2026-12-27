@@ -53,6 +53,7 @@
     <a href="#founder" data-tab="founder">Fundador</a>
     <a href="#offsets" data-tab="offsets">Offsets enviados <i class="badge" id="bOffsets"></i></a>
     <a href="#takedowns" data-tab="takedowns">Retiradas <i class="badge" id="bTakedowns"></i></a>
+    <a href="#academies" data-tab="academies">Academias <i class="badge" id="bAcademies"></i></a>
     <h2 class="sep">Mixlight</h2>
     <a href="#clubs" data-tab="clubs">Clubs <i class="badge" id="bClubs"></i></a>
     <a href="#stages" data-tab="stages">Escenarios</a>
@@ -145,6 +146,26 @@
     <div class="msg" id="tdMsg"></div>
   </section>
 
+  <section class="card" id="academies">
+    <h2>Academias</h2>
+    <p class="hint">Cada academia da su plan a los alumnos y profesores que entran con su código. Actívala cuando la hayas cobrado; al pasar
+      la fecha de fin, sus cuentas vuelven al plan que tuvieran.</p>
+    <form id="acForm" class="grid" style="align-items:end">
+      <label>Correo de quien la gestiona <input name="email" type="email" required></label>
+      <label>Nombre de la academia <input name="name" required maxlength="120"></label>
+      <label>Plan de cada cuenta <select name="plan"><option value="normal">Normal</option><option value="pro">Pro</option></select></label>
+      <label>Plazas <input name="seats" type="number" min="1" max="2000" value="10" required></label>
+      <label>Activa hasta (vacío = sin fecha) <input name="until" type="date"></label>
+      <label><button class="primary">Activar academia</button></label>
+    </form>
+    <p class="hint" id="acCost"></p>
+    <div class="msg" id="acMsg"></div>
+    <div id="acList" class="hint">…</div>
+    <h2 style="margin-top:24px">Peticiones de precio</h2>
+    <p class="hint">Lo que piden en la página de academias. También te llega por correo. Se borran solas al año.</p>
+    <div id="acReq" class="hint">…</div>
+  </section>
+
   <section class="card" id="clubs">
     <h2>Presupuestos para clubs</h2>
     <p class="hint">Lo que piden en la página de clubs de Mixlight. También te llega por correo. Se borran solos al año.</p>
@@ -190,10 +211,11 @@ async function loadMetrics() {
     tile("Equipos con la app", m.app_devices), tile("Enlaces activos", m.active_links),
     tile("Calibradores", m.calibrators), tile("Con código Fundador", m.founder_users), tile("Administradores", m.admins),
     tile("Offsets por revisar", m.pending_offsets, m.pending_offsets > 0),
-    tile("Retiradas pendientes", m.open_takedowns, m.open_takedowns > 0), tile("Clubs por contestar", m.open_clubs, m.open_clubs > 0),
+    tile("Retiradas pendientes", m.open_takedowns, m.open_takedowns > 0), tile("Academias activas", m.academies), tile("Alumnos de academias", m.academy_students), tile("Academias por contestar", m.open_academies, m.open_academies > 0), tile("Clubs por contestar", m.open_clubs, m.open_clubs > 0),
   ].join("");
   $("bOffsets").textContent = m.pending_offsets || "";
   $("bClubs").textContent = m.open_clubs || "";
+  $("bAcademies").textContent = m.open_academies || "";
   $("bTakedowns").textContent = m.open_takedowns || "";
   const LV = {beginner: "Principiante", amateur: "Amateur", pro: "Profesional"};
   const list = (o, names) => Object.keys(o).length ? Object.entries(o).map(([k, v]) => `<div class="row" style="justify-content:space-between"><span>${esc((names || {})[k] || k)}</span><b>${v}</b></div>`).join("") : `<span class="muted">—</span>`;
@@ -302,6 +324,44 @@ async function loadTakedowns() {
   };
 }
 
+let AC = null;
+function acCost() {
+  const f = $("acForm").elements, n = Number(f.seats.value) || 0, one = AC ? AC.seat_cost[f.plan.value] : 0;
+  $("acCost").textContent = `Guardar las sesiones de ${n} plazas puede costar hasta ${fmtEur(n * one)} al mes (${fmtEur(one)} por cuenta, con todas llenas). Cobra por encima, y cuenta aparte el IVA y la comisión.`;
+}
+$("acForm").oninput = acCost;
+$("acForm").onsubmit = (ev) => { ev.preventDefault(); saveAcademy("POST", "", Object.fromEntries(new FormData(ev.target)), () => ev.target.reset()); };
+async function saveAcademy(method, path, body, done) {
+  say($("acMsg"), "");
+  try { showAcademies(await api(method, "/api/v1/admin/academies" + path, body)); if (done) done(); acCost(); loadMetrics(); }
+  catch (e) { say($("acMsg"), e.message, "err"); }
+}
+async function loadAcademies() { showAcademies(await api("GET", "/api/v1/admin/academies")); acCost(); }
+function showAcademies(d) {
+  AC = d;
+  $("acList").innerHTML = !d.academies.length ? "Todavía no hay ninguna." : d.academies.map((a) => `<form class="plan" data-ac="${esc(a.id)}" style="margin-bottom:8px">
+    <div class="row" style="justify-content:space-between"><b>${esc(a.name)}</b><span class="${a.live ? "ok-t" : "warn"}">${a.live ? "Activa" : "Parada"}</span></div>
+    <div>${esc(a.email || "sin cuenta que la gestione")} · ${esc(a.code)} · ${a.used_seats} de ${a.seats} plazas ocupadas</div>
+    <div class="row" style="margin-top:8px"><select name="plan" aria-label="Plan de cada cuenta" style="width:auto"><option value="normal"${a.plan === "normal" ? " selected" : ""}>Normal</option><option value="pro"${a.plan === "pro" ? " selected" : ""}>Pro</option></select>
+      <input name="seats" type="number" min="1" max="2000" value="${a.seats}" aria-label="Plazas" style="width:100px"><input name="until" type="date" value="${a.until || ""}" aria-label="Activa hasta" style="width:170px">
+      <button>Guardar</button><button type="button" data-on="${a.active ? "" : "1"}">${a.active ? "Parar" : "Reactivar"}</button></div></form>`).join("");
+  for (const f of $("acList").querySelectorAll("form")) {
+    f.onsubmit = (ev) => { ev.preventDefault(); saveAcademy("POST", "/" + f.dataset.ac, Object.fromEntries(new FormData(f)), () => say($("acMsg"), "Guardado.", "ok")); };
+    const b = f.querySelector("[data-on]");
+    b.onclick = () => { if (b.dataset.on || confirm("¿Parar esta academia? Sus cuentas vuelven al plan que tuvieran y los profesores dejan de ver las sesiones.")) saveAcademy("POST", "/" + f.dataset.ac, {active: !!b.dataset.on}); };
+  }
+  $("acReq").innerHTML = !d.requests.length ? "Todavía no hay ninguna." : d.requests.map((r) => `<div class="plan" style="margin-bottom:8px">
+    <div class="row" style="justify-content:space-between"><b>${esc(r.academy)}</b><span class="${r.status === "open" ? "warn" : "muted"}">${r.status === "open" ? "Por contestar" : "Contestado"}</span></div>
+    <div>${esc(r.name)} &lt;<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>&gt; · ${esc(fmtDate(r.created_at))}${r.students ? ` · Alumnos: ${esc(r.students)}` : ""}</div>
+    ${r.message ? `<div style="white-space:pre-wrap">${esc(r.message)}</div>` : ""}
+    <div class="row" style="margin-top:6px"><button data-req="${esc(r.id)}" data-to="${r.status === "open" ? "done" : "open"}">${r.status === "open" ? "Marcar como contestado" : "Volver a pendiente"}</button>
+      <button class="danger" data-req="${esc(r.id)}">Borrar</button></div></div>`).join("");
+  for (const b of $("acReq").querySelectorAll("[data-req]")) b.onclick = () => {
+    if (b.dataset.to) saveAcademy("POST", "/requests/" + b.dataset.req, {status: b.dataset.to});
+    else if (confirm("¿Borrar esta petición? No se puede deshacer.")) saveAcademy("DELETE", "/requests/" + b.dataset.req);
+  };
+}
+
 const CL_MODE = {buy: "Comprar", rent: "Alquilar", unsure: "No lo sabe todavía"};
 async function loadClubs() {
   const d = await api("GET", "/api/v1/admin/clubs");
@@ -376,7 +436,7 @@ $("prev").onclick = () => { PAGE = Math.max(0, PAGE - 1); loadUsers(); };
 $("next").onclick = () => { PAGE += 1; loadUsers(); };
 $("reload").onclick = () => loadMetrics();
 
-const TABS = ["metrics", "users", "founder", "offsets", "takedowns", "clubs", "stages"];
+const TABS = ["metrics", "users", "founder", "offsets", "takedowns", "academies", "clubs", "stages"];
 function showTab() {
   const t = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "metrics";
   TABS.forEach(x => $(x).classList.toggle("on", x === t));
@@ -389,7 +449,7 @@ showTab();
 (async () => {
   try {
     ME = await api("GET", "/api/v1/me");
-    await Promise.all([loadMetrics(), loadUsers(), loadFounder(), loadOffsets(), loadTakedowns(), loadClubs(), loadStages()]);
+    await Promise.all([loadMetrics(), loadUsers(), loadFounder(), loadOffsets(), loadTakedowns(), loadAcademies(), loadClubs(), loadStages()]);
   } catch (e) {
     if (e.status === 401) location.href = "/entrar";
     else say($("userMsg"), e.message, "err");

@@ -247,6 +247,56 @@ class SharedStage(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
 
 
+class Academy(Base):
+    """Academia o escuela (:mod:`.academies`): da un plan a sus alumnos y profesores mientras está activa."""
+    __tablename__ = "academies"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    name: Mapped[str] = mapped_column(String(120))
+    code: Mapped[str] = mapped_column(String(32), unique=True, index=True)   # el que usan los alumnos para entrar
+    plan: Mapped[str] = mapped_column(String(16))                            # normal | pro, para cada cuenta
+    seats: Mapped[int] = mapped_column(Integer)                              # sin contar a quien la gestiona
+    until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # vacío = sin fecha de fin
+    disabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AcademyMember(Base):
+    """Cuenta de una academia (una como mucho por usuario). El profesor solo ve lo subido desde ``joined_at``."""
+    __tablename__ = "academy_members"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    academy_id: Mapped[str] = mapped_column(ForeignKey("academies.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True, index=True)
+    role: Mapped[str] = mapped_column(String(12), default="student")         # owner | teacher | student
+    name: Mapped[str | None] = mapped_column(String(80))
+    joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class SessionNote(Base):
+    """Nota escrita en un segundo de una sesión, por su dueño o por un profesor de su academia."""
+    __tablename__ = "session_notes"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    session_id: Mapped[str] = mapped_column(ForeignKey("sessions.id", ondelete="CASCADE"), index=True)
+    author_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    by_teacher: Mapped[bool] = mapped_column(Boolean, default=False)
+    t: Mapped[float] = mapped_column(Float)
+    text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AcademyRequest(Base):
+    """Academia que pide precio en ``/academias``."""
+    __tablename__ = "academy_requests"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    status: Mapped[str] = mapped_column(String(16), default="open")          # open | done
+    lang: Mapped[str] = mapped_column(String(2), default="es")
+    name: Mapped[str] = mapped_column(String(120))
+    email: Mapped[str] = mapped_column(String(320))
+    academy: Mapped[str] = mapped_column(String(160))
+    students: Mapped[str | None] = mapped_column(String(60))
+    message: Mapped[str | None] = mapped_column(Text)
+
+
 def make_engine(url: str):
     kw = {}
     if url.startswith("sqlite"):

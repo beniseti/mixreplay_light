@@ -32,7 +32,7 @@ from fastapi.responses import (HTMLResponse, JSONResponse, RedirectResponse, Res
                                StreamingResponse)
 from sqlalchemy import select
 
-from . import admin, clip, founder, i18n, mail, paddle, seo, service, sources
+from . import academies, admin, clip, founder, i18n, mail, paddle, seo, service, sources
 from .compress import TextGzip
 from .db import (AuthToken, CloudSession, ShareLink, TakedownRequest, User, make_engine,
                  make_sessionmaker, utcnow, aware)
@@ -226,6 +226,9 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
         p = request.url.path
         if p.startswith(("/api/", "/r/", "/s/", "/cuenta", "/storage/")):
             response.headers.setdefault("Cache-Control", "no-store")
+        if p == "/academia" or p.startswith("/academia/"):            # /academias es pública
+            response.headers.setdefault("Cache-Control", "no-store")
+            response.headers.setdefault("X-Robots-Tag", "noindex, nofollow")
         if p.startswith(("/s/", "/r/", "/cuenta", "/storage/", "/api/")):
             response.headers.setdefault("X-Robots-Tag", "noindex, nofollow")
         if head:
@@ -965,7 +968,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
                    "sessions": [json.loads(cs.data or "{}") | {"cloud_id": cs.id}
                                 for cs in user.sessions if cs.status == "ready"],
                    "light_demos": mixlight_demo.export(s, db, user),
-                   "stages": mixlight_stages.export(s, db, user)}
+                   "stages": mixlight_stages.export(s, db, user), **academies.export(db, user)}
             return JSONResponse(out, headers={"Content-Disposition": 'attachment; filename="mi-cuenta.json"'})
 
     @app.post("/api/v1/account/delete")
@@ -979,6 +982,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
                       if x.status in paddle.ACTIVE_STATUSES and x.scheduled_change != "cancel"]
             if active:
                 raise ServiceError(409, "Cancela antes la suscripción (Gestionar suscripción) y vuelve a intentarlo")
+            academies.close_own(db, user)
             store.delete_prefix(f"u/{user.id}/")
             db.delete(user)
             db.commit()
@@ -991,7 +995,8 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
     def sessions(request: Request):
         with Session_() as db:
             user = auth(request, db)
-            return {"sessions": service.list_sessions(db, user)}
+            notes = academies.note_counts(db, user)
+            return {"sessions": [x | {"notes": notes.get(x["id"], 0)} for x in service.list_sessions(db, user)]}
 
     @app.post("/api/v1/sessions")
     async def begin_upload(request: Request):
@@ -1200,7 +1205,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
                                                          CloudSession.status == "ready")
                               .order_by(CloudSession.started_at.desc(), CloudSession.created_at.desc())).all()
             return JSONResponse([service.review_list_item(cs) | (
-                {"lights_url": i18n.url(f"/mixlight/vista-previa/?session={cs.id}")} if cs.has_lights else {}) | ({"can_summary": True} if "audio" in (cs.files or {}) and cs.blocked_at is None else {})
+                {"lights_url": i18n.url(f"/mixlight/vista-previa/?session={cs.id}")} if cs.has_lights else {}) | ({"can_summary": True} if "audio" in (cs.files or {}) and cs.blocked_at is None else {}) | {"notes": True}
                 for cs in rows])
 
     @app.get("/r/api/session/{cs_id}")
@@ -1438,6 +1443,8 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
                 return err(404, "No existe")
             return ranged_file(request, path, ctype or "application/octet-stream", filename or None)
 
+    academies.register(app, auth, require_confirmed, limit, body_json, page, review_page, own_session,   # academias y notas
+                       serve_asset, public_json)
     from . import mixlight_shop                 # tienda de Mixlight (pago desactivado)
     mixlight_shop.register(app)
     from . import mixlight_demo                 # demo «pon luces a tu sesión» (/mixlight/prueba/)

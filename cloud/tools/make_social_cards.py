@@ -23,8 +23,8 @@ FONTS = ROOT / "src" / "rkbx_lights" / "web" / "fonts"
 sys.path[:0] = [str(ROOT / "cloud"), str(ROOT / "src")]
 
 TEXTS = {
-    ("mixreplay", "es"): ("Graba, revisa y practica tus mezclas de DJ", "App gratis para Windows", ""),
-    ("mixreplay", "en"): ("Record, review and practise your DJ mixes", "Free Windows app", ""),
+    ("mixreplay", "es"): ("Sube tu sesión y mira cada mezcla mientras suena", "Empieza gratis", ""),
+    ("mixreplay", "en"): ("Upload your set and watch every mix as it plays", "Start for free", ""),
     ("mixlight", "es"): ("Luces LED que siguen el tema que pinchas", "Pruébalo en 3D en el navegador", "Simulación 3D"),
     ("mixlight", "en"): ("LED lights that follow the track you play", "Try it in 3D in your browser", "3D simulation"),
 }

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{BRAND}}: graba, revisa y practica tus mezclas de DJ</title>
-<meta name="description" content="App gratis para Windows que graba tus sesiones de Rekordbox, Serato DJ o Mixxx y marca cada transición, fader cut y bass swap. Con listas por BPM y tonalidad.">
+<title>{{BRAND}}: sube tus sesiones de DJ y míralas analizadas</title>
+<meta name="description" content="Sube tus sesiones de Rekordbox, Serato DJ o Mixxx y escúchalas con cada transición, fader cut y bass swap a la vista. Compártelas con un enlace.">
 <link rel="preload" as="font" type="font/woff2" href="/mixlight/static/fonts/Geist-Regular.woff2" crossorigin>
 <link rel="stylesheet" href="/static/fonts.css">
 <style>
@@ -61,7 +61,10 @@ nav.links a:hover { color: var(--t1); }
 .app-top { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); font-size: 13px; }
 .app-top .dots { display: flex; gap: 6px; } .app-top .dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--s3); display: block; }
 .app-top .name { color: var(--t2); font-family: var(--mono); }
-.app-top .len { margin-left: auto; color: var(--t3); font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.app-top button { display: grid; place-items: center; width: 32px; height: 32px; margin: -6px -8px -6px 0; border: 0; border-radius: 8px; background: transparent; color: var(--t2); cursor: pointer; }
+.app-top button:hover { background: var(--s2); color: var(--t1); } .app-top button svg { width: 18px; height: 18px; }
+.wv .cur { position: absolute; top: 0; bottom: 0; left: 0; width: 2px; margin-left: -1px; background: var(--acc); }
+.app-top .len { margin-left: auto; color: var(--t2); font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .wv { position: relative; margin: 8px 16px 0; border-radius: 8px; background: var(--bg); overflow: hidden; }
 .wv svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .wv.ov { height: 72px; margin-top: 16px; } .wv.zm { height: 112px; }
@@ -77,9 +80,9 @@ ol.ev .warn { color: var(--warn); }
 .ch { display: grid; justify-items: center; gap: 4px; font: 11px var(--mono); color: var(--t3); }
 .ch .lbl { font: 500 12px var(--sans); margin-bottom: 4px; }
 .ch svg { width: 32px; height: 32px; }
-.ch svg line { transition: transform .3s; transform-origin: 16px 16px; }
+.ch svg line { transform-origin: 16px 16px; }
 .fader { position: relative; width: 4px; height: 56px; margin-top: 8px; border-radius: 2px; background: var(--bg); }
-.fader i { position: absolute; left: 50%; width: 22px; height: 8px; margin: 0 0 -4px -11px; border-radius: 2px; background: #D8D8DE; display: block; transition: bottom .3s; }
+.fader i { position: absolute; left: 50%; width: 22px; height: 8px; margin: 0 0 -4px -11px; border-radius: 2px; background: #D8D8DE; display: block; }
 
 section { padding-block: 96px; border-top: 1px solid var(--line); }
 .head { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: end; margin-bottom: 48px; }
@@ -97,6 +100,7 @@ section { padding-block: 96px; border-top: 1px solid var(--line); }
 ul.legend { list-style: none; margin: 24px 0 0; padding: 0; display: grid; gap: 12px; }
 ul.legend li { display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: 12px; align-items: baseline; color: var(--t2); font-size: 15px; }
 ul.legend li b { color: var(--t1); font-weight: 500; }
+ul.legend.plainlist { margin-top: 0; gap: 0; } ul.legend.plainlist li { grid-template-columns: minmax(0, 1fr); padding: 16px 0; border-bottom: 1px solid var(--line); } ul.legend.plainlist li:first-child { padding-top: 0; } ul.legend.plainlist li > span:first-child { display: none; }
 .sw { width: 10px; height: 10px; border-radius: 3px; display: block; transform: translateY(1px); }
 .note { margin-top: 24px; font-size: 14px; color: var(--t3); }
 .panel { background: var(--s1); border: 1px solid var(--line2); border-radius: 16px; padding: 20px; display: grid; gap: 16px; }
@@ -198,8 +202,8 @@ footer p { max-width: 40em; margin-top: 8px; }
 <header>
   <div class="wrap">
     <a class="brand" href="#inicio" aria-label="{{BRAND}}, inicio"><span class="logo" aria-hidden="true"><i style="height:40%;background:var(--d1)"></i><i style="height:100%;background:var(--d2)"></i><i style="height:65%;background:var(--d1)"></i><i style="height:85%;background:var(--d2)"></i></span>{{BRAND}}</a>
-    <nav class="links"><a href="#funciones">Funciones</a><a href="#sesiones">Sesiones</a><a href="#como-funciona">Cómo funciona</a><a href="#planes">Planes</a><a href="/mixlight/">Mixlight</a></nav>
-    <div class="right">{{LANGS}}<a class="enter" href="/entrar" id="navEnter">Entrar</a><a class="btn main" href="#descargar">Descargar</a></div>
+    <nav class="links"><a href="#funciones">Análisis</a><a href="/academias">Academias</a><a href="#como-funciona">Cómo funciona</a><a href="#planes">Planes</a><a href="/mixlight/">Mixlight</a></nav>
+    <div class="right">{{LANGS}}<a class="enter" href="/entrar" id="navEnter">Entrar</a><a class="btn main" href="/entrar?registro=1" id="navNew">Crear cuenta</a></div>
   </div>
 </header>
 
@@ -207,20 +211,20 @@ footer p { max-width: 40em; margin-top: 8px; }
 <div class="hero">
   <div class="wrap">
     <div>
-      <h1>Graba tus mezclas y revisa cada transición</h1>
-      <p class="lead">App para Windows que funciona junto a tu programa de DJ. Prepara la sesión de práctica con tu música, tacha cada tema que cargas y graba lo que suena por la controladora para que revises cada transición, fader cut y bass swap.</p>
+      <h1>Sube tu sesión y mira cada mezcla mientras suena</h1>
+      <p class="lead">MixReplay guarda tus sesiones de DJ con su análisis. Le das al play y ves moverse los faders y el ecualizador, con cada transición, corte y bass swap marcado en su segundo. Todo en el navegador, y se comparte con un enlace.</p>
       <div class="ctas">
-        <a class="btn main" href="#descargar"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>Descargar para Windows</a>
+        <a class="btn main" href="/entrar?registro=1">Crear cuenta gratis</a>
         <a class="btn" href="/demo/" data-demo hidden>Ver una sesión de ejemplo</a>
         <a class="btn" href="#como-funciona" data-nodemo>Cómo funciona</a>
       </div>
-      <p class="meta">Gratis · Windows 10/11 · con tu programa de DJ</p>
+      <p class="meta">Empieza gratis. Las sesiones se graban con la app para Windows, junto a tu programa de DJ.</p>
     </div>
 
-    <div class="app" role="figure" aria-label="Revisión de una sesión grabada">
-      <div class="app-top"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="name">session-20261212-2214</span><span class="len">58:24 · FLAC</span></div>
-      <div class="wv ov" aria-hidden="true"><svg id="ov" preserveAspectRatio="none"></svg></div>
-      <div class="wv zm" aria-hidden="true"><svg id="zm" preserveAspectRatio="none"></svg></div>
+    <div class="app" id="app" role="figure" aria-label="Una sesión sonando con su análisis">
+      <div class="app-top"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="name">session-20261212-2214</span><span class="len" id="clock">05:12</span><button type="button" id="pv" aria-label="Pausar la vista previa"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button></div>
+      <div class="wv ov" aria-hidden="true"><svg id="ov" preserveAspectRatio="none"></svg><i class="cur" id="ovCur"></i></div>
+      <div class="wv zm" aria-hidden="true"><svg id="zm" preserveAspectRatio="none"></svg><i class="cur" id="zmCur"></i></div>
       <div class="app-body">
         <ol class="ev" id="events" aria-label="Marcas de la sesión grabada"></ol>
         <div class="mixer" id="mixer" aria-label="Faders y ecualizador en este punto"></div>
@@ -231,58 +235,41 @@ footer p { max-width: 40em; margin-top: 8px; }
 
 <section id="funciones">
   <div class="wrap">
-    <div class="head"><h2>Prepara, graba y revisa tu práctica</h2><p>Todo pasa en tu PC junto a tu programa de DJ. La nube es opcional, para guardar sesiones y compartirlas.</p></div>
+    <div class="head"><h2>El análisis suena con la sesión</h2><p>No es un informe aparte: escuchas la mezcla y ves lo que hiciste en ese momento. Quien abre tu enlace ve lo mismo que tú, también en el móvil.</p></div>
     <div class="feat">
-      <div><h3>Sesiones con tu música</h3><p>Elige una playlist o carpeta de tu biblioteca y la app ordena los temas con saltos de BPM pequeños y tonalidades compatibles en la rueda Camelot. Cada sesión sale distinta.</p></div>
-      <div><h3>Tachado automático</h3><p>Detecta en tiempo real qué tema cargas en cada deck, lo tacha de la lista y te sugiere el siguiente.</p></div>
-      <div><h3>Graba tus mezclas</h3><p>Un botón y graba lo que suena por tu controladora en FLAC, sin pérdida, junto con los temas que cargas.</p></div>
+      <div><h3>Toda la sesión de un vistazo</h3><p>Cada tema, transición y corte, marcado sobre la onda. Un clic y escuchas desde ahí, o saltas de mezcla en mezcla.</p></div>
+      <div><h3>Tus manos en la mesa</h3><p>Los faders y los HI, MID y LOW de cada deck se mueven como los moviste, con los platos girando y la onda de cada tema.</p></div>
       <div><h3>Tu técnica, medida</h3><p>Cada transición con su duración y si los temas eran compatibles. Cada fader cut, a tiempo o fuera, con el desfase en milisegundos. Cada bass swap, con si cayó en compás o en frase.</p></div>
-      <div><h3>Faders y EQ en cada momento</h3><p>El fader y los HI, MID y LOW de cada deck a lo largo de la mezcla. Te avisa cuando suenan los graves de dos temas a la vez.</p></div>
-      <div><h3>Revisa y comparte</h3><p>Forma de onda de toda la sesión con sus marcas: clic para escuchar desde ahí y salta de mezcla en mezcla, con los knobs y faders moviéndose como en la mesa. En la nube, desde cualquier navegador, y compártela con un enlace que abre cualquiera, sin cuenta.</p><a href="/demo/" data-demo hidden>Ver una sesión de ejemplo</a></div>
+      <div><h3>Graves que se pisan</h3><p>Te avisa cuando suenan a la vez los graves de dos temas, y de cuántos segundos duró.</p></div>
+      <div><h3>Notas en el momento justo</h3><p>Escribe una nota mientras escuchas y se queda en ese punto. Si estás en una academia, tu profesor te deja ahí las suyas.</p></div>
+      <div><h3>Un enlace y un vídeo</h3><p>El enlace lo abre cualquiera, sin cuenta. Y si quieres enseñarla en redes, te hace un vídeo de 30 o 60 segundos con lo más intenso.</p><a href="/demo/" data-demo hidden>Ver una sesión de ejemplo</a></div>
     </div>
   </div>
 </section>
 
-<section id="sesiones">
+<section id="academias">
   <div class="wrap split">
     <div>
-      <h2>Practica con tu música sin pensar qué toca</h2>
-      <p class="lead">Eliges la playlist y la app monta la sesión. Mientras pinchas, la lista se colorea sola.</p>
-      <ul class="legend">
-        <li><span class="sw" style="background:var(--ok)"></span><span><b>Cargado.</b> Verde y tachado: el tema ya ha pasado por un deck.</span></li>
-        <li><span class="sw" style="background:var(--warn)"></span><span><b>Siguiente.</b> La sugerencia para tu próxima mezcla; naranja si es un comodín, un tema fuera de orden pero compatible.</span></li>
-        <li><span class="sw" style="background:var(--bad)"></span><span><b>Saltado.</b> La sugerencia que te saltaste; sigue disponible.</span></li>
-      </ul>
-      <p class="note">En el modo avanzado regulas la tolerancia de BPM, la mitad o doble tempo y lo estricta que es la compatibilidad Camelot. Si un cambio se sale de tus ajustes, la app te avisa: cambio de tonalidad o de BPM grande.</p>
+      <h2>Para academias y sus alumnos</h2>
+      <p class="lead">El alumno practica en casa y sube la sesión. El profesor la escucha con sus faders y sus transiciones a la vista, y le deja notas en el segundo exacto.</p>
+      <div class="ctas"><a class="btn main" href="/academias">Ver cómo funciona en una academia</a></div>
     </div>
-    <div class="panel">
-      <div class="panel-top">
-        <div class="seg" id="plSeg" role="group" aria-label="Playlist"></div>
-        <button type="button" class="switch" id="advSwitch" role="switch" aria-checked="false"><span class="track"></span>Modo avanzado</button>
-      </div>
-      <div class="adv" id="adv" hidden>
-        <span class="lbl">Tolerancia de BPM</span>
-        <div class="seg" id="tolSeg" role="group" aria-label="Tolerancia de BPM"></div>
-        <button type="button" class="switch" id="hdSwitch" role="switch" aria-checked="false"><span class="track"></span>Mitad o doble tempo (p. ej. 64 BPM con 128)</button>
-        <button type="button" class="switch" id="camSwitch" role="switch" aria-checked="true"><span class="track"></span>Tonalidades compatibles (Camelot)</button>
-        <div id="strictBox" style="display:grid;gap:8px">
-          <span class="lbl">Exigencia Camelot</span>
-          <div class="seg" id="stSeg" role="group" aria-label="Exigencia Camelot"></div>
-        </div>
-      </div>
-      <ol class="tracks" id="tracks" aria-label="Sesión propuesta" aria-live="polite"></ol>
-      <div class="foot"><span id="sessNote"></span><a class="btn" href="#descargar">Pruébalo con tus playlists</a></div>
-    </div>
+    <ul class="legend plainlist">
+      <li><span></span><span><b>Una suscripción para toda la academia.</b> Cada alumno tiene su cuenta con el plan incluido y no paga nada.</span></li>
+      <li><span></span><span><b>Entran con un enlace.</b> Se lo pasas a la clase y cada uno se une con su nombre.</span></li>
+      <li><span></span><span><b>Ves quién ha subido algo.</b> La lista de alumnos dice cuántas sesiones tiene cada uno y cuáles siguen sin notas.</span></li>
+      <li><span></span><span><b>El alumno decide.</b> El profesor ve lo que suba desde que entra en la academia, y deja de verlo si sale.</span></li>
+    </ul>
   </div>
 </section>
 
 <section id="como-funciona">
   <div class="wrap">
-    <div class="head"><h2>Cómo funciona</h2><p>Abre la app junto a tu programa de DJ y mezcla como siempre.</p></div>
+    <div class="head"><h2>Cómo funciona</h2><p>Grabas con la app de Windows mientras pinchas con tu programa de DJ. El resto pasa en la web.</p></div>
     <div class="steps">
-      <div><span class="k">Paso 1</span><h3>Genera tu sesión</h3><p>Elige una playlist o carpeta y pulsa «Generar sesión». La ventana queda flotando encima de tu programa de DJ.</p></div>
-      <div><span class="k">Paso 2</span><h3>Pincha y graba</h3><p>Mezcla con tu controladora. La app tacha lo que cargas, te sugiere el siguiente tema y, si pulsas grabar, registra el audio y cada mezcla.</p></div>
-      <div><span class="k">Paso 3</span><h3>Revisa y mejora</h3><p>Abre la sesión en el navegador: escucha cada transición, mira dónde chocaron los graves o qué corte se fue de tiempo, y vuelve a intentarlo.</p></div>
+      <div><span class="k">Paso 1</span><h3>Graba con la app</h3><p>Ábrela junto a tu programa de DJ y pulsa grabar. Guarda el sonido en FLAC, sin pérdida, y apunta qué tema cargas y cómo mueves los faders y el ecualizador.</p></div>
+      <div><span class="k">Paso 2</span><h3>Súbela</h3><p>Al parar, la app te pregunta si la subes. El análisis ya va dentro, así que no hay que esperar a que se procese.</p></div>
+      <div><span class="k">Paso 3</span><h3>Escúchala y compártela</h3><p>Ábrela en cualquier navegador, ve directo a la mezcla que quieres mejorar y pásale el enlace a quien quieras.</p></div>
     </div>
     <div class="reqs">
       <span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Windows 10 / 11</span>
@@ -323,6 +310,39 @@ footer p { max-width: 40em; margin-top: 8px; }
   </div>
 </section>
 
+<section id="sesiones">
+  <div class="wrap split">
+    <div>
+      <h2>La app también te prepara la práctica</h2>
+      <p class="lead">Eliges una playlist y la ordena por BPM y tonalidad. Mientras pinchas, tacha lo que cargas y te sugiere el siguiente tema.</p>
+      <ul class="legend">
+        <li><span class="sw" style="background:var(--ok)"></span><span><b>Cargado.</b> Verde y tachado: el tema ya ha pasado por un deck.</span></li>
+        <li><span class="sw" style="background:var(--warn)"></span><span><b>Siguiente.</b> La sugerencia para tu próxima mezcla; naranja si es un comodín, un tema fuera de orden pero compatible.</span></li>
+        <li><span class="sw" style="background:var(--bad)"></span><span><b>Saltado.</b> La sugerencia que te saltaste; sigue disponible.</span></li>
+      </ul>
+      <p class="note">En el modo avanzado regulas la tolerancia de BPM, la mitad o doble tempo y lo estricta que es la compatibilidad Camelot. Si un cambio se sale de tus ajustes, la app te avisa: cambio de tonalidad o de BPM grande.</p>
+    </div>
+    <div class="panel">
+      <div class="panel-top">
+        <div class="seg" id="plSeg" role="group" aria-label="Playlist"></div>
+        <button type="button" class="switch" id="advSwitch" role="switch" aria-checked="false"><span class="track"></span>Modo avanzado</button>
+      </div>
+      <div class="adv" id="adv" hidden>
+        <span class="lbl">Tolerancia de BPM</span>
+        <div class="seg" id="tolSeg" role="group" aria-label="Tolerancia de BPM"></div>
+        <button type="button" class="switch" id="hdSwitch" role="switch" aria-checked="false"><span class="track"></span>Mitad o doble tempo (p. ej. 64 BPM con 128)</button>
+        <button type="button" class="switch" id="camSwitch" role="switch" aria-checked="true"><span class="track"></span>Tonalidades compatibles (Camelot)</button>
+        <div id="strictBox" style="display:grid;gap:8px">
+          <span class="lbl">Exigencia Camelot</span>
+          <div class="seg" id="stSeg" role="group" aria-label="Exigencia Camelot"></div>
+        </div>
+      </div>
+      <ol class="tracks" id="tracks" aria-label="Sesión propuesta" aria-live="polite"></ol>
+      <div class="foot"><span id="sessNote"></span><a class="btn" href="#descargar">Descargar la app</a></div>
+    </div>
+  </div>
+</section>
+
 <section id="mixlight">
   <div class="wrap">
     <div class="head"><h2>Luces que siguen tu mezcla</h2><p>Mixlight es nuestro programa de luces LED para DJs. Se instala aparte y se entra con la misma cuenta que en {{BRAND}}.</p></div>
@@ -335,9 +355,10 @@ footer p { max-width: 40em; margin-top: 8px; }
 
 <section id="planes">
   <div class="wrap">
-    <div class="head"><h2>La app es gratis. La nube, cuando la quieras</h2><p>Con una cuenta gratis grabas y revisas las sesiones en tu PC. Con un plan de pago guardas más sesiones en la nube para revisarlas desde cualquier sitio. Compartirlas con un enlace es gratis en todos los planes.</p></div>
+    <div class="head"><h2>Empieza gratis y guarda más cuando lo necesites</h2><p>El plan cuenta las sesiones que tienes subidas a la vez. Todos llevan el análisis completo y el enlace para compartir. La app es gratis, y grabar y revisar en tu PC no gasta sesiones.</p></div>
     <div class="plans" id="plans"></div>
     <p class="plans-note" id="plansNote"></p>
+    <p class="plans-note">¿Sois una academia? Hay <a href="/academias">una suscripción para todos los alumnos</a>.</p>
   </div>
 </section>
 
@@ -345,11 +366,13 @@ footer p { max-width: 40em; margin-top: 8px; }
   <div class="wrap">
     <div class="head"><h2>Preguntas frecuentes</h2><p>Si quieres leer más sobre practicar y grabar, están las <a href="/guias/">guías para DJs</a>.</p></div>
     <div class="faq">
-      <div><h3>¿Es gratis?</h3><p>Sí. La app graba y revisa en tu PC sin pagar, con una cuenta gratis. Los planes de pago son para guardar más sesiones en la nube. Compartir con un enlace entra en todos.</p></div>
+      <div><h3>¿Es gratis?</h3><p>Puedes empezar gratis, con el análisis completo. Los planes de pago son para tener más sesiones subidas y más largas.</p></div>
+      <div><h3>¿Puedo subir una grabación que ya tengo?</h3><p>No. El análisis sale de lo que la app lee mientras pinchas: qué tema hay en cada deck y cómo mueves los mandos. Un archivo de audio no lleva eso.</p></div>
+      <div><h3>¿Se emite en directo mientras pincho?</h3><p>No. Primero grabas la sesión y la subes. Lo que va a la vez es el análisis con el sonido, cada vez que alguien la escucha.</p></div>
+      <div><h3>¿Quién ve mis sesiones?</h3><p>Solo tú, hasta que compartes el enlace. Si entras en una academia, tu profesor ve las que subas desde ese momento.</p></div>
       <div><h3>¿Funciona en Mac?</h3><p>No. Hoy solo hay versión para Windows 10 y 11.</p></div>
       <div><h3>¿En qué se diferencia de grabar con mi programa de DJ?</h3><p>Tu programa guarda el audio. MixReplay guarda además qué tema cargaste en cada deck y cómo se movieron los faders y el ecualizador, y con eso marca cada transición, fader cut y bass swap. También saca el tracklist con el minuto de cada tema.</p></div>
       <div><h3>¿Toca mi biblioteca de música?</h3><p>No. La lee para ordenar tus playlists por BPM y tonalidad, y nunca escribe en ella.</p></div>
-      <div><h3>¿Se sube mi música a internet?</h3><p>Solo si subes una sesión a tu nube. Las grabaciones se guardan en tu carpeta Música.</p></div>
     </div>
   </div>
 </section>
@@ -357,7 +380,7 @@ footer p { max-width: 40em; margin-top: 8px; }
 <section id="descargar" style="border-top:0;padding-top:0">
   <div class="wrap">
     <div class="cta">
-      <div><h2>Graba tu próxima sesión</h2><p>Descarga la app, elige una playlist y empieza a practicar con tu propia música.</p>
+      <div><h2>Sube tu primera sesión</h2><p>Crea la cuenta, instala la app y grábate pinchando. Al parar, la sesión ya lleva su análisis.</p>
         <p class="sha" id="shaLine" hidden>Instalador sin firmar: si Windows avisa, pulsa «Más información → Ejecutar de todas formas». Comprueba que es el original con su <a id="shaLink" href="#">suma SHA-256</a>.</p></div>
       <div class="ctas">
         <a class="btn main" id="dlBtn" href="#descargar"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg><span id="dlText">Descargar para Windows</span></a>
@@ -371,7 +394,7 @@ footer p { max-width: 40em; margin-top: 8px; }
 <footer>
   <div class="wrap">
     <div><b style="color:var(--t1);font-weight:500">{{BRAND}}</b><p>No está afiliado a ningún fabricante de programas de DJ. Los nombres de los programas son marcas de sus dueños. Necesitas tu propia licencia del programa que uses.</p></div>
-    <div><nav><a href="/guias/">Guías</a><a href="/privacidad">Privacidad</a><a href="/terminos">Términos</a><a href="https://discord.gg/2ucJTGUGzM" target="_blank" rel="noopener">Comunidad (Discord)</a><a href="mailto:soporte@mixreplay.com">Soporte</a><a href="/retirada">Retirada de contenido</a><a href="/mixlight/">Mixlight</a><a href="/entrar">Entrar</a></nav><p>© 2026 {{BRAND}}</p></div>
+    <div><nav><a href="/academias">Academias</a><a href="/guias/">Guías</a><a href="/privacidad">Privacidad</a><a href="/terminos">Términos</a><a href="https://discord.gg/2ucJTGUGzM" target="_blank" rel="noopener">Comunidad (Discord)</a><a href="mailto:soporte@mixreplay.com">Soporte</a><a href="/retirada">Retirada de contenido</a><a href="/mixlight/">Mixlight</a><a href="/entrar">Entrar</a></nav><p>© 2026 {{BRAND}}</p></div>
   </div>
 </footer>
 
@@ -390,71 +413,100 @@ footer p { max-width: 40em; margin-top: 8px; }
   const rng = (seed) => { let s = seed; return () => (s = s * 16807 % 2147483647) / 2147483647; };
   const R = (x, y, w, h, fill, extra) => `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="${fill}"${extra || ""}/>`;
 
-  // ---------------------------------------------------------- vista previa: marcas reales de una sesión
-  // m = fader, HI, MID, LOW de cada deck en esa marca (0..1; 0.5 = EQ al centro); at = minuto de la sesión
-  const EV = [
-    {t: "00:00", at: 0, col: "var(--d1)", what: "Deck 1 · Deep Current · 123 BPM · 2A", m: [[1, .5, .5, .5], [0, .5, .5, .5]]},
-    {t: "04:48", at: 4.8, col: "var(--d2)", what: "Deck 2 · Neon Drift · 126 BPM · 1A", m: [[1, .5, .5, .5], [0, .5, .5, .05]]},
-    {t: "05:12", at: 5.2, col: "var(--t1)", what: "Transición 1→2 · 18,4 s · tonalidad vecina", m: [[.9, .5, .5, .5], [.55, .4, .5, .05]]},
-    {t: "05:24", at: 5.4, col: "var(--swap)", what: "Bass swap 1→2 · en compás", m: [[.85, .5, .45, .05], [.9, .5, .5, .5]]},
-    {t: "06:02", at: 6.03, col: "var(--d2)", what: "Fader cuts ✓ ✓ ✗ · desfase medio 42 ms", m: [[0, .5, .5, .05], [1, .55, .5, .5]]},
-    {t: "11:37", at: 11.6, col: "var(--warn)", what: "Graves de dos decks a la vez · 2,1 s", m: [[.8, .5, .5, .6], [.7, .5, .5, .55]], warn: true},
+  // ---------------------------------------------------------- vista previa: una sesión sonando con su análisis
+  const EV = [       // at = minuto de la sesión
+    {t: "04:48", at: 4.8, col: "#FF2BD6", what: "Deck 2 · Neon Drift · 126 BPM · 1A"},
+    {t: "05:12", at: 5.2, col: "#F2F2F4", what: "Transición 1→2 · 18,4 s · tonalidad vecina"},
+    {t: "05:18", at: 5.3, col: "#E2A336", what: "Graves de los dos decks a la vez · 2,1 s", warn: true},
+    {t: "05:20", at: 5.34, col: "#7C7C84", what: "Nota de tu profesor: quita antes los graves del 1"},
+    {t: "05:22", at: 5.37, col: "#9B7BFF", what: "Bass swap 1→2 · en compás"},
+    {t: "06:02", at: 6.03, col: "#FF2BD6", what: "Fader cuts ✓ ✓ ✗ · desfase medio 42 ms"},
   ];
-  const LEN = 58.4, TRANS = [[4.8, 5.5], [11.2, 12], [17.6, 18.3], [24.9, 25.4], [31.5, 32.4], [38.8, 39.4], [45.1, 46], [51.9, 52.6]];
-  let cur = 2;
+  // Mandos en cada minuto: fader, HI, MID y LOW de cada deck (0..1; 0,5 = EQ al centro). Entre dos, se interpola
+  const KEYS = [[4.5, [1, .5, .5, .5], [0, .5, .5, .05]], [5.2, [1, .5, .5, .5], [0, .4, .5, .05]], [5.29, [.95, .5, .5, .5], [.7, .4, .5, .05]],
+    [5.31, [.92, .5, .5, .5], [.8, .45, .5, .45]], [5.35, [.9, .5, .5, .45], [.9, .5, .5, .5]], [5.38, [.85, .5, .45, .05], [.95, .5, .5, .5]],
+    [5.5, [0, .4, .4, .05], [1, .5, .5, .5]], [5.8, [0, .5, .5, .5], [1, .62, .5, .5]], [6.02, [0, .5, .5, .5], [1, .55, .5, .5]],
+    [6.03, 0, [0, .55, .5, .5]], [6.045, 0, [1, .55, .5, .5]], [6.055, 0, [0, .55, .5, .5]], [6.07, 0, [1, .55, .5, .5]], [6.08, 0, [0, .55, .5, .5]],
+    [6.1, 0, [1, .55, .5, .5]], [6.3, 0, [1, .5, .5, .5]]].map(([t, a, b]) => [t, a || [0, .5, .5, .5], b]);
+  const LEN = 58.4, FROM = 4.5, TO = 6.3, SPEED = 8;            // el zoom enseña ese trozo, ocho veces más rápido
+  const TRANS = [[5.2, 5.5], [11.2, 12], [17.6, 18.3], [24.9, 25.4], [31.5, 32.4], [38.8, 39.4], [45.1, 46], [51.9, 52.6]];
+  let pos = 5.2, cur = -1;
   function overview() {
     const s = $("ov"), W = s.clientWidth, H = s.clientHeight, r = rng(7), n = Math.floor(W / 3);
     let out = TRANS.map(([a, b]) => R(a / LEN * W, 0, (b - a) / LEN * W, H, "rgba(240,240,245,.07)")).join("");
     for (let i = 0; i < n; i++) {
       const m = i / n * LEN, h = (0.35 + r() * 0.5) * (TRANS.some(([a, b]) => m > a && m < b) ? .7 : 1) * H * 0.8;
-      out += R(i * 3, (H - h) / 2, 2, h, m <= EV[cur].at ? "#5A5A62" : "#3A3A41");
+      out += R(i * 3, (H - h) / 2, 2, h, "#4A4A52");
     }
-    s.innerHTML = out + R(EV[cur].at / LEN * W, 0, 1.5, H, "#22E5FF");
+    s.innerHTML = out;
   }
-  function zoom() {   // la transición 1→2: un carril por deck, con su color
+  const at = (m) => (m - FROM) / (TO - FROM);
+  function zoom() {   // la transición 1→2: un carril por deck, con su color, y las marcas
     const s = $("zm"), W = s.clientWidth, H = s.clientHeight, n = Math.floor(W / 4);
-    let out = "";
-    for (const [k, col, seed, from, to] of [[0, "#22E5FF", 3, 0, .78], [1, "#FF2BD6", 11, .3, 1]]) {
+    let out = R(at(5.2) * W, 0, (at(5.5) - at(5.2)) * W, H, "rgba(240,240,245,.06)");
+    for (const [k, col, seed] of [[0, "#22E5FF", 3], [1, "#FF2BD6", 11]]) {
       const r = rng(seed), cy = H * (k ? .75 : .27), lane = H * .21;
       for (let i = 0; i < n; i++) {
-        const x = i / n; if (x < from || x > to) continue;
-        const fade = k ? Math.min(1, (x - from) / .25) : Math.min(1, (to - x) / .25);
-        const h = Math.max(2, ((i % 4 === 0 ? .9 : .45) + r() * .3) * lane * (0.3 + 0.7 * fade));
-        out += R(i * 4, cy - h, 2.5, h * 2, col, ` rx="1" opacity="${(0.35 + 0.6 * fade).toFixed(2)}"`);
+        const vol = mixAt(FROM + i / n * (TO - FROM))[k][0], v = r();
+        if (vol < .02) continue;
+        const h = Math.max(1.5, ((i % 4 === 0 ? .9 : .45) + v * .3) * lane * vol);
+        out += R(i * 4, cy - h, 2.5, h * 2, col, ` rx="1" opacity="${(0.4 + 0.5 * vol).toFixed(2)}"`);
       }
     }
-    s.innerHTML = out + R(W * .3, 0, W * .48, H, "rgba(240,240,245,.05)") + R(W * .46, 0, 1.5, H, "#F2F2F4");
+    s.innerHTML = out + EV.map((e) => R(at(e.at) * W - .5, 0, 1.5, H, e.col, ' opacity=".8"')).join("");
   }
-  const ro = new ResizeObserver(() => { overview(); zoom(); });
-  ro.observe($("ov"));
+  function mixAt(m) {
+    let i = KEYS.findIndex((x) => x[0] > m);
+    if (i < 1) i = i < 0 ? KEYS.length - 1 : 1;
+    const [a, b] = [KEYS[i - 1], KEYS[i]], f = Math.max(0, Math.min(1, (m - a[0]) / (b[0] - a[0])));
+    return [1, 2].map((d) => a[d].map((v, j) => v + (b[d][j] - v) * f));
+  }
   // Mesa: knobs HI/MID/LOW (−135°…+135°, centro arriba) y fader de cada deck
-  function buildMixer() {
-    const knob = (l) => `<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="#141417" stroke="rgba(240,240,245,.14)"/>` +
-      `<line x1="16" y1="16" x2="16" y2="6" stroke="#D8D8DE" stroke-width="2" stroke-linecap="round"/></svg><span>${l}</span>`;
-    $("mixer").innerHTML = [["Deck 1", "var(--d1)"], ["Deck 2", "var(--d2)"]].map(([n, c]) =>
-      `<div class="ch"><span class="lbl" style="color:${c}">${n}</span>${knob("HI")}${knob("MID")}${knob("LOW")}<div class="fader"><i></i></div></div>`).join("");
-  }
-  function setMixer(i) {
-    [...$("mixer").children].forEach((ch, k) => {
-      const d = EV[i].m[k], col = k ? "#FF2BD6" : "#22E5FF";
-      ch.querySelectorAll("line").forEach((ln, j) => {
-        ln.style.transform = `rotate(${(d[j + 1] - .5) * 270}deg)`;
-        ln.setAttribute("stroke", d[j + 1] === .5 ? "#D8D8DE" : col);
-      });
-      ch.querySelector(".fader i").style.bottom = `${d[0] * 100}%`;
+  const knob = (l) => `<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="#141417" stroke="rgba(240,240,245,.14)"/>` +
+    `<line x1="16" y1="16" x2="16" y2="6" stroke="#D8D8DE" stroke-width="2" stroke-linecap="round"/></svg><span>${l}</span>`;
+  $("mixer").innerHTML = [["Deck 1", "var(--d1)"], ["Deck 2", "var(--d2)"]].map(([n, c]) =>
+    `<div class="ch"><span class="lbl" style="color:${c}">${n}</span>${knob("HI")}${knob("MID")}${knob("LOW")}<div class="fader"><i></i></div></div>`).join("");
+  const LINES = [...$("mixer").children].map((ch) => [...ch.querySelectorAll("line")]), FADERS = [...$("mixer").querySelectorAll(".fader i")];
+  $("events").innerHTML = EV.map((e, i) => `<li><button type="button" data-i="${i}"><span class="tc">${e.t}</span>` +
+    `<span class="dot" style="background:${e.col}"></span><span${e.warn ? ' class="warn"' : ""}>${esc(e.what)}</span></button></li>`).join("");
+  const ROWS = [...$("events").querySelectorAll("button")];
+  function render() {
+    mixAt(pos).forEach((d, k) => {
+      LINES[k].forEach((ln, j) => { ln.style.transform = `rotate(${(d[j + 1] - .5) * 270}deg)`;
+        ln.setAttribute("stroke", Math.abs(d[j + 1] - .5) < .02 ? "#D8D8DE" : k ? "#FF2BD6" : "#22E5FF"); });
+      FADERS[k].style.bottom = `${d[0] * 100}%`;
     });
+    $("ovCur").style.left = `${pos / LEN * 100}%`; $("zmCur").style.left = `${at(pos) * 100}%`;
+    const s = Math.floor(pos * 60 + .01);
+    $("clock").textContent = `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+    let i = -1;
+    EV.forEach((e, j) => { if (e.at <= pos + 1e-6) i = j; });
+    if (i !== cur) { cur = i; ROWS.forEach((b, j) => j === i ? b.setAttribute("aria-current", "step") : b.removeAttribute("aria-current")); }
   }
-  function renderEvents() {
-    $("events").innerHTML = EV.map((e, i) => `<li><button type="button" data-i="${i}"${i === cur ? ' aria-current="step"' : ""}>` +
-      `<span class="tc">${e.t}</span><span class="dot" style="background:${e.col}"></span><span${e.warn ? ' class="warn"' : ""}>${esc(e.what)}</span></button></li>`).join("");
-    setMixer(cur);
-    if ($("ov").clientWidth) overview();
+  // Suena sola mientras se ve; se para con el botón, al elegir una marca o si se pide menos movimiento
+  let playing = !matchMedia("(prefers-reduced-motion: reduce)").matches, seen = false, last = 0, raf = 0;
+  function tick(now) {
+    raf = 0;
+    if (!playing || !seen) return;
+    if (last) pos += Math.min(100, now - last) / 60000 * SPEED;
+    if (pos >= TO) pos = FROM;
+    last = now; render(); raf = requestAnimationFrame(tick);
   }
-  $("events").addEventListener("click", (ev) => {
+  function run() { last = 0; if (playing && seen && !raf) raf = requestAnimationFrame(tick); }
+  function setPlaying(on) {
+    playing = on;
+    $("pv").innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="${on ? "M7 5h4v14H7zM13 5h4v14h-4z" : "M8 5v14l11-7z"}"/></svg>`;
+    $("pv").setAttribute("aria-label", on ? "Pausar la vista previa" : "Poner en marcha la vista previa");
+    run();
+  }
+  $("pv").onclick = () => setPlaying(!playing);
+  $("events").onclick = (ev) => {
     const b = ev.target.closest("button[data-i]");
-    if (b) { cur = Number(b.dataset.i); renderEvents(); }
-  });
-  buildMixer(); renderEvents();
+    if (b) { setPlaying(false); pos = EV[b.dataset.i].at; render(); }
+  };
+  new IntersectionObserver(([e]) => { seen = e.isIntersecting; run(); }).observe($("app"));
+  new ResizeObserver(() => { overview(); zoom(); }).observe($("ov"));
+  setPlaying(playing); render();
 
   // ---------------------------------------------------------- demo de sesiones (motor real de la app)
   const TOL = [2, 4, 6, 8], ST = [["strict", "Estricto"], ["moderate", "Moderado"], ["relaxed", "Relajado"]];
@@ -558,7 +610,7 @@ footer p { max-width: 40em; margin-top: 8px; }
     $("plans").innerHTML = d.plans.map((p) => { const hours = Math.round((p.max_session_s || d.max_session_s) / 360) / 10;
       return `<div class="plan${p.key === "pro" ? " rec" : ""}"><span class="pn">${esc(p.label)}</span>
       <div class="price">${p.price_eur ? eur(p.price_eur) : "0 €"}<small> / mes</small></div>
-      <ul><li>${p.max_sessions} ${p.max_sessions === 1 ? "sesión" : "sesiones"} en la nube</li>
+      <ul><li>${p.max_sessions} ${p.max_sessions === 1 ? "sesión" : "sesiones"} en tu cuenta</li>
         <li>Hasta ${hours} h por sesión</li><li>Audio sin pérdida (FLAC)</li><li>Enlace público para compartir</li></ul>
       <a class="btn${p.key === "pro" ? " main" : ""}" href="/entrar?registro=1">${p.key === "free" ? "Crear cuenta gratis" : p.available ? "Empezar" : "Próximamente"}</a></div>`; }).join("");
     $("plansNote").textContent = `Precios al mes con IVA incluido. Pago mensual, cancela cuando quieras. ` +
@@ -575,7 +627,7 @@ footer p { max-width: 40em; margin-top: 8px; }
   }).catch(() => {});
 
   // Ya ha entrado: «Entrar» lleva a su cuenta
-  fetch("/api/v1/session", {credentials: "same-origin", headers: {"X-Lang": LANG}}).then((r) => r.json()).then((d) => { if (d.logged_in) { $("navEnter").textContent = d.is_admin ? "Administración" : "Mi cuenta"; $("navEnter").href = d.is_admin ? "/admin" : "/cuenta"; } }).catch(() => {});
+  fetch("/api/v1/session", {credentials: "same-origin", headers: {"X-Lang": LANG}}).then((r) => r.json()).then((d) => { if (d.logged_in) { $("navNew").hidden = true; $("navEnter").textContent = d.is_admin ? "Administración" : "Mi cuenta"; $("navEnter").href = d.is_admin ? "/admin" : "/cuenta"; } }).catch(() => {});
 })();
 </script>
 </body>

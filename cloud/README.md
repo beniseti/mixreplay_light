@@ -46,11 +46,23 @@ Decisiones del usuario:
 
 ## Landing
 
-`/` es la landing (`web/landing.html`): solo funciones reales de la app (sin luces). Nombre
+`/` es la landing (`web/landing.html`): subir sesiones y escucharlas con su análisis. Solo cosas que ya funcionan. Nombre
 «MixReplay» (`BRAND_NAME`), botón de descarga con `DOWNLOAD_URL` («Próximamente» si
 falta), y entrar / crear cuenta en `/entrar`. La demo de sesiones usa `web/demo_sessions.json`,
 generado con el motor de sesiones de la app y su biblioteca de ejemplo:
 `python cloud/tools/make_landing_demo.py` (desde la raíz; hay que rehacerlo si cambia el motor).
+
+## Academias
+
+`/academias` explica la suscripción para academias y recoge las peticiones de precio (llegan por correo a
+`SUPPORT_EMAIL` y se ven en `/admin#academies`). No se cobra en la web: cuando una academia haya pagado,
+
+1. que quien la gestiona se cree una cuenta y confirme el correo;
+2. en `/admin#academies`, «Activar academia» con ese correo, el plan de cada cuenta, las plazas y la fecha de fin;
+3. en `/academia` tiene el enlace para sus alumnos y la lista con las sesiones que suben.
+
+Al pasar la fecha (o con «Parar»), las cuentas vuelven al plan que tuvieran y los profesores dejan de ver las
+sesiones. Las tablas nuevas se crean solas al arrancar el servidor.
 
 ## Comprobador del equipo (Mixlight)
 

@@ -20,7 +20,7 @@ from . import i18n
 from .settings import Settings
 
 # Páginas públicas (en español; la inglesa sale de i18n.url). Las guías se añaden solas.
-PAGES = ("/", "/mixlight/", "/mixlight/vista-previa/", "/mixlight/escenario/", "/mixlight/prueba/",
+PAGES = ("/", "/academias", "/mixlight/", "/mixlight/vista-previa/", "/mixlight/escenario/", "/mixlight/prueba/",
          "/mixlight/tienda/", "/mixlight/perfiles/", "/mixlight/clubs/", "/mixlight/diy/")
 
 _TITLE = re.compile(r"<title>(.*?)</title>", re.S)
@@ -87,8 +87,8 @@ def landing_data(s: Settings, plans: list[dict]) -> str:
     app = {"@type": "SoftwareApplication", "name": s.brand_name, "url": absolute(s.base_url, "/"),
            "applicationCategory": "MultimediaApplication", "operatingSystem": "Windows 10, Windows 11",
            "inLanguage": ["es", "en"], "publisher": {"@id": f"{base}/#org"}, "offers": offers,
-           "description": "Records DJ practice sessions and marks every transition, fader cut and bass swap for review."
-           if en else "Graba sesiones de práctica de DJ y marca cada transición, fader cut y bass swap para revisarlos."}
+           "description": "Upload your DJ sets and listen to them with their analysis: every transition, fader cut and bass swap as it plays."
+           if en else "Sube tus sesiones de DJ y escúchalas con su análisis: cada transición, fader cut y bass swap mientras suena."}
     site = {"@type": "WebSite", "@id": f"{base}/#site", "name": s.brand_name, "url": f"{base}/",
             "publisher": {"@id": f"{base}/#org"}, "inLanguage": ["es", "en"]}
     return json_ld({"@context": "https://schema.org", "@graph": [_org(s), site, app]})
@@ -130,6 +130,6 @@ def sitemap(s: Settings) -> str:
 def robots(s: Settings) -> str:
     """Lo privado, fuera. ``/api/`` no se bloquea: los buscadores la necesitan para pintar planes y efectos.
     ``/s/`` tampoco: las redes leen ahí el título y la imagen del enlace, y su cabecera ya dice ``noindex``."""
-    private = ("/r/", "/cuenta", "/admin", "/lang/", "/en/r/", "/en/account", "/en/admin")
+    private = ("/r/", "/cuenta", "/academia/", "/admin", "/lang/", "/en/r/", "/en/account", "/en/academy", "/en/admin")
     return ("User-agent: *\n" + "".join(f"Disallow: {p}\n" for p in private)
             + f"\nSitemap: {s.base_url.rstrip('/')}/sitemap.xml\n")

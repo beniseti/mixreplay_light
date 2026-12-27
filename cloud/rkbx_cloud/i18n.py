@@ -35,7 +35,7 @@ _prefixed: ContextVar[bool] = ContextVar("lang_prefixed", default=False)
 
 # Páginas con dirección propia en cada idioma (español → inglés)
 SLUGS = {"entrar": "login", "cuenta": "account", "terminos": "terms", "privacidad": "privacy",
-         "retirada": "takedown", "admin": "admin"}
+         "retirada": "takedown", "admin": "admin", "academias": "academies", "academia": "academy"}
 SLUGS_EN = {v: k for k, v in SLUGS.items()}
 ES_PAGES = {"/", *("/" + k for k in SLUGS)}
 # Guías (rkbx_cloud/guides.py): dirección entera en cada idioma, con las palabras que se buscan en él
@@ -219,7 +219,7 @@ def load_pairs(path: Path) -> tuple[tuple[str, str], ...]:
 
 
 # Enlaces internos entre comillas: "/entrar", '/cuenta', `/r/?id=…`, "/" …
-_LINK = re.compile(r'''(?P<q>["'`])(?P<p>/(?:entrar|cuenta|admin|terminos|privacidad|r/|demo/|mixlight/admin/costes|guias/(?:[a-z0-9-]+/)?|mixlight/guias/[a-z0-9-]+/|mixlight/(?:[a-z-]+/)?)?)(?=["'`?#])''')
+_LINK = re.compile(r'''(?P<q>["'`])(?P<p>/(?:entrar|cuenta|academias|academia|admin|terminos|privacidad|r/|demo/|mixlight/admin/costes|guias/(?:[a-z0-9-]+/)?|mixlight/guias/[a-z0-9-]+/|mixlight/(?:[a-z-]+/)?)?)(?=["'`?#])''')
 
 
 def translate_html(html: str, pairs, lang: str | None = None) -> str:
