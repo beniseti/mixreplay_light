@@ -199,6 +199,45 @@ def test_upload_review_and_quota(env):
     assert upload(c, auth, stem="session-20261207-210000").status_code == 200
 
 
+def test_summary_of_own_sessions(env, monkeypatch):
+    """Resumen en vídeo: el dueño pide trozos del audio; quien abre un enlace, no."""
+    sf = pytest.importorskip("soundfile")
+    import io
+    s, app, c = env
+    register(c)
+    auth = app_token(c)
+    sid = upload(c, auth).json()["id"]
+    wav = io.BytesIO()
+    sf.write(wav, [i / 100 for i in range(80) for _ in range(8000)], 8000, format="WAV")     # 80 s
+    with app.state.sessionmaker() as db:
+        key = db.get(CloudSession, sid).files["audio"]["key"]
+    store, blob = app.state.storage, wav.getvalue()
+    read, size = store.read, store.size
+    monkeypatch.setattr(store, "read", lambda k, *r: (blob[r[0]:r[1] + 1] if r else blob) if k == key else read(k, *r))
+    monkeypatch.setattr(store, "size", lambda k: len(blob) if k == key else size(k))
+    assert c.get("/r/api/sessions").json()[0]["can_summary"] is True
+    r = c.get(f"/r/clip/{sid}?start=20&length=65")                    # un solo tema puede llenar los 60 s
+    data, rate = sf.read(io.BytesIO(r.content))
+    assert r.headers["content-type"] == "audio/wav" and len(data) == 60 * rate and abs(data[0] - 0.2) < 0.001
+    assert c.get(f"/r/clip/{sid}?start=500").status_code == 422
+    for name in ("summary.js", "video.js"):
+        r = c.get(f"/review/{name}")
+        assert r.status_code == 200 and r.headers["content-type"].startswith("text/javascript")
+    assert c.get("/review/server.py").status_code == 404
+    page = c.get("/en/r/").text
+    assert "{{" not in page and "Create highlights" in page and "Crear resumen" not in page
+    token = share_link(c, sid)["url"].rstrip("/").rsplit("/", 1)[1]
+    other = TestClient(app)
+    assert "can_summary" not in other.get(f"/s/{token}/api/sessions").json()[0]
+    assert other.get(f"/s/{token}/clip/{sid}").status_code == 404 and other.get(f"/r/clip/{sid}").status_code == 401
+    register(other, "otro@example.com")
+    assert other.get(f"/r/clip/{sid}").status_code == 404
+    with app.state.sessionmaker() as db:                             # en revisión por una retirada: tampoco
+        service.block_session(db, db.get(CloudSession, sid))
+        db.commit()
+    assert c.get(f"/r/clip/{sid}").status_code == 409 and "can_summary" not in c.get("/r/api/sessions").json()[0]
+
+
 def _set_plan(app, email, plan):
     with app.state.sessionmaker() as db:
         u = db.query(User).filter(User.email == email).one()

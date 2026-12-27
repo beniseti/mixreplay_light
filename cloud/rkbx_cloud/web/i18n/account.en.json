@@ -93,6 +93,7 @@
  "\"1 visita\" : `${x.views} visitas`": "\"1 view\" : `${x.views} views`",
  "\"¿Dejar de compartir? El enlace dejará de funcionar para todos.\"": "\"Stop sharing? The link will stop working for everyone.\"",
  "\"Mi sesión de DJ\"": "\"My DJ session\"",
+ "title=\"Vídeo de 30 o 60 segundos con lo más intenso, para tus redes\">Resumen</a>": "title=\"A 30 or 60 second video of the most intense parts, for your social media\">Highlights</a>",
  "title=\"La sesión con sus luces, en Mixlight\">Ver luces</a>": "title=\"The session with its lights, in Mixlight\">See the lights</a>",
  "title=\"La verá cualquiera en /demo\">Usar como demo<": "title=\"Anyone can see it at /demo\">Use as demo<",
  "\"¿Borrar esta sesión de la nube? Se borra también su audio y, si la compartías, el enlace deja de funcionar. La copia de tu PC no se toca.\"": "\"Delete this session from the cloud? Its audio is deleted too and, if you were sharing it, the link stops working. The copy on your PC is not touched.\"",

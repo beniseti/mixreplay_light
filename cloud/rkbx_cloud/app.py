@@ -32,7 +32,7 @@ from fastapi.responses import (HTMLResponse, JSONResponse, RedirectResponse, Res
                                StreamingResponse)
 from sqlalchemy import select
 
-from . import admin, founder, i18n, mail, paddle, seo, service, sources
+from . import admin, clip, founder, i18n, mail, paddle, seo, service, sources
 from .compress import TextGzip
 from .db import (AuthToken, CloudSession, ShareLink, TakedownRequest, User, make_engine,
                  make_sessionmaker, utcnow, aware)
@@ -680,6 +680,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
         html = html.replace("<head>", '<head>\n<meta name="robots" content="noindex, nofollow">', 1)
         # la página es la del PC (pide las letras a Google); aquí las sirve esta web
         html = re.sub(r"(<link [^>]*fonts\.googleapis\.com[^>]*>\s*)+", '<link rel="stylesheet" href="/static/fonts.css">\n', html)
+        html = html.replace("{{BRAND}}", escape(s.brand_name)).replace("{{SITE}}", escape(re.sub(r"^https?://", "", s.base_url)))
         logo = "".join(f'<i style="display:block;width:3px;height:{h}%;border-radius:1.5px;background:{c}"></i>'
                        for h, c in ((40, "#22E5FF"), (100, "#FF2BD6"), (65, "#22E5FF"), (85, "#FF2BD6")))
         banner = ('<div style="padding:10px 16px;background:#0D0D0F;border-bottom:1px solid rgba(240,240,245,.08);display:flex;'
@@ -1199,13 +1200,38 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
                                                          CloudSession.status == "ready")
                               .order_by(CloudSession.started_at.desc(), CloudSession.created_at.desc())).all()
             return JSONResponse([service.review_list_item(cs) | (
-                {"lights_url": i18n.url(f"/mixlight/vista-previa/?session={cs.id}")} if cs.has_lights else {})
+                {"lights_url": i18n.url(f"/mixlight/vista-previa/?session={cs.id}")} if cs.has_lights else {}) | ({"can_summary": True} if "audio" in (cs.files or {}) and cs.blocked_at is None else {})
                 for cs in rows])
 
     @app.get("/r/api/session/{cs_id}")
     def review_session(request: Request, cs_id: str):
         with Session_() as db:
             return JSONResponse(service.session_json_for_review(own_session(db, auth(request, db), cs_id)))
+
+    @app.get("/r/clip/{cs_id}")
+    def review_clip(request: Request, cs_id: str, start: float = 0, length: float = 10):
+        """Un trozo del audio (WAV) para montar el resumen en el navegador. Solo de sesiones propias."""
+        limit(request, "summary", 120, 60)
+        with Session_() as db:
+            cs = own_session(db, auth(request, db), cs_id)
+            if cs.blocked_at is not None:
+                raise ServiceError(409, "Esta sesión está en revisión por una solicitud de retirada: no se puede compartir")
+            if "audio" not in (cs.files or {}):
+                raise ServiceError(404, "No existe")
+            key = cs.files["audio"]["key"]
+        try:
+            data = clip.wav_clip(store, key, start, length, 70.0)
+        except ValueError as exc:
+            raise ServiceError(422, "No se pudo leer el audio de ese tramo") from exc
+        return Response(data, media_type="audio/wav")
+
+    @app.get("/review/{name}")
+    def review_script(name: str):
+        """Módulos de la página de revisión (los mismos que sirve la app en el PC)."""
+        if name not in ("summary.js", "video.js"):
+            raise ServiceError(404, "No existe")
+        return Response(Path(s.review_html).with_name(name).read_bytes(), media_type="text/javascript",
+                        headers={"Cache-Control": "public, max-age=300"})
 
     @app.get("/r/{kind}/{cs_id}")
     def review_asset(request: Request, kind: str, cs_id: str):

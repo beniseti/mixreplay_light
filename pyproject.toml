@@ -30,7 +30,7 @@ mixlight = "rkbx_practice.cli:mixlight_main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-rkbx_practice = ["dj/mixxx_mapping/*", "review/*.html", "review/*.json", "ui/fonts/*.ttf", "ui/fonts/OFL.txt", "ui/assets/*.png"]
+rkbx_practice = ["dj/mixxx_mapping/*", "review/*.html", "review/*.json", "review/*.js", "ui/fonts/*.ttf", "ui/fonts/OFL.txt", "ui/assets/*.png"]
 rkbx_lights = ["*.html", "web/*.html", "web/*.css", "web/*.js", "web/*.json", "web/*.svg", "web/*.png", "web/*/*.html", "web/fonts/*", "web/vendor/three/*"]
 
 [tool.pytest.ini_options]

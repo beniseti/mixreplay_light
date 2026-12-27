@@ -243,6 +243,7 @@ async function loadSessions() {
     <td class="actions">
       <a class="btn" href="/r/?s=${encodeURIComponent(x.id)}">Revisar</a>
       ${x.has_lights ? `<a class="btn" href="/mixlight/vista-previa/?session=${encodeURIComponent(x.id)}" title="La sesión con sus luces, en Mixlight">Ver luces</a>` : ""}
+      ${x.has_audio && !x.blocked ? `<a class="btn" href="/r/?s=${encodeURIComponent(x.id)}&resumen=1" title="Vídeo de 30 o 60 segundos con lo más intenso, para tus redes">Resumen</a>` : ""}
       ${x.blocked ? '<button disabled title="En revisión por una solicitud de retirada">Compartir</button>'
         : ME.email_confirmed === false ? '<button disabled title="Confirma tu correo para compartir">Compartir</button>'
                                : `<button data-share="${x.id}" data-name="${esc(x.name || x.source || "")}">Compartir</button>`}

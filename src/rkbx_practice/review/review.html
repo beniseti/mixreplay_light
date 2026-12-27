@@ -191,12 +191,46 @@
     .mixcol { flex: 1 1 100%; } .mixstrips { width: 100%; gap: 8px; } .strip { flex: 1 1 0; }
     .platter { order: 0 !important; } .mixcol { order: 1 !important; } .knob svg { width: 40px; height: 40px; }
     .knob.sm svg { width: 32px; height: 32px; } }
+  /* Resumen en vídeo */
+  dialog { color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px;
+           width: min(1040px, calc(100vw - 24px)); max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow: auto; }
+  dialog::backdrop { background: rgba(8,8,10,.86); }
+  #sumDlg h2 { margin: 0; font: 600 18px Geist, system-ui, sans-serif; letter-spacing: -.01em; }
+  #sumDlg p { margin: 0; } #sumDlg small { color: var(--muted); font-size: 12px; }
+  .sumHead { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .sumGrid { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .sumView { position: sticky; top: 0; display: grid; gap: 10px; }
+  #sumMakeRow button { flex: 1 1 0; white-space: nowrap; }
+  .sumView > div:first-child { display: grid; place-items: center; height: min(62vh, 560px); background: #08080A; border-radius: 10px; overflow: hidden; }
+  .sumView canvas, .sumView video { width: auto; height: auto; max-width: 100%; max-height: 100%; min-height: 0; border-radius: 0; cursor: default; }
+  .sumForm { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
+  .sumOpts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .sumOpts > div { display: grid; gap: 6px; align-content: start; }
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .seg label { position: relative; text-align: center; } .seg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .seg span { display: block; padding: 7px 4px; color: var(--muted); white-space: nowrap; } .seg input:checked + span { background: #2A2A30; color: var(--text); }
+  .seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: -2px; }
+  #sumList { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  #sumList li { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  #sumList li.on { border-color: rgba(240,240,245,.4); }
+  .sumRow { display: flex; align-items: center; gap: 6px; } .sumRow select { flex: 1 1 0; min-width: 0; padding: 5px 8px; }
+  .sumRow button { padding: 5px 10px; font-size: 13px; white-space: nowrap; } .sumRow b { flex: 1 1 0; font-weight: 500; }
+  .sumRow time { font: 400 12px var(--mono); color: var(--muted); white-space: nowrap; }
+  #sumList canvas { height: 30px; border-radius: 6px; cursor: ew-resize; touch-action: none; }
+  .sumActs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } #sumBar { width: 100%; accent-color: var(--accent); }
+  #sumDlg fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; } #sumDlg fieldset[hidden] { display: none; } #sumDlg fieldset:disabled { opacity: .5; }
+  #sumMsg { color: #E2A336; } #sumDone { display: grid; gap: 10px; } #sumDlg button:disabled { opacity: .5; cursor: default; }
+  @media (max-width: 760px) { dialog { padding: 14px; } .sumGrid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .sumView { position: static; } .sumView > div:first-child { height: 38vh; } .sumOpts { grid-template-columns: 1fr 1fr; } .sumOpts > :last-child { grid-column: 1 / -1; }
+    .sumRow { flex-wrap: wrap; } .sumRow select, .sumRow b { flex: 1 1 100%; } }
 </style>
+<meta name="brand" content="{{BRAND}}" data-site="{{SITE}}">
 </head>
 <body>
 <header>
   <h1>Sesiones grabadas</h1>
   <select id="sessions" aria-label="Sesión"></select>
+  <button id="sumOpen" hidden title="Vídeo de 30 o 60 segundos con lo más intenso de cada tema">Crear resumen</button>
   <a id="lights" hidden style="color:var(--accent)">Ver con luces</a>
   <span id="info"></span>
 </header>
@@ -241,11 +275,42 @@
     </table>
   </section>
 </main>
+<dialog id="sumDlg" aria-labelledby="sumTitle">
+  <div class="sumHead"><h2 id="sumTitle">Resumen de la sesión</h2><button id="sumClose">Cerrar</button></div>
+  <div class="sumGrid">
+    <div class="sumView">
+      <div><canvas id="sumCanvas"></canvas><video id="sumVideo" controls playsinline hidden></video></div>
+      <div class="sumActs" id="sumMakeRow"><button id="sumPlay" disabled>Ver el resumen</button><button class="primary" id="sumMake" disabled>Crear vídeo</button><button id="sumCancel" hidden>Cancelar</button><small>Se hace en tu navegador: deja esta pestaña a la vista hasta que acabe.</small></div>
+      <progress id="sumBar" max="1" value="0" hidden></progress>
+      <p id="sumMsg" role="alert" hidden></p>
+    </div>
+    <div class="sumForm">
+      <fieldset id="sumEdit">
+        <div class="sumOpts">
+          <div>Duración<div class="seg" role="radiogroup" aria-label="Duración"><label><input type="radio" name="sumLen" value="30" checked><span>30 s</span></label><label><input type="radio" name="sumLen" value="60"><span>60 s</span></label></div></div>
+          <div>Mínimo por tema<div class="seg" role="radiogroup" aria-label="Mínimo por tema"><label><input type="radio" name="sumMin" value="5" checked><span>5 s</span></label><label><input type="radio" name="sumMin" value="10"><span>10 s</span></label></div></div>
+          <div>Formato<div class="seg" role="radiogroup" aria-label="Formato"><label><input type="radio" name="sumShape" value="story" checked><span>Vertical</span></label><label><input type="radio" name="sumShape" value="square"><span>Cuadrado</span></label><label><input type="radio" name="sumShape" value="wide"><span>Horizontal</span></label></div></div>
+        </div>
+        <small id="sumInfo"></small>
+        <ol id="sumList"></ol>
+        <div class="sumActs"><button id="sumAdd">Añadir otro tema</button><button id="sumAuto">Volver al automático</button></div>
+      </fieldset>
+      <div id="sumDone" hidden>
+        <p id="sumSize" class="hint"></p>
+        <div class="sumActs"><button class="primary" id="sumSave">Descargar</button><button id="sumShare">Compartir…</button><button id="sumAgain">Retocarlo</button></div>
+        <div class="sumActs" id="sumNets"><button data-net="instagram">Instagram</button><button data-net="tiktok">TikTok</button><button data-net="whatsapp">WhatsApp</button><button data-net="x">X</button><button data-net="facebook">Facebook</button><button id="sumCopy">Copiar texto</button></div>
+        <small id="sumHow"></small>
+        <small>Si la música no es tuya, la red social puede silenciar el vídeo.</small>
+      </div>
+    </div>
+  </div>
+</dialog>
 <script>
 "use strict";
 // URLs relativas: la misma página sirve en el PC (/) y en la nube (/r/ y /s/<enlace>/).
 const $ = (id) => document.getElementById(id);
 const audio = $("audio");
+const WANT_SUMMARY = new URLSearchParams(location.search).has("resumen");
 const PREROLL = {transition: 6, cut: 3, swap: 4, load: 1, loop: 3, beatfx: 3, colorfx: 3};
 const SPANS = ["loop", "beatfx", "colorfx"];   // marcas con duración (inicio → fin) además de las transiciones
 let S = null;            // sesión cargada
@@ -332,6 +397,8 @@ function trackFor(id, deck, t) {
 // Marcas con duración activas en t (loops, Beat FX, Color FX)
 const spansAt = (kind, t) => events.filter((e) => e.kind === kind && e.t <= t && e.end >= t);
 
+const SUMS = new Set();  // sesiones propias con audio: se les puede hacer el resumen
+let LOADED = null;       // id de la sesión que ya está cargada del todo
 const LIGHTS = {};      // en la web, las sesiones propias que se pueden ver con luces en Mixlight
 async function loadList() {
   const res = await fetch("api/sessions");
@@ -339,7 +406,7 @@ async function loadList() {
   const list = await res.json();
   const sel = $("sessions");
   sel.innerHTML = "";
-  for (const s of list) if (s.lights_url) LIGHTS[s.id] = s.lights_url;
+  for (const s of list) { if (s.lights_url) LIGHTS[s.id] = s.lights_url; if (s.can_summary) SUMS.add(s.id); }
   if (!list.length) { $("empty").hidden = false; return; }
   for (const s of list) {
     const o = document.createElement("option");
@@ -355,6 +422,7 @@ async function loadList() {
 }
 
 async function loadSession(id) {
+  LOADED = null; $("sumOpen").hidden = true;
   const res = await fetch(`api/session/${encodeURIComponent(id)}`);
   if (!res.ok) throw new Error(((await res.json().catch(() => ({}))).error) || res.status);
   S = await res.json();
@@ -394,6 +462,8 @@ async function loadSession(id) {
   renderTracklist();
   $("player").hidden = false; $("listCard").hidden = false;
   draw(); renderList();
+  LOADED = id; $("sumOpen").hidden = !SUMS.has(id);
+  document.dispatchEvent(new Event("sessionloaded"));
 }
 
 function parseMixer(m) {
@@ -1091,7 +1161,7 @@ for (const cb of document.querySelectorAll(".legend input")) cb.onchange = () =>
   show[cb.dataset.kind] = cb.checked; renderList(); draw();
 };
 document.addEventListener("keydown", (ev) => {
-  if (ev.target.tagName === "SELECT") return;
+  if (ev.target.tagName === "SELECT" || $("sumDlg").open) return;
   const k = ev.key;
   if (k === " ") { ev.preventDefault(); $("play").click(); }
   else if (k === "ArrowLeft") seek(now() - 5, false);
@@ -1106,6 +1176,247 @@ for (const ev of ["play", "pause", "seeked"]) audio.addEventListener(ev, draw);
 window.addEventListener("resize", draw);
 (function tick() { if (S && hasAudio() && !audio.paused) draw(); requestAnimationFrame(tick); })();
 loadList().catch((e) => { $("empty").hidden = false; $("empty").textContent = "No se pudo cargar: " + dataText(e.message || String(e)); });
+</script>
+<script type="module">
+// Resumen de la sesión en vídeo: sale montado solo y aquí se retoca, se crea y se comparte.
+import { arrange, autoPick, buildReel, drawFrame, fit, maxClips, RATE, songsOf, usable } from "/review/summary.js";
+import { makeVideo, SHARE_MAX, videoSupport } from "/review/video.js";
+
+const dlg = $("sumDlg"), cv = $("sumCanvas"), g = cv.getContext("2d"), FPS = 30;
+const SIZES = {story: [1080, 1920], square: [1080, 1080], wide: [1920, 1080]};
+const META = document.querySelector("meta[name=brand]"), INFO = {brand: META.content, site: META.dataset.site, name: ""};
+const opt = (n) => dlg.querySelector(`[name=${n}]:checked`).value;
+const total = () => Number(opt("sumLen")), min = () => Number(opt("sumMin"));
+const touch = matchMedia("(pointer: coarse)").matches;
+let map = null, mapOf = null, picks = [], clips = [], reel = null, turn = 0, timer = 0, raf = 0;
+let ac = null, src = null, t0Play = 0, playTo = 0, job = null, blob = null, url = null, link = null;
+const parts = new Map();                              // trozos de audio ya pedidos
+
+const say = (m) => { $("sumMsg").textContent = m || ""; $("sumMsg").hidden = !m; };
+const songName = (s) => [s.artist, s.title].filter(Boolean).join(" – ");
+
+function readSession() {
+  if (mapOf === LOADED) return;
+  const marks = TL.map((e) => ({t: e.t, name: e.name.trim()}));
+  map = songsOf({duration, mix: MIX, peaks, peaksPerS, at: mixInterp, track: trackOnDeck, pos: deckPosAt, audible, marks});
+  mapOf = LOADED; parts.clear();
+  const d = new Date(S.started_at);
+  INFO.name = S.name || S.source || (isNaN(d) ? "" : d.toLocaleDateString(document.documentElement.lang, {day: "numeric", month: "long", year: "numeric"}));
+}
+
+function load(from, len) {                            // audio de un trozo, a 48 kHz
+  const key = `${from.toFixed(2)}+${len.toFixed(2)}`;
+  if (!parts.has(key)) {
+    const p = (async () => {
+      const r = await fetch(`clip/${encodeURIComponent(LOADED)}?start=${from.toFixed(3)}&length=${len.toFixed(3)}`);
+      if (!r.ok) throw new Error(dataText((await r.json().catch(() => ({}))).error) || r.status);
+      return new OfflineAudioContext(2, 1, RATE).decodeAudioData(await r.arrayBuffer());
+    })();
+    parts.set(key, p); p.catch(() => parts.delete(key));
+    if (parts.size > 40) parts.delete(parts.keys().next().value);
+  }
+  return parts.get(key);
+}
+
+function auto() { picks = autoPick(map, total(), min()); change(); }
+function change(redraw = true) {                      // algo ha cambiado: se vuelve a montar
+  stop();
+  clips = arrange(map, picks, total());
+  reel = null; $("sumPlay").disabled = $("sumMake").disabled = true; say("");
+  if (redraw) list(); else list.bars();
+  const mine = ++turn;
+  clearTimeout(timer);
+  timer = setTimeout(async () => {
+    try {
+      const made = await buildReel(clips, total(), load);
+      if (mine !== turn || !dlg.open) return;
+      reel = made; $("sumPlay").disabled = $("sumMake").disabled = false; frame(preview());
+    } catch (e) { if (mine === turn) say(`No se pudo leer el audio: ${e.message}`); }
+  }, redraw ? 0 : 350);
+}
+const preview = () => reel ? Math.min(1.2, reel.seconds / 2) : 0;
+
+function list() {
+  const ol = $("sumList"), used = new Set(picks.map((p) => p.song.key)), songs = usable(map, min()), free = songs.filter((s) => !used.has(s.key));
+  ol.replaceChildren(...clips.map((c, i) => {
+    const li = document.createElement("li"), pick = picks[i];
+    li.innerHTML = `<div class="sumRow">${songName(c.song) ? '<select aria-label="Tema"></select>' : `<b>Trozo ${i + 1}</b>`}<time></time>
+      <button data-do="play" title="Escuchar este trozo" aria-label="Escuchar este trozo">▶</button><button data-do="next" title="Prueba con otro momento intenso del mismo tema">Otra parte</button><button data-do="del">Quitar</button></div>
+      <canvas tabindex="0" role="slider" aria-label="Trozo del tema" title="Arrastra para mover el trozo"></canvas>`;
+    const sel = li.querySelector("select");
+    if (sel) {
+      const all = songs.filter((s) => s === c.song || !used.has(s.key));
+      sel.replaceChildren(...all.map((s) => new Option(songName(s), s.key, false, s === c.song)));
+      sel.onchange = () => { picks[i] = {song: all.find((s) => s.key === sel.value), start: null, alt: 0}; sort(); change(); };
+    }
+    li.querySelector("[data-do=play]").onclick = () => reel && play(reel.clips[i].from, reel.clips[i].to);
+    li.querySelector("[data-do=next]").onclick = () => { pick.alt = pick.start == null ? pick.alt + 1 : pick.alt; pick.start = null; change(); };
+    const del = li.querySelector("[data-do=del]");
+    del.disabled = picks.length < 2;
+    del.onclick = () => { picks.splice(i, 1); change(); };
+    drag(li.querySelector("canvas"), i);
+    return li;
+  }));
+  $("sumAdd").disabled = !free.length || picks.length >= maxClips(total(), min());
+  $("sumInfo").textContent = songs.length > picks.length ? `Los ${picks.length} temas más intensos de los ${songs.length} de la sesión. Arrastra el recuadro para mover cada trozo.` : "Lo más intenso de cada tema. Arrastra el recuadro para mover cada trozo.";
+  list.bars();
+}
+const sort = () => picks.sort((a, b) => a.song.segs[0][0] - b.song.segs[0][0]);
+const span = (s) => [s.segs[0][0], s.segs[s.segs.length - 1][1]];
+list.bars = () => [...$("sumList").children].forEach((li, i) => {   // la fuerza del tema y el trozo elegido
+  const c = li.querySelector("canvas"), [q, W, H] = setup(c), clip = clips[i], [a, b] = span(clip.song), x = (t) => (t - a) / (b - a) * W;
+  q.clearRect(0, 0, W, H);
+  for (let px = 0; px < W; px += 3) {
+    const t = a + px / W * (b - a), here = clip.song.segs.some(([p, r]) => t >= p && t < r), v = map.E[Math.floor(t * 4)] || 0;
+    q.fillStyle = !here ? "#1D1D22" : t >= clip.start && t < clip.start + clip.len ? css("--accent") : "#4A4A54";
+    q.fillRect(px, H - Math.max(2, v * (H - 4)), 2, H);
+  }
+  q.strokeStyle = "#F2F2F4"; q.lineWidth = 2; q.strokeRect(x(clip.start) + 1, 1, Math.max(5, x(clip.start + clip.len) - x(clip.start) - 2), H - 2);
+  li.querySelector("time").textContent = `${fmt(clip.start)} · ${secs(clip.len)}`;
+  c.setAttribute("aria-valuemin", Math.round(a)); c.setAttribute("aria-valuemax", Math.round(b - clip.len)); c.setAttribute("aria-valuenow", Math.round(clip.start));
+});
+function move(i, t) { picks[i].start = fit(clips[i].song, t, clips[i].len); change(false); }
+function drag(c, i) {
+  let off = null;
+  const at = (ev) => { const r = c.getBoundingClientRect(), [a, b] = span(clips[i].song); return a + (ev.clientX - r.left) / r.width * (b - a); };
+  c.addEventListener("pointerdown", (ev) => {
+    if (job) return;
+    const t = at(ev), k = clips[i];
+    off = t >= k.start && t <= k.start + k.len ? t - k.start : k.len / 2;
+    c.setPointerCapture(ev.pointerId); move(i, t - off);
+  });
+  c.addEventListener("pointermove", (ev) => { if (off != null) move(i, at(ev) - off); });
+  for (const e of ["pointerup", "pointercancel"]) c.addEventListener(e, () => { off = null; });
+  c.addEventListener("keydown", (ev) => {
+    const d = {ArrowLeft: -1, ArrowRight: 1, PageDown: -10, PageUp: 10}[ev.key];
+    if (d && !job) { ev.preventDefault(); move(i, clips[i].start + d); }
+  });
+}
+
+// --- vista previa con sonido
+function frame(t) {
+  if (reel) drawFrame(g, cv.width, cv.height, t, reel, INFO);
+  else { g.fillStyle = "#0D0D0F"; g.fillRect(0, 0, cv.width, cv.height); }
+}
+function size() { const [w, h] = SIZES[opt("sumShape")]; cv.width = w / 2; cv.height = h / 2; frame(preview()); }
+function stop() {
+  cancelAnimationFrame(raf);
+  if (src) { src.onended = null; src.stop(); src = null; }
+  $("sumPlay").textContent = "Ver el resumen";
+  for (const li of $("sumList").children) li.classList.remove("on");
+}
+function play(from, to) {
+  stop();
+  ac = ac || new AudioContext({sampleRate: RATE}); ac.resume();
+  const b = ac.createBuffer(2, reel.L.length, RATE);
+  b.copyToChannel(reel.L, 0); b.copyToChannel(reel.R, 1);
+  src = ac.createBufferSource(); src.buffer = b; src.connect(ac.destination);
+  t0Play = ac.currentTime + 0.05 - from; playTo = to;
+  src.start(ac.currentTime + 0.05, from, to - from);
+  $("sumPlay").textContent = "Parar";
+  (function tick() {
+    const t = ac.currentTime - t0Play;
+    if (!src || t >= playTo) { stop(); return; }
+    frame(Math.max(from, t));
+    [...$("sumList").children].forEach((li, i) => li.classList.toggle("on", t >= reel.clips[i].from && t < reel.clips[i].to));
+    raf = requestAnimationFrame(tick);
+  })();
+}
+
+// --- crear el vídeo
+function busy() {
+  $("sumEdit").disabled = !!job; $("sumEdit").hidden = !!blob;
+  $("sumMakeRow").hidden = !!blob; $("sumMake").hidden = !!job; $("sumCancel").hidden = $("sumBar").hidden = !job;
+  cv.hidden = !!blob; $("sumVideo").hidden = $("sumDone").hidden = !blob; $("sumPlay").hidden = !!blob || !!job;
+}
+async function make() {
+  stop(); say("");
+  const [w, h] = SIZES[opt("sumShape")], mine = reel;
+  job = new AbortController(); $("sumBar").value = 0; busy();
+  try {
+    const how = await videoSupport(w, h, true, FPS, mine.seconds);
+    if (!how) throw new Error("este navegador no puede crear vídeos. Prueba con Chrome o Edge actualizados");
+    const out = document.createElement("canvas"), c = out.getContext("2d", {alpha: false});
+    out.width = w; out.height = h;
+    blob = await makeVideo({how, w, h, fps: FPS, seconds: mine.seconds, audio: mine, signal: job.signal,
+      onProgress: (p) => { $("sumBar").value = p; }, draw: (_i, t) => { drawFrame(c, w, h, t, mine, INFO); return out; }});
+    if (url) URL.revokeObjectURL(url);
+    url = URL.createObjectURL(blob);
+    $("sumVideo").src = url;
+    $("sumSize").textContent = `MP4 · ${w} × ${h} · ${Math.round(mine.seconds)} s · ${num1(blob.size / 1e6)} MB`;
+    $("sumShare").hidden = !canShare();
+    $("sumHow").textContent = touch && canShare() ? "Cada botón abre el menú de compartir de tu móvil con el vídeo ya puesto: elige ahí la aplicación." : "Las redes no dejan abrir una publicación con el vídeo ya puesto: cada botón lo descarga, copia el texto y abre la red para que lo subas.";
+  } catch (e) { if (e.name !== "AbortError") say(`No se pudo crear el vídeo: ${e.message}`); }
+  job = null; busy();
+}
+
+// --- compartir
+const slug = (x) => x.normalize("NFD").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60).toLowerCase();
+const fileName = () => `${slug(`${INFO.brand}-${INFO.name}`)}-${document.documentElement.lang === "en" ? "highlights" : "resumen"}.mp4`;
+const file = () => new File([blob], fileName(), {type: "video/mp4"});
+function canShare() { try { return blob.size <= SHARE_MAX && !!navigator.canShare && navigator.canShare({files: [file()]}); } catch (_) { return false; } }
+const linkText = () => link || (S && S.published_url) || INFO.site;
+function postText() {
+  const names = reel.clips.map((c) => songName(c.song)).filter(Boolean);
+  return [INFO.name, ...names.map((n, i) => `${i + 1}. ${n}`), "", linkText()].join("\n");
+}
+function save() { const a = document.createElement("a"); a.href = url; a.download = fileName(); a.click(); }
+async function copy(text) { try { await navigator.clipboard.writeText(text); return true; } catch (_) { return false; } }
+async function shareFile() {
+  say("");
+  const files = [file()], withText = {files, text: postText()};
+  try { await navigator.share(navigator.canShare(withText) ? withText : {files}); }
+  catch (e) { if (e.name !== "AbortError") say(`No se pudo compartir (${e.message || e.name}). Descárgalo y súbelo tú.`); }
+}
+const NETS = {
+  instagram: () => "https://www.instagram.com/", tiktok: () => "https://www.tiktok.com/upload", facebook: () => "https://www.facebook.com/",
+  whatsapp: () => "https://api.whatsapp.com/send?text=" + encodeURIComponent(postText()),
+  x: () => "https://x.com/intent/post?text=" + encodeURIComponent(`${INFO.name}\n${linkText()}`),
+};
+$("sumNets").onclick = (ev) => {
+  const net = ev.target.dataset.net;
+  if (!net) return;
+  if (touch && canShare()) { shareFile(); return; }
+  copy(postText());
+  window.open(NETS[net](), "_blank", "noopener");
+  save();
+  say(`Vídeo descargado y texto copiado: súbelo en la pestaña de ${ev.target.textContent}.`);
+};
+$("sumCopy").onclick = async () => say((await copy(postText())) ? "Texto copiado, con los temas del resumen." : "No se pudo copiar el texto.");
+$("sumShare").onclick = shareFile;
+$("sumSave").onclick = save;
+$("sumAgain").onclick = () => { $("sumVideo").pause(); $("sumVideo").removeAttribute("src"); blob = null; say(""); busy(); frame(preview()); list.bars(); };
+
+// --- abrir y cerrar
+async function open() {
+  if (!SUMS.has(LOADED) || dlg.open) return;
+  audio.pause();
+  blob = null; job = null; link = null; say(""); busy();
+  dlg.showModal();
+  readSession(); size(); auto();
+  const id = LOADED;
+  if (location.pathname.endsWith("/r/")) fetch(`/api/v1/sessions/${encodeURIComponent(id)}/share`).then((r) => r.json()).then((d) => { if (id === LOADED) link = d.share && d.share.url; }).catch(() => {});
+  try { await Promise.all(["500 30px Geist", "600 30px Geist", '400 30px "Geist Mono"', '500 30px "Geist Mono"'].map((f) => document.fonts.load(f))); } catch (_) { /* las del sistema */ }
+  if (dlg.open && !src && !job) frame(preview());
+}
+$("sumOpen").onclick = open;
+$("sumClose").onclick = () => dlg.close();
+dlg.addEventListener("close", () => { if (job) job.abort(); turn++; clearTimeout(timer); stop(); blob = null; $("sumVideo").pause(); $("sumVideo").removeAttribute("src"); });
+$("sumPlay").onclick = () => src ? (stop(), frame(preview())) : play(0, reel.seconds);
+$("sumMake").onclick = make;
+$("sumCancel").onclick = () => job && job.abort();
+$("sumAuto").onclick = auto;
+$("sumAdd").onclick = () => {
+  const used = new Set(picks.map((p) => p.song.key)), rest = {...map, songs: map.songs.filter((s) => !used.has(s.key))};
+  const [best] = autoPick(rest, min(), min());
+  if (best) { picks.push(best); sort(); change(); }
+};
+for (const el of dlg.querySelectorAll("[name=sumLen], [name=sumMin]")) el.onchange = auto;
+for (const el of dlg.querySelectorAll("[name=sumShape]")) el.onchange = size;
+// ?resumen=1: desde el Histórico de la app o «Mi cuenta», directo al resumen
+let direct = WANT_SUMMARY;
+const go = () => { if (direct && LOADED) { direct = false; open(); } };
+document.addEventListener("sessionloaded", go); go();
 </script>
 </body>
 </html>

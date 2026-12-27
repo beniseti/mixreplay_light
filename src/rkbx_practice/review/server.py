@@ -8,6 +8,8 @@ Solo biblioteca estándar. Escucha en 127.0.0.1 (solo este PC):
 - ``/audio/<id>``             audio, con peticiones por rangos (para saltar a cualquier punto)
 - ``/peaks/<id>``             forma de onda resumida (1 byte por pico)
 - ``/mixer/<id>``             faders y EQ de cada deck en el tiempo
+- ``/clip/<id>?start=&length=`` un trozo del audio en WAV (para montar el resumen en vídeo)
+- ``/review/<archivo>.js``    módulos de la página (resumen y vídeo)
 
 `<id>` es el nombre base de los archivos (``session-20261126-213000``); solo se sirven archivos
 del histórico con ese nombre.
@@ -22,7 +24,9 @@ import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
+
+from ..branding import APP_NAME
 
 log = logging.getLogger(__name__)
 
@@ -31,12 +35,14 @@ PAGE_EN = Path(__file__).with_name("review.en.json")   # parejas español → in
 ID_RE = re.compile(r"^session-[0-9A-Za-z_-]+$")
 AUDIO_TYPES = {".flac": "audio/flac", ".wav": "audio/wav", ".ogg": "audio/ogg", ".mp3": "audio/mpeg"}
 CHUNK = 256 * 1024
+SCRIPTS = ("summary.js", "video.js")    # la nube sirve los mismos en /review/
+MAX_CLIP_S = 70.0                       # un tema puede llenar los 60 s del resumen, y se busca el golpe a los lados
 
 
 def page_html(language: str = "es") -> bytes:
     """La página en el idioma de la app (``ui.language``). Misma traducción que en la nube:
     parejas de ``review.en.json`` aplicadas de la más larga a la más corta."""
-    html = PAGE.read_text(encoding="utf-8")
+    html = PAGE.read_text(encoding="utf-8").replace("{{BRAND}}", APP_NAME).replace("{{SITE}}", "mixreplay.com")
     if language == "en" and PAGE_EN.is_file():
         try:
             pairs = json.loads(PAGE_EN.read_text(encoding="utf-8"))
@@ -69,6 +75,7 @@ def session_list(history_dir: Path) -> list[dict]:
             "tracks": len(data.get("tracks", [])),
             "transitions": len(data.get("transitions", [])),
             "has_audio": bool(audio.get("file") and (history_dir / audio["file"]).exists()),
+            "can_summary": bool(audio.get("file") and (history_dir / audio["file"]).exists()),
             "duration_s": audio.get("duration_s"),
         })
     return out
@@ -163,6 +170,21 @@ class _Handler(BaseHTTPRequestHandler):
         except (ConnectionError, OSError):
             pass   # el navegador corta la descarga al saltar a otro punto: normal
 
+    def _clip(self, sid: str) -> None:
+        from ..audio.clip import wav_clip
+        path = self._file_for(sid, "file")
+        if path is None:
+            self._json({"error": "sin audio"}, 404)
+            return
+        q = parse_qs(urlparse(self.path).query)
+        try:
+            body = wav_clip(path, float(q.get("start", ["0"])[0]), float(q.get("length", ["10"])[0]), MAX_CLIP_S)
+        except Exception as exc:  # noqa: BLE001 - falta soundfile, archivo dañado, números no válidos…
+            log.warning("No se pudo leer un trozo de %s: %s", path.name, exc)
+            self._json({"error": str(exc)}, 422)
+            return
+        self._send(200, body, "audio/wav")
+
     # -- rutas -------------------------------------------------------
     def do_HEAD(self):  # noqa: N802
         self.do_GET()
@@ -197,6 +219,10 @@ class _Handler(BaseHTTPRequestHandler):
                     self._send(404, b"", "application/octet-stream")
                 else:
                     self._send(200, p.read_bytes(), "application/octet-stream")
+            elif len(parts) == 2 and parts[0] == "review" and parts[1] in SCRIPTS:
+                self._send(200, PAGE.with_name(parts[1]).read_bytes(), "text/javascript; charset=utf-8")
+            elif len(parts) == 2 and parts[0] == "clip":
+                self._clip(parts[1])
             else:
                 self._send(404, b"no encontrado", "text/plain")
         except (ConnectionError, OSError):

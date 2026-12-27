@@ -248,7 +248,7 @@ class HistoryDialog(QDialog):
         self.tracklist_btn.clicked.connect(self._copy_tracklist)
         row.addWidget(self.tracklist_btn)
         share_btn = QPushButton(tr("📤 Compartir…"))
-        share_btn.setToolTip(tr("Publicar en SoundCloud o Mixcloud y compartir en Instagram, Facebook o X"))
+        share_btn.setToolTip(tr("Resumen en vídeo para redes, publicar en SoundCloud o Mixcloud y compartir en Instagram, Facebook o X"))
         share_btn.clicked.connect(self._share)
         row.addWidget(share_btn)
         rename_btn = QPushButton(tr("✏ Renombrar"))
@@ -308,7 +308,7 @@ class HistoryDialog(QDialog):
         if item is None:
             return
         from .share_dialog import ShareDialog
-        ShareDialog(item.data(Qt.UserRole), self.cfg.cloud.url, self).exec()
+        ShareDialog(item.data(Qt.UserRole), self.cfg.cloud.url, self, open_review=self._open_review).exec()
 
     def _rename(self) -> None:
         item = self.list.currentItem()

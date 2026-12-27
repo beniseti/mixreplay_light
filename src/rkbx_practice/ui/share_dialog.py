@@ -35,8 +35,9 @@ def _wrap(text: str) -> QLabel:
 
 
 class ShareDialog(QDialog):
-    def __init__(self, json_path, site: str | None = None, parent=None):
+    def __init__(self, json_path, site: str | None = None, parent=None, open_review=None):
         super().__init__(parent)
+        self._open_review = open_review       # arranca la página de revisión y devuelve su dirección
         self.path = Path(json_path)
         self.data = json.loads(self.path.read_text(encoding="utf-8"))
         self.site = (site or share.SITE).rstrip("/")
@@ -48,6 +49,14 @@ class ShareDialog(QDialog):
             lay.setContentsMargins(20, 18, 20, 16)
             lay.addWidget(neon.kicker(tr("Compartir"), "kickerCyan"))
             lay.addWidget(neon.title(share.session_name(self.data), 14))
+
+        if open_review is not None and (self.data.get("audio") or {}).get("file"):
+            lay.addWidget(_wrap(tr("<b>Resumen en vídeo</b> de 30 o 60 segundos con lo más intenso de tus temas, para "
+                                   "historias y redes. Sale montado solo y lo puedes retocar en el navegador.")))
+            b = QPushButton(tr("Crear resumen"))
+            b.setProperty("role", "primary")
+            b.clicked.connect(self._summary)
+            lay.addWidget(b)
 
         lay.addWidget(_wrap(tr("<b>1. Publica el audio</b> en SoundCloud o Mixcloud. Se copia la "
                                 "descripción con la tracklist y se abren su página de subida y la carpeta "
@@ -95,6 +104,12 @@ class ShareDialog(QDialog):
             self.path.write_text(json.dumps(stored, ensure_ascii=False, indent=2), encoding="utf-8")
         except OSError:
             pass
+
+    def _summary(self) -> None:
+        try:
+            webbrowser.open(f"{self._open_review()}?s={self.path.stem}&resumen=1")
+        except OSError as exc:
+            self.msg.setText(tr("No se pudo abrir la página de revisión: {error}", error=exc))
 
     def _publish(self, key: str) -> None:
         QApplication.clipboard().setText(share.description(self.data, self.site))

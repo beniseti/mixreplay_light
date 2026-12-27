@@ -164,6 +164,11 @@ cada uno en el punto que suena (0 % = cortado, 50 % = centro, 100 % = máximo). 
 indica si hubo **choque de graves** (los graves de los dos decks sonando a la vez) y con qué EQ
 entró el tema nuevo.
 
+**Resumen en vídeo**: el botón **Crear resumen** de esa página (también en Histórico → Compartir… y en
+«Mi cuenta») monta solo un vídeo de 30 o 60 segundos con lo más intenso de tus temas, 5 o 10 s de cada
+uno como poco. Después se puede mover, cambiar o quitar cada trozo, y compartirlo en Instagram, TikTok,
+WhatsApp, X y Facebook. Se hace en el navegador (Chrome o Edge actualizados).
+
 ## Cuenta y nube
 
 **Para usar la app hace falta una cuenta** (gratis) en el servidor de `cloud.url`, con el correo

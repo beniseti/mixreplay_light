@@ -22,6 +22,8 @@ import logging
 import mimetypes
 from pathlib import Path
 
+from rkbx_practice.audio.clip import wav_clip
+
 from .analysis import analysis_to_dict
 from .show import LightShow, Scene, SceneLibrary
 
@@ -71,21 +73,6 @@ def parse_show(track_id: str, body: bytes) -> LightShow:
         if c.end <= c.start:
             raise ValueError("un trozo acaba antes de empezar")
     return show
-
-
-def wav_clip(path: Path, start_s: float, length_s: float) -> bytes:
-    """Trozo del audio en WAV de 16 bits (60 s como mucho). El mismo de `cloud/rkbx_cloud/clip.py`."""
-    import io
-    import soundfile as sf
-    with sf.SoundFile(str(path)) as f:
-        f.seek(min(f.frames, int(max(0.0, start_s) * f.samplerate)))
-        data = f.read(int(max(0.0, min(length_s, 60.0)) * f.samplerate), dtype="int16", always_2d=True)[:, :2]
-        rate = f.samplerate
-    if not len(data):
-        raise ValueError("ahí no hay audio")
-    out = io.BytesIO()
-    sf.write(out, data, rate, format="WAV", subtype="PCM_16")
-    return out.getvalue()
 
 
 class EditorApi:
