@@ -2,7 +2,7 @@
 
 - El alumno sube sus sesiones como siempre y el profesor las abre en la misma página de revisión, con el análisis
   mientras suenan, y deja notas en el segundo exacto (:class:`~.db.SessionNote`).
-- **Se paga por alumno y mes** (``PRICE_ACADEMY_EUR``: 2,49 € con IVA, sin mínimo, y más barato desde 10, 20 y 50
+- **Se paga por alumno y mes** (``PRICE_ACADEMY_EUR``: 3 € con IVA, sin mínimo, y más barato desde 15 y 30
   alumnos; decisión del usuario): quien la gestiona elige las plazas y paga en Paddle con una sola suscripción cuya
   cantidad son las plazas, con el precio de su tramo. El aviso de Paddle crea la academia (:func:`apply_subscription`) y, mientras se pague, sigue activa.
 - Un administrador puede además activar una a mano en ``/admin#academies`` (plazas, plan y fecha de fin); el panel

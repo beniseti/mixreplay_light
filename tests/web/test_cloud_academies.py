@@ -258,7 +258,7 @@ def test_admin_panel(web):
 
 
 # ------------------------------------------------------------ pago con Paddle
-IDS = {1: "pri_a1", 10: "pri_a10", 20: "pri_a20", 50: "pri_a50"}
+IDS = {1: "pri_a1", 15: "pri_a15", 30: "pri_a30"}
 
 
 @pytest.fixture
@@ -266,7 +266,7 @@ def shop(tmp_path):
     return Web(tmp_path, paddle_env="production", paddle_client_token="live_x", paddle_api_key="k", paddle_price_academy=IDS)
 
 
-def paid(web, c, seats, status="active", at="2026-12-28T10:00:00Z", name="Escuela Sur", sub="sub_ac", price="pri_a10", **kw):
+def paid(web, c, seats, status="active", at="2026-12-28T10:00:00Z", name="Escuela Sur", sub="sub_ac", price="pri_a15", **kw):
     uid = c.get("/api/v1/me").json()["user_id"]
     data = {"id": sub, "status": status, "customer_id": "ctm_9", "custom_data": {"user_id": uid, "academy": name},
             "items": [{"price": {"id": price}, "quantity": seats}], "current_billing_period": {"ends_at": "2027-01-28T10:00:00Z"}} | kw
@@ -278,10 +278,10 @@ def paid(web, c, seats, status="active", at="2026-12-28T10:00:00Z", name="Escuel
 
 def test_prices_per_student(shop):
     d = shop.owner.get("/api/v1/plans").json()["academy"]
-    assert [(x["from"], x["price_eur"], x["off_pct"]) for x in d["tiers"]] == [(1, 2.49, 0), (10, 2.24, 10), (20, 1.99, 20), (50, 1.74, 30)]
+    assert [(x["from"], x["price_eur"], x["off_pct"]) for x in d["tiers"]] == [(1, 3.0, 0), (15, 2.7, 10), (30, 2.4, 20)]
     assert d["available"] and d["max_sessions"] == 10
     buy = lambda n, name="Escuela Sur": shop.owner.post(f"{A}/checkout", json={"name": name, "seats": n})  # noqa: E731
-    for n, price in ((1, "pri_a1"), (9, "pri_a1"), (10, "pri_a10"), (19, "pri_a10"), (20, "pri_a20"), (49, "pri_a20"), (50, "pri_a50"), ("500", "pri_a50")):
+    for n, price in ((1, "pri_a1"), (14, "pri_a1"), (15, "pri_a15"), (29, "pri_a15"), (30, "pri_a30"), (49, "pri_a30"), ("500", "pri_a30")):
         d = buy(n).json()
         assert (d["price_id"], d["quantity"]) == (price, int(n))
     assert d["custom_data"]["academy"] == "Escuela Sur" and d["env"] == "production"
@@ -292,9 +292,9 @@ def test_prices_per_student(shop):
 
 def test_buying_creates_the_academy(shop):
     from rkbx_cloud.plans import academy_tiers, check_pricing
-    paid(shop, shop.owner, 12)
+    paid(shop, shop.owner, 16)
     a = shop.owner.get(A).json()["academy"]
-    assert (a["name"], a["seats"], a["active"], a["paid"], a["ending"], a["role"]) == ("Escuela Sur", 12, True, True, False, "owner")
+    assert (a["name"], a["seats"], a["active"], a["paid"], a["ending"], a["role"]) == ("Escuela Sur", 16, True, True, False, "owner")
     me = shop.owner.get("/api/v1/me").json()
     assert me["plan"] == "free" and me["subscription"] is None                    # su cuenta sigue con su plan
     marta = shop.person("marta@example.com")
@@ -303,13 +303,13 @@ def test_buying_creates_the_academy(shop):
     assert shop.owner.post(f"{A}/checkout", json={"name": "Otra", "seats": 3}).status_code == 409      # ya está activa
     assert marta.post(f"{A}/checkout", json={"name": "Otra", "seats": 3}).status_code == 409           # es alumna de otra
     m = shop.boss.get("/api/v1/admin/metrics").json()
-    assert m["mrr_eur"] == round(12 * 2.24, 2) and m["academies"] == 1
+    assert m["mrr_eur"] == round(16 * 2.70, 2) and m["academies"] == 1
     row, = shop.boss.get(ADMIN).json()["academies"]
     assert row["paid"] and shop.boss.post(f"{ADMIN}/{row['id']}", json={"seats": 99}).status_code == 409
     # cancelada: sigue hasta el final del periodo y luego se acaba para todos
-    paid(shop, shop.owner, 12, at="2026-12-29T10:00:00Z", scheduled_change={"action": "cancel"})
+    paid(shop, shop.owner, 16, at="2026-12-29T10:00:00Z", scheduled_change={"action": "cancel"})
     assert shop.owner.get(A).json()["academy"]["ending"] and marta.get("/api/v1/me").json()["plan"] == "normal"
-    paid(shop, shop.owner, 12, "canceled", at="2027-01-28T10:00:00Z")
+    paid(shop, shop.owner, 16, "canceled", at="2027-01-28T10:00:00Z")
     a = shop.owner.get(A).json()["academy"]
     assert not a["active"] and marta.get("/api/v1/me").json()["plan"] == "free"
     # se vuelve a contratar: la misma academia, con sus alumnos y su código
@@ -318,9 +318,9 @@ def test_buying_creates_the_academy(shop):
     a = shop.owner.get(A).json()["academy"]
     assert a["active"] and a["seats"] == 1 and [x["name"] for x in a["members"]] == ["", "Marta"]
     # un aviso atrasado de la suscripción de antes no la toca
-    paid(shop, shop.owner, 12, "canceled", at="2027-02-02T10:00:00Z")
+    paid(shop, shop.owner, 16, "canceled", at="2027-02-02T10:00:00Z")
     assert shop.owner.get(A).json()["academy"]["active"]
-    assert check_pricing(shop.app.state.settings) == [] and len(academy_tiers(shop.app.state.settings)) == 4
+    assert check_pricing(shop.app.state.settings) == [] and len(academy_tiers(shop.app.state.settings)) == 3
 
 
 def test_admin_stop_survives_paddle_notices(shop):
@@ -348,8 +348,8 @@ def test_changing_seats_moves_to_the_right_price(shop, monkeypatch):
     paid(shop, shop.owner, 3, at="2026-12-20T10:00:00Z", items=[{"price": old, "quantity": 3}])
     code = shop.owner.get(A).json()["academy"]["code"]
     assert seats(6).json()["academy"]["seats"] == 6 and calls[-1] == ("pri_viejo", 6)        # mismo tramo: conserva su precio
-    assert seats(20).json()["academy"]["seats"] == 20 and calls[-1] == ("pri_a20", 20)
-    assert seats(20).status_code == 200 and len(calls) == 2                                  # sin cambios no se llama a Paddle
+    assert seats(30).json()["academy"]["seats"] == 30 and calls[-1] == ("pri_a30", 30)
+    assert seats(30).status_code == 200 and len(calls) == 2                                  # sin cambios no se llama a Paddle
     people = [shop.person(f"a{i}@example.com") for i in range(2)]
     for i, p in enumerate(people):
         assert shop.join(p, code, f"A{i}").status_code == 200

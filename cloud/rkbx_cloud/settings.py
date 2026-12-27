@@ -23,10 +23,10 @@ def _env(name: str, default: str | None = None) -> str | None:
 
 
 def _tiers(value: str | None) -> tuple[tuple[int, float], ...]:
-    """``1:2.49,10:2.24``: desde cuántos alumnos y su precio."""
+    """``1:3,15:2.70``: desde cuántos alumnos y su precio."""
     out = tuple((int(n), float(eur)) for n, eur in (x.split(":") for x in (value or "").split(",") if x.strip()))
     if out and (out[0][0] != 1 or [n for n, _ in out] != sorted({n for n, _ in out})):
-        raise ValueError("PRICE_ACADEMY_EUR: los tramos van de menos a más y el primero empieza en 1 (1:2.49,10:2.24)")
+        raise ValueError("PRICE_ACADEMY_EUR: los tramos van de menos a más y el primero empieza en 1 (1:3,15:2.70)")
     return out
 
 
@@ -71,7 +71,7 @@ class Settings:
     price_normal_eur: float = 3.99
     price_pro_eur: float = 9.99
     # Academias: € al mes por alumno (plan Normal) según cuántos son; el precio del tramo vale para todos
-    price_academy_eur: tuple[tuple[int, float], ...] = ((1, 2.49), (10, 2.24), (20, 1.99), (50, 1.74))
+    price_academy_eur: tuple[tuple[int, float], ...] = ((1, 3.00), (15, 2.70), (30, 2.40))
 
     # Costes para comprobar que ningún plan de pago cuesta menos de lo que cuesta mantenerlo.
     # R2 estándar: 0,0185 $ desde 2027 (antes 0,015; quien ya lo tenía, desde el 15 de marzo). Paddle: 5 % + 0,50 $ por

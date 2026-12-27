@@ -54,8 +54,8 @@ generado con el motor de sesiones de la app y su biblioteca de ejemplo:
 
 ## Academias
 
-`/academias` explica la suscripción y calcula el precio: **2,49 € al mes por alumno**, 2,24 € desde 10, 1,99 € desde
-20 y 1,74 € desde 50 (`PRICE_ACADEMY_EUR`, IVA incluido). La academia paga en `/academia` con Paddle y se activa
+`/academias` explica la suscripción y calcula el precio: **3 € al mes por alumno**, 2,70 € desde 15 y 2,40 €
+desde 30 (`PRICE_ACADEMY_EUR`, IVA incluido). La academia paga en `/academia` con Paddle y se activa
 sola; ahí mismo cambia las plazas, y cancela en «Gestionar suscripción».
 
 **Para abrir el pago** hacen falta los precios en Paddle, uno por tramo: `python -m rkbx_cloud paddle setup`, copiar
