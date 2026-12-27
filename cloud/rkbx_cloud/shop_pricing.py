@@ -45,7 +45,7 @@ import copy
 import math
 from typing import Any
 
-from .print_plan import covers
+from .print_plan import covers, letters
 
 # Límites del firmware (los mismos que src/rkbx_lights/layout.py; el servidor no importa el
 # complemento de luces: un test comprueba que coinciden).
@@ -64,10 +64,10 @@ WHITE_WARN_PCT = 90       # el blanco entre el 90 y el 100 % no se nota: sin avi
 MAX_LEDS = 1000           # puntos de luz por tira
 CM_PER_LED = 5.0          # largo por defecto de un punto de luz (layout.CM_PER_LED)
 SHAPES = ("line", "vline", "arc", "circle", "corner", "rect", "zigzag", "text")
-# Texto LED (rkbx_lights/letters.py; un test comprueba que coincide): recorrido de los trazos de cada
+# Texto LED (lo escribe `python -m rkbx_lights.letters`; un test comprueba que coincide): recorrido de la tira por cada
 # carácter en unidades de rejilla (1 unidad = alto de letra / 6) y el alto de la letra impresa.
-LETTER_H_CM = 11.0
-LETTER_UNITS = {'A': 14.994, 'B': 18.781, 'C': 12.896, 'D': 11.835, 'E': 14.371, 'F': 10.079, 'G': 17.011, 'H': 12.14, 'I': 4.06, 'J': 7.892, 'K': 15.571, 'L': 7.395, 'M': 18.907, 'N': 13.153, 'O': 10.474, 'P': 12.302, 'Q': 17.923, 'R': 16.395, 'S': 14.807, 'T': 8.518, 'U': 11.255, 'V': 11.214, 'W': 17.521, 'X': 17.955, 'Y': 11.214, 'Z': 14.027, '0': 10.734, '1': 9.943, '2': 11.292, '3': 12.45, '4': 12.472, '5': 14.07, '6': 16.193, '7': 8.62, '8': 16.502, '9': 16.301, '-': 0.82, '!': 2.44, '?': 6.229, ' ': 0}
+LETTER_H_CM: float = letters()["height_cm"]
+LETTER_UNITS: dict[str, float] = letters()["units"]
 SHOP_SHAPES = SHAPES + ("path", "chain")      # dibujada (simulador) y compuesta: no están en lights.layout
 STRAIGHT = ("line", "vline")                  # las únicas con perfil de aluminio
 CM_PER_45 = 15.0          # curva de siempre: 45° en 15 cm («curva45»)
@@ -134,7 +134,9 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     # Perfil impreso en 3D, por metro (dato del usuario: 25 g cada 15 cm). Las verticales llevan además
     # la base cónica (100 g la de 160 mm, estimado con `cloud/tools/estimate_print_grams.py`).
     "printing": {"piece_cm": 15.0, "piece_grams": 25.0, "cost_per_kg": 20.0, "base_grams": 100.0,
-                 "letter_grams": 120.0, "letter_diffuser_grams": 25.0, "letter_price": None,
+                 # Letras v7 (27 diciembre 2026): medias de Bambu Studio, con los puentes y tapones que tocan a cada una.
+                 # Pesan mucho menos de lo supuesto antes (145 g); el precio de venta se dejó como estaba
+                 "letter_grams": 52.0, "letter_diffuser_grams": 5.0, "letter_price": 5.61, "letter_only_price": 6.32,
                  # Ganchos y soporte para bridas: gramos ESTIMADOS sobre sus STL (24 diciembre 2026) con
                  # `estimate_print_grams.py`, sin pesar. Uno cerca de cada extremo y uno cada `mount_every_cm`
                  "hook_grams": 3.1, "tilt15_grams": 4.3, "tilt30_grams": 6.0, "tilt45_grams": 6.9,
@@ -285,6 +287,17 @@ def _upgrade(data: dict) -> dict:
     if isinstance(pr, dict) and pr.get("sleeve_grams") == 10 and pr.get("sleeve_price") is not None:
         # el manguito pesaba 10 g; el embellecedor que lo sustituye, la mitad (27 diciembre 2026). El precio no cambia
         data = {**data, "printing": {**pr, "sleeve_grams": DEFAULT_SETTINGS["printing"]["sleeve_grams"]}}
+    pr = data.get("printing")
+    if isinstance(pr, dict) and pr.get("letter_grams") == 120 and pr.get("letter_diffuser_grams") == 25:
+        # las letras de antes de las v7 (27 diciembre 2026): cambian los gramos, no lo que paga el cliente
+        new = {k: DEFAULT_SETTINGS["printing"][k] for k in ("letter_grams", "letter_diffuser_grams")}
+        was = {k: _float(data.get(k), DEFAULT_SETTINGS[k]) for k in ("vat_pct", "default_margin_pct")}
+        cost = 145 * _float(pr.get("cost_per_kg"), DEFAULT_SETTINGS["printing"]["cost_per_kg"]) / 1000
+        extra = _float(pr.get("only_margin_pct"), DEFAULT_SETTINGS["printing"]["only_margin_pct"])
+        own = [None if pr.get(k) is None else _float(pr[k], 0.0) for k in ("margin_pct", "letter_price")]
+        for key, pct in (("letter_price", 0.0), ("letter_only_price", extra)):
+            new[key] = _r2(unit_prices(cost, *own, was, pct)[1])
+        data = {**data, "printing": {**pr, **new}}
     types = data.get("strip_types")
     gone = ("ws2811-12v-120", "ws2811-12v-144")
     if isinstance(types, list) and any(isinstance(t, dict) and t.get("id") in gone for t in types):
@@ -431,6 +444,7 @@ def validate_settings(data: Any) -> dict:
                        "only_margin_pct": number("printing.only_margin_pct", pr.get("only_margin_pct"), 0, 1000),
                        "price_per_m": number("printing.price_per_m", pr.get("price_per_m"), optional=True),
                        "letter_price": number("printing.letter_price", pr.get("letter_price"), optional=True),
+                       "letter_only_price": number("printing.letter_only_price", pr.get("letter_only_price"), optional=True),
                        "sleeve_price": number("printing.sleeve_price", pr.get("sleeve_price"), optional=True),
                        "url": link("printing.url", pr.get("url"))}
     out["psus"] = items("psus", {"volts": n(1, 48), "watts": n(1, 5000), "cost": n(),
@@ -495,13 +509,13 @@ class _Cart:
         self.s, self.lang, self.lines, self.extra_pct = settings, lang, {}, extra_pct   # extra: solo en los perfiles
 
     def add(self, key: str, label: str, unit: str, qty: float, cost: float, margin_pct=None, price=None,
-            kind: str = "part", url: str = "", own_work: bool = False):
+            kind: str = "part", url: str = "", own_work: bool = False, extra: bool = True):
         if qty <= 0:
             return
         line = self.lines.get(key)
         if line is None:
             net, gross = unit_prices(cost, margin_pct, price, self.s,
-                                     self.extra_pct if kind == "finish" else 0.0)
+                                     self.extra_pct if kind == "finish" and extra else 0.0)
             line = self.lines[key] = {"key": key, "kind": kind, "label": label, "unit": unit, "qty": 0.0,
                                       "url": url or "", "unit_cost": cost, "unit_net": net, "unit_price": _r2(gross),
                                       "own_work": own_work}
@@ -612,7 +626,7 @@ def chain_pieces(strip: dict) -> list[dict]:
     return out
 
 
-_ACCENTS = str.maketrans("ÁÀÄÂÉÈËÊÍÌÏÎÓÒÖÔÚÙÜÛÑÇ", "AAAAEEEEIIIIOOOOUUUUNC")
+_ACCENTS = str.maketrans("ÁÀÄÂÉÈËÊÍÌÏÎÓÒÖÔÚÙÜÛÇ", "AAAAEEEEIIIIOOOOUUUUC")
 
 
 def clean_text(text) -> str:
@@ -757,10 +771,11 @@ def _fill_profiles(cart: _Cart, rows: list[dict]) -> None:
     cart.add("printed_base", "Printed base for the vertical strip" if lang == "en" else
              "Base impresa de la tira vertical", "ud", sum(r["shape"] == "vline" for r in rows),
              printing["base_grams"] * per_g, printing["margin_pct"], kind="finish", url=printing.get("url"))
+    only = printing["letter_only_price"] if cart.extra_pct else None      # ya con el margen de comprar solo los perfiles
     cart.add("printed_letters", "Printed LED letters (with diffuser)" if lang == "en" else
              "Letras impresas (con difusor)", "ud", sum(r["letters"] for r in rows),
              (printing["letter_grams"] + printing["letter_diffuser_grams"]) * per_g, printing["margin_pct"],
-             printing["letter_price"], kind="finish", url=printing.get("url"))
+             printing["letter_price"] if only is None else only, kind="finish", url=printing.get("url"), extra=only is None)
     for key, qty in _mounts_of(rows, printing).items():
         cart.add("mount:" + key, MOUNTS[key][lang == "en"], "ud", qty, printing[MOUNTS[key][2]] * per_g,
                  printing["margin_pct"], kind="finish", url=printing.get("url"))

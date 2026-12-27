@@ -86,7 +86,7 @@ def test_tests_follow_the_order():
                              {"shape": "circle", "length_cm": 120, "mount": "hook"}, {"length_cm": 90, "controller": 1}],
                   "controllers": [{"mic": True}, {}]})[1]
     for word in ("Micrófono (controlador 1)", "Texto «DJ»", "encuentra las 2", "Verticales (la tira 1)", "tira 3: 3", "Aluminio de la tira 1",
-                 "Formas cerradas (la tira 3)", "Partes de la tira 1", "Soldaduras de la tira 3", '--letras "DJ"', DOC):
+                 "Formas cerradas (la tira 3)", "Partes de la tira 1", "Soldaduras de la tira 3", 'Letras («DJ»)', DOC):
         assert word in full, word
     many = sheet({"strips": [{"length_cm": 90, "controller": k} for k in range(9)], "controllers": [{}] * 9})[1]
     assert "hace falta un router" in many
@@ -115,3 +115,11 @@ def test_html_is_escaped_and_ticks():
     s, _t = sheet({"strips": [{"length_cm": 90}]}, note="<script>alert(1)</script>\nsegunda")
     html = bs.as_html(s, "Hoja <b>")
     assert "<script" not in html and "Hoja &lt;b&gt;" in html and "☐ " in html and f'<a href="{DOC}">' in html
+
+
+def test_letters_do_not_ask_for_the_bar_diffusers():
+    """Los difusores de las letras van con el perfil normal; la capa de 0,16 es solo para los «difusor B»."""
+    text = sheet({"strips": [{"shape": "text", "text": "DAVID"}]}, {"only_profiles": True})[1]
+    assert "difusores B" not in text and "difusor_B" not in text and "letras_led_v7/1_probar_primero" in text
+    text = sheet({"strips": [{"length_cm": 90}, {"shape": "text", "text": "DAVID"}]}, {"only_profiles": True})[1]
+    assert "difusores B" in text and "letras_led_v7/1_probar_primero" in text

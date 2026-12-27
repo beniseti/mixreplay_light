@@ -3,10 +3,11 @@
 Lo usa el panel de costes para decir qué hay que imprimir en cada presupuesto (``rkbx_cloud/print_plan.py``).
 Hace falta el Bambu Studio instalado (Windows) y los STL, que no están en el repositorio:
 
-    python cloud/tools/slice_print_pieces.py stl_luces/juego_actual_15cm <carpeta de las letras>
+    python cloud/tools/slice_print_pieces.py stl_luces/juego_actual_15cm stl_luces/letras_led_v7/cuerpos_negros \
+        stl_luces/letras_led_v7/difusores_04_mas_luz stl_luces/letras_led_v7/union
 
-(las letras: ``python -m rkbx_practice lights stl --letras``). Repetirlo si cambian las piezas; con ``--only
-gancho_cable,letra_A`` se rehacen solo esas y con ``--only todas``, las de esas carpetas; las demás se quedan como
+Repetirlo si cambian las piezas; con ``--only
+gancho_cable,A_cuerpo`` se rehacen solo esas y con ``--only todas``, las de esas carpetas; las demás se quedan como
 estaban. Los difusores B se laminan como pide el ``LEEME.txt`` del juego: capa de 0,16 y relleno al 100 %. No abre ventanas ni toca los perfiles del usuario: usa una carpeta
 temporal. El tiempo de las piezas pequeñas sale de una placa con dos copias: una sola tarda más, porque la
 impresora frena para que se enfríe cada capa, y en un pedido casi nunca va sola.

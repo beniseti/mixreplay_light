@@ -300,9 +300,9 @@ export function createStage(target, layout, opts = {}) {
   const point3 = (s, t, st) => { const [x, y] = stripPoint(s, t, st); return new THREE.Vector3(x, stripHeight(s, t), y); };
 
   let faces = [];                          // difusores de las letras: se pintan en cada fotograma
-  // Letras impresas: caja negra con el contorno de Archivo Black, zócalo que las une y difusor blanco
+  // Letras impresas: caja negra con el contorno de Archivo Black, puentes que las unen y difusor blanco
   // delante, que se tiñe con la luz de los píxeles de su letra. first = primer píxel de la tira en `leds`.
-  const LETTER_DEPTH = 0.02, PLINTH_H = 0.014;
+  const LETTER_DEPTH = 0.029, BRIDGE_Y = [0.016, 0.084], BRIDGE = 0.008;      // letras_led_v7
   function textGroup(s, tx, st, chosen, first) {
     const g = new THREE.Group(), black = new THREE.MeshLambertMaterial({ color: chosen ? AMBER : 0x1b1b20 });
     g.position.set(s.x * st[0], Number(s.z) || 0, s.y * st[1]);
@@ -329,9 +329,16 @@ export function createStage(target, layout, opts = {}) {
       face.geometry.setAttribute("color", new THREE.BufferAttribute(new Float32Array(pos.count * 3), 3));
       faces.push({ color: face.geometry.attributes.color, near,
                    leds: near.length ? near[0].map((_, j) => first + (s.reverse ? s.leds - 1 - (ch.a + j) : ch.a + j)) : [] });
-      const plinth = new THREE.Mesh(new THREE.BoxGeometry(ch.w, PLINTH_H, LETTER_DEPTH), black);
-      plinth.position.set(ch.u0 + ch.w / 2, -PLINTH_H / 2, 0);
-      g.add(box, face, plinth);
+      g.add(box, face);
+      // los puentes que la unen con la anterior, por detrás (el cable va dentro)
+      const prev = tx.chars[tx.chars.indexOf(ch) - 1];
+      if (prev) BRIDGE_Y.forEach((y, k) => {
+        const a = prev.bridge[k]?.[1], b = ch.bridge[k]?.[0];
+        if (a == null || b == null || b - a > 0.079) return;
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(b - a + 0.004, BRIDGE, BRIDGE), black);
+        bar.position.set((a + b) / 2, y, -LETTER_DEPTH / 2 + 0.006);
+        g.add(bar);
+      });
     }
     g.updateMatrixWorld(true);
     return g;

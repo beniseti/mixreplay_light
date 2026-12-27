@@ -615,12 +615,32 @@ def test_public_quote_is_simple():
 def test_letter_price():
     """Letras: gramos × filamento o, si se pone, el PVP fijo por letra (con IVA)."""
     st = settings(vat_pct=20.0, default_margin_pct=50.0)
+    st["printing"]["letter_price"] = st["printing"]["letter_only_price"] = None
     lay = {"strips": [{"shape": "text", "text": "MIX LED", "leds": 60}]}
     row = line(sp.quote(lay, None, st), "printed_letters")
-    assert row["qty"] == 6 and row["unit_price"] == round(145 * 20 / 1000 * 1.5 * 1.2, 2)
+    assert row["qty"] == 6 and row["unit_price"] == round(57 * 20 / 1000 * 1.5 * 1.2, 2)
     st["printing"]["letter_price"] = 7.5
     row = line(sp.quote(lay, None, sp.validate_settings(st)), "printed_letters")
-    assert row["unit_price"] == 7.5 and row["total"] == 45.0 and row["unit_cost"] == 2.9
+    assert row["unit_price"] == 7.5 and row["total"] == 45.0 and row["unit_cost"] == 1.14
+
+
+def test_new_letters_keep_their_price():
+    """Al pasar a las letras v7, los ajustes guardados cambian los gramos y no lo que paga el cliente."""
+    for cost, margin, own in ((13.25, None, None), (20.0, 80.0, None), (20.0, None, 6.5)):
+        old = settings()
+        del old["printing"]["letter_only_price"]
+        old["printing"].update(letter_grams=120.0, letter_diffuser_grams=25.0, letter_price=own, cost_per_kg=cost, margin_pct=margin)
+        pct = old["default_margin_pct"] if margin is None else margin
+        kg, vat = 145 * cost / 1000, 1 + old["vat_pct"] / 100
+        before = own or round(kg * (1 + pct / 100) * vat, 2)
+        only = round((own + kg * .2 * vat) if own else kg * (1.2 + pct / 100) * vat, 2)
+        new = sp.validate_settings(old)
+        assert (new["printing"]["letter_grams"], new["printing"]["letter_diffuser_grams"]) == (52.0, 5.0)
+        lay = {"strips": [{"shape": "text", "text": "DAVID"}]}
+        row = line(sp.quote(lay, None, new), "printed_letters")
+        assert row["unit_price"] == before and row["cost_total"] == pytest.approx(5 * 57 * cost / 1000, abs=.03)
+        assert line(sp.quote(lay, ONLY, new), "printed_letters")["unit_price"] == only          # y al comprar solo las letras
+        assert sp.validate_settings(new)["printing"] == new["printing"]
 
 
 def test_cable_follows_the_plan():
@@ -710,7 +730,7 @@ def test_settings_saved_before_letters_are_kept():
         del old["printing"][k]
     old["printing"]["cost_per_kg"] = 33.0
     st = sp.validate_settings(old)
-    assert st["printing"]["cost_per_kg"] == 33.0 and st["printing"]["letter_grams"] == 120.0
+    assert st["printing"]["cost_per_kg"] == 33.0 and st["printing"]["letter_grams"] == 52.0
 
 
 def test_costs_panel_has_every_printing_field():
@@ -894,12 +914,13 @@ ONLY = {"only_profiles": True}
 def test_only_printed_profiles():
     """Solo los perfiles impresos: sin nada eléctrico y con 20 puntos de margen más (decisión del usuario)."""
     st = settings(vat_pct=0.0, default_margin_pct=60.0)
+    st["printing"]["letter_price"] = st["printing"]["letter_only_price"] = None
     lay = {"strips": [{"length_cm": 75, "finish": "aluminium"}, {"shape": "vline", "length_cm": 80, "controller": 1},
                       {"shape": "text", "text": "MIX"}], "controllers": [{"mic": True}, {}]}
     full, r = sp.quote(lay, None, st), sp.quote(lay, ONLY, st)
     assert [x["key"] for x in r["lines"]] == ["printed", "printed_base", "printed_letters", "sleeves", "part:shipping"]
     assert line(r, "printed")["qty"] == 1.65                       # 5 + 6 piezas de 15 cm, también la de aluminio
-    for key, cost in (("printed", 25 / 15 * 100 * 0.02), ("printed_base", 2.0), ("printed_letters", 2.9)):
+    for key, cost in (("printed", 25 / 15 * 100 * 0.02), ("printed_base", 2.0), ("printed_letters", 1.14)):
         assert line(r, key)["unit_price"] == round(cost * 1.8, 2)
         assert line(full, key)["unit_price"] == round(cost * 1.6, 2)       # el montaje completo no cambia
     assert line(r, "part:shipping")["total"] == line(full, "part:shipping")["total"] == 6.9
@@ -908,7 +929,7 @@ def test_only_printed_profiles():
     st["printing"].update(price_per_m=10.0, letter_price=7.5, only_margin_pct=50.0)
     r = sp.quote(lay, ONLY, sp.validate_settings(st))
     assert line(r, "printed")["unit_price"] == round(10 + 25 / 15 * 100 * 0.02 * 0.5, 2)
-    assert line(r, "printed_letters")["unit_price"] == 7.5 + 1.45
+    assert line(r, "printed_letters")["unit_price"] == 7.5 + 0.57
 
 
 def test_only_profiles_ignore_electrical_limits_and_density():
@@ -1121,16 +1142,37 @@ def test_print_plan_from_real_quotes():
 
 def test_print_plan_of_text_and_totals():
     got, p = pieces_of({"shape": "text", "text": "DJ !!"}, only_profiles=True)
-    assert got == {"letra_D": 1, "letra_J": 1, "letra_exclamacion": 2, "difusor_D": 1, "difusor_J": 1, "difusor_exclamacion": 2}
+    assert {k: n for k, n in got.items() if not k.startswith(("puente", "tapon"))} == {
+        "D_cuerpo": 1, "J_cuerpo": 1, "exclamacion_cierre_cuerpo": 2,
+        "D_difusor_04": 1, "J_difusor_04": 1, "exclamacion_cierre_difusor_04": 2}
     assert p["minutes"] == pytest.approx(sum(x["qty"] * x["min"] for x in p["items"]), abs=.1)
     assert p["grams"] > p["diffuser_grams"] > 0
     assert {x["label"] for x in p["items"]} >= {"Letra «!»", "Difusor de «D»"}
 
 
+def test_letters_are_joined_with_links():
+    """Dos puentes por unión, del largo que pide el hueco a esa altura, y un tapón en cada agujero que sobra."""
+    joints = lambda text: {k: n for k, n in pieces_of({"shape": "text", "text": text})[0].items() if k.startswith(("puente", "tapon"))}
+    assert joints("I") == {"tapon": 4}
+    assert joints("HI") == {"puente_25": 2, "tapon": 4}                 # lados rectos: 8 mm
+    assert joints("H I") == {"puente_55": 2, "tapon": 4}                # y 35 más del espacio
+    assert joints("LI") == {"puente_25": 1, "puente_75": 1, "tapon": 4}  # abajo y arriba de la L
+    assert joints("LJ") == {"puente_25": 1, "tapon": 6}                 # arriba no llega ninguno
+    assert joints("¡I") == {"puente_35": 1, "tapon": 4}                 # el ¡ no tiene agujero arriba
+    from rkbx_lights.letters import BRIDGE
+    for a in BRIDGE:
+        for b in BRIDGE:
+            assert any(k.startswith("puente") for k in joints(a + b)), a + b
+    # los presupuestos de antes podían llevar guion, que ya no hay
+    row = {"index": 1, "shape": "text", "text": "A-1"}
+    assert print_plan.strip_pieces({}, row)[0][:4] == ["A_cuerpo", "A_difusor_04", "1_cuerpo", "1_difusor_04"]
+
+
 def test_every_printed_piece_has_its_time_and_name():
     from rkbx_lights.letters import FONT
     known = print_plan.sliced()["pieces"]
-    ids = {f"{kind}_{print_plan.CHAR_FILE.get(c, c)}" for c in FONT if c != " " for kind in ("letra", "difusor")}
+    ids = {f"{print_plan.CHAR_FILE.get(c, c)}_{kind}" for c in FONT if c != " " for kind in ("cuerpo", "difusor_04")}
+    ids |= {f"puente_{n}" for n in print_plan.BRIDGES} | {"tapon"}
     sides = ("derecha", "izquierda")
     curves = [f"{c}_{s}" for c in print_plan.CURVES.values() for s in sides]
     ids |= {f"{m}_cable_v2" for m in [*curves, *(f"esquina90_{s}" for s in sides)]}

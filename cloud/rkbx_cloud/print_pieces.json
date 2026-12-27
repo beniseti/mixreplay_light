@@ -7,6 +7,302 @@
  "sliced": "2026-12-27",
  "plate_min": 0.9,
  "pieces": {
+  "0_cuerpo": {
+   "min": 68.8,
+   "g": 46.2
+  },
+  "0_difusor_04": {
+   "min": 8.5,
+   "g": 4.6
+  },
+  "1_cuerpo": {
+   "min": 53.5,
+   "g": 35.8
+  },
+  "1_difusor_04": {
+   "min": 6.5,
+   "g": 3.5
+  },
+  "2_cuerpo": {
+   "min": 68.9,
+   "g": 46.6
+  },
+  "2_difusor_04": {
+   "min": 8.5,
+   "g": 4.6
+  },
+  "3_cuerpo": {
+   "min": 69.3,
+   "g": 44.2
+  },
+  "3_difusor_04": {
+   "min": 8.3,
+   "g": 4.2
+  },
+  "4_cuerpo": {
+   "min": 66.6,
+   "g": 44.2
+  },
+  "4_difusor_04": {
+   "min": 8.4,
+   "g": 4.3
+  },
+  "5_cuerpo": {
+   "min": 75.6,
+   "g": 49.5
+  },
+  "5_difusor_04": {
+   "min": 9.2,
+   "g": 4.8
+  },
+  "6_cuerpo": {
+   "min": 75.9,
+   "g": 50.0
+  },
+  "6_difusor_04": {
+   "min": 9.5,
+   "g": 4.9
+  },
+  "7_cuerpo": {
+   "min": 52.7,
+   "g": 35.6
+  },
+  "7_difusor_04": {
+   "min": 6.4,
+   "g": 3.5
+  },
+  "8_cuerpo": {
+   "min": 78.6,
+   "g": 49.4
+  },
+  "8_difusor_04": {
+   "min": 9.7,
+   "g": 4.9
+  },
+  "9_cuerpo": {
+   "min": 76.1,
+   "g": 50.0
+  },
+  "9_difusor_04": {
+   "min": 9.4,
+   "g": 4.9
+  },
+  "A_cuerpo": {
+   "min": 72.9,
+   "g": 49.4
+  },
+  "A_difusor_04": {
+   "min": 8.8,
+   "g": 4.9
+  },
+  "B_cuerpo": {
+   "min": 88.7,
+   "g": 60.2
+  },
+  "B_difusor_04": {
+   "min": 11.0,
+   "g": 6.1
+  },
+  "C_cuerpo": {
+   "min": 73.4,
+   "g": 50.4
+  },
+  "C_difusor_04": {
+   "min": 8.9,
+   "g": 4.9
+  },
+  "D_cuerpo": {
+   "min": 78.9,
+   "g": 53.9
+  },
+  "D_difusor_04": {
+   "min": 9.4,
+   "g": 5.4
+  },
+  "ENE_cuerpo": {
+   "min": 102.8,
+   "g": 70.9
+  },
+  "ENE_difusor_04": {
+   "min": 12.0,
+   "g": 6.8
+  },
+  "E_cuerpo": {
+   "min": 79.3,
+   "g": 55.0
+  },
+  "E_difusor_04": {
+   "min": 9.9,
+   "g": 5.4
+  },
+  "F_cuerpo": {
+   "min": 62.2,
+   "g": 42.6
+  },
+  "F_difusor_04": {
+   "min": 7.6,
+   "g": 4.2
+  },
+  "G_cuerpo": {
+   "min": 87.7,
+   "g": 60.5
+  },
+  "G_difusor_04": {
+   "min": 10.8,
+   "g": 6.0
+  },
+  "H_cuerpo": {
+   "min": 79.9,
+   "g": 55.6
+  },
+  "H_difusor_04": {
+   "min": 9.8,
+   "g": 5.6
+  },
+  "I_cuerpo": {
+   "min": 39.5,
+   "g": 25.5
+  },
+  "I_difusor_04": {
+   "min": 4.5,
+   "g": 2.5
+  },
+  "J_cuerpo": {
+   "min": 52.6,
+   "g": 35.3
+  },
+  "J_difusor_04": {
+   "min": 6.1,
+   "g": 3.5
+  },
+  "K_cuerpo": {
+   "min": 77.6,
+   "g": 55.8
+  },
+  "K_difusor_04": {
+   "min": 9.8,
+   "g": 5.6
+  },
+  "L_cuerpo": {
+   "min": 53.3,
+   "g": 36.0
+  },
+  "L_difusor_04": {
+   "min": 5.9,
+   "g": 3.5
+  },
+  "M_cuerpo": {
+   "min": 106.7,
+   "g": 76.9
+  },
+  "M_difusor_04": {
+   "min": 13.5,
+   "g": 7.7
+  },
+  "N_cuerpo": {
+   "min": 81.6,
+   "g": 58.3
+  },
+  "N_difusor_04": {
+   "min": 9.8,
+   "g": 5.9
+  },
+  "O_cuerpo": {
+   "min": 78.9,
+   "g": 54.0
+  },
+  "O_difusor_04": {
+   "min": 9.7,
+   "g": 5.4
+  },
+  "P_cuerpo": {
+   "min": 67.8,
+   "g": 45.8
+  },
+  "P_difusor_04": {
+   "min": 8.0,
+   "g": 4.6
+  },
+  "Q_cuerpo": {
+   "min": 86.9,
+   "g": 59.5
+  },
+  "Q_difusor_04": {
+   "min": 10.6,
+   "g": 6.0
+  },
+  "R_cuerpo": {
+   "min": 83.1,
+   "g": 57.0
+  },
+  "R_difusor_04": {
+   "min": 10.1,
+   "g": 5.7
+  },
+  "S_cuerpo": {
+   "min": 80.2,
+   "g": 53.9
+  },
+  "S_difusor_04": {
+   "min": 9.7,
+   "g": 5.3
+  },
+  "T_cuerpo": {
+   "min": 55.8,
+   "g": 38.5
+  },
+  "T_difusor_04": {
+   "min": 6.8,
+   "g": 3.8
+  },
+  "U_cuerpo": {
+   "min": 73.5,
+   "g": 51.5
+  },
+  "U_difusor_04": {
+   "min": 8.7,
+   "g": 5.1
+  },
+  "V_cuerpo": {
+   "min": 65.4,
+   "g": 45.7
+  },
+  "V_difusor_04": {
+   "min": 7.9,
+   "g": 4.5
+  },
+  "W_cuerpo": {
+   "min": 105.2,
+   "g": 74.5
+  },
+  "W_difusor_04": {
+   "min": 13.0,
+   "g": 7.4
+  },
+  "X_cuerpo": {
+   "min": 73.2,
+   "g": 51.5
+  },
+  "X_difusor_04": {
+   "min": 9.2,
+   "g": 5.0
+  },
+  "Y_cuerpo": {
+   "min": 56.8,
+   "g": 39.3
+  },
+  "Y_difusor_04": {
+   "min": 7.0,
+   "g": 3.9
+  },
+  "Z_cuerpo": {
+   "min": 71.2,
+   "g": 50.6
+  },
+  "Z_difusor_04": {
+   "min": 9.0,
+   "g": 5.0
+  },
   "curva22_derecha_cable_v2": {
    "min": 40.2,
    "g": 20.7
@@ -30,54 +326,6 @@
   "curva90_izquierda_cable_v2": {
    "min": 40.8,
    "g": 21.1
-  },
-  "difusor_0": {
-   "min": 23.8,
-   "g": 13.4
-  },
-  "difusor_1": {
-   "min": 19.2,
-   "g": 10.1
-  },
-  "difusor_2": {
-   "min": 22.5,
-   "g": 13.3
-  },
-  "difusor_3": {
-   "min": 23.4,
-   "g": 12.6
-  },
-  "difusor_4": {
-   "min": 25.1,
-   "g": 12.8
-  },
-  "difusor_5": {
-   "min": 25.7,
-   "g": 14.3
-  },
-  "difusor_6": {
-   "min": 26.1,
-   "g": 14.6
-  },
-  "difusor_7": {
-   "min": 32.3,
-   "g": 22.1
-  },
-  "difusor_8": {
-   "min": 25.9,
-   "g": 14.5
-  },
-  "difusor_9": {
-   "min": 25.9,
-   "g": 14.5
-  },
-  "difusor_A": {
-   "min": 25.9,
-   "g": 14.1
-  },
-  "difusor_B": {
-   "min": 29.4,
-   "g": 17.4
   },
   "difusor_B_curva22_derecha": {
    "min": 20.0,
@@ -142,114 +390,6 @@
   "difusor_B_zigzag_B": {
    "min": 11.6,
    "g": 4.0
-  },
-  "difusor_C": {
-   "min": 24.7,
-   "g": 14.2
-  },
-  "difusor_D": {
-   "min": 26.6,
-   "g": 15.3
-  },
-  "difusor_E": {
-   "min": 25.6,
-   "g": 15.7
-  },
-  "difusor_F": {
-   "min": 21.1,
-   "g": 12.1
-  },
-  "difusor_G": {
-   "min": 30.5,
-   "g": 17.2
-  },
-  "difusor_H": {
-   "min": 28.5,
-   "g": 15.7
-  },
-  "difusor_I": {
-   "min": 12.9,
-   "g": 7.1
-  },
-  "difusor_J": {
-   "min": 17.7,
-   "g": 9.9
-  },
-  "difusor_K": {
-   "min": 28.0,
-   "g": 15.7
-  },
-  "difusor_L": {
-   "min": 17.8,
-   "g": 10.0
-  },
-  "difusor_M": {
-   "min": 40.4,
-   "g": 22.0
-  },
-  "difusor_N": {
-   "min": 29.4,
-   "g": 16.3
-  },
-  "difusor_O": {
-   "min": 26.4,
-   "g": 15.4
-  },
-  "difusor_P": {
-   "min": 22.1,
-   "g": 13.0
-  },
-  "difusor_Q": {
-   "min": 29.8,
-   "g": 17.0
-  },
-  "difusor_R": {
-   "min": 27.9,
-   "g": 16.2
-  },
-  "difusor_S": {
-   "min": 26.9,
-   "g": 15.4
-  },
-  "difusor_T": {
-   "min": 19.4,
-   "g": 10.9
-  },
-  "difusor_U": {
-   "min": 25.5,
-   "g": 14.6
-  },
-  "difusor_V": {
-   "min": 24.1,
-   "g": 12.9
-  },
-  "difusor_W": {
-   "min": 41.8,
-   "g": 21.2
-  },
-  "difusor_X": {
-   "min": 25.1,
-   "g": 14.4
-  },
-  "difusor_Y": {
-   "min": 19.1,
-   "g": 11.1
-  },
-  "difusor_Z": {
-   "min": 22.8,
-   "g": 14.3
-  },
-  "difusor_exclamacion": {
-   "min": 14.2,
-   "g": 6.5
-  },
-  "difusor_guion": {
-   "min": 6.0,
-   "g": 2.5
-  },
-  "difusor_interrogacion": {
-   "min": 18.6,
-   "g": 9.5
   },
   "embellecedor_guia": {
    "min": 4.3,
@@ -587,6 +727,22 @@
    "min": 38.3,
    "g": 20.4
   },
+  "exclamacion_apertura_cuerpo": {
+   "min": 39.4,
+   "g": 23.8
+  },
+  "exclamacion_apertura_difusor_04": {
+   "min": 4.3,
+   "g": 2.2
+  },
+  "exclamacion_cierre_cuerpo": {
+   "min": 40.5,
+   "g": 24.0
+  },
+  "exclamacion_cierre_difusor_04": {
+   "min": 4.3,
+   "g": 2.2
+  },
   "gancho_bridas_cable": {
    "min": 13.8,
    "g": 7.1
@@ -607,161 +763,53 @@
    "min": 12.2,
    "g": 6.8
   },
-  "letra_0": {
-   "min": 74.8,
-   "g": 51.9
+  "interrogacion_apertura_cuerpo": {
+   "min": 53.7,
+   "g": 34.0
   },
-  "letra_1": {
-   "min": 63.6,
-   "g": 43.0
+  "interrogacion_apertura_difusor_04": {
+   "min": 6.3,
+   "g": 3.2
   },
-  "letra_2": {
-   "min": 74.4,
-   "g": 52.2
+  "interrogacion_cierre_cuerpo": {
+   "min": 55.3,
+   "g": 34.3
   },
-  "letra_3": {
-   "min": 74.4,
-   "g": 50.5
+  "interrogacion_cierre_difusor_04": {
+   "min": 6.4,
+   "g": 3.2
   },
-  "letra_4": {
-   "min": 76.7,
-   "g": 50.8
+  "puente_25": {
+   "min": 3.1,
+   "g": 1.2
   },
-  "letra_5": {
-   "min": 80.8,
-   "g": 55.6
+  "puente_35": {
+   "min": 3.7,
+   "g": 1.7
   },
-  "letra_6": {
-   "min": 80.6,
-   "g": 55.3
+  "puente_45": {
+   "min": 4.3,
+   "g": 2.1
   },
-  "letra_7": {
-   "min": 62.6,
-   "g": 43.0
+  "puente_55": {
+   "min": 4.9,
+   "g": 2.6
   },
-  "letra_8": {
-   "min": 79.0,
-   "g": 54.6
+  "puente_65": {
+   "min": 5.6,
+   "g": 3.0
   },
-  "letra_9": {
-   "min": 80.5,
-   "g": 55.4
+  "puente_75": {
+   "min": 6.2,
+   "g": 3.5
   },
-  "letra_A": {
-   "min": 81.9,
-   "g": 56.1
+  "puente_85": {
+   "min": 6.8,
+   "g": 3.9
   },
-  "letra_B": {
-   "min": 93.3,
-   "g": 65.1
-  },
-  "letra_C": {
-   "min": 81.1,
-   "g": 56.8
-  },
-  "letra_D": {
-   "min": 85.8,
-   "g": 59.6
-  },
-  "letra_E": {
-   "min": 86.3,
-   "g": 60.5
-  },
-  "letra_F": {
-   "min": 71.2,
-   "g": 48.7
-  },
-  "letra_G": {
-   "min": 95.4,
-   "g": 66.6
-  },
-  "letra_H": {
-   "min": 88.9,
-   "g": 62.4
-  },
-  "letra_I": {
-   "min": 44.1,
-   "g": 29.0
-  },
-  "letra_J": {
-   "min": 60.9,
-   "g": 42.3
-  },
-  "letra_K": {
-   "min": 88.6,
-   "g": 62.8
-  },
-  "letra_L": {
-   "min": 62.1,
-   "g": 42.7
-  },
-  "letra_M": {
-   "min": 115.0,
-   "g": 82.9
-  },
-  "letra_N": {
-   "min": 88.4,
-   "g": 63.7
-  },
-  "letra_O": {
-   "min": 85.4,
-   "g": 60.3
-  },
-  "letra_P": {
-   "min": 73.8,
-   "g": 51.6
-  },
-  "letra_Q": {
-   "min": 87.8,
-   "g": 60.8
-  },
-  "letra_R": {
-   "min": 88.6,
-   "g": 62.2
-  },
-  "letra_S": {
-   "min": 85.6,
-   "g": 59.2
-  },
-  "letra_T": {
-   "min": 66.8,
-   "g": 46.0
-  },
-  "letra_U": {
-   "min": 82.6,
-   "g": 59.1
-  },
-  "letra_V": {
-   "min": 74.7,
-   "g": 53.0
-  },
-  "letra_W": {
-   "min": 113.7,
-   "g": 81.2
-  },
-  "letra_X": {
-   "min": 84.2,
-   "g": 58.2
-  },
-  "letra_Y": {
-   "min": 68.8,
-   "g": 48.0
-  },
-  "letra_Z": {
-   "min": 79.4,
-   "g": 56.1
-  },
-  "letra_exclamacion": {
-   "min": 44.0,
-   "g": 27.1
-  },
-  "letra_guion": {
-   "min": 26.5,
-   "g": 14.7
-  },
-  "letra_interrogacion": {
-   "min": 63.2,
-   "g": 40.7
+  "tapon": {
+   "min": 1.5,
+   "g": 0.4
   },
   "tapon_vertical": {
    "min": 4.2,

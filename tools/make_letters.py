@@ -1,68 +1,104 @@
-"""Genera `src/rkbx_lights/letters_data.json` (letras LED del elemento TEXTO) a partir de una
-tipografía con licencia libre: contorno de cada letra (la caja) y su esqueleto (por dónde va la tira,
-por el centro de cada trazo, en el fondo).
+"""Genera `src/rkbx_lights/letters_data.json` (letras LED del elemento TEXTO) a partir de los STL de
+las letras que se imprimen, `stl_luces/letras_led_v7` (decisión del usuario, 27 diciembre 2026; las hace
+Claude 3D Builds y no están en el repositorio): contorno de cada letra, por dónde va la tira (el centro de
+su carril) y dónde están los agujeros de los puentes que unen unas letras con otras.
 
-Solo hace falta para volver a generarlo; la app no lo usa. Tipografía elegida por el usuario
-(20 diciembre 2026): Archivo Black (SIL OFL 1.1, https://github.com/Omnibus-Type/ArchivoBlack; la OFL
-deja vender piezas hechas con sus contornos). Necesita fontTools (no es dependencia del proyecto):
+    python tools/make_letters.py stl_luces/letras_led_v7
+    python -m rkbx_lights.letters
 
-    pip install --target <carpeta> fonttools
-    PYTHONPATH=<carpeta> python tools/make_letters.py ArchivoBlack-Regular.ttf
-
-Unidades del archivo: las de la fuente de letters.py (alto de las mayúsculas = 6).
+Solo hace falta si cambian las letras. La tipografía es Archivo Black (SIL OFL 1.1, Omnibus-Type), que deja
+vender piezas hechas con sus contornos. Unidades del archivo: las de letters.py (alto de las mayúsculas = 6).
 """
 
 from __future__ import annotations
 
 import json
+import struct
 import sys
 from pathlib import Path
 
 import numpy as np
 
-CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-!? "
 OUT = Path(__file__).resolve().parents[1] / "src" / "rkbx_lights" / "letters_data.json"
 GRID_H = 6
-RES = 0.02          # rejilla para el esqueleto, en unidades (6 = alto de letra → 300 px)
+CAP_MM = 100.0      # alto de las mayúsculas en los STL
+U = GRID_H / CAP_MM
+GAP_MM = 8.0        # hueco entre dos letras
+SPACE_MM = 35.0     # ancho de un espacio
+RES = 0.02          # rejilla para el recorrido, en unidades (0,33 mm)
+Z_WALL, Z_LANE, Z_HOLE = 15.0, 12.3, 6.0      # paredes, carril de la tira y puentes (mm)
+LANE_MM = 12.6      # ancho del carril
+BRIDGE_Y = (16.0, 84.0)      # altura del centro de los agujeros de los puentes (mm)
+NAMES = {**{c: c for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"}, "Ñ": "ENE", "!": "exclamacion_cierre",
+         "¡": "exclamacion_apertura", "?": "interrogacion_cierre", "¿": "interrogacion_apertura"}
 
 
-def flatten(glyph_set, name: str, steps: int = 8) -> list[list[tuple[float, float]]]:
-    from fontTools.pens.recordingPen import RecordingPen
-    pen = RecordingPen()
-    glyph_set[name].draw(pen)
-    out, cur = [], []
-    for op, args in pen.value:
-        if op == "moveTo":
-            cur = [args[0]]
-        elif op == "lineTo":
-            cur.append(args[0])
-        elif op == "qCurveTo":
-            pts = list(args)
-            p0 = cur[-1]
-            # puntos implícitos entre controles seguidos (TrueType)
-            ctrls, end = pts[:-1], pts[-1]
-            segs = []
-            for k, c in enumerate(ctrls):
-                nxt = end if k == len(ctrls) - 1 else ((c[0] + ctrls[k + 1][0]) / 2, (c[1] + ctrls[k + 1][1]) / 2)
-                segs.append((c, nxt))
-            for c, e in segs:
-                for i in range(1, steps + 1):
-                    t = i / steps
-                    cur.append(((1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * c[0] + t * t * e[0],
-                                (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * c[1] + t * t * e[1]))
-                p0 = e
-        elif op == "curveTo":
-            c1, c2, e = args
-            p0 = cur[-1]
-            for i in range(1, steps + 1):
-                t = i / steps
-                cur.append(tuple((1 - t) ** 3 * p0[j] + 3 * (1 - t) ** 2 * t * c1[j] + 3 * (1 - t) * t * t * c2[j]
-                                 + t ** 3 * e[j] for j in range(2)))
-        elif op in ("closePath", "endPath"):
-            if len(cur) > 2:
-                out.append(cur)
-            cur = []
-    return out
+def load(path: Path) -> np.ndarray:
+    raw = path.read_bytes()
+    n = struct.unpack("<I", raw[80:84])[0]
+    assert len(raw) == 84 + 50 * n, f"{path.name}: no es un STL binario"
+    return np.frombuffer(raw[84:], dtype=np.dtype([("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")]))["v"].astype(float)
+
+
+def section(tris: np.ndarray, z: float) -> list[list[tuple[float, float]]]:
+    """Contornos cerrados de la pieza cortada a esa altura (mm)."""
+    segs = []
+    for t in tris[(tris[..., 2].min(1) < z) & (tris[..., 2].max(1) > z)]:
+        up = t[:, 2] > z
+        k = int(np.argmax(up)) if up.sum() == 1 else int(np.argmin(up))
+        cut = []
+        for j in ((k + 1) % 3, (k + 2) % 3):
+            lo, hi = sorted((tuple(t[k]), tuple(t[j])))         # siempre en el mismo orden: la arista vecina da el mismo punto
+            f = (z - lo[2]) / (hi[2] - lo[2])
+            cut.append((round(lo[0] + f * (hi[0] - lo[0]), 3), round(lo[1] + f * (hi[1] - lo[1]), 3)))
+        if cut[0] != cut[1]:
+            segs.append(cut)
+    ends: dict = {}
+    for i, (p, q) in enumerate(segs):
+        ends.setdefault(p, []).append(i)
+        ends.setdefault(q, []).append(i)
+    used, loops = set(), []
+    for i in range(len(segs)):
+        if i in used:
+            continue
+        used.add(i)
+        loop = list(segs[i])
+        while loop[-1] != loop[0]:
+            nxt = next((j for j in ends[loop[-1]] if j not in used), None)
+            if nxt is None:
+                break
+            used.add(nxt)
+            p, q = segs[nxt]
+            loop.append(q if p == loop[-1] else p)
+        if len(loop) > 3:
+            loops.append(loop[:-1])
+    return loops
+
+
+def inside(p, poly) -> bool:
+    n = 0
+    for a, b in zip(poly, poly[1:] + poly[:1]):
+        if (a[1] <= p[1] < b[1]) or (b[1] <= p[1] < a[1]):
+            n += a[0] + (p[1] - a[1]) * (b[0] - a[0]) / (b[1] - a[1]) > p[0]
+    return n % 2 == 1
+
+
+def outline(tris: np.ndarray) -> list:
+    """El contorno de la letra y sus huecos. En las paredes van uno dentro de otro: letra, canal, canal por dentro
+    y hueco (el de la O); los signos y la Ñ tienen dos cuerpos, unidos solo por el fondo."""
+    wall = section(tris, Z_WALL)
+    return [p for i, p in enumerate(wall) if sum(inside(p[0], q) for j, q in enumerate(wall) if j != i) % 4 in (0, 3)]
+
+
+def opened(img: np.ndarray, r: int) -> np.ndarray:
+    """Quita lo más estrecho que 2 r (números y flechas grabados fuera del carril)."""
+    yy, xx = np.mgrid[-r:r + 1, -r:r + 1]
+    disc = (xx ** 2 + yy ** 2 <= r * r).astype(float)
+    size = [img.shape[0] + 2 * r, img.shape[1] + 2 * r]
+    fd = np.fft.rfft2(disc, size)
+    conv = lambda a: np.fft.irfft2(np.fft.rfft2(a.astype(float), size) * fd, size)[r:-r, r:-r]
+    eroded = conv(img) > disc.sum() - 0.5
+    return conv(eroded) > 0.5
 
 
 def fill(polys, w: int, h: int) -> np.ndarray:
@@ -226,37 +262,69 @@ def order(lines):
     return out
 
 
-def main(font_path: str) -> None:
-    from fontTools.ttLib import TTFont
-    f = TTFont(font_path)
-    cap = f["OS/2"].sCapHeight
-    k = GRID_H / cap
-    gs, cmap, hmtx = f.getGlyphSet(), f.getBestCmap(), f["hmtx"]
-    data = {"font": "Archivo Black (SIL OFL 1.1, Omnibus-Type)", "advance": {}, "outline": {}, "strokes": {}}
-    for ch in CHARS:
-        name = cmap[ord(ch)]
-        adv, lsb = hmtx[name]
-        polys = [[(x * k, y * k) for x, y in p] for p in flatten(gs, name)]
-        data["advance"][ch] = round(adv * k, 4)
+def smooth(p: list) -> list:
+    """Un contorno cerrado con menos puntos (0,1 mm de diferencia como mucho)."""
+    k = max(range(len(p)), key=lambda i: np.hypot(*np.subtract(p[i], p[0])))
+    return simplify(p[:k + 1], 0.006)[:-1] + simplify(p[k:] + p[:1], 0.006)[:-1]
+
+
+def grow(line: list, img: np.ndarray, back: float) -> list:
+    """Alarga las dos puntas de un trazo hasta el final de su carril: al adelgazarlo se quedan cortas."""
+    pts = [np.array(p, float) for p in line]
+    for end in (0, -1):
+        p, q = pts[end], pts[1 if end == 0 else -2]
+        d = (p - q) / max(1e-9, np.hypot(*(p - q)))
+        s = 0.0
+        while s < 1.2:
+            x, y = p + d * (s + RES)
+            r, c = int(y / RES), int(x / RES)
+            if not (0 <= r < img.shape[0] and 0 <= c < img.shape[1]) or not img[r, c]:
+                break
+            s += RES
+        pts[end] = p + d * max(0.0, s - back)
+    return [tuple(p) for p in pts]
+
+
+def edges(tris: np.ndarray) -> list:
+    """[izquierda, derecha] de la letra a la altura de cada puente (mm), o None si ahí no hay agujero."""
+    out = []
+    wall, low = section(tris, Z_WALL), section(tris, Z_HOLE)
+    def cross(polys, y):
+        return sorted(p[0] + (y - p[1]) * (q[0] - p[0]) / (q[1] - p[1])
+                      for poly in polys for p, q in zip(poly, poly[1:] + poly[:1]) if (p[1] <= y < q[1]) or (q[1] <= y < p[1]))
+    for y in BRIDGE_Y:
+        a, b = cross(wall, y + 0.01), cross(low, y + 0.01)
+        side = [] if a else [None, None]             # ahí no hay letra: el «¡» no llega tan alto
+        for k in (0, -1) if a else ():
+            hole = not b or abs(b[k] - a[k]) > 1.0        # con agujero, la pared empieza más adentro
+            side.append(round(float(a[k]) * U, 4) if hole else None)
+        out.append(side)
+    return out
+
+
+def main(folder: str) -> None:
+    data = {"font": "Archivo Black (SIL OFL 1.1, Omnibus-Type)", "advance": {" ": round(SPACE_MM * U, 4)},
+            "outline": {" ": []}, "strokes": {" ": []}, "bridge": {}}
+    for ch, name in NAMES.items():
+        tris = load(Path(folder) / "cuerpos_negros" / f"{name}_cuerpo.stl")
+        polys = [smooth([(x * U, y * U) for x, y in p[::-1]]) for p in outline(tris)]     # fuera como las agujas del reloj y los huecos al revés: así lo quiere Three.js
+        data["advance"][ch] = round((tris[..., 0].max() + GAP_MM) * U, 4)
         data["outline"][ch] = [[[round(x, 4), round(y, 4)] for x, y in p] for p in polys]
-        if not polys:
-            data["strokes"][ch] = []
-            continue
-        xmax = max(x for p in polys for x, _ in p) + 0.1
-        ymax = max(y for p in polys for _, y in p) + 0.1
-        ymin = min(0.0, min(y for p in polys for _, y in p))
-        shifted = [[(x, y - ymin) for x, y in p] for p in polys]
-        img = fill(shifted, int(xmax / RES) + 2, int((ymax - ymin) / RES) + 2)
-        lines = trace(thin(img))
+        ymin = min(y for p in polys for _, y in p)
+        cut = [[(x * U, y * U - ymin) for x, y in p] for p in section(tris, Z_LANE)]
+        full = [[(x, y - ymin) for x, y in p] for p in polys]
+        w, h = (int(max(p[i] for q in full for p in q) / RES) + 3 for i in (0, 1))
+        lane = opened(fill(full, w, h) & ~fill(cut, w, h), int(LANE_MM * U / 2 / RES) - 2)
         strokes = []
-        for ln in order(lines):
-            pts = [((c + 0.5) * RES, (r + 0.5) * RES + ymin) for r, c in ln]
-            pts = simplify(pts, 0.05)
+        for ln in order(trace(thin(lane), 0.55)):
+            pts = simplify([((c + 0.5) * RES, (r + 0.5) * RES) for r, c in ln], 0.05)
             if len(pts) >= 2 and sum(np.hypot(*np.subtract(b, a)) for a, b in zip(pts, pts[1:])) > 0.2:
-                strokes.append([[round(x, 3), round(y, 3)] for x, y in pts])
+                strokes.append([[round(x, 3), round(y + ymin, 3)] for x, y in (grow(pts, lane, 0.05) if pts[0] != pts[-1] else pts)])
         data["strokes"][ch] = strokes
-        print(ch, len(polys), "contornos ·", len(strokes), "trazos")
-    OUT.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
+        data["bridge"][ch] = edges(tris)
+        run = sum(np.hypot(*np.subtract(b, a)) for s in strokes for a, b in zip(s, s[1:])) / U
+        print(f"{ch} {len(polys)} contornos · {len(strokes)} trazos · {run:.0f} mm de tira (por área, {lane.sum() * (RES / U) ** 2 / LANE_MM:.0f}) · {data['bridge'][ch]}")
+    OUT.write_text(json.dumps(data, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
     print("Escrito", OUT)
 
 

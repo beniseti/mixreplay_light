@@ -4,7 +4,7 @@ aproximado de impresión, con el preset de Standard de Bambu Lab»). Solo lo ve 
 
 :func:`plan` lo saca del montaje guardado y del cálculo de :mod:`.shop_pricing`, así que también vale para los
 presupuestos de antes. Los nombres son los de los STL (``stl_luces/juego_actual_15cm``, las
-piezas del 27 diciembre 2026, y ``lights stl --letras``).
+piezas del 27 diciembre 2026, y ``stl_luces/letras_led_v7``).
 Tiempos y gramos: ``print_pieces.json``, que escribe ``cloud/tools/slice_print_pieces.py`` laminando cada pieza
 con Bambu Studio. **Una pieza nueva en la tienda necesita aquí su caso**, y su STL laminado.
 """
@@ -22,12 +22,16 @@ CURVES = {22.5: "curva22", 45.0: "curva45", 90.0: "curva90"}
 MOUNTS = {"hook": "gancho_cable", "tilt15": "gancho_inclinable_15_cable", "tilt30": "gancho_inclinable_30_cable",
           "tilt45": "gancho_inclinable_45_cable", "tie": "gancho_bridas_cable"}
 STRAIGHT, LAST = "vertical_cable_v2", "vertical_final_cable"
-CHAR_FILE = {"-": "guion", "!": "exclamacion", "?": "interrogacion"}     # como letters_stl.letter_parts
+CHAR_FILE = {"Ñ": "ENE", "!": "exclamacion_cierre", "¡": "exclamacion_apertura",
+             "?": "interrogacion_cierre", "¿": "interrogacion_apertura"}      # nombres de los STL de las letras
+BRIDGES = (25, 35, 45, 55, 65, 75, 85)      # largo de los puentes que unen dos letras (mm)
+BRIDGE_IN = 12.0                            # lo que entra en las dos letras, 6 mm en cada una; como poco, la mitad (supuesto)
 
 LABELS = {
     STRAIGHT: ("Módulo recto", "Straight module"),
     LAST: ("Módulo recto, el último de la barra", "Straight module, last one of the bar"),
     "vertical_base_v3": ("Base de la columna", "Column base"),
+    "tapon": ("Tapón del lateral de una letra", "Letter side plug"),
     "tapon_vertical": ("Tapón de la columna", "Column cap"),
     "curva22": ("Curva abierta (22,5°)", "Wide curve (22.5°)"), "curva45": ("Curva de 45°", "45° curve"),
     "curva90": ("Curva de 90°", "90° curve"), "esquina90": ("Esquina de 90°", "90° corner"),
@@ -61,6 +65,12 @@ NOTES = {
     "no_time": ("Sin tiempo de impresión: {ids}. Hay que laminarlas (cloud/tools/slice_print_pieces.py).",
                 "No print time for: {ids}. They need slicing (cloud/tools/slice_print_pieces.py)."),
 }
+
+
+@lru_cache
+def letters() -> dict:
+    """Medidas de las letras (``letters.json``, de ``python -m rkbx_lights.letters``)."""
+    return json.loads(DATA.with_name("letters.json").read_text(encoding="utf-8"))
 
 
 @lru_cache(maxsize=1)
@@ -176,16 +186,40 @@ def _bar(mods: list[str], closed: bool, column: bool = False) -> list[str]:
     return out + _covers(mods, closed) + ([] if column else ["embellecedor_guia"])
 
 
+def _joints(text: str) -> list[str]:
+    """Los puentes entre letras seguidas, también a los lados de un espacio (dos por unión, o uno si a esa altura no
+    llega ninguno), y un tapón en cada agujero lateral que queda libre."""
+    data, out = letters(), []
+    adv, sides = data["advance_mm"], data["bridge_mm"]
+    free = sum(x is not None for ch in text if ch != " " for side in sides[ch] for x in side)
+    prev, space = None, 0.0
+    for ch in text:
+        if ch == " ":
+            space += adv[" "]
+            continue
+        gaps = [adv[prev] - a[1] + space + b[0] for a, b in zip(sides[prev], sides[ch])
+                if a[1] is not None and b[0] is not None] if prev else []
+        found = [next((n for n in BRIDGES if n >= gap + BRIDGE_IN), BRIDGES[-1]) for gap in gaps
+                 if gap + BRIDGE_IN / 2 <= BRIDGES[-1]]
+        if gaps and not found:              # el más largo, juntando un poco más las dos letras («¿T»)
+            found = [BRIDGES[-1]]
+        out += [f"puente_{n}" for n in found]
+        free -= 2 * len(found)
+        prev, space = ch, 0.0
+    return out + ["tapon"] * free
+
+
 def strip_pieces(strip: dict, row: dict) -> tuple[list[str], bool]:
     """(piezas de una tira, si falta su estructura porque no hay pieza para esa forma)."""
     out: list[str] = []
     missing = False
     if row["shape"] == "text":
-        for ch in row.get("text") or "":
+        text = "".join(c for c in row.get("text") or "" if c in letters()["units"])     # los de antes podían llevar guion
+        for ch in text:
             if ch != " ":
                 name = CHAR_FILE.get(ch, ch)
-                out += ["letra_" + name, "difusor_" + name]
-        return out, False
+                out += [name + "_cuerpo", name + "_difusor_04"]
+        return out + _joints(text), False
     if row.get("printed"):
         found = _modules(strip, row)
         if found:
@@ -213,10 +247,11 @@ def label(piece: str, lang: str = "es") -> str:
         return LABELS[piece][i]
     if m := re.fullmatch(r"embellecedor_union_(\w+?)_a_(\w+)", piece):
         return ("Embellecedor, de {} a {}", "Joint cover, {} to {}")[i].format(ENDS[m[1]][i], ENDS[m[2]][i])
-    if piece.startswith(("letra_", "difusor_")) and piece.count("_") == 1:
-        kind, ch = piece.split("_")
-        ch = next((c for c, n in CHAR_FILE.items() if n == ch), ch)
-        return {"letra": ("Letra «{}»", "Letter “{}”"), "difusor": ("Difusor de «{}»", "Diffuser for “{}”")}[kind][i].format(ch)
+    if m := re.fullmatch(r"(\w+?)_(cuerpo|difusor_04)", piece):
+        ch = next((c for c, n in CHAR_FILE.items() if n == m[1]), m[1])
+        return {"cuerpo": ("Letra «{}»", "Letter “{}”"), "difusor_04": ("Difusor de «{}»", "Diffuser for “{}”")}[m[2]][i].format(ch)
+    if m := re.fullmatch(r"puente_(\d+)", piece):
+        return ("Puente entre letras, {} mm", "Link between letters, {} mm")[i].format(m[1])
     base, _, end = piece.removesuffix("_cable_v2").rpartition("_")
     return f"{label(base, lang)}, {SUFFIX[end][i]}" if end in SUFFIX else piece
 
@@ -239,9 +274,9 @@ def plan(layout, result: dict, lang: str = "es") -> dict:
             if row["index"] not in where.setdefault(p, []):
                 where[p].append(row["index"])
     items = []
-    for p in sorted(count, key=lambda p: p.startswith("difusor")):      # la estructura y luego los difusores
+    for p in sorted(count, key=lambda p: "difusor" in p):      # la estructura y luego los difusores
         d, n = data["pieces"].get(p, {}), count[p]
-        items.append({"id": p, "label": label(p, lang), "diffuser": p.startswith("difusor"), "strips": where[p], "qty": n,
+        items.append({"id": p, "label": label(p, lang), "diffuser": "difusor" in p, "strips": where[p], "qty": n,
                       "min": d.get("min"), "g": d.get("g"), "total_min": round(n * d.get("min", 0), 1),
                       "total_g": round(n * d.get("g", 0), 1)})
     unknown = [x["id"] for x in items if x["min"] is None]

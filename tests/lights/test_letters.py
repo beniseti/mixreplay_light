@@ -1,4 +1,4 @@
-"""Elemento TEXTO: fuente común (Python/web/tienda), montaje, presupuesto y letras STL."""
+"""Elemento TEXTO: letras comunes (Python/web/tienda), montaje y presupuesto."""
 import json
 import sys
 from pathlib import Path
@@ -13,7 +13,9 @@ from rkbx_lights import layout as LY  # noqa: E402
 
 
 def test_web_font_is_generated_from_python():
+    """Lo de la web y lo de la tienda (`python -m rkbx_lights.letters`)."""
     assert L.JS_PATH.read_text(encoding="utf-8") == L.js_source()
+    assert L.SHOP_PATH.read_text(encoding="utf-8") == L.shop_source()
 
 
 def test_web_draws_the_printed_letters():
@@ -29,6 +31,7 @@ def test_shop_letters_match():
     assert sp.LETTER_H_CM == pytest.approx(L.LETTER_H_M * 100)
     assert sp.LETTER_UNITS == {c: round(L.stroke_length(c), 3) for c in L.FONT}
     assert sp.clean_text("Holá dj") == L.clean_text("Holá dj") == "HOLA DJ"
+    assert sp.clean_text("¡año-1?") == L.clean_text("¡año-1?") == "¡AÑO1?"          # hay Ñ y signos; guion, no
 
 
 def test_text_strip_is_a_line_for_the_lights():
@@ -47,37 +50,25 @@ def test_shop_quotes_printed_letters():
     r = sp.quote({"strips": [{"shape": "text", "text": "Hi DJ"}]}, None, sp.DEFAULT_SETTINGS)
     row = r["strips"][0]
     assert row["letters"] == 4 and row["profile_cm"] == 0
-    assert row["grams"] == pytest.approx(4 * (120 + 25))
+    assert row["grams"] == pytest.approx(4 * (52 + 5))
     assert row["requested_cm"] == pytest.approx(L.strip_length_m("HI DJ") * 100, abs=0.1)
     assert any(line["key"] == "printed_letters" and line["qty"] == 4 for line in r["lines"])
 
 
-def test_letter_stl(tmp_path):
-    np = pytest.importorskip("numpy")
-    from rkbx_lights.letters_stl import LetterOptions, diffuser_heights, export_letters, letter_heights
-    o = LetterOptions()
-    h, _, _ = letter_heights("A", o)
-    assert h.max() == o.depth and (h == o.floor).any()
-    # dos agujeros para los JST dentro del canal (huecos rodeados de fondo)
-    assert (h == 0).sum() > 500
-    d, _, _ = diffuser_heights("A", o)
-    assert d.max() > 0
-    lines = export_letters(tmp_path, "A1")
-    assert {p.name for p in tmp_path.glob("*.stl")} == {"letra_A.stl", "difusor_A.stl", "letra_1.stl", "difusor_1.stl"}
-    assert all(any(c in ln for c in "×x") for ln in lines if ".stl" in ln)
-    size = (tmp_path / "letra_A.stl").stat().st_size
-    assert 84 < size < 10_000_000
-
-
-def test_every_letter_fits_the_printer():
-    """Impresora del usuario: 18 × 18 × 18 cm; nada puede pasar de ahí."""
-    np = pytest.importorskip("numpy")
-    from rkbx_lights.letters_stl import LetterOptions, diffuser_heights, letter_heights
-    o = LetterOptions()
-    for ch in L.FONT:
-        if ch == " ":
-            continue
-        for h, _, _ in (letter_heights(ch, o), diffuser_heights(ch, o)):
-            ys, xs = (h > 0).nonzero()
-            assert (np.ptp(xs) + 1) * o.res <= 180 and (np.ptp(ys) + 1) * o.res <= 180, ch
-            assert h.max() <= 180
+def test_letters_measure_what_is_printed():
+    """Las de `stl_luces/letras_led_v7`: 10 cm de alto, y ninguna pasa de la impresora del usuario (18 cm)."""
+    u = L.unit_m() * 1000
+    assert set(L.BRIDGE) == set(L.FONT) - {" "}
+    for ch in L.BRIDGE:
+        xs, ys = zip(*(p for poly in L.OUTLINE[ch] for p in poly))
+        assert min(xs) > -0.01 and max(xs) * u < 180 and (max(ys) - min(ys)) * u < 180, ch
+        # la web decide por el sentido qué es letra y qué es hueco: si se invierte, la D, la A y la O salen sin cara
+        area = [sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(p, p[1:] + p[:1])) / 2 for p in L.OUTLINE[ch]]
+        assert min(area) < 0 and -min(area) == max(map(abs, area)), ch
+        assert (max(area) > 0) == (ch in "ABDOPQR0689"), ch
+        assert max(xs) * u + 8 == pytest.approx(L.ADV[ch] * u, abs=0.1), ch             # 8 mm entre letras
+        if ch.isalnum() and ch != "Ñ":
+            assert max(ys) * u == pytest.approx(101, abs=1.1), ch
+        assert 60 < L.stroke_length(ch) * u < 320, ch                                    # su tira LED
+        for a, b in L.BRIDGE[ch]:
+            assert a is None or b is None or 0 <= a < b <= max(xs) + 0.01, ch

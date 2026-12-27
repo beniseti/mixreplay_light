@@ -172,8 +172,8 @@ export function rectSides(s) {
   const L = lengthOf(s), k = Math.max(.1, Math.min(10, Number(s.ratio) || 2));
   return [snap(L * k / (2 * (k + 1))), snap(L / (2 * (k + 1)))];
 }
-const ACCENTS = {Á: "A", À: "A", Ä: "A", Â: "A", É: "E", È: "E", Ë: "E", Ê: "E", Í: "I", Ì: "I", Ï: "I", Î: "I", Ó: "O", Ò: "O", Ö: "O", Ô: "O", Ú: "U", Ù: "U", Ü: "U", Û: "U", Ñ: "N", Ç: "C"};
-export const cleanText = (t) => [...String(t || "").toUpperCase()].map((c) => ACCENTS[c] || c).filter((c) => /[A-Z0-9 \-!?]/.test(c)).join("").slice(0, 16) || "MIX";
+const ACCENTS = {Á: "A", À: "A", Ä: "A", Â: "A", É: "E", È: "E", Ë: "E", Ê: "E", Í: "I", Ì: "I", Ï: "I", Î: "I", Ó: "O", Ò: "O", Ö: "O", Ô: "O", Ú: "U", Ù: "U", Ü: "U", Û: "U", Ç: "C"};
+export const cleanText = (t) => [...String(t || "").toUpperCase()].map((c) => ACCENTS[c] || c).filter((c) => /[A-ZÑ0-9 !?¡¿]/.test(c)).join("").slice(0, 16) || "MIX";
 export function fitStrip(s) {
   const shape = s.shape || "line";
   if (shape === "vline" || shape === "text") delete s.mount;      // la vertical va en su base; las letras, de pie
@@ -191,10 +191,10 @@ export function fitStrip(s) {
     s.length_cm = 2 * (w + h); s.ratio = w / h;
   } else if (shape === "zigzag") s.length_cm = Math.min(2000 - 2000 % P, snap(lengthOf(s)));
   else if (shape === "chain") fitChain(s.pieces || []);
-  else if (shape === "text") {                 // letras impresas de 11 cm: una pieza por letra (rkbx_lights/letters.py)
+  else if (shape === "text") {                 // letras impresas de 10 cm: una pieza por letra (rkbx_lights/letters.py)
     s.text = cleanText(s.text);
     const n = [...s.text].filter((c) => c !== " ").length;
-    s.length_cm = Math.round(([...s.text].length * 5 - 1) * 11 / 6);
+    s.length_cm = Math.round([...s.text].length * 10.3);
     s.segments = s.letter_zones === false ? 1 : Math.max(1, n);
   } else {                                     // con cable entre partes, cada parte son piezas enteras
     s.segments = partsOf(s);

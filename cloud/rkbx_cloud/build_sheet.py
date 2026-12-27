@@ -125,8 +125,11 @@ def _order(result: dict, note: str | None) -> list[dict]:
 
 def _folder(piece: str) -> str:
     """Dónde está el STL de una pieza, dentro de ``stl_luces``."""
-    if piece.startswith(("letra_", "difusor_")) and piece.count("_") == 1:
-        return "letras"
+    letters = {"cuerpo": "cuerpos_negros", "difusor_04": "difusores_04_mas_luz"}
+    if m := re.fullmatch(r"\w+?_(cuerpo|difusor_04)", piece):
+        return "letras_led_v7/" + letters[m[1]]
+    if piece == "tapon" or piece.startswith("puente_"):
+        return "letras_led_v7/union"
     kinds = {"difusor": "3_difusores", "embellecedor": "4_embellecedores", "gancho": "5_ganchos", "tapon": "6_tapones"}
     sub = "1_base" if piece.startswith("vertical_base") else kinds.get(piece.split("_")[0], "2_modulos")
     if m := re.fullmatch(r"embellecedor_union_(\w+?)_a_(\w+)", piece):
@@ -140,16 +143,21 @@ def _printing(layout, result: dict) -> list[dict]:
         return [_section("Piezas que hay que imprimir", "Nada que imprimir.", *plan["notes"])]
     black, white = plan["grams"] - plan["diffuser_grams"], plan["diffuser_grams"]
     texts = [r["text"] for r in result["strips"] if r["shape"] == "text"]
-    how = [f"{plan['printer']}, perfil «{plan['preset']}» y {plan['filament']}, sin cambiar nada.",
-           f"Los difusores B, aparte: perfil «{plan['diffuser_preset']}» y relleno al {plan['diffuser_infill'][:-1]} % (Bambu Studio "
-           "pide cambiar el patrón: di que sí), con la cara lisa sobre la cama.",
-           f"Estructura: {num(black, 0)} g. Difusores, en PLA blanco: {num(white, 0)} g.",
-           "Deja cada pieza como sale del STL, sin girarla ni ponerle soportes: así están calculados los tiempos.",
-           "Si estrenas filamento, imprime antes dos módulos rectos, un «difusor_B_recto» y un "
-           "«embellecedor_union_recto_a_recto», y comprueba que todo encaja con clic y que el difusor entra.",
-           "No mezcles piezas de juegos anteriores: los difusores B no casan con los de antes."]
+    bars = any("difusor_B" in x["id"] for x in plan["items"])       # lo de los difusores B no es para las letras
+    how = [f"{plan['printer']}, perfil «{plan['preset']}» y {plan['filament']}, sin cambiar nada."]
+    if bars:
+        how += [f"Los difusores B, aparte: perfil «{plan['diffuser_preset']}» y relleno al {plan['diffuser_infill'][:-1]} % (Bambu Studio "
+                "pide cambiar el patrón: di que sí), con la cara lisa sobre la cama."]
+    how += [f"Estructura: {num(black, 0)} g. Difusores, en PLA blanco: {num(white, 0)} g.",
+            "Deja cada pieza como sale del STL, sin girarla ni ponerle soportes: así están calculados los tiempos."]
+    if bars:
+        how += ["Si estrenas filamento, imprime antes dos módulos rectos, un «difusor_B_recto» y un "
+                "«embellecedor_union_recto_a_recto», y comprueba que todo encaja con clic y que el difusor entra.",
+                "No mezcles piezas de juegos anteriores: los difusores B no casan con los de antes."]
     if texts:
-        how.append("Las letras se generan con: " + " y ".join(f'python -m rkbx_practice lights stl --letras "{t}"' for t in texts))
+        how.append("Letras (" + " y ".join(f"«{t}»" for t in texts) + "): si es la primera vez, imprime antes la probeta de "
+                   "«letras_led_v7/1_probar_primero». Los puentes unen las letras, con el cable por dentro; el largo es orientativo, "
+                   "para 8 mm entre letra y letra. Los tapones cierran los agujeros laterales que sobran.")
     out = [_section(f"Piezas que hay que imprimir: {plan['qty']} · {print_plan.duration(plan['minutes'])} · {num(plan['grams'])} g",
                     *plan["notes"], items=how)]
     folders: dict[str, list[dict]] = {}
@@ -182,7 +190,7 @@ def _leds(strips: list[dict], result: dict) -> list[dict]:
     letters = [r["index"] for r in result["strips"] if r["shape"] == "text"]
     if letters:
         text.append(f"En {_listed(letters)} el largo es la suma de los trazos de las letras: cada trazo es un trozo, y se une "
-                    "al siguiente con cable por dentro.")
+                    "al siguiente con cable por dentro. El orden y el sentido van grabados en el fondo: 1, 2, 3 y flechas.")
     return [_section(f"Tira LED: {num(metres)} m", *text, table=(["Tira", "Cortar", "LED", "Puntos de luz"], rows))]
 
 
@@ -343,7 +351,8 @@ def _order_tests(strips: list[dict], rows: list[tuple[dict, dict, int]], result:
     if alu := pick(lambda r: not r["printed"]):
         items.append(f"Aluminio de {_listed(alu)}: las soldaduras y el corte de la tira no tocan el metal; +12 no pita con el perfil.")
     if letters := pick(lambda r: r["shape"] == "text" and not rows):
-        items.append(f"Letras de {_listed(letters)}: se unen entre ellas y el difusor entra hasta el tope.")
+        items.append(f"Letras de {_listed(letters)}: los puentes entran sin forzar y no se mueven, y el difusor queda al ras."
+                     " Un roce no vuelca el letrero.")
     return [_section("Pruebas 5: lo que lleva este pedido" if rows else "Pruebas", check=True, items=items)]
 
 

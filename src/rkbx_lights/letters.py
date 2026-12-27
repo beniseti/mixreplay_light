@@ -1,9 +1,10 @@
-"""Letras LED (elemento TEXTO): fuente de trazos propia, la misma en Python (STL, cálculos) y en la web
-(`web/letters.js`, generado con `python -m rkbx_lights.letters`; un test comprueba que coincide).
+"""Letras LED (elemento TEXTO): las medidas de las letras que se imprimen, iguales en Python, en la web
+(`web/letters.js`) y en la tienda (`cloud/rkbx_cloud/letters.json`). Los dos archivos se generan con
+`python -m rkbx_lights.letters`; un test comprueba que coinciden.
 
-Cada carácter son trazos (polilíneas) en una rejilla de 4 de ancho × 6 de alto; la tira LED va por
-dentro del canal que sigue esos trazos. Diseño propio (decisión del usuario, 20 diciembre 2026: las
-letras de MakerWorld tienen una licencia que no deja venderlas).
+Las piezas son `stl_luces/letras_led_v7` (decisión del usuario, 27 diciembre 2026): 10 cm de alto y 29 mm
+de fondo, sin zócalo, unidas con puentes por los que pasa el cable. Aquí no se generan sus STL. La
+tipografía es Archivo Black (SIL OFL 1.1), que deja vender piezas hechas con sus contornos.
 
 En el montaje un texto es una tira con `shape: "text"` y `text`: para el ESP32 y los efectos es una
 recta del largo del texto (`text_length_m`); una zona por letra (`segments` = letras) o todo el texto
@@ -16,23 +17,21 @@ import json
 import math
 from pathlib import Path
 
-LETTER_H_M = 0.11          # alto de las mayúsculas: una sola altura; 11 cm para que la W quepa en la impresora de 18 × 18 × 18 cm del usuario
+LETTER_H_M = 0.10          # alto de las mayúsculas: una sola altura
 GRID_H = 6                 # alto de las mayúsculas, en unidades de la fuente
 MAX_CHARS = 16
 LEDS_PER_LETTER = 10       # píxeles por letra por defecto (WS2811 12 V: 1 píxel = 3 LEDs)
-LETTER_GRAMS = 120.0       # filamento por letra impresa (dato del usuario)
-DIFFUSER_GRAMS = 25.0      # filamento por difusor de letra (dato del usuario)
 
-# Letras de caja con la forma de Archivo Black (SIL OFL 1.1; decisión del usuario, 20 diciembre 2026:
-# «que se parezcan a las mías»). letters_data.json sale de tools/make_letters.py: contorno de cada
-# letra (la caja) y su esqueleto (por dónde va la tira, por el fondo), en unidades de 6 = alto.
+# letters_data.json sale de los STL con tools/make_letters.py: contorno de cada letra, el recorrido de la
+# tira por su carril y, a la altura de cada puente, dónde empieza y acaba la letra (None = sin agujero),
+# en unidades de 6 = alto.
 _DATA = json.loads(Path(__file__).with_name("letters_data.json").read_text(encoding="utf-8"))
 FONT: dict[str, list[list[list[float]]]] = _DATA["strokes"]
 OUTLINE: dict[str, list[list[list[float]]]] = _DATA["outline"]
 ADV: dict[str, float] = _DATA["advance"]
+BRIDGE: dict[str, list[list[float | None]]] = _DATA["bridge"]
 
-
-ACCENTS = str.maketrans("ÁÀÄÂÉÈËÊÍÌÏÎÓÒÖÔÚÙÜÛÑÇ", "AAAAEEEEIIIIOOOOUUUUNC")
+ACCENTS = str.maketrans("ÁÀÄÂÉÈËÊÍÌÏÎÓÒÖÔÚÙÜÛÇ", "AAAAEEEEIIIIOOOOUUUUC")
 
 
 def clean_text(text) -> str:
@@ -78,14 +77,26 @@ def strip_length_m(text: str) -> float:
 def js_source() -> str:
     data = json.dumps({"LETTER_H_M": LETTER_H_M, "GRID_H": GRID_H, "ADV": ADV,
                        "MAX_CHARS": MAX_CHARS, "LEDS_PER_LETTER": LEDS_PER_LETTER, "FONT": FONT,
-                       "OUTLINE": OUTLINE},
+                       "OUTLINE": OUTLINE, "BRIDGE": BRIDGE},
                       separators=(",", ":"), ensure_ascii=False)
     return ("// Generado con `python -m rkbx_lights.letters` desde rkbx_lights/letters.py: no editar a mano.\n"
             f"export const LETTERS = {data};\n")
 
 
+def shop_source() -> str:
+    """Lo que necesita la tienda, que no carga este paquete: centímetros de tira y, en mm, dónde se une cada letra."""
+    mm = unit_m() * 1000
+    return json.dumps({"height_cm": LETTER_H_M * 100,
+                       "units": {c: round(stroke_length(c), 3) for c in FONT},
+                       "advance_mm": {c: round(v * mm, 1) for c, v in ADV.items()},
+                       "bridge_mm": {c: [[None if x is None else round(x * mm, 1) for x in side] for side in v]
+                                     for c, v in BRIDGE.items()}}, ensure_ascii=False, separators=(",", ":")) + "\n"
+
+
 JS_PATH = Path(__file__).with_name("web") / "letters.js"
+SHOP_PATH = Path(__file__).resolve().parents[2] / "cloud" / "rkbx_cloud" / "letters.json"
 
 if __name__ == "__main__":
-    JS_PATH.write_text(js_source(), encoding="utf-8")
-    print(f"Escrito {JS_PATH}")
+    for path, source in ((JS_PATH, js_source()), (SHOP_PATH, shop_source())):
+        path.write_text(source, encoding="utf-8", newline="\n")
+        print(f"Escrito {path}")

@@ -115,7 +115,7 @@ export function spreadStrips(L) {
 
 // --- texto LED (fuente de rkbx_lights/letters.py) ---------------------------------------------------
 const ACCENTS = { "Á": "A", "À": "A", "Ä": "A", "Â": "A", "É": "E", "È": "E", "Ë": "E", "Ê": "E", "Í": "I", "Ì": "I", "Ï": "I",
-  "Î": "I", "Ó": "O", "Ò": "O", "Ö": "O", "Ô": "O", "Ú": "U", "Ù": "U", "Ü": "U", "Û": "U", "Ñ": "N", "Ç": "C" };
+  "Î": "I", "Ó": "O", "Ò": "O", "Ö": "O", "Ô": "O", "Ú": "U", "Ù": "U", "Ü": "U", "Û": "U", "Ç": "C" };
 export function cleanText(t) {
   return [...String(t || "").toUpperCase()].map((c) => ACCENTS[c] || c).filter((c) => c in LETTERS.FONT).join("").slice(0, LETTERS.MAX_CHARS);
 }
@@ -130,7 +130,7 @@ export function textShape(s) {
   const txt = cleanText(s.text), u = textUnitM(), half = textLengthM(txt) / 2;
   let x0 = 0;
   const chars = [...txt].map((c) => { const o = x0; x0 += LETTERS.ADV[c];
-    return { c, u0: o * u - half, w: LETTERS.ADV[c] * u, outline: LETTERS.OUTLINE[c].map((p) => p.map(([x, y]) => [x * u, y * u])), strokes: LETTERS.FONT[c].map((st) => st.map(([x, y]) => [(o + x) * u - half, y * u])) }; })
+    return { c, u0: o * u - half, bridge: (LETTERS.BRIDGE[c] || []).map((e) => e.map((x) => x === null ? null : (o + x) * u - half)), w: LETTERS.ADV[c] * u, outline: LETTERS.OUTLINE[c].map((p) => p.map(([x, y]) => [x * u, y * u])), strokes: LETTERS.FONT[c].map((st) => st.map(([x, y]) => [(o + x) * u - half, y * u])) }; })
     .filter((ch) => ch.c !== " ");
   const leds = [], n = Math.max(1, Number(s.leds) || 1), nl = Math.max(1, chars.length);
   for (let i = 0; i < n; i++) {
