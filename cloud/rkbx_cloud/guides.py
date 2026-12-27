@@ -90,7 +90,7 @@ GUIDES = (
                "Check that Mixlight works with your gear",
                "Before you buy the lights: how to see in two minutes that your version of Rekordbox, Serato DJ or Mixxx is "
                "supported and that the app sees your tracks and faders.")}),
-    Guide("build", "/mixlight/guias/montar-barras-led/", "2026-12-24", {
+    Guide("build", "/mixlight/guias/montar-barras-led/", "2026-12-27", {
         "es": ("Cómo montar y colgar las barras LED, paso a paso · Mixlight",
                "Cómo se montan y se cuelgan las barras LED",
                "Guía de montaje con animaciones: unir los módulos de 15 cm, ponerlos de pie, colgarlos de un cable, inclinarlos, "

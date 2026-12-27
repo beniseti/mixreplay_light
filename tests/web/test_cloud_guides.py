@@ -47,7 +47,7 @@ def test_both_languages_show_the_same_steps(client):
     es, en = client.get(ES).text, client.get(EN).text
     assert media_urls(es) == media_urls(en)
     steps = [re.findall(r'data-t="([\d.]+)"', h) for h in (es, en)]
-    assert steps[0] == steps[1] and len(steps[0]) == 21
+    assert steps[0] == steps[1] and len(steps[0]) == 22
     assert client.get("/static/guide-steps.js").status_code == 200
     for link in ("/mixlight/", "/mixlight/tienda/", "/mixlight/guias/"):
         assert ES in client.get(link).text, link
