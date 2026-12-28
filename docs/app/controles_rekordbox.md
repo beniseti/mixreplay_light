@@ -33,7 +33,7 @@ listo unos 7 s después de conectar. Sonando (15 s, 654 lecturas del deck 1), la
 **Comprobado en Rekordbox 7.2.0** (28 de diciembre de 2026, DDJ-FLX6), que no tiene tabla: con lo de la 7.3.0 se leen los dos temas
 cargados, su BPM, la posición (160 de 164 tramos de medio segundo al ritmo justo), fader, EQ, TRIM y COLOR moviéndose en los decks 1 y
 2, y SYNC, MASTER, cascos y play. Allí la vtable propia de fader, EQ y TRIM está en +0x1F0 en vez de +0x200. La app conecta en unos
-10 s. Sin ver en 7.2.0: crossfader, un efecto encendido y los mandos de los decks 3 y 4 moviéndose.
+10 s. El crossfader y los efectos cambian en «Probar» (visto por el usuario). Sin ver en 7.2.0: los mandos de los decks 3 y 4 moviéndose.
 
 - **EQ, TRIM y COLOR**: el campo de la tabla lleva `"class": {"name": "EqControlComp", "base": "0x200"}` (`base` = sitio de esa vtable
   dentro del objeto). Si en su dirección no está la vtable de esa clase, se busca por el nombre en el ejecutable (`memory/rtti.py`,
