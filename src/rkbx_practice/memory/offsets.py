@@ -108,6 +108,10 @@ class FieldSpec:
     # Con varios objetos de esa vtable, el que tiene el i32 ``valor`` en ``+desplazamiento``
     # (``"vtable_match": {"at": "0x68", "value": 2}``; visto en 7.3.0: un objeto EQ por deck)
     vtable_match: tuple[int, int] | None = None
+    # De qué clase es la vtable (``"class": {"name": "EqControlComp", "base": "0x200"}``): en otra versión, donde
+    # su dirección es otra, se busca por el nombre (memory/rtti.py)
+    class_name: str = ""
+    class_base: int = 0
 
     @classmethod
     def from_dict(cls, name: str, data: dict) -> "FieldSpec":
@@ -133,6 +137,8 @@ class FieldSpec:
             vtable=_parse_int(data["vtable"]) if data.get("vtable") is not None else None,
             vtable_match=((_parse_int(data["vtable_match"]["at"]), int(data["vtable_match"]["value"]))
                           if data.get("vtable_match") else None),
+            class_name=str((data.get("class") or {}).get("name") or ""),
+            class_base=_parse_int((data.get("class") or {}).get("base") or 0),
         )
 
     def label(self, raw) -> str | None:

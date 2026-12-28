@@ -15,9 +15,9 @@ from pathlib import Path
 from typing import Callable, Iterable, Protocol
 
 from ..config import AppConfig
-from ..memory.controls import ControlReader, ControlsLayout, apply_controls
+from ..memory.controls import ControlReader, ControlsLayout, NamedDeckData, apply_controls
 from ..memory.deck_reader import DeckReader, ReadResult
-from ..memory.offset_store import find_controls, find_table
+from ..memory.offset_store import add_named_fields, find_controls, find_table
 from ..memory.offsets import normalize_version
 from ..state import ConnectionMode, ConnectionStatus, DeckState, MixerState
 
@@ -42,6 +42,7 @@ class MemorySource:
         self._proc = None
         self._reader: DeckReader | None = None
         self._controls: ControlReader | None = None
+        self._named = NamedDeckData()
         self.version: str | None = None
 
     def connect(self) -> ConnectionStatus:
@@ -60,7 +61,7 @@ class MemorySource:
                 f"No hay offsets para Rekordbox {self.version or '(versión desconocida)'} (ni descargados "
                 "ni con firmas). Biblioteca y sesiones disponibles; sin detección en vivo. Puedes "
                 "calibrarlo en Opciones → Calibrar o probar el programa de DJ…")
-        table = found.table
+        table = add_named_fields(self.cfg, found.table, self.version)
         if table.pointer_size != self._proc.access.pointer_size:
             self._reader = None
             return ConnectionStatus(ConnectionMode.LIMITED, self.version,
@@ -70,6 +71,7 @@ class MemorySource:
                                   disable_after=self.cfg.rekordbox.disable_field_after)
         layout = ControlsLayout.from_dict(find_controls(self.cfg, table, self.version))
         self._controls = ControlReader(self._proc.access, layout) if layout else None
+        self._named = NamedDeckData(trust_table=found.source in ("local", "download"))
         msg = "Lectura en vivo activa." if found.source == "local" else f"Lectura en vivo activa ({found.label})."
         if found.source == "nearby":
             msg += (f" Rekordbox {self.version} aún no tiene offsets propios: se prueban los de "
@@ -79,12 +81,13 @@ class MemorySource:
             bad = self._reader.check_now()
             if bad:
                 msg += " Desactivado por valores imposibles: " + ", ".join(sorted(bad)) + "."
-        missing = table.missing_fields(self.cfg.rekordbox.decks)
+        listed = {"bpm", "position"} if layout else set()       # estos salen también de la lista de controles
+        missing = [m for m in table.missing_fields(self.cfg.rekordbox.decks) if m.split(": ")[-1] not in listed]
         if missing:
             msg += " Faltan offsets: " + ", ".join(missing)
         if found.notes:
             log.info("Firmas: %s", "; ".join(found.notes))
-        deck_fields = tuple((d, tuple(sorted(table.deck_fields(d))))
+        deck_fields = tuple((d, tuple(sorted(listed | set(table.deck_fields(d)))))
                             for d in range(1, self.cfg.rekordbox.decks + 1))
         return ConnectionStatus(ConnectionMode.FULL, self.version, msg,
                                 offsets_from=found.from_version if found.source == "nearby" else None,
@@ -98,7 +101,8 @@ class MemorySource:
         res = self._reader.read()
         if self._controls is not None:
             try:
-                res = apply_controls(res, self._controls.read())
+                controls = self._controls.read()
+                res = apply_controls(self._named.apply(res, controls), controls)
             except Exception:  # noqa: BLE001  (los botones son un extra: sin ellos sigue lo de siempre)
                 log.exception("Lista de controles desactivada")
                 self._controls = None

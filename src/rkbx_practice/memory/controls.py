@@ -19,6 +19,7 @@ from dataclasses import dataclass, replace
 
 from ..state import DeckControls, FxSlot
 from .reader import MemoryReadError, _vtable_cache, read_pointer
+from .rtti import class_of, find_class_vtable
 
 log = logging.getLogger(__name__)
 
@@ -30,7 +31,7 @@ _JOIN_MAX = 1 << 20
 
 BEAT_JUMP_PADS = tuple(f"PAD{n}_BeatJump" for n in range(1, 17))
 PAD_FX = tuple(f"PAD{n}_PadFx{b}" for b in (1, 2) for n in range(1, 17))
-DECK_CONTROLS = ("@PlayStatus", "@TempoPercentage", "@CurrentKeyValue", "@OriginalKeyValue",
+DECK_CONTROLS = ("@PlayStatus", "@TempoPercentage", "@BPM", "@CurrentTime", "@CurrentKeyValue", "@OriginalKeyValue",
                  "@JogFlCuePointTime", "@JogCuePointType", "@NearestHotCueIndex", "@CurrentCueTime",
                  "@SlipCurrentTime", "@LoopInTime", "@LoopOutTime", "GetLoopActive", "Master", "Sync",
                  "MasterTempo", "Slip", "Quantize", "KeySync", "HeadphoneCue") + BEAT_JUMP_PADS + PAD_FX
@@ -96,54 +97,6 @@ class Control:
         return None if self.light is None else self.light != 1
 
 
-def _is_vtable_of(mem, rva: int, class_name: str) -> bool:
-    """¿La vtable es de esa clase? (delante de cada vtable hay un puntero a la información de su tipo)."""
-    if not class_name:
-        return True
-    try:
-        col = read_pointer(mem, mem.module_base + rva - 8)
-        td = struct.unpack("<I", mem.read_bytes(col + 12, 4))[0]
-        name = b".?AV" + class_name.encode() + b"@@\0"
-        return mem.read_bytes(mem.module_base + td + 16, len(name)) == name
-    except (MemoryReadError, struct.error):
-        return False
-
-
-def find_class_vtable(mem, class_name: str) -> int | None:
-    """RVA de la vtable de una clase por su nombre (información de tipos que lleva el ejecutable)."""
-    size = getattr(mem, "module_size", 0) or 0
-    if not size or not class_name:
-        return None
-    hit = next(_module_find(mem, size, b".?AV" + class_name.encode() + b"@@\0"), None)
-    if hit is None:
-        return None
-    td = hit - 16
-    for pos in _module_find(mem, size, struct.pack("<I", td)):
-        col = pos - 12                                    # CompleteObjectLocator: firma, desplaz., …, tipo
-        try:
-            sig, off, _cd, t, _chd, self_rva = struct.unpack("<6I", mem.read_bytes(mem.module_base + col, 24))
-        except (MemoryReadError, struct.error):
-            continue
-        if sig == 1 and off == 0 and t == td and self_rva == col:
-            ref = next(_module_find(mem, size, struct.pack("<Q", mem.module_base + col)), None)
-            return None if ref is None else ref + 8
-    return None
-
-
-def _module_find(mem, size: int, needle: bytes):
-    step, over = 1 << 20, len(needle) - 1
-    for start in range(0, size, step):
-        n = min(step + over, size - start)
-        try:
-            data = mem.read_bytes(mem.module_base + start, n)
-        except MemoryReadError:
-            continue
-        pos = data.find(needle)
-        while pos != -1:
-            yield start + pos
-            pos = data.find(needle, pos + 1)
-
-
 class ControlReader:
     """Lee los controles que interesan. `read` nunca espera: mientras se buscan devuelve ``{}``."""
 
@@ -152,7 +105,7 @@ class ControlReader:
         self.layout = layout
         self.sync = sync                                 # tests: buscar en el momento
         self.vtable = layout.vtable
-        if self.vtable is not None and not _is_vtable_of(mem, self.vtable, layout.class_name):
+        if self.vtable is not None and layout.class_name and class_of(mem, self.vtable) != (layout.class_name, 0):
             self.vtable = None                           # la forma es de otra versión: se busca su vtable
         self.found = False                               # ya se conocen los objetos
         self._objects: dict[tuple[str, int], list[int]] = {}
@@ -364,6 +317,51 @@ def fx_slots(controls: dict[tuple[str, int], Control]) -> tuple[FxSlot, ...] | N
                           round(level.value / 127.0, 3) if level is not None and level.value <= 127 else None,
                           tuple(n for n in (1, 2, 3, 4) if n in assigned), "Master" in assigned))
     return tuple(out) or None
+
+
+DIFFERENT_READS = 10         # lecturas seguidas sin cuadrar para dejar de fiarse de la tabla (0,2 s)
+
+
+class NamedDeckData:
+    """BPM y posición de la lista de controles, para cuando la tabla de offsets no los da o no vale.
+
+    Mientras los dos coinciden se usa la tabla (más fina: la lista va en milisegundos y centésimas). Con una
+    cadena de punteros rota, o de otra versión, la tabla puede leer un número posible pero falso: si no
+    cuadra varias lecturas seguidas, manda la lista hasta que vuelvan a coincidir."""
+
+    def __init__(self, trust_table: bool = True):
+        self.trust_table = trust_table                   # tabla de esta versión (no de otra cercana)
+        self._off: dict[tuple[str, int], int] = {}
+
+    def _choose(self, field: str, deck: int, table: float | None, named: float, margin: float) -> float:
+        key = (field, deck)
+        if table is not None and abs(table - named) <= margin:
+            self._off[key] = 0
+            return table
+        n = self._off[key] = self._off.get(key, 0 if self.trust_table else DIFFERENT_READS) + 1
+        if n == DIFFERENT_READS and table is not None:
+            log.warning("deck%d.%s: la tabla lee %.2f y la lista de controles %.2f; se usa la lista", deck, field, table, named)
+        return named if table is None or n >= DIFFERENT_READS else table
+
+    def apply(self, res, controls: dict[tuple[str, int], Control]):
+        decks, solved = [], set()
+        for d in res.decks:
+            status, bpm, at = (controls.get((n, d.deck)) for n in ("@PlayStatus", "@BPM", "@CurrentTime"))
+            if status is None or status.value == 0:      # no hay lista, o deck vacío: lo que diga la tabla
+                decks.append(d)
+                continue
+            new = {}
+            if bpm is not None and 2000 <= bpm.number <= 40000:
+                new["bpm"] = self._choose("bpm", d.deck, d.bpm, bpm.number / 100.0, 0.1)
+                solved.add(f"deck{d.deck}.bpm")
+            if at is not None and 0 <= at.number <= 6 * 3600 * 1000:
+                new["position_s"] = self._choose("position", d.deck, d.position_s, at.number / 1000.0, 0.25)
+                solved.add(f"deck{d.deck}.position")
+            decks.append(d.with_(**new) if new else d)
+        if not solved:
+            return res
+        return replace(res, decks=tuple(decks), disabled=tuple(f for f in res.disabled if f not in solved),
+                       errors=[e for e in res.errors if e.split(":", 1)[0] not in solved])
 
 
 def apply_controls(res, controls: dict[tuple[str, int], Control]):

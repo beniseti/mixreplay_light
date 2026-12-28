@@ -24,6 +24,21 @@ por el nombre de la clase; si los valores salen imposibles, no se usa nada y tod
 - **«Probar» de la calibración** (Opciones → Calibrar o probar el programa de DJ…): la mesa y la tabla enseñan toda la lista en directo, también
   Slip, Quantize, Master Tempo, Key Sync, Master, el hot cue más cercano y los pads. En la revisión de una sesión, los botones salen solo cuando se pulsan.
 
+## Que valga para otras versiones
+
+Programado el 28 de diciembre de 2026, sin comprobar aún con Rekordbox abierto ni en otra versión:
+
+- **EQ, TRIM y COLOR**: el campo de la tabla lleva `"class": {"name": "EqControlComp", "base": "0x200"}` (`base` = sitio de esa vtable
+  dentro del objeto). Si en su dirección no está la vtable de esa clase, se busca por el nombre en el ejecutable (`memory/rtti.py`,
+  unos 0,4 s por clase) y, si la clase ha crecido, se toma su última vtable. Comprobado con el archivo `rekordbox.exe` 7.3.0.
+- **BPM y posición**: `NamedDeckData` compara la tabla con `@BPM` y `@CurrentTime`. Mientras coinciden se usa la tabla, que es más
+  fina; si falta, falla o no cuadra 10 lecturas seguidas (0,2 s), manda la lista. Con la tabla de otra versión, la lista manda
+  desde el principio.
+- Una tabla calibrada a medias en una versión nueva se completa con los campos por clase de la versión más cercana de su serie.
+- La calibración apunta la clase de lo que guarda por objeto.
+
+Lo que sigue dependiendo de cada versión: **tema cargado, fader y crossfader**, y los desplazamientos dentro de cada objeto.
+
 ## Lo importante
 
 **Rekordbox tiene en memoria una lista de todos sus controles, con su nombre.** Son objetos `DeviceComponent` y usan los
@@ -55,7 +70,7 @@ Contraste con la tabla actual: `@FX1-1Select` = 1 (Echo) y `@FX1-1Beat` = 4 (1/2
 
 El ejecutable conserva los nombres de sus clases (RTTI). Los objetos que ya leemos son `EqControlComp` (EQ),
 `MixerControlComp` (TRIM) y `RbxCfxControlBehavior` (COLOR). La dirección de la vtable se puede sacar del propio
-`rekordbox.exe` por el nombre, sin calibrar. El objeto del crossfader no tiene nombre. **Por comprobar con otra versión**:
+`rekordbox.exe` por el nombre, sin calibrar, y así lo hace ya la app. El objeto del crossfader no tiene nombre. **Por comprobar con otra versión**:
 que los nombres sigan y que los desplazamientos dentro del objeto no cambien.
 
 ## Comprobado con la controladora

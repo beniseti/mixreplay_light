@@ -34,7 +34,7 @@ import re
 import time
 import urllib.error
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from .offsets import OffsetsError, OffsetTable, normalize_version
@@ -323,22 +323,43 @@ def nearby_offsets(cfg, version: str, fetch=None) -> tuple[str, dict, OffsetTabl
     return None
 
 
+def _same_series_files(cfg, version: str) -> list[dict]:
+    """Tablas de las demás versiones de la misma serie, de la más cercana a la más lejana."""
+    out: list[tuple[tuple, dict]] = []
+    for d in search_dirs(cfg):
+        for path in sorted(d.glob("*.json")) if d.is_dir() else ():
+            other = path.name[:-5]
+            if _VERSION_NAME.fullmatch(other) and same_series(other, version):
+                out.append((_distance(other, version), _read_json(path) or {}))
+    return [data for _dist, data in sorted(out, key=lambda x: x[0])]
+
+
+def add_named_fields(cfg, table: OffsetTable, version: str | None) -> OffsetTable:
+    """Completa la tabla con los datos que se buscan por el nombre de su clase (EQ, TRIM, COLOR) y que no lleva:
+    calibrar en una versión nueva solo lo que falta no debe quitar lo que ya se leía con la cercana."""
+    v = normalize_version(version)
+    if v is None:
+        return table
+    decks = {n: dict(fields) for n, fields in table.decks.items()}
+    for data in _same_series_files(cfg, v):
+        try:
+            other = OffsetTable.from_dict(data)
+        except (OffsetsError, ValueError):
+            continue
+        for n, fields in decks.items():
+            for name, spec in other.deck_fields(n).items():
+                if spec.class_name:
+                    fields.setdefault(name, spec)
+    return replace(table, decks=decks)
+
+
 def find_controls(cfg, table: OffsetTable, version: str | None) -> dict | None:
     """Bloque ``controls`` de la tabla o, si no lo lleva (calibrada en este PC, otra versión), el de la
     versión más cercana de la misma serie: su vtable se vuelve a buscar por el nombre de la clase."""
     v = normalize_version(version)
     if table.controls or v is None:
         return table.controls
-    best: tuple[tuple, dict] | None = None
-    for d in search_dirs(cfg):
-        for path in sorted(d.glob("*.json")) if d.is_dir() else ():
-            other = path.name[:-5]
-            if not _VERSION_NAME.fullmatch(other) or not same_series(other, v):
-                continue
-            block = (_read_json(path) or {}).get("controls")
-            if isinstance(block, dict) and (best is None or _distance(other, v) < best[0]):
-                best = (_distance(other, v), block)
-    return best[1] if best else None
+    return next((d["controls"] for d in _same_series_files(cfg, v) if isinstance(d.get("controls"), dict)), None)
 
 
 def find_table(cfg, version: str | None, mem=None, fetch=None) -> FoundTable | None:

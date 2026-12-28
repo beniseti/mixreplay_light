@@ -17,10 +17,11 @@ from rkbx_practice.library.models import Track
 from rkbx_practice.live.enrich import SnapshotEnricher
 from rkbx_practice.live.pipeline import LivePipeline
 from rkbx_practice.memory import FakeMemory, OffsetTable
-from rkbx_practice.memory.controls import (Control, ControlReader, ControlsLayout, apply_controls,
+from rkbx_practice.memory.controls import (Control, ControlReader, ControlsLayout, NamedDeckData, apply_controls,
                                            deck_controls, find_class_vtable)
-from rkbx_practice.memory.deck_reader import ReadResult
-from rkbx_practice.memory.offset_store import find_controls
+from rkbx_practice.memory.deck_reader import DeckReader, ReadResult
+from rkbx_practice.memory.offset_store import add_named_fields, find_controls
+from rkbx_practice.memory.rtti import class_of
 from rkbx_practice.state import DeckControls, DeckState, LiveSnapshot, MixerState
 
 LAYOUT = {"vtable": "0x2000", "class": "DeviceComponent@djplay", "deck": "0x8", "name": "0x10",
@@ -429,3 +430,88 @@ def test_session_keeps_effects_and_buttons(tmp_path):
     assert row[mix["columns"].index("FX2-2_level")] == pytest.approx(0.488) and row[mix["columns"].index("fx_on")] == 1
     text = summarize(data)
     assert "FX2-2  Phaser" in text and "deck 1  SLIP  encendido" in text
+
+
+# --- que valga para otras versiones: clases por su nombre, y BPM y posición de la lista ----------
+EQ = {"vtable": "0x2000", "class": {"name": "EqControlComp", "base": "0x200"},
+      "vtable_match": {"at": "0x68", "value": 0}, "chain": ["0x80"], "type": "f64", "map": [0.0, 1.0]}
+
+
+def eq_memory(vtable, base=0x200, name=b"EqControlComp"):
+    """Módulo con una clase de dos vtables (la heredada en 0 y la suya en ``base``) y un objeto EQ del deck 1."""
+    mem = FakeMemory(module_size=0x10000)
+    mem.vtable_scan_sync = True
+    mem.map(mem.module_base, 0x10000)
+    mem.map(0x5000000, 0x1000)
+    mem.write(mem.module_base + 0x1010, b".?AV" + name + b"@@\0")
+    for col, at, vt in ((0x1800, 0, 0x4000), (0x1900, base, vtable)):
+        mem.write(mem.module_base + col, struct.pack("<6I", 1, at, 0, 0x1000, 0, col))
+        mem.write_ptr(mem.module_base + vt - 8, mem.module_base + col)
+    mem.write_ptr(0x5000000, mem.module_base + vtable)
+    mem.write_f64(0x5000080, 0.75)
+    return mem
+
+
+def eq_of(mem):
+    table = OffsetTable.from_dict({"version": "7.3.0", "decks": {"1": {"eq_low": EQ}}})
+    return DeckReader(mem, table, decks=1).read().decks[0].eq_low
+
+
+def test_eq_is_found_by_its_class_in_another_version():
+    assert eq_of(eq_memory(0x2000)) == 0.75              # la versión de la tabla
+    assert eq_of(eq_memory(0x3000)) == 0.75              # otra: la vtable está en otra dirección
+    assert eq_of(eq_memory(0x3000, base=0x210)) == 0.75  # y la clase ha crecido
+    assert class_of(eq_memory(0x3000), 0x3000) == ("EqControlComp", 0x200)
+
+
+def test_a_class_that_is_gone_reads_nothing():
+    assert eq_of(eq_memory(0x3000, name=b"Other")) is None
+
+
+def named(deck=1, bpm=12800, ms=30000, status=1):
+    return {("@PlayStatus", deck): Control(None, status, 0, 1), ("@BPM", deck): Control(None, 0, bpm, 1),
+            ("@CurrentTime", deck): Control(None, 0, ms, 1)}
+
+
+def test_list_gives_bpm_and_position_when_the_table_does_not():
+    r = ReadResult((DeckState(1),), MixerState(), ["deck1.bpm: puntero", "deck1.fader: puntero"], 1,
+                   ("deck1.position", "deck2.bpm"))
+    out = NamedDeckData().apply(r, named())
+    assert (out.decks[0].bpm, out.decks[0].position_s) == (128.0, 30.0)
+    assert out.errors == ["deck1.fader: puntero"] and out.disabled == ("deck2.bpm",)
+
+
+def test_empty_deck_or_missing_list_changes_nothing():
+    r = res(DeckState(1, bpm=None, position_s=5.0))
+    assert NamedDeckData().apply(r, {}) is r
+    assert NamedDeckData().apply(r, named(status=0)).decks[0].position_s == 5.0
+
+
+def test_table_is_used_while_it_agrees_and_the_list_when_it_does_not():
+    n = NamedDeckData()
+    good = res(DeckState(1, bpm=128.004, position_s=30.0126))
+    bad = res(DeckState(1, bpm=99.0, position_s=812.0))
+    assert n.apply(good, named()).decks[0].position_s == 30.0126
+    outs = [n.apply(bad, named()).decks[0] for _ in range(12)]
+    assert outs[0].position_s == 812.0                   # un salto suelto no cuenta
+    assert (outs[-1].bpm, outs[-1].position_s) == (128.0, 30.0)
+    assert n.apply(good, named()).decks[0].bpm == 128.004
+    # tabla de otra versión: no se le da ese margen
+    assert NamedDeckData(trust_table=False).apply(bad, named()).decks[0].position_s == 30.0
+
+
+def test_calibrating_only_part_keeps_what_is_found_by_class(tmp_path, monkeypatch):
+    monkeypatch.setattr("rkbx_practice.memory.offset_store.search_dirs", lambda cfg: [tmp_path])
+    bpm = {"chain": ["0x10"], "type": "f32"}
+    (tmp_path / "7.3.0.json").write_text(json.dumps({"version": "7.3.0", "decks": {"1": {"eq_low": EQ, "bpm": bpm}}}))
+    own = OffsetTable.from_dict({"version": "7.3.1", "decks": {"1": {"fader": {"chain": ["0x20"], "type": "f64"}}}})
+    full = add_named_fields(None, own, "7.3.1")
+    assert sorted(full.deck_fields(1)) == ["eq_low", "fader"]          # las cadenas de otra versión, no
+    assert sorted(own.deck_fields(1)) == ["fader"]
+    assert add_named_fields(None, own, "7.4.0").deck_fields(1).keys() == {"fader"}
+
+
+def test_published_mixer_fields_carry_their_class():
+    table = OffsetTable.from_dict(json.loads(open("data/offsets/7.3.0.json", encoding="utf-8").read()))
+    for deck in (1, 2, 3, 4):
+        assert all(table.deck_fields(deck)[f].class_name for f in ("eq_low", "eq_mid", "eq_high", "gain", "color_fx"))

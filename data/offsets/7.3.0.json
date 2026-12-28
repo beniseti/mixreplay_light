@@ -17,6 +17,10 @@
     "1": {
       "eq_mid": {
         "vtable": "0x3BC7E10",
+        "class": {
+          "name": "EqControlComp",
+          "base": "0x200"
+        },
         "vtable_match": {
           "at": "0x68",
           "value": 0
@@ -77,6 +81,10 @@
       },
       "eq_low": {
         "vtable": "0x3BC7E10",
+        "class": {
+          "name": "EqControlComp",
+          "base": "0x200"
+        },
         "vtable_match": {
           "at": "0x68",
           "value": 0
@@ -93,6 +101,10 @@
       },
       "eq_high": {
         "vtable": "0x3BC7E10",
+        "class": {
+          "name": "EqControlComp",
+          "base": "0x200"
+        },
         "vtable_match": {
           "at": "0x68",
           "value": 0
@@ -109,6 +121,10 @@
       },
       "gain": {
         "vtable": "0x3BC8118",
+        "class": {
+          "name": "MixerControlComp",
+          "base": "0x200"
+        },
         "vtable_match": {
           "at": "0x58",
           "value": 0
@@ -125,6 +141,10 @@
       },
       "color_fx": {
         "vtable": "0x3B43338",
+        "class": {
+          "name": "RbxCfxControlBehavior@effectGui",
+          "base": "0x8"
+        },
         "chain": [
           "0xd0"
         ],
@@ -191,6 +211,10 @@
       },
       "eq_low": {
         "vtable": "0x3BC7E10",
+        "class": {
+          "name": "EqControlComp",
+          "base": "0x200"
+        },
         "vtable_match": {
           "at": "0x68",
           "value": 1
@@ -207,6 +231,10 @@
       },
       "eq_high": {
         "vtable": "0x3BC7E10",
+        "class": {
+          "name": "EqControlComp",
+          "base": "0x200"
+        },
         "vtable_match": {
           "at": "0x68",
           "value": 1
@@ -223,6 +251,10 @@
       },
       "eq_mid": {
         "vtable": "0x3BC7E10",
+        "class": {
+          "name": "EqControlComp",
+          "base": "0x200"
+        },
         "vtable_match": {
           "at": "0x68",
           "value": 1
@@ -239,6 +271,10 @@
       },
       "gain": {
         "vtable": "0x3BC8118",
+        "class": {
+          "name": "MixerControlComp",
+          "base": "0x200"
+        },
         "vtable_match": {
           "at": "0x58",
           "value": 1
@@ -255,6 +291,10 @@
       },
       "color_fx": {
         "vtable": "0x3B43338",
+        "class": {
+          "name": "RbxCfxControlBehavior@effectGui",
+          "base": "0x8"
+        },
         "chain": [
           "0xd4"
         ],
@@ -321,6 +361,10 @@
       },
       "eq_low": {
         "vtable": "0x3BC7E10",
+        "class": {
+          "name": "EqControlComp",
+          "base": "0x200"
+        },
         "vtable_match": {
           "at": "0x68",
           "value": 2
@@ -337,6 +381,10 @@
       },
       "eq_high": {
         "vtable": "0x3BC7E10",
+        "class": {
+          "name": "EqControlComp",
+          "base": "0x200"
+        },
         "vtable_match": {
           "at": "0x68",
           "value": 2
@@ -353,6 +401,10 @@
       },
       "eq_mid": {
         "vtable": "0x3BC7E10",
+        "class": {
+          "name": "EqControlComp",
+          "base": "0x200"
+        },
         "vtable_match": {
           "at": "0x68",
           "value": 2
@@ -369,6 +421,10 @@
       },
       "gain": {
         "vtable": "0x3BC8118",
+        "class": {
+          "name": "MixerControlComp",
+          "base": "0x200"
+        },
         "vtable_match": {
           "at": "0x58",
           "value": 2
@@ -385,6 +441,10 @@
       },
       "color_fx": {
         "vtable": "0x3B43338",
+        "class": {
+          "name": "RbxCfxControlBehavior@effectGui",
+          "base": "0x8"
+        },
         "chain": [
           "0xd8"
         ],
@@ -443,6 +503,10 @@
       },
       "eq_low": {
         "vtable": "0x3BC7E10",
+        "class": {
+          "name": "EqControlComp",
+          "base": "0x200"
+        },
         "vtable_match": {
           "at": "0x68",
           "value": 3
@@ -459,6 +523,10 @@
       },
       "eq_high": {
         "vtable": "0x3BC7E10",
+        "class": {
+          "name": "EqControlComp",
+          "base": "0x200"
+        },
         "vtable_match": {
           "at": "0x68",
           "value": 3
@@ -475,6 +543,10 @@
       },
       "eq_mid": {
         "vtable": "0x3BC7E10",
+        "class": {
+          "name": "EqControlComp",
+          "base": "0x200"
+        },
         "vtable_match": {
           "at": "0x68",
           "value": 3
@@ -491,6 +563,10 @@
       },
       "gain": {
         "vtable": "0x3BC8118",
+        "class": {
+          "name": "MixerControlComp",
+          "base": "0x200"
+        },
         "vtable_match": {
           "at": "0x58",
           "value": 3
@@ -507,6 +583,10 @@
       },
       "color_fx": {
         "vtable": "0x3B43338",
+        "class": {
+          "name": "RbxCfxControlBehavior@effectGui",
+          "base": "0x8"
+        },
         "chain": [
           "0xdc"
         ],

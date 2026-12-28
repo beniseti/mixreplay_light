@@ -27,7 +27,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Callable
 
-from ..memory.controls import find_class_vtable
+from ..memory.rtti import find_class_vtable
 from ..memory.reader import MemoryReadError
 from ..state import DeckControls, FxSlot
 

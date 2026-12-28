@@ -47,6 +47,12 @@ def instances(mem, vtable_rva: int, limit: int = MAX_INSTANCES) -> list[int]:
     return find_vtable_instances(_Access(mem), vtable_rva, limit=limit + 1)
 
 
+def _class_of(mem, rva: int):
+    from rkbx_practice.memory.rtti import class_of
+    from .wizard import _Access
+    return class_of(_Access(mem), rva)
+
+
 def deck_field(mem, objs: list[int], own: int, deck: int, span: int = DECK_FIELD_SPAN) -> int | None:
     """Desplazamiento del i32 que vale deck − 1 en `own` y un número distinto (0-7) en cada copia."""
     raws = [mem.read(o, span) for o in objs]
@@ -74,6 +80,9 @@ def object_spec(mem, address: int, dtype: str, extra: dict, deck: int | None,
     if obj not in objs or len(objs) > MAX_INSTANCES:
         return None
     spec = {"vtable": f"0x{rva:X}", "chain": [hex(address - obj)], "type": dtype, **extra}
+    owner_class = _class_of(mem, rva)
+    if owner_class is not None:                       # así vale también para la versión siguiente
+        spec["class"] = {"name": owner_class[0], "base": hex(owner_class[1])}
     if len(objs) == 1:
         return spec
     if deck is None:

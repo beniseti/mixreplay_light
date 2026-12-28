@@ -1332,6 +1332,9 @@ class CalibrateDialog(QDialog):
             self.status_label.setText(tr("No se pudo abrir {program}: {error}", program=self.program, error=exc))
             return
         access = getattr(handle, "access", handle)
+        if self.software_id == "rekordbox":
+            from ..memory.offset_store import add_named_fields
+            table = add_named_fields(self.cfg, table, table.version)
         decks = max(table.supported_decks() or [2])
         reader = DeckReader(access, table, decks, crossfader_enabled=True)
         self._probe_controls = self._control_reader(access, table)

@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import logging
+import threading
 from dataclasses import dataclass, field, replace
 
 from ..state import DeckState, MixerState
 from .offsets import OffsetTable
 from .reader import MemoryAccess, MemoryReadError, _vtable_cache, read_field
+from .rtti import class_of, find_class_vtable
 from .validation import FieldGuard
 
 log = logging.getLogger(__name__)
@@ -54,10 +56,41 @@ class DeckReader:
         self.crossfader_enabled = crossfader_enabled
         self.guard = FieldGuard(disable_after)
         self._raw_specs: dict[int, object] = {}
+        self._checked: dict[tuple[str, int], bool] = {}
+        self._moved: dict[tuple[str, int], int | None] = {}      # clases en otra dirección → la suya (None: buscándola)
         for specs in [*(table.deck_fields(n) for n in range(1, decks + 1)), table.globals]:
             for spec in specs.values():
-                if spec.vtable is not None:
+                if spec.vtable is not None and not self._of_other_version(spec):
                     _vtable_cache(mem).want(spec.vtable)
+        if self._moved:
+            if getattr(mem, "vtable_scan_sync", False):
+                self._find_classes()
+            else:
+                threading.Thread(target=self._find_classes, name="rkbx-classes", daemon=True).start()
+
+    def _of_other_version(self, spec) -> bool:
+        """¿En su dirección no está la vtable de su clase? (la tabla es de otra versión: hay que buscarla)"""
+        if not spec.class_name:
+            return False
+        key = (spec.class_name, spec.class_base)
+        if key not in self._checked:
+            self._checked[key] = class_of(self.mem, spec.vtable) == key
+            if not self._checked[key]:
+                self._moved[key] = None
+        return not self._checked[key]
+
+    def _find_classes(self) -> None:
+        for key in list(self._moved):
+            try:
+                rva = find_class_vtable(self.mem, *key)
+            except Exception:  # noqa: BLE001  (nunca parar la app)
+                log.exception("No se pudo buscar la clase %s", key[0])
+                continue
+            if rva is None:
+                log.info("La clase %s no está en esta versión de Rekordbox", key[0])
+                continue
+            _vtable_cache(self.mem).want(rva)
+            self._moved[key] = rva
 
     def _get(self, key: str, name: str, spec):
         """Lee un campo, comprueba que el valor tiene sentido y lo normaliza (`map`, `scale`…).
@@ -65,6 +98,11 @@ class DeckReader:
         raw_spec = self._raw_specs.get(id(spec))
         if raw_spec is None:
             raw_spec = replace(spec, map_range=None, invert=False, scale=1.0)
+            moved = (spec.class_name, spec.class_base)
+            if spec.vtable is not None and moved in self._moved:
+                if self._moved[moved] is None:
+                    return None
+                raw_spec = replace(raw_spec, vtable=self._moved[moved])
             self._raw_specs[id(spec)] = raw_spec
         if key in self.guard.disabled:
             # Desactivado: se sigue mirando (sin contar errores) por si vuelve a leer valores reales
@@ -88,6 +126,8 @@ class DeckReader:
         for n in range(1, self.decks + 1):
             for name, spec in self.table.deck_fields(n).items():
                 key = f"deck{n}.{name}"
+                if (spec.class_name, spec.class_base) in self._moved:
+                    continue
                 try:
                     raw = read_field(self.mem, replace(spec, map_range=None, invert=False, scale=1.0))
                 except (MemoryReadError, ValueError, TypeError):
