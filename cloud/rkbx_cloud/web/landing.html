@@ -582,9 +582,11 @@ footer p { max-width: 40em; margin-top: 8px; }
       [["fader"], "Fader de canal"], [["eq_low"], "EQ graves"], [["eq_mid"], "EQ medios"], [["eq_high"], "EQ agudos"],
       [["gain"], "TRIM"], [["color_fx"], "Sound Color FX"]];
     const GLOBAL_PARTS = [[["crossfader"], "Crossfader"], [["beat_fx_on", "beat_fx_type", "beat_fx_level"], "Beat FX"]];
+    // Con la lista de controles por su nombre (docs/app/controles_rekordbox.md)
+    const NAMED_PARTS = ["Los seis Beat FX (FX1 y FX2)", "Pad FX", "Hot cues y beat jump", "Clave que suena", "SYNC y KEY SYNC", "MASTER TEMPO, SLIP y QUANTIZE", "Preescucha en cascos"];
     // Serato: el tema sale de su historial (siempre); sin Sound Color FX ni globales
     const SERATO = {deck: DECK_PARTS.filter(([k]) => k[0] !== "color_fx"), global: [], always: ["track_path"]};
-    const card = (v, comps = d.components, name = "Rekordbox", opt = {deck: DECK_PARTS, global: GLOBAL_PARTS, always: []}) => {
+    const card = (v, comps = d.components, name = "Rekordbox", opt = {deck: DECK_PARTS, global: GLOBAL_PARTS, named: NAMED_PARTS, always: []}) => {
       const c = (comps || {})[v] || {decks: [], deck: {}, global: []};
       const all = c.decks || [], per = c.deck || {}, glob = c.global || [];
       const items = opt.deck.map(([keys, label]) => {
@@ -594,7 +596,8 @@ footer p { max-width: 40em; margin-top: 8px; }
         const part = all.length > 1 && has.length < all.length ? ` · deck ${has.sort().join(", ")}` : "";
         return `<li>${label}${part}</li>`;
       }).concat(opt.global.map(([keys, label]) => keys.some((k) => glob.includes(k))
-        ? `<li>${label}</li>` : `<li class="off">${label}</li>`));
+        ? `<li>${label}</li>` : `<li class="off">${label}</li>`))
+        .concat((opt.named || []).map((label) => `<li${c.controls ? "" : " class=\"off\""}>${label}</li>`));
       const n = all.length;
       return `<div class="ver"><div class="vh">${name} ${esc(v)}<span>${n ? n + (n === 1 ? " deck" : " decks") : ""}</span></div>` +
         `<ul>${items.join("")}</ul></div>`;

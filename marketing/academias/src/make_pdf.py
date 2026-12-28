@@ -6,6 +6,7 @@ Los precios salen de cloud/rkbx_cloud/settings.py: si cambian, basta con volver 
 """
 import html
 import sys
+from datetime import date
 from pathlib import Path
 
 import cv2
@@ -16,6 +17,8 @@ HERE = ROOT / "marketing/academias"
 sys.path.insert(0, str(ROOT / "cloud"))
 from rkbx_cloud.settings import Settings  # noqa: E402
 
+S = Settings()
+PROMO = {"pct": f"{S.academy_promo_pct:g}", "max": S.academy_promo_max_seats, "m": S.academy_promo_months}
 TIERS = list(Settings.__dataclass_fields__["price_academy_eur"].default)          # [(desde, €), …]
 SOLO = Settings.__dataclass_fields__["price_normal_eur"].default
 SESSIONS = Settings.__dataclass_fields__["normal_sessions"].default
@@ -36,6 +39,7 @@ T = {
   h3="Ves la mezcla mientras suena",
   call=(("Toda la sesión", "Las transiciones, los cambios de graves, los cortes de fader y los loops están marcados en la onda. Un clic te lleva a cada uno."),
         ("La mesa en ese segundo", "Los faders y los knobs de agudos, medios y graves se mueven como los movió el alumno."),
+        ("Cómo lo hizo", "Si llevaba SYNC, si preparó el tema en los cascos, qué hot cues y qué efectos usó. Con Rekordbox 7.3.0."),
         ("Lo que se mide solo", "Si el cambio de graves cayó en el compás, si los graves de los dos temas sonaron a la vez y si las tonalidades casan."),
         ("Tus notas", "Se quedan en el segundo en que las escribes, junto a lo que estaba pasando.")),
   h4="La corrección, en el segundo exacto",
@@ -65,6 +69,10 @@ T = {
        ("Quien gestiona la academia", "Lo mismo que un profesor. Además decide qué cuentas son de profesor y lleva la suscripción."),
        ("Si alguien sale", "El profesor deja de ver sus sesiones. El alumno las conserva, con sus notas, y su cuenta vuelve al plan que tuviera."),
        ("Los datos", "El servidor y las grabaciones están en la Unión Europea. Ninguna sesión es pública si su dueño no la comparte.")),
+  promo_h="Promoción de lanzamiento, hasta el {d}",
+  promo="Las academias nuevas de hasta {max} alumnos pagan un {pct} % menos los {m} primeros meses. Con {n} alumnos son {off} al mes en lugar de {full}. La tabla de abajo no la cuenta.",
+  promo_big="−{pct} %", promo_cover="Los {m} primeros meses, para academias nuevas de hasta {max} alumnos. Hasta el {d}.",
+  day=lambda d: f"{d.day} de {'enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre'.split()[d.month - 1]} de {d.year}",
   h9="Cuantos más alumnos, menos paga cada uno",
   p9="Lo paga la academia, en una sola suscripción mensual. Sin mínimo de alumnos ni permanencia. Precios con IVA incluido.",
   tier=("De {a} a {b} alumnos", "Desde {a} alumnos"), per="por alumno y mes",
@@ -97,6 +105,7 @@ T = {
   h3="You see the mix as it plays",
   call=(("The whole session", "Transitions, bass swaps, fader cuts and loops are marked on the waveform. One click takes you to any of them."),
         ("The mixer at that second", "The faders and the high, mid and low knobs move the way the student moved them."),
+        ("How they did it", "Whether SYNC was on, whether they cued the track in the headphones, which hot cues and effects they used. With Rekordbox 7.3.0."),
         ("What it measures for you", "Whether the bass swap landed on the bar, whether both tracks’ bass played at once and whether the keys match."),
         ("Your notes", "They stay at the second you write them, next to what was happening.")),
   h4="Feedback at the exact second",
@@ -126,6 +135,10 @@ T = {
        ("Whoever runs the academy", "The same as a teacher. They also decide which accounts are teachers and manage the subscription."),
        ("If someone leaves", "The teacher can no longer see their sessions. The student keeps them, notes included, and their account goes back to the plan it had."),
        ("The data", "The server and the recordings are in the European Union. No session is public unless its owner shares it.")),
+  promo_h="Launch offer, until {d}",
+  promo="New academies with up to {max} students pay {pct}% less for the first {m} months. With {n} students that’s {off} a month instead of {full}. The table below doesn’t include it.",
+  promo_big="−{pct}%", promo_cover="For the first {m} months, for new academies with up to {max} students. Until {d}.",
+  day=lambda d: f"{d.day} {'January February March April May June July August September October November December'.split()[d.month - 1]} {d.year}",
   h9="The more students, the less each one costs",
   p9="The academy pays, in a single monthly subscription. No minimum number of students and no commitment. Prices include VAT.",
   tier=("{a} to {b} students", "{a} students or more"), per="per student per month",
@@ -169,6 +182,7 @@ a{color:#F2F2F4;text-decoration-color:#7C7C84;text-underline-offset:3px}
 .shot{border:1px solid #2B2B30;border-radius:10px;overflow:hidden;position:relative;background:#0D0D0F}
 .shot img{position:absolute;display:block}
 .rows>div{padding:13px 0;border-top:1px solid #29292E}.rows>div:last-child{border-bottom:1px solid #29292E}
+.rows.tight>div{padding:8px 0;font-size:14px}
 .mono{font-family:GeistMono}
 """
 
@@ -200,9 +214,18 @@ def main() -> None:
 
     def pages(lang, t):
         e = html.escape
+        until = date.fromisoformat(S.academy_promo_until) if S.academy_promo_until else None
+        on = S.academy_promo_pct > 0 and until and date.today() <= until          # acabada, el dossier sale sin ella
+        n = 8
+        say = lambda k: e(t[k].format(**PROMO, d=t["day"](until), n=n, full=t["money"](price(n)),  # noqa: E731
+                                      off=t["money"](price(n) * (1 - S.academy_promo_pct / 100))))
+        deal = lambda big, body, style: (f'<div style="display:flex;gap:9mm;align-items:center;border:1px solid #22E5FF;border-radius:14px;background:#141417;{style}">'  # noqa: E731
+                                         f'<div style="font-size:{big}px;line-height:1;font-weight:600;letter-spacing:-.04em;color:#22E5FF;white-space:nowrap">{say("promo_big")}</div><div>{body}</div></div>')
         rows = lambda items: "".join(f"<div><h3>{e(a)}</h3><p>{e(b)}</p></div>" for a, b in items)  # noqa: E731
         money = t["money"]
-        yield (f'{brand}<h1 style="margin-top:15mm;max-width:760px">{e(t["cover_h"])}</h1>'
+        cover = deal(40, f'<p style="color:#F2F2F4;font-size:14px;line-height:1.4">{say("promo_cover")}</p>',
+                     "position:absolute;right:17mm;top:77mm;width:350px;padding:14px 18px;gap:5mm") if on else ""
+        yield (f'{brand}{cover}<h1 style="margin-top:15mm;max-width:760px">{e(t["cover_h"])}</h1>'
                f'<p class="lead" style="margin-top:7mm;max-width:640px">{e(t["cover_p"])}</p>'
                f'<p style="position:absolute;right:17mm;top:16mm;color:#F2F2F4">{e(t["tag"])}</p>'
                + crop("revision", lang, 54, 632, 1990, 925, 1090, "position:absolute;left:17mm;top:108mm;border-radius:14px"))
@@ -213,7 +236,7 @@ def main() -> None:
                          for i, (a, b) in enumerate(t["steps"], 1))
                + f'</div></div><div style="align-self:center">{crop("app", lang, 0, 140, 1800, 1290, 540)}</div></div>')
         yield (f'<h2>{e(t["h3"])}</h2><div style="display:flex;gap:9mm;margin-top:7mm">{crop("revision", lang, 0, 0, 2880, 1800, 730)}'
-               f'<div class="rows" style="flex:1;align-self:center">{rows(t["call"])}</div></div>')
+               f'<div class="rows tight" style="flex:1;align-self:center">{rows(t["call"])}</div></div>')
         yield (f'<h2>{e(t["h4"])}</h2><p class="lead" style="margin-top:4mm;max-width:760px">{e(t["p4"])}</p>'
                + crop("revision", lang, 54, 252, 1990, 112, 994, "margin-top:8mm") + crop("revision", lang, 54, 378, 1990, 236, 994, "margin-top:3mm")
                + '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:9mm;margin-top:12mm">'
@@ -239,13 +262,14 @@ def main() -> None:
                       f'<div style="font-size:50px;line-height:1.15;font-weight:500;letter-spacing:-.035em">{e(money(eur) if eur != int(eur) else money(eur))}</div><p>{e(t["per"])}</p></div>')
         table = "".join(f'<tr><td style="color:#F2F2F4">{n}</td><td>{e(money(price(n)))}</td><td>{e(money(price(n) * t["months"]))}</td></tr>' for n in (8, 15, 30, 60))
         yield (f'<h2>{e(t["h9"])}</h2><p class="lead" style="margin-top:4mm;max-width:760px">{e(t["p9"])}</p>'
-               f'<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:9mm;margin-top:8mm">{cells}</div>'
-               f'<div style="display:grid;grid-template-columns:1fr 1fr;gap:16mm;margin-top:14mm"><div><h3 style="font-size:17px">{e(t["ex_h"])}</h3>'
+               + (deal(58, f'<h3 style="font-size:18px">{say("promo_h")}</h3><p style="margin-top:3px">{say("promo")}</p>', "margin-top:6mm;padding:16px 24px") if on else "") +
+               f'<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:9mm;margin-top:6mm">{cells}</div>'
+               f'<div style="display:grid;grid-template-columns:1fr 1fr;gap:16mm;margin-top:8mm"><div><h3 style="font-size:17px">{e(t["ex_h"])}</h3>'
                '<table style="width:100%;border-collapse:collapse;margin-top:8px;font-variant-numeric:tabular-nums"><tr>'
                + "".join(f'<th style="text-align:left;font-weight:400;font-size:13px;color:#9A9AA2;padding-bottom:6px">{e(x.format(n=t["months"]))}</th>' for x in t["ex"])
                + f'</tr>{table}</table></div><div><h3 style="font-size:17px">{e(t["inc_h"])}</h3><ul style="margin-top:8px">'
                + "".join(f'<li style="border-top:1px solid #29292E;padding:7px 0">{e(x.format(s=SESSIONS))}</li>' for x in t["inc"])
-               + '</ul></div></div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:9mm;margin-top:14mm;font-size:13px">'
+               + '</ul></div></div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:9mm;margin-top:8mm;font-size:13px">'
                + "".join(f'<p style="font-size:13px">{e(x.format(solo=money(SOLO)))}</p>' for x in t["fine"]) + "</div>")
         yield (f'<div style="display:grid;grid-template-columns:1fr 390px;gap:16mm;height:100%"><div><h2>{e(t["h10"])}</h2>'
                f'<div class="rows" style="margin-top:7mm">{rows(t["need"])}</div>'

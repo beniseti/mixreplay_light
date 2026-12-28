@@ -1053,3 +1053,13 @@ def test_marketing_consent_is_separate(env):
     assert c.get("/api/v1/admin/metrics").json()["marketing"] == 1
     c.post("/api/v1/me/marketing", headers=H, json={"accept": False})
     assert c.get("/api/v1/me").json()["marketing_at"] is None
+
+
+def test_offsets_index_says_which_versions_read_the_named_controls(tmp_path):
+    d = tmp_path / "tables"
+    d.mkdir()
+    (d / "7.3.0.json").write_text(json.dumps({"version": "7.3.0", "decks": {"1": {"bpm": {}}}, "controls": {"vtable": "0x3F92100"}}), encoding="utf-8")
+    (d / "7.2.3.json").write_text(json.dumps({"version": "7.2.3", "decks": {"1": {"bpm": {}}}}), encoding="utf-8")
+    r = TestClient(create_app(make_settings(tmp_path, offsets_dir=str(d)))).get("/api/v1/offsets")
+    assert {v: c["controls"] for v, c in r.json()["components"].items()} == {"7.3.0": True, "7.2.3": False}
+    assert "0x3F92100" not in r.text                                          # nunca direcciones

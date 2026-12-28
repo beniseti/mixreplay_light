@@ -11,4 +11,7 @@ Para rehacerlo, desde la raíz del proyecto:
 2. Captura de la app, `es` y `en`: `.venv/Scripts/python.exe marketing/academias/src/shot_app.py es`
 3. Los dos PDF: `python marketing/academias/src/make_pdf.py`
 
+La promoción de lanzamiento sale en la portada y en la página de precios, con los datos de `settings.py`; pasada su fecha,
+al rehacer el dossier ya no sale.
+
 Los textos están en `make_pdf.py`. Los precios salen de `cloud/rkbx_cloud/settings.py`: si cambian, repetir el paso 3.

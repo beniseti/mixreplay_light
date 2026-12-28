@@ -608,11 +608,12 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
 
     def offsets_components(path: Path) -> dict:
         """Qué datos lee cada versión (para la web): por dato, los decks que lo tienen; y los globales.
-        Solo nombres de datos, nunca direcciones."""
+        ``controls``: se lee también la lista de controles
+        por su nombre (memory/controls.py). Solo nombres de datos, nunca direcciones."""
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
-            return {"decks": [], "deck": {}, "global": []}
+            return {"decks": [], "deck": {}, "global": [], "controls": False}
         decks = data.get("decks") if isinstance(data.get("decks"), dict) else {}
         per_field: dict[str, list[str]] = {}
         for deck in sorted(decks, key=lambda k: (len(str(k)), str(k))):
@@ -622,7 +623,8 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
                     per_field.setdefault(str(name), []).append(str(deck))
         glob = data.get("global") if isinstance(data.get("global"), dict) else {}
         return {"decks": [str(k) for k in sorted(decks, key=lambda k: (len(str(k)), str(k)))],
-                "deck": per_field, "global": sorted(str(k) for k in glob if not str(k).startswith("_"))}
+                "deck": per_field, "global": sorted(str(k) for k in glob if not str(k).startswith("_")),
+                "controls": isinstance(data.get("controls"), dict)}
 
     @app.get("/api/v1/offsets/{name}")
     def offsets_file(name: str):
