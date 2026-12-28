@@ -76,6 +76,17 @@ def main():
             pg.close()
             return "<h1>Is your controller here?</h1><p>MixReplay draws the one you recorded with. Reply with yours.</p>", f'<div class="g">{cells}</div>'
 
+        def hello():
+            pg = open_page(b, srv.url, f"session-{STEMS['clean'][0]}", extra=VIEW["rig"])
+            pick(pg, "#gearMixer", "DDJ-FLX4")
+            seek(pg, 13 * BAR)
+            h = pg.evaluate(FIT)
+            box = pg.evaluate("(() => { const r = document.querySelector('.w0').getBoundingClientRect(); return [r.x, r.y]; })()")
+            img = uri(pg.screenshot(clip={"x": box[0], "y": box[1], "width": 508, "height": h}))
+            pg.close()
+            # el sticker de enlace de Meta va en el centro (y = 880-1040): ahí, hueco
+            return "<h1>Watch your last mix back</h1><p>MixReplay moves the knobs and faders the way you moved them.</p>", f'<div style="position:absolute;top:800px"><img src="{img}"><p>Free app for Windows</p></div>'
+
         def muddy():
             img = shot("clash", 11, VIEW["strips"].replace("-326px", "-545px"), (16, 262, 508, 490))
             return "<h1>Spot the mistake</h1><p>Two tracks in time and in key. It still sounds muddy.</p>", f'<img src="{img}">'
@@ -98,7 +109,7 @@ def main():
             pg.close()
             return "<h1>Your set, in 30 seconds</h1><p>MixReplay picks the best parts and makes the video. You post it.</p>", f'<img src="{img}" style="height:880px;margin:auto;border-radius:18px;border:2px solid #2B2B30">'
 
-        made = {"booth": booth, "controllers": controllers, "muddy": muddy, "swap": swap, "highlights": highlights}
+        made = {"hello": hello, "booth": booth, "controllers": controllers, "muddy": muddy, "swap": swap, "highlights": highlights}
         tmp = HERE / "_s.html"
         pg = b.new_page(viewport={"width": 1080, "height": 1920})
         try:

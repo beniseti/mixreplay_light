@@ -22,12 +22,16 @@ Hora de España. Todo va a Instagram y a Facebook. Los trípticos se suben al re
 | Fecha | Hora | Qué | Archivos | Estado |
 |---|---|---|---|---|
 | Lun 28 dic | tarde | Tríptico Logo | `meta/logo_3`, `_2`, `_1` | publicado |
+| Lun 28 dic | noche | Historia · Watch your last mix back | `historias/hello` | publicado |
 | Mar 29 dic | 12:00, 12:05, 12:10 | Tríptico La página | `meta/app_3`, `_2`, `_1` | programado |
 | Mar 29 dic | 19:00, 19:05, 19:10 | Tríptico Replay | `meta/replay_3`, `_2`, `_1` | programado |
 | Mié 30 dic | 12:00, 12:05, 12:10 | Tríptico Cómo funciona | `meta/pasos_3`, `_2`, `_1` | programado |
 | Jue 31 dic | 19:00 | Historia · ¿A o B? | `historias/booth` | programado |
+| Jue 31 dic | 22:00 | Historia · Nochevieja, cuenta atrás | `historias/nye` | propuesto |
+| Vie 1 ene | 13:00 | Historia · Año Nuevo, elige 1, 2 o 3 | `historias/newyear` | propuesto |
 | **Sáb 2 ene** | 19:00 | **Reel 1 · Why does this mix sound muddy?** | `reels/01_muddy_mix` | programado |
 | Lun 4 ene | 19:00 | Historia · Tres pasos | `reels/03_three_steps` | programado |
+| Mié 6 ene | 11:00 | Historia · Reyes, el regalo | `historias/kings` | propuesto |
 | Mié 6 ene | 19:00 | Historia · Encuentra el fallo | `historias/muddy` | programado |
 | **Jue 7 ene** | 19:00 | **Carrusel · 4 things to check** | `meta/check_1` a `_6` | programado |
 | Sáb 9 ene | 19:00 | Historia · Bass swap | `historias/swap` | programado |
@@ -128,9 +132,12 @@ mixreplay.com (link in bio)
 
 | Historia | Texto del enlace | Dirección |
 |---|---|---|
+| Watch your last mix back | See how it works | `https://mixreplay.com/en/?utm_source=instagram&utm_campaign=primera_impresion&utm_content=hello` |
 | Tres pasos (solo en Facebook) | el de Facebook | `https://mixreplay.com/en/?utm_source=facebook&utm_campaign=primera_impresion&utm_content=howto` |
 | Academias 1 | See how it works | `https://mixreplay.com/en/academies?utm_source=instagram&utm_campaign=academias&utm_content=story1` |
 | Academias 4 | See the price | `https://mixreplay.com/en/academies?utm_source=instagram&utm_campaign=academias&utm_content=story4` |
+
+Las historias de Nochevieja, Año Nuevo y Reyes son vídeos de `src/festive.py` y `src/festive.html`.
 
 En Instagram, Meta solo admite el enlace en las historias de imagen, no en las de vídeo, y lo pone en el centro sin dejar moverlo: por eso las historias 1 y 4 llevan ahí un hueco.
 

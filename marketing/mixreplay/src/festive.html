@@ -1,0 +1,95 @@
+<!doctype html><meta charset="utf-8"><style>
+@font-face{font-family:Geist;src:url(../../../src/rkbx_practice/ui/fonts/Geist-Regular.ttf)}
+@font-face{font-family:Geist;font-weight:500;src:url(../../../src/rkbx_practice/ui/fonts/Geist-Medium.ttf)}
+@font-face{font-family:Mono;src:url(../../../src/rkbx_practice/ui/fonts/GeistMono-Regular.ttf)}
+*{box-sizing:border-box;margin:0}body{width:1080px;height:1920px;background:#0D0D0F;color:#F2F2F4;font:46px/1.3 Geist;overflow:hidden;position:relative}
+canvas,.abs{position:absolute;left:0;top:0}.logo{display:inline-flex;align-items:center}.logo i{display:block}
+#b{left:70px;top:150px;display:flex;align-items:center;gap:18px;font-weight:500;font-size:38px;z-index:5}
+h1{position:absolute;left:70px;right:70px;top:270px;font-weight:500;font-size:112px;line-height:1.03;letter-spacing:-.04em;text-wrap:balance}
+p{position:absolute;left:70px;right:70px;color:#C8C8CE;text-wrap:balance}img{position:absolute;left:70px;width:940px}
+</style><canvas id="bg" width="1080" height="1920"></canvas><div id="b" class="abs"></div><h1 id="h"></h1><p id="p"></p><img id="rig"><canvas id="fg" class="abs" width="1080" height="1920"></canvas>
+<script>
+const KEY = location.hash.slice(1), BAR = 1.6, BEAT = .4, C = '#22E5FF', M = '#FF2BD6', W = '#F2F2F4', G = '#FFC65C';
+const $ = (i) => document.getElementById(i), bg = $('bg').getContext('2d'), fg = $('fg').getContext('2d'), TAU = Math.PI * 2;
+const cl = (x) => Math.max(0, Math.min(1, x)), out = (x) => 1 - (1 - cl(x)) ** 3, io = (x) => { x = cl(x); return x * x * (3 - 2 * x); };
+const rnd = (n) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
+let logoHtml = '';
+async function ready(l) { $('b').innerHTML = l + 'MixReplay'; await document.fonts.load('500 40px Geist'); await document.fonts.load('40px Mono'); await document.fonts.ready; }
+const say = (h, p, py, a = 1) => { if ($('h').innerHTML !== h) $('h').innerHTML = h; if ($('p').innerHTML !== p) $('p').innerHTML = p; $('p').style.top = py + 'px'; $('h').style.opacity = $('p').style.opacity = a; };
+async function rig(k, tag, y, a) { const e = $('rig'); e.style.opacity = a; e.style.top = y + 'px'; if (a > 0) { e.src = `build/rig/${tag}${String(k).padStart(4, '0')}.jpg`; await e.decode(); } }
+
+/* el plato: el mismo dibujo en la cuenta atrás y en el cero de 2027 */
+function platter(c, x, y, r, turn, lit, col) {
+  c.save(); c.translate(x, y); c.fillStyle = '#17171A'; c.strokeStyle = '#34343A'; c.lineWidth = r * .012; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill(); c.stroke();
+  c.strokeStyle = '#222226'; for (const q of [.74, .66, .58, .5]) { c.beginPath(); c.arc(0, 0, r * q, 0, TAU); c.stroke(); }
+  const n = 60; for (let i = 0; i < n; i++) { const a = i / n * TAU - Math.PI / 2; c.strokeStyle = i / n < lit ? col : '#34343A'; c.lineWidth = r * .034; c.lineCap = 'round'; c.beginPath(); c.moveTo(Math.cos(a) * r * .85, Math.sin(a) * r * .85); c.lineTo(Math.cos(a) * r * .93, Math.sin(a) * r * .93); c.stroke(); }
+  c.rotate(turn); c.strokeStyle = W; c.lineWidth = r * .03; c.beginPath(); c.moveTo(0, -r * .56); c.lineTo(0, -r * .74); c.stroke(); c.restore();
+}
+/* fuegos artificiales con las barras del logo: cada chispa es una raya redondeada */
+function burst(c, t, x, y, size, seed, cols, life = 1.9) {
+  if (t < .04 || t > life) return; const p = out(t / life), a = 1 - io((t - life * .45) / (life * .55));
+  for (let i = 0; i < 44; i++) { const an = (i + rnd(seed + i) * .5) / 44 * TAU, sp = size * (.45 + .55 * rnd(seed * 3 + i)), d = sp * p, len = Math.max(0, Math.min(d - size * .06, size * .13 * (1 - p) + 8)), g = 90 * t * t;
+    c.globalAlpha = a; c.strokeStyle = cols[i % cols.length]; c.lineWidth = 9; c.lineCap = 'round'; c.beginPath(); c.moveTo(x + Math.cos(an) * (d - len), y + Math.sin(an) * (d - len) + g); c.lineTo(x + Math.cos(an) * d, y + Math.sin(an) * d + g); c.stroke(); }
+  c.globalAlpha = 1;
+}
+function confetti(c, t, seed) { if (t < 0) return; for (let i = 0; i < 90; i++) { const x = rnd(seed + i) * 1080 + Math.sin(t * 2 + i) * 26, y = -120 - rnd(i * 7 + 1) * 900 + t * (330 + 260 * rnd(i * 5)), h = 18 + 34 * rnd(i * 3), r = Math.sin(t * 1.6 + i) * .7;
+  c.save(); c.translate(x, y); c.rotate(r); c.fillStyle = [C, M, C, M, W][i % 5]; c.globalAlpha = .9; c.beginPath(); c.roundRect(-5, -h / 2, 10, h, 5); c.fill(); c.restore(); } }
+
+const SCENES = {
+  async nye(k, t) {
+    const zero = 5 * BAR;
+    if (t < zero) {
+      const step = 2 * BEAT, i = Math.floor(t / step + 1e-6), n = 10 - i, q = (t - i * step) / step;
+      say('The last mix of 2026 starts in', '', 0); await rig(k, 'c', 0, 0);
+      platter(fg, 540, 1060, 440, t * TAU * .555, 1 - t / zero, i % 2 ? M : C);
+      fg.fillStyle = '#17171A'; fg.beginPath(); fg.arc(540, 1060, 232, 0, TAU); fg.fill();
+      const s = 1 + .12 * (1 - out(q * 2.2)); fg.save(); fg.translate(540, 1060); fg.scale(s, s); fg.fillStyle = W; fg.font = `500 ${n > 9 ? 300 : 360}px Geist`; fg.textAlign = 'center'; fg.textBaseline = 'alphabetic';
+      const m = fg.measureText(n); fg.fillText(n, 0, (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2); fg.restore();
+      return;
+    }
+    const u = t - zero, e = out(u / .5);
+    say('Press record', 'Play the last mix of 2026.<br>Watch it back in 2027.', 420, cl(.35 + u / .12));
+    burst(bg, u, 540, 1000, 760, 5, [C, M, W], 2.4); burst(bg, u - BAR, 260, 760, 380, 9, [C, W]); burst(bg, u - 1.5 * BAR, 830, 800, 420, 12, [M, W]); burst(bg, u - 2.5 * BAR, 520, 720, 430, 15, [C, M]);
+    confetti(bg, u - .1, 3); await rig(k, 'c', 1000 + 160 * (1 - e), e);
+  },
+  async newyear(k, t) {
+    // 2 0 2 7, y el cero es un plato en marcha
+    const y = 640, sz = 430; bg.font = `500 ${sz}px Geist`; bg.textAlign = 'left'; bg.fillStyle = W;
+    const w2 = bg.measureText('2').width, w7 = bg.measureText('7').width, R = sz * .355, gap = 14, tot = w2 * 2 + w7 + R * 2 + gap * 3, k0 = 940 / tot; let x = 70;
+    const marks = [1.6, 2.1, 2.6, 3.35, 4.1, 4.85, 5.6, 6.35, 7.1, 7.85, 8.6, 9.35].map((b, i) => [(b - 1.6) * BAR, [540, 230, 850, 420, 760, 220, 880, 560, 320, 800, 480, 700][i], [360, 420, 380, 360, 420, 380, 360, 390, 380, 400, 370, 390][i]]);
+    marks.forEach(([s, bx, by], i) => burst(bg, t - s, bx, by, i ? 330 + 90 * (i % 2) : 620, 20 + i, i % 2 ? [M, W] : [C, W]));
+    const pop = (i) => out((t - i * BEAT) / .35), digit = (ch, i, w) => { const e = pop(i); fg.save(); fg.globalAlpha = e; fg.fillStyle = W; fg.font = `500 ${sz * k0}px Geist`; fg.textAlign = 'left'; fg.fillText(ch, x, y + 330 + 60 * (1 - e)); fg.restore(); x += (w + gap) * k0; };
+    digit('2', 0, w2); { const e = pop(1), r = R * k0; fg.save(); fg.globalAlpha = e; platter(fg, x + r, y + 330 - r + 60 * (1 - e), r, t * TAU * .555, (t % BAR) / BAR, C); fg.fillStyle = M; fg.beginPath(); fg.arc(x + r, y + 330 - r + 60 * (1 - e), r * .22, 0, TAU); fg.fill(); fg.restore(); x += (2 * R + gap) * k0; }
+    digit('2', 2, w2); digit('7', 3, w7); await rig(k, 'c', 0, 0);
+    say('', 'What will you nail this year? Reply 1, 2 or 3.', 1060, cl((t - BAR * 1.2) / .3)); $('p').style.color = W; $('p').style.fontSize = '58px'; $('p').style.lineHeight = 1.14;
+    ['Bass swaps on the bar', 'Cleaner transitions', 'Keys that match'].forEach((s, i) => { const e = out((t - (2 + i * .5) * BAR) / .35), yy = 1296 + i * 104; fg.globalAlpha = e; fg.fillStyle = '#2B2B30'; fg.fillRect(70, yy - 66, 940, 2);
+      fg.textAlign = 'left'; fg.font = '500 52px Geist'; fg.fillStyle = [C, M, C][i]; fg.fillText(i + 1, 70 + 30 * (1 - e), yy + 4); fg.fillStyle = W; fg.fillText(s, 136 + 30 * (1 - e), yy + 4); }); fg.globalAlpha = 1;
+  },
+  async kings(k, t) {
+    const open = 2 * BAR, u = t - open;
+    const sky = bg.createLinearGradient(0, 0, 0, 1920); sky.addColorStop(0, '#0B1030'); sky.addColorStop(.6, '#0D0D16'); sky.addColorStop(1, '#0D0D0F'); bg.fillStyle = sky; bg.fillRect(0, 0, 1080, 1920);
+    for (let i = 0; i < 150; i++) { const px = rnd(i) * 1080, py = rnd(i + 200) * 1150; if (py > 130 && py < 660 && px < 1020) continue; bg.globalAlpha = .25 + .45 * (.5 + .5 * Math.sin(t * 1.4 + i * 2)); bg.fillStyle = W; bg.beginPath(); bg.arc(px, py, 1.5 + 2.4 * rnd(i + 90), 0, TAU); bg.fill(); } bg.globalAlpha = 1;
+    // la estrella con su cola
+    const sx = 850, sy = 200, tail = bg.createLinearGradient(sx, sy, sx + 260, sy - 170); tail.addColorStop(0, G + 'AA'); tail.addColorStop(1, G + '00'); bg.fillStyle = tail; bg.beginPath(); bg.moveTo(sx - 12, sy - 26); bg.lineTo(sx + 300, sy - 210); bg.lineTo(sx + 24, sy + 22); bg.fill();
+    const r = 46 + 4 * Math.sin(t * TAU / BAR); bg.fillStyle = '#FFE2A3'; bg.beginPath(); for (let i = 0; i < 16; i++) { const a = i / 16 * TAU - Math.PI / 2, q = i % 2 ? r * .3 : i % 4 ? r * .62 : r; bg.lineTo(sx + Math.cos(a) * q, sy + Math.sin(a) * q); } bg.fill();
+    const steps = [[0, 'The Three Kings left you something', ''], [2, 'A controller!', 'Now you can practise every day.'], [4, 'Record your practice', 'The free app saves the sound and every move you make.'], [5.5, 'Upload it to MixReplay', 'Press play and see where it went well and where it didn’t.'], [7.5, 'Your first session online is free', 'mixreplay.com']];
+    let s = steps[0]; for (const x of steps) if (t >= x[0] * BAR - 1e-6) s = x; const lines = { 'A controller!': 1 }[s[1]] || 2, a = cl((t - s[0] * BAR) / .1 + (s[0] ? .4 : 1)); say(s[1], s[2], 270 + lines * 116 + 24, a);
+    // el regalo
+    const cx = 540, by = 1480, bw = 640, bh = 380, jig = u < 0 ? Math.sin(t * 34) * 5 * Math.max(0, 1 - ((t % (2 * BEAT)) / .35)) * (t / open + .4) : 0;
+    const e = out(u / .6), gone = io((u - .25) / .55);
+    if (u > 0) burst(bg, u, cx, 1120, 620, 40, [G, C, M, W], 2.2);
+    if (gone < 1) { const c = fg; c.save(); c.translate(cx + jig, by + 520 * gone); c.globalAlpha = 1 - gone;
+      c.fillStyle = '#6B1F63'; c.beginPath(); c.roundRect(-bw / 2, -bh, bw, bh, 14); c.fill(); c.fillStyle = '#00000022'; c.fillRect(bw * .22, -bh, bw * .28, bh);
+      c.fillStyle = G; c.fillRect(-36, -bh, 72, bh);
+      c.translate(0, -bh); c.translate(u > 0 ? 520 * e : 0, u > 0 ? -560 * e + 300 * u * u : 0); c.rotate(u > 0 ? 1.1 * e : jig * .004);
+      c.fillStyle = '#852A7B'; c.beginPath(); c.roundRect(-bw / 2 - 26, -96, bw + 52, 100, 14); c.fill(); c.fillStyle = G; c.fillRect(-36, -96, 72, 100);
+      // el lazo es una corona
+      c.beginPath(); c.moveTo(-120, -96); c.lineTo(-146, -250); c.lineTo(-68, -176); c.lineTo(0, -286); c.lineTo(68, -176); c.lineTo(146, -250); c.lineTo(120, -96); c.closePath(); c.lineJoin = 'round'; c.lineWidth = 12; c.strokeStyle = G; c.stroke(); c.fill();
+      [[-146, -262, C], [0, -300, W], [146, -262, M]].forEach(([x, y, q]) => { c.fillStyle = q; c.beginPath(); c.arc(x, y, 20, 0, TAU); c.fill(); }); c.restore(); }
+    const wave = t >= 5.5 * BAR && t < 7.5 * BAR;
+    await rig(k, wave ? 'w' : 'c', wave ? 860 : 900 + 260 * (1 - e), u > 0 ? e : 0); $('rig').style.transform = `scale(${wave ? 1 : .5 + .5 * e})`;
+    if (t >= 4 * BAR && t < 5.5 * BAR) { fg.fillStyle = '#E5484D'; fg.beginPath(); fg.arc(88, 1480, 16, 0, TAU); fg.fill(); fg.fillStyle = W; fg.font = '46px Mono'; fg.textAlign = 'left'; fg.fillText('0:' + String(Math.floor(t - 4 * BAR)).padStart(2, '0') + ' recording', 124, 1496); }
+  }
+};
+async function draw(k, t) { bg.clearRect(0, 0, 1080, 1920); fg.clearRect(0, 0, 1080, 1920); await SCENES[KEY](k, t); }
+</script>
