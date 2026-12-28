@@ -435,6 +435,8 @@ class PracticePage(QWidget):
         cfg, library = win.cfg, win.library
         self.ctl, self.cfg, self.library = win.ctl, cfg, library
         self._record_started: float | None = None
+        self._mute_since: float | None = None          # desde cuándo suenan los decks sin que llegue audio
+        self._mute_warned = False
         self._auto_stop_msg: str | None = None
         root = QVBoxLayout(self)
         neon_on = theme.is_neon()
@@ -751,8 +753,24 @@ class PracticePage(QWidget):
                     key += f" → {d.key_live}"          # con el pitch de ahora suena en otra clave
                 w.update_state(title, d.bpm, key, d.fader, d.is_master)
         self._refresh_recording()
+        self._warn_no_sound(snap)
 
     # --- grabación -----------------------------------------------------------
+    def _warn_no_sound(self, snap: LiveSnapshot | None) -> None:
+        """Avisa (una vez por grabación) si los decks suenan y no llega sonido: esa sesión no se guardaría."""
+        if not self.ctl.no_sound_from_program(snap):
+            self._mute_since = None
+        elif self._mute_since is None:
+            self._mute_since = time.monotonic()
+        elif not self._mute_warned and time.monotonic() - self._mute_since > 8:
+            self._mute_warned = True
+            name = self.ctl.backend.name
+            text = tr("No llega el sonido de {software}: sale solo por la controladora y Windows no deja grabarlo ahí.",
+                      software=name)
+            if self.ctl.backend.id == "rekordbox":
+                text += " " + tr("En Rekordbox, activa PC MASTER OUT en Preferencias → Audio.")
+            self.status(text, 60000)
+
     def _refresh_recording(self) -> None:
         reason = self.ctl.auto_stop_reason
         if reason == "silence":
@@ -801,9 +819,13 @@ class PracticePage(QWidget):
         self.rec_button.blockSignals(False)
         if on:
             self._record_started = time.monotonic()
+            self._mute_since, self._mute_warned = None, False
             audio = self.ctl.audio
             if audio is not None and audio.error:
                 self.status(tr("Grabando sesión SIN AUDIO: {error}", error=audio.error), 15000)
+            elif audio is not None and audio.whole_output:
+                self.status(tr("Grabando todo lo que suena en el PC, también los avisos: Windows no deja grabar "
+                               "solo {software}", software=self.ctl.backend.name), 15000)
             elif audio is not None:
                 self.status(tr("Grabando sesión y audio ({device})…", device=audio.device_name), 5000)
             else:

@@ -33,6 +33,9 @@ def _setup_logging() -> None:
 def main() -> int:
     import multiprocessing
     multiprocessing.freeze_support()
+    if sys.argv[1:2] == ["--capture-program"]:                   # el proceso que graba solo el programa de DJ
+        from rkbx_practice.audio.program_helper import main as capture
+        return capture(sys.argv[2:])
     if getattr(sys, "frozen", False) and sys.stdout is None:     # ejecutable sin consola
         _setup_logging()
     from rkbx_practice.branding import APP_NAME

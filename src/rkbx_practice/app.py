@@ -43,6 +43,7 @@ class PracticeController:
         self.cfg = cfg
         self.library = library
         self.backend = _backend_for(cfg, library)
+        self._demo = False
         self.source_factory = source_factory or (lambda: self.backend.make_source(cfg, library))
         reader = self.backend.grid_reader(cfg, library)
         self.grids = (BeatGridCache(reader=reader, raw_keys=True) if reader is not None
@@ -83,6 +84,7 @@ class PracticeController:
     def use_demo_source(self, track_s: float = 30.0, blend_s: float = 8.0) -> None:
         """Sustituye la memoria de Rekordbox por la simulación (ver live/demo.py)."""
         from .live.demo import DemoSource
+        self._demo = True
 
         def next_track():
             s = self.session
@@ -142,6 +144,18 @@ class PracticeController:
         return unknown
 
     # --- grabación ----------------------------------------------------
+    @property
+    def audio_program(self) -> tuple[str, tuple[str, ...]] | None:
+        """El programa cuyo sonido se graba (None con la simulación: no hay ninguno abierto)."""
+        return None if self._demo else (self.backend.name, self.backend.process_names)
+
+    def no_sound_from_program(self, snap) -> bool:
+        """Hay un deck en marcha con el fader arriba y del programa de DJ no llega nada: suena solo por la
+        controladora (modo exclusivo o ASIO), donde Windows no deja grabarlo."""
+        return (snap is not None and self._audio_running() and self.audio.started_wall is None
+                and self.audio.source_kind == "program"
+                and any(d.playing and (d.fader or 0) > 0.3 for d in snap.decks))
+
     def start_recording(self) -> None:
         settings = self.session.settings if self.session else self.cfg.session
         self.recorder.settings = settings
@@ -154,7 +168,7 @@ class PracticeController:
             from .audio import AudioRecorder, extension
             directory = self.cfg.resolve_path(self.cfg.history.dir)
             directory.mkdir(parents=True, exist_ok=True)
-            self.audio = AudioRecorder(self.cfg.audio)
+            self.audio = AudioRecorder(self.cfg.audio, program=self.audio_program)
             self.audio.start(directory / f"{stem}{extension(self.cfg.audio.format)}")
 
     def stop_recording(self):

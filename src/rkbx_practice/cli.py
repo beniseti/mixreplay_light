@@ -317,6 +317,8 @@ def cmd_audio_devices(cfg, args) -> int:
         _out(f"No se puede usar el audio: {exc}")
         return 1
     a = cfg.audio
+    if a.loopback and a.only_program:
+        _out("Se graba solo el programa de DJ (audio.only_program). Lo de abajo cuenta si no se puede o si lo pones en false.")
     _out(f"Configurado: {'lo que suena por' if a.loopback else 'entrada'} "
          f"«{a.device or 'predeterminado'}» (audio.device / audio.loopback en config.json)")
     for kind, title in (("salida", "Salidas (se graba lo que suena, audio.loopback = true)"),
@@ -331,18 +333,23 @@ def cmd_audio_devices(cfg, args) -> int:
 
 def cmd_audio_test(cfg, args) -> int:
     from .audio import AudioUnavailable, measure
-    _out(f"Grabando {args.seconds:g} s de prueba (no se guarda nada). Pon música en Rekordbox…")
+    from .dj import resolve_backend
+    dj = resolve_backend(cfg)
+    _out(f"Grabando {args.seconds:g} s de prueba (no se guarda nada). Pon música en {dj.name}…")
     try:
-        r = measure(cfg.audio, args.seconds)
+        r = measure(cfg.audio, args.seconds, program=(dj.name, dj.process_names))
     except AudioUnavailable as exc:
         _out(f"No se puede grabar: {exc}")
         return 1
-    _out(f"Dispositivo: {r['device']}")
+    if r["source"] == "program":
+        _out(f"Se graba solo {r['device']}: ni avisos de Windows ni otros programas")
+    else:
+        _out(f"Dispositivo: {r['device']}" + (" · entra todo lo que suene por él" if r["source"] == "output" else ""))
     _out(f"Pico: {r['peak_db'] if r['peak_db'] is not None else '-inf'} dBFS · "
          f"RMS: {r['rms_db'] if r['rms_db'] is not None else '-inf'} dBFS")
     if r["silent"]:
-        _out("⚠ Silencio: no llega audio. ¿Sonaba algo? Si Rekordbox usa el driver ASIO de la "
-             "controladora, Windows no ve ese audio: mira las opciones en el README (Audio).")
+        _out(f"⚠ Silencio: no llega audio. ¿Sonaba algo? Si {dj.name} usa la controladora con ASIO o en modo "
+             "exclusivo, Windows no ve ese audio: mira las opciones en el README (Audio).")
         return 2
     _out("✓ Llega audio: las sesiones se grabarán con sonido.")
     return 0

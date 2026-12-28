@@ -1,7 +1,9 @@
 """Acceso al audio del PC: captura (soundcard, WASAPI) y escritura de archivos (soundfile).
 
-- **Loopback** (por defecto): se graba lo que suena por una salida de Windows, p. ej. la tarjeta
-  de sonido de la controladora. No hace falta ningún cable.
+- **Solo el programa de DJ** (por defecto, pedido del usuario: «si suena una notificación se cuela»): se
+  graba únicamente lo que emite Rekordbox, Serato… (process_capture.py). Windows 10 2004 o posterior.
+- **Una salida entera** (`only_program: false`, o si lo anterior no se puede): todo lo que suena por ella,
+  también los avisos de Windows y otros programas.
 - **Entrada**: una entrada de línea o micro (si la controladora no deja grabar su salida).
 
 Dependencias opcionales (extra ``audio`` de pyproject): ``soundcard`` (captura WASAPI con loopback),
@@ -11,9 +13,12 @@ sesiones se guardan sin audio (se indica el motivo).
 
 from __future__ import annotations
 
+import logging
 import sys
 import warnings
 from pathlib import Path
+
+log = logging.getLogger(__name__)
 
 FORMATS = {
     "flac": ("FLAC", "PCM_16", ".flac"),
@@ -112,6 +117,25 @@ class SoundcardSource:
             self._rec.__exit__(None, None, None)
         except Exception:  # noqa: BLE001
             pass
+
+
+def open_source(cfg, program=None):
+    """Lo que se graba según la configuración → (fuente, clase): "program", "output" o "input".
+
+    `program` = (nombre, procesos) del programa de DJ. Si Windows no deja grabarlo aparte se graba la salida
+    entera: mejor una sesión con un aviso dentro que ninguna; la ventana lo dice.
+    """
+    block = max(64, cfg.sample_rate * cfg.block_ms // 1000)
+    if cfg.loopback and cfg.only_program and program:
+        from .process_capture import supported
+        from .program_helper import HelperError, HelperSource
+        if supported():
+            try:
+                return HelperSource(program[0], program[1], cfg.sample_rate), "program"
+            except (OSError, HelperError) as exc:
+                log.warning("No se puede grabar solo %s: %s", program[0], exc)
+    src = SoundcardSource(cfg.device, cfg.loopback, cfg.sample_rate, cfg.channels, block)
+    return src, "output" if cfg.loopback else "input"
 
 
 def open_writer(path: Path, sample_rate: int, channels: int, fmt: str):

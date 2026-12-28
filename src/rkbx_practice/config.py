@@ -154,6 +154,9 @@ class AudioConfig:
     enabled: bool = True
     # Parte del nombre del dispositivo (p. ej. "DDJ-FLX4"); null = salida predeterminada de Windows.
     device: str | None = None
+    # Pedido del usuario: solo lo que emite el programa de DJ, sin avisos de Windows ni otros programas.
+    # false = todo lo que suena por la salida `device`.
+    only_program: bool = True
     loopback: bool = True        # True: lo que suena por una SALIDA; False: una ENTRADA (línea/micro)
     sample_rate: int = 44100
     channels: int = 2

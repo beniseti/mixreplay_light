@@ -87,7 +87,8 @@ hiciste, aquí se ajusta.
 | Ajuste | Por defecto | Qué hace |
 |---|---|---|
 | `audio.enabled` | `true` | Graba el audio de la sesión. **`false`**: no graba audio (y, con `require_audio`, tampoco se guarda la sesión) |
-| `audio.device` | `null` | Qué salida de audio se graba: `null` = la predeterminada de Windows. Pon parte del nombre de tu controladora (`"DDJ-FLX4"`). Para ver los nombres: `mixreplay audio devices` |
+| `audio.only_program` | `true` | Graba solo lo que suena en tu programa de DJ: ni avisos de Windows, ni el navegador, ni los auriculares de la controladora. Hace falta Windows 10 2004 o posterior. **`false`**: graba todo lo que suene por la salida de `audio.device` |
+| `audio.device` | `null` | Solo con `only_program` en `false` (o si Windows no puede separar el programa). Qué salida de audio se graba: `null` = la predeterminada de Windows. Pon parte del nombre de tu controladora (`"DDJ-FLX4"`). Para ver los nombres: `mixreplay audio devices` |
 | `audio.loopback` | `true` | `true`: graba lo que suena por esa **salida**. `false`: graba una **entrada** (cable a la entrada de línea, si Rekordbox usa ASIO) |
 | `audio.format` | `"flac"` | `"flac"` (sin pérdida, la mitad que WAV; es el que admite la nube), `"wav"` u `"ogg"` (ocupa poco, con pérdida; no se puede subir) |
 | `audio.auto_stop_silence_s` | `300` | La grabación se para sola tras este silencio (s) y se corta donde dejó de sonar. **`0`**: nunca se para sola. **Bajar** (60): se para antes |

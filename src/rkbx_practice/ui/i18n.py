@@ -233,6 +233,12 @@ EN: dict[str, str] = {
     "■ Parar grabación {t} (sin audio)": "■ Stop recording {t} (no audio)",
     "Grabando sesión…": "Recording session…",
     "Grabando sesión y audio ({device})…": "Recording session and audio ({device})…",
+    "Grabando todo lo que suena en el PC, también los avisos: Windows no deja grabar solo {software}":
+        "Recording everything the PC plays, alerts included: Windows won't let the app record only {software}",
+    "No llega el sonido de {software}: sale solo por la controladora y Windows no deja grabarlo ahí.":
+        "No sound from {software}: it only goes to the controller, where Windows won't let the app record it.",
+    "En Rekordbox, activa PC MASTER OUT en Preferencias → Audio.":
+        "In Rekordbox, turn on PC MASTER OUT in Preferences → Audio.",
     "Grabando sesión SIN AUDIO: {error}": "Recording session WITHOUT AUDIO: {error}",
     "Sesión guardada en {path}": "Session saved to {path}",
     "Grabación parada sola: {mins:g} min sin sonido (cortada donde dejó de sonar)":

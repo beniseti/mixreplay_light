@@ -62,6 +62,7 @@
   },
   "audio": {
     "enabled": true,
+    "only_program": true,
     "device": null,
     "loopback": true,
     "sample_rate": 44100,

@@ -29,7 +29,7 @@ Rekordbox no tiene API de plugins. La app es un programa independiente con una v
 | Persistencia del tachado | No se mantiene entre sesiones; cada práctica empieza de cero |
 | Histórico | Sí: se guarda cada sesión grabada |
 | Inicio/fin de grabación | Botón en nuestra app (no el REC de Rekordbox) |
-| Audio de la sesión | Se graba junto con la sesión (decisión del usuario): lo que suena por la controladora (loopback WASAPI), FLAC en `history/`. Revisión en el **navegador** |
+| Audio de la sesión | Se graba junto con la sesión (decisión del usuario): solo lo que suena en el programa de DJ (sección 10; antes, todo lo de la salida de Windows), FLAC en `history/`. Revisión en el **navegador** |
 | Tonalidad | La detectada por Rekordbox |
 | Análisis para luces | El de Rekordbox (rejilla de beats, frases, forma de onda por bandas en ANLZ) o el del programa de DJ. **Si no hay forma de onda, análisis propio del audio como último recurso** (decisión del usuario, 14 diciembre 2026; sustituye a «sin análisis espectral propio»; `library/audio_analysis.py`, sección 19) |
 | Crossfader | Desactivado por defecto; activable en JSON |
@@ -332,6 +332,8 @@ La grabación empieza y termina con el botón de la app. Cada sesión se guarda 
 - Lista de transiciones, fader cuts y bass swaps (abajo).
 
 ### Audio de la sesión (pedido del usuario: «grabar en audio y consultar interactivamente para escuchar las mezclas»)
+
+**Solo el sonido del programa de DJ (pedido del usuario, 28 diciembre 2026: «no puede ser el audio del equipo, ya que si suena una notificación se cuela»; sustituye al loopback de la salida):** `audio.only_program` (true) usa el «process loopback» de Windows (10 2004 o posterior, `audio/process_capture.py`, ctypes, sin dependencias) sobre los procesos del programa que usa la app. Se piden 4 canales y se guardan los dos primeros: los auriculares van en los otros. **Windows solo guarda 40 ms** de esa captura y lo demás lo pierde (medido), así que la hace un proceso aparte (`program_helper.py`; en el programa instalado, el mismo .exe con `--capture-program`, que atiende `launcher.py` **antes de nada**) y la app lee de una tubería sin prisa. El silencio ya viene puesto (`keeps_time`): el grabador no rellena. Si el programa se cierra y se abre, se vuelve a enganchar. Si Windows no puede, se graba la salida entera y la ventana lo dice. **Lo que va por ASIO o en modo exclusivo no se puede grabar** (igual que antes): Rekordbox con la controladora necesita PC MASTER OUT; si los decks suenan y no llega nada en 8 s, la ventana avisa. Probado con programas de prueba (el aviso no entra, 0 cortes con medio procesador ocupado); **sin probar con música en Rekordbox ni en el programa instalado**.
 
 - Controladora del usuario: **DDJ-FLX4** (o DDJ-400). Captura elegida por el usuario: **lo que sale por la controladora**, sin cables (loopback WASAPI de esa salida). Si Rekordbox usa el driver ASIO, Windows no ve ese audio: `audio test` lo detecta («Silencio») y el README explica las alternativas (driver WASAPI o cable a la entrada de línea con `loopback: false`). **Sin comprobar en real.**
 - Dependencias nuevas (extra `audio`, indicadas al usuario): `soundcard` (WASAPI con loopback), `soundfile` (FLAC/WAV/OGG con libsndfile) y `numpy`. Sin ellas la sesión se guarda sin audio y se indica el motivo (`audio.error` en el JSON, aviso en la ventana).

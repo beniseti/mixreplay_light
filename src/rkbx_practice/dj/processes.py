@@ -12,6 +12,16 @@ import sys
 from pathlib import Path
 
 
+def find_pid(names) -> int | None:
+    """Proceso abierto con uno de esos ejecutables. Si hay varios (un programa que se lanza a sí mismo), el
+    padre: captar su sonido incluye a los hijos."""
+    if sys.platform != "win32":
+        return None
+    wanted = {n.lower() for n in names}
+    found = {pid: parent for name, pid, parent in _windows_processes() if name in wanted}
+    return next((pid for pid, parent in found.items() if parent not in found), None)
+
+
 def running_process_names() -> set[str]:
     """Nombres de ejecutable en minúsculas (``rekordbox.exe``, ``mixxx.exe``…)."""
     if sys.platform == "win32":
@@ -32,6 +42,11 @@ def running_process_names() -> set[str]:
 
 
 def _windows() -> set[str]:  # pragma: no cover - solo Windows
+    return {name for name, _pid, _parent in _windows_processes()}
+
+
+def _windows_processes() -> list[tuple[str, int, int]]:  # pragma: no cover - solo Windows
+    """(ejecutable en minúsculas, pid, pid del padre) de cada proceso."""
     from ctypes import wintypes
 
     TH32CS_SNAPPROCESS = 0x2
@@ -46,18 +61,18 @@ def _windows() -> set[str]:  # pragma: no cover - solo Windows
     k32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
     k32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
     snap = k32.CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)
-    names: set[str] = set()
+    found: list[tuple[str, int, int]] = []
     entry = PROCESSENTRY32W()
     entry.dwSize = ctypes.sizeof(PROCESSENTRY32W)
     try:
         ok = k32.Process32FirstW(snap, ctypes.byref(entry))
         while ok:
-            names.add(entry.szExeFile.lower())
+            found.append((entry.szExeFile.lower(), entry.th32ProcessID, entry.th32ParentProcessID))
             ok = k32.Process32NextW(snap, ctypes.byref(entry))
     finally:
         k32.CloseHandle(snap)
-    return names
+    return found
 
 
-__all__ = ["running_process_names"]
+__all__ = ["find_pid", "running_process_names"]
 _ = os

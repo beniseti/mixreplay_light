@@ -130,11 +130,12 @@ Para Serato (y para Mixxx solo con el mapeo) hace falta el soporte MIDI (depende
 
 ## Audio de las sesiones
 
-Al grabar una sesión, la app graba también **lo que suena por la controladora** (loopback
-WASAPI: lo que Windows envía a esa salida) en `history/<sesión>.flac`, con la hora de inicio para
+Al grabar una sesión, la app graba también **lo que suena en el programa de DJ**, y solo eso: los avisos
+de Windows, el navegador y los demás programas no entran (hace falta Windows 10 2004 o posterior) en `history/<sesión>.flac`, con la hora de inicio para
 alinearlo con las transiciones, fader cuts y bass swaps. Configuración en `audio` de
 `config/config.json`:
 
+- `only_program`: `true` graba solo el programa de DJ; `false`, todo lo que suena por la salida `device`.
 - `device`: parte del nombre del dispositivo (p. ej. `"DDJ-FLX4"`); `null` = salida
   predeterminada de Windows. Lista con `audio devices`.
 - `loopback`: `true` graba una salida (lo que suena); `false` graba una entrada (línea/micro).
@@ -148,8 +149,9 @@ alinearlo con las transiciones, fader cuts y bass swaps. Configuración en `audi
   cual se considera silencio (−50 dBFS).
 
 **Comprueba antes de la primera sesión** con `audio test` mientras suena algo. Si sale
-«Silencio», Rekordbox está usando el driver **ASIO** de la controladora, que Windows no ve.
-Opciones: en Rekordbox → Preferencias → Audio, elegir el driver WASAPI/Windows de la
+«Silencio», Rekordbox saca el sonido solo por la controladora, con **ASIO** o en modo exclusivo, y Windows
+no lo ve. Opciones: activar **PC MASTER OUT** en Rekordbox → Preferencias → Audio (el máster sale también
+por el PC, que es lo que se graba); en Rekordbox → Preferencias → Audio, elegir el driver WASAPI/Windows de la
 controladora si lo ofrece; o un cable de la salida de la controladora a la entrada de línea del
 PC (`loopback: false`, `device: "Línea"`).
 

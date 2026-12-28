@@ -28,7 +28,7 @@ from datetime import datetime
 from pathlib import Path
 
 from ..config import AudioConfig
-from .capture import AudioUnavailable, SoundcardSource, open_writer
+from .capture import AudioUnavailable, open_source, open_writer
 
 log = logging.getLogger(__name__)
 
@@ -36,11 +36,13 @@ MAX_DRIFT_S = 0.5   # se rellena con silencio si el audio va más de esto por de
 
 
 class AudioRecorder:
-    def __init__(self, cfg: AudioConfig, source_factory=None, writer_factory=None, clock=time.time):
+    def __init__(self, cfg: AudioConfig, source_factory=None, writer_factory=None, clock=time.time,
+                 program=None):
         self.cfg = cfg
         self.block_frames = max(64, cfg.sample_rate * cfg.block_ms // 1000)
-        self._source_factory = source_factory or (lambda: SoundcardSource(
-            cfg.device, cfg.loopback, cfg.sample_rate, cfg.channels, self.block_frames))
+        self.source_kind: str | None = None      # "program" (solo el programa de DJ), "output" o "input"
+        self._program = program                  # (nombre, procesos) del programa de DJ
+        self._source_factory = source_factory or self._open_source
         self._writer_factory = writer_factory or open_writer
         self._clock = clock
         self._thread: threading.Thread | None = None
@@ -113,6 +115,15 @@ class AudioRecorder:
                 self.error = self.error or "la captura no respondió al parar"
         return self.info()
 
+    def _open_source(self):
+        source, self.source_kind = open_source(self.cfg, self._program)
+        return source
+
+    @property
+    def whole_output(self) -> bool:
+        """Se pidió grabar solo el programa de DJ y no se pudo: entra todo lo que suene en el PC."""
+        return self.source_kind == "output" and self.cfg.only_program and self._program is not None
+
     def info(self) -> dict:
         peaks_file = self.path.with_suffix(".peaks").name if (self.path and self._peaks) else None
         return {
@@ -125,6 +136,7 @@ class AudioRecorder:
             "format": self.cfg.format,
             "device": self.device_name,
             "loopback": self.cfg.loopback,
+            "source": self.source_kind,
             "padded_s": round(self.padded_frames / self.cfg.sample_rate, 3),
             "auto_stopped": self.auto_stopped,
             "limit_reached": self.limit_reached,
@@ -203,7 +215,7 @@ class AudioRecorder:
                     continue
                 self.started_wall = now - len(data) / sr
             behind = (now - self.started_wall) * sr - (self.frames + self._pending_frames + len(data))
-            if behind > MAX_DRIFT_S * sr:
+            if behind > MAX_DRIFT_S * sr and not getattr(source, "keeps_time", False):
                 gap = self._trim(np.zeros((int(behind), self.cfg.channels), dtype=np.float32))
                 self.padded_frames += len(gap)
                 self._feed(writer, gap)
@@ -279,13 +291,11 @@ class AudioRecorder:
             log.warning("No se pudo guardar la forma de onda: %s", exc)
 
 
-def measure(cfg: AudioConfig, seconds: float = 5.0, source_factory=None) -> dict:
+def measure(cfg: AudioConfig, seconds: float = 5.0, source_factory=None, program=None) -> dict:
     """Graba unos segundos sin guardar nada y devuelve el nivel (para `audio test`)."""
     import numpy as np
     block = max(64, cfg.sample_rate * cfg.block_ms // 1000)
-    factory = source_factory or (lambda: SoundcardSource(cfg.device, cfg.loopback, cfg.sample_rate,
-                                                         cfg.channels, block))
-    src = factory()
+    src, kind = (source_factory(), None) if source_factory else open_source(cfg, program)
     peak, rms_acc, n = 0.0, 0.0, 0
     t_end = time.monotonic() + seconds
     try:
@@ -302,5 +312,5 @@ def measure(cfg: AudioConfig, seconds: float = 5.0, source_factory=None) -> dict
 
     def db(v):
         return round(20 * math.log10(v), 1) if v > 1e-5 else None
-    return {"device": getattr(src, "name", None), "peak_db": db(peak), "rms_db": db(rms),
+    return {"device": getattr(src, "name", None), "source": kind, "peak_db": db(peak), "rms_db": db(rms),
             "silent": peak < 1e-3}
