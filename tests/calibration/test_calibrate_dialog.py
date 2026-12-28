@@ -85,7 +85,7 @@ def test_calibrate_saves_each_step_and_probe(env):
         "global": {"crossfader": {"chain": ["0x1234"], "type": "f32"}},
         "_source": "signatures"}), encoding="utf-8")
     saved = []
-    dlg = _dialog(cfg, rb, mem, on_saved=saved.append, probe_seconds=1.0)
+    dlg = _dialog(cfg, rb, mem, on_saved=saved.append)
     assert dlg.version == VERSION and dlg.start_btn.isEnabled()
     assert not hasattr(dlg, "save_btn")                       # ya no hay «Guardar»: se guarda al momento
     # La tabla sabe qué hay: el BPM del deck 2 está; al abrir se marca lo básico que falta (decks 1-2)
@@ -127,7 +127,13 @@ def test_calibrate_saves_each_step_and_probe(env):
     bpm_row = rows.index("BPM")
     assert dlg.probe_table.item(bpm_row, 0).text() == f"{rb.state[1]['bpm']:.2f}"
     assert "Crossfader" in rows
-    dlg._stop_probe()
+    # Sale todo lo que la app sabe leer, también lo que falta por calibrar; y nada más estorba en la ventana
+    assert dlg.probe_table.item(rows.index("TRIM"), 0).text() == "sin calibrar"
+    assert dlg.probe_table.item(rows.index("Beat FX (canal)"), 0).text() == "sin calibrar"
+    assert "SYNC" not in rows                         # esta versión no tiene la lista de botones
+    assert dlg._grid_box.isHidden() and not dlg.probe_tabs.isHidden() and not dlg.start_btn.isEnabled()
+    dlg.toggle_probe()
+    assert not dlg._grid_box.isHidden() and dlg.probe_tabs.isHidden() and dlg.start_btn.isEnabled()
 
     # «Comprobar tras reiniciar»: repite acciones con lo guardado y escribe al momento.
     seen, result, loop = _drive(dlg, ScriptedConsole(rb))
@@ -369,3 +375,49 @@ def test_dialog_picks_the_open_program(env, tmp_path, monkeypatch):
     assert not dlg3.start_btn.isEnabled()
     for d in (dlg, dlg2, dlg3):
         d.close()
+
+
+def test_probe_shows_every_button_rekordbox_lists(env):
+    """Pedido del usuario: «no se muestran todos los botones que estamos analizando»."""
+    from rkbx_practice.memory.controls import DECK_CONTROLS, ControlReader, ControlsLayout
+    from rkbx_practice.ui.calibrate_dialog import CONTROL_ROWS
+    from tests.app.test_controls import LAYOUT, Heap
+    cfg, rb, mem, _user, cfg_dir = env
+    (cfg_dir / f"{VERSION}.json").write_text(json.dumps({
+        "version": VERSION, "module": "rekordbox.exe", "pointer_size": 8,
+        "decks": {n: {"bpm": {"chain": ["0x5000", c, "0x20"], "type": "f32"}} for n, c in (("1", "0x10"), ("2", "0x20"))}}))
+    heap = Heap().basics()
+    assert "Slip" in DECK_CONTROLS
+    heap.add("Slip", 1, light=0)
+    heap.add("HeadphoneCue", 2, light=0)
+    pad = heap.add("PAD3_PadFx1", 2, value=0x45)
+    heap.add("FX1-1", 0, value=127)
+    dlg = _dialog(cfg, rb, mem)
+    dlg._control_reader = lambda access, table: ControlReader(heap.mem, ControlsLayout.from_dict(LAYOUT), sync=True)
+    dlg.toggle_probe()                                # la primera lectura busca los botones
+    dlg._probe_tick()
+    heap.set(pad, value=0x05)                         # se pulsa el pad
+    dlg._probe_tick()
+    t = dlg.probe_table
+    rows = [t.verticalHeaderItem(r).text() for r in range(t.rowCount())]
+    assert all(label in rows for _attr, label in CONTROL_ROWS)
+    got = {name: [t.item(r, c).text() for c in range(2)] for r, name in enumerate(rows)}
+    assert got["Estado del deck"] == ["sonando", "sonando"] and got["Tempo"] == ["+4.30 %", "+4.30 %"]
+    assert got["SYNC"] == ["no", "no"] and got["MASTER"] == ["sí", "no"]
+    assert got["SLIP"] == ["sí", "—"] and got["Cascos (CUE del canal)"] == ["—", "sí"]
+    assert got["Pad de Pad FX pulsado"] == ["—", "3"]
+    assert got["Beat FX (nivel)"][0] == "100 %"       # sin calibrar, de la lista de botones
+    assert dlg.probe_mixer.deck_vals[1]["controls"].pad_fx == 3
+    dlg.probe_mixer.resize(700, 420)
+    assert not dlg.probe_mixer.grab().isNull()        # se dibuja
+    dlg.done(0)
+
+
+def test_every_button_the_app_reads_is_in_the_probe():
+    """Un botón nuevo en `DeckControls` tiene que salir también en «Probar»."""
+    from dataclasses import fields
+
+    from rkbx_practice.state import DeckControls
+    from rkbx_practice.ui.calibrate_dialog import CONTROL_ROWS
+    internal = {"loop_in_s", "loop_out_s", "last_cue_s", "last_cue_is_hot", "slip_s"}     # para saber de dónde sale un salto
+    assert {f.name for f in fields(DeckControls)} == {a for a, _l in CONTROL_ROWS} | internal

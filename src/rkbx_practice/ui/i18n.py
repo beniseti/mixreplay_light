@@ -398,10 +398,10 @@ EN: dict[str, str] = {
     "Mesa": "Mixer",
     "Tabla": "Table",
     "(vacío)": "(empty)",
-    "Lee los decks unos segundos con lo calibrado: mueve faders y knobs de la controladora y comprueba "
+    "Lee los decks con lo calibrado: mueve faders, knobs y botones de la controladora y comprueba "
     "que los valores cambian.":
-        "Reads the decks for a few seconds with the calibration: move the controller's faders and "
-        "knobs and check that the values change.",
+        "Reads the decks with the calibration: move the controller's faders, knobs and buttons and "
+        "check that the values change.",
     "Guardar": "Save",
     "Cancelar": "Cancel",
     "Parar": "Stop",
@@ -409,10 +409,8 @@ EN: dict[str, str] = {
     "Calibración": "Calibration",
     "Comprobación tras reiniciar": "Check after restart",
     "Cancelando…": "Cancelling…",
-    "Probando: mueve los faders y los knobs de la controladora y mira si los valores cambian "
-    "(✗ = no se puede leer). Quedan {s} s.":
-        "Testing: move the controller's faders and knobs and watch whether the values change "
-        "(✗ = cannot be read). {s} s left.",
+    "Mueve los faders, los knobs y los botones de la controladora y mira si cambian (✗ = no se puede leer).":
+        "Move the controller's faders, knobs and buttons and watch whether they change (✗ = cannot be read).",
     "Prueba terminada.": "Test finished.",
     "Guardado en {path}. La detección en vivo se reconecta para usarlo.":
         "Saved to {path}. Live detection reconnects to use it.",
@@ -455,6 +453,24 @@ EN: dict[str, str] = {
     "Beat FX (beat)": "Beat FX (beat)",
     "Beat FX (nivel)": "Beat FX (level)",
     "Beat FX (canal)": "Beat FX (channel)",
+    "Estado del deck": "Deck state",
+    "Tempo": "Tempo",
+    "Cambio de clave (semitonos)": "Key change (semitones)",
+    "Cascos (CUE del canal)": "Headphones (channel CUE)",
+    "Loop puesto": "Loop active",
+    "Punto CUE": "CUE point",
+    "Hot cue anterior más cercano": "Nearest hot cue behind",
+    "Pad de beat jump pulsado": "Beat jump pad pressed",
+    "Pad de Pad FX pulsado": "Pad FX pad pressed",
+    "vacío": "empty",
+    "sonando": "playing",
+    "en pausa": "paused",
+    "en el cue": "at the cue",
+    "sin calibrar": "not calibrated",
+    "clave {n}": "key {n}",
+    "CASCOS": "PHONES",
+    "Buscando los botones de Rekordbox (SYNC, SLIP, cascos, pads…): tarda unos segundos.": "Looking for Rekordbox's buttons (SYNC, SLIP, headphones, pads…): it takes a few seconds.",
+    "Los botones (SYNC, SLIP, cascos, pads…) solo se ven con la controladora conectada.": "The buttons (SYNC, SLIP, headphones, pads…) are only visible with the controller connected.",
     # --- pantalla de inicio (cuenta obligatoria) y rediseño neón ---
     "Sube tus sesiones grabadas para revisarlas desde cualquier navegador y compartirlas de forma privada.":
         "Upload your recorded sessions to review them from any browser and share them privately.",

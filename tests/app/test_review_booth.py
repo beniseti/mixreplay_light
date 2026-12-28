@@ -331,3 +331,29 @@ def test_jumps_and_pads_are_shown_and_still_fit(pages):
     assert page.evaluate(OUTSIDE) == []
     page.uncheck("#lg-jump input")
     assert "Hot cue 3" not in page.inner_text("#events")
+
+
+def test_the_waveform_is_one_row_per_deck_with_each_song(pages):
+    """Pedido del usuario: las ondas de cada canción, apiladas, en lugar de la onda de la grabación."""
+    page = pages(4, 1493, 672)
+    assert page.evaluate("LANES.map((l) => l.k + 1)") == [1, 2]            # solo los decks que se oyeron
+    assert page.evaluate("LANES.map((l) => l.songs.map((s) => name(s.tr)))") == [["DJ – Tema 1"], ["DJ – Tema 2"]]
+    # El fader del deck 1 sube de 0 a 1: lo que se oye de su tema (opaco; lo demás, tenue) crece con él
+    color = """([deck, t]) => { const s = strips.get($('overview')), g = s.cv.getContext('2d'), h = s.cv.height / LANES.length;
+      const x = Math.round(t / duration * s.cv.width), d = g.getImageData(x, Math.round(deck * h), Math.round(s.cv.width / 8), Math.floor(h)).data; let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) n++; return n; }"""
+    early, late = (page.evaluate(color, [0, t]) for t in (5, 35))
+    assert late > early * 2 > 0
+    # Un clic en cualquier fila lleva a ese momento, y el aviso dice qué canción es
+    box = page.locator("#overview").bounding_box()
+    page.mouse.move(box["x"] + box["width"] * .5, box["y"] + box["height"] * .75)
+    assert "Deck 2: DJ – Tema 2" in page.get_attribute("#overview", "title")
+    page.mouse.click(box["x"] + box["width"] * .25, box["y"] + box["height"] * .75)
+    assert page.evaluate("now()") == pytest.approx(10, abs=.3)
+
+
+def test_old_sessions_keep_the_waveform_of_the_recording(pages):
+    page = pages(2)
+    page.evaluate("MIX.waves = {}; buildLanes(); draw()")
+    assert page.evaluate("LANES") is None
+    assert page.evaluate("""() => { const c = $('overview'), d = c.getContext('2d').getImageData(c.width * .8, c.height / 2, 1, 1).data; return d[3]; }""") > 0

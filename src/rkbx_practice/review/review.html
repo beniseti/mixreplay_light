@@ -38,8 +38,8 @@
   main { padding: 12px 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 12px; }
   canvas { width: 100%; display: block; border-radius: 10px; background: var(--deep); cursor: pointer; }
-  #overview { height: 84px; }
-  #detail { height: 190px; }
+  #overview { height: max(84px, var(--lanes, 1) * 22px); }
+  #detail { height: max(190px, var(--lanes, 1) * 48px + 15px); }
   .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
   #time { font: 500 18px var(--mono); font-variant-numeric: tabular-nums; margin: 0 8px; color: var(--text); }
   #now { color: var(--muted); flex: 1 1 260px; min-width: 0; overflow: hidden; text-overflow: ellipsis;
@@ -146,8 +146,8 @@
     #player { overflow-y: auto; height: 100%; padding: 10px; display: flex; flex-direction: column; } #player > * { flex: none; }
     #listCard { position: static; max-height: none; height: 100%; grid-row: 1; }
     main > #empty { grid-row: 1; grid-column: 1 / -1; }
-    #overview { height: clamp(36px, 6vh, 84px); }
-    #detail { height: clamp(64px, 13vh, 190px); }
+    #overview { height: max(clamp(36px, 6vh, 84px), var(--lanes, 1) * 14px); }
+    #detail { height: max(clamp(64px, 13vh, 190px), var(--lanes, 1) * 30px + 15px); }
     #mixer { margin-top: 8px; flex: 1 1 0; min-height: 300px; padding: 4px 10px 8px; display: flex; flex-direction: column; }
     #booth { flex: 1 1 0; min-height: 0; height: auto; } #deskbar { margin-bottom: 4px; flex: none; }
     .controls { margin-top: 8px; }
@@ -155,7 +155,8 @@
     #noaudio { padding: 8px; }
   }
   @media (min-width: 1100px) and (min-height: 560px) and (max-height: 780px) {   /* portátiles */
-    #detail { height: 10vh; }
+    #overview { height: max(36px, 6vh, var(--lanes, 1) * 12px); }
+    #detail { height: max(10vh, var(--lanes, 1) * 22px + 15px); }
     .controls button { padding: 5px 12px; } .legend .hint { display: none; }
   }
   /* Móvil y tableta: play y tiempo arriba del todo y siempre a la vista al bajar por la página (visto por el
@@ -448,7 +449,7 @@ async function loadSession(id) {
       if (r.ok) peaks = new Uint8Array(await r.arrayBuffer());
     }
   }
-  MIX = null;
+  MIX = null; LANES = null;
   if (S.mixer_file) {
     const r = await fetch(`mixer/${encodeURIComponent(id)}`);
     if (r.ok) MIX = parseMixer(await r.json());
@@ -472,7 +473,7 @@ async function loadSession(id) {
   $("lg-jump").hidden = !(S.jumps || []).length;
   if (NOTED.has(id)) { try { NOTES = await notesApi("GET", encodeURIComponent(id)); $("noteBox").hidden = false; } catch (_) { NOTES = []; } }
   $("lg-note").hidden = !NOTES.length;
-  buildEvents();
+  buildEvents(); buildLanes();
   renderTracklist();
   $("player").hidden = false; $("listCard").hidden = false;
   draw(); renderList();
@@ -514,7 +515,10 @@ function parseMixer(m) {
     // Las grabadas antes de la v 2 llevan las bandas de PWV7 con el nombre cambiado
     const old = w.source === "PWV7" && !(w.v >= 2);
     const [low, mid, high] = (old ? [w.mid, w.high, w.low] : [w.low, w.mid, w.high]).map(b64);
-    waves[p] = {perS: w.per_s, low, mid, high};
+    // lo más alto del tema (sin contar picos sueltos): las filas por deck lo llevan al alto de la fila
+    const tops = []; for (let i = 0; i < low.length; i += 10) tops.push(Math.max(low[i], mid[i] * .8, high[i] * .55));
+    const top = tops.sort((x, y) => x - y)[Math.floor(tops.length * .97)] || 255;
+    waves[p] = {perS: w.per_s, low, mid, high, gain: Math.min(4, 255 / top)};
   }
   return rows.length ? {decks: m.decks, rows, has, waves, initial: m.initial || []} : null;
 }
@@ -754,7 +758,172 @@ function setup(c) {
   return [g, r.width, r.height];
 }
 
+// Qué dice una banda (loop, Beat FX, Color FX, Pad FX): largo y, si no cabe, corto
+function spanTexts(kind, d) {
+  if (kind === "colorfx") return [`COLOR D${d.deck ?? "?"} ${sideArrow(d.side)} ${d.depth_max != null ? pct(d.depth_max) : ""}`, "COLOR"];
+  if (kind === "beatfx") {
+    const ch = fxDecks(d).join("+"), bt = (d.beats || []).filter(Boolean);
+    return [[`FX ${d.fx ? fxName(d.fx).toUpperCase() : ""}`.trim(), bt.length ? beatsText([bt[bt.length - 1]]) : "", ch ? `CH ${ch}` : ""].filter(Boolean).join(" · "), "FX"];
+  }
+  if (kind === "padfx") return [`PAD FX ${(d.pad - 1) % 16 + 1} D${d.deck}`, "PAD"];
+  return [`Loop ${fb(d.beats)} ${(d.beats ?? 1) > 1 ? "beats" : "beat"}${d.deck != null ? " D" + d.deck : ""}`, "Loop"];
+}
+
+// ----- la onda de cada canción, una fila por deck -----
+// LANES: decks que se oyeron en la sesión y los temas que sonaron en cada uno. null = la sesión no trae las ondas de los
+// temas ni su posición (las antiguas): se dibuja la onda de la grabación, como antes.
+let LANES = null;
+function buildLanes() {
+  LANES = null;
+  if (MIX && Object.keys(MIX.waves).length) {
+    const lanes = [];
+    for (let k = 0; k < MIX.decks; k++) {
+      const loads = [...MIX.initial.filter((x) => x.deck === k + 1).map((d) => ({t: -Infinity, d})), ...events.filter((e) => e.kind === "load" && e.deck === k + 1)];
+      const songs = []; let heard = 0, drawn = false, li = -1, cur = null;
+      MIX.rows.forEach((r, i) => {
+        while (li + 1 < loads.length && loads[li + 1].t <= r.t) { li++; cur = null; }
+        const d = r.d[k], len = (i + 1 < MIX.rows.length ? MIX.rows[i + 1].t : r.t) - r.t;
+        if (!d || !spinning(d)) return;
+        if (!cur) { const tr = li >= 0 ? loads[li].d : null; songs.push(cur = {a: r.t, b: r.t, tr, wave: tr && MIX.waves[tr.anlz_path], heard: false}); }
+        cur.b = r.t + len;
+        if (audible(d)) { heard += len; cur.heard = true; if (cur.wave && d.pos != null) drawn = true; }
+      });
+      if (heard > 1) lanes.push({k, songs, drawn});
+    }
+    if (lanes.some((l) => l.drawn)) LANES = lanes;
+  }
+  $("player").style.setProperty("--lanes", LANES ? LANES.length : 1);
+}
+const songAt = (lane, t) => lane.songs.find((x) => x.a <= t && t < x.b);
+const BANDS = [["low", "#2F7CFF", 1], ["mid", "#FFA53D", 0.8], ["high", "#F4F2FF", 0.55]];   // los colores de las ondas de los decks
+const eqGain = (v) => v == null ? 1 : Math.min(1, v * 2);       // knob en el centro = la banda entera
+
+// Las ondas de los segundos a..b en W × H: tenue, la canción entera; encima, lo que se oye de ella con su fader y su EQ
+function paintLanes(g, W, H, a, b) {
+  const step = (b - a) / W, h = H / LANES.length, amp = h / 2 - 1;
+  for (let px = 0; px < W; px++) {
+    const t = a + px * step, r = mixInterp(t);
+    if (!r) continue;
+    LANES.forEach((lane, n) => {
+      const d = r.d[lane.k], mid = (n + .5) * h;
+      if (!spinning(d)) return;
+      const song = songAt(lane, t), w = song && song.wave, pos = deckPosAt(lane.k, t), on = audible(d) ? d.fader : 0;
+      const bar = (v, color, alpha) => { const y = v * amp; if (y < .4) return; g.globalAlpha = alpha; g.fillStyle = color; g.fillRect(px, mid - y, 1, y * 2); };
+      if (!w || pos == null) { bar(.5, "#A6A6AE", .14); if (on) bar(on * .5, "#A6A6AE", .5); return; }   // sin su análisis: solo si se oye
+      const i0 = Math.floor(pos * w.perS), cols = Math.max(1, step * w.perS), jump = Math.max(1, cols / 24);
+      const v = BANDS.map(([band, , scale]) => {
+        let sum = 0, max = 0, m = 0;
+        for (let j = 0; j < cols; j += jump) { const x = w[band][i0 + Math.floor(j)]; if (x !== undefined) { sum += x; m++; if (x > max) max = x; } }
+        return m ? Math.min(1, (sum / m + max) / 510 * scale * w.gain) : 0;
+      });
+      bar(Math.max(...v), "#A6A6AE", .2);
+      if (on) BANDS.forEach(([band, color], j) => bar(v[j] * on * eqGain(d[band]), color, 1));
+    });
+  }
+  g.globalAlpha = 1;
+}
+// Las ondas ya dibujadas de cada lienzo: se rehacen al cambiar el tamaño o el zoom, o al salirse de lo dibujado
+const strips = new Map();
+function laneStrip(c, a, b, W, H, whole) {
+  const dpr = window.devicePixelRatio || 1, span = b - a, old = strips.get(c);
+  if (old && old.lanes === LANES && old.W === W && old.H === H && old.dpr === dpr && Math.abs(old.span - span) < 1e-6 && a >= old.a - 1e-6 && b <= old.b + 1e-6) return old;
+  const room = whole ? 0 : span / 2, s = {lanes: LANES, W, H, dpr, span, a: a - room, b: b + room, cv: old ? old.cv : document.createElement("canvas")};
+  s.w = W * (s.b - s.a) / span;
+  s.cv.width = Math.max(1, Math.round(s.w * dpr)); s.cv.height = Math.max(1, Math.round(H * dpr));
+  const g = s.cv.getContext("2d"); g.scale(dpr, dpr);
+  paintLanes(g, s.w, H, s.a, s.b);
+  strips.set(c, s);
+  return s;
+}
+
+const deckColor = (k) => k % 2 ? "#FF2BD6" : "#22E5FF";
+const HEAD = 15;                                                // encima de las filas del zoom: las transiciones y las notas
+function drawLanes(c, a, b, detailed) {
+  const [g, W, H] = setup(c), top = detailed ? HEAD : 0, h = (H - top) / LANES.length, t = now();
+  const x = (s) => (s - a) / (b - a) * W, seen = (e) => (e.end ?? e.t) >= a && e.t <= b;
+  const row = (deck) => { const n = LANES.findIndex((l) => l.k + 1 === deck); return n < 0 ? null : top + n * h; };
+  const clip = (txt, room) => { if (g.measureText(txt).width <= room) return txt; while (txt.length > 1 && g.measureText(txt + "…").width > room) txt = txt.slice(0, -1); return txt.length > 1 ? txt.trimEnd() + "…" : ""; };
+  g.clearRect(0, 0, W, H);
+  // transiciones: en las filas de los dos decks
+  if (show.transition) for (const e of events) if (e.kind === "transition" && seen(e)) {
+    const x0 = x(e.t), w = Math.max(2, x(e.end) - x0);
+    g.fillStyle = css("--trans");
+    for (const y of [row(e.d.out.deck), row(e.d.in.deck)]) if (y != null) g.fillRect(x0, y, w, h);
+    if (detailed) {
+      g.fillRect(x0, 0, w, HEAD - 2); g.fillStyle = css("--blue"); g.font = "11px Geist, Segoe UI, sans-serif";
+      const from = Math.max(0, x0) + 4, dk = `${e.d.out.deck}→${e.d.in.deck}`, room = Math.min(W, x0 + w) - from;
+      const txt = [`${dk} · ${e.d.duration_s.toFixed(1)} s`, dk].find((o) => g.measureText(o).width <= room);
+      if (txt) g.fillText(txt, from, 10);
+    }
+  }
+  const s = laneStrip(c, a, b, W, H - top, !detailed), dpr = s.dpr;
+  g.drawImage(s.cv, Math.round((s.a - a) / (b - a) * W * dpr) / dpr, top, s.cv.width / dpr, H - top);
+  // lo que ya ha sonado, más apagado
+  g.fillStyle = "rgba(13,13,15,.45)"; if (t > a) g.fillRect(0, top, Math.min(W, x(t)), H - top);
+  g.fillStyle = css("--line"); LANES.forEach((_, n) => { if (n || top) g.fillRect(0, Math.round(top + n * h), W, 1); });
+  // loops y efectos: una línea abajo de la fila de su deck y, si cabe, qué es
+  const used = new Map(), put = (y, x0, w, txts) => {           // no escribe encima de otro texto de la misma fila
+    if (!detailed || h < 27) return;
+    g.font = "10px Geist Mono, Consolas, monospace";
+    const txt = txts.find((o) => g.measureText(o).width + 4 <= w), list = used.get(y) || [];
+    if (!txt) return;
+    const x1 = x0 + g.measureText(txt).width + 6;
+    if (list.some(([p, q]) => x0 < q && x1 > p)) return;
+    used.set(y, [...list, [x0, x1]]); g.fillText(txt, x0 + 2, y + h - 7);
+  };
+  for (const kind of SPANS) if (show[kind]) for (const e of events) if (e.kind === kind && seen(e)) {
+    const x0 = x(e.t), w = Math.max(2, x(e.end) - x0), decks = (kind === "beatfx" ? fxDecks(e.d) : [e.deck]).map(row).filter((y) => y != null);
+    for (const y of decks.length ? decks : [top]) {
+      g.fillStyle = css(`--${kind}`);
+      g.globalAlpha = .1; g.fillRect(x0, y, w, h); g.globalAlpha = 1;
+      g.fillRect(x0, y + h - (detailed ? 4 : 3), w, detailed ? 3 : 2);
+      put(y, Math.max(0, x0), Math.min(W, x0 + w) - Math.max(0, x0), spanTexts(kind, e.d));
+    }
+  }
+  // temas: dónde se cargó cada uno y, en el zoom, su nombre mientras suena
+  if (show.load) {
+    g.strokeStyle = css("--load"); g.setLineDash([3, 3]);
+    for (const e of events) if (e.kind === "load" && seen(e) && row(e.deck) != null) { const X = x(e.t), y = row(e.deck); g.beginPath(); g.moveTo(X, y); g.lineTo(X, y + h); g.stroke(); }
+    g.setLineDash([]);
+    if (detailed) LANES.forEach((lane, n) => { for (const song of lane.songs) if (song.tr && song.b >= a && song.a <= b) {
+      g.font = "11px Geist, Segoe UI, sans-serif";
+      const x0 = Math.max(18, x(song.a) + 3), txt = clip(name(song.tr), Math.min(W, x(song.b)) - x0 - 6);
+      if (!txt) continue;
+      g.fillStyle = "rgba(13,13,15,.62)"; g.fillRect(x0 - 2, top + n * h + 1, g.measureText(txt).width + 5, 13);
+      g.fillStyle = song.heard ? css("--text") : css("--muted"); g.fillText(txt, x0, top + n * h + 11);
+    } });
+  }
+  // fader cuts, en su deck
+  if (show.cut) for (const e of events) if (e.kind === "cut" && row(e.d.deck) != null) for (const q of e.cuts) if (q.t >= a && q.t <= b) {
+    const y = row(e.d.deck), X = x(q.t);
+    g.fillStyle = css(q.ok === true ? "--cut-ok" : q.ok === false ? "--cut-bad" : "--cut-unk"); g.fillRect(X - (detailed ? 1 : .5), y, detailed ? 2 : 1, h);
+    if (detailed) { g.font = "bold 11px Geist, Segoe UI, sans-serif"; g.fillText(q.ok === true ? "✓" : q.ok === false ? "✗" : "·", X + 3, y + h - 6); }
+  }
+  // bass swaps: una flecha del deck que suelta los graves al que los coge
+  if (show.swap) for (const e of events) if (e.kind === "swap" && seen(e)) {
+    const y0 = row(e.d.from_deck) ?? top, y1 = row(e.d.to_deck) ?? top, X = x(e.t), q = Math.min(detailed ? 6 : 4, h / 2 - 1), dir = y1 >= y0 ? 1 : -1, tip = y1 + h / 2 + dir * q;
+    g.fillStyle = css("--swap"); g.fillRect(X - 1, Math.min(y0, y1) + h / 2, 2, Math.abs(y1 - y0));
+    g.beginPath(); g.moveTo(X, tip); g.lineTo(X + q, tip - dir * q * 1.7); g.lineTo(X - q, tip - dir * q * 1.7); g.closePath(); g.fill();
+  }
+  // saltos: un rombo abajo de su fila
+  if (show.jump) for (const e of events) if (e.kind === "jump" && seen(e) && row(e.deck) != null) {
+    const X = x(e.t), q = detailed ? 4.5 : 3, y = row(e.deck), Y = y + h - q - 1;
+    g.fillStyle = css("--jump"); if (detailed) g.fillRect(X - .5, y, 1, h);
+    g.beginPath(); g.moveTo(X, Y - q); g.lineTo(X + q, Y); g.lineTo(X, Y + q); g.lineTo(X - q, Y); g.closePath(); g.fill();
+    put(y, X + q + 1, W, [e.short]);
+  }
+  if (show.note) for (const e of events) if (e.kind === "note" && seen(e)) {
+    const X = x(e.t), q = detailed ? 5 : 3.5;
+    g.fillStyle = css("--note"); g.fillRect(X - .5, 0, 1, H); g.beginPath(); g.arc(X, q + 1, q, 0, 7); g.fill();
+  }
+  // el número de cada deck, a la izquierda
+  g.font = `600 ${h < 13 ? 9 : 11}px Geist Mono, Consolas, monospace`;
+  LANES.forEach((lane, n) => { const y = top + n * h, k = Math.min(15, h - 1); g.fillStyle = "rgba(13,13,15,.85)"; g.fillRect(0, y + 1, 15, k); g.fillStyle = deckColor(lane.k); g.fillText(lane.k + 1, 4, y + 1 + k / 2 + (h < 13 ? 3 : 4)); });
+  if (t >= a && t <= b) { g.fillStyle = css("--text"); g.fillRect(x(t) - 1, 0, 2, H); }
+}
+
 function drawRange(c, a, b, detailed) {
+  if (LANES) return drawLanes(c, a, b, detailed);
   const [g, W, H] = setup(c);
   g.clearRect(0, 0, W, H);
   const x = (t) => (t - a) / (b - a) * W;
@@ -774,14 +943,7 @@ function drawRange(c, a, b, detailed) {
       if (bar) {
         g.fillRect(x0, detailed ? 16 + row * 6 : row * 4, w, detailed ? 4 : 3);
         if (detailed) {   // qué significa la banda, escrito encima (corto si no cabe)
-          const d = e.d;
-          let opts;
-          if (kind === "colorfx") opts = [`COLOR D${d.deck ?? "?"} ${sideArrow(d.side)} ${d.depth_max != null ? pct(d.depth_max) : ""}`, "COLOR"];
-          else if (kind === "beatfx") {
-            const ch = fxDecks(d).join("+"), bt = (d.beats || []).filter(Boolean);
-            opts = [[`FX ${d.fx ? fxName(d.fx).toUpperCase() : ""}`.trim(), bt.length ? beatsText([bt[bt.length - 1]]) : "", ch ? `CH ${ch}` : ""].filter(Boolean).join(" · "), "FX"];
-          } else if (kind === "padfx") opts = [`PAD FX ${(d.pad - 1) % 16 + 1} D${d.deck}`, "PAD"];
-          else opts = [`Loop ${fb(d.beats)} ${(d.beats ?? 1) > 1 ? "beats" : "beat"}${d.deck != null ? " D" + d.deck : ""}`, "Loop"];
+          const opts = spanTexts(kind, e.d);
           g.font = "11px Geist Mono, Consolas, monospace";
           const txt = opts.find((o) => g.measureText(o).width + 4 <= w);
           if (txt) g.fillText(txt, x0 + 2, 16 + row * 6 + 15);
@@ -1089,8 +1251,10 @@ function hoverTip(c, range) {
     if (!S) return;
     const r = c.getBoundingClientRect(), [a, b] = range();
     const t = a + (ev.clientX - r.left) / r.width * (b - a), pad = (b - a) / r.width * 3;
-    const hits = events.filter((e) => show[e.kind] && e.end != null && e.t - pad <= t && e.end + pad >= t);
-    c.title = hits.length ? hits.map((e) => `${fmt(e.t)} ${e.label}`).join("\n") : c.dataset.tip;
+    const hits = events.filter((e) => show[e.kind] && e.end != null && e.t - pad <= t && e.end + pad >= t).map((e) => `${fmt(e.t)} ${e.label}`);
+    const top = c.id === "detail" ? HEAD : 0, lane = LANES && LANES[Math.floor((ev.clientY - r.top - top) / (r.height - top) * LANES.length)], song = lane && songAt(lane, t);
+    if (song && song.tr) hits.unshift(`Deck ${lane.k + 1}: ${name(song.tr)}`);
+    c.title = hits.length ? hits.join("\n") : c.dataset.tip;
   });
 }
 hoverTip($("overview"), () => [0, duration]);

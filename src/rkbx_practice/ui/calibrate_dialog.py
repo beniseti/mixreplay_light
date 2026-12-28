@@ -71,6 +71,12 @@ GLOBAL_ROWS = [("crossfader", "Crossfader"), ("color_fx_type", "Tipo de Color FX
                ("beat_fx_on", "Beat FX encendido"), ("beat_fx_type", "Beat FX (efecto)"),
                ("beat_fx_beat", "Beat FX (beat)"), ("beat_fx_level", "Beat FX (nivel)"),
                ("beat_fx_channel", "Beat FX (canal)")]
+# Botones de cada deck (lista de controles de Rekordbox, `DeckControls`): se leen por su nombre, no se calibran
+CONTROL_ROWS = [("status", "Estado del deck"), ("tempo_pct", "Tempo"), ("key_shift", "Cambio de clave (semitonos)"),
+                ("master", "MASTER"), ("sync", "SYNC"), ("key_sync", "KEY SYNC"), ("master_tempo", "MASTER TEMPO"),
+                ("slip", "SLIP"), ("quantize", "QUANTIZE"), ("phones", "Cascos (CUE del canal)"), ("loop", "Loop puesto"),
+                ("cue_s", "Punto CUE"), ("near_hot_cue", "Hot cue anterior más cercano"), ("jump_pad", "Pad de beat jump pulsado"),
+                ("pad_fx", "Pad de Pad FX pulsado")]
 PERCENT_FIELDS = {"fader", "eq_high", "eq_mid", "eq_low", "gain", "color_fx", "crossfader",
                   "beat_fx_level"}
 
@@ -255,6 +261,14 @@ def _version_of(mem) -> str | None:
 def _fmt(field: str, value) -> str:
     if value is None:
         return "—"
+    if field == "status":
+        return tr({0: "vacío", 1: "sonando", 2: "en pausa", 3: "en el cue"}.get(value, "—"))
+    if field == "tempo_pct":
+        return f"{value:+.2f} %"
+    if field == "key_shift":
+        return f"{value:+d}" if value else "0"
+    if field == "cue_s":
+        field = "position"
     if isinstance(value, bool):
         return tr("sí") if value else tr("no")
     if field == "track_path":
@@ -286,7 +300,7 @@ class CalibrateDialog(QDialog):
     controllers_found = Signal(object)
 
     def __init__(self, cfg: AppConfig, parent=None, memory_factory=None, access_factory=None,
-                 on_saved: Callable[[Path], None] | None = None, probe_seconds: float = 30.0,
+                 on_saved: Callable[[Path], None] | None = None,
                  library=None, simple: bool | None = None, controller_detector=None,
                  software: str | None = None, software_detector=None):
         super().__init__(parent)
@@ -304,7 +318,6 @@ class CalibrateDialog(QDialog):
         self.memory_factory = memory_factory or (lambda: default_memory_factory(cfg, self.software_id))
         self.access_factory = access_factory or (lambda: default_access_factory(cfg, self.software_id))
         self.on_saved = on_saved
-        self.probe_seconds = probe_seconds
         # Modo sencillo (pedido del usuario: «más friendly para un usuario normal»): para los calibradores,
         # sin tabla ni registro técnico; calibra todo lo que falta, con barra de progreso.
         if simple is None:
@@ -332,7 +345,7 @@ class CalibrateDialog(QDialog):
         self._probe = None
         self._probe_timer = QTimer(self)
         self._probe_timer.timeout.connect(self._probe_tick)
-        self._probe_left = 0.0
+        self._probe_hid: list[QWidget] = []            # lo que se quita de en medio mientras se prueba
         self._mem = None
 
         self.setWindowTitle(tr("Calibrar {program}", program=self.program))
@@ -534,7 +547,7 @@ class CalibrateDialog(QDialog):
         self.probe_tabs.addTab(self.probe_mixer, tr("Mesa"))
         self.probe_tabs.addTab(self.probe_table, tr("Tabla"))
         self.probe_tabs.setVisible(False)
-        self.probe_tabs.setMinimumHeight(320)
+        self.probe_tabs.setMinimumHeight(400)
         self.split.addWidget(self.probe_tabs)
 
         self.status_label = QLabel()
@@ -550,7 +563,7 @@ class CalibrateDialog(QDialog):
         self.recheck_btn = QPushButton()
         self.recheck_btn.clicked.connect(self.start_recheck)
         self.probe_btn = QPushButton(tr("Probar"))
-        self.probe_btn.setToolTip(tr("Lee los decks unos segundos con lo calibrado: mueve faders y knobs "
+        self.probe_btn.setToolTip(tr("Lee los decks con lo calibrado: mueve faders, knobs y botones "
                                      "de la controladora y comprueba que los valores cambian."))
         self.probe_btn.clicked.connect(self.toggle_probe)
         self.cancel_btn = QPushButton(tr("Cancelar"))
@@ -840,9 +853,9 @@ class CalibrateDialog(QDialog):
 
     def _update_buttons(self) -> None:
         running = self._mode != "idle"
-        if hasattr(self, "_precheck"):
+        if hasattr(self, "_precheck") and self._probe is None:
             self._simple_layout()
-        ok = self.unavailable is None
+        ok = self.unavailable is None and self._probe is None
         self.start_btn.setEnabled(ok and not running and not (self.simple and getattr(self, "published", False))
                                   and (not self.simple or self.ready_to_start()))
         self.recheck_btn.setEnabled(ok and not running and self._has_candidates())
@@ -1235,27 +1248,48 @@ class CalibrateDialog(QDialog):
         access = getattr(handle, "access", handle)
         decks = max(table.supported_decks() or [2])
         reader = DeckReader(access, table, decks, crossfader_enabled=True)
+        self._probe_controls = self._control_reader(access, table)
         self._probe = (handle, reader, table, decks)
         self._build_probe_table(table, decks)
-        self._probe_left = self.probe_seconds
+        # La mesa ocupa toda la ventana: debajo del resto quedaba fuera de la vista
+        self._probe_hid = [w for w in (self._intro, self.simple_intro, self._precheck, self.advanced_cb, self._grid_box,
+                                       self._step_panel, self.details_btn, self.log_view, self.detect_btn)
+                           if not w.isHidden()]
+        for w in self._probe_hid:
+            w.setVisible(False)
         self.probe_tabs.setVisible(True)
         self.probe_btn.setText(tr("Parar"))
+        self._update_buttons()
         self._probe_tick()
         self._probe_timer.start(200)
 
+    def _control_reader(self, access, table):
+        """Los botones que se leen por su nombre (SYNC, SLIP, cascos, pads…): solo Rekordbox, y si su versión los tiene."""
+        if self.software_id != "rekordbox":
+            return None
+        from ..memory.controls import ControlReader, ControlsLayout
+        from ..memory.offset_store import find_controls
+        layout = ControlsLayout.from_dict(find_controls(self.cfg, table, table.version))
+        return ControlReader(access, layout) if layout else None
+
     def _build_probe_table(self, table, decks: int) -> None:
-        rows = [(f, a, label) for f, a, label in DECK_ROWS
-                if any(f in table.deck_fields(n) for n in range(1, decks + 1))]
-        grows = [(f, label) for f, label in GLOBAL_ROWS if f in table.globals]
+        # Todo lo que la app sabe leer, también lo que falta por calibrar (pedido del usuario)
+        allowed = self.allowed_fields
+        rows = [(f, a, label) for f, a, label in DECK_ROWS if any(f in table.deck_fields(n) for n in range(1, decks + 1))
+                or (f != "is_master" and (allowed is None or f in allowed))]
+        grows = [(f, label) for f, label in GLOBAL_ROWS if allowed is None or f in allowed or f in table.globals]
+        crows = CONTROL_ROWS if self._probe_controls is not None else []
         self._probe_rows = rows
         self._probe_grows = grows
+        self._probe_crows = crows
         t = self.probe_table
         cols = [tr("Deck {n}", n=n) for n in range(1, decks + 1)]
         t.clear()
         t.setColumnCount(len(cols))
         t.setHorizontalHeaderLabels(cols)
-        t.setRowCount(len(rows) + len(grows))
-        t.setVerticalHeaderLabels([tr(label) for _f, _a, label in rows] + [tr(label) for _f, label in grows])
+        t.setRowCount(len(rows) + len(crows) + len(grows))
+        t.setVerticalHeaderLabels([tr(label) for _f, _a, label in rows] + [tr(label) for _f, label in crows]
+                                  + [tr(label) for _f, label in grows])
         for r in range(t.rowCount()):
             for c in range(t.columnCount()):
                 t.setItem(r, c, QTableWidgetItem("—"))
@@ -1270,12 +1304,21 @@ class CalibrateDialog(QDialog):
             self.status_label.setText(tr("Error leyendo: {error}", error=exc))
             self._stop_probe()
             return
+        found = None                                 # None: esta versión no tiene lista de botones; {}: buscándola
+        if self._probe_controls is not None:
+            from ..memory.controls import apply_controls
+            try:
+                found = self._probe_controls.read()
+                res = apply_controls(res, found)
+            except Exception as exc:  # noqa: BLE001  (los botones son un extra: lo calibrado se sigue viendo)
+                self.log_view.appendPlainText(tr("Error leyendo: {error}", error=exc))
+                self._probe_controls = None
         errors = {e.split(":", 1)[0] for e in res.errors}
         t = self.probe_table
         for r, (f, attr, _label) in enumerate(self._probe_rows):
             for n in range(1, decks + 1):
                 if f not in table.deck_fields(n):
-                    text = ""
+                    text = tr("sin calibrar")
                 elif f"deck{n}.{f}" in errors:
                     text = "✗"
                 else:
@@ -1293,27 +1336,46 @@ class CalibrateDialog(QDialog):
                     d[f] = ERROR
                 else:
                     d[f] = getattr(res.decks[n - 1], attr, None)
+            if d["fx_on"] is MISSING and res.decks[n - 1].beat_fx_on is not None:
+                d["fx_on"] = res.decks[n - 1].beat_fx_on             # de la lista de botones
+            if found is not None:
+                d["controls"] = res.decks[n - 1].controls
             dvals.append(d)
-        gvals = {f: (MISSING if f not in table.globals else ERROR if f in errors else getattr(res.mixer, f, None))
-                 for f, _l in GLOBAL_ROWS}
+        # El ON y el LEVEL del Beat FX pueden salir de la lista de botones sin estar calibrados
+        gvals = {}
+        for f, _l in GLOBAL_ROWS:
+            v = getattr(res.mixer, f, None)
+            gvals[f] = v if v is not None else ERROR if f in errors else None if f in table.globals else MISSING
         self.probe_mixer.set_values(decks, dvals, gvals)
         base = len(self._probe_rows)
+        for i, (f, _label) in enumerate(self._probe_crows):
+            for n in range(1, decks + 1):
+                c = res.decks[n - 1].controls
+                empty = c is None or (c.status == 0 and f in ("cue_s", "near_hot_cue"))     # sin tema, lo que quede no vale
+                t.item(base + i, n - 1).setText(_fmt(f, None if empty else getattr(c, f)))
+        base += len(self._probe_crows)
         for i, (f, _label) in enumerate(self._probe_grows):
-            text = "✗" if f in errors else _fmt(f, getattr(res.mixer, f, None))
-            t.item(base + i, 0).setText(text)
-        self._probe_left -= 0.2
-        self.status_label.setText(tr("Probando: mueve los faders y los knobs de la controladora y mira si "
-                                     "los valores cambian (✗ = no se puede leer). Quedan {s} s.",
-                                     s=max(0, round(self._probe_left))))
-        if self._probe_left <= 0:
-            self._stop_probe()
+            v = gvals[f]
+            t.item(base + i, 0).setText("✗" if v is ERROR else tr("sin calibrar") if v is MISSING else _fmt(f, v))
+        text = tr("Mueve los faders, los knobs y los botones de la controladora y mira si cambian "
+                  "(✗ = no se puede leer).")
+        if found is not None and not found:
+            text += " " + tr("Buscando los botones de Rekordbox (SYNC, SLIP, cascos, pads…): tarda unos segundos.")
+        elif found and all(d.controls is None or d.controls.sync is None for d in res.decks):
+            text += " " + tr("Los botones (SYNC, SLIP, cascos, pads…) solo se ven con la controladora conectada.")
+        self.status_label.setText(text)
 
     def _stop_probe(self) -> None:
         self._probe_timer.stop()
         if self._probe is not None:
             _close(self._probe[0])
             self._probe = None
+            self.probe_tabs.setVisible(False)
+            for w in self._probe_hid:
+                w.setVisible(True)
+            self._probe_hid = []
             self.status_label.setText(tr("Prueba terminada."))
+            self._update_buttons()
         self.probe_btn.setText(tr("Probar"))
 
     # --- cerrar ----------------------------------------------------------------
