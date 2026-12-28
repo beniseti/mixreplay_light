@@ -692,7 +692,7 @@ class PracticePage(QWidget):
         header = tr("🃏 COMODÍN (fuera de orden, compatible)") if sug.is_wildcard else tr("Siguiente")
         key = t.camelot_str
         if sug.from_anchor is not None and sug.from_anchor.key is not None:
-            key += f"  ({sug.from_anchor.key.label_es})"
+            key += f"  ({tr(sug.from_anchor.key.label_es)})"
         self.suggestion.set_color("wildcard" if sug.is_wildcard else "next")
         self.suggestion.show_track(header, t.display, f"{t.bpm:.1f}" if t.bpm else "—", key)
 

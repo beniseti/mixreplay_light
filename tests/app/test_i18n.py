@@ -52,3 +52,10 @@ def test_translations_keep_placeholders():
         names_es = {f for _, f, _, _ in fmt.parse(es) if f}
         names_en = {f for _, f, _, _ in fmt.parse(en) if f}
         assert names_es == names_en, es
+
+
+def test_the_key_relation_of_the_suggestion_is_translated():
+    """Salen de camelot.py, no de un tr("…") de la ventana, y la búsqueda de textos no los ve."""
+    from rkbx_practice.library.camelot import KeyRelation
+    same = {"energy boost (+2)", "incompatible"}          # se escriben igual en los dos idiomas
+    assert {r.label_es for r in KeyRelation} - same <= set(EN)

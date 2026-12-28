@@ -164,6 +164,10 @@ EN: dict[str, str] = {
     "desconectado": "disconnected",
     "modo limitado": "limited mode",
     "modo completo": "full mode",
+    "misma clave": "same key",
+    "vecina (±1)": "adjacent (±1)",
+    "relativa": "relative",
+    "subida de semitono (+7)": "semitone up (+7)",
     # --- módulo práctica ---
     "Generar sesión": "Generate session",
     " % BPM": " % BPM",
