@@ -98,12 +98,12 @@
  "<h2>Tus sesiones</h2>": "<h2>Your sessions</h2>",
  "Al parar una grabación, la app te ofrece subirla. Las que ya tenías están en su Histórico, con el botón «Subir a la nube».": "When you stop a recording, the app offers to upload it. Older ones are in its History, with the “Upload to the cloud” button.",
  "<h2>Academia</h2>": "<h2>Academy</h2>",
- "¿Tu academia te ha dado un código? Entra con él y tu profesor podrá escuchar las sesiones que subas y dejarte notas.": "Has your academy given you a code? Join with it and your teacher can listen to the sessions you upload and leave you notes.",
- ">Entrar con un código<": ">Join with a code<",
  "\" · suscripción no activa\"": "\" · subscription not active\"",
  "\"Ver mi academia\" : \"Ver mis alumnos\"": "\"See my academy\" : \"See my students\"",
  ">Escuchar</a>": ">Listen</a>",
  "? \"nota\" : \"notas\"": "? \"note\" : \"notes\"",
  ">Escuchar mis sesiones<": ">Listen to my sessions<",
- "Todavía no has subido ninguna sesión. <a href=\"/?web=1#como-funciona\">Cómo se graba y se sube</a>": "You have not uploaded any sessions yet. <a href=\"/?web=1#como-funciona\">How to record and upload one</a>"
+ "Todavía no has subido ninguna sesión. <a href=\"/?web=1#como-funciona\">Cómo se graba y se sube</a>": "You have not uploaded any sessions yet. <a href=\"/?web=1#como-funciona\">How to record and upload one</a>",
+ "Si tu profesor te ha añadido a su academia, aquí aceptas la invitación. También puedes crear una.": "If your teacher has added you to their academy, accept the invitation here. You can also create one.",
+ "id=\"academyLink\">Academias<": "id=\"academyLink\">Academies<"
 }

@@ -34,9 +34,12 @@
 <main>
   <section class="card" id="joinBox" hidden>
     <div class="cols">
-      <form class="join" id="joinForm">
+      <div id="noInvite">
         <h2>Entrar en tu academia</h2>
-        <label>Código de la academia <input id="code" placeholder="ACAD-XXXX-XXXX" autocomplete="off" required maxlength="32"></label>
+        <p>Tu profesor te añade con tu correo, <b id="myEmail"></b>. Cuando lo haga te llegará una invitación y también te saldrá aquí.</p>
+      </div>
+      <form class="join" id="joinForm" hidden>
+        <h2 id="joinTitle"></h2>
         <label>Tu nombre, como lo verá tu profesor <input id="name" autocomplete="name" required maxlength="80"></label>
         <button class="primary">Entrar en la academia</button>
         <div class="msg" id="joinMsg" role="status"></div>
@@ -86,7 +89,7 @@
 <footer><a href="/academias">Academias</a> · <a href="/terminos">Términos de uso</a> · <a href="/privacidad">Privacidad</a> · <a href="mailto:soporte@mixreplay.com">soporte@mixreplay.com</a></footer>
 <script src="/static/common.js"></script>
 <script>
-let A = null, OFFER = {tiers: [{from: 1, price_eur: 0}], max_seats: 1, available: false};
+let A = null, INVITES = [], OFFER = {tiers: [{from: 1, price_eur: 0}], max_seats: 1, available: false};
 function show(a) {
   A = a;
   const teacher = a && a.role !== "student", renew = !!a && a.role === "owner" && !a.active;
@@ -99,7 +102,8 @@ function show(a) {
     $("buyTest").hidden = !OFFER.available || OFFER.live;
     total();
   }
-  $("joinBox").hidden = !!a;
+  $("joinBox").hidden = !!a; $("noInvite").hidden = !!INVITES.length; $("joinForm").hidden = !INVITES.length;
+  if (INVITES.length) { $("joinTitle").textContent = `${INVITES[0].academy} te ha añadido a su academia`; $("name").value = $("name").value || INVITES[0].name; }
   $("studentBox").hidden = !a || teacher;
   $("teacherBox").hidden = !teacher;
   $("lessons").innerHTML = "";
@@ -178,15 +182,15 @@ async function waitForAcademy() {
 }
 $("joinForm").onsubmit = async (e) => {
   e.preventDefault();
-  if (await act("joinMsg", "POST", "/api/v1/academy/join", {code: $("code").value, name: $("name").value, course: new URLSearchParams(location.search).get("curso")})) history.replaceState(null, "", location.pathname);
+  if (await act("joinMsg", "POST", "/api/v1/academy/join", {invite: INVITES[0].id, name: $("name").value})) INVITES = [];
 };
 $("leave").onclick = () => { if (confirm("¿Salir de la academia? Tu profesor dejará de ver tus sesiones y tu cuenta volverá a su plan.")) act("sMsg", "POST", "/api/v1/academy/leave"); };
 async function load() {
   const q = new URLSearchParams(location.search);
-  $("code").value = q.get("codigo") || ""; $("acSeats").value = q.get("plazas") || 10;
+  $("acSeats").value = q.get("plazas") || 10;
   try {
     const d = await api("GET", "/api/v1/academy");
-    OFFER = d.offer; show(d.academy);
+    OFFER = d.offer; INVITES = d.invites; $("myEmail").textContent = d.email; show(d.academy);
     const l = q.get("leccion") || location.hash.replace("#leccion-", "");     // enlace de un correo, o al volver de escucharla
     if (l && $("leccion-" + l)) { location.hash = ""; location.hash = "leccion-" + l; }
     if (!d.academy && q.get("plazas")) { $("buyBox").after($("joinBox")); $("acName").focus(); }

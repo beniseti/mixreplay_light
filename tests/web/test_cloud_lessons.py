@@ -26,12 +26,12 @@ class School:
 
     def __init__(self, web):  # noqa: F811
         self.web, self.owner = web, web.owner
-        self.code = web.activate(seats=5)["code"]
+        web.activate(seats=5)
         self.people, self.session = {}, {}
         for name in ("Marta", "Leo", "Iria"):
             mail_ = f"{name.lower()}@example.com"
             c = self.people[name] = web.person(mail_)
-            assert web.join(c, self.code, name).status_code == 200
+            assert web.join(c, name).status_code == 200
             self.session[name] = put(c, mail_)
         self.ids = {m["name"]: m["id"] for m in self.mine()["members"]}
         self.course = {}
@@ -178,7 +178,7 @@ def test_only_teachers_manage(school):
                                ("POST", f"/lessons/{lid}/submissions/x", {"peers": True})):
         assert marta.request(method, A + path, json=body).status_code == 403, path
         assert TestClient(school.web.app).request(method, A + path, json=body).status_code == 401, path
-    assert not {"members", "recent", "code", "songs_text"} & (set(school.mine("Marta")) | set(school.mine("Marta")["lessons"][0]))
+    assert not {"members", "recent", "invites", "songs_text"} & (set(school.mine("Marta")) | set(school.mine("Marta")["lessons"][0]))
     # un profesor sí, y no puede entregar
     school.owner.post(f"{A}/members/{school.ids['Leo']}", json={"role": "teacher"})
     assert school.people["Leo"].post(L, json={"title": "Otra"}).status_code == 200
@@ -307,17 +307,9 @@ def test_stopped_academy_closes_lessons(school):
 def test_courses(school):
     r = school.owner.post(f"{A}/courses", json={"name": " "})
     assert r.status_code == 400
-    link = next(c for c in school.mine()["courses"] if c["name"] == "Avanzado")["invite_url"]
-    assert f"codigo={school.code}&curso={school.course['Avanzado']}" in link
-    nil = school.web.person("nil@example.com")
-    out = nil.get(link.replace("http://testserver", ""), follow_redirects=False)
-    assert out.status_code == 200
-    anon = TestClient(school.web.app).get(link.replace("http://testserver", ""), follow_redirects=False).headers["location"]
-    assert "curso%3D" in anon and "codigo%3D" in anon
-    r = nil.post(f"{A}/join", json={"code": school.code, "name": "Nil", "course": school.course["Avanzado"]})
+    r = school.web.join(school.web.person("nil@example.com"), "Nil", school.course["Avanzado"])
     assert r.json()["academy"]["courses"] == ["Avanzado"]
-    eva = school.web.person("eva@example.com")                                                         # enlace de un curso borrado
-    assert eva.post(f"{A}/join", json={"code": school.code, "name": "Eva", "course": "ya-no"}).json()["academy"]["courses"] == []
+    assert school.web.join(school.web.person("eva@example.com"), "Eva").json()["academy"]["courses"] == []
     lid = school.lesson()
     school.hand_in("Marta", lid)
     assert school.owner.delete(f"{A}/courses/{school.course['Inicio']}").status_code == 200

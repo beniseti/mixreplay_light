@@ -14,6 +14,7 @@
 - El profesor **solo ve lo que el alumno sube desde que entra**, nunca lo anterior ni lo bloqueado por una
   retirada, y no puede descargarlo ni compartirlo. Al salir el alumno, deja de verlo.
 - Las notas no salen nunca en los enlaces públicos ni en la demo.
+- Los alumnos entran por correo: su profesor los añade y se registran desde la invitación (:mod:`.invites`).
 - Cursos, lecciones con sus canciones, entregas y lo que oyen los compañeros: :mod:`.lessons`.
 
 Páginas: ``/academias`` (pública), ``/academia`` (el panel del profesor, ``academia_profesor.html``; o la del alumno y
@@ -24,7 +25,6 @@ alumno) y ``/academia/leccion/<lección>/`` (con lo entregado). API: ``/api/v1/a
 from __future__ import annotations
 
 import logging
-import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Callable
 from urllib.parse import quote
@@ -37,7 +37,6 @@ from starlette.background import BackgroundTask
 
 from . import i18n, mail, paddle, service
 from .db import Academy, AcademyMember, AcademyRequest, CloudSession, SessionNote, Subscription, User, aware, utcnow
-from .founder import ALPHABET
 from .mixlight_stages import text, text_block
 from .plans import ACADEMY_MAX_SEATS, NORMAL, PRO, academy_tier, academy_tiers, max_session_gb, plans
 from .security import EMAIL_RE
@@ -58,7 +57,6 @@ NOTE_MAIL_EVERY = timedelta(hours=12)    # un aviso por tanda de notas, no uno p
 KEEP_DAYS = 365                          # peticiones de precio (lo dice la política de privacidad)
 
 EN = {
-    "Ese código no existe. Pídeselo otra vez a tu academia.": "That code doesn't exist. Ask your academy for it again.",
     "Esta academia no tiene la suscripción activa": "This academy doesn't have an active subscription",
     "Ya estás en una academia. Sal de ella para entrar en otra.": "You're already in an academy. Leave it to join another one.",
     "Tu academia no tiene plazas libres. Avísales para que las amplíen.": "Your academy has no free places. Let them know so they can add more.",
@@ -75,8 +73,8 @@ EN = {
     "Elige entre 1 y {n} alumnos": "Choose between 1 and {n} students",
     "Tu academia ya está activa": "Your academy is already active",
     "Ya estás en una academia. Sal de ella para crear la tuya.": "You're already in an academy. Leave it to create your own.",
-    "Hay {n} cuentas dentro de la academia: quita alguna antes de bajar las plazas":
-        "There are {n} accounts in the academy: remove some before reducing the places",
+    "Hay {n} plazas ocupadas, contando las invitaciones: quita alguna antes de bajarlas":
+        "{n} places are taken, counting invitations: remove some before reducing them",
     "La suscripción está cancelada y acaba al final del periodo. Quita la cancelación en «Gestionar suscripción» para cambiar las plazas.":
         "The subscription is cancelled and ends when the period does. Undo the cancellation in “Manage subscription” to change the places.",
     "No se pudieron cambiar las plazas. Inténtalo más tarde.": "The places could not be changed. Please try again later.",
@@ -186,32 +184,6 @@ def student_session(db: Session, user: User, member_id: str, cs_id: str) -> Clou
 
 
 # ------------------------------------------------------------------ alumno y profesor
-def new_code() -> str:
-    return "ACAD-" + "-".join("".join(secrets.choice(ALPHABET) for _ in range(4)) for _ in range(2))
-
-
-def join(s: Settings, db: Session, user: User, code: str, name: str, course: str | None = None) -> None:
-    a = db.scalar(select(Academy).where(Academy.code == text(code, 32).upper()))
-    if a is None:
-        raise ServiceError(404, "Ese código no existe. Pídeselo otra vez a tu academia.")
-    if not is_live(a):
-        raise ServiceError(403, "Esta academia no tiene la suscripción activa")
-    if membership(db, user) is not None:
-        raise ServiceError(409, "Ya estás en una academia. Sal de ella para entrar en otra.")
-    name = text(name, 80)
-    if not name:
-        raise ServiceError(400, "Escribe tu nombre para que tu profesor sepa quién eres")
-    if used_seats(db, a) >= a.seats:
-        raise ServiceError(409, "Tu academia no tiene plazas libres. Avísales para que las amplíen.")
-    m = AcademyMember(academy_id=a.id, user_id=user.id, name=name)
-    db.add(m)
-    db.flush()
-    from .lessons import enrol
-    enrol(db, a, m, course)
-    service.refresh_limit_state(s, db, user)
-    db.commit()
-
-
 def remove(s: Settings, db: Session, m: AcademyMember) -> None:
     user = db.get(User, m.user_id)
     db.delete(m)
@@ -234,7 +206,7 @@ def close_own(db: Session, user: User) -> None:
 
 def info(s: Settings, db: Session, user: User) -> dict | None:
     """Lo que ve en ``/academia``: el alumno, su academia y sus lecciones; un profesor, sus alumnos, cursos y lecciones."""
-    from . import lessons
+    from . import invites, lessons
     found = membership(db, user)
     if found is None:
         return None
@@ -263,8 +235,8 @@ def info(s: Settings, db: Session, user: User) -> dict | None:
         members.append({"id": m.id, "name": m.name or "", "email": u.email, "role": m.role, "me": False,
                         "joined_at": aware(m.joined_at).isoformat(), "sessions": count, "pending": pending, "last_at": aware(last).isoformat() if last else None,
                         "url": i18n.url(f"/academia/alumno/{m.id}/")})
-    return out | {"code": a.code, "seats": a.seats, "used_seats": used_seats(db, a), "members": members,
-                  "invite_url": f"{s.base_url.rstrip('/')}/academia?codigo={a.code}"} | lessons.teacher_overview(s, db, a, members)
+    return out | {"seats": a.seats, "used_seats": invites.taken_seats(db, a), "members": members,
+                  "invites": [invites.public(x) for x in invites.pending(db, a)]} | lessons.teacher_overview(db, a, members)
 
 
 # ------------------------------------------------------------------ pago (Paddle)
@@ -296,10 +268,9 @@ def _seats(value) -> int:
     return n
 
 
-def _fits(db: Session, a: Academy, seats: int) -> None:
-    used = used_seats(db, a)
+def _fits(used: int, seats: int) -> None:
     if seats < used:
-        raise ServiceError(409, "Hay {n} cuentas dentro de la academia: quita alguna antes de bajar las plazas", params={"n": used})
+        raise ServiceError(409, "Hay {n} plazas ocupadas, contando las invitaciones: quita alguna antes de bajarlas", params={"n": used})
 
 
 def checkout(s: Settings, db: Session, user: User, data: dict) -> dict:
@@ -312,7 +283,7 @@ def checkout(s: Settings, db: Session, user: User, data: dict) -> dict:
             raise ServiceError(409, "Ya estás en una academia. Sal de ella para crear la tuya.")
         if is_live(found[1]) or subscription(found[1]) is not None:
             raise ServiceError(409, "Tu academia ya está activa")
-        _fits(db, found[1], seats)
+        _fits(used_seats(db, found[1]), seats)
         name = name or found[1].name
     if not name:
         raise ServiceError(400, "Escribe el nombre de la academia")
@@ -337,7 +308,7 @@ def apply_subscription(s: Settings, db: Session, user: User, sub: Subscription, 
         if found is not None:
             a = found[1]
         else:
-            a = Academy(code=new_code(), name=text(name, 120) or user.email, plan=NORMAL, seats=seats)
+            a = Academy(name=text(name, 120) or user.email, plan=NORMAL, seats=seats)
             db.add(a)
             db.flush()
             db.add(AcademyMember(academy_id=a.id, user_id=user.id, role="owner"))
@@ -357,6 +328,7 @@ def _due_now(s: Settings, sub: Subscription, before: int, after: int) -> float:
 
 def change_seats(s: Settings, db: Session, user: User, value) -> bool:
     """→ si la diferencia se cobra ahora (si no, va en el recibo siguiente)."""
+    from . import invites
     found = membership(db, user)
     if found is None or found[0].role != "owner":
         raise ServiceError(403, "Solo la cuenta que gestiona la academia puede hacer esto")
@@ -367,7 +339,7 @@ def change_seats(s: Settings, db: Session, user: User, value) -> bool:
     if sub.scheduled_change:
         raise ServiceError(409, "La suscripción está cancelada y acaba al final del periodo. Quita la cancelación en "
                                 "«Gestionar suscripción» para cambiar las plazas.")
-    _fits(db, a, seats)
+    _fits(invites.taken_seats(db, a), seats)
     if seats == a.seats:
         return False
     # sin salir de su tramo conserva su precio, aunque el de la web haya cambiado
@@ -455,7 +427,8 @@ def export(db: Session, user: User) -> dict:
 
 
 def cleanup(db: Session, now: datetime) -> int:
-    return db.execute(delete(AcademyRequest).where(AcademyRequest.created_at < now - timedelta(days=KEEP_DAYS))).rowcount
+    from . import invites
+    return invites.cleanup(db, now) + db.execute(delete(AcademyRequest).where(AcademyRequest.created_at < now - timedelta(days=KEEP_DAYS))).rowcount
 
 
 # ------------------------------------------------------------------ administración
@@ -496,7 +469,7 @@ def create(s: Settings, db: Session, data: dict) -> Academy:
         raise ServiceError(404, "No hay ninguna cuenta con ese correo")
     if membership(db, owner) is not None:
         raise ServiceError(409, "Esa cuenta ya está en una academia")
-    a = Academy(code=new_code(), **fields)
+    a = Academy(**fields)
     db.add(a)
     db.flush()
     db.add(AcademyMember(academy_id=a.id, user_id=owner.id, role="owner"))
@@ -509,7 +482,7 @@ def admin_list(s: Settings, db: Session) -> dict:
     for a in db.scalars(select(Academy).order_by(Academy.created_at.desc())):
         owner = db.scalar(select(User.email).join(AcademyMember, AcademyMember.user_id == User.id)
                           .where(AcademyMember.academy_id == a.id, AcademyMember.role == "owner"))
-        out.append({"id": a.id, "name": a.name, "email": owner, "code": a.code, "plan": a.plan, "seats": a.seats,
+        out.append({"id": a.id, "name": a.name, "email": owner, "plan": a.plan, "seats": a.seats,
                     "used_seats": used_seats(db, a), "active": a.disabled_at is None, "paid": subscription(a) is not None, "live": is_live(a),
                     "until": (aware(a.until) - timedelta(days=1)).date().isoformat() if a.until else None,
                     "created_at": aware(a.created_at).isoformat()})
@@ -550,15 +523,13 @@ def register(app: FastAPI, auth: Callable, require_confirmed: Callable, limit: C
         return RedirectResponse(i18n.url("/academias") + (f"?{q}" if q else ""), status_code=301)
 
     @app.get("/academia")
-    def academy_page(request: Request, codigo: str | None = None, plazas: str | None = None, curso: str | None = None,
-                     leccion: str | None = None):
+    def academy_page(request: Request, plazas: str | None = None, leccion: str | None = None):
         with Session_() as db:
             user = auth(request, db, required=False)
             if user is None:
-                group = f"&curso={quote(curso)}" if curso else ""
-                q = f"?codigo={quote(codigo)}{group}" if codigo else f"?plazas={quote(plazas)}" if plazas else f"?leccion={quote(leccion)}" if leccion else ""
+                q = f"?plazas={quote(plazas)}" if plazas else f"?leccion={quote(leccion)}" if leccion else ""
                 back = i18n.url("/academia" + q)
-                new = "&registro=1" if codigo or plazas else ""               # con una invitación o para crear una: casi nunca tiene cuenta
+                new = "&registro=1" if plazas else ""                         # para crear una: casi nunca tiene cuenta
                 return RedirectResponse(i18n.url(f"/entrar?next={quote(back, safe='/')}{new}"), status_code=303)
             found = membership(db, user)
             teaches = found is not None and found[0].role in TEACHERS and is_live(found[1])
@@ -620,7 +591,8 @@ def register(app: FastAPI, auth: Callable, require_confirmed: Callable, limit: C
                 delete_note(db, cs, user, note_id)
                 return JSONResponse(list_notes(db, cs, user))
 
-    from . import lessons
+    from . import invites, lessons
+    invites.register(app, auth, require_confirmed, limit, body_json)
     lessons.register(app, auth, limit, body_json, review_page, serve_asset, public_json, notes_routes)
     notes_routes("/r", lambda request, db, user, cs_id: own_session(db, user, cs_id))
     notes_routes("/academia/alumno/{member_id}", lambda request, db, user, cs_id:
@@ -638,8 +610,9 @@ def register(app: FastAPI, auth: Callable, require_confirmed: Callable, limit: C
     def mine(request: Request):
         with Session_() as db:
             user = auth(request, db)
-            return {"academy": info(s, db, user), "offer": offer(s) | {"available": can_buy(s, user),
-                                                                    "live": s.paddle_env == "production"}}
+            mine_ = info(s, db, user)
+            return {"academy": mine_, "invites": [] if mine_ else invites.waiting(db, user),
+                    "email": user.email, "offer": offer(s) | {"available": can_buy(s, user), "live": s.paddle_env == "production"}}
 
     @app.post("/api/v1/academy/checkout")
     async def buy(request: Request):
@@ -658,16 +631,6 @@ def register(app: FastAPI, auth: Callable, require_confirmed: Callable, limit: C
             now = change_seats(s, db, user, data.get("seats"))
             return {"academy": info(s, db, user), "charged_now": now}
 
-    @app.post("/api/v1/academy/join")
-    async def join_route(request: Request):
-        limit(request, "academy_join", 10, 600)
-        data = await body_json(request)
-        with Session_() as db:
-            user = auth(request, db)
-            require_confirmed(user)
-            join(s, db, user, data.get("code"), data.get("name"), data.get("course"))
-            return {"academy": info(s, db, user)}
-
     @app.post("/api/v1/academy/leave")
     def leave(request: Request):
         with Session_() as db:
@@ -678,18 +641,6 @@ def register(app: FastAPI, auth: Callable, require_confirmed: Callable, limit: C
                 raise ServiceError(409, "La cuenta que gestiona la academia no puede salir de ella")
             remove(s, db, found[0])
         return {"ok": True}
-
-    @app.post("/api/v1/academy/code")
-    def change_code(request: Request):
-        """Código nuevo: el anterior deja de valer para entrar (quien ya está sigue dentro)."""
-        with Session_() as db:
-            user = auth(request, db)
-            me, a = teacher_of(db, user)
-            if me.role != "owner":
-                raise ServiceError(403, "Solo la cuenta que gestiona la academia puede hacer esto")
-            a.code = new_code()
-            db.commit()
-            return {"academy": info(s, db, user)}
 
     @app.post("/api/v1/academy/members/{member_id}")
     async def set_role(request: Request, member_id: str):

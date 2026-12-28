@@ -2,7 +2,6 @@
  "<title>Mi academia</title>": "<title>My academy</title>",
  "← Mi cuenta<": "← My account<",
  "<h2>Entrar en tu academia</h2>": "<h2>Join your academy</h2>",
- ">Código de la academia <": ">Academy code <",
  ">Tu nombre, como lo verá tu profesor <": ">Your name, as your teacher will see it <",
  ">Entrar en la academia<": ">Join the academy<",
  "Qué verá tu profesor": "What your teacher will see",
@@ -57,5 +56,7 @@
  "Para entregar, graba tu mezcla con la app y súbela. Aquí te saldrán las sesiones que subas.": "To hand in, record your mix with the app and upload it. The sessions you upload will show up here.",
  "Escuchar a tus compañeros (${l.others})": "Listen to your classmates (${l.others})",
  "\"Entregada.\"": "\"Handed in.\"",
- "¿Retirar la entrega? La sesión sigue en tu cuenta.": "Take it back? The session stays in your account."
+ "¿Retirar la entrega? La sesión sigue en tu cuenta.": "Take it back? The session stays in your account.",
+ "Tu profesor te añade con tu correo, <b id=\"myEmail\"></b>. Cuando lo haga te llegará una invitación y también te saldrá aquí.": "Your teacher adds you by email, using <b id=\"myEmail\"></b>. When they do, you’ll get an invitation and it will show up here too.",
+ "} te ha añadido a su academia`": "} has added you to its academy`"
 }

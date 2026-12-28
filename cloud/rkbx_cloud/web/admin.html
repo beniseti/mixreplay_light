@@ -148,7 +148,7 @@
 
   <section class="card" id="academies">
     <h2>Academias</h2>
-    <p class="hint">Cada academia da su plan a los alumnos y profesores que entran con su código. Las que pagan en la web se activan solas. Aquí puedes activar otra a mano; al pasar
+    <p class="hint">Cada academia da su plan a los alumnos y profesores que añade por correo. Las que pagan en la web se activan solas. Aquí puedes activar otra a mano; al pasar
       la fecha de fin, sus cuentas vuelven al plan que tuvieran.</p>
     <form id="acForm" class="grid" style="align-items:end">
       <label>Correo de quien la gestiona <input name="email" type="email" required></label>
@@ -341,7 +341,7 @@ function showAcademies(d) {
   AC = d;
   $("acList").innerHTML = !d.academies.length ? "Todavía no hay ninguna." : d.academies.map((a) => `<form class="plan" data-ac="${esc(a.id)}" style="margin-bottom:8px">
     <div class="row" style="justify-content:space-between"><b>${esc(a.name)}</b><span class="${a.live ? "ok-t" : "warn"}">${a.live ? "Activa" : "Parada"}</span></div>
-    <div>${esc(a.email || "sin cuenta que la gestione")} · ${esc(a.code)} · ${a.used_seats} de ${a.seats} plazas ocupadas</div>
+    <div>${esc(a.email || "sin cuenta que la gestione")} · ${a.used_seats} de ${a.seats} plazas ocupadas</div>
     <div class="row" style="margin-top:8px">${a.paid ? `<span>Paga con Paddle: ${a.seats} × ${fmtEur(seatPrice(d.tiers, a.seats))} al mes</span>` : `<select name="plan" aria-label="Plan de cada cuenta" style="width:auto"><option value="normal"${a.plan === "normal" ? " selected" : ""}>Normal</option><option value="pro"${a.plan === "pro" ? " selected" : ""}>Pro</option></select>
       <input name="seats" type="number" min="1" max="2000" value="${a.seats}" aria-label="Plazas" style="width:100px"><input name="until" type="date" value="${a.until || ""}" aria-label="Activa hasta" style="width:170px">
       <button>Guardar</button>`}<button type="button" data-on="${a.active ? "" : "1"}">${a.active ? "Parar" : "Reactivar"}</button></div></form>`).join("");

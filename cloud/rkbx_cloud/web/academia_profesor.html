@@ -87,8 +87,8 @@
     <div class="card" id="start" hidden>
       <h2>Para empezar</h2>
       <ol class="steps">
-        <li><b>Pasa el enlace a tus alumnos.</b> <span class="muted">Crean su cuenta, entran con su nombre y ya tienen el plan.</span><br><button class="primary" data-copy="invite" style="margin-top:8px">Copiar enlace</button></li>
-        <li><b>Si tienes varios grupos, crea un curso para cada uno.</b> <span class="muted">Cada curso tiene su propio enlace.</span></li>
+        <li><b>Añade a tus alumnos con su correo.</b> <span class="muted">Les llega una invitación, se registran y ya tienen el plan.</span><br><button class="primary" data-add style="margin-top:8px">Añadir alumnos</button></li>
+        <li><b>Si tienes varios grupos, crea un curso para cada uno.</b> <span class="muted">Al añadir alumnos eliges su curso.</span></li>
         <li><b>Publica una lección.</b> <span class="muted">Explica qué hay que practicar y, si quieres, con qué canciones. Los alumnos entregan ahí su mezcla.</span></li>
       </ol>
     </div>
@@ -113,8 +113,13 @@
 
   <section class="view" data-view="alumnos" hidden>
     <div class="card">
-      <div class="bar1" style="margin-bottom:12px"><h2>Alumnos</h2><span class="row"><input id="findStudent" type="search" placeholder="Buscar por nombre" aria-label="Buscar por nombre"><select id="byCourse" aria-label="Curso"></select></span></div>
+      <div class="bar1" style="margin-bottom:12px"><h2>Alumnos</h2><span class="row"><input id="findStudent" type="search" placeholder="Buscar por nombre" aria-label="Buscar por nombre"><select id="byCourse" aria-label="Curso"></select><button class="primary" data-add>Añadir alumnos</button></span></div>
       <div class="table-wrap"><table class="rows"><thead><tr><th>Nombre</th><th>Sesiones</th><th>Sin notas</th><th>Lecciones entregadas</th><th>Última subida</th><th></th></tr></thead><tbody id="members"></tbody></table></div>
+    </div>
+    <div class="card" id="invitesBox" hidden>
+      <h2>Invitaciones sin aceptar</h2>
+      <p class="hint" style="margin-top:0">Cada una guarda una plaza hasta que el alumno entra o la quitas. A los 30 días se borran solas.</p>
+      <div class="table-wrap"><table class="rows"><thead><tr><th>Correo</th><th>Curso</th><th>Enviada</th><th></th></tr></thead><tbody id="invites"></tbody></table></div>
     </div>
   </section>
 
@@ -141,18 +146,15 @@
   <section class="view" data-view="cursos" hidden>
     <div class="card">
       <div class="bar1" style="margin-bottom:12px"><h2>Cursos</h2><button class="primary" id="newCourse">Nuevo curso</button></div>
-      <p class="hint" style="margin-top:0">Un curso agrupa alumnos. Quien entra con el enlace de un curso queda dentro de él; a los que ya están, los añades en «Editar».</p>
+      <p class="hint" style="margin-top:0">Un curso agrupa alumnos. Los nuevos entran en el que elijas al invitarlos; a los que ya están, los añades en «Editar».</p>
       <div class="table-wrap"><table class="rows"><thead><tr><th>Curso</th><th>Alumnos</th><th></th></tr></thead><tbody id="courses"></tbody></table></div>
     </div>
   </section>
 
   <section class="view" data-view="ajustes" hidden>
     <div class="card">
-      <h2>Entrar en la academia</h2>
-      <p id="aInfo"></p>
-      <label style="max-width:640px">Enlace para tus alumnos <input id="inviteUrl" readonly></label>
-      <div class="row"><button class="primary" data-copy="invite">Copiar enlace</button><button id="newCode" hidden>Cambiar el código</button></div>
-      <p class="hint">También pueden escribir el código <b id="inviteCode"></b> en su cuenta. Tu clase lo comparte: si se escapa, cámbialo y el anterior deja de valer, también en los enlaces de los cursos.</p>
+      <h2>Tu academia</h2>
+      <p id="aInfo" style="margin-bottom:0"></p>
     </div>
     <form class="card" id="seatsForm" hidden>
       <h2>Plazas y pago</h2>
@@ -179,6 +181,17 @@
     <label class="check" id="notifyBox"><input type="checkbox" name="notify" checked> <span>Avisar por correo a los alumnos al publicarla</span></label>
     <div class="msg" id="lessonMsg" role="status"></div>
     <div class="row"><button class="primary" id="lessonSave" value="publish"></button><button id="lessonDraft" value="draft">Guardar como borrador</button><button type="button" data-close>Cancelar</button></div>
+  </form>
+</dialog>
+
+<dialog id="addDlg" aria-labelledby="addDlgTitle">
+  <form id="addForm">
+    <h2 id="addDlgTitle">Añadir alumnos</h2>
+    <label>Correos <textarea name="people" rows="7" required spellcheck="false" autocapitalize="off" placeholder="Marta Ruiz, marta@correo.com" aria-describedby="addHelp"></textarea></label>
+    <p class="hint" id="addHelp" style="margin-top:-6px">Uno por línea; el nombre es opcional. A cada uno le llega un correo con su enlace para registrarse y entrar. <span id="addFree"></span></p>
+    <label id="addCourse">Curso <select name="course"></select></label>
+    <div class="msg" id="addMsg" role="status"></div>
+    <div class="row"><button class="primary" id="addGo">Enviar invitaciones</button><button type="button" data-close>Cancelar</button></div>
   </form>
 </dialog>
 
@@ -209,7 +222,7 @@ const mixInfo = (s) => `${fmtDur(s.duration_s)} · ${s.transitions} ${s.transiti
 const empty = (n, text) => `<tr><td colspan="${n}" class="muted wide">${text}</td></tr>`;
 
 function render() {
-  const boss = A.role === "owner", all = students();
+  const all = students();
   $("aName").textContent = A.name;
   // resumen
   const uploads = all.reduce((n, m) => n + m.sessions, 0), now = Date.now();
@@ -242,12 +255,11 @@ function render() {
     empty(5, "Todavía no hay lecciones. En cada una explicas qué practicar y los alumnos entregan ahí su mezcla.");
   // cursos
   $("courses").innerHTML = A.courses.map((c) => `<tr><td><b>${esc(c.name)}</b></td><td>${c.students.length} ${c.students.length === 1 ? "alumno" : "alumnos"}</td>
-    <td class="actions"><button data-copy="${c.id}">Copiar enlace</button> <button data-course="${c.id}">Editar</button> <button class="danger" data-course-del="${c.id}">Borrar</button></td></tr>`).join("") ||
+    <td class="actions"><button data-add="${c.id}">Añadir alumnos</button> <button data-course="${c.id}">Editar</button> <button class="danger" data-course-del="${c.id}">Borrar</button></td></tr>`).join("") ||
     empty(3, "Todavía no hay cursos. Si solo tienes un grupo no te hacen falta: las lecciones pueden ser para toda la academia.");
   // ajustes
   const until = A.until ? ` hasta el ${fmtDate(A.until)}` : "";
   $("aInfo").textContent = `${A.used_seats} de ${A.seats} plazas · plan ${A.plan_label} en cada cuenta${until}`;
-  $("inviteUrl").value = A.invite_url; $("inviteCode").textContent = A.code; $("newCode").hidden = !boss;
   $("seatsForm").hidden = !A.paid;
   if (A.paid) {
     const day = A.renews ? new Date(A.renews).toLocaleDateString(LOCALE, {dateStyle: "long"}) : "";
@@ -267,7 +279,11 @@ function renderMembers() {
     <td class="actions">${m.sessions ? `<a class="btn" href="${esc(m.url)}">Escuchar</a>` : ""}
       ${boss ? `<button data-role="${m.role === "teacher" ? "student" : "teacher"}" data-id="${m.id}">${m.role === "teacher" ? "Pasar a alumno" : "Hacer profesor"}</button>` : ""}
       ${boss || m.role === "student" ? `<button class="danger" data-out="${m.id}" data-name="${esc(m.name)}">Quitar</button>` : ""}</td></tr>`).join("") ||
-    empty(6, A.members.length > 1 ? "Ningún alumno coincide." : "Todavía no ha entrado nadie. El enlace para entrar está en «Ajustes».");
+    empty(6, A.members.length > 1 ? "Ningún alumno coincide." : "Todavía no ha entrado nadie. Añade a tus alumnos con su correo.");
+  $("invitesBox").hidden = !A.invites.length;
+  $("invites").innerHTML = A.invites.map((i) => `<tr><td>${i.name ? `<b>${esc(i.name)}</b><span class="hint">${esc(i.email)}</span>` : esc(i.email)}</td>
+    <td>${i.course ? `<span class="tag">${esc(courseName(i.course))}</span>` : ""}</td><td>${i.failed ? '<span class="warn">No se ha podido enviar el correo</span>' : esc(fmtDate(i.at))}</td>
+    <td class="actions"><button data-resend="${i.id}">Enviar otra vez</button> <button class="danger" data-uninvite="${i.id}">Quitar</button></td></tr>`).join("");
 }
 
 async function showLesson(l) {
@@ -363,7 +379,7 @@ function editCourse(c) {
   $("courseDlgTitle").textContent = c ? "Editar el curso" : "Nuevo curso";
   $("courseForm").elements.name.value = c ? c.name : "";
   $("coursePeople").innerHTML = students().map((m) => `<li><label class="check"><input type="checkbox" value="${m.id}" ${c && c.students.includes(m.id) ? "checked" : ""}> <span>${esc(m.name)} <span class="muted">${esc(m.email)}</span></span></label></li>`).join("") ||
-    '<li class="muted" style="padding:8px 0">Todavía no hay alumnos. Pásales el enlace del curso cuando lo crees.</li>';
+    '<li class="muted" style="padding:8px 0">Todavía no ha entrado ningún alumno. Al invitarlos puedes elegir este curso.</li>';
   say($("courseMsg"), ""); $("courseDlg").showModal();
 }
 $("newCourse").onclick = () => editCourse(null);
@@ -372,6 +388,32 @@ $("courseForm").onsubmit = async (e) => {
   const body = {name: e.target.elements.name.value, students: [...$("coursePeople").querySelectorAll("input:checked")].map((x) => x.value)};
   if (await act("POST", COURSE ? `${API}/courses/${COURSE.id}` : `${API}/courses`, body, "courseMsg")) $("courseDlg").close();
 };
+
+// ------------------------------------------------------------ añadir alumnos
+function addStudents(course) {
+  const f = $("addForm").elements, free = Math.max(0, A.seats - A.used_seats);
+  f.people.value = "";
+  f.course.innerHTML = `<option value="">Sin curso</option>${A.courses.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}`;
+  f.course.value = course || ""; $("addCourse").hidden = !A.courses.length;
+  $("addFree").textContent = `Plazas libres: ${free}.`;
+  say($("addMsg"), ""); $("addDlg").showModal(); f.people.focus();
+}
+$("addForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const f = e.target.elements;
+  $("addGo").disabled = true;
+  const d = await act("POST", `${API}/invites`, {people: f.people.value, course: f.course.value}, "addMsg");
+  $("addGo").disabled = false;
+  if (!d) return;
+  $("addDlg").close();
+  if (location.hash !== "#alumnos") { history.pushState(null, "", "#alumnos"); route(); }
+  say($("msg"), [d.added ? `Invitaciones enviadas: ${d.added}.` : "", d.known.length ? `Ya estaban: ${d.known.join(", ")}.` : ""].filter(Boolean).join(" "), "ok");
+  if (d.added) setTimeout(refreshInvites, 8000);                              // por si algún correo no se ha podido enviar
+};
+async function refreshInvites() {
+  const d = await api("GET", API).catch(() => null);
+  if (d && d.academy && d.academy.members) { A = d.academy; render(); }
+}
 
 // ------------------------------------------------------------ botones
 document.addEventListener("click", async (e) => {
@@ -384,16 +426,14 @@ document.addEventListener("click", async (e) => {
   else if (d.courseDel) {
     const n = A.lessons.filter((l) => l.course === d.courseDel).length;
     if (confirm(n ? `¿Borrar este curso? Se borran también sus lecciones (${n}) y sus entregas. Los alumnos siguen en la academia.` : "¿Borrar este curso? Los alumnos siguen en la academia.")) act("DELETE", `${API}/courses/${d.courseDel}`);
-  } else if (d.copy) {
-    const url = d.copy === "invite" ? A.invite_url : A.courses.find((c) => c.id === d.copy).invite_url;
-    try { await navigator.clipboard.writeText(url); b.textContent = "Copiado"; setTimeout(() => { b.textContent = "Copiar enlace"; }, 1500); }
-    catch (err) { prompt("Copia este enlace:", url); }
+  } else if ("add" in d) addStudents(d.add);
+  else if (d.resend) { if (await act("POST", `${API}/invites/${d.resend}`)) say($("msg"), "Invitación enviada otra vez.", "ok"); }
+  else if (d.uninvite) { if (confirm("¿Quitar esta invitación? Su enlace dejará de valer.")) act("DELETE", `${API}/invites/${d.uninvite}`);
   } else if (d.role) {
     if (d.role === "student" || confirm("¿Hacerlo profesor? Podrá ver las sesiones de todos los alumnos.")) act("POST", `${API}/members/${d.id}`, {role: d.role});
   } else if (d.out && confirm(`¿Quitar a ${d.name}? Dejaréis de ver sus sesiones y su cuenta volverá a su plan.`)) act("DELETE", `${API}/members/${d.out}`);
 });
 $("byCourse").onchange = $("findStudent").oninput = renderMembers;
-$("newCode").onclick = () => { if (confirm("¿Cambiar el código? El enlace anterior dejará de valer. Quien ya está dentro sigue.")) act("POST", `${API}/code`); };
 $("seatsForm").onsubmit = async (e) => {
   e.preventDefault();
   const n = Number($("newSeats").value);

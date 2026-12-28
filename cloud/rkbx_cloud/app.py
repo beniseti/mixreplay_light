@@ -32,7 +32,7 @@ from fastapi.responses import (HTMLResponse, JSONResponse, RedirectResponse, Res
                                StreamingResponse)
 from sqlalchemy import select
 
-from . import academies, admin, clip, founder, i18n, mail, paddle, seo, service, sources
+from . import academies, admin, clip, founder, i18n, invites, mail, paddle, seo, service, sources
 from .compress import TextGzip
 from .db import (AuthToken, CloudSession, ShareLink, TakedownRequest, User, make_engine,
                  make_sessionmaker, utcnow, aware)
@@ -721,23 +721,31 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
         data = await body_json(request)
         email = str(data.get("email") or "").strip().lower()
         password = str(data.get("password") or "")
-        if not EMAIL_RE.match(email):
+        token = data.get("invite")               # alumno que se registra desde el correo de su academia
+        if not token and not EMAIL_RE.match(email):
             raise ServiceError(400, "Correo no válido")
         if len(password) < MIN_PASSWORD:
             raise ServiceError(400, "La contraseña debe tener al menos {n} caracteres", params={"n": MIN_PASSWORD})
         if data.get("accept_terms") is not True:
             raise ServiceError(400, "Hay que aceptar los términos de uso y la política de privacidad")
         with Session_() as db:
-            if db.scalar(select(User).where(User.email == email)) is not None:
-                raise ServiceError(409, "Ya existe una cuenta con ese correo")
+            invite = invites.by_token(db, token) if token else None
             origin = sources.first(request)
-            user = User(email=email, password_hash=hash_password(password), terms_accepted_at=utcnow(),
-                        signup_source=origin.source, signup_campaign=origin.campaign, signup_content=origin.content)
+            if invite is not None:
+                user = invites.sign_up(db, invite, password)
+            elif db.scalar(select(User).where(User.email == email)) is not None:
+                raise ServiceError(409, "Ya existe una cuenta con ese correo")
+            else:
+                user = User(email=email, password_hash=hash_password(password), terms_accepted_at=utcnow())
+            user.signup_source, user.signup_campaign, user.signup_content = origin.source, origin.campaign, origin.content
             service.set_marketing(user, data.get("marketing") is True,
                                   "app" if data.get("from_app") is True else "signup")
             if not mail.enabled(s):          # sin correo no se puede confirmar: queda confirmada
                 user.email_confirmed_at = utcnow()
             db.add(user)
+            if invite is not None:               # si no puede entrar en la academia, tampoco se crea la cuenta
+                db.flush()
+                invites.accept(s, db, user, invite, data.get("name"))
             db.commit()
             if user.email_confirmed_at is None:
                 send_confirmation(db, user, str(data.get("next") or ""))

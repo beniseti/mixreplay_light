@@ -32,7 +32,6 @@ from .db import (Academy, AcademyCourse, AcademyCourseMember, AcademyLesson, Aca
                  LessonSubmission, SessionNote, User, aware, utcnow)
 from .mixlight_stages import text, text_block
 from .service import ServiceError
-from .settings import Settings
 
 MAX_COURSES, MAX_LESSONS, MAX_SONGS = 60, 400, 60
 TEXT_CHARS = 4000
@@ -279,7 +278,7 @@ def _submission(lesson: AcademyLesson, sub: LessonSubmission, cs: CloudSession, 
             "notes": notes, "peers": open_to_peers(lesson, sub), "songs": songs_used(lesson.songs, cs)}
 
 
-def teacher_overview(s: Settings, db: Session, a: Academy, members: list[dict]) -> dict:
+def teacher_overview(db: Session, a: Academy, members: list[dict]) -> dict:
     """Lo que añade ``academies.info`` para un profesor: cursos, lecciones, las últimas subidas y, en cada alumno, sus
     cursos y lo que ha entregado (``members`` se completa aquí mismo)."""
     courses = list(db.scalars(select(AcademyCourse).where(AcademyCourse.academy_id == a.id).order_by(AcademyCourse.name)))
@@ -322,8 +321,7 @@ def teacher_overview(s: Settings, db: Session, a: Academy, members: list[dict]) 
     recent = [{"id": cs.id, "member": m.id, "student": m.name or "", "name": _name(cs), "at": aware(cs.created_at).isoformat(),
                "duration_s": cs.duration_s, "transitions": cs.transitions, "notes": seen.get(cs.id, 0),
                "lessons": where.get(cs.id, []), "url": i18n.url(f"/academia/alumno/{m.id}/?s={cs.id}")} for m, cs in rows]
-    base = f"{s.base_url.rstrip('/')}/academia?codigo={a.code}"
-    return {"courses": [{"id": c.id, "name": c.name, "students": inside[c.id], "invite_url": f"{base}&curso={c.id}"} for c in courses],
+    return {"courses": [{"id": c.id, "name": c.name, "students": inside[c.id]} for c in courses],
             "lessons": out, "recent": recent, "quiet_days": QUIET_DAYS}
 
 
@@ -392,13 +390,6 @@ def save_course(db: Session, a: Academy, data: dict, course: AcademyCourse | Non
     if "students" in data:
         _set_students(db, a, course, data["students"])
     db.commit()
-
-
-def enrol(db: Session, a: Academy, member: AcademyMember, course_id) -> None:
-    """Al entrar con el enlace de un curso; si ya no existe, entra en la academia sin curso."""
-    c = db.get(AcademyCourse, text(course_id, 32)) if course_id else None
-    if c is not None and c.academy_id == a.id:
-        db.add(AcademyCourseMember(course_id=c.id, member_id=member.id))
 
 
 def save_lesson(db: Session, a: Academy, data: dict, lesson: AcademyLesson | None = None) -> tuple[AcademyLesson, bool]:

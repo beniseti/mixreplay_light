@@ -78,7 +78,7 @@ with socket.socket() as sk:          # el servidor da las direcciones del audio 
     port = sk.getsockname()[1]
 U = f"http://127.0.0.1:{port}"
 web = Web(tmp, base_url=U)
-code = web.activate(seats=20, name=TXT["school"])["code"]
+web.activate(seats=20, name=TXT["school"])
 
 
 def put(c, email, seconds, name, hours, stem):
@@ -101,7 +101,7 @@ def put(c, email, seconds, name, hours, stem):
 people, sid = {}, {}
 for i, n in enumerate(("Marta Ruiz", "Leo Prats", "Iria Souto", "Nil Font", "Eva Lago", "Hugo Vidal", "Noa Serra")):
     c = people[n] = web.person(f"a{i}@example.com")
-    web.join(c, code, n)
+    web.join(c, n)
 week, thursday, second = TXT["names"]
 with web.db() as db:
     for m in db.query(AcademyMember):

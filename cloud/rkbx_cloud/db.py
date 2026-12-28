@@ -252,7 +252,6 @@ class Academy(Base):
     __tablename__ = "academies"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     name: Mapped[str] = mapped_column(String(120))
-    code: Mapped[str] = mapped_column(String(32), unique=True, index=True)   # el que usan los alumnos para entrar
     plan: Mapped[str] = mapped_column(String(16))                            # normal | pro, para cada cuenta
     seats: Mapped[int] = mapped_column(Integer)                              # sin contar a quien la gestiona
     until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # vacío = sin fecha de fin
@@ -270,6 +269,20 @@ class AcademyMember(Base):
     role: Mapped[str] = mapped_column(String(12), default="student")         # owner | teacher | student
     name: Mapped[str | None] = mapped_column(String(80))
     joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AcademyInvite(Base):
+    """Alumno añadido por su profesor que aún no ha entrado (:mod:`.invites`)."""
+    __tablename__ = "academy_invites"
+    __table_args__ = (UniqueConstraint("academy_id", "email"),)
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    academy_id: Mapped[str] = mapped_column(ForeignKey("academies.id", ondelete="CASCADE"), index=True)
+    course_id: Mapped[str | None] = mapped_column(ForeignKey("academy_courses.id", ondelete="SET NULL"), index=True)
+    email: Mapped[str] = mapped_column(String(320), index=True)
+    name: Mapped[str | None] = mapped_column(String(80))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    failed: Mapped[bool] = mapped_column(Boolean, default=False)              # el correo no se pudo enviar
 
 
 class AcademyCourse(Base):
@@ -393,6 +406,9 @@ def _migrate(engine) -> None:
             conn.execute(text("ALTER TABLE users ADD COLUMN marketing_source VARCHAR(16)"))
         if "subscription_id" not in cols("academies"):
             conn.execute(text("ALTER TABLE academies ADD COLUMN subscription_id VARCHAR(64)"))
+        if "code" in cols("academies"):            # los alumnos ya no entran con un código, sino por correo
+            conn.execute(text("DROP INDEX IF EXISTS ix_academies_code"))
+            conn.execute(text("ALTER TABLE academies DROP COLUMN code"))
         if "blocked_at" not in cols("sessions"):
             conn.execute(text(f"ALTER TABLE sessions ADD COLUMN blocked_at {ts}"))
         if "has_lights" not in cols("sessions"):

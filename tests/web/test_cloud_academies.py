@@ -1,4 +1,4 @@
-"""Academias (rkbx_cloud.academies): entrar con código, plan incluido, qué ve el profesor, notas y panel."""
+"""Academias (rkbx_cloud.academies): plan incluido, qué ve el profesor, notas y panel."""
 
 from __future__ import annotations
 
@@ -40,6 +40,7 @@ class Web:
         c = TestClient(self.app)
         c.headers["X-Requested-With"] = "rkbx"
         register(c, email)
+        c.email = email
         return c
 
     def activate(self, **kw):
@@ -47,8 +48,12 @@ class Web:
         assert r.status_code == 200, r.text
         return r.json()["academies"][0]
 
-    def join(self, c, code, name="Marta"):
-        return c.post(f"{A}/join", json={"code": code, "name": name})
+    def join(self, c, name="Marta", course=None):
+        """Quien gestiona la academia lo añade por correo y él acepta."""
+        r = self.owner.post(f"{A}/invites", json={"people": f"{name} <{c.email}>", "course": course})
+        if r.status_code != 200:
+            return r
+        return c.post(f"{A}/join", json={"invite": c.get(A).json()["invites"][0]["id"]})
 
 
 @pytest.fixture
@@ -70,52 +75,49 @@ def put(c, email, stem="session-20261206-210000"):
 
 
 def test_join_gives_the_plan_and_leaving_takes_it_back(web):
-    a = web.activate()
+    web.activate()
     marta = web.person("marta@example.com")
     assert marta.get(A).json()["academy"] is None and marta.get("/api/v1/me").json()["plan"] == "free"
-    assert web.join(marta, "ACAD-NADA-NADA").status_code == 404
-    assert web.join(marta, a["code"], " ").status_code == 400
-    r = web.join(marta, a["code"].lower())
-    assert r.status_code == 200 and r.json()["academy"]["role"] == "student" and "code" not in r.json()["academy"]
+    r = web.join(marta)
+    assert r.status_code == 200 and r.json()["academy"]["role"] == "student" and "invites" not in r.json()["academy"]
     me = marta.get("/api/v1/me").json()
     assert me["plan"] == "normal" and me["academy"] == {"name": "Escuela Norte", "role": "student", "active": True}
-    assert web.join(marta, a["code"]).status_code == 409
     assert web.owner.get("/api/v1/me").json()["plan"] == "free"             # quien la gestiona conserva su plan
     assert marta.post(f"{A}/leave").status_code == 200 and marta.get("/api/v1/me").json()["plan"] == "free"
     assert web.owner.post(f"{A}/leave").status_code == 409
 
 
 def test_the_academy_never_lowers_a_better_plan(web):
-    a = web.activate()
+    web.activate()
     pro = web.person("pro@example.com")
     with web.db() as db:
         u = db.query(User).filter_by(email="pro@example.com").one()
         u.promo_plan, u.promo_until = "pro", utcnow() + timedelta(days=30)
         db.commit()
-    web.join(pro, a["code"])
+    web.join(pro)
     assert pro.get("/api/v1/me").json()["plan"] == "pro"
 
 
 def test_seats_count_students_and_teachers(web):
-    a = web.activate()
+    web.activate()
     people = [web.person(f"a{i}@example.com") for i in range(3)]
-    assert [web.join(p, a["code"], f"A{i}").status_code for i, p in enumerate(people)] == [200, 200, 409]
+    assert [web.join(p, f"A{i}").status_code for i, p in enumerate(people)] == [200, 200, 409]
     m = web.owner.get(A).json()["academy"]
     assert (m["used_seats"], m["seats"]) == (2, 2)
     first = next(x for x in m["members"] if x["name"] == "A0")
     assert web.owner.post(f"{A}/members/{first['id']}", json={"role": "teacher"}).json()["academy"]["used_seats"] == 2
     assert web.owner.delete(f"{A}/members/{first['id']}").status_code == 200
-    assert web.join(people[2], a["code"], "A2").status_code == 200
+    assert web.join(people[2], "A2").status_code == 200
 
 
 def test_expired_or_stopped_academy(web):
     a = web.activate(until=(utcnow() - timedelta(days=3)).date().isoformat())
     marta = web.person("marta@example.com")
-    assert web.join(marta, a["code"]).status_code == 403
+    assert web.join(marta).status_code == 403
     today = utcnow().date().isoformat()
     row = web.boss.post(f"{ADMIN}/{a['id']}", json={"until": today}).json()["academies"][0]
     assert row["live"] and row["until"] == today                                       # el último día cuenta entero
-    assert web.join(marta, a["code"]).status_code == 200
+    assert web.join(marta).status_code == 200
     sid = put(marta, "marta@example.com")
     member = web.owner.get(A).json()["academy"]["members"][1]["id"]
     assert web.owner.get(f"/academia/alumno/{member}/api/session/{sid}").status_code == 200
@@ -126,10 +128,10 @@ def test_expired_or_stopped_academy(web):
 
 
 def test_teacher_sees_only_what_was_uploaded_after_joining(web):
-    a = web.activate()
+    web.activate()
     marta, other = web.person("marta@example.com"), web.person("otro@example.com")
     old = put(marta, "marta@example.com", "session-20261201-210000")
-    web.join(marta, a["code"])
+    web.join(marta)
     new = put(marta, "marta@example.com", "session-20261206-210000")
     m = web.owner.get(A).json()["academy"]["members"][1]
     assert (m["sessions"], m["pending"], m["name"]) == (1, 1, "Marta")
@@ -159,9 +161,9 @@ def test_teacher_sees_only_what_was_uploaded_after_joining(web):
 
 
 def test_a_teacher_of_another_academy_gets_nothing(web):
-    a = web.activate()
+    web.activate()
     marta, rival = web.person("marta@example.com"), web.person("rival@example.com")
-    web.join(marta, a["code"])
+    web.join(marta)
     sid = put(marta, "marta@example.com")
     base = web.owner.get(A).json()["academy"]["members"][1]["url"]
     web.boss.post(ADMIN, json={"email": "rival@example.com", "name": "Rival", "plan": "pro", "seats": 5})
@@ -173,24 +175,21 @@ def test_a_teacher_of_another_academy_gets_nothing(web):
 def test_teachers_do_not_see_each_other_and_only_the_owner_manages(web):
     a = web.activate()
     ana, marta = web.person("ana@example.com"), web.person("marta@example.com")
-    web.join(ana, a["code"], "Ana"), web.join(marta, a["code"])
+    web.join(ana, "Ana"), web.join(marta)
     members = {m["name"]: m for m in web.owner.get(A).json()["academy"]["members"]}
     ana_id, marta_id = members["Ana"]["id"], members["Marta"]["id"]
     assert ana.post(f"{A}/members/{ana_id}", json={"role": "teacher"}).status_code == 403
     web.owner.post(f"{A}/members/{ana_id}", json={"role": "teacher"})
     assert web.owner.get(f"/academia/alumno/{ana_id}/").status_code == 404
     assert ana.get(f"/academia/alumno/{marta_id}/").status_code == 200
-    assert ana.post(f"{A}/code").status_code == 403
     assert ana.post(f"{A}/members/{marta_id}", json={"role": "teacher"}).status_code == 403
     assert ana.delete(f"{A}/members/{members['']['id']}").status_code == 403                # a quien la gestiona
-    new = web.owner.post(f"{A}/code").json()["academy"]["code"]
-    assert new != a["code"] and web.join(web.person("tarde@example.com"), a["code"]).status_code == 404
 
 
 def test_notes(web, sent):
-    a = web.activate()
+    web.activate()
     marta = web.person("marta@example.com")
-    web.join(marta, a["code"])
+    web.join(marta)
     sid = put(marta, "marta@example.com")
     base = web.owner.get(A).json()["academy"]["members"][1]["url"]
     sent.clear()
@@ -225,7 +224,7 @@ def test_notes(web, sent):
 def test_deleting_accounts_and_sessions(web):
     a = web.activate()
     marta = web.person("marta@example.com")
-    web.join(marta, a["code"])
+    web.join(marta)
     sid = put(marta, "marta@example.com")
     base = web.owner.get(A).json()["academy"]["members"][1]["url"]
     web.owner.post(f"{base}api/notes/{sid}", json={"t": 1, "text": "Hola"})
@@ -298,7 +297,7 @@ def test_buying_creates_the_academy(shop):
     me = shop.owner.get("/api/v1/me").json()
     assert me["plan"] == "free" and me["subscription"] is None                    # su cuenta sigue con su plan
     marta = shop.person("marta@example.com")
-    shop.join(marta, a["code"])
+    shop.join(marta)
     assert marta.get("/api/v1/me").json()["plan"] == "normal"
     assert shop.owner.post(f"{A}/checkout", json={"name": "Otra", "seats": 3}).status_code == 409      # ya está activa
     assert marta.post(f"{A}/checkout", json={"name": "Otra", "seats": 3}).status_code == 409           # es alumna de otra
@@ -312,7 +311,7 @@ def test_buying_creates_the_academy(shop):
     paid(shop, shop.owner, 16, "canceled", at="2027-01-28T10:00:00Z")
     a = shop.owner.get(A).json()["academy"]
     assert not a["active"] and marta.get("/api/v1/me").json()["plan"] == "free"
-    # se vuelve a contratar: la misma academia, con sus alumnos y su código
+    # se vuelve a contratar: la misma academia, con sus alumnos
     assert shop.owner.post(f"{A}/checkout", json={"name": "", "seats": 1}).json()["custom_data"]["academy"] == "Escuela Sur"
     paid(shop, shop.owner, 1, at="2027-02-01T10:00:00Z", sub="sub_2", price="pri_a1")
     a = shop.owner.get(A).json()["academy"]
@@ -349,14 +348,13 @@ def test_changing_seats_moves_to_the_right_price(shop, monkeypatch):
     old = {"id": "pri_viejo", "custom_data": {"app": "rkbx_cloud", "plan": "academy_1"}}    # precio antiguo, marcado por `paddle setup`
     paid(shop, shop.owner, 3, at="2026-12-20T10:00:00Z", items=[{"price": old, "quantity": 3}],
          current_billing_period={"ends_at": ends})
-    code = shop.owner.get(A).json()["academy"]["code"]
     assert seats(6).json()["academy"]["seats"] == 6 and calls[-1] == ("pri_viejo", 6)        # mismo tramo: conserva su precio
     assert seats(30).json()["academy"]["seats"] == 30 and calls[-1] == ("pri_a30", 30)
     assert seats(30).status_code == 200 and len(calls) == 2                                  # sin cambios no se llama a Paddle
     assert when == [False, True]                             # 3 plazas y medio mes son 4,50 €: al recibo siguiente
     people = [shop.person(f"a{i}@example.com") for i in range(2)]
     for i, p in enumerate(people):
-        assert shop.join(p, code, f"A{i}").status_code == 200
+        assert shop.join(p, f"A{i}").status_code == 200
     assert seats(1).status_code == 409 and seats(0).status_code == 400 and seats(2, people[0]).status_code == 403
     assert seats(2).json()["academy"]["seats"] == 2 and calls[-1] == ("pri_a1", 2)
     assert when[-1] is False                                                                 # quitar plazas no cobra nada
@@ -373,9 +371,9 @@ def test_changing_seats_moves_to_the_right_price(shop, monkeypatch):
 
 
 def test_paying_while_in_another_academy_is_reported(shop, sent):
-    a = shop.activate()
+    shop.activate()
     marta = shop.person("marta@example.com")
-    shop.join(marta, a["code"])
+    shop.join(marta)
     sent.clear()
     paid(shop, marta, 5, price="pri_a1")
     assert marta.get(A).json()["academy"]["name"] == "Escuela Norte"
@@ -421,10 +419,10 @@ def test_question_form(web, sent):
         assert service.cleanup(web.app.state.settings, db, web.app.state.storage)["academy_requests"] == 1
 
 
-def test_pages_and_invitation(web):
+def test_pages(web):
     c = TestClient(web.app)
-    r = c.get("/academia?codigo=ACAD-AAAA-BBBB", follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == "/entrar?next=/academia%3Fcodigo%3DACAD-AAAA-BBBB&registro=1"
+    r = c.get("/academia?plazas=12", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/entrar?next=/academia%3Fplazas%3D12&registro=1"
     for url, text in (("/academias", "Cuantos más alumnos, menos paga cada uno"), ("/en/academies", "The more students, the lower the price")):
         r = c.get(url)
         assert r.status_code == 200 and text in r.text and "noindex" not in r.text
@@ -432,9 +430,9 @@ def test_pages_and_invitation(web):
     assert "/en/academies" in c.get("/en/").text and 'href="/academias"' in c.get("/", headers={"accept-language": "es"}).text
     r = web.owner.get("/en/academy")
     assert r.status_code == 200 and "Join your academy" in r.text and "noindex" in r.headers["x-robots-tag"]
-    a = web.activate()
+    web.activate()
     marta = web.person("marta@example.com")
-    web.join(marta, a["code"])
+    web.join(marta)
     url = web.owner.get(A, headers={"x-lang": "en"}).json()["academy"]["members"][1]["url"]
     assert url.startswith("/en/academy/alumno/") and "Sessions by Marta" in web.owner.get(url).text
     assert json.dumps(web.owner.get(url + "api/sessions").json()) == "[]"

@@ -28,7 +28,8 @@ h1 { margin: 0; font-weight: 500; font-size: 28px; line-height: 1.15; letter-spa
 .tabs button[aria-pressed="true"] { background: var(--s3); color: var(--t1); box-shadow: inset 0 0 0 1px var(--line2); }
 form { display: flex; flex-direction: column; gap: 16px; }
 label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--t2); }
-input[type=email], input[type=password] { background: var(--bg); color: var(--t1); border: 1px solid var(--line2); border-radius: 10px; height: 44px; padding: 0 12px; font: 16px Geist, sans-serif; }
+input[type=email], input[type=password], input[type=text] { background: var(--bg); color: var(--t1); border: 1px solid var(--line2); border-radius: 10px; height: 44px; padding: 0 12px; font: 16px Geist, sans-serif; }
+input[readonly] { color: var(--t2); border-color: var(--line); }
 input:focus { outline: none; border-color: var(--acc); }
 .check { flex-direction: row; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 1.5; color: var(--t2); }
 .check input { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--acc); flex: none; }
@@ -79,6 +80,17 @@ footer.legal a { color: var(--t2); text-decoration: none; }
       <div class="msg" id="rMsg" role="status"></div>
     </form>
 
+    <form id="inviteForm" hidden>
+      <p class="note" id="iNote"></p>
+      <label>Correo <input type="email" id="iEmail" autocomplete="username" readonly></label>
+      <label>Tu nombre, como lo verá tu profesor <input type="text" id="iName" autocomplete="name" maxlength="80" required></label>
+      <label id="iPassBox"><span id="iPassLabel"></span> <input type="password" id="iPass" required></label>
+      <button class="btn" type="submit" id="iGo"></button>
+      <button class="link" type="button" id="iForgot">He olvidado la contraseña</button>
+      <p class="small">Tu profesor verá tu nombre, tu correo y las sesiones que subas desde ahora. Puedes salir de la academia cuando quieras.</p>
+      <div class="msg" id="iMsg" role="status"></div>
+    </form>
+
     <form id="resetForm" hidden>
       <label>Contraseña nueva <input type="password" id="newPass" autocomplete="new-password" minlength="8" required></label>
       <button class="btn cyan" type="submit">Guardar contraseña</button>
@@ -102,8 +114,9 @@ function tab(which) {
   $("loginForm").hidden = which !== "login";
   $("registerForm").hidden = which !== "register";
   $("resetForm").hidden = which !== "reset";
-  $("tabs").hidden = which === "reset";
-  $("title").textContent = {login: "Entra en tu cuenta", register: "Crea tu cuenta", reset: "Elige una contraseña nueva"}[which];
+  $("inviteForm").hidden = which !== "invite";
+  $("tabs").hidden = which === "reset" || which === "invite";
+  $("title").textContent = {login: "Entra en tu cuenta", register: "Crea tu cuenta", reset: "Elige una contraseña nueva", invite: "Entra en tu academia"}[which];
 }
 $("tabLogin").onclick = () => tab("login");
 $("tabRegister").onclick = () => tab("register");
@@ -124,13 +137,53 @@ $("registerForm").onsubmit = async (e) => {
     location.href = NEXT || "/cuenta";
   } catch (err) { say($("rMsg"), err.message, "err"); }
 };
-$("forgotLink").onclick = async () => {
-  const email = $("lEmail").value;
-  if (!email) { say($("lMsg"), "Escribe tu correo y vuelve a pulsar «He olvidado la contraseña».", "err"); return; }
+async function forgot(email, box) {
+  if (!email) { say(box, "Escribe tu correo y vuelve a pulsar «He olvidado la contraseña».", "err"); return; }
   try {
     await api("POST", "/api/v1/auth/forgot", {email});
-    say($("lMsg"), "Si existe una cuenta con ese correo, te hemos enviado un enlace para elegir otra contraseña.", "ok");
+    say(box, "Si existe una cuenta con ese correo, te hemos enviado un enlace para elegir otra contraseña.", "ok");
+  } catch (err) { say(box, err.message, "err"); }
+}
+$("forgotLink").onclick = () => forgot($("lEmail").value, $("lMsg"));
+$("iForgot").onclick = () => forgot($("iEmail").value, $("iMsg"));
+
+// Alumno que llega desde el correo de su academia: con registrarse aquí basta, el enlace ya demuestra que el correo es suyo
+const INVITE = params.get("invitacion");
+let STATE = "";                                              // new: se registra · login: ya tiene cuenta · in: ya ha entrado con ella
+async function openInvite() {
+  for (const l of document.querySelectorAll(".langs a")) {
+    const u = new URL(l.href);
+    u.searchParams.set("next", `${u.searchParams.get("next")}?invitacion=${encodeURIComponent(INVITE)}`);
+    l.href = u.href;
+  }
+  try {
+    const d = await api("POST", "/api/v1/academy/invitation", {token: INVITE});
+    STATE = d.state;
+    tab("invite");
+    $("title").textContent = `${d.academy} te ha añadido a su academia`;
+    $("iNote").textContent = {new: "Crea tu cuenta y ya estás dentro, con el plan incluido.", login: "Ya tienes una cuenta con este correo. Entra con tu contraseña de siempre.", in: ""}[STATE];
+    $("iNote").hidden = STATE === "in";
+    $("iEmail").value = d.email; $("iName").value = d.name;
+    $("iPassBox").hidden = STATE === "in"; $("iPass").disabled = STATE === "in"; $("iForgot").hidden = STATE !== "login";
+    $("iPassLabel").textContent = STATE === "new" ? "Contraseña (mínimo 8 caracteres)" : "Contraseña";
+    $("iPass").autocomplete = STATE === "new" ? "new-password" : "current-password";
+    if (STATE === "new") { $("iPass").minLength = 8; $("iGo").before($("rTerms").closest("label"), $("rNews").closest("label")); }
+    $("iGo").textContent = STATE === "new" ? "Crear mi cuenta" : "Entrar en la academia";
+    (d.name ? $("iPass") : $("iName")).focus();
   } catch (err) { say($("lMsg"), err.message, "err"); }
+}
+$("inviteForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const name = $("iName").value, password = $("iPass").value;
+  $("iGo").disabled = true;
+  try {
+    if (STATE === "new") await api("POST", "/api/v1/auth/register", {invite: INVITE, name, password, accept_terms: $("rTerms").checked, marketing: $("rNews").checked});
+    else {
+      if (STATE === "login") { await api("POST", "/api/v1/auth/login", {email: $("iEmail").value, password}); STATE = "in"; }
+      await api("POST", "/api/v1/academy/join", {token: INVITE, name});
+    }
+    location.href = "/academia";
+  } catch (err) { say($("iMsg"), err.message, "err"); $("iGo").disabled = false; }
 };
 $("resetForm").onsubmit = async (e) => {
   e.preventDefault();
@@ -144,6 +197,7 @@ $("resetForm").onsubmit = async (e) => {
 
 (async () => {
   if (params.get("reset")) { tab("reset"); return; }
+  if (INVITE) { openInvite(); return; }
   if (params.get("confirm")) {
     history.replaceState(null, "", NEXT ? `/entrar?next=${encodeURIComponent(NEXT)}` : "/entrar");
     try {

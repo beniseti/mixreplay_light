@@ -168,9 +168,9 @@
  "\"Guardado.\"": "\"Saved.\"",
  "¿Parar esta academia? Sus cuentas vuelven al plan que tuvieran y los profesores dejan de ver las sesiones.": "Stop this academy? Its accounts go back to the plan they had and teachers can no longer see the sessions.",
  "` · Alumnos: ${": "` · Students: ${",
- "Cada academia da su plan a los alumnos y profesores que entran con su código. Las que pagan en la web se activan solas. Aquí puedes activar otra a mano; al pasar\n      la fecha de fin, sus cuentas vuelven al plan que tuvieran.": "Each academy gives its plan to the students and teachers who join with its code. The ones that pay online are activated on their own. Here you can activate another by hand; after\n      the end date, its accounts go back to the plan they had.",
  ">Mensajes de academias<": ">Messages from academies<",
  "Lo que escriben en la página de academias. También te llega por correo. Se borran solas al año.": "What people write on the academies page. You also get it by email. They are deleted after a year.",
  "¿Parar esta academia? Sus cuentas vuelven al plan que tuvieran y los profesores dejan de ver las sesiones. Si paga con Paddle, el cobro no se para: cancélalo allí.": "Stop this academy? Its accounts go back to the plan they had and teachers can no longer see the sessions. If it pays through Paddle, billing doesn’t stop: cancel it there.",
- ">Paga con Paddle: ${a.seats} × ${fmtEur(seatPrice(d.tiers, a.seats))} al mes<": ">Pays through Paddle: ${a.seats} × ${fmtEur(seatPrice(d.tiers, a.seats))} a month<"
+ ">Paga con Paddle: ${a.seats} × ${fmtEur(seatPrice(d.tiers, a.seats))} al mes<": ">Pays through Paddle: ${a.seats} × ${fmtEur(seatPrice(d.tiers, a.seats))} a month<",
+ "Cada academia da su plan a los alumnos y profesores que añade por correo. Las que pagan en la web se activan solas. Aquí puedes activar otra a mano; al pasar\n      la fecha de fin, sus cuentas vuelven al plan que tuvieran.": "Each academy gives its plan to the students and teachers it adds by email. The ones that pay online are activated on their own. Here you can activate another by hand; after\n      the end date, its accounts go back to the plan they had."
 }
