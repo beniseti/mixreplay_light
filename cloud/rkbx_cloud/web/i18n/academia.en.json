@@ -57,5 +57,6 @@
  "\"Entregada.\"": "\"Handed in.\"",
  "¿Retirar la entrega? La sesión sigue en tu cuenta.": "Take it back? The session stays in your account.",
  "Tu profesor te añade con tu correo, <b id=\"myEmail\"></b>. Cuando lo haga te llegará una invitación y también te saldrá aquí.": "Your teacher adds you by email, using <b id=\"myEmail\"></b>. When they do, you’ll get an invitation and it will show up here too.",
- "} te ha añadido a su academia`": "} has added you to its academy`"
+ "} te ha añadido a su academia`": "} has added you to its academy`",
+ "`Con el ${p.pct} % de descuento de lanzamiento los ${p.months} primeros meses. Después, ${fmtEur(n * one)} al mes. Si pasas de ${p.max_seats} plazas antes, el descuento se acaba.`": "`With the ${p.pct}% launch discount for the first ${p.months} months. After that, ${fmtEur(n * one)} a month. If you go over ${p.max_seats} places before then, the discount ends.`"
 }

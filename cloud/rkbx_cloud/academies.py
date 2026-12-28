@@ -5,6 +5,9 @@
 - **Se paga por alumno y mes** (``PRICE_ACADEMY_EUR``: 3 € con IVA, sin mínimo, y más barato desde 15 y 30
   alumnos; decisión del usuario): quien la gestiona elige las plazas y paga en Paddle con una sola suscripción cuya
   cantidad son las plazas, con el precio de su tramo. El aviso de Paddle crea la academia (:func:`apply_subscription`) y, mientras se pague, sigue activa.
+- **Promoción de lanzamiento** (decisión del usuario, 28 diciembre 2026): la primera suscripción de una academia de hasta
+  10 alumnos paga un 30 % menos los 3 primeros meses, con un descuento de Paddle (``PADDLE_DISCOUNT_ACADEMY``). Si en
+  ese tiempo pasa de 10 plazas, lo pierde.
 - Un administrador puede además activar una a mano en ``/admin#academies`` (plazas, plan y fecha de fin); el panel
   enseña lo que puede costar guardarla (:func:`seat_cost`).
 - Mientras la academia está activa, sus cuentas tienen al menos su plan (:func:`live_plan`, que usa
@@ -38,7 +41,7 @@ from starlette.background import BackgroundTask
 from . import i18n, mail, paddle, service
 from .db import Academy, AcademyMember, AcademyRequest, CloudSession, SessionNote, Subscription, User, aware, utcnow
 from .mixlight_stages import text, text_block
-from .plans import ACADEMY_MAX_SEATS, NORMAL, PRO, academy_tier, academy_tiers, max_session_gb, plans
+from .plans import ACADEMY, ACADEMY_MAX_SEATS, NORMAL, PRO, academy_tier, academy_tiers, max_session_gb, plans, promo_running
 from .security import EMAIL_RE
 from .service import ServiceError
 from .settings import Settings
@@ -217,7 +220,7 @@ def info(s: Settings, db: Session, user: User) -> dict | None:
         sub = subscription(a)
         out |= {"used_seats": used_seats(db, a), "paid": sub is not None,
                 "renews": aware(sub.current_period_end).isoformat() if sub and sub.current_period_end else None,
-                "ending": bool(sub and sub.scheduled_change)}
+                "ending": bool(sub and sub.scheduled_change), "discount": discount(s, sub)}
     if not is_live(a):
         return out
     if me.role not in TEACHERS:
@@ -240,6 +243,35 @@ def info(s: Settings, db: Session, user: User) -> dict | None:
 
 
 # ------------------------------------------------------------------ pago (Paddle)
+def promo(s: Settings) -> dict | None:
+    """La promoción de lanzamiento, si está en marcha y Paddle puede aplicarla."""
+    if not s.paddle_discount_academy or not promo_running(s):
+        return None
+    return {"pct": s.academy_promo_pct, "max_seats": s.academy_promo_max_seats, "months": s.academy_promo_months,
+            "until": s.academy_promo_until}
+
+
+def promo_for(s: Settings, db: Session, user: User) -> dict | None:
+    """Solo para quien no ha pagado antes una academia."""
+    before = db.scalar(select(func.count()).select_from(Subscription)
+                       .where(Subscription.user_id == user.id, Subscription.plan == ACADEMY))
+    return None if before else promo(s)
+
+
+def discount(s: Settings, sub: Subscription | None) -> dict | None:
+    """El descuento de lanzamiento que tiene ahora una suscripción (también con la promoción ya cerrada)."""
+    if sub is None or not sub.discount_id or sub.discount_id != s.paddle_discount_academy:
+        return None
+    until = aware(sub.discount_until) if sub.discount_until else None
+    if until and until <= utcnow():
+        return None
+    return {"pct": s.academy_promo_pct, "max_seats": s.academy_promo_max_seats, "until": until.isoformat() if until else None}
+
+
+def _monthly(s: Settings, seats: int, off: dict | None) -> float:
+    return seats * academy_tier(s, seats).price_eur * (1 - off["pct"] / 100 if off else 1)
+
+
 def offer(s: Settings) -> dict:
     """Precio de la web. ``available``: se puede pagar (en sandbox, solo los administradores: :func:`can_buy`)."""
     tiers = academy_tiers(s)
@@ -247,7 +279,7 @@ def offer(s: Settings) -> dict:
     return {"tiers": [{"from": x.first, "price_eur": x.price_eur,
                        "off_pct": round(100 * (1 - x.price_eur / p.price_eur))} for x in tiers],
             "max_sessions": p.max_sessions, "max_session_s": p.max_session_s,
-            "max_seats": ACADEMY_MAX_SEATS, "small_charge_eur": SMALL_CHARGE_EUR, "available": _configured(s) and s.paddle_env == "production"}
+            "max_seats": ACADEMY_MAX_SEATS, "small_charge_eur": SMALL_CHARGE_EUR, "promo": promo(s), "available": _configured(s) and s.paddle_env == "production"}
 
 
 def _configured(s: Settings) -> bool:
@@ -287,7 +319,9 @@ def checkout(s: Settings, db: Session, user: User, data: dict) -> dict:
         name = name or found[1].name
     if not name:
         raise ServiceError(400, "Escribe el nombre de la academia")
-    return {"env": s.paddle_env, "client_token": s.paddle_client_token, "price_id": academy_tier(s, seats).paddle_price_id,
+    off = promo_for(s, db, user)
+    return {"env": s.paddle_env, "discount_id": s.paddle_discount_academy if off and seats <= off["max_seats"] else None,
+            "client_token": s.paddle_client_token, "price_id": academy_tier(s, seats).paddle_price_id,
             "quantity": seats, "email": user.email, "custom_data": {"user_id": user.id, "academy": name}}
 
 
@@ -318,12 +352,12 @@ def apply_subscription(s: Settings, db: Session, user: User, sub: Subscription, 
     return f"{user.email}: academia {a.name}, {sub.status}, {seats} plazas"
 
 
-def _due_now(s: Settings, sub: Subscription, before: int, after: int) -> float:
+def _due_now(s: Settings, sub: Subscription, before: int, after: int, off: dict | None, keeps: bool) -> float:
     """Lo que Paddle cobraría hoy por el cambio (negativo = a favor de la academia)."""
     left = 1.0
     if sub.current_period_end:
         left = min(1.0, max(0.0, (aware(sub.current_period_end) - utcnow()) / timedelta(days=30)))
-    return left * (after * academy_tier(s, after).price_eur - before * academy_tier(s, before).price_eur)
+    return left * (_monthly(s, after, off if keeps else None) - _monthly(s, before, off))
 
 
 def change_seats(s: Settings, db: Session, user: User, value) -> bool:
@@ -347,9 +381,12 @@ def change_seats(s: Settings, db: Session, user: User, value) -> bool:
     price = sub.price_ids[0] if tier == academy_tier(s, a.seats) else tier.paddle_price_id
     if not price:
         raise ServiceError(409, "Esta academia no se paga en la web")
-    now = _due_now(s, sub, a.seats, seats) >= SMALL_CHARGE_EUR
+    off = discount(s, sub)
+    keeps = off is None or seats <= off["max_seats"]
+    now = _due_now(s, sub, a.seats, seats, off, keeps) >= SMALL_CHARGE_EUR
     try:
-        res = paddle.change_quantity(s.paddle_env, s.paddle_api_key, sub.id, price, seats, now=now)
+        res = paddle.change_quantity(s.paddle_env, s.paddle_api_key, sub.id, price, seats, now=now,
+                                     **({} if keeps else {"drop_discount": True}))
     except Exception as e:  # noqa: BLE001
         if "declined" in f"{e} {getattr(e, 'code', '')}".lower():
             raise ServiceError(402, "Tu banco ha rechazado el cobro de la diferencia. Revisa el método de pago en "
@@ -364,8 +401,8 @@ def change_seats(s: Settings, db: Session, user: User, value) -> bool:
 
 
 def monthly_income(s: Settings, db: Session) -> float:
-    return sum(a.seats * academy_tier(s, a.seats).price_eur
-               for a in db.scalars(select(Academy).where(Academy.subscription_id.is_not(None))) if subscription(a))
+    return sum(_monthly(s, a.seats, discount(s, sub))
+               for a in db.scalars(select(Academy).where(Academy.subscription_id.is_not(None))) if (sub := subscription(a)))
 
 
 # ------------------------------------------------------------------ notas
@@ -612,7 +649,8 @@ def register(app: FastAPI, auth: Callable, require_confirmed: Callable, limit: C
             user = auth(request, db)
             mine_ = info(s, db, user)
             return {"academy": mine_, "invites": [] if mine_ else invites.waiting(db, user),
-                    "email": user.email, "offer": offer(s) | {"available": can_buy(s, user), "live": s.paddle_env == "production"}}
+                    "email": user.email, "offer": offer(s) | {"available": can_buy(s, user), "live": s.paddle_env == "production",
+                                                                       "promo": promo_for(s, db, user)}}
 
     @app.post("/api/v1/academy/checkout")
     async def buy(request: Request):

@@ -19,7 +19,7 @@ class FakePaddle:
     """Lo justo de la API de Paddle Billing para productos, precios y destinos de avisos."""
 
     def __init__(self):
-        self.products, self.prices, self.notifications = {}, {}, {}
+        self.products, self.prices, self.notifications, self.discounts = {}, {}, {}, {}
         self.calls: list[tuple[str, str]] = []
         self.n = 0
 
@@ -62,6 +62,14 @@ class FakePaddle:
                 return (200, self.prices[parts[1]]) if parts[1] in self.prices else (404, "no existe")
             return 200, [p for p in self.prices.values()
                          if p["product_id"] == q.get("product_id") and p["status"] == q.get("status")]
+        if parts[0] == "discounts":
+            if method == "POST":
+                d = {"id": self._id("dsc"), "status": "active", **body}
+                self.discounts[d["id"]] = d
+                return 201, d
+            if len(parts) == 2:
+                return (200, self.discounts[parts[1]]) if parts[1] in self.discounts else (404, "no existe")
+            return 200, list(self.discounts.values())
         if parts[0] == "notification-settings":
             if method == "POST":
                 n = {"id": self._id("ntfset"), "active": True, "endpoint_secret_key": "pdl_ntfset_secret",
@@ -89,6 +97,7 @@ def apply(s: Settings, env: dict) -> Settings:
     s.paddle_price_normal = env.get("PADDLE_PRICE_NORMAL", s.paddle_price_normal)
     s.paddle_price_pro = env.get("PADDLE_PRICE_PRO", s.paddle_price_pro)
     s.paddle_price_academy = {n: env[k] for n in (1, 15, 30) if (k := f"PADDLE_PRICE_ACADEMY_{n}") in env} or s.paddle_price_academy
+    s.paddle_discount_academy = env.get("PADDLE_DISCOUNT_ACADEMY", s.paddle_discount_academy)
     s.paddle_webhook_secret = env.get("PADDLE_WEBHOOK_SECRET", s.paddle_webhook_secret)
     return s
 
@@ -117,6 +126,7 @@ def test_setup_from_scratch_then_check_is_clean():
     assert ntf["traffic_source"] == "all"                         # sandbox: también los simulados
     assert r.env == {"PADDLE_ENV": "sandbox", "PADDLE_PRICE_NORMAL": by_plan["normal"]["id"],
                      "PADDLE_PRICE_PRO": by_plan["pro"]["id"], "PADDLE_WEBHOOK_SECRET": "pdl_ntfset_secret",
+                     "PADDLE_DISCOUNT_ACADEMY": next(iter(api.discounts)),
                      **{f"PADDLE_PRICE_ACADEMY_{n}": by_plan[f"academy_{n}"]["id"] for n in (1, 15, 30)}}
 
     apply(s, r.env)
@@ -265,3 +275,16 @@ def test_change_plan_removes_scheduled_cancel_first():
     paddle.change_plan("sandbox", "k", "sub_1", "pri_pro", opener=opener)
     assert calls[1] == ("PATCH", {"scheduled_change": None})
     assert calls[2][1]["items"] == [{"price_id": "pri_pro", "quantity": 1}]
+
+
+def test_academy_launch_discount():
+    api, s = FakePaddle(), settings()
+    env = ps.run(s, create=True, opener=api).env
+    (d,) = api.discounts.values()
+    assert (d["type"], d["amount"], d["recur"], d["maximum_recurring_intervals"]) == ("percentage", "30", True, 3)
+    assert d["restrict_to"] == [env["PADDLE_PRICE_ACADEMY_1"]]                # ni los demás tramos ni los planes sueltos
+    apply(s, env)
+    s.academy_promo_months = 2
+    assert any("no dura 2 meses" in t for t in ps.run(s, opener=api).errors)
+    s.academy_promo_until = "2026-01-01"                                     # cerrada: ya no se mira
+    assert not ps.run(s, opener=api).errors

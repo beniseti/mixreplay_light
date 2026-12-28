@@ -10,6 +10,7 @@ import logging
 import os
 import secrets
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 
 log = logging.getLogger(__name__)
@@ -28,6 +29,10 @@ def _tiers(value: str | None) -> tuple[tuple[int, float], ...]:
     if out and (out[0][0] != 1 or [n for n, _ in out] != sorted({n for n, _ in out})):
         raise ValueError("PRICE_ACADEMY_EUR: los tramos van de menos a más y el primero empieza en 1 (1:3,15:2.70)")
     return out
+
+
+def _promo_day(value: str | None) -> str | None:
+    return date.fromisoformat(value).isoformat() if value else None         # una fecha mal escrita no deja arrancar
 
 
 def _float(name: str, default: float) -> float:
@@ -72,6 +77,13 @@ class Settings:
     price_pro_eur: float = 9.99
     # Academias: € al mes por alumno (plan Normal) según cuántos son; el precio del tramo vale para todos
     price_academy_eur: tuple[tuple[int, float], ...] = ((1, 3.00), (15, 2.70), (30, 2.40))
+    # Promoción de lanzamiento (decisión del usuario, 28 diciembre 2026): academias nuevas de hasta 10 alumnos, 30 % menos
+    # los 3 primeros meses. Solo sale en la web con `paddle_discount_academy`; para acabarla, `academy_promo_until`
+    # (AAAA-MM-DD, incluido) y dejar el descuento puesto: hace falta para quien ya lo tiene.
+    academy_promo_pct: float = 30.0
+    academy_promo_max_seats: int = 10
+    academy_promo_months: int = 3
+    academy_promo_until: str | None = None
 
     # Costes para comprobar que ningún plan de pago cuesta menos de lo que cuesta mantenerlo.
     # R2 estándar: 0,0185 $ desde 2027 (antes 0,015; quien ya lo tenía, desde el 15 de marzo). Paddle: 5 % + 0,50 $ por
@@ -111,6 +123,7 @@ class Settings:
     paddle_price_normal: str | None = None
     paddle_price_pro: str | None = None
     paddle_price_academy: dict[int, str] = field(default_factory=dict)      # {desde cuántos alumnos: pri_…}
+    paddle_discount_academy: str | None = None                               # dsc_… de la promoción de lanzamiento
 
     # Correo (opcional): confirmar la cuenta y recuperar la contraseña. Sin SMTP las cuentas
     # nuevas quedan confirmadas al crearlas.
@@ -188,6 +201,11 @@ class Settings:
             price_normal_eur=_float("PRICE_NORMAL_EUR", d.price_normal_eur),
             price_pro_eur=_float("PRICE_PRO_EUR", d.price_pro_eur),
             price_academy_eur=tiers,
+            academy_promo_pct=_float("ACADEMY_PROMO_PCT", d.academy_promo_pct),
+            academy_promo_max_seats=int(_env("ACADEMY_PROMO_MAX_SEATS", str(d.academy_promo_max_seats))),
+            academy_promo_months=int(_env("ACADEMY_PROMO_MONTHS", str(d.academy_promo_months))),
+            academy_promo_until=_promo_day(_env("ACADEMY_PROMO_UNTIL")),
+            paddle_discount_academy=_env("PADDLE_DISCOUNT_ACADEMY"),
             storage_cost_eur_gb_month=_float("STORAGE_COST_EUR_GB_MONTH", d.storage_cost_eur_gb_month),
             payment_fee_pct=_float("PAYMENT_FEE_PCT", d.payment_fee_pct),
             payment_fee_fixed_eur=_float("PAYMENT_FEE_FIXED_EUR", d.payment_fee_fixed_eur),

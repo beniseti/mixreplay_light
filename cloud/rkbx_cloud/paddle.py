@@ -129,11 +129,12 @@ def portal_url(env: str, api_key: str, customer_id: str, subscription_ids: list[
 
 
 def change_quantity(env: str, api_key: str, subscription_id: str, price_id: str, quantity: int, now: bool = True,
-                    opener=urllib.request.urlopen) -> dict:
+                    drop_discount: bool = False, opener=urllib.request.urlopen) -> dict:
     """Más o menos plazas en la suscripción de una academia, prorrateado: se cobra ya o en el recibo siguiente."""
     return request(env, api_key, "PATCH", f"/subscriptions/{subscription_id}",
                    {"items": [{"price_id": price_id, "quantity": quantity}],
-                    "proration_billing_mode": "prorated_immediately" if now else "prorated_next_billing_period"}, opener=opener)
+                    "proration_billing_mode": "prorated_immediately" if now else "prorated_next_billing_period"}
+                   | ({"discount": None} if drop_discount else {}), opener=opener)
 
 
 def change_plan(env: str, api_key: str, subscription_id: str, price_id: str,

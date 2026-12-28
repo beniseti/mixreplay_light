@@ -8,6 +8,7 @@
   de alumnos de academia (`PRICE_ACADEMY_EUR`), con la cantidad limitada a ese tramo. Si en `.env` hay un precio
   con otro importe, se crea uno nuevo: el antiguo sigue valiendo para quien ya pagaba con él
   (`plans.plan_for_price` reconoce la marca).
+- El descuento de la promoción de lanzamiento de las academias (`ACADEMY_PROMO_*`), limitado a sus precios.
 - Destino de avisos `BASE_URL/api/paddle/webhook` con los eventos `subscription.*`; su secreto
   es `PADDLE_WEBHOOK_SECRET`.
 
@@ -26,7 +27,7 @@ from pathlib import Path
 
 from . import paddle
 from .paddle import PaddleError
-from .plans import APP_TAG, FREE, ORDER, academy_tiers, check_pricing, plans
+from .plans import APP_TAG, FREE, ORDER, academy_tiers, check_pricing, plans, promo_running
 from .settings import Settings
 
 SUBSCRIPTION_EVENTS = ("subscription.created", "subscription.updated", "subscription.activated",
@@ -40,7 +41,7 @@ def _env_key(pl) -> str:
     return ENV_KEYS.get(pl.key) or f"PADDLE_PRICE_ACADEMY_{pl.first}"
 
 
-PERMISSIONS_HINT = ("la API key necesita permisos de lectura y escritura en Productos, Precios, "
+PERMISSIONS_HINT = ("la API key necesita permisos de lectura y escritura en Productos, Precios, Descuentos, "
                     "Notificaciones y Suscripciones, y de escritura en Sesiones del portal del cliente")
 
 
@@ -172,6 +173,7 @@ def run(s: Settings, create: bool = False, tax_category: str = "standard",
     try:
         _product_and_prices(s, r, api, create, tax_category)
         _webhook(s, r, api, create, available)
+        _discount(s, r, api, create)
     except PaddleError as e:
         hint = f" ({PERMISSIONS_HINT})" if e.status in (401, 403) else ""
         r.add("err", f"Paddle respondió {e.status}: {e}{hint}")
@@ -318,6 +320,61 @@ def _webhook(s: Settings, r: Report, api: _Api, create: bool, available: set[str
                          "(los avisos se rechazarían con «firma no válida»)")
         elif not s.paddle_webhook_secret:
             r.add("err" if not create else "info", "Falta PADDLE_WEBHOOK_SECRET en .env")
+
+
+def discount_problems(s: Settings, d: dict, prices: set[str]) -> list[str]:
+    out = []
+    if d.get("status") != "active":
+        out.append("está archivado")
+    if d.get("type") != "percentage" or float(d.get("amount") or 0) != s.academy_promo_pct:
+        out.append(f"no es del {s.academy_promo_pct:g} %")
+    if not d.get("recur") or d.get("maximum_recurring_intervals") != s.academy_promo_months:
+        out.append(f"no dura {s.academy_promo_months} meses")
+    if set(d.get("restrict_to") or []) != prices:
+        out.append("no está limitado al precio de las academias de la promoción")
+    if not d.get("enabled_for_checkout"):
+        out.append("no se puede usar en el pago")
+    return out
+
+
+def _discount(s: Settings, r: Report, api: _Api, create: bool) -> None:
+    if not promo_running(s):
+        return
+    label = f"Promoción de academias (−{s.academy_promo_pct:g} %, {s.academy_promo_months} meses)"
+    prices = {p for x in academy_tiers(s) if x.first <= s.academy_promo_max_seats
+              and (p := r.env.get(_env_key(x)) or x.paddle_price_id)}
+    if not prices:
+        r.add("warn", f"{label}: antes hace falta el precio de las academias")
+        return
+    if s.paddle_discount_academy:
+        try:
+            d = api("GET", f"/discounts/{s.paddle_discount_academy}").get("data") or {}
+            problems = discount_problems(s, d, prices)
+        except PaddleError as e:
+            if e.status != 404:
+                raise
+            problems = [f"no existe en {s.paddle_env}"]
+        if not problems:
+            r.env["PADDLE_DISCOUNT_ACADEMY"] = s.paddle_discount_academy
+            r.add("ok", f"{label}: {s.paddle_discount_academy}")
+            return
+        r.add("warn" if create else "err", f"{label}, {s.paddle_discount_academy}: {'; '.join(problems)}")
+        if not create:
+            return
+    match = next((d for d in api.list("/discounts", {"status": "active", "per_page": 200})
+                  if (d.get("custom_data") or {}).get("app") == APP_TAG and not discount_problems(s, d, prices)), None)
+    if match is None and not create:
+        r.add("warn", f"{label}: falta PADDLE_DISCOUNT_ACADEMY y la web no la enseña (lo crea `paddle setup`)")
+        return
+    if match is None:
+        match = api("POST", "/discounts", {
+            "description": f"Lanzamiento academias: {s.academy_promo_pct:g} % durante {s.academy_promo_months} meses",
+            "type": "percentage", "amount": f"{s.academy_promo_pct:g}", "recur": True,
+            "maximum_recurring_intervals": s.academy_promo_months, "restrict_to": sorted(prices),
+            "enabled_for_checkout": True, "custom_data": {"app": APP_TAG, "plan": "academy_promo"}}).get("data")
+        r.created.append(f"descuento {match['id']}")
+    r.env["PADDLE_DISCOUNT_ACADEMY"] = match["id"]
+    r.add("ok" if create else "warn", f"{label}: {match['id']}" + ("" if create else " — ponlo en PADDLE_DISCOUNT_ACADEMY"))
 
 
 # ---------------------------------------------------------------- archivo .env

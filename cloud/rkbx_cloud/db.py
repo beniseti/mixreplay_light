@@ -93,6 +93,8 @@ class Subscription(Base):
     price_ids: Mapped[list] = mapped_column(JSON, default=list)
     current_period_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     scheduled_change: Mapped[str | None] = mapped_column(String(24))
+    discount_id: Mapped[str | None] = mapped_column(String(64))
+    discount_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     occurred_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     user: Mapped[User] = relationship(back_populates="subscriptions")
@@ -404,6 +406,9 @@ def _migrate(engine) -> None:
         if "marketing_at" not in cols("users"):    # las cuentas que ya existían: sin consentimiento
             conn.execute(text(f"ALTER TABLE users ADD COLUMN marketing_at {ts}"))
             conn.execute(text("ALTER TABLE users ADD COLUMN marketing_source VARCHAR(16)"))
+        if "discount_id" not in cols("subscriptions"):
+            conn.execute(text("ALTER TABLE subscriptions ADD COLUMN discount_id VARCHAR(64)"))
+            conn.execute(text(f"ALTER TABLE subscriptions ADD COLUMN discount_until {ts}"))
         if "subscription_id" not in cols("academies"):
             conn.execute(text("ALTER TABLE academies ADD COLUMN subscription_id VARCHAR(64)"))
         if "code" in cols("academies"):            # los alumnos ya no entran con un código, sino por correo

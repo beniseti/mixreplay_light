@@ -141,10 +141,12 @@
 <section id="precio">
   <div class="two top0">
     <div><h2>Cuantos más alumnos, menos paga cada uno</h2><p class="lead">Lo paga la academia, en una sola suscripción mensual. Sin mínimo de alumnos ni permanencia.</p>
-      <table class="tiers"><thead><tr><th>Alumnos</th><th>Al mes por alumno</th><th></th></tr></thead><tbody id="tiers"></tbody></table></div>
+      <table class="tiers"><thead><tr><th>Alumnos</th><th>Al mes por alumno</th><th></th></tr></thead><tbody id="tiers"></tbody></table>
+      <p class="lead" id="promo" hidden></p></div>
     <div class="card calc">
       <label>Cuántos alumnos <input id="n" type="number" min="1" value="20" inputmode="numeric"></label>
       <p class="sum"><b id="sum">…</b> <span class="muted">al mes, IVA incluido</span></p>
+      <p id="after" aria-live="polite"></p>
       <p class="warn" id="more" aria-live="polite"></p>
       <ul>
         <li id="per"></li>
@@ -204,8 +206,10 @@ function calc() {
   if (!OFFER) return;
   const n = Math.min(OFFER.max_seats, Math.max(1, Math.floor(Number($("n").value) || 1)));
   const one = seatPrice(OFFER.tiers, n), more = cheaperSeats(OFFER.tiers, n), now = OFFER.tiers.filter((x) => n >= x.from).length - 1;
-  $("sum").textContent = fmtEur(n * one);
-  $("per").textContent = `${n} × ${fmtEur(one)} al mes por alumno`;
+  const off = promoOff(OFFER.promo, n);
+  $("sum").textContent = fmtEur(n * one * off);
+  $("after").textContent = off < 1 ? `Es el precio de los ${OFFER.promo.months} primeros meses, con el ${OFFER.promo.pct} % de descuento. Después, ${fmtEur(n * one)} al mes.` : "";
+  $("per").textContent = `${n} × ${fmtEur(one * off)} al mes por alumno`;
   $("more").textContent = more ? `Con ${more} plazas pagas menos: ${fmtEur(more * seatPrice(OFFER.tiers, more))} al mes.` : "";
   [...$("tiers").rows].forEach((r, i) => i === now ? r.setAttribute("aria-current", "true") : r.removeAttribute("aria-current"));
   $("create").href = $("create").href.replace(/plazas=\d+/, `plazas=${n}`);
@@ -216,6 +220,9 @@ api("GET", "/api/v1/plans").then((d) => {
   $("tiers").innerHTML = OFFER.tiers.map((x, i, all) => `<tr><td><button type="button" data-n="${x.from}">${i + 1 < all.length ? `De ${x.from} a ${all[i + 1].from - 1}` : `${x.from} o más`}</button></td>` +
     `<td>${fmtEur(x.price_eur)}</td><td class="muted">${x.off_pct ? `−${x.off_pct} %` : ""}</td></tr>`).join("");
   $("tiers").onclick = (e) => { const b = e.target.closest("button"); if (b) { $("n").value = b.dataset.n; calc(); } };
+  const p = OFFER.promo;
+  $("promo").hidden = !p;
+  if (p) $("promo").textContent = `Promoción de lanzamiento: las academias nuevas de hasta ${p.max_seats} alumnos pagan un ${p.pct} % menos los ${p.months} primeros meses.` + (p.until ? ` Para altas hasta el ${fmtDay(p.until)}.` : "");
   $("what").textContent = `Hasta ${OFFER.max_sessions} sesiones guardadas por alumno, de ${Math.round(OFFER.max_session_s / 3600)} h como mucho`;
   $("create").hidden = !OFFER.available; $("soon").hidden = OFFER.available; calc();
 }).catch(() => {});

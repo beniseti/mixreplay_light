@@ -7,7 +7,8 @@ mantenerlo** (almacenamiento en el peor caso + comisión de cobro + parte de los
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import datetime, timezone
 
 from .settings import Settings
 
@@ -61,6 +62,18 @@ def academy_tier(s: Settings, seats: int) -> Tier:
     return next((x for x in reversed(academy_tiers(s)) if seats >= x.first), academy_tiers(s)[0])
 
 
+def promo_running(s: Settings) -> bool:
+    """La promoción de lanzamiento de las academias admite altas nuevas."""
+    today = datetime.now(timezone.utc).date().isoformat()
+    return s.academy_promo_pct > 0 and (not s.academy_promo_until or today <= s.academy_promo_until)
+
+
+def promo_tiers(s: Settings) -> list[Tier]:
+    """Los tramos a los que llega la promoción, con su precio rebajado."""
+    return [replace(x, label=f"{x.label} (promo)", price_eur=round(x.price_eur * (1 - s.academy_promo_pct / 100), 4))
+            for x in academy_tiers(s) if x.first <= s.academy_promo_max_seats] if promo_running(s) else []
+
+
 def is_academy_price(s: Settings, price: dict) -> bool:
     cd = price.get("custom_data") or {}
     return bool(price.get("id")) and price["id"] in s.paddle_price_academy.values() or \
@@ -109,7 +122,7 @@ def monthly_cost_eur(s: Settings, plan: Plan) -> dict:
 def check_pricing(s: Settings) -> list[str]:
     """Problemas de precios (lista vacía = todo bien)."""
     problems = []
-    for p in (*plans(s).values(), *academy_tiers(s)):
+    for p in (*plans(s).values(), *academy_tiers(s), *promo_tiers(s)):
         if p.key == FREE:
             continue
         c = monthly_cost_eur(s, p)

@@ -17,7 +17,7 @@
  ">Gestionar suscripción<": ">Manage subscription<",
  "`Suscripción cancelada: la academia sigue activa hasta el ${day}.`": "`Subscription cancelled: the academy stays active until ${day}.`",
  "al mes. Próximo pago: ${day}.`": "a month. Next payment: ${day}.`",
- "¿Cambiar a ${n} plazas? Pagarás ${fmtEur(n * seatPrice(OFFER.tiers, n))} al mes.": "Change to ${n} places? You’ll pay ${fmtEur(n * seatPrice(OFFER.tiers, n))} a month.",
+ "¿Cambiar a ${n} plazas? Pagarás ${fmtEur(n * seatPrice(OFFER.tiers, n) * promoOff(A.discount, n))} al mes.": "Change to ${n} places? You’ll pay ${fmtEur(n * seatPrice(OFFER.tiers, n) * promoOff(A.discount, n))} a month.",
  "Al añadir plazas pagas solo lo que queda de mes: si son menos de <span id=\"small\">5 €</span>, en el recibo siguiente; si es más, ahora. Al quitarlas, la diferencia se descuenta del recibo siguiente. Para cancelar o cambiar la tarjeta, «Gestionar suscripción».": "When you add places you pay only for the rest of the month: on your next bill if it’s less than <span id=\"small\">€5</span>, or now if it’s more. When you remove them, the difference is taken off your next bill. To cancel or change the card, use “Manage subscription”.",
  "\"Plazas cambiadas. Se ha cobrado lo que queda de mes.\"": "\"Places changed. The rest of the month has been charged.\"",
  "\"Plazas cambiadas. La diferencia va en el recibo siguiente.\"": "\"Places changed. The difference goes on your next bill.\"",
@@ -136,5 +136,9 @@
  "`Invitaciones enviadas: ${d.added}.`": "`Invitations sent: ${d.added}.`",
  "`Ya estaban: ${": "`Already added: ${",
  "\"Invitación enviada otra vez.\"": "\"Invitation sent again.\"",
- "¿Quitar esta invitación? Su enlace dejará de valer.": "Remove this invitation? Its link will stop working."
+ "¿Quitar esta invitación? Su enlace dejará de valer.": "Remove this invitation? Its link will stop working.",
+ "`${A.seats} plazas: ${": "`${A.seats} places: ${",
+ "} al mes con el ${A.discount.pct} % de descuento de lanzamiento. Próximo pago: ${day}.`": "} a month with the ${A.discount.pct}% launch discount. Next payment: ${day}.`",
+ "` El descuento acaba el ${end}; después, ${fmtEur(full)} al mes.`": "` The discount ends on ${end}; after that, ${fmtEur(full)} a month.`",
+ "` Con más de ${A.discount.max_seats} plazas se acaba el descuento de lanzamiento, y no vuelve si luego las bajas.`": "` With more than ${A.discount.max_seats} places the launch discount ends, and it doesn’t come back if you reduce them later.`"
 }

@@ -60,7 +60,7 @@
       <h2 id="buyTitle">Crear una academia</h2>
       <label>Nombre de la academia <input id="acName" required maxlength="120" autocomplete="organization"></label>
       <label>Cuántos alumnos <input id="acSeats" type="number" min="1" required inputmode="numeric"></label>
-      <div aria-live="polite"><p id="acTotal"></p><p class="warn" id="acMore"></p></div>
+      <div aria-live="polite"><p id="acTotal"></p><p class="hint" id="acPromo"></p><p class="warn" id="acMore"></p></div>
       <p class="hint">Cada profesor que añadas cuenta como un alumno. Esta cuenta, la que gestiona la academia, no cuenta y conserva su plan. Puedes cambiar el número cuando quieras. <a href="/academias">Cómo funciona</a></p>
       <button class="primary" id="buyGo">Pagar y crear la academia</button>
       <p class="hint" id="buyTest" hidden>Pago de prueba (sandbox, solo administradores)</p>
@@ -160,7 +160,9 @@ async function act(box, method, path, body) {
 function total() {
   const n = Math.max(0, Math.floor(Number($("acSeats").value) || 0));
   const one = seatPrice(OFFER.tiers, n), more = cheaperSeats(OFFER.tiers, n);
-  $("acTotal").textContent = `${n} × ${fmtEur(one)} = ${fmtEur(n * one)} al mes, IVA incluido`;
+  const p = OFFER.promo, off = promoOff(p, n);
+  $("acTotal").textContent = `${n} × ${fmtEur(one * off)} = ${fmtEur(n * one * off)} al mes, IVA incluido`;
+  $("acPromo").textContent = off < 1 ? `Con el ${p.pct} % de descuento de lanzamiento los ${p.months} primeros meses. Después, ${fmtEur(n * one)} al mes. Si pasas de ${p.max_seats} plazas antes, el descuento se acaba.` : "";
   $("acMore").textContent = more ? `Con ${more} plazas pagas menos: ${fmtEur(more * seatPrice(OFFER.tiers, more))} al mes.` : "";
 }
 $("acSeats").oninput = total;
@@ -169,7 +171,7 @@ $("buyForm").onsubmit = async (e) => {
   try {
     const d = await api("POST", "/api/v1/academy/checkout", {name: $("acName").value, seats: $("acSeats").value});
     await loadPaddle(d.env, d.client_token, waitForAcademy, "No se pudo cargar el sistema de pago");
-    Paddle.Checkout.open({items: [{priceId: d.price_id, quantity: d.quantity}], customer: {email: d.email}, customData: d.custom_data});
+    Paddle.Checkout.open({items: [{priceId: d.price_id, quantity: d.quantity}], customer: {email: d.email}, customData: d.custom_data, ...(d.discount_id ? {discountId: d.discount_id} : {})});
   } catch (err) { say($("buyMsg"), err.message, "err"); }
 };
 async function waitForAcademy() {

@@ -370,6 +370,48 @@ def test_changing_seats_moves_to_the_right_price(shop, monkeypatch):
     assert seats(9).status_code == 409
 
 
+def test_launch_offer(shop, monkeypatch):
+    s = shop.app.state.settings
+    promo = lambda c=shop.owner: c.get(A).json()["offer"]["promo"]  # noqa: E731
+    buy = lambda n, c=shop.owner: c.post(f"{A}/checkout", json={"name": "Escuela Sur", "seats": n}).json()["discount_id"]  # noqa: E731
+    assert promo() is None and buy(5) is None                                # sin el descuento de Paddle no se promete
+    s.paddle_discount_academy = "dsc_1"
+    assert shop.owner.get("/api/v1/plans").json()["academy"]["promo"] == {"pct": 30, "max_seats": 10, "months": 3, "until": None}
+    assert (buy(1), buy(10), buy(11), buy(30)) == ("dsc_1", "dsc_1", None, None)
+    ends = (datetime.now(timezone.utc) + timedelta(days=80)).isoformat()
+    period = {"ends_at": (datetime.now(timezone.utc) + timedelta(days=30)).isoformat()}
+    paid(shop, shop.owner, 10, price="pri_a1", at="2026-12-20T10:00:00Z", discount={"id": "dsc_1", "ends_at": ends}, current_billing_period=period)
+    d = shop.owner.get(A).json()["academy"]["discount"]
+    assert (d["pct"], d["max_seats"]) == (30, 10) and d["until"]
+    assert shop.boss.get("/api/v1/admin/metrics").json()["mrr_eur"] == 21
+    calls = []
+
+    def change(env, key, sub, price, quantity, now, **kw):
+        calls.append((quantity, now, kw))
+        off = {} if kw else {"discount": {"id": "dsc_1", "ends_at": ends}}
+        return {"data": {"id": sub, "status": "active", "items": [{"price": {"id": price}, "quantity": quantity}], "current_billing_period": period} | off}
+    monkeypatch.setattr(paddle, "change_quantity", change)
+    s.academy_promo_until = "2026-01-01"                                     # cerrada: quien la tiene la conserva
+    for n in (8, 10, 11, 9):
+        assert shop.owner.post(f"{A}/seats", json={"seats": n}).status_code == 200
+    # de 8 a 10 son 4,20 € con el descuento: al recibo siguiente. Al pasar de 10 se pierde, y no vuelve
+    assert calls == [(8, False, {}), (10, False, {}), (11, True, {"drop_discount": True}), (9, False, {})]
+
+
+def test_launch_offer_only_once_and_until_its_day(shop):
+    s = shop.app.state.settings
+    s.paddle_discount_academy = "dsc_1"
+    s.academy_promo_until = "2026-01-01"
+    assert shop.owner.get(A).json()["offer"]["promo"] is None
+    s.academy_promo_until = "2999-01-01"
+    assert shop.owner.get(A).json()["offer"]["promo"]
+    paid(shop, shop.owner, 5, price="pri_a1", discount={"id": "dsc_1", "ends_at": "2020-01-01T00:00:00Z"})
+    assert shop.owner.get(A).json()["academy"]["discount"] is None            # se acabaron los 3 meses
+    paid(shop, shop.owner, 5, "canceled", at="2027-01-28T10:00:00Z", price="pri_a1")
+    assert shop.owner.get(A).json()["offer"]["promo"] is None
+    assert shop.owner.post(f"{A}/checkout", json={"seats": 5}).json()["discount_id"] is None
+
+
 def test_paying_while_in_another_academy_is_reported(shop, sent):
     shop.activate()
     marta = shop.person("marta@example.com")

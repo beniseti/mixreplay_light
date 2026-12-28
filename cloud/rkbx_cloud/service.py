@@ -561,6 +561,8 @@ def _apply_subscription(s: Settings, db: Session, data: dict, occurred: datetime
     period = data.get("current_billing_period") or {}
     sub.current_period_end = paddle.parse_time(period.get("ends_at"))
     sub.scheduled_change = (data.get("scheduled_change") or {}).get("action")
+    discount = data.get("discount") or {}
+    sub.discount_id, sub.discount_until = discount.get("id"), paddle.parse_time(discount.get("ends_at"))
     sub.occurred_at = occurred
     sub.updated_at = utcnow()
     if data.get("customer_id"):

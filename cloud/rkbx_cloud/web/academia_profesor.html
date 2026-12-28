@@ -265,6 +265,11 @@ function render() {
   if (A.paid) {
     const day = A.renews ? new Date(A.renews).toLocaleDateString(LOCALE, {dateStyle: "long"}) : "";
     $("payInfo").textContent = A.ending ? `Suscripción cancelada: la academia sigue activa hasta el ${day}.` : `${A.seats} × ${fmtEur(seatPrice(OFFER.tiers, A.seats))} al mes. Próximo pago: ${day}.`;
+    if (A.discount && !A.ending) {
+      const full = A.seats * seatPrice(OFFER.tiers, A.seats), end = A.discount.until ? new Date(A.discount.until).toLocaleDateString(LOCALE, {dateStyle: "long"}) : "";
+      $("payInfo").textContent = `${A.seats} plazas: ${fmtEur(full * promoOff(A.discount, A.seats))} al mes con el ${A.discount.pct} % de descuento de lanzamiento. Próximo pago: ${day}.` +
+        (end ? ` El descuento acaba el ${end}; después, ${fmtEur(full)} al mes.` : "");
+    }
     $("small").textContent = fmtEur(OFFER.small_charge_eur); $("newSeats").value = A.seats; $("newSeats").max = OFFER.max_seats; $("newSeats").min = Math.max(1, A.used_seats);
   }
 }
@@ -438,7 +443,8 @@ $("byCourse").onchange = $("findStudent").oninput = renderMembers;
 $("seatsForm").onsubmit = async (e) => {
   e.preventDefault();
   const n = Number($("newSeats").value);
-  if (n === A.seats || !confirm(`¿Cambiar a ${n} plazas? Pagarás ${fmtEur(n * seatPrice(OFFER.tiers, n))} al mes.`)) return;
+  const lost = A.discount && n > A.discount.max_seats ? ` Con más de ${A.discount.max_seats} plazas se acaba el descuento de lanzamiento, y no vuelve si luego las bajas.` : "";
+  if (n === A.seats || !confirm(`¿Cambiar a ${n} plazas? Pagarás ${fmtEur(n * seatPrice(OFFER.tiers, n) * promoOff(A.discount, n))} al mes.` + lost)) return;
   const d = await act("POST", `${API}/seats`, {seats: n});
   if (d) say($("msg"), d.charged_now ? "Plazas cambiadas. Se ha cobrado lo que queda de mes." : "Plazas cambiadas. La diferencia va en el recibo siguiente.", "ok");
 };

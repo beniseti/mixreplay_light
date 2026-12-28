@@ -36,6 +36,8 @@ const songsHtml = (songs) => songs.map((s) => {
 function fmtEur(v) { return v ? v.toLocaleString(LOCALE, {style: "currency", currency: "EUR"}) : "0 €"; }
 // Academias: precio por alumno según cuántos son (el del tramo vale para todos)
 const seatPrice = (tiers, n) => tiers.reduce((p, t) => n >= t.from ? t.price_eur : p, tiers[0].price_eur);
+// Promoción de lanzamiento: por cuánto se multiplica el precio de n plazas
+const promoOff = (promo, n) => promo && n <= promo.max_seats ? 1 - promo.pct / 100 : 1;
 // Tramo siguiente que sale más barato que n plazas (p. ej. 20 plazas cuestan menos que 19)
 const cheaperSeats = (tiers, n) => tiers.map((t) => t.from).find((m) => m > n && m * seatPrice(tiers, m) < n * seatPrice(tiers, n) - .004) || 0;
 // Ventana de pago de Paddle (se carga solo al ir a pagar). done: al completarse el pago

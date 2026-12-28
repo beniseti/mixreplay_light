@@ -78,14 +78,14 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.cmd == "prices":
-        from .plans import academy_tiers, check_pricing, max_session_gb, monthly_cost_eur, plans
+        from .plans import academy_tiers, check_pricing, max_session_gb, monthly_cost_eur, plans, promo_tiers
         print(f"Peor caso por sesión: {max_session_gb(s):.2f} GB · almacenamiento "
               f"{s.storage_cost_eur_gb_month} €/GB/mes · IVA incluido (hasta {s.vat_max_pct:g} %) · "
               f"comisión {s.payment_fee_pct} % + {s.payment_fee_fixed_eur} €")
-        for pl in (*plans(s).values(), *academy_tiers(s)):
+        for pl in (*plans(s).values(), *academy_tiers(s), *promo_tiers(s)):
             c = monthly_cost_eur(s, pl)
             margin = pl.price_eur - c["total"]
-            print(f"  {pl.label:18} {pl.max_sessions:3} sesiones  precio {pl.price_eur:6.2f} €  "
+            print(f"  {pl.label:26} {pl.max_sessions:3} sesiones  precio {pl.price_eur:6.2f} €  "
                   f"coste máx. {c['total']:5.2f} €  margen {margin:6.2f} €")
         problems = check_pricing(s)
         for pr in problems:
