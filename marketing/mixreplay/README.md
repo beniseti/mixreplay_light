@@ -27,11 +27,11 @@ Hora de España. Todo va a Instagram y a Facebook. Los trípticos se suben al re
 | Mar 29 dic | 19:00, 19:05, 19:10 | Tríptico Replay | `meta/replay_3`, `_2`, `_1` | programado |
 | Mié 30 dic | 12:00, 12:05, 12:10 | Tríptico Cómo funciona | `meta/pasos_3`, `_2`, `_1` | programado |
 | Jue 31 dic | 19:00 | Historia · ¿A o B? | `historias/booth` | programado |
-| Jue 31 dic | 22:00 | Historia · Nochevieja, cuenta atrás | `historias/nye` | propuesto |
-| Vie 1 ene | 13:00 | Historia · Año Nuevo, elige 1, 2 o 3 | `historias/newyear` | propuesto |
+| Jue 31 dic | 22:00 | Historia · Nochevieja, cuenta atrás | `historias/nye` | programado |
+| Vie 1 ene | 13:00 | Historia · Año Nuevo, elige 1, 2 o 3 | `historias/newyear` | programado |
 | **Sáb 2 ene** | 19:00 | **Reel 1 · Why does this mix sound muddy?** | `reels/01_muddy_mix` | programado |
 | Lun 4 ene | 19:00 | Historia · Tres pasos | `reels/03_three_steps` | programado |
-| Mié 6 ene | 11:00 | Historia · Reyes, el regalo | `historias/kings` | propuesto |
+| Mié 6 ene | 11:00 | Historia · Reyes, el regalo | `historias/kings` | programado |
 | Mié 6 ene | 19:00 | Historia · Encuentra el fallo | `historias/muddy` | programado |
 | **Jue 7 ene** | 19:00 | **Carrusel · 4 things to check** | `meta/check_1` a `_6` | programado |
 | Sáb 9 ene | 19:00 | Historia · Bass swap | `historias/swap` | programado |
