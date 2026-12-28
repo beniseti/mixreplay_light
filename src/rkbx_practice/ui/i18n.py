@@ -452,6 +452,8 @@ EN: dict[str, str] = {
     "Beat FX (efecto)": "Beat FX (effect)",
     "Beat FX (beat)": "Beat FX (beat)",
     "Beat FX (nivel)": "Beat FX (level)",
+    "encendido": "on",
+    "apagado": "off",
     "Beat FX (canal)": "Beat FX (channel)",
     "Estado del deck": "Deck state",
     "Tempo": "Tempo",

@@ -17,7 +17,7 @@ import threading
 import time
 from dataclasses import dataclass, replace
 
-from ..state import DeckControls
+from ..state import DeckControls, FxSlot
 from .reader import MemoryReadError, _vtable_cache, read_pointer
 
 log = logging.getLogger(__name__)
@@ -34,7 +34,21 @@ DECK_CONTROLS = ("@PlayStatus", "@TempoPercentage", "@CurrentKeyValue", "@Origin
                  "@JogFlCuePointTime", "@JogCuePointType", "@NearestHotCueIndex", "@CurrentCueTime",
                  "@SlipCurrentTime", "@LoopInTime", "@LoopOutTime", "GetLoopActive", "Master", "Sync",
                  "MasterTempo", "Slip", "Quantize", "KeySync", "HeadphoneCue") + BEAT_JUMP_PADS + PAD_FX
-GLOBAL_CONTROLS = ("FX1-1On", "FX1-1", "FX1Assign1", "FX1Assign2", "FX1Assign3", "FX1Assign4")
+# Efectos por número y por el nombre que llevan en los controles (`FX1-1On.LOWCUTECHO`). Números: sacados del propio
+# rekordbox.exe 7.3.0, de la función que les pone nombre; los que ya se conocían (0, 1, 3 y 4) coinciden.
+FX_NAMES = {0: "Delay", 1: "Echo", 2: "Rev Delay", 3: "Spiral", 4: "Reverb", 5: "Trans", 6: "Filter", 7: "Flanger",
+            8: "Phaser", 9: "Slip Roll", 10: "Roll", 11: "Robot", 12: "Rev Roll", 13: "MT Delay", 14: "Up Echo",
+            15: "Down Echo", 16: "Pan", 17: "Pitch", 18: "Noise", 19: "Reverb Up", 20: "Reverb Down", 21: "HPF Echo",
+            22: "LPF Echo", 23: "Spiral Up", 24: "Spiral Down", 25: "BPF Echo", 26: "Crush Echo", 27: "Enigma Jet",
+            28: "Mobius Saw", 29: "Mobius Tri", 30: "Low Cut Echo", 31: "Ping Pong", 32: "Helix", 33: "Vinyl Brake",
+            34: "Stretch"}
+_FX_LAMPS = {n.replace(" ", "").upper(): n for n in (*FX_NAMES.values(), "Pitch Echo")}
+FX_BEATS = {1: "1/16", 2: "1/8", 3: "1/4", 4: "1/2", 5: "1", 6: "2", 7: "4", 8: "8", 9: "16", 10: "32", 33: "3/4"}
+FX_SLOTS = tuple((u, s) for u in (1, 2) for s in (1, 2, 3))
+GLOBAL_CONTROLS = (tuple(f"{pre}FX{u}-{s}{post}" for u, s in FX_SLOTS
+                         for pre, post in (("", "On"), ("", ""), ("@", "Select"), ("@", "Beat")))
+                   + tuple(f"FX{u}Assign{n}" for u in (1, 2) for n in (1, 2, 3, 4, "Master"))
+                   + tuple(f"FX{u}-1On.{x}" for u in (1, 2) for x in _FX_LAMPS))
 _WANTED = {n: False for n in DECK_CONTROLS} | {n: True for n in GLOBAL_CONTROLS}      # nombre → es general
 # Sin estos en los cuatro decks, lo encontrado no es la lista de controles
 _ESSENTIAL = ("@PlayStatus", "@TempoPercentage", "Sync", "Master")
@@ -339,24 +353,46 @@ def deck_controls(controls: dict[tuple[str, int], Control], deck: int) -> DeckCo
         pad_fx=_pad(controls, PAD_FX, deck))
 
 
+def fx_slots(controls: dict[tuple[str, int], Control]) -> tuple[FxSlot, ...] | None:
+    """Los tres efectos de FX1 y los tres de FX2: cuál es cada uno, si está encendido y en qué canales."""
+    get = lambda name: controls.get((name, 0))           # noqa: E731
+    out = []
+    for u, s in FX_SLOTS:
+        on = get(f"FX{u}-{s}On")
+        if on is None or on.lit is None:
+            continue
+        chosen, beat, level = get(f"@FX{u}-{s}Select"), get(f"@FX{u}-{s}Beat"), get(f"FX{u}-{s}")
+        fx = None if chosen is None else FX_NAMES.get(chosen.value, f"#{chosen.value}")
+        if s == 1 and on.lit:                            # el primero enciende además una luz con su nombre
+            lamps = [n for x, n in _FX_LAMPS.items() if (c := get(f"FX{u}-1On.{x}")) is not None and c.lit]
+            if len(lamps) == 1:
+                fx = lamps[0]
+        assigned = {n for n in (1, 2, 3, 4, "Master") if (c := get(f"FX{u}Assign{n}")) is not None and c.lit}
+        out.append(FxSlot(u, s, on.lit, fx, FX_BEATS.get(beat.value) if beat is not None else None,
+                          round(level.value / 127.0, 3) if level is not None and level.value <= 127 else None,
+                          tuple(n for n in (1, 2, 3, 4) if n in assigned), "Master" in assigned))
+    return tuple(out) or None
+
+
 def apply_controls(res, controls: dict[tuple[str, int], Control]):
-    """Añade los controles a una lectura (`ReadResult`). Lo que ya da la tabla de offsets no se cambia."""
+    """Añade los controles a una lectura (`ReadResult`). Lo que ya da la tabla de offsets no se cambia, salvo el
+    Beat FX cuando el encendido es otro de los seis: la tabla solo conoce el primero."""
     if not controls:
         return res
-    fx_on = controls.get(("FX1-1On", 0))
+    slots = fx_slots(controls)
+    on = [s for s in slots or () if s.on and (s.decks or s.master)]
+    known = any(s.decks or s.master for s in slots or ())        # se sabe en qué canales está cada unidad
     decks = []
     for d in res.decks:
-        c = deck_controls(controls, d.deck)
-        extra: dict = {"controls": c}
-        if d.beat_fx_on is None and fx_on is not None and fx_on.lit is not None:
-            assign = controls.get((f"FX1Assign{d.deck}", 0))
-            if assign is not None and assign.lit is not None:
-                extra["beat_fx_on"] = fx_on.lit and assign.lit
+        extra: dict = {"controls": deck_controls(controls, d.deck)}
+        if known:
+            extra["beat_fx_on"] = any(d.deck in s.decks for s in on)
         decks.append(d.with_(**extra))
-    mixer = res.mixer
-    level = controls.get(("FX1-1", 0))
-    if mixer.beat_fx_on is None and fx_on is not None and fx_on.lit is not None:
-        mixer = replace(mixer, beat_fx_on=fx_on.lit)
-    if mixer.beat_fx_level is None and level is not None and level.value <= 127:
-        mixer = replace(mixer, beat_fx_level=round(level.value / 127.0, 3))
+    mixer = replace(res.mixer, fx_slots=slots)
+    if known:
+        mixer = replace(mixer, beat_fx_on=bool(on))
+    if on:
+        mixer = replace(mixer, beat_fx_type=on[0].fx, beat_fx_beat=on[0].beat, beat_fx_level=on[0].level)
+    elif slots and mixer.beat_fx_level is None:
+        mixer = replace(mixer, beat_fx_level=slots[0].level)
     return replace(res, decks=tuple(decks), mixer=mixer)

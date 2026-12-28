@@ -9,7 +9,7 @@ import pytest
 
 from rkbx_practice.config import AppConfig, SessionConfig
 from rkbx_practice.detection import JumpDetector
-from rkbx_practice.events import JumpEvent, PadFxEvent, TrackLoaded, TransitionEvent
+from rkbx_practice.events import BeatFxEvent, ButtonEvent, JumpEvent, PadFxEvent, TrackLoaded, TransitionEvent
 from rkbx_practice.history.recorder import SessionRecorder, summarize
 from rkbx_practice.library.camelot import parse_key
 from rkbx_practice.library.memory_library import InMemoryLibrary
@@ -153,7 +153,8 @@ def test_beat_fx_from_the_list_only_fills_what_is_missing():
     out = apply_controls(res(DeckState(1), DeckState(2)), controls)
     assert out.mixer.beat_fx_on is True and out.mixer.beat_fx_level == pytest.approx(0.504)
     assert [d.beat_fx_on for d in out.decks] == [True, False]
-    kept = apply_controls(res(DeckState(1, beat_fx_on=False), mixer=MixerState(beat_fx_level=0.2)), controls)
+    off = {**controls, ("FX1-1On", 0): Control(1, 0, 0, 1)}
+    kept = apply_controls(res(DeckState(1), mixer=MixerState(beat_fx_level=0.2)), off)
     assert kept.decks[0].beat_fx_on is False and kept.mixer.beat_fx_level == 0.2
     assert apply_controls(kept, {}) is kept
 
@@ -318,3 +319,113 @@ def test_published_table_has_a_valid_block():
     from rkbx_practice.memory.offset_store import find_controls as fc
     table = OffsetTable.from_dict(json.loads(open("data/offsets/7.3.0.json", encoding="utf-8").read()))
     assert ControlsLayout.from_dict(fc(None, table, "7.3.0")).number == 0x9C
+
+
+# --- FX1 y FX2, y los botones ----------------------------------------------------
+T0 = datetime(2026, 12, 28, 20, 0, 0)
+ON, OFF = Control(0, 0, 0, 1), Control(1, 0, 0, 1)
+
+
+def fx_controls(on=(), units=None, beats=5):
+    """Como en Rekordbox 7.3.0: FX1 = Echo, Delay, Spiral en los decks 1 y 3; FX2 = Echo, Rev Roll, Noise en la salida."""
+    out = {}
+    for name, fx in zip(("FX1-1", "FX1-2", "FX1-3", "FX2-1", "FX2-2", "FX2-3"), (1, 0, 3, 1, 12, 18)):
+        out[f"{name}On", 0] = ON if name in on else OFF
+        out[name, 0] = Control(1, 62, 0, 1)
+        out[f"@{name}Select", 0], out[f"@{name}Beat", 0] = Control(1, fx, 0, 1), Control(1, beats, 0, 1)
+    for unit, where in (units or {1: (1, 3), 2: ("Master",)}).items():
+        for n in (1, 2, 3, 4, "Master"):
+            out[f"FX{unit}Assign{n}", 0] = ON if n in where else OFF
+    return out
+
+
+def test_the_six_effects_are_read():
+    out = apply_controls(res(DeckState(1), DeckState(2), mixer=MixerState(beat_fx_type="Echo", beat_fx_level=0.9)),
+                         fx_controls(on=("FX1-3", "FX2-2")))
+    slots = {s.name: s for s in out.mixer.fx_slots}
+    assert [s.fx for s in out.mixer.fx_slots] == ["Echo", "Delay", "Spiral", "Echo", "Rev Roll", "Noise"]
+    assert [n for n, s in slots.items() if s.on] == ["FX1-3", "FX2-2"]
+    assert slots["FX1-3"].decks == (1, 3) and slots["FX1-3"].beat == "1" and slots["FX2-2"].master
+    # lo de siempre dice el que está encendido, no el primero
+    assert out.mixer.beat_fx_type == "Spiral" and out.mixer.beat_fx_level == pytest.approx(0.488)
+    assert [d.beat_fx_on for d in out.decks] == [True, False]
+
+
+def play_fx(steps):
+    pipe, out, t = LivePipeline(AppConfig()), [], 0.0
+    for secs, controls in steps:
+        for _ in range(int(secs / 0.02)):
+            decks = [DeckState(n, track_id=str(n), track_path=f"p{n}", bpm=128.0, position_s=t, fader=1.0, playing=n < 3)
+                     for n in (1, 2, 3)]
+            r = apply_controls(res(*decks), controls)
+            out += pipe.process(LiveSnapshot(t, T0 + timedelta(seconds=t), r.decks, r.mixer))
+            t += 0.02
+    return [e for e in out + pipe.flush() if isinstance(e, BeatFxEvent)]
+
+
+def test_one_event_for_each_effect_that_is_on():
+    evs = play_fx([(1, fx_controls()), (2, fx_controls(on=("FX1-2",))), (2, fx_controls(on=("FX1-2", "FX2-2"))),
+                   (1, fx_controls())])
+    got = sorted((e.slot, e.fx, e.channel, e.deck, round(e.duration_s)) for e in evs)
+    assert got == [("FX1-2", "Delay", "1", 1, 4), ("FX2-2", "Rev Roll", "MASTER", None, 2)]      # el deck 3 no suena
+    # encendido, pero en ningún canal: no se oye
+    assert play_fx([(2, fx_controls(on=("FX1-1",), units={1: (), 2: (2,)}))]) == []
+
+
+def press(steps):
+    """steps: (segundos, {deck: controles}) → pulsaciones."""
+    pipe, out, t = LivePipeline(AppConfig()), [], 0.0
+    for secs, by_deck in steps:
+        for _ in range(int(round(secs / 0.02))):
+            decks = tuple(DeckState(n, track_id=str(n), bpm=128.0, position_s=t,
+                                    fader=1.0, controls=c) for n, c in by_deck.items())
+            out += pipe.process(LiveSnapshot(t, T0 + timedelta(seconds=t), decks))
+            t += 0.02
+    return [(e.deck, e.button, e.on, round(e.t)) for e in out + pipe.flush() if isinstance(e, ButtonEvent)]
+
+
+def buttons(**kw):
+    return DeckControls(**{**dict(status=1, sync=False, key_sync=False, master=False, master_tempo=False, slip=False,
+                                  quantize=True, phones=False), **kw})
+
+
+def test_buttons_count_when_pressed_not_while_on():
+    a, b = buttons(master=True), buttons()
+    assert press([(3, {1: a, 2: b})]) == []                      # QUANTIZE y MASTER ya estaban puestos
+    got = press([(2, {1: a, 2: b}), (3, {1: a, 2: buttons(sync=True)}), (2, {1: buttons(), 2: buttons(sync=True, master=True)}),
+                 (2, {1: buttons(quantize=False), 2: buttons(master=True)})])
+    assert got == [(2, "sync", True, 2), (2, "master", True, 5), (1, "quantize", False, 7), (2, "sync", False, 7)]
+
+
+def test_buttons_that_change_by_themselves_do_not_count():
+    a, b = buttons(master=True), buttons()
+    # al parar el deck master, Rekordbox pasa el MASTER al otro
+    assert press([(2, {1: a, 2: b}), (0.1, {1: buttons(status=2, master=True), 2: b}),
+                  (2, {1: buttons(status=2), 2: buttons(master=True)})]) == []
+    # al vaciar un deck o cargar otro tema, los botones se colocan solos
+    empty = buttons(status=0, quantize=False)
+    assert press([(2, {1: a, 2: b}), (1, {1: a, 2: empty}), (2, {1: a, 2: buttons(sync=True, slip=True)})]) == []
+    # sin controladora no se sabe cómo están; al conectarla no se ha pulsado nada
+    assert press([(2, {1: DeckControls(status=1)}), (2, {1: buttons(phones=True)})]) == []
+
+
+def test_session_keeps_effects_and_buttons(tmp_path):
+    rec = SessionRecorder(tmp_path, library(), SessionConfig(), decks=2)
+    rec.start("x")
+    t0 = rec.mixer.started
+    at = lambda s: t0 + timedelta(seconds=s)      # noqa: E731
+    for i in range(100):
+        r = apply_controls(res(*(DeckState(n, track_id=str(n), track_path=f"p{n}", fader=1.0) for n in (1, 2))),
+                           fx_controls(on=("FX2-2",) if i > 50 else ()))
+        rec.sample(LiveSnapshot(i * 0.1, at(i * 0.1), r.decks, r.mixer))
+    rec.handle([BeatFxEvent("Rev Roll", ("4",), "MASTER", None, None, 0.5, at(5), at(9), 5.0, 9.0, slot="FX2-2"),
+                ButtonEvent(1, "1", "slip", True, at(3), 3.0)])
+    data = json.loads(rec.stop().read_text(encoding="utf-8"))
+    mix = json.loads((tmp_path / data["mixer_file"]).read_text(encoding="utf-8"))
+    assert data["beat_fx"][0]["slot"] == "FX2-2" and data["buttons"][0]["button"] == "slip" and data["buttons"][0]["on"]
+    assert [c for c in mix["columns"] if c.startswith("FX")] == ["FX2-2_level"]                  # solo los usados
+    assert all(len(s) == len(mix["columns"]) for s in mix["samples"])
+    row = mix["samples"][-1]
+    assert row[mix["columns"].index("FX2-2_level")] == pytest.approx(0.488) and row[mix["columns"].index("fx_on")] == 1
+    text = summarize(data)
+    assert "FX2-2  Rev Roll" in text and "deck 1  SLIP  encendido" in text

@@ -104,6 +104,7 @@ class BeatFxEvent:
     t_start: float
     t_end: float
     deck_guessed: bool = False     # sin canal: deck que más sonaba (supuesto)
+    slot: str | None = None        # "FX1-2": cuál de los seis de Rekordbox; None = no se sabe
 
     @property
     def duration_s(self) -> float:
@@ -157,5 +158,16 @@ class JumpEvent:
     t: float
 
 
+@dataclass(frozen=True)
+class ButtonEvent:
+    """Un botón del deck que se enciende o se apaga."""
+    deck: int
+    track_id: str | None
+    button: str                    # campo de `DeckControls`: "sync", "master", "slip"…
+    on: bool
+    at: datetime
+    t: float
+
+
 LiveEvent = (TrackLoaded | TransitionEvent | CutBurst | BassSwap | LoopEvent | BeatFxEvent | ColorFxEvent
-             | JumpEvent | PadFxEvent)
+             | JumpEvent | PadFxEvent | ButtonEvent)

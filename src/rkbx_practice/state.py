@@ -57,6 +57,23 @@ class DeckState:
 
 
 @dataclass(frozen=True)
+class FxSlot:
+    """Uno de los efectos de Rekordbox: FX1 y FX2, con tres cada una."""
+    unit: int                          # 1 o 2
+    slot: int                          # 1, 2 o 3
+    on: bool
+    fx: str | None = None              # "Echo", "Rev Roll"… ("#n" si no se conoce)
+    beat: str | None = None
+    level: float | None = None         # 0..1
+    decks: tuple[int, ...] = ()        # canales donde está puesta su unidad
+    master: bool = False               # … o en la salida (botón M)
+
+    @property
+    def name(self) -> str:
+        return f"FX{self.unit}-{self.slot}"
+
+
+@dataclass(frozen=True)
 class MixerState:
     crossfader: float | None = None    # 0 = lado A, 1 = lado B
     # Efectos de la controladora (opcionales: solo si hay offsets para ellos)
@@ -66,6 +83,7 @@ class MixerState:
     beat_fx_beat: str | None = None    # "1/2", "1"… (o el número de beats)
     beat_fx_level: float | None = None  # 0..1 knob LEVEL/DEPTH
     beat_fx_channel: str | None = None  # "1", "2", "MASTER"…
+    fx_slots: tuple[FxSlot, ...] | None = None   # los seis de Rekordbox (memory/controls.py); None = no se saben
 
 
 @dataclass(frozen=True)

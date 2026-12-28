@@ -233,6 +233,29 @@ class LiveMixer(QWidget):
         self._text(p, QRectF(r.left(), y + s + 2, r.width(), 13 * z), " · ".join(x for x in parts if x), min(8.0, 7 * z), "TEXT_DIM",
                    align=Qt.AlignLeft | Qt.AlignVCenter)
 
+    def _fx_units(self, p: QPainter, r: QRectF, slots: dict) -> QRectF:
+        """FX1 y FX2 con sus tres efectos cada una: encendidos en magenta los que están puestos."""
+        h, gap = 25.0, 3.0
+        for i, unit in enumerate((1, 2)):
+            y = r.top() + i * (h + gap)
+            own = [s for (u, _), s in slots.items() if u == unit]
+            where = "+".join([*map(str, own[0].decks), *(["M"] if own[0].master else [])]) if own else ""
+            self._text(p, QRectF(r.left(), y, 34, 13), f"FX{unit}", 7.5, "TEXT", True, True)
+            self._text(p, QRectF(r.left(), y + 12, 34, 11), where or "—", 6.5, "TEXT_DIM", mono=True)
+            w = (r.width() - 36) / 3
+            for k in (1, 2, 3):
+                s, box = slots.get((unit, k)), QRectF(r.left() + 36 + (k - 1) * w, y, w - gap, h)
+                on = s is not None and s.on
+                p.setPen(QPen(_c("#FF2BD6" if on else "BORDER"), 1))
+                p.setBrush(_c("#FF2BD6", 70) if on else _c("BG"))
+                p.drawRoundedRect(box, 5, 5)
+                if s is None:
+                    continue
+                more = " · ".join(x for x in (s.beat, None if s.level is None else f"{s.level * 100:.0f} %") if x)
+                self._text(p, QRectF(box.left(), y + 1, box.width(), 13), (s.fx or "?").upper(), 7, "TEXT" if on else "TEXT_DIM", on)
+                self._text(p, QRectF(box.left(), y + 12, box.width(), 11), more, 6.5, "TEXT" if on else "TEXT_DIM", mono=True)
+        return QRectF(r.left(), r.top(), r.width(), 2 * h + gap)
+
     def _mixer(self, p: QPainter, r: QRectF) -> None:
         p.setPen(QPen(_c("BORDER"), 1))
         p.setBrush(_c("PANEL_2"))
@@ -244,20 +267,24 @@ class LiveMixer(QWidget):
         # Beat FX arriba
         fx_h = 30
         fx = QRectF(r.left() + 6, r.top() + 6, r.width() - 12, fx_h)
-        p.setPen(QPen(_c("BORDER"), 1))
-        on = g.get("beat_fx_on", MISSING) is True or any(self._val(n, "fx_on") is True for n in order)
-        p.setBrush(_c("#FF2BD6", 50) if on else _c("BG"))
-        p.drawRoundedRect(fx, 6, 6)
-        parts = []
-        for f in ("beat_fx_type", "beat_fx_beat"):
-            v = g.get(f, MISSING)
-            if v is not MISSING:
-                parts.append("✗" if v is ERROR else str(v if v is not None else "—"))
-        lv = _num(g.get("beat_fx_level", MISSING))
-        if lv is not None:
-            parts.append(f"{lv * 100:.0f} %")
-        self._text(p, fx, ("BEAT FX " + ("ON" if on else "OFF") + ("  ·  " + "  ·  ".join(parts) if parts else "")),
-                   7.5, "#FF2BD6" if on else "TEXT_DIM", True, True)
+        slots = {(s.unit, s.slot): s for s in g.get("fx_slots") or ()}
+        if slots:
+            fx = self._fx_units(p, fx, slots)
+        else:
+            p.setPen(QPen(_c("BORDER"), 1))
+            on = g.get("beat_fx_on", MISSING) is True or any(self._val(n, "fx_on") is True for n in order)
+            p.setBrush(_c("#FF2BD6", 50) if on else _c("BG"))
+            p.drawRoundedRect(fx, 6, 6)
+            parts = []
+            for f in ("beat_fx_type", "beat_fx_beat"):
+                v = g.get(f, MISSING)
+                if v is not MISSING:
+                    parts.append("✗" if v is ERROR else str(v if v is not None else "—"))
+            lv = _num(g.get("beat_fx_level", MISSING))
+            if lv is not None:
+                parts.append(f"{lv * 100:.0f} %")
+            self._text(p, fx, ("BEAT FX " + ("ON" if on else "OFF") + ("  ·  " + "  ·  ".join(parts) if parts else "")),
+                       7.5, "#FF2BD6" if on else "TEXT_DIM", True, True)
         # canales
         top = fx.bottom() + 6
         xf_h = 34

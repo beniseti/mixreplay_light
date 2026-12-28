@@ -36,7 +36,7 @@ def _session(folder, decks, sound=False, **extra):
         "started_at": START + "00", "ended_at": START + "40", "name": "Mesa", "source": None, "mixer_file": f"{STEM}.mix.json",
         "tracks": [{**track, "id": str(n), "title": f"Tema {n}", "deck": n} for n in (1, 2)],
         "transitions": [], "fader_cuts": [], "bass_swaps": [], "loops": [], "color_fx": [],
-        "beat_fx": [{"start": START + "10", "end": START + "30", "duration_s": 20, "fx": "Echo", "beats": ["1/2"], "channel": "1",
+        "beat_fx": extra.get("beat_fx") or [{"start": START + "10", "end": START + "30", "duration_s": 20, "fx": "Echo", "beats": ["1/2"], "channel": "1",
                      "deck": 1, "level_max": .8}],
         "audio": {"file": f"{STEM}.wav", "peaks_file": f"{STEM}.peaks", "peaks_per_s": 20, "duration_s": 40.0,
                   "started_at": START + "00"} if sound else None}), encoding="utf-8")
@@ -331,6 +331,28 @@ def test_jumps_and_pads_are_shown_and_still_fit(pages):
     assert page.evaluate(OUTSIDE) == []
     page.uncheck("#lg-jump input")
     assert "Hot cue 3" not in page.inner_text("#events")
+
+
+def test_every_active_effect_is_shown_and_buttons_only_when_pressed(pages):
+    """Pedido del usuario: los seis efectos de FX1 y FX2, y los botones como evento, no fijos."""
+    fx = lambda slot, name, a, b, deck: {"start": START + a, "end": START + b, "duration_s": int(b) - int(a), "fx": name, "slot": slot,      # noqa: E731
+                                         "beats": ["1/2"], "channel": str(deck), "deck": deck, "track_id": str(deck), "level_max": .5}
+    page = pages(2, 1366, 650, beat_fx=[fx("FX1-1", "Echo", "05", "09", 1), fx("FX1-3", "Spiral", "16", "26", 1), fx("FX2-2", "Rev Roll", "18", "24", 1)],
+                 buttons=[{"at": START + "12", "deck": 2, "track_id": "2", "button": "sync", "on": True},
+                          {"at": START + "14", "deck": 1, "track_id": "1", "button": "master", "on": True}])
+    text = page.inner_text("#events")
+    assert "FX1-3 Spiral" in text and "FX2-2 Rev Roll" in text and "SYNC encendido · deck 2" in text and "MASTER · deck 1" in text
+    now = page.inner_text("#nowfx")                                        # segundo 20: suenan los dos a la vez
+    assert "FX1-3 Spiral" in now and "FX2-2 Rev Roll" in now and "FX1-1" not in now and "SYNC" not in now
+    assert page.evaluate("events.filter((e) => e.kind === 'beatfx').map((e) => e.line)") == [0, 0, 1]
+    tags = "[...document.querySelectorAll('#booth .deck .tags')].map((e) => [...e.children].map((b) => b.textContent))"
+    assert page.evaluate(tags)[0][:2] == ["FX1-3 Spiral", "FX2-2 Rev Roll"]
+    page.wait_for_timeout(400)
+    assert page.evaluate(OUTSIDE) == []
+    at = lambda t: page.evaluate("(t) => { seek(t); return $('nowfx').innerText + '|' + document.querySelector('#booth').innerText; }", t)     # noqa: E731
+    assert "SYNC" not in at(11) and "SYNC encendido · deck 2" in at(12.5) and "SYNC" not in at(15.8)
+    page.uncheck("#lg-button input")
+    assert "SYNC" not in page.inner_text("#events")
 
 
 def test_the_waveform_is_one_row_per_deck_with_each_song(pages):

@@ -16,9 +16,12 @@ por el nombre de la clase; si los valores salen imposibles, no se usa nada y tod
 - **Saltos** (`detection/jumps.py`): hot cue con su pad, beat jump con lo que saltó, botón CUE o a mano. Solo los de un deck que se está
   oyendo; las vueltas de un loop no cuentan.
 - **Pad FX**: pad y duración, sin el nombre del efecto.
-- **Beat FX**: ON y LEVEL salen de aquí cuando la tabla no los tiene.
+- **Beat FX**: los seis efectos de Rekordbox (FX1 y FX2, con tres cada una): cuál es, beats, nivel, si está encendido y en qué
+  canales o en la salida. Cada uno que se enciende es un intervalo de la sesión (`slot`: «FX1-3»), también si suenan varios a la vez.
+- **Botones**: cada vez que se pulsa SYNC, KEY SYNC, MASTER, MASTER TEMPO, SLIP, QUANTIZE o el CUE de cascos (`detection/buttons.py`,
+  lista `buttons` de la sesión). No cuenta lo que cambia solo al cargar un tema, al conectar la controladora o al parar el deck master.
 
-Slip, Quantize, Master Tempo, Key Sync, Master y Play se leen, pero todavía no se enseñan.
+En «Probar» de la calibración se ve el estado de todos; en la revisión de una sesión, los botones salen solo cuando se pulsan.
 
 ## Lo importante
 
@@ -74,6 +77,9 @@ Tres temas, contrastados con una copia de `master.db`. «Luz» es +0x94; lo dem�
 | `GetLoopActive` (luz), `@LoopInTime`, `@LoopOutTime` | Loop puesto, inicio y fin en ms | 1.500 ms = 4 beats a 160 BPM; se mueve con el beat jump |
 | `HeadphoneCue` (luz) | Preescucha del canal | Encender y apagar |
 | `FX1-1On` (luz), `FX1-1` | Beat FX encendido y mando LEVEL (0-127) | **Sustituye a `beat_fx_level`**, que ya no se lee |
+| `FX1-1On`…`FX2-3On` (luz), `FX1-1`…`FX2-3` | Los seis efectos: encendido y nivel | Leídos los seis; con los mismos efectos que guarda `FxUnitSettings7.xml` |
+| `@FX1-1Select`…, `@FX1-1Beat`… | Qué efecto es y sus beats, por número | Números: `FX_NAMES` y `FX_BEATS` de `memory/controls.py`. Los nombres salen de la función de `rekordbox.exe` 7.3.0 que los asigna; de los beats faltan algunos números (65 y 51, vistos en Spiral y Noise) |
+| `FX1Assign1`…`4`, `FX1AssignMaster` (luz), igual en FX2 | En qué canales está puesta cada unidad | Leído: FX1 en los decks 1 y 3, FX2 en la salida |
 | `PAD1_PadFx1`… | Pad FX mantenido (9) o suelto (73) | Un pad, 2,8 s |
 
 **Tono que suena.** El número es 2 por semitono (16 = Em, 18 = Fm; solo probado con tonos menores). Un tema en 9A a +4,3 % suena en 4A;

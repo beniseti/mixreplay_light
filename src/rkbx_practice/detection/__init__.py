@@ -1,6 +1,7 @@
 """Detecciones: transiciones, fader cuts, bass swaps, loops y efectos."""
 
 from .bass_swap import BassSwapDetector
+from .buttons import ButtonDetector
 from .cuts import FaderCutDetector
 from .effects import EffectsDetector
 from .jumps import JumpDetector
@@ -10,6 +11,6 @@ from .transitions import TransitionDetector
 from .volume import LeadDeckTracker, crossfader_factor, effective_volume
 
 __all__ = [
-    "BassSwapDetector", "FaderCutDetector", "EffectsDetector", "JumpDetector", "LoopDetector", "DeckFrame", "Frame", "build_frame",
+    "BassSwapDetector", "ButtonDetector", "FaderCutDetector", "EffectsDetector", "JumpDetector", "LoopDetector", "DeckFrame", "Frame", "build_frame",
     "TransitionDetector", "LeadDeckTracker", "crossfader_factor", "effective_volume",
 ]

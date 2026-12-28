@@ -30,6 +30,8 @@ JUMP_S = 0.15
 GLOBALS = (("fx_on", "beat_fx_on"), ("fx_level", "beat_fx_level"))
 # Botones de cada deck (state.DeckControls), al final de la fila; sin ningún dato, no se guardan
 CONTROLS = (("shift", "key_shift"), ("sync", "sync"), ("phones", "phones"))
+# Nivel de cada efecto de FX1 y FX2 mientras está encendido (state.FxSlot), detrás de los botones
+FX_SLOTS = tuple(f"FX{u}-{s}" for u in (1, 2) for s in (1, 2, 3))
 
 
 class MixerLog:
@@ -55,7 +57,8 @@ class MixerLog:
     def columns(self) -> list[str]:
         return (["t"] + [f"d{n}_{SHORT[f]}" for n in range(1, self.decks + 1) for f in FIELDS]
                 + [name for name, _ in GLOBALS]
-                + [f"d{n}_{name}" for n in range(1, self.decks + 1) for name, _ in CONTROLS])
+                + [f"d{n}_{name}" for n in range(1, self.decks + 1) for name, _ in CONTROLS]
+                + [f"{name}_level" for name in FX_SLOTS])
 
     def column(self, name: str) -> list[tuple[float, float | None]]:
         """(t, valor) de una columna en todas las muestras."""
@@ -77,7 +80,7 @@ class MixerLog:
         mixer = getattr(snapshot, "mixer", None)
         for _, attr in GLOBALS:
             v = getattr(mixer, attr, None)
-            if attr == "beat_fx_on" and snapshot.decks and any(
+            if attr == "beat_fx_on" and getattr(mixer, "fx_slots", None) is None and any(
                     getattr(d, "beat_fx_on", None) is not None for d in snapshot.decks):
                 v = any(getattr(d, "beat_fx_on", None) for d in snapshot.decks)   # ON por canal
             row.append(None if v is None else (int(bool(v)) if attr == "beat_fx_on" else round(float(v), 3)))
@@ -86,6 +89,8 @@ class MixerLog:
             for _, attr in CONTROLS:
                 v = getattr(c, attr, None)
                 row.append(None if v is None else int(v))
+        slots = {s.name: s for s in getattr(mixer, "fx_slots", None) or ()}
+        row += [slots[name].level if name in slots and slots[name].on else None for name in FX_SLOTS]
         return row
 
     def _changed(self, row: list, dt: float = 0.0) -> bool:
@@ -125,9 +130,10 @@ class MixerLog:
 
     def to_dict(self) -> dict:
         columns, samples = self.columns, self.samples
-        base = len(columns) - self.decks * len(CONTROLS)
-        if all(v is None for s in samples for v in s[base:]):
-            columns, samples = columns[:base], [s[:base] for s in samples]
+        base = 1 + self.decks * len(FIELDS) + len(GLOBALS)
+        keep = [i for i in range(len(columns)) if i < base or any(s[i] is not None for s in samples)]
+        if len(keep) < len(columns):
+            columns, samples = [columns[i] for i in keep], [[s[i] for i in keep] for s in samples]
         out = {"format_version": 3, "started_at": self.started.isoformat(timespec="milliseconds"),
                "decks": self.decks, "columns": columns, "samples": samples}
         if self.initial:

@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Callable
 
 from ..config import SessionConfig
-from ..events import (BassSwap, BeatFxEvent, ColorFxEvent, CutBurst, JumpEvent, LiveEvent, LoopEvent,
+from ..events import (BassSwap, BeatFxEvent, ButtonEvent, ColorFxEvent, CutBurst, JumpEvent, LiveEvent, LoopEvent,
                       PadFxEvent, TrackLoaded, TransitionEvent)
 from ..library.camelot import Camelot, parse_key
 from ..library.memory_library import InMemoryLibrary
@@ -96,6 +96,7 @@ class SessionRecorder:
                 "color_fx": [],
                 "pad_fx": [],
                 "jumps": [],
+                "buttons": [],
                 "audio": None,
             }
         return self.stem
@@ -189,7 +190,7 @@ class SessionRecorder:
             if self._data is None:
                 return {}
             return {k: len(self._data[k]) for k in ("tracks", "transitions", "fader_cuts", "bass_swaps",
-                                                    "loops", "beat_fx", "color_fx", "pad_fx", "jumps")}
+                                                    "loops", "beat_fx", "color_fx", "pad_fx", "jumps", "buttons")}
 
     # ------------------------------------------------------------------
     def _track_info(self, track_id: str | None) -> dict:
@@ -259,6 +260,9 @@ class SessionRecorder:
         elif isinstance(ev, JumpEvent):
             d["jumps"].append({"at": _iso(ev.at), "deck": ev.deck, "track_id": ev.track_id, "kind": ev.kind,
                                "pad": ev.pad, "beats": ev.beats, "from_s": ev.from_s, "to_s": ev.to_s})
+        elif isinstance(ev, ButtonEvent):
+            d["buttons"].append({"at": _iso(ev.at), "deck": ev.deck, "track_id": ev.track_id, "button": ev.button,
+                                 "on": ev.on})
         if (isinstance(ev, (LoopEvent, BeatFxEvent, ColorFxEvent, PadFxEvent))
                 and ev.start < self._started_dt() < ev.end):
             # ya estaba puesto al empezar a grabar (visto en real: Beat FX 15 s antes del inicio)
@@ -273,7 +277,7 @@ class SessionRecorder:
         elif isinstance(ev, BeatFxEvent):
             d["beat_fx"].append({
                 "start": _iso(ev.start), "end": _iso(ev.end), "duration_s": round(ev.duration_s, 3),
-                "fx": ev.fx, "beats": list(ev.beats), "channel": ev.channel, "deck": ev.deck,
+                "fx": ev.fx, "slot": ev.slot, "beats": list(ev.beats), "channel": ev.channel, "deck": ev.deck,
                 "deck_guessed": ev.deck_guessed, "track_id": ev.track_id,
                 "level_max": None if ev.level_max is None else round(ev.level_max, 3),
             })
@@ -343,7 +347,8 @@ def _cut_after(data: dict, end_iso: str) -> None:
     data["bass_swaps"] = [b for b in data["bass_swaps"] if b["at"] <= end_iso]
     for key in ("loops", "beat_fx", "color_fx", "pad_fx"):
         data[key] = [x for x in data.get(key, []) if x["start"] <= end_iso]
-    data["jumps"] = [j for j in data.get("jumps", []) if j["at"] <= end_iso]
+    for key in ("jumps", "buttons"):
+        data[key] = [j for j in data.get(key, []) if j["at"] <= end_iso]
 
 
 def _camelot(code: str) -> Camelot:
@@ -534,7 +539,7 @@ def summarize(data: dict) -> str:
         for fx in bfx:
             beats = ", ".join(fx.get("beats") or []) or "?"
             lvl = f"  nivel máx. {round(fx['level_max'] * 100)} %" if fx.get("level_max") is not None else ""
-            lines.append(f"  {fx['start'][11:19]}  {fx.get('fx') or '?'}  beat {beats}  "
+            lines.append(f"  {fx['start'][11:19]}  {fx.get('slot') + '  ' if fx.get('slot') else ''}{fx.get('fx') or '?'}  beat {beats}  "
                          f"canal {fx.get('channel') or '?'}  {fx['duration_s']:.1f} s{lvl}")
     cfx = data.get("color_fx", [])
     if cfx:
@@ -555,7 +560,16 @@ def summarize(data: dict) -> str:
         lines += [f"  {j['at'][11:19]}  deck {j['deck']}  {names.get(j['kind'], j['kind'])}"
                   + (f" {j['pad']}" if j["kind"] == "hot_cue" and j.get("pad") else "") + f"  {j['beats']:+g} beats"
                   for j in jumps]
+    buttons = data.get("buttons", [])
+    if buttons:
+        lines.append(f"Botones: {len(buttons)}")
+        lines += [f"  {b['at'][11:19]}  deck {b['deck']}  {BUTTON_NAMES.get(b['button'], b['button'])}"
+                  + ("" if b["button"] == "master" else "  encendido" if b["on"] else "  apagado") for b in buttons]
     return "\n".join(lines)
+
+
+BUTTON_NAMES = {"sync": "SYNC", "key_sync": "KEY SYNC", "master": "MASTER", "master_tempo": "MASTER TEMPO",
+                "slip": "SLIP", "quantize": "QUANTIZE", "phones": "CUE de cascos"}
 
 
 def _fmt_beats(b) -> str:

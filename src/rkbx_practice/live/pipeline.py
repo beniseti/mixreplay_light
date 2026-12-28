@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Callable
 
 from ..config import AppConfig
-from ..detection import (BassSwapDetector, EffectsDetector, FaderCutDetector, JumpDetector,
+from ..detection import (BassSwapDetector, ButtonDetector, EffectsDetector, FaderCutDetector, JumpDetector,
                          LoopDetector, TransitionDetector, build_frame)
 from ..detection.frame import Frame
 from ..events import LiveEvent, TrackLoaded
@@ -34,6 +34,7 @@ class LivePipeline:
         self.loops = LoopDetector(self.cfg.detection)
         self.effects = EffectsDetector(self.cfg.detection)
         self.jumps = JumpDetector(self.cfg.detection, self.cfg.mixer)
+        self.buttons = ButtonDetector()
         self.last_frame: Frame | None = None
         self.last_snapshot: LiveSnapshot | None = None
 
@@ -69,6 +70,7 @@ class LivePipeline:
         events += self.loops.update(snap)
         events += self.effects.update(snap)
         events += self.jumps.update(snap)
+        events += self.buttons.update(snap)
         self.last_frame = frame
         self.last_snapshot = snap
         return events
@@ -81,4 +83,5 @@ class LivePipeline:
         events += self.loops.flush(self.last_snapshot)
         events += self.effects.flush()
         events += self.jumps.flush()
+        events += self.buttons.flush()
         return events

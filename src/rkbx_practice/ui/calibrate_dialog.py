@@ -77,6 +77,8 @@ CONTROL_ROWS = [("status", "Estado del deck"), ("tempo_pct", "Tempo"), ("key_shi
                 ("slip", "SLIP"), ("quantize", "QUANTIZE"), ("phones", "Cascos (CUE del canal)"), ("loop", "Loop puesto"),
                 ("cue_s", "Punto CUE"), ("near_hot_cue", "Hot cue anterior más cercano"), ("jump_pad", "Pad de beat jump pulsado"),
                 ("pad_fx", "Pad de Pad FX pulsado")]
+# Los seis efectos de Rekordbox (`MixerState.fx_slots`), de la misma lista
+FX_ROWS = [f"FX{u}-{s}" for u in (1, 2) for s in (1, 2, 3)]
 PERCENT_FIELDS = {"fader", "eq_high", "eq_mid", "eq_low", "gain", "color_fx", "crossfader",
                   "beat_fx_level"}
 
@@ -1282,14 +1284,15 @@ class CalibrateDialog(QDialog):
         self._probe_rows = rows
         self._probe_grows = grows
         self._probe_crows = crows
+        self._probe_frows = FX_ROWS if crows else []
         t = self.probe_table
         cols = [tr("Deck {n}", n=n) for n in range(1, decks + 1)]
         t.clear()
         t.setColumnCount(len(cols))
         t.setHorizontalHeaderLabels(cols)
-        t.setRowCount(len(rows) + len(crows) + len(grows))
+        t.setRowCount(len(rows) + len(crows) + len(grows) + len(self._probe_frows))
         t.setVerticalHeaderLabels([tr(label) for _f, _a, label in rows] + [tr(label) for _f, label in crows]
-                                  + [tr(label) for _f, label in grows])
+                                  + [tr(label) for _f, label in grows] + self._probe_frows)
         for r in range(t.rowCount()):
             for c in range(t.columnCount()):
                 t.setItem(r, c, QTableWidgetItem("—"))
@@ -1346,6 +1349,7 @@ class CalibrateDialog(QDialog):
         for f, _l in GLOBAL_ROWS:
             v = getattr(res.mixer, f, None)
             gvals[f] = v if v is not None else ERROR if f in errors else None if f in table.globals else MISSING
+        gvals["fx_slots"] = res.mixer.fx_slots
         self.probe_mixer.set_values(decks, dvals, gvals)
         base = len(self._probe_rows)
         for i, (f, _label) in enumerate(self._probe_crows):
@@ -1357,6 +1361,14 @@ class CalibrateDialog(QDialog):
         for i, (f, _label) in enumerate(self._probe_grows):
             v = gvals[f]
             t.item(base + i, 0).setText("✗" if v is ERROR else tr("sin calibrar") if v is MISSING else _fmt(f, v))
+        base += len(self._probe_grows)
+        slots = {s.name: s for s in res.mixer.fx_slots or ()}
+        for i, name in enumerate(self._probe_frows):
+            s = slots.get(name)
+            t.item(base + i, 0).setText("—" if s is None else f"{s.fx or '?'} · " + (tr("encendido") if s.on else tr("apagado")))
+            t.item(base + i, 1).setText("" if s is None else " · ".join(
+                x for x in (s.beat and f"beat {s.beat}", None if s.level is None else f"{s.level * 100:.0f} %",
+                            "+".join([*map(str, s.decks), *(["M"] if s.master else [])])) if x))
         text = tr("Mueve los faders, los knobs y los botones de la controladora y mira si cambian "
                   "(✗ = no se puede leer).")
         if found is not None and not found:

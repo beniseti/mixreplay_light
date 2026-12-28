@@ -392,6 +392,9 @@ def test_probe_shows_every_button_rekordbox_lists(env):
     heap.add("HeadphoneCue", 2, light=0)
     pad = heap.add("PAD3_PadFx1", 2, value=0x45)
     heap.add("FX1-1", 0, value=127)
+    for name in ("FX1-1On", "FX1-3On", "FX1Assign2"):
+        heap.add(name, 0, light=0)
+    heap.add("@FX1-3Select", 0, value=3)
     dlg = _dialog(cfg, rb, mem)
     dlg._control_reader = lambda access, table: ControlReader(heap.mem, ControlsLayout.from_dict(LAYOUT), sync=True)
     dlg.toggle_probe()                                # la primera lectura busca los botones
@@ -407,6 +410,7 @@ def test_probe_shows_every_button_rekordbox_lists(env):
     assert got["SLIP"] == ["sí", "—"] and got["Cascos (CUE del canal)"] == ["—", "sí"]
     assert got["Pad de Pad FX pulsado"] == ["—", "3"]
     assert got["Beat FX (nivel)"][0] == "100 %"       # sin calibrar, de la lista de botones
+    assert got["FX1-3"] == ["Spiral · encendido", "2"] and got["FX2-1"][0] == "—"
     assert dlg.probe_mixer.deck_vals[1]["controls"].pad_fx == 3
     dlg.probe_mixer.resize(700, 420)
     assert not dlg.probe_mixer.grab().isNull()        # se dibuja
