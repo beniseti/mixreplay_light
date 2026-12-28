@@ -8,6 +8,31 @@ from enum import Enum
 
 
 @dataclass(frozen=True)
+class DeckControls:
+    """Botones del deck, de la lista de controles de Rekordbox (memory/controls.py). None = no se sabe."""
+    status: int                        # 0 vacío, 1 sonando, 2 en pausa, 3 parado en el cue
+    tempo_pct: float | None = None     # +4.3 = 4,3 % más rápido
+    key_shift: int | None = None       # semitonos que suena por encima del tono del tema
+    master: bool | None = None
+    sync: bool | None = None
+    master_tempo: bool | None = None
+    slip: bool | None = None
+    quantize: bool | None = None
+    key_sync: bool | None = None
+    phones: bool | None = None         # preescucha del canal encendida
+    loop: bool | None = None
+    loop_in_s: float | None = None     # solo con el loop puesto
+    loop_out_s: float | None = None
+    cue_s: float | None = None         # punto del botón CUE
+    last_cue_s: float | None = None    # último cue usado (hot cue, cue o loop)
+    last_cue_is_hot: bool | None = None
+    near_hot_cue: int | None = None    # pad (1…16) del hot cue más cercano por detrás
+    slip_s: float | None = None        # por dónde iría el tema con SLIP
+    jump_pad: int | None = None        # pad de beat jump pulsado
+    pad_fx: int | None = None          # pad de Pad FX pulsado (17…32 = segundo banco)
+
+
+@dataclass(frozen=True)
 class DeckState:
     deck: int                          # 1..4
     track_path: str | None = None      # ruta ANLZ leída de memoria
@@ -24,6 +49,8 @@ class DeckState:
     beat_fx_on: bool | None = None     # Beat FX encendido EN ESTE canal (DDJ-FLX4: campo `fx_on`)
     jumped: bool = False               # salto de posición (loop, hot cue, arrastre)
     playing: bool | None = None        # la posición avanza
+    controls: DeckControls | None = None   # botones (Rekordbox, si su versión tiene la lista)
+    key_live: str | None = None        # Camelot que suena de verdad, con el tempo y el Master Tempo de ahora
 
     def with_(self, **kw) -> "DeckState":
         return replace(self, **kw)

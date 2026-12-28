@@ -11,5 +11,7 @@ sin detección en vivo). Nunca se usan offsets de otra versión.
 - `signatures.json` (no es una tabla de versión): firmas de código para encontrar las globales en
   otras versiones 7.x (`--make-signatures` / `--test-signatures`; formato en
   `src/rkbx_practice/memory/signatures.py`).
+- `controls` (opcional): la lista de controles por nombre (tono que suena, SYNC, cascos, hot cues…).
+  Forma del objeto y qué se saca de ella: `docs/app/controles_rekordbox.md`.
 - Campos por deck: `track_path` (o `track_id`), `bpm`, `position`, `is_master`,
   `fader`, `eq_low`. Globales: `crossfader`, `master_deck` (alternativa a `is_master`).

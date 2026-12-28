@@ -44,11 +44,24 @@ def read_pointer(mem: MemoryAccess, address: int) -> int:
 
 def find_vtable_instances(mem, vtable_rva: int, limit: int = 8) -> list[int]:
     """Objetos cuyo primer qword es ``módulo + vtable_rva`` (alineados a 8). Lento: segundos."""
+    return find_vtables(mem, {vtable_rva: limit})[vtable_rva]
+
+
+def find_vtables(mem, limits: dict[int, int]) -> dict[int, list[int]]:
+    """Objetos de varias vtables en una sola pasada por la memoria (``limits``: vtable → máximo)."""
+    out: dict[int, list[int]] = {rva: [] for rva in limits}
     regions = getattr(mem, "regions", None)
     if regions is None:
-        return []
-    needle = struct.pack("<Q", mem.module_base + vtable_rva)
-    out: list[int] = []
+        return out
+    todo = {rva: mem.module_base + rva for rva in limits}
+
+    def collect(data: bytes, base: int) -> bool:
+        for (rva, _), hits in zip(list(todo.items()), _collect(data, base, list(todo.values()))):
+            out[rva] += hits
+            if len(out[rva]) >= limits[rva]:
+                del out[rva][limits[rva]:], todo[rva]
+        return not todo
+
     for base, size in regions():
         if mem.module_base <= base < mem.module_base + (getattr(mem, "module_size", 0) or 0):
             continue                      # la imagen del módulo no tiene objetos de montón
@@ -66,24 +79,33 @@ def find_vtable_instances(mem, vtable_rva: int, limit: int = 8) -> list[int]:
                         page = mem.read_bytes(sub, min(0x1000, start + n - sub))
                     except MemoryReadError:
                         continue
-                    _collect(page, sub, needle, out)
-                    if len(out) >= limit:
-                        return out[:limit]
+                    if collect(page, sub):
+                        return out
                 continue
-            _collect(data, start, needle, out)
-            if len(out) >= limit:
-                return out[:limit]
+            if collect(data, start):
+                return out
     return out
 
 
-_SCAN_CHUNK = 4 * 1024 * 1024
+_SCAN_CHUNK = 1024 * 1024
 
 
-def _collect(data: bytes, base: int, needle: bytes, out: list[int]) -> None:
+def _collect(data: bytes, base: int, values: list[int]) -> list[list[int]]:
+    """Direcciones (alineadas a 8) de cada valor en el trozo. Con numpy: buscar con `bytes.find` tardaba
+    más de medio minuto con Rekordbox y dejaba parada la lectura en vivo mientras tanto."""
+    try:
+        import numpy as np
+    except ImportError:
+        return [[base + p for p in _find_all(data, struct.pack("<Q", v)) if (base + p) % 8 == 0] for v in values]
+    skip = -base % 8
+    arr = np.frombuffer(data, "<u8", (len(data) - skip) // 8, skip) if len(data) >= skip + 8 else np.empty(0, "<u8")
+    return [(np.flatnonzero(arr == np.uint64(v)) * 8 + base + skip).tolist() for v in values]
+
+
+def _find_all(data: bytes, needle: bytes):
     pos = data.find(needle)
     while pos != -1:
-        if (base + pos) % 8 == 0:
-            out.append(base + pos)
+        yield pos
         pos = data.find(needle, pos + 1)
 
 
@@ -99,7 +121,12 @@ class _VtableCache:
         self.last_try: dict[int, float] = {}
         self.lock = threading.Lock()
         self.instances: dict[int, tuple[float, list[int], int]] = {}
-        self.rva_locks: dict[int, threading.Lock] = {}
+        self.scan_lock = threading.Lock()
+        self.wanted: dict[int, int] = {}      # vtables que hacen falta → máximo de objetos
+
+    def want(self, rva: int, limit: int = 32) -> None:
+        """Avisa de que hará falta esta vtable: se busca en la misma pasada que las demás."""
+        self.wanted[rva] = max(limit, self.wanted.get(rva, 0))
 
     def get(self, mem, rva: int, match: tuple[int, int] | None = None) -> int | None:
         key = (rva, match)
@@ -123,18 +150,20 @@ class _VtableCache:
         return None
 
     def _instances(self, mem, rva: int, limit: int) -> list[int]:
-        """Instancias de la vtable; una sola búsqueda por vtable aunque la pidan varios campos
-        a la vez (los EQ de 4 decks = 12 campos con la misma vtable)."""
-        with self.lock:
-            rlock = self.rva_locks.setdefault(rva, threading.Lock())
-        with rlock:
-            cached = self.instances.get(rva)
-            if cached is not None and time.monotonic() - cached[0] < VTABLE_RESCAN_S \
-                    and (cached[2] >= limit or len(cached[1]) < cached[2]):
-                return cached[1]
-            hits = find_vtable_instances(mem, rva, limit=limit)
-            self.instances[rva] = (time.monotonic(), hits, limit)
-            return hits
+        """Instancias de la vtable. Una pasada busca todas las que hacen falta (`want`): recorrer la
+        memoria cuesta segundos y antes se hacía una vez por vtable (EQ, TRIM, COLOR…)."""
+        def fresh(r: int, n: int) -> bool:
+            c = self.instances.get(r)
+            return (c is not None and time.monotonic() - c[0] < VTABLE_RESCAN_S
+                    and (c[2] >= n or len(c[1]) < c[2]))
+
+        with self.scan_lock:
+            if not fresh(rva, limit):
+                limits = {r: n for r, n in self.wanted.items() if not fresh(r, n)}
+                limits[rva] = max(limit, limits.get(rva, 0))
+                for r, hits in find_vtables(mem, limits).items():
+                    self.instances[r] = (time.monotonic(), hits, limits[r])
+            return self.instances[rva][1]
 
     def _scan(self, mem, key) -> None:
         rva, match = key

@@ -323,6 +323,24 @@ def nearby_offsets(cfg, version: str, fetch=None) -> tuple[str, dict, OffsetTabl
     return None
 
 
+def find_controls(cfg, table: OffsetTable, version: str | None) -> dict | None:
+    """Bloque ``controls`` de la tabla o, si no lo lleva (calibrada en este PC, otra versión), el de la
+    versión más cercana de la misma serie: su vtable se vuelve a buscar por el nombre de la clase."""
+    v = normalize_version(version)
+    if table.controls or v is None:
+        return table.controls
+    best: tuple[tuple, dict] | None = None
+    for d in search_dirs(cfg):
+        for path in sorted(d.glob("*.json")) if d.is_dir() else ():
+            other = path.name[:-5]
+            if not _VERSION_NAME.fullmatch(other) or not same_series(other, v):
+                continue
+            block = (_read_json(path) or {}).get("controls")
+            if isinstance(block, dict) and (best is None or _distance(other, v) < best[0]):
+                best = (_distance(other, v), block)
+    return best[1] if best else None
+
+
 def find_table(cfg, version: str | None, mem=None, fetch=None) -> FoundTable | None:
     """Tabla para la versión abierta, en el orden del docstring del módulo: la exacta si la hay;
     si no, la de una versión cercana de la misma serie, de prueba."""

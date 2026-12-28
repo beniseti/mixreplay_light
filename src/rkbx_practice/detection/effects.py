@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from ..config import DetectionConfig
-from ..events import BeatFxEvent, ColorFxEvent
+from ..events import BeatFxEvent, ColorFxEvent, PadFxEvent
 from ..state import LiveSnapshot
 
 
@@ -68,6 +68,7 @@ class EffectsDetector:
         self.cfg = cfg
         self._beat: _BeatFx | None = None
         self._color: dict[int, _ColorFx] = {}
+        self._pads: dict[int, tuple] = {}      # deck → (pad, t, hora, tema)
         self._last: tuple[float, datetime] | None = None
 
     def update(self, snap: LiveSnapshot) -> list:
@@ -115,7 +116,17 @@ class EffectsDetector:
                     cur.depth, cur.side = depth, ("low" if v < 0.5 else "high")
             elif cur is not None:
                 out += self._end_color(d.deck, snap.t, snap.wall)
+            pad = d.controls.pad_fx if d.controls is not None else None
+            held = self._pads.get(d.deck)
+            if held is not None and held[0] != pad:
+                out += self._end_pad(d.deck, snap.t, snap.wall)
+            if pad is not None and d.deck not in self._pads and d.playing:
+                self._pads[d.deck] = (pad, snap.t, snap.wall, d.track_id)
         return out
+
+    def _end_pad(self, deck: int, t: float, wall: datetime) -> list:
+        pad, t0, w0, track_id = self._pads.pop(deck)
+        return [PadFxEvent(deck=deck, track_id=track_id, pad=pad, start=w0, end=wall, t_start=t0, t_end=t)]
 
     def _end_beat(self, t: float, wall: datetime) -> list:
         b, self._beat = self._beat, None
@@ -139,4 +150,6 @@ class EffectsDetector:
         out = self._end_beat(t, wall)
         for deck in list(self._color):
             out += self._end_color(deck, t, wall)
+        for deck in list(self._pads):
+            out += self._end_pad(deck, t, wall)
         return out

@@ -164,6 +164,7 @@ class OffsetTable:
     decks: dict[int, dict[str, FieldSpec]] = field(default_factory=dict)
     globals: dict[str, FieldSpec] = field(default_factory=dict)
     source: Path | None = None
+    controls: dict | None = None      # lista de controles por nombre (memory/controls.py)
 
     def deck_fields(self, deck: int) -> dict[str, FieldSpec]:
         return self.decks.get(deck, {})
@@ -217,7 +218,8 @@ class OffsetTable:
         if ps not in (4, 8):
             raise OffsetsError("pointer_size debe ser 4 u 8")
         return cls(version=version, module=data.get("module", "rekordbox.exe"),
-                   pointer_size=ps, decks=decks, globals=globals_, source=source)
+                   pointer_size=ps, decks=decks, globals=globals_, source=source,
+                   controls=data.get("controls") if isinstance(data.get("controls"), dict) else None)
 
 
 def load_offsets_dir(directory: str | Path) -> dict[str, OffsetTable]:

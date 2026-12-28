@@ -190,7 +190,7 @@ class DeckWidget(QFrame):
         self.fields["Tema"].setText(title)
         self.bpm.setText(f"{bpm:.2f}" if bpm else "—")
         self.fields["Clave"].setText(key)
-        color = theme.camelot_color(key)
+        color = theme.camelot_color(key.split(" → ")[-1])
         self.fields["Clave"].setStyleSheet(f"color: {color}; font-weight: bold;" if color else "")
         self.fader.setValue(int(round((fader or 0.0) * 100)))
         self.master.setVisible(bool(master))
@@ -746,7 +746,10 @@ class PracticePage(QWidget):
                     continue
                 t = self.library.track(d.track_id) if d.track_id else None
                 title = t.display if t else (tr("(no está en la biblioteca)") if d.track_path else "—")
-                w.update_state(title, d.bpm, t.camelot_str if t else "—", d.fader, d.is_master)
+                key = t.camelot_str if t else "—"
+                if d.key_live and d.key_live != key:
+                    key += f" → {d.key_live}"          # con el pitch de ahora suena en otra clave
+                w.update_state(title, d.bpm, key, d.fader, d.is_master)
         self._refresh_recording()
 
     # --- grabación -----------------------------------------------------------

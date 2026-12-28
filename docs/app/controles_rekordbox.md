@@ -1,8 +1,24 @@
 # Más controles de Rekordbox 7.3.0: qué se puede capturar
 
 Análisis del 28 de diciembre de 2026 con Rekordbox 7.3.0, primero sin controladora y luego con una DDJ-FLX6. Solo lectura.
-No hay nada programado. «Comprobado» = se vio cambiar en la memoria con el control; «por probar» = falta moverlo.
+**Programado el mismo día** (apartado siguiente). «Comprobado» = se vio cambiar en la memoria con el control; «por probar» = falta moverlo.
 Con la controladora se grabó la lista entera unos 9 minutos mientras se tocaba cada control.
+
+## Lo que ya usa la app
+
+`memory/controls.py` busca la lista al conectar (unos 6 s, en segundo plano) y la lee entera en cada pasada. La forma del objeto
+está en el bloque `controls` de `data/offsets/7.3.0.json`. En otra 7.3.x sin ese bloque se prueba esta forma y la vtable se busca
+por el nombre de la clase; si los valores salen imposibles, no se usa nada y todo sigue como antes. **Sin probar en otra versión.**
+
+- **Ventana**: la clave del deck enseña la que suena con el tempo de ahora («9A → 4A»).
+- **Cada transición**: la clave que sonó más tiempo en cada deck, si así eran compatibles, si había SYNC y cuánto se escuchó antes en
+  los cascos. La sugerencia y el orden de la sesión siguen usando la clave original.
+- **Saltos** (`detection/jumps.py`): hot cue con su pad, beat jump con lo que saltó, botón CUE o a mano. Solo los de un deck que se está
+  oyendo; las vueltas de un loop no cuentan.
+- **Pad FX**: pad y duración, sin el nombre del efecto.
+- **Beat FX**: ON y LEVEL salen de aquí cuando la tabla no los tiene.
+
+Slip, Quantize, Master Tempo, Key Sync, Master y Play se leen, pero todavía no se enseñan.
 
 ## Lo importante
 
@@ -15,7 +31,7 @@ mismos nombres que los mapeos MIDI (`MidiMappings\*.csv`): `PlayPause`, `Quantiz
 - Se encuentran todos en una pasada de unos 6 s (2,7 GB). Están juntos en la memoria: leer la lista entera en 26 trozos cuesta
   1 milisegundo, así que se puede seguir completa en directo. No aparecen controles nuevos al cargar temas.
 
-Hoy cada dato se calibra moviendo mandos. Con esta lista bastaría con buscar el nombre.
+Cada dato se calibra moviendo mandos. Con esta lista basta con buscar el nombre.
 
 ### Forma del objeto (7.3.0)
 
@@ -54,15 +70,15 @@ Tres temas, contrastados con una copia de `master.db`. «Luz» es +0x94; lo dem�
 | `MasterTempo`, `Slip`, `Quantize`, `KeySync` (luz) | Encendido o apagado | Los cuatro, al encender y al apagar |
 | `PAD1_HotCue`… | Si el pad tiene hot cue y su color (0 = vacío) | Los cuatro creados salen a la misma hora que en `master.db` (±1 ms) |
 | `@JogFlCuePointTime`, `@JogCuePointType` | Último cue usado (ms) y su tipo (3 = hot cue, 1 = cue o loop) | Cambia al pulsar el pad, no al pasar por encima |
-| `PAD1_BeatJump`… | Pad de beat jump pulsado (37) o suelto (101) | Adelante y atrás |
+| `PAD1_BeatJump`… | Pad de beat jump pulsado (37) o suelto (101) | Adelante y atrás. Al pulsar, el valor pierde el bit 0x40; los pads 15 y 16 están siempre a 63 |
 | `GetLoopActive` (luz), `@LoopInTime`, `@LoopOutTime` | Loop puesto, inicio y fin en ms | 1.500 ms = 4 beats a 160 BPM; se mueve con el beat jump |
 | `HeadphoneCue` (luz) | Preescucha del canal | Encender y apagar |
 | `FX1-1On` (luz), `FX1-1` | Beat FX encendido y mando LEVEL (0-127) | **Sustituye a `beat_fx_level`**, que ya no se lee |
 | `PAD1_PadFx1`… | Pad FX mantenido (9) o suelto (73) | Un pad, 2,8 s |
 
 **Tono que suena.** El número es 2 por semitono (16 = Em, 18 = Fm; solo probado con tonos menores). Un tema en 9A a +4,3 % suena en 4A;
-al encender Master Tempo vuelve a su tono y al apagarlo cambia otra vez. Hoy la app decide si dos temas son compatibles con el
-tono original, aunque suenen en otro.
+al encender Master Tempo vuelve a su tono y al apagarlo cambia otra vez. Lo que se usa es la
+diferencia entre los dos números, así que debería valer también para los mayores.
 
 **Saltos.** Con esto se puede decir de qué es cada uno: hot cue si cae en `@JogFlCuePointTime` recién cambiado; loop si está puesto;
 beat jump si hay un pad pulsado; si no es nada de eso, se movió a mano. En la prueba salieron bien los 4 hot cues, los 2 beat jump, las

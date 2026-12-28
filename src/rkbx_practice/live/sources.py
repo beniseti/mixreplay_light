@@ -15,8 +15,9 @@ from pathlib import Path
 from typing import Callable, Iterable, Protocol
 
 from ..config import AppConfig
+from ..memory.controls import ControlReader, ControlsLayout, apply_controls
 from ..memory.deck_reader import DeckReader, ReadResult
-from ..memory.offset_store import find_table
+from ..memory.offset_store import find_controls, find_table
 from ..memory.offsets import normalize_version
 from ..state import ConnectionMode, ConnectionStatus, DeckState, MixerState
 
@@ -40,6 +41,7 @@ class MemorySource:
         self._attach = attach
         self._proc = None
         self._reader: DeckReader | None = None
+        self._controls: ControlReader | None = None
         self.version: str | None = None
 
     def connect(self) -> ConnectionStatus:
@@ -66,6 +68,8 @@ class MemorySource:
         self._reader = DeckReader(self._proc.access, table, self.cfg.rekordbox.decks,
                                   self.cfg.mixer.crossfader_enabled,
                                   disable_after=self.cfg.rekordbox.disable_field_after)
+        layout = ControlsLayout.from_dict(find_controls(self.cfg, table, self.version))
+        self._controls = ControlReader(self._proc.access, layout) if layout else None
         msg = "Lectura en vivo activa." if found.source == "local" else f"Lectura en vivo activa ({found.label})."
         if found.source == "nearby":
             msg += (f" Rekordbox {self.version} aún no tiene offsets propios: se prueban los de "
@@ -91,7 +95,14 @@ class MemorySource:
             raise SourceError("No conectado")
         if self._reader is None:
             raise SourceError("Modo limitado: sin lectura en vivo")
-        return self._reader.read()
+        res = self._reader.read()
+        if self._controls is not None:
+            try:
+                res = apply_controls(res, self._controls.read())
+            except Exception:  # noqa: BLE001  (los botones son un extra: sin ellos sigue lo de siempre)
+                log.exception("Lista de controles desactivada")
+                self._controls = None
+        return res
 
     def is_alive(self) -> bool:
         return self._proc is not None and self._proc.is_alive()
@@ -101,6 +112,7 @@ class MemorySource:
             self._proc.close()
         self._proc = None
         self._reader = None
+        self._controls = None
 
 
 class ScriptedSource:

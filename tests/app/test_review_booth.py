@@ -317,3 +317,17 @@ def test_booth_texts_have_both_languages():
     en, es = re.search(r"const T = EN \? \{(.*?)\}\s*: \{(.*?)\};", body, re.S).groups()
     keys = [re.findall(r'(\w+): "', part) for part in (en, es)]
     assert keys[0] == keys[1] and len(keys[0]) > 5
+
+
+def test_jumps_and_pads_are_shown_and_still_fit(pages):
+    page = pages(2, 1366, 650, jumps=[
+        {"at": START + "08", "deck": 1, "track_id": "1", "kind": "hot_cue", "pad": 3, "beats": 16.0, "from_s": 8, "to_s": 40},
+        {"at": START + "12", "deck": 2, "track_id": "2", "kind": "beat_jump", "pad": 2, "beats": -4.0, "from_s": 12, "to_s": 10}],
+        pad_fx=[{"start": START + "18", "end": START + "24", "duration_s": 6, "deck": 1, "track_id": "1", "pad": 18}])
+    text = page.inner_text("#events")
+    assert "Hot cue 3 · deck 1" in text and "Beat jump −4 · deck 2" in text and "Pad FX 2 (banco 2) · deck 1" in text
+    assert "Pad FX 2 (banco 2)" in page.inner_text("#nowfx")
+    page.wait_for_timeout(400)
+    assert page.evaluate(OUTSIDE) == []
+    page.uncheck("#lg-jump input")
+    assert "Hot cue 3" not in page.inner_text("#events")

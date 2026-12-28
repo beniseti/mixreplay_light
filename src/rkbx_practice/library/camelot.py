@@ -52,6 +52,10 @@ class Camelot:
     def shifted(self, steps: int) -> "Camelot":
         return Camelot((self.number - 1 + steps) % 12 + 1, self.letter)
 
+    def transposed(self, semitones: int) -> "Camelot":
+        """La clave que suena al subir (o bajar) el tono: cada semitono son 7 pasos en la rueda."""
+        return self.shifted(7 * semitones)
+
     def relative(self) -> "Camelot":
         return Camelot(self.number, "B" if self.is_minor else "A")
 

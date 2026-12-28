@@ -127,4 +127,35 @@ class ColorFxEvent:
         return max(0.0, self.t_end - self.t_start)
 
 
-LiveEvent = TrackLoaded | TransitionEvent | CutBurst | BassSwap | LoopEvent | BeatFxEvent | ColorFxEvent
+@dataclass(frozen=True)
+class PadFxEvent:
+    """Pad FX mientras se tiene pulsado (o encendido) su pad. Rekordbox no dice qué efecto es."""
+    deck: int
+    track_id: str | None
+    pad: int                       # 1…16, y 17…32 los del segundo banco
+    start: datetime
+    end: datetime
+    t_start: float
+    t_end: float
+
+    @property
+    def duration_s(self) -> float:
+        return max(0.0, self.t_end - self.t_start)
+
+
+@dataclass(frozen=True)
+class JumpEvent:
+    """Salto de un deck que se estaba oyendo, con lo que lo provocó."""
+    deck: int
+    track_id: str | None
+    kind: str                      # "hot_cue", "beat_jump", "cue" (botón CUE) o "manual"
+    pad: int | None                # pad pulsado (hot cue o beat jump), si se sabe
+    beats: float                   # lo que saltó (negativo = atrás)
+    from_s: float                  # posición en el tema antes y después
+    to_s: float
+    at: datetime
+    t: float
+
+
+LiveEvent = (TrackLoaded | TransitionEvent | CutBurst | BassSwap | LoopEvent | BeatFxEvent | ColorFxEvent
+             | JumpEvent | PadFxEvent)

@@ -7,7 +7,7 @@ from dataclasses import dataclass, field, replace
 
 from ..state import DeckState, MixerState
 from .offsets import OffsetTable
-from .reader import MemoryAccess, MemoryReadError, read_field
+from .reader import MemoryAccess, MemoryReadError, _vtable_cache, read_field
 from .validation import FieldGuard
 
 log = logging.getLogger(__name__)
@@ -54,6 +54,10 @@ class DeckReader:
         self.crossfader_enabled = crossfader_enabled
         self.guard = FieldGuard(disable_after)
         self._raw_specs: dict[int, object] = {}
+        for specs in [*(table.deck_fields(n) for n in range(1, decks + 1)), table.globals]:
+            for spec in specs.values():
+                if spec.vtable is not None:
+                    _vtable_cache(mem).want(spec.vtable)
 
     def _get(self, key: str, name: str, spec):
         """Lee un campo, comprueba que el valor tiene sentido y lo normaliza (`map`, `scale`…).

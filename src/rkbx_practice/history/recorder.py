@@ -15,8 +15,9 @@ from pathlib import Path
 from typing import Callable
 
 from ..config import SessionConfig
-from ..events import (BassSwap, BeatFxEvent, ColorFxEvent, CutBurst, LiveEvent, LoopEvent,
-                      TrackLoaded, TransitionEvent)
+from ..events import (BassSwap, BeatFxEvent, ColorFxEvent, CutBurst, JumpEvent, LiveEvent, LoopEvent,
+                      PadFxEvent, TrackLoaded, TransitionEvent)
+from ..library.camelot import Camelot, parse_key
 from ..library.memory_library import InMemoryLibrary
 from ..session.compatibility import transition
 from .mixer_log import MixerLog
@@ -93,6 +94,8 @@ class SessionRecorder:
                 "loops": [],
                 "beat_fx": [],
                 "color_fx": [],
+                "pad_fx": [],
+                "jumps": [],
                 "audio": None,
             }
         return self.stem
@@ -119,6 +122,10 @@ class SessionRecorder:
         if stem is None:
             stem = self._reserve_stem(datetime.fromisoformat(data["started_at"]))
         if mixer is not None:
+            try:
+                self._live_transitions(data, mixer)
+            except Exception:  # noqa: BLE001
+                log.exception("No se pudo añadir el tono que sonaba a las transiciones")
             tracks = mixer.initial + (data.get("tracks") or [])
             mixer.waves = _track_waves(tracks)
             for key, fn in list(self.mix_extras.items()):
@@ -182,7 +189,7 @@ class SessionRecorder:
             if self._data is None:
                 return {}
             return {k: len(self._data[k]) for k in ("tracks", "transitions", "fader_cuts", "bass_swaps",
-                                                    "loops", "beat_fx", "color_fx")}
+                                                    "loops", "beat_fx", "color_fx", "pad_fx", "jumps")}
 
     # ------------------------------------------------------------------
     def _track_info(self, track_id: str | None) -> dict:
@@ -249,7 +256,10 @@ class SessionRecorder:
                 "from_track_id": ev.from_track_id, "to_track_id": ev.to_track_id,
                 "gap_beats": round(ev.gap_beats, 2), "on_bar": ev.on_bar, "on_phrase": ev.on_phrase,
             })
-        if (isinstance(ev, (LoopEvent, BeatFxEvent, ColorFxEvent))
+        elif isinstance(ev, JumpEvent):
+            d["jumps"].append({"at": _iso(ev.at), "deck": ev.deck, "track_id": ev.track_id, "kind": ev.kind,
+                               "pad": ev.pad, "beats": ev.beats, "from_s": ev.from_s, "to_s": ev.to_s})
+        if (isinstance(ev, (LoopEvent, BeatFxEvent, ColorFxEvent, PadFxEvent))
                 and ev.start < self._started_dt() < ev.end):
             # ya estaba puesto al empezar a grabar (visto en real: Beat FX 15 s antes del inicio)
             cut = (self._started_dt() - ev.start).total_seconds()
@@ -273,6 +283,38 @@ class SessionRecorder:
                 "deck": ev.deck, "track_id": ev.track_id, "fx": ev.fx, "side": ev.side,
                 "depth_max": ev.depth_max,
             })
+        elif isinstance(ev, PadFxEvent):
+            d["pad_fx"].append({"start": _iso(ev.start), "end": _iso(ev.end), "duration_s": round(ev.duration_s, 3),
+                                "deck": ev.deck, "track_id": ev.track_id, "pad": ev.pad})
+
+    def _live_transitions(self, data: dict, mixer: MixerLog) -> None:
+        """Lo que dicen los botones de Rekordbox en cada transición: la clave que sonaba en cada deck (con
+        su tempo y Master Tempo) y si así eran compatibles, si se usó SYNC y si se escuchó antes en los cascos."""
+        for tr in data["transitions"]:
+            a, b = ((datetime.fromisoformat(tr[k]) - mixer.started).total_seconds() for k in ("start", "end"))
+            for side in (tr["out"], tr["in"]):
+                n = side["deck"]
+                # el tono que más tiempo sonó en la mezcla (el pitch se puede mover a la mitad)
+                shifts = _held(mixer.column(f"d{n}_shift"), a, b)
+                key = parse_key(side.get("camelot"))
+                if shifts and key is not None:
+                    side["camelot_live"] = str(key.transposed(int(max(shifts, key=shifts.get))))
+            n = tr["in"]["deck"]
+            loaded = max(((datetime.fromisoformat(t["at"]) - mixer.started).total_seconds()
+                          for t in data["tracks"] if t["deck"] == n and t["at"] <= tr["start"]), default=0.0)
+            phones = _held(mixer.column(f"d{n}_phones"), loaded, a)
+            if phones:
+                tr["phones_s"] = round(phones.get(1, 0.0), 1)
+            syncs = [_held(mixer.column(f"d{tr[k]['deck']}_sync"), a, b) for k in ("out", "in")]
+            if any(syncs):
+                tr["sync"] = any(s.get(1) for s in syncs)
+            keys = [tr[k].get("camelot_live") for k in ("out", "in")]
+            if tr["compatibility"] is not None and all(keys):
+                live = [dataclasses.replace(self.library.track(tr[k]["id"]), camelot=_camelot(c))
+                        for k, c in zip(("out", "in"), keys)]
+                info = transition(*live, self.settings)
+                tr["compatibility"]["live"] = {"compatible": info.compatible,
+                                               "key_relation": info.key.value if info.key else None}
 
     def discard(self) -> None:
         """Abandona la grabación en curso sin guardar nada y borra lo que ya hubiera escrito."""
@@ -299,8 +341,24 @@ def _cut_after(data: dict, end_iso: str) -> None:
     data["transitions"] = [t for t in data["transitions"] if t["start"] <= end_iso]
     data["fader_cuts"] = [c for c in data["fader_cuts"] if c["at"] <= end_iso]
     data["bass_swaps"] = [b for b in data["bass_swaps"] if b["at"] <= end_iso]
-    for key in ("loops", "beat_fx", "color_fx"):
+    for key in ("loops", "beat_fx", "color_fx", "pad_fx"):
         data[key] = [x for x in data.get(key, []) if x["start"] <= end_iso]
+    data["jumps"] = [j for j in data.get("jumps", []) if j["at"] <= end_iso]
+
+
+def _camelot(code: str) -> Camelot:
+    return Camelot(int(code[:-1]), code[-1])
+
+
+def _held(samples: list[tuple[float, float | None]], a: float, b: float) -> dict[float, float]:
+    """Segundos que tuvo cada valor entre a y b (una muestra vale hasta la siguiente)."""
+    out: dict[float, float] = {}
+    for i, (t, v) in enumerate(samples):
+        t1 = samples[i + 1][0] if i + 1 < len(samples) else b
+        dur = min(t1, b) - max(t, a)
+        if v is not None and dur > 0:
+            out[v] = out.get(v, 0.0) + dur
+    return out
 
 
 def _track_waves(tracks: list[dict]) -> dict[str, dict]:
@@ -437,10 +495,12 @@ def summarize(data: dict) -> str:
     lines.append(f"Transiciones: {len(trs)}")
     for tr in trs:
         c = tr.get("compatibility") or {}
-        ok = {True: "compatible", False: "NO compatible", None: "?"}[c.get("compatible")]
+        ok = {True: "compatible", False: "NO compatible", None: "?"}[
+            (c.get("live") or c).get("compatible")]
+        k0, k1 = (tr[s].get("camelot_live") or tr[s].get("camelot") or "?" for s in ("out", "in"))
         lines.append(f"  {tr['start'][11:19]}  {tr['out']['deck']}→{tr['in']['deck']}  "
-                     f"{tr['duration_s']:.1f} s  {tr['out'].get('camelot') or '?'}→"
-                     f"{tr['in'].get('camelot') or '?'}  {ok}")
+                     f"{tr['duration_s']:.1f} s  {k0}→{k1}  {ok}" + ("  con SYNC" if tr.get("sync") else "")
+                     + ("  sin preescucha" if tr.get("phones_s") == 0 else ""))
     cuts = data.get("fader_cuts", [])
     total = sum(c["count"] for c in cuts)
     on_beat = sum(1 for b in cuts for c in b["cuts"] if c.get("on_beat"))
@@ -484,6 +544,17 @@ def summarize(data: dict) -> str:
             lines.append(f"  {fx['start'][11:19]}  deck {fx['deck']}  {fx.get('fx') or '?'}  "
                          f"{side.get(fx.get('side'), '?')} {round(fx.get('depth_max', 0) * 100)} %  "
                          f"{fx['duration_s']:.1f} s")
+    pads = data.get("pad_fx", [])
+    if pads:
+        lines.append(f"Pad FX: {len(pads)}")
+        lines += [f"  {p['start'][11:19]}  deck {p['deck']}  pad {p['pad']}  {p['duration_s']:.1f} s" for p in pads]
+    jumps = data.get("jumps", [])
+    if jumps:
+        names = {"hot_cue": "hot cue", "beat_jump": "beat jump", "cue": "botón CUE", "manual": "a mano"}
+        lines.append(f"Saltos: {len(jumps)}")
+        lines += [f"  {j['at'][11:19]}  deck {j['deck']}  {names.get(j['kind'], j['kind'])}"
+                  + (f" {j['pad']}" if j["kind"] == "hot_cue" and j.get("pad") else "") + f"  {j['beats']:+g} beats"
+                  for j in jumps]
     return "\n".join(lines)
 
 

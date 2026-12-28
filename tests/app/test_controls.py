@@ -1,0 +1,320 @@
+"""Lista de controles de Rekordbox: lectura por nombre, saltos con su origen y lo que se guarda."""
+
+import json
+import struct
+from dataclasses import replace
+from datetime import datetime, timedelta
+
+import pytest
+
+from rkbx_practice.config import AppConfig, SessionConfig
+from rkbx_practice.detection import JumpDetector
+from rkbx_practice.events import JumpEvent, PadFxEvent, TrackLoaded, TransitionEvent
+from rkbx_practice.history.recorder import SessionRecorder, summarize
+from rkbx_practice.library.camelot import parse_key
+from rkbx_practice.library.memory_library import InMemoryLibrary
+from rkbx_practice.library.models import Track
+from rkbx_practice.live.enrich import SnapshotEnricher
+from rkbx_practice.live.pipeline import LivePipeline
+from rkbx_practice.memory import FakeMemory, OffsetTable
+from rkbx_practice.memory.controls import (Control, ControlReader, ControlsLayout, apply_controls,
+                                           deck_controls, find_class_vtable)
+from rkbx_practice.memory.deck_reader import ReadResult
+from rkbx_practice.memory.offset_store import find_controls
+from rkbx_practice.state import DeckControls, DeckState, LiveSnapshot, MixerState
+
+LAYOUT = {"vtable": "0x2000", "class": "DeviceComponent@djplay", "deck": "0x8", "name": "0x10",
+          "light": "0x94", "value": "0x98", "number": "0x9C", "updated": "0xB0"}
+VT = 0x2000
+
+
+class Heap:
+    """Rekordbox simulado: un módulo con la información de tipos y los objetos de los controles."""
+
+    def __init__(self, vtable=VT):
+        self.mem = mem = FakeMemory(module_size=0x10000)
+        mem.map(mem.module_base, 0x10000)
+        mem.map(0x5000000, 0x40000)
+        mem.write(mem.module_base + 0x1010, b".?AVDeviceComponent@djplay@@\0")          # tipo en 0x1000
+        mem.write(mem.module_base + 0x1800, struct.pack("<6I", 1, 0, 0, 0x1000, 0, 0x1800))
+        mem.write_ptr(mem.module_base + vtable - 8, mem.module_base + 0x1800)
+        self.vtable, self.at = vtable, 0x5000000
+        self.objs = {}
+
+    def add(self, name, deck, light=3, value=0, number=0, updated=1000):
+        obj, text = self.at, self.at + 0xC0
+        self.at += 0x100
+        self.mem.write(text, name.encode() + b"\0")
+        self.mem.write(obj + 8, struct.pack("<i", deck))
+        self.mem.write_ptr(obj + 0x10, text)
+        self.mem.write_ptr(obj, self.mem.module_base + self.vtable)
+        self.objs.setdefault((name, deck), []).append(obj)
+        self.set(obj, light, value, number, updated)
+        return obj
+
+    def set(self, obj, light=3, value=0, number=0, updated=1000):
+        self.mem.write(obj + 0x94, struct.pack("<iBxxxi", light, value, number))
+        self.mem.write(obj + 0xB0, struct.pack("<q", updated))
+
+    def basics(self):
+        for deck in (1, 2):
+            self.add("@PlayStatus", deck, value=1)
+            self.add("@TempoPercentage", deck, number=10430)
+            self.add("Sync", deck, light=1)
+            self.add("Master", deck, light=int(deck == 2))
+        return self
+
+
+def reader(heap, **changes):
+    return ControlReader(heap.mem, ControlsLayout.from_dict(LAYOUT | changes), sync=True)
+
+
+def read(r):
+    r.read()                     # la primera lectura busca los objetos
+    return r.read()
+
+
+def test_controls_are_found_by_name():
+    h = Heap().basics()
+    h.add("@CurrentKeyValue", 1, value=18)
+    h.add("@OriginalKeyValue", 1, value=16)
+    h.add("GetLoopActive", 1, light=0)
+    h.add("@LoopInTime", 1, number=1500)
+    h.add("@LoopOutTime", 1, number=3000)
+    h.add("SomethingElse", 1, value=9)
+    c = deck_controls(read(reader(h)), 1)
+    assert (c.status, c.tempo_pct, c.key_shift) == (1, 4.3, 1)
+    assert (c.sync, c.master, c.loop, c.loop_in_s, c.loop_out_s) == (False, True, True, 1.5, 3.0)
+    assert c.slip is None and c.phones is None           # no están: no se sabe
+
+
+def test_sync_blinking_counts_as_on():
+    h = Heap().basics()
+    h.set(h.objs[("Sync", 1)][0], light=2)
+    assert deck_controls(read(reader(h)), 1).sync is True
+
+
+def test_the_object_in_use_wins_and_unused_ones_are_ignored():
+    h = Heap().basics()
+    h.add("Quantize", 1, light=1, updated=0)             # sin estrenar: basura
+    h.add("Quantize", 1, light=0, updated=500)
+    h.add("Quantize", 1, light=1, updated=400)
+    h.add("Slip", 1, light=0, updated=0)
+    c = deck_controls(read(reader(h)), 1)
+    assert c.quantize is True and c.slip is None
+
+
+def test_pad_counts_only_after_being_seen_dimmed():
+    h = Heap().basics()
+    pad = h.add("PAD2_BeatJump", 1, value=101)
+    h.add("PAD15_BeatJump", 1, value=63)                 # visto en real: este nunca se atenúa
+    r = reader(h)
+    assert deck_controls(read(r), 1).jump_pad is None
+    h.set(pad, value=37)
+    assert deck_controls(r.read(), 1).jump_pad == 2
+
+
+def test_vtable_of_another_version_is_found_by_class_name():
+    h = Heap(vtable=0x3000).basics()
+    assert find_class_vtable(h.mem, "DeviceComponent@djplay") == 0x3000
+    r = reader(h)                                        # la tabla dice 0x2000
+    assert deck_controls(read(r), 1).tempo_pct == 4.3 and r.vtable == 0x3000
+
+
+def test_nothing_is_used_when_it_does_not_fit():
+    assert read(reader(Heap())) == {}                    # hay clase, pero ningún control
+    h = Heap().basics()
+    assert read(reader(h, number="0x10")) == {}          # con la forma cambiada, el tempo sale imposible
+    h = Heap().basics()
+    h.mem.write(h.mem.module_base + 0x1010, b"X" * 8)
+    assert read(reader(h)) == {}                         # la clase no existe en esta versión
+    assert ControlsLayout.from_dict({"vtable": "0x1"}) is None
+
+
+def test_reader_searches_again_when_objects_go_away():
+    h = Heap().basics()
+    r = reader(h)
+    read(r)
+    for objs in h.objs.values():
+        h.mem.write_ptr(objs[0], 0)
+    assert r.read() == {}
+    r.mem._vtable_cache.instances.clear()
+    h.basics()
+    assert deck_controls(read(r), 2).status == 1
+
+
+def res(*decks, mixer=MixerState()):
+    return ReadResult(tuple(decks), mixer, [], 1)
+
+
+def test_beat_fx_from_the_list_only_fills_what_is_missing():
+    on, half = Control(0, 0, 0, 1), Control(0, 64, 0, 1)
+    controls = {("FX1-1On", 0): on, ("FX1-1", 0): half, ("FX1Assign1", 0): on, ("FX1Assign2", 0): Control(1, 0, 0, 1)}
+    out = apply_controls(res(DeckState(1), DeckState(2)), controls)
+    assert out.mixer.beat_fx_on is True and out.mixer.beat_fx_level == pytest.approx(0.504)
+    assert [d.beat_fx_on for d in out.decks] == [True, False]
+    kept = apply_controls(res(DeckState(1, beat_fx_on=False), mixer=MixerState(beat_fx_level=0.2)), controls)
+    assert kept.decks[0].beat_fx_on is False and kept.mixer.beat_fx_level == 0.2
+    assert apply_controls(kept, {}) is kept
+
+
+@pytest.mark.parametrize("key,shift,sounds", [("Em", 1, "4A"), ("Em", -1, "2A"), ("C", 1, "3B"), ("8A", 0, "8A")])
+def test_key_that_sounds(key, shift, sounds):
+    assert str(parse_key(key).transposed(shift)) == sounds
+
+
+# --- saltos ------------------------------------------------------------------
+class Deck:
+    """Un deck que suena a 120 BPM; `go` avanza y `jump` cambia la posición y los botones."""
+
+    def __init__(self, fader=1.0):
+        self.det = JumpDetector(AppConfig().detection, AppConfig().mixer)
+        self.t, self.pos, self.c = 0.0, 10.0, DeckControls(status=1)
+        self.fader, self.events = fader, []
+
+    def go(self, seconds, **c):
+        self.c = replace(self.c, **c)
+        for _ in range(round(seconds / 0.02)):
+            self.t += 0.02
+            self.pos += 0.02
+            self._send()
+        return self
+
+    def jump(self, to, **c):
+        self.pos, self.c = to, replace(self.c, **c)
+        self.t += 0.02
+        self._send()
+        return self
+
+    def _send(self):
+        d = DeckState(1, track_id="A", bpm=120.0, position_s=self.pos, fader=self.fader, playing=True, controls=self.c)
+        self.events += self.det.update(LiveSnapshot(self.t, datetime(2026, 1, 1) + timedelta(seconds=self.t), (d,)))
+
+    def kinds(self):
+        return [(e.kind, e.pad, e.beats) for e in self.events + self.det.flush()]
+
+
+def test_hot_cue_beat_jump_and_by_hand():
+    d = Deck().go(1).jump(40.0, last_cue_s=40.0, last_cue_is_hot=True, near_hot_cue=3).go(1)
+    assert d.kinds() == [("hot_cue", 3, pytest.approx(58, abs=0.1))]
+    d = Deck().go(1).go(0.04, jump_pad=2)
+    assert d.jump(d.pos + 2.0).go(1, jump_pad=None).kinds() == [("beat_jump", 2, 4.0)]
+    d = Deck().go(1).jump(40.0).go(1)
+    assert [k[0] for k in d.kinds()] == ["manual"]
+
+
+def test_button_seen_after_the_jump():
+    d = Deck().go(1).jump(40.0).go(0.06).go(1, last_cue_s=40.0, last_cue_is_hot=True, near_hot_cue=1)
+    assert d.kinds()[0][:2] == ("hot_cue", 1)
+
+
+def test_an_old_hot_cue_does_not_name_a_later_jump():
+    d = Deck().go(1).jump(40.0, last_cue_s=40.0, last_cue_is_hot=True, near_hot_cue=1).go(2).jump(40.4).go(1)
+    assert [k[0] for k in d.kinds()] == ["hot_cue", "manual"]
+
+
+def test_loop_laps_are_not_jumps():
+    d = Deck().go(1, loop=True, loop_in_s=10.0, loop_out_s=12.0)
+    for _ in range(4):
+        d.go(12.0 - d.pos - 0.02).jump(10.0)
+    assert d.kinds() == []
+
+
+def test_dragging_is_one_jump_and_a_stall_is_none():
+    d = Deck().go(1)
+    for i in range(5):
+        d.jump(30.0 + i * 3).go(0.2)
+    assert len(d.kinds()) == 1
+    d = Deck().go(1)
+    d.t += 0.5                                           # medio segundo sin avanzar y sigue donde estaba
+    assert d.go(1).kinds() == []
+
+
+def test_jumps_nobody_hears_or_without_buttons_are_not_kept():
+    assert Deck(fader=0.0).go(1).jump(40.0).go(1).kinds() == []
+    d = Deck()
+    d.c = None
+    for t, pos in ((0, 1.0), (0.02, 1.02), (0.04, 30.0), (1.0, 31.0)):
+        d.t, d.pos = t, pos
+        d._send()
+    assert d.kinds() == []
+
+
+# --- sesión ------------------------------------------------------------------
+def library():
+    t = [Track.build(id=i, title=f"T{i}", bpm=128, key=k, analysis_path=f"/pioneer/usbanlz/{i}/anlz0000.dat")
+         for i, k in (("1", "8A"), ("2", "9A"))]
+    return InMemoryLibrary(t, [], {})
+
+
+def test_pipeline_gives_live_key_and_pad_fx():
+    lib = library()
+    enr, pipe, out = SnapshotEnricher(lib), LivePipeline(AppConfig()), []
+    for i in range(200):
+        c = DeckControls(status=1, key_shift=1, pad_fx=3 if 50 <= i < 100 else None)
+        d = DeckState(1, track_id="1", bpm=128.0, position_s=i * 0.02, fader=1.0, controls=c)
+        snap = enr.enrich(res(d), i * 0.02)
+        out += pipe.process(snap)
+    assert snap.decks[0].key_live == "3A"
+    pads = [e for e in out if isinstance(e, PadFxEvent)]
+    assert len(pads) == 1 and pads[0].pad == 3 and pads[0].duration_s == pytest.approx(1.0)
+
+
+def record(tmp_path, controls):
+    rec = SessionRecorder(tmp_path, library(), SessionConfig(), decks=2)
+    rec.start("x")
+    t0 = rec.mixer.started
+    at = lambda s: t0 + timedelta(seconds=s)      # noqa: E731
+    for i in range(0, 400):
+        t = i * 0.1
+        decks = tuple(DeckState(n, track_id=str(n), track_path=f"p{n}", bpm=128.0, position_s=t, fader=1.0,
+                                playing=True, controls=controls(n, t)) for n in (1, 2))
+        rec.sample(LiveSnapshot(t, at(t), decks))
+    rec.handle([TrackLoaded(2, "2", "p2", at(1), 1.0),
+                TransitionEvent(1, 2, "1", "2", 128.0, 128.0, at(20), at(30), 20.0, 30.0),
+                JumpEvent(1, "1", "hot_cue", 3, 16.0, 1.0, 8.5, at(5), 5.0),
+                PadFxEvent(1, "1", 2, at(6), at(7), 6.0, 7.0)])
+    path = rec.stop()
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return data, json.loads((tmp_path / data["mixer_file"]).read_text(encoding="utf-8"))
+
+
+def test_session_keeps_the_key_that_sounded(tmp_path):
+    # el entrante suena un semitono más alto casi toda la mezcla: 9A → 4A, que con 8A no va
+    data, mix = record(tmp_path, lambda n, t: DeckControls(status=1, key_shift=int(n == 2 and t < 28),
+                                                           sync=n == 2, phones=n == 2 and 10 <= t < 15))
+    tr = data["transitions"][0]
+    assert (tr["out"]["camelot_live"], tr["in"]["camelot"], tr["in"]["camelot_live"]) == ("8A", "9A", "4A")
+    assert tr["compatibility"]["compatible"] is True and tr["compatibility"]["live"]["compatible"] is False
+    assert tr["sync"] is True and tr["phones_s"] == pytest.approx(5.0, abs=0.2)
+    assert data["jumps"][0]["kind"] == "hot_cue" and data["pad_fx"][0]["pad"] == 2
+    assert "d2_shift" in mix["columns"] and all(len(s) == len(mix["columns"]) for s in mix["samples"])
+    text = summarize(data)
+    assert "8A→4A  NO compatible  con SYNC" in text and "hot cue 3  +16 beats" in text and "Pad FX: 1" in text
+
+
+def test_without_buttons_everything_stays_as_before(tmp_path):
+    data, mix = record(tmp_path, lambda n, t: None)
+    tr = data["transitions"][0]
+    assert "camelot_live" not in tr["in"] and "sync" not in tr and "phones_s" not in tr
+    assert "live" not in tr["compatibility"]
+    assert not any(c.endswith(("_shift", "_sync", "_phones")) for c in mix["columns"])
+    assert all(len(s) == len(mix["columns"]) for s in mix["samples"])
+
+
+# --- tablas --------------------------------------------------------------------
+def test_block_of_the_nearest_version_of_the_same_series(tmp_path, monkeypatch):
+    monkeypatch.setattr("rkbx_practice.memory.offset_store.search_dirs", lambda cfg: [tmp_path])
+    for v, block in (("7.2.9", {"vtable": "0x1"}), ("7.3.0", {"vtable": "0x2"}), ("7.3.4", {"vtable": "0x3"})):
+        (tmp_path / f"{v}.json").write_text(json.dumps({"version": v, "controls": block}))
+    empty = OffsetTable("7.3.5")
+    assert find_controls(None, empty, "7.3.5") == {"vtable": "0x3"}
+    assert find_controls(None, empty, "7.1.0") is None
+    own = OffsetTable.from_dict({"version": "7.3.5", "controls": {"vtable": "0x9"}})
+    assert find_controls(None, own, "7.3.5") == {"vtable": "0x9"}
+
+
+def test_published_table_has_a_valid_block():
+    from rkbx_practice.memory.offset_store import find_controls as fc
+    table = OffsetTable.from_dict(json.loads(open("data/offsets/7.3.0.json", encoding="utf-8").read()))
+    assert ControlsLayout.from_dict(fc(None, table, "7.3.0")).number == 0x9C

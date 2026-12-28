@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import Callable
 
 from ..config import AppConfig
-from ..detection import (BassSwapDetector, EffectsDetector, FaderCutDetector, LoopDetector,
-                         TransitionDetector, build_frame)
+from ..detection import (BassSwapDetector, EffectsDetector, FaderCutDetector, JumpDetector,
+                         LoopDetector, TransitionDetector, build_frame)
 from ..detection.frame import Frame
 from ..events import LiveEvent, TrackLoaded
 from ..library.anlz import BeatGrid
@@ -33,6 +33,7 @@ class LivePipeline:
                                       self.cfg.detection.bass_swap_bar_tolerance_beats)
         self.loops = LoopDetector(self.cfg.detection)
         self.effects = EffectsDetector(self.cfg.detection)
+        self.jumps = JumpDetector(self.cfg.detection, self.cfg.mixer)
         self.last_frame: Frame | None = None
         self.last_snapshot: LiveSnapshot | None = None
 
@@ -67,6 +68,7 @@ class LivePipeline:
         events += self.swaps.update(frame)
         events += self.loops.update(snap)
         events += self.effects.update(snap)
+        events += self.jumps.update(snap)
         self.last_frame = frame
         self.last_snapshot = snap
         return events
@@ -78,4 +80,5 @@ class LivePipeline:
         events += self.cuts.flush()
         events += self.loops.flush(self.last_snapshot)
         events += self.effects.flush()
+        events += self.jumps.flush()
         return events

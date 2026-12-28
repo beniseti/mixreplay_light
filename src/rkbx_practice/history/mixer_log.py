@@ -8,7 +8,9 @@ Para no guardar 50 muestras por segundo sin necesidad, se guarda una muestra sol
 cambia (más de `eps`) o han pasado `keepalive_s`, y como mucho una cada `min_interval_s`.
 Formato: `columns` = ["t", "d1_fader", "d1_high", "d1_mid", "d1_low", "d1_playing", "d1_gain",
 "d1_color", "d1_pos", "d2_fader", …, "fx_on", "fx_level"] (versión 2: TRIM, knob COLOR y Beat FX;
-versión 3: posición de cada deck y `waves`, la onda de 3 bandas de cada tema cargado),
+versión 3: posición de cada deck y `waves`, la onda de 3 bandas de cada tema cargado); al final, si
+Rekordbox da sus botones, "d1_shift" (semitonos que suena por encima de su tono), "d1_sync" y
+"d1_phones" (preescucha) de cada deck,
 `initial` = temas que ya estaban en los decks al empezar a grabar (no tienen evento de carga),
 `samples` = filas con `t` en segundos desde el inicio de la sesión; null = sin dato.
 """
@@ -26,6 +28,8 @@ SHORT = {"fader": "fader", "eq_high": "high", "eq_mid": "mid", "eq_low": "low", 
 JUMP_S = 0.15
 # Globales (después de los decks): Beat FX encendido (0/1) y su nivel
 GLOBALS = (("fx_on", "beat_fx_on"), ("fx_level", "beat_fx_level"))
+# Botones de cada deck (state.DeckControls), al final de la fila; sin ningún dato, no se guardan
+CONTROLS = (("shift", "key_shift"), ("sync", "sync"), ("phones", "phones"))
 
 
 class MixerLog:
@@ -50,7 +54,13 @@ class MixerLog:
     @property
     def columns(self) -> list[str]:
         return (["t"] + [f"d{n}_{SHORT[f]}" for n in range(1, self.decks + 1) for f in FIELDS]
-                + [name for name, _ in GLOBALS])
+                + [name for name, _ in GLOBALS]
+                + [f"d{n}_{name}" for n in range(1, self.decks + 1) for name, _ in CONTROLS])
+
+    def column(self, name: str) -> list[tuple[float, float | None]]:
+        """(t, valor) de una columna en todas las muestras."""
+        i = self.columns.index(name)
+        return [(s[0], s[i]) for s in self.samples]
 
     def _row(self, snapshot) -> list:
         row = []
@@ -71,6 +81,11 @@ class MixerLog:
                     getattr(d, "beat_fx_on", None) is not None for d in snapshot.decks):
                 v = any(getattr(d, "beat_fx_on", None) for d in snapshot.decks)   # ON por canal
             row.append(None if v is None else (int(bool(v)) if attr == "beat_fx_on" else round(float(v), 3)))
+        for n in range(1, self.decks + 1):
+            c = getattr(snapshot.deck(n), "controls", None)
+            for _, attr in CONTROLS:
+                v = getattr(c, attr, None)
+                row.append(None if v is None else int(v))
         return row
 
     def _changed(self, row: list, dt: float = 0.0) -> bool:
@@ -109,8 +124,12 @@ class MixerLog:
         self.samples = [s for s in self.samples if s[0] <= t_end]
 
     def to_dict(self) -> dict:
+        columns, samples = self.columns, self.samples
+        base = len(columns) - self.decks * len(CONTROLS)
+        if all(v is None for s in samples for v in s[base:]):
+            columns, samples = columns[:base], [s[:base] for s in samples]
         out = {"format_version": 3, "started_at": self.started.isoformat(timespec="milliseconds"),
-               "decks": self.decks, "columns": self.columns, "samples": self.samples}
+               "decks": self.decks, "columns": columns, "samples": samples}
         if self.initial:
             out["initial"] = self.initial
         if self.waves:

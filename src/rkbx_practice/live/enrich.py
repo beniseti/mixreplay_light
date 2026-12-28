@@ -50,6 +50,12 @@ class SnapshotEnricher:
             self._resolve_cache[path] = t.id if t else None
         return self._resolve_cache[path]
 
+    def _key_live(self, track_id: str | None, d: DeckState) -> str | None:
+        """Clave que suena: la del tema subida o bajada los semitonos que dice Rekordbox."""
+        shift = d.controls.key_shift if d.controls is not None else None
+        tr = self.library.track(track_id) if shift is not None and track_id and self.library else None
+        return str(tr.camelot.transposed(shift)) if tr is not None and tr.camelot else None
+
     def enrich(self, res: ReadResult, t: float, wall: datetime | None = None) -> LiveSnapshot:
         decks = []
         for d in res.decks:
@@ -85,5 +91,6 @@ class SnapshotEnricher:
                 if delta < -1e-4:
                     jumped = True
             self._prev[d.deck] = _Prev(t, d.position_s, key, last_advance)
-            decks.append(d.with_(track_id=track_id, playing=playing, jumped=jumped))
+            decks.append(d.with_(track_id=track_id, playing=playing, jumped=jumped,
+                                 key_live=self._key_live(track_id, d)))
         return LiveSnapshot(t=t, wall=wall or datetime.now(), decks=tuple(decks), mixer=res.mixer)
