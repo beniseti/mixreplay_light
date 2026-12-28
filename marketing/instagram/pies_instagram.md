@@ -67,21 +67,13 @@ The app is for Windows. Link in bio.
 #djpractice #djtips #learntodj #djlife #rekordbox
 ```
 
-## Reel — `marketing/reel/reel.mp4`
-
-15 seconds, vertical, **no sound**: add the music in Instagram.
-
-```
-Your DJ set, with every fader move. Upload it and press play. Link in bio.
-
-#djset #djpractice #djlife #ddjflx4 #rekordbox
-```
+The reels, the carousel, the stories and the calendar are in [../mixreplay/README.md](../mixreplay/README.md).
 
 ---
 
 ### Notes
 
-- The tracks in the images and the reel are from a real recording, so real artist and track names can be read.
+- The tracks in the images are from a real recording, so real artist and track names can be read.
 - Check before posting that everything mentioned is in the version people can download (rule: only real features; no lights).
 - Best time for a UK/US audience from Spain: 19:00-23:00 Spanish time.
 - Hashtags: 5-8 per post, at the end of the caption or in the first comment.

@@ -17,6 +17,8 @@ Cada enlace guarda su origen en una cookie de 30 días (la cuenta se apunta al p
 | Product Hunt | `https://mixreplay.com/en/?utm_source=producthunt&utm_campaign=lanzamiento` |
 | Hacker News | `https://mixreplay.com/en/?utm_source=hackernews&utm_campaign=lanzamiento` |
 | Instagram (bio) | `https://mixreplay.com/en/?utm_source=instagram&utm_campaign=lanzamiento` |
+| Instagram, historia de los tres pasos | `https://mixreplay.com/en/?utm_source=instagram&utm_campaign=primera_impresion&utm_content=howto` |
+| Instagram, historias de academias | `https://mixreplay.com/en/academies?utm_source=instagram&utm_campaign=academias&utm_content=story1` (o `story4`) |
 | Facebook (página) | `https://mixreplay.com/en/?utm_source=facebookpage&utm_campaign=lanzamiento` |
 | Discord | `https://mixreplay.com/en/?utm_source=discord&utm_campaign=lanzamiento` |
 | Dossier de prensa (ya va dentro del PDF y de su QR) | `https://mixreplay.com/en/?utm_source=dossier&utm_campaign=prensa` |
