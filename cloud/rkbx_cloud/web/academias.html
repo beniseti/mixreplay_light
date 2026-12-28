@@ -22,6 +22,12 @@
   .lead { margin-top: 20px; font-size: 17px; color: var(--muted); max-width: 32em; }
   .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
   .cta .btn { min-height: 44px; padding: 0 20px; font-size: 15px; }
+  .offer { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px 36px; align-items: center; margin-bottom: 56px; padding: 28px 32px; background: var(--panel); border: 1px solid var(--accent); border-radius: 16px; }
+  .offer .big { font-size: clamp(48px, 5.4vw, 76px); font-weight: 600; line-height: 1; letter-spacing: -.04em; color: var(--accent); white-space: nowrap; }
+  .offer h2 { font-size: clamp(21px, 2vw, 27px); } .offer p { margin-top: 6px; color: var(--muted); } .offer p b { color: var(--text); font-weight: 500; }
+  .offer .btn { min-height: 48px; padding: 0 22px; font-size: 15px; }
+  .calc s { margin-right: 6px; font-size: 22px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .deal { margin-top: 24px; max-width: 460px; padding: 14px 16px; border: 1px solid var(--accent); border-radius: 12px; font-size: 15px; }
   .rev { background: var(--panel); border: 1px solid var(--line2); border-radius: 16px; overflow: hidden; }
   .rev .bar1 { display: flex; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); font-size: 14px; }
   .rev svg { display: block; width: calc(100% - 32px); height: 132px; margin: 16px; border-radius: 8px; background: var(--bg); }
@@ -48,6 +54,7 @@
   footer { border-top: 1px solid var(--line); }
   @media (max-width: 900px) {
     .two, .steps3, .qa { grid-template-columns: minmax(0, 1fr); } .two { gap: 32px; }
+    .offer { grid-template-columns: minmax(0, 1fr); margin-bottom: 36px; padding: 22px 20px; }
     section { padding-block: 56px; } section:first-child { padding-block: 32px 56px; }
   }
   @media (max-width: 640px) {
@@ -63,6 +70,11 @@
 </header>
 <main>
 <section>
+  <aside class="offer" id="offer" aria-labelledby="offerTitle" hidden>
+    <div class="big" id="offerPct"></div>
+    <div><h2 id="offerTitle">Promoción de lanzamiento para academias</h2><p id="offerText"></p><p id="offerUntil"></p></div>
+    <a class="btn primary" id="offerGo" href="#precio">Calcular mi precio</a>
+  </aside>
   <div class="two">
     <div>
       <h1>Escucha las sesiones de tus alumnos viendo cómo mezclan</h1>
@@ -142,10 +154,10 @@
   <div class="two top0">
     <div><h2>Cuantos más alumnos, menos paga cada uno</h2><p class="lead">Lo paga la academia, en una sola suscripción mensual. Sin mínimo de alumnos ni permanencia.</p>
       <table class="tiers"><thead><tr><th>Alumnos</th><th>Al mes por alumno</th><th></th></tr></thead><tbody id="tiers"></tbody></table>
-      <p class="lead" id="promo" hidden></p></div>
+      <p class="deal" id="promo" hidden></p></div>
     <div class="card calc">
       <label>Cuántos alumnos <input id="n" type="number" min="1" value="20" inputmode="numeric"></label>
-      <p class="sum"><b id="sum">…</b> <span class="muted">al mes, IVA incluido</span></p>
+      <p class="sum"><s id="was" hidden></s><b id="sum">…</b> <span class="muted">al mes, IVA incluido</span></p>
       <p id="after" aria-live="polite"></p>
       <p class="warn" id="more" aria-live="polite"></p>
       <ul>
@@ -201,27 +213,36 @@ $("ask").onsubmit = async (ev) => {
   catch (e) { say($("askMsg"), e.message, "err"); }
   b.disabled = false;
 };
-let OFFER = null;
+let OFFER = null, touched = false;
 function calc() {
   if (!OFFER) return;
   const n = Math.min(OFFER.max_seats, Math.max(1, Math.floor(Number($("n").value) || 1)));
   const one = seatPrice(OFFER.tiers, n), more = cheaperSeats(OFFER.tiers, n), now = OFFER.tiers.filter((x) => n >= x.from).length - 1;
   const off = promoOff(OFFER.promo, n);
   $("sum").textContent = fmtEur(n * one * off);
+  $("was").hidden = off === 1; $("was").textContent = fmtEur(n * one);
   $("after").textContent = off < 1 ? `Es el precio de los ${OFFER.promo.months} primeros meses, con el ${OFFER.promo.pct} % de descuento. Después, ${fmtEur(n * one)} al mes.` : "";
   $("per").textContent = `${n} × ${fmtEur(one * off)} al mes por alumno`;
   $("more").textContent = more ? `Con ${more} plazas pagas menos: ${fmtEur(more * seatPrice(OFFER.tiers, more))} al mes.` : "";
   [...$("tiers").rows].forEach((r, i) => i === now ? r.setAttribute("aria-current", "true") : r.removeAttribute("aria-current"));
   $("create").href = $("create").href.replace(/plazas=\d+/, `plazas=${n}`);
 }
-$("n").oninput = calc;
+$("n").oninput = () => { touched = true; calc(); };
 api("GET", "/api/v1/plans").then((d) => {
   OFFER = d.academy; $("n").max = $("maxSeats").textContent = OFFER.max_seats;
   $("tiers").innerHTML = OFFER.tiers.map((x, i, all) => `<tr><td><button type="button" data-n="${x.from}">${i + 1 < all.length ? `De ${x.from} a ${all[i + 1].from - 1}` : `${x.from} o más`}</button></td>` +
     `<td>${fmtEur(x.price_eur)}</td><td class="muted">${x.off_pct ? `−${x.off_pct} %` : ""}</td></tr>`).join("");
   $("tiers").onclick = (e) => { const b = e.target.closest("button"); if (b) { $("n").value = b.dataset.n; calc(); } };
   const p = OFFER.promo;
-  $("promo").hidden = !p;
+  $("promo").hidden = $("offer").hidden = !p;
+  if (p) {
+    const one = OFFER.tiers[0].price_eur;
+    $("offerPct").textContent = `−${p.pct} %`;
+    $("offerText").innerHTML = `<b>${fmtEur(one * promoOff(p, 1))} por alumno al mes</b> en lugar de ${fmtEur(one)}, los ${p.months} primeros meses. Para academias nuevas de hasta ${p.max_seats} alumnos.`;
+    $("offerUntil").textContent = p.until ? `Apúntate antes de que acabe el ${new Date(p.until + "T12:00").toLocaleDateString(LOCALE, {day: "numeric", month: "long", year: "numeric"})}.` : "";
+    if (!touched) $("n").value = p.max_seats;
+    $("offerGo").onclick = () => { $("n").value = Math.min(p.max_seats, Number($("n").value) || 1); calc(); };
+  }
   if (p) $("promo").textContent = `Promoción de lanzamiento: las academias nuevas de hasta ${p.max_seats} alumnos pagan un ${p.pct} % menos los ${p.months} primeros meses.` + (p.until ? ` Para altas hasta el ${fmtDay(p.until)}.` : "");
   $("what").textContent = `Hasta ${OFFER.max_sessions} sesiones guardadas por alumno, de ${Math.round(OFFER.max_session_s / 3600)} h como mucho`;
   $("create").hidden = !OFFER.available; $("soon").hidden = OFFER.available; calc();

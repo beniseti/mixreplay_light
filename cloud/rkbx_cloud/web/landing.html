@@ -166,6 +166,9 @@ ol.tracks li.warnrow .rel { color: var(--warn); }
 .plan .price small { font-size: 14px; color: var(--t3); font-weight: 400; letter-spacing: 0; }
 .plan ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 14px; color: var(--t2); }
 .plan .btn { margin-top: 8px; }
+.deal { display: inline-flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin-top: 24px; padding: 12px 16px; border: 1px solid var(--acc); border-radius: 12px; font-size: 15px; color: var(--t1); text-decoration: none; }
+.deal[hidden] { display: none; }
+.deal b { font-size: 22px; font-weight: 600; color: var(--acc); white-space: nowrap; }
 .plans-note { margin-top: 20px; font-size: 13px; color: var(--t3); }
 
 .cta { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 32px; align-items: center; background: var(--s1); border: 1px solid var(--line2); border-radius: 16px; padding: 40px; }
@@ -252,6 +255,7 @@ footer p { max-width: 40em; margin-top: 8px; }
     <div>
       <h2>Para academias y sus alumnos</h2>
       <p class="lead">El alumno practica en casa y sube la sesión. El profesor la escucha con sus faders y sus transiciones a la vista, y le deja notas en el segundo exacto.</p>
+      <a class="deal" id="acDeal" href="/academias" hidden></a>
       <div class="ctas"><a class="btn main" href="/academias">Ver cómo funciona en una academia</a></div>
     </div>
     <ul class="legend plainlist">
@@ -615,6 +619,11 @@ footer p { max-width: 40em; margin-top: 8px; }
         <li>Hasta ${hours} h por sesión</li><li>Audio sin pérdida (FLAC)</li><li>Enlace público para compartir</li></ul>
       <a class="btn${p.key === "pro" ? " main" : ""}" href="/entrar?registro=1">${p.key === "free" ? "Crear cuenta gratis" : p.available ? "Empezar" : "Próximamente"}</a></div>`; }).join("");
     if (d.academy) $("acPrice").textContent = `, desde ${eur(d.academy.tiers.at(-1).price_eur)} al mes por alumno`;
+    const deal = d.academy && d.academy.promo;
+    if (deal) {
+      $("acDeal").hidden = false;
+      $("acDeal").innerHTML = `<b>−${deal.pct} %</b><span>Promoción de lanzamiento: ${deal.months} meses para academias nuevas de hasta ${deal.max_seats} alumnos</span>`;
+    }
     $("plansNote").textContent = `Precios al mes con IVA incluido. Pago mensual, cancela cuando quieras. ` +
       `Tu cuenta se puede usar en ${d.max_app_devices} PCs con la app.`;
     if (d.download_url) { $("dlBtn").href = "/descargar"; $("shaLink").href = d.download_url + ".sha256.txt"; $("shaLine").hidden = false; }

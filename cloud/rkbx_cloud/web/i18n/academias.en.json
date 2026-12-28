@@ -94,5 +94,10 @@
  "Cualquier profesor de la academia. Puede guardarlas como borrador y duplicarlas para el curso siguiente.": "Any teacher at the academy. They can save them as drafts and duplicate them for the next course.",
  "`Es el precio de los ${OFFER.promo.months} primeros meses, con el ${OFFER.promo.pct} % de descuento. Después, ${fmtEur(n * one)} al mes.`": "`That’s the price for the first ${OFFER.promo.months} months, with ${OFFER.promo.pct}% off. After that, ${fmtEur(n * one)} a month.`",
  "`Promoción de lanzamiento: las academias nuevas de hasta ${p.max_seats} alumnos pagan un ${p.pct} % menos los ${p.months} primeros meses.`": "`Launch offer: new academies with up to ${p.max_seats} students pay ${p.pct}% less for the first ${p.months} months.`",
- "` Para altas hasta el ${": "` Sign up by ${"
+ "` Para altas hasta el ${": "` Sign up by ${",
+ "Promoción de lanzamiento para academias": "Launch offer for academies",
+ "Calcular mi precio": "Work out my price",
+ "`−${p.pct} %`": "`−${p.pct}%`",
+ " por alumno al mes</b> en lugar de ${fmtEur(one)}, los ${p.months} primeros meses. Para academias nuevas de hasta ${p.max_seats} alumnos.`": " per student a month</b> instead of ${fmtEur(one)}, for the first ${p.months} months. For new academies with up to ${p.max_seats} students.`",
+ "`Apúntate antes de que acabe el ${": "`Sign up by ${"
 }
