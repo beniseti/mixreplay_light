@@ -79,7 +79,7 @@ Tres temas, contrastados con una copia de `master.db`. «Luz» es +0x94; lo dem�
 | `HeadphoneCue` (luz) | Preescucha del canal | Encender y apagar |
 | `FX1-1On` (luz), `FX1-1` | Beat FX encendido y mando LEVEL (0-127) | **Sustituye a `beat_fx_level`**, que ya no se lee |
 | `FX1-1On`…`FX2-3On` (luz), `FX1-1`…`FX2-3` | Los seis efectos: encendido y nivel | Leídos los seis; con los mismos efectos que guarda `FxUnitSettings7.xml` |
-| `@FX1-1Select`…, `@FX1-1Beat`… | Qué efecto es y sus beats, por número | Números: `FX_NAMES` y `FX_BEATS` de `memory/controls.py`. Los nombres salen de la función de `rekordbox.exe` 7.3.0 que los asigna; de los beats faltan algunos números (65 y 51, vistos en Spiral y Noise) |
+| `@FX1-1Select`…, `@FX1-1Beat`… | Qué efecto es y sus beats, por número | El efecto es su posición en el menú de Rekordbox (`FX_NAMES` de `memory/controls.py`), comprobada con cinco. **Las tablas de `rekordbox.exe` numeran los efectos de otra manera: no valen aquí.** De los beats faltan los números 65 y 51, vistos en Reverb y Enigma Jet |
 | `FX1Assign1`…`4`, `FX1AssignMaster` (luz), igual en FX2 | En qué canales está puesta cada unidad | Leído: FX1 en los decks 1 y 3, FX2 en la salida |
 | `PAD1_PadFx1`… | Pad FX mantenido (9) o suelto (73) | Un pad, 2,8 s |
 

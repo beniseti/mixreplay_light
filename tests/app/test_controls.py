@@ -327,7 +327,7 @@ ON, OFF = Control(0, 0, 0, 1), Control(1, 0, 0, 1)
 
 
 def fx_controls(on=(), units=None, beats=5):
-    """Como en Rekordbox 7.3.0: FX1 = Echo, Delay, Spiral en los decks 1 y 3; FX2 = Echo, Rev Roll, Noise en la salida."""
+    """Como en Rekordbox 7.3.0: FX1 = Echo, Delay, Reverb en los decks 1 y 3; FX2 = Echo, Phaser, Enigma Jet en la salida."""
     out = {}
     for name, fx in zip(("FX1-1", "FX1-2", "FX1-3", "FX2-1", "FX2-2", "FX2-3"), (1, 0, 3, 1, 12, 18)):
         out[f"{name}On", 0] = ON if name in on else OFF
@@ -343,11 +343,11 @@ def test_the_six_effects_are_read():
     out = apply_controls(res(DeckState(1), DeckState(2), mixer=MixerState(beat_fx_type="Echo", beat_fx_level=0.9)),
                          fx_controls(on=("FX1-3", "FX2-2")))
     slots = {s.name: s for s in out.mixer.fx_slots}
-    assert [s.fx for s in out.mixer.fx_slots] == ["Echo", "Delay", "Spiral", "Echo", "Rev Roll", "Noise"]
+    assert [s.fx for s in out.mixer.fx_slots] == ["Echo", "Delay", "Reverb", "Echo", "Phaser", "Enigma Jet"]
     assert [n for n, s in slots.items() if s.on] == ["FX1-3", "FX2-2"]
     assert slots["FX1-3"].decks == (1, 3) and slots["FX1-3"].beat == "1" and slots["FX2-2"].master
     # lo de siempre dice el que está encendido, no el primero
-    assert out.mixer.beat_fx_type == "Spiral" and out.mixer.beat_fx_level == pytest.approx(0.488)
+    assert out.mixer.beat_fx_type == "Reverb" and out.mixer.beat_fx_level == pytest.approx(0.488)
     assert [d.beat_fx_on for d in out.decks] == [True, False]
 
 
@@ -367,7 +367,7 @@ def test_one_event_for_each_effect_that_is_on():
     evs = play_fx([(1, fx_controls()), (2, fx_controls(on=("FX1-2",))), (2, fx_controls(on=("FX1-2", "FX2-2"))),
                    (1, fx_controls())])
     got = sorted((e.slot, e.fx, e.channel, e.deck, round(e.duration_s)) for e in evs)
-    assert got == [("FX1-2", "Delay", "1", 1, 4), ("FX2-2", "Rev Roll", "MASTER", None, 2)]      # el deck 3 no suena
+    assert got == [("FX1-2", "Delay", "1", 1, 4), ("FX2-2", "Phaser", "MASTER", None, 2)]      # el deck 3 no suena
     # encendido, pero en ningún canal: no se oye
     assert play_fx([(2, fx_controls(on=("FX1-1",), units={1: (), 2: (2,)}))]) == []
 
@@ -418,7 +418,7 @@ def test_session_keeps_effects_and_buttons(tmp_path):
         r = apply_controls(res(*(DeckState(n, track_id=str(n), track_path=f"p{n}", fader=1.0) for n in (1, 2))),
                            fx_controls(on=("FX2-2",) if i > 50 else ()))
         rec.sample(LiveSnapshot(i * 0.1, at(i * 0.1), r.decks, r.mixer))
-    rec.handle([BeatFxEvent("Rev Roll", ("4",), "MASTER", None, None, 0.5, at(5), at(9), 5.0, 9.0, slot="FX2-2"),
+    rec.handle([BeatFxEvent("Phaser", ("4",), "MASTER", None, None, 0.5, at(5), at(9), 5.0, 9.0, slot="FX2-2"),
                 ButtonEvent(1, "1", "slip", True, at(3), 3.0)])
     data = json.loads(rec.stop().read_text(encoding="utf-8"))
     mix = json.loads((tmp_path / data["mixer_file"]).read_text(encoding="utf-8"))
@@ -428,4 +428,4 @@ def test_session_keeps_effects_and_buttons(tmp_path):
     row = mix["samples"][-1]
     assert row[mix["columns"].index("FX2-2_level")] == pytest.approx(0.488) and row[mix["columns"].index("fx_on")] == 1
     text = summarize(data)
-    assert "FX2-2  Rev Roll" in text and "deck 1  SLIP  encendido" in text
+    assert "FX2-2  Phaser" in text and "deck 1  SLIP  encendido" in text

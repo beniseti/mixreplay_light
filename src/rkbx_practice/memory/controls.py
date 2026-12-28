@@ -34,21 +34,17 @@ DECK_CONTROLS = ("@PlayStatus", "@TempoPercentage", "@CurrentKeyValue", "@Origin
                  "@JogFlCuePointTime", "@JogCuePointType", "@NearestHotCueIndex", "@CurrentCueTime",
                  "@SlipCurrentTime", "@LoopInTime", "@LoopOutTime", "GetLoopActive", "Master", "Sync",
                  "MasterTempo", "Slip", "Quantize", "KeySync", "HeadphoneCue") + BEAT_JUMP_PADS + PAD_FX
-# Efectos por número y por el nombre que llevan en los controles (`FX1-1On.LOWCUTECHO`). Números: sacados del propio
-# rekordbox.exe 7.3.0, de la función que les pone nombre; los que ya se conocían (0, 1, 3 y 4) coinciden.
-FX_NAMES = {0: "Delay", 1: "Echo", 2: "Rev Delay", 3: "Spiral", 4: "Reverb", 5: "Trans", 6: "Filter", 7: "Flanger",
-            8: "Phaser", 9: "Slip Roll", 10: "Roll", 11: "Robot", 12: "Rev Roll", 13: "MT Delay", 14: "Up Echo",
-            15: "Down Echo", 16: "Pan", 17: "Pitch", 18: "Noise", 19: "Reverb Up", 20: "Reverb Down", 21: "HPF Echo",
-            22: "LPF Echo", 23: "Spiral Up", 24: "Spiral Down", 25: "BPF Echo", 26: "Crush Echo", 27: "Enigma Jet",
-            28: "Mobius Saw", 29: "Mobius Tri", 30: "Low Cut Echo", 31: "Ping Pong", 32: "Helix", 33: "Vinyl Brake",
-            34: "Stretch"}
-_FX_LAMPS = {n.replace(" ", "").upper(): n for n in (*FX_NAMES.values(), "Pitch Echo")}
+# Los efectos en el orden del menú de Rekordbox: `@FX1-1Select` es la posición en él. Comprobado en 7.3.0 con
+# Delay (0), Echo (1), Reverb (3), Phaser (12) y Enigma Jet (18), y el menú entero con una captura del usuario.
+FX_NAMES = ("Delay", "Echo", "Spiral", "Reverb", "Rev Delay", "MT Delay", "Up Echo", "Down Echo", "Trans", "Pan", "Filter",
+            "Flanger", "Phaser", "Slip Roll", "Roll", "Rev Roll", "Robot", "Pitch", "Enigma Jet", "Mobius Saw", "Mobius Tri",
+            "Low Cut Echo", "Ping Pong", "Helix", "Vinyl Brake", "Stretch", "BPF Echo", "Noise", "Spiral Up", "Reverb Up",
+            "HPF Echo", "LPF Echo", "Crush Echo", "Spiral Down", "Reverb Down")
 FX_BEATS = {1: "1/16", 2: "1/8", 3: "1/4", 4: "1/2", 5: "1", 6: "2", 7: "4", 8: "8", 9: "16", 10: "32", 33: "3/4"}
 FX_SLOTS = tuple((u, s) for u in (1, 2) for s in (1, 2, 3))
 GLOBAL_CONTROLS = (tuple(f"{pre}FX{u}-{s}{post}" for u, s in FX_SLOTS
                          for pre, post in (("", "On"), ("", ""), ("@", "Select"), ("@", "Beat")))
-                   + tuple(f"FX{u}Assign{n}" for u in (1, 2) for n in (1, 2, 3, 4, "Master"))
-                   + tuple(f"FX{u}-1On.{x}" for u in (1, 2) for x in _FX_LAMPS))
+                   + tuple(f"FX{u}Assign{n}" for u in (1, 2) for n in (1, 2, 3, 4, "Master")))
 _WANTED = {n: False for n in DECK_CONTROLS} | {n: True for n in GLOBAL_CONTROLS}      # nombre → es general
 # Sin estos en los cuatro decks, lo encontrado no es la lista de controles
 _ESSENTIAL = ("@PlayStatus", "@TempoPercentage", "Sync", "Master")
@@ -362,11 +358,7 @@ def fx_slots(controls: dict[tuple[str, int], Control]) -> tuple[FxSlot, ...] | N
         if on is None or on.lit is None:
             continue
         chosen, beat, level = get(f"@FX{u}-{s}Select"), get(f"@FX{u}-{s}Beat"), get(f"FX{u}-{s}")
-        fx = None if chosen is None else FX_NAMES.get(chosen.value, f"#{chosen.value}")
-        if s == 1 and on.lit:                            # el primero enciende además una luz con su nombre
-            lamps = [n for x, n in _FX_LAMPS.items() if (c := get(f"FX{u}-1On.{x}")) is not None and c.lit]
-            if len(lamps) == 1:
-                fx = lamps[0]
+        fx = None if chosen is None else FX_NAMES[chosen.value] if chosen.value < len(FX_NAMES) else f"#{chosen.value}"
         assigned = {n for n in (1, 2, 3, 4, "Master") if (c := get(f"FX{u}Assign{n}")) is not None and c.lit}
         out.append(FxSlot(u, s, on.lit, fx, FX_BEATS.get(beat.value) if beat is not None else None,
                           round(level.value / 127.0, 3) if level is not None and level.value <= 127 else None,

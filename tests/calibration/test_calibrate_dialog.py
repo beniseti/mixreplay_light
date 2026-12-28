@@ -410,7 +410,7 @@ def test_probe_shows_every_button_rekordbox_lists(env):
     assert got["SLIP"] == ["sí", "—"] and got["Cascos (CUE del canal)"] == ["—", "sí"]
     assert got["Pad de Pad FX pulsado"] == ["—", "3"]
     assert got["Beat FX (nivel)"][0] == "100 %"       # sin calibrar, de la lista de botones
-    assert got["FX1-3"] == ["Spiral · encendido", "2"] and got["FX2-1"][0] == "—"
+    assert got["FX1-3"] == ["Reverb · encendido", "2"] and got["FX2-1"][0] == "—"
     assert dlg.probe_mixer.deck_vals[1]["controls"].pad_fx == 3
     dlg.probe_mixer.resize(700, 420)
     assert not dlg.probe_mixer.grab().isNull()        # se dibuja
