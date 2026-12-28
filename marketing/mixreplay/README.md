@@ -25,18 +25,18 @@ Hora de España. Todo va a Instagram y a Facebook. Los trípticos se suben al re
 | Mar 29 dic | 12:00, 12:05, 12:10 | Tríptico La página | `meta/app_3`, `_2`, `_1` | programado |
 | Mar 29 dic | 19:00, 19:05, 19:10 | Tríptico Replay | `meta/replay_3`, `_2`, `_1` | programado |
 | Mié 30 dic | 12:00, 12:05, 12:10 | Tríptico Cómo funciona | `meta/pasos_3`, `_2`, `_1` | programado |
-| Jue 31 dic | 19:00 | Historia · ¿A o B? | `historias/booth` | propuesto |
+| Jue 31 dic | 19:00 | Historia · ¿A o B? | `historias/booth` | programado |
 | **Sáb 2 ene** | 19:00 | **Reel 1 · Why does this mix sound muddy?** | `reels/01_muddy_mix` | programado |
 | Lun 4 ene | 19:00 | Historia · Tres pasos | `reels/03_three_steps` | programado |
-| Mié 6 ene | 19:00 | Historia · Encuentra el fallo | `historias/muddy` | propuesto |
+| Mié 6 ene | 19:00 | Historia · Encuentra el fallo | `historias/muddy` | programado |
 | **Jue 7 ene** | 19:00 | **Carrusel · 4 things to check** | `meta/check_1` a `_6` | programado |
-| Sáb 9 ene | 19:00 | Historia · Bass swap | `historias/swap` | propuesto |
+| Sáb 9 ene | 19:00 | Historia · Bass swap | `historias/swap` | programado |
 | **Lun 11 ene** | 19:00 | **Reel 2 · Your hands, played back** | `reels/02_your_hands` | programado |
-| Mar 12 ene | 19:00 | Historia · ¿Está tu controladora? | `historias/controllers` | propuesto |
+| Mar 12 ene | 19:00 | Historia · ¿Está tu controladora? | `historias/controllers` | programado |
 | Jue 14 ene | 11:00 | Historias de academias, las cuatro seguidas | `academias/story_1` a `_4` | programado |
-| **Vie 15 ene** | 19:00 | **Reel 4 · Pick your booth** | `reels/04_pick_your_booth` | propuesto |
-| Dom 17 ene | 19:00 | Historia · Resumen en 30 segundos | `historias/highlights` | propuesto |
-| **Mar 19 ene** | 19:00 | **Reel 5 · Is yours here?** | `reels/05_your_controller` | propuesto |
+| **Vie 15 ene** | 19:00 | **Reel 4 · Pick your booth** | `reels/04_pick_your_booth` | programado |
+| Dom 17 ene | 19:00 | Historia · Resumen en 30 segundos | `historias/highlights` | programado |
+| **Mar 19 ene** | 19:00 | **Reel 5 · Is yours here?** | `reels/05_your_controller` | programado |
 
 La cuadrícula va de tres en tres: reel 1, carrusel y reel 2 son una fila. A los reels 4 y 5 les falta una tercera pieza. El reel 3 va como historia por lo mismo.
 
@@ -96,7 +96,7 @@ Which controller do you play on?
 #ddjflx4 #djcontroller #djpractice #rekordbox #seratodj
 ```
 
-### Reel 4 (propuesto)
+### Reel 4
 
 ```
 Same mix, different booth.
@@ -110,7 +110,7 @@ Which booth would you pick?
 #djbooth #djmixer #djsetup #djpractice #djlife
 ```
 
-### Reel 5 (propuesto)
+### Reel 5
 
 ```
 Twelve controllers. Is yours here?
