@@ -301,6 +301,7 @@ class _LiveSource:
 
     def __init__(self, cfg: AppConfig, software_id: str, library=None):
         from ..dj import get_backend
+        from ..state import ConnectionMode
         cfg = copy.deepcopy(cfg)
         cfg.mixer.crossfader_enabled = True
         cfg.rekordbox.decks = 4                       # los que tenga el programa, aunque la app use menos
@@ -319,6 +320,9 @@ class _LiveSource:
         except Exception:
             self.source.close()
             raise
+        if software_id == "rekordbox" and self.status.mode != ConnectionMode.FULL:
+            self.source.close()
+            raise RuntimeError(self.status.message)
         self._fields = dict(self.status.deck_fields or ())
         self.globals = {"crossfader", "color_fx_type"}
 
@@ -327,6 +331,8 @@ class _LiveSource:
 
     def title(self, deck) -> str | None:
         track = self.library.track(deck.track_id) if self.library is not None and deck.track_id else None
+        if track is None and self.library is not None and deck.track_path:
+            track = self.library.track_by_analysis_path(deck.track_path)
         if track is not None:
             return " - ".join(x for x in (track.artist, track.title) if x)
         return tr("(tema fuera de la biblioteca)") if (deck.track_path or "").startswith("mixxx:?") else None
@@ -350,7 +356,7 @@ class CalibrateDialog(QDialog):
     step_saved = Signal(str)
     #: Resultado de buscar controladoras (desde otro hilo)
     controllers_found = Signal(object)
-    #: «Probar» en Mixxx o Serato: la lectura lista, o el error (desde otro hilo)
+    #: «Probar» sin tabla (Mixxx, Serato, Rekordbox): la lectura lista, o el error (desde otro hilo)
     source_ready = Signal(object)
 
     def __init__(self, cfg: AppConfig, parent=None, memory_factory=None, access_factory=None,
@@ -907,14 +913,15 @@ class CalibrateDialog(QDialog):
             self.version_label.setText(
                 tr("✓ Tu versión, {program} {version}, ya funciona con la app: no hace falta calibrarla. ¡Gracias!",
                    program=self.program, version=self.version) if self.published else
-                tr("{program} {version} detectado. Esta versión todavía no está soportada: con tu ayuda lo estará "
-                   "para todos.", program=self.program, version=self.version))
+                tr("{program} {version} detectado. Esta versión todavía se lee de prueba: con tu ayuda quedará "
+                   "comprobada para todos.", program=self.program, version=self.version))
         else:
             existing = self.saved_file()
             self.version_label.setText(
                 tr("{program} {version} detectado.", program=self.program, version=self.version) + " "
                 + (tr("Ya hay offsets para esta versión: lo que calibres se añadirá o sustituirá.")
-                   if existing else tr("Aún no hay offsets para esta versión.")))
+                   if existing else tr("Esta versión no tiene tabla propia: la app busca los datos por su nombre. Pulsa «Probar» "
+                                         "para verlos y calibra solo lo que falte.")))
         self.refresh_grid()
         if hasattr(self, "rb_check"):
             self._refresh_precheck()
@@ -932,8 +939,7 @@ class CalibrateDialog(QDialog):
         self.start_btn.setEnabled(ok and not running and not (self.simple and getattr(self, "published", False))
                                   and (not self.simple or self.ready_to_start()))
         self.recheck_btn.setEnabled(ok and not running and self._has_candidates())
-        self.probe_btn.setEnabled(not running and (self.by_name and (self.version is not None or not self.calibratable)
-                                                   or self.saved_file() is not None and self.version is not None))
+        self.probe_btn.setEnabled(not running and (self.version is not None or self.by_name and not self.calibratable))
         for w in (self.start_btn, self.recheck_btn):
             w.setVisible(self.calibratable and (w is self.start_btn or not self.simple))
         self.cancel_btn.setEnabled(running)
@@ -1313,14 +1319,12 @@ class CalibrateDialog(QDialog):
             return
         if self._connecting:
             return
-        if self.by_name:
+        if self.by_name or self.table_file() is None:        # Rekordbox sin tabla: también por nombre, como la app
             self._connect_source()
             return
         from ..memory.deck_reader import DeckReader
         from ..memory.offsets import OffsetTable
         path = self.table_file()
-        if path is None:
-            return
         try:
             table = OffsetTable.from_dict(json.loads(path.read_text(encoding="utf-8")), source=path)
         except (OSError, ValueError) as exc:
@@ -1341,7 +1345,7 @@ class CalibrateDialog(QDialog):
         self._show_probe(handle, reader, table, decks, 200)
 
     def _connect_source(self) -> None:
-        """Mixxx y Serato: buscar sus controles tarda unos segundos, así que va en otro hilo."""
+        """Mixxx, Serato y Rekordbox sin tabla: buscar sus controles tarda unos segundos, así que va en otro hilo."""
         self._connecting = True
         self.probe_btn.setEnabled(False)
         self.status_label.setText(tr("Buscando los controles de {program}: tarda unos segundos.", program=self.program))

@@ -481,3 +481,50 @@ def test_probe_shows_everything_mixxx_and_serato_give(env, tmp_path, monkeypatch
     assert live.closed
     from rkbx_practice.ui.live_mixer import clock_text
     assert [clock_text(x) for x in (0.0, -0.02, -1.5, 59.96, 61.04)] == ["0:00.0", "0:00.0", "-0:01.5", "1:00.0", "1:01.0"]
+
+
+def test_probe_without_a_table_reads_like_the_app(env):
+    """Visto por el usuario con la 7.2.0: «No deja probar, dice que no hay offsets»."""
+    from rkbx_practice.live.sources import MemorySource
+    from rkbx_practice.memory.deck_reader import ReadResult
+    from rkbx_practice.state import DeckState, MixerState
+    from rkbx_practice.ui.calibrate_dialog import CalibrateDialog, _LiveSource
+    cfg, rb, mem, *_ = env
+
+    class Live:
+        live, decks, globals = True, 4, {"crossfader"}
+        deck_fields = staticmethod(lambda n: ("fader",))
+        title = staticmethod(lambda deck: None)
+        close = staticmethod(lambda: None)
+
+        def read(self):
+            return ReadResult(tuple(DeckState(n, fader=0.25 * n) for n in (1, 2, 3, 4)), MixerState(), [], 4)
+
+    asked = []
+    dlg = CalibrateDialog(cfg, memory_factory=lambda: mem, access_factory=lambda: rb.m,
+                          source_factory=lambda sid: asked.append(sid) or Live())
+    assert dlg.saved_file() is None and dlg.probe_btn.isEnabled() and "por su nombre" in dlg.version_label.text()
+    loop = QEventLoop()
+    dlg.source_ready.connect(lambda _found: loop.quit())
+    QTimer.singleShot(5000, loop.quit)
+    dlg.toggle_probe()
+    loop.exec()
+    rows = [dlg.probe_table.verticalHeaderItem(r).text() for r in range(dlg.probe_table.rowCount())]
+    assert asked == ["rekordbox"] and dlg.probe_table.item(rows.index("Fader"), 1).text() == "50 %"
+    dlg.done(0)
+
+    # Si tampoco se encuentra por nombre, se dice; no se queda leyendo nada
+    cfg.rekordbox.download_offsets = False
+    from types import SimpleNamespace
+
+    from rkbx_practice.memory import FakeMemory
+    proc = SimpleNamespace(version="7.9.99.0", access=FakeMemory(module_size=0x1000), is_alive=lambda: True, close=lambda: None)
+    backend = SimpleNamespace(name="Rekordbox", make_source=lambda c, lib: MemorySource(c, attach=lambda name: proc),
+                              open_library=lambda c: None)
+    import rkbx_practice.dj as dj
+    old, dj.get_backend = dj.get_backend, lambda sid: backend
+    try:
+        with pytest.raises(RuntimeError, match="7.9.99"):
+            _LiveSource(cfg, "rekordbox")
+    finally:
+        dj.get_backend = old

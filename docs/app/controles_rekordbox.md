@@ -43,6 +43,7 @@ cargados, su BPM, la posición (160 de 164 tramos de medio segundo al ritmo just
   desde el principio.
 - **Versión sin tabla**: `offset_store.named_table` junta lo que va por nombre de cualquier versión, también de otra serie (la más
   cercana primero), y lo usa antes que las direcciones de una versión cercana. Sin las clases del tema y del fader, no se usa.
+  «Probar» usa entonces la misma lectura que la app, sin tabla.
 - Una tabla calibrada a medias, o sin algún dato, se completa igual.
 - La calibración apunta la clase de lo que guarda por objeto.
 

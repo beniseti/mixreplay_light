@@ -380,7 +380,7 @@ EN: dict[str, str] = {
     '{program} está cerrado. Ábrelo y espera a que cargue; esto se actualiza solo.': '{program} is closed. Open it and wait for it to load; this updates by itself.',
     '{program} no está abierto (o no se puede leer su memoria). Ábrelo y pulsa «Buscar de nuevo».': '{program} is not open (or its memory cannot be read). Open it and press “Search again”.',
     '{program} {version} detectado.': '{program} {version} detected.',
-    '{program} {version} detectado. Esta versión todavía no está soportada: con tu ayuda lo estará para todos.': "{program} {version} detected. This version isn't supported yet: with your help it will be, for everyone.",
+    '{program} {version} detectado. Esta versión todavía se lee de prueba: con tu ayuda quedará comprobada para todos.': "{program} {version} detected. This version is still read on a trial basis: with your help it will be checked for everyone.",
     '{program} {version} está abierto.': '{program} {version} is open.',
     '✓ Tu versión, {program} {version}, ya funciona con la app: no hace falta calibrarla. ¡Gracias!': '✓ Your version, {program} {version}, already works with the app: no need to calibrate it. Thank you!',
     "Busca los offsets de tu versión de Rekordbox, pruébalos y guárdalos":
@@ -460,7 +460,9 @@ EN: dict[str, str] = {
     "Rekordbox {version} detectado.": "Rekordbox {version} detected.",
     "Ya hay offsets para esta versión: lo que calibres se añadirá o sustituirá.":
         "There are already offsets for this version: whatever you calibrate will be added or replaced.",
-    "Aún no hay offsets para esta versión.": "There are no offsets for this version yet.",
+    "Esta versión no tiene tabla propia: la app busca los datos por su nombre. Pulsa «Probar» para verlos y calibra solo "
+    "lo que falte.": "This version has no table of its own: the app finds the data by name. Press “Test” to see it and "
+    "calibrate only what is missing.",
     "Tema cargado": "Loaded track",
     "Posición": "Position",
     "Fader": "Fader",
