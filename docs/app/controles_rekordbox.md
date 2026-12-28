@@ -28,7 +28,7 @@ por el nombre de la clase; si los valores salen imposibles, no se usa nada y tod
 
 Programado el 28 de diciembre de 2026. Comprobado con Rekordbox 7.3.0 y la DDJ-FLX6 estropeando a propósito todas las direcciones
 de la tabla: en 13.000 lecturas, con temas cargados y los mandos en movimiento, el camino por nombre lee lo mismo que la tabla y está
-listo unos 7 s después de conectar. **Sin comprobar en otra versión de verdad.**
+listo unos 7 s después de conectar. Sonando (15 s, 654 lecturas del deck 1), la posición de la lista difiere 0,7 ms de mediana y 13 ms como mucho. **Sin comprobar en otra versión de verdad.**
 
 - **EQ, TRIM y COLOR**: el campo de la tabla lleva `"class": {"name": "EqControlComp", "base": "0x200"}` (`base` = sitio de esa vtable
   dentro del objeto). Si en su dirección no está la vtable de esa clase, se busca por el nombre en el ejecutable (`memory/rtti.py`,
