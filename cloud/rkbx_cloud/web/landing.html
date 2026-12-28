@@ -299,11 +299,11 @@ footer p { max-width: 40em; margin-top: 8px; }
           <div class="vers" id="rbVersions"><div class="ver empty">Cargando…</div></div>
         </div>
         <div class="swp" data-swp="serato" hidden>
-          <p class="swn">El tema de cada deck sale del historial de Serato. La posición exacta y los mandos del mezclador se leen en las versiones de la lista; en las demás, la posición es aproximada.</p>
+          <p class="swn">La app busca los controles de Serato por su nombre, así que no hay que calibrar nada. Está probada con la versión de la lista. En las demás hace lo mismo y, si no los encuentra, la posición es aproximada.</p>
           <div class="vers" id="seratoVersions"><div class="ver empty">Cargando…</div></div>
         </div>
         <div class="swp" data-swp="mixxx" hidden>
-          <p class="swn">Con el mapeo de {{BRAND}}, que se instala desde la app. Lee el tema, la posición, los faders y el ecualizador de cada deck.</p>
+          <p class="swn">La app lo lee sin instalar ni calibrar nada: el tema, la posición, los faders, el ecualizador, los efectos y los botones de cada deck.</p>
           <div class="vers"><div class="ver"><div class="vh">Mixxx<span>todas las versiones</span></div></div></div>
         </div>
         <div class="swp" data-swp="virtualdj" hidden>
@@ -584,20 +584,21 @@ footer p { max-width: 40em; margin-top: 8px; }
     const GLOBAL_PARTS = [[["crossfader"], "Crossfader"], [["beat_fx_on", "beat_fx_type", "beat_fx_level"], "Beat FX"]];
     // Con la lista de controles por su nombre (docs/app/controles_rekordbox.md)
     const NAMED_PARTS = ["Los seis Beat FX (FX1 y FX2)", "Pad FX", "Hot cues y beat jump", "Clave que suena", "SYNC y KEY SYNC", "MASTER TEMPO, SLIP y QUANTIZE", "Preescucha en cascos"];
-    // Serato: el tema sale de su historial (siempre); sin Sound Color FX ni globales
-    const SERATO = {deck: DECK_PARTS.filter(([k]) => k[0] !== "color_fx"), global: [], always: ["track_path"]};
-    const card = (v, comps = d.components, name = "Rekordbox", opt = {deck: DECK_PARTS, global: GLOBAL_PARTS, named: NAMED_PARTS, always: []}) => {
+    // Serato: todo se lee por el nombre de sus controles, no de la tabla de la versión (dj/serato_memory.py)
+    const SERATO = {deck: DECK_PARTS.filter(([k]) => k[0] !== "color_fx"), global: [], byName: true,
+      named: ["Filtro", "Efectos (FX1 y FX2)", "Loops", "Hot cues y beat jump", "SYNC y KEY SYNC", "Tono fijo, SLIP y QUANTIZE", "Preescucha en cascos"]};
+    const card = (v, comps = d.components, name = "Rekordbox", opt = {deck: DECK_PARTS, global: GLOBAL_PARTS, named: NAMED_PARTS}) => {
       const c = (comps || {})[v] || {decks: [], deck: {}, global: []};
       const all = c.decks || [], per = c.deck || {}, glob = c.global || [];
       const items = opt.deck.map(([keys, label]) => {
-        if (keys.some((k) => opt.always.includes(k))) return `<li>${label}</li>`;
+        if (opt.byName) return `<li>${label}</li>`;
         const has = [...new Set(keys.flatMap((k) => per[k] || []))];
         if (!has.length) return `<li class="off">${label}</li>`;
         const part = all.length > 1 && has.length < all.length ? ` · deck ${has.sort().join(", ")}` : "";
         return `<li>${label}${part}</li>`;
       }).concat(opt.global.map(([keys, label]) => keys.some((k) => glob.includes(k))
         ? `<li>${label}</li>` : `<li class="off">${label}</li>`))
-        .concat((opt.named || []).map((label) => `<li${c.controls ? "" : " class=\"off\""}>${label}</li>`));
+        .concat((opt.named || []).map((label) => `<li${opt.byName || c.controls ? "" : " class=\"off\""}>${label}</li>`));
       const n = all.length;
       return `<div class="ver"><div class="vh">${name} ${esc(v)}<span>${n ? n + (n === 1 ? " deck" : " decks") : ""}</span></div>` +
         `<ul>${items.join("")}</ul></div>`;
@@ -607,7 +608,7 @@ footer p { max-width: 40em; margin-top: 8px; }
     const sv = (se.versions || []).slice().sort((a, b) => vkey(b).localeCompare(vkey(a)));
     $("seratoVersions").innerHTML = sv.length
       ? sv.map((v) => card(v, se.components, "Serato DJ", SERATO)).join("")
-      : "<div class=\"ver empty\">Ninguna todavía: posición aproximada en todas</div>";
+      : "<div class=\"ver empty\">Ninguna todavía</div>";
   }).catch(() => { for (const id of ["rbVersions", "seratoVersions"]) $(id).innerHTML = "<div class=\"ver empty\">No se pudo cargar la lista</div>"; });
   // Pestañas de programas compatibles
   document.querySelectorAll(".swtabs button").forEach((b) => b.addEventListener("click", () => {

@@ -69,12 +69,11 @@
  "La app usa el programa de DJ que tengas abierto. Elige uno para ver con qué versiones funciona.": "The app uses whichever DJ software you have open. Pick one to see which versions it works with.",
  "aria-label=\"Programas de DJ\"": "aria-label=\"DJ software\"",
  "La detección en vivo depende de la versión. En las que no están en la lista, la app busca los controles por su nombre y avisa de que la lectura es de prueba. Si no los encuentra, abre en modo limitado: biblioteca y sesiones, sin detección en vivo. Las versiones nuevas se añaden a medida que salen y la app las recibe sola.": "Live detection depends on the version. In versions not on the list, the app looks for the controls by name and tells you the reading is a trial. If it cannot find them, it opens in limited mode: library and sessions, without live detection. New versions are added as they come out and the app picks them up on its own.",
- "El tema de cada deck sale del historial de Serato. La posición exacta y los mandos del mezclador se leen en las versiones de la lista; en las demás, la posición es aproximada.": "Each deck's track comes from Serato's history. The exact position and the mixer controls are read in the versions listed; in others, the position is approximate.",
- "Con el mapeo de {{BRAND}}, que se instala desde la app. Lee el tema, la posición, los faders y el ecualizador de cada deck.": "With the {{BRAND}} mapping, installed from the app. It reads each deck's track, position, faders and EQ.",
+ "La app busca los controles de Serato por su nombre, así que no hay que calibrar nada. Está probada con la versión de la lista. En las demás hace lo mismo y, si no los encuentra, la posición es aproximada.": "The app finds Serato's controls by name, so there's nothing to calibrate. It's tested with the version listed. In others it does the same and, if it can't find them, the position is approximate.",
+ "La app lo lee sin instalar ni calibrar nada: el tema, la posición, los faders, el ecualizador, los efectos y los botones de cada deck.": "The app reads it with nothing to install or calibrate: the track, position, faders, EQ, effects and buttons of each deck.",
  "Necesita la licencia Pro de VirtualDJ: con la gratis o una LE, VirtualDJ no envía lo que suena y solo se lee la biblioteca. Con la Pro, activa el OSC en sus opciones (oscPort 9000 y oscPortBack 9001). Todavía lo estamos probando.": "It needs a VirtualDJ Pro license: with the free version or an LE, VirtualDJ does not send what is playing and only your library is read. With Pro, turn on OSC in its options (oscPort 9000 and oscPortBack 9001). We are still testing it.",
  "en pruebas, con licencia Pro": "in testing, Pro license needed",
  "<span>todas las versiones</span>": "<span>all versions</span>",
- "Ninguna todavía: posición aproximada en todas": "None yet: approximate position in all",
  "¿Es gratis?": "Is it free?",
  "¿Funciona en Mac?": "Does it work on a Mac?",
  "No. Hoy solo hay versión para Windows 10 y 11.": "No. For now there is only a version for Windows 10 and 11.",
@@ -152,5 +151,8 @@
  "\"Clave que suena\"": "\"Key as it sounds\"",
  "\"SYNC y KEY SYNC\"": "\"SYNC and KEY SYNC\"",
  "\"MASTER TEMPO, SLIP y QUANTIZE\"": "\"MASTER TEMPO, SLIP and QUANTIZE\"",
+ "\"Filtro\"": "\"Filter\"",
+ "\"Efectos (FX1 y FX2)\"": "\"Effects (FX1 and FX2)\"",
+ "\"Tono fijo, SLIP y QUANTIZE\"": "\"Key lock, SLIP and QUANTIZE\"",
  "\"Preescucha en cascos\"": "\"Headphone cueing\""
 }
