@@ -1,8 +1,9 @@
 """Botones de los decks: un evento cada vez que uno se enciende o se apaga (pedido del usuario: «solo muestra
 el evento cuando se pulsan, no que estén estáticos»).
 
-Salen de la lista de controles de Rekordbox (`DeckState.controls`). No cuenta lo que cambia solo: al cargar un
-tema, al conectar la controladora, o el MASTER que pasa a otro deck porque el suyo se ha parado. Para saberlo,
+Salen de `DeckState.controls` (Rekordbox y Mixxx). No cuenta lo que cambia solo: al cargar un
+tema, al conectar la controladora, o el MASTER que pasa a otro deck porque el suyo se ha parado
+o porque se ha puesto o quitado SYNC (en Mixxx, el líder lo decide él entonces). Para saberlo,
 cada cambio espera `_WAIT_S` antes de darse por bueno.
 """
 
@@ -21,6 +22,7 @@ class ButtonDetector:
         self._last: dict[int, tuple[object, DeckControls]] = {}      # deck → (tema, controles)
         self._loaded: dict[int, float] = {}
         self._stopped: dict[int, float] = {}
+        self._synced = -1e9                                          # último cambio de SYNC en cualquier deck
         self._master: int | None = None
         self._pending: list[tuple[ButtonEvent, int | None]] = []     # con el deck que era master
 
@@ -36,6 +38,8 @@ class ButtonDetector:
                 continue
             if prev[1].status == 1 and c.status != 1:
                 self._stopped[d.deck] = snap.t
+            if prev[1].sync != c.sync:
+                self._synced = snap.t
             for b in BUTTONS:
                 old, new = getattr(prev[1], b), getattr(c, b)
                 if old is None or new is None or old == new or (b == "master" and not new):
@@ -48,6 +52,8 @@ class ButtonDetector:
 
     def _pressed(self, ev: ButtonEvent, master: int | None) -> bool:
         if -_LOAD_S <= self._loaded.get(ev.deck, -1e9) - ev.t <= _WAIT_S:
+            return False
+        if ev.button == "master" and abs(self._synced - ev.t) <= _WAIT_S:
             return False
         if ev.button == "master" and master is not None:
             return abs(self._stopped.get(master, -1e9) - ev.t) > _LOAD_S and \

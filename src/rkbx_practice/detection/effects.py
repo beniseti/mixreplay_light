@@ -7,8 +7,8 @@ revisión).
   (más de `color_fx_threshold`), con el lado (izquierda = «low», derecha = «high») y lo máximo
   que se giró.
 
-Rekordbox tiene seis (FX1 y FX2, con tres cada una) y pueden sonar varios a la vez: si su versión da la lista de
-controles (`MixerState.fx_slots`), hay un intervalo por cada uno. Si no, uno solo, con lo que diga la tabla.
+Rekordbox tiene seis (FX1 y FX2, con tres cada una), Mixxx cuatro unidades de cuatro, y pueden sonar varios a la
+vez: si se saben (`MixerState.fx_slots`), hay un intervalo por cada uno. Si no, uno solo, con lo que diga la tabla.
 
 Solo funcionan si la tabla de offsets de la versión tiene esos campos (`beat_fx_on`,
 `color_fx`…); si no, no se genera nada. Intervalos de menos de `fx_min_duration_s` se descartan.

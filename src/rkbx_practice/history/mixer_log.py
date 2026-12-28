@@ -30,8 +30,9 @@ JUMP_S = 0.15
 GLOBALS = (("fx_on", "beat_fx_on"), ("fx_level", "beat_fx_level"))
 # Botones de cada deck (state.DeckControls), al final de la fila; sin ningún dato, no se guardan
 CONTROLS = (("shift", "key_shift"), ("sync", "sync"), ("phones", "phones"))
-# Nivel de cada efecto de FX1 y FX2 mientras está encendido (state.FxSlot), detrás de los botones
-FX_SLOTS = tuple(f"FX{u}-{s}" for u in (1, 2) for s in (1, 2, 3))
+# Nivel de cada efecto mientras está encendido (state.FxSlot), detrás de los botones. Rekordbox tiene dos
+# unidades de tres; Mixxx, cuatro de cuatro
+FX_SLOTS = tuple(f"FX{u}-{s}" for u in (1, 2, 3, 4) for s in (1, 2, 3, 4))
 
 
 class MixerLog:

@@ -17,6 +17,8 @@ día; lo demás es la investigación de partida**, que se conserva por las fuent
   onda por bandas, rejilla y secciones. Ya no hace falta Rekordbox.
 - **Licencias**: la memoria de VirtualDJ se descartó por su contrato. La de Serato se usa por decisión del usuario
   (`dj.serato.memory_position: false` la quita).
+- **Efectos y botones** (28 diciembre 2026): Mixxx los da igual que los faders, por su nombre y sin calibrar; Serato
+  y VirtualDJ, no. Detalle en «Efectos y botones de Mixxx», al final.
 - **La web** ya los anuncia: Rekordbox, Serato DJ y Mixxx en versiones concretas; VirtualDJ, «en pruebas, con licencia Pro».
 - **Pendiente**: VirtualDJ con licencia Pro, otras versiones de Serato y las etiquetas GEOB de Serato (rejilla propia).
 
@@ -119,3 +121,26 @@ VirtualDJ para sondeo rápido (se satura), historial de VirtualDJ (tras `history
   respaldo a 10 Hz; VDJScript corregible en `dj.virtualdj.scripts`), `dj/osc.py`.
 - MIDI: `dj/midi.py` con `mido` + `python-rtmidi` (extra `midi`).
 - La calibración vale para Rekordbox y Serato, con las tablas en `data/offsets/` y `data/offsets/serato/`.
+
+## Efectos y botones de Mixxx
+
+Comprobado con Mixxx 2.5.6 (una copia de prueba, pulsando sus botones desde el teclado). Se leen en
+`dj/mixxx_memory.py` y acaban en los mismos eventos que los de Rekordbox:
+
+| Dato | Control de Mixxx |
+|---|---|
+| Efectos (`FX1-1`…`FX4-4`) | `[EffectRack1_EffectUnitU_EffectE]` `enabled` y `loaded_effect`: posición, desde 1, en la lista `VisibleEffects` de su `effects.xml` |
+| Nivel y canales de cada unidad | `[EffectRack1_EffectUnitU]` `mix`, `enabled`, `group_[ChannelN]_enable` |
+| Filtro (knob) | `[QuickEffectRack1_[ChannelN]]` `super1`, `enabled`, `loaded_chain_preset` (posición en `QuickEffectPresetList`) |
+| SYNC, tono fijo, SLIP, QUANTIZE, cascos | `[ChannelN]` `sync_enabled`, `keylock`, `slip_enabled`, `quantize`, `pfl` |
+| MASTER (líder) | `sync_mode` = 2 |
+| Clave que suena | `key` menos `file_key` (1-12 mayores, 13-24 menores): hace falta el tema analizado |
+| Hot cues | `hotcue_focus` = el último usado; `hotcue_N_activate` = 1 mientras se pulsa |
+| Beat jump | `beatjump_forward`, `beatjump_4_backward`… = 1 mientras se pulsan |
+
+- Un efecto encendido con el MIX de su unidad a cero cuenta como apagado.
+- El líder lo elige Mixxx solo al poner o quitar SYNC: esos cambios no se graban como MASTER pulsado. Pulsar el
+  botón de líder en un deck sin SYNC también lo enciende: sale solo el SYNC.
+- Una pulsación corta de SYNC lo enciende y lo apaga al soltar: son dos eventos.
+- No hay beats por efecto, Pad FX ni KEY SYNC. Con `live_source: "midi"` no hay nada de esto.
+- Leerlo todo cuesta 1,3 ms por pasada con cuatro decks (0,3 antes).

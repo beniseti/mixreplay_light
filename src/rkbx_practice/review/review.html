@@ -391,8 +391,8 @@ const fxName = (f) => !f ? "Beat FX" : String(f).startsWith("#") ? `Beat FX ${f}
 const colorName = (f) => !f ? "Color FX" : String(f).startsWith("#") ? `Color FX ${f}` : String(f);
 const sideText = (s) => s === "low" ? "girado a la izquierda" : s === "high" ? "girado a la derecha" : "";
 const sideArrow = (s) => s === "low" ? "◀" : s === "high" ? "▶" : "";
-const FX_SLOTS = ["FX1-1", "FX1-2", "FX1-3", "FX2-1", "FX2-2", "FX2-3"];
-const fxText = (d) => d.slot ? `${d.slot} ${fxName(d.fx)}` : fxName(d.fx);   // FX1 y FX2 tienen tres efectos cada una
+const FX_SLOTS = [1, 2, 3, 4].flatMap((u) => [1, 2, 3, 4].map((s) => `FX${u}-${s}`));   // Rekordbox: dos de tres; Mixxx: cuatro de cuatro
+const fxText = (d) => d.slot ? `${d.slot} ${fxName(d.fx)}` : fxName(d.fx);
 const chanText = (c) => c == null || c === "" ? "" : String(c).toUpperCase() === "MASTER" ? "master" : `canal ${c}`;
 const chanShort = (c) => c == null || c === "" ? "–" : String(c).toUpperCase() === "MASTER" ? "MASTER" : `CH ${c}`;
 // Decks a los que se aplica un Beat FX: su canal («1», «2», «1+2») o, si no, el deck (supuesto)

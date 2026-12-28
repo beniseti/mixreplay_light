@@ -9,7 +9,7 @@ from enum import Enum
 
 @dataclass(frozen=True)
 class DeckControls:
-    """Botones del deck, de la lista de controles de Rekordbox (memory/controls.py). None = no se sabe."""
+    """Botones del deck, de la lista de controles de Rekordbox (memory/controls.py) o de Mixxx. None = no se sabe."""
     status: int                        # 0 vacío, 1 sonando, 2 en pausa, 3 parado en el cue
     tempo_pct: float | None = None     # +4.3 = 4,3 % más rápido
     key_shift: int | None = None       # semitonos que suena por encima del tono del tema
@@ -28,7 +28,8 @@ class DeckControls:
     last_cue_is_hot: bool | None = None
     near_hot_cue: int | None = None    # pad (1…16) del hot cue más cercano por detrás
     slip_s: float | None = None        # por dónde iría el tema con SLIP
-    jump_pad: int | None = None        # pad de beat jump pulsado
+    hot_pad: int | None = None         # hot cue pulsado ahora mismo (solo lo da Mixxx)
+    jump_pad: int | None = None        # pad de beat jump pulsado (0 = se pulsa, sin saber cuál: Mixxx)
     pad_fx: int | None = None          # pad de Pad FX pulsado (17…32 = segundo banco)
 
 
@@ -49,7 +50,7 @@ class DeckState:
     beat_fx_on: bool | None = None     # Beat FX encendido EN ESTE canal (DDJ-FLX4: campo `fx_on`)
     jumped: bool = False               # salto de posición (loop, hot cue, arrastre)
     playing: bool | None = None        # la posición avanza
-    controls: DeckControls | None = None   # botones (Rekordbox, si su versión tiene la lista)
+    controls: DeckControls | None = None   # botones (Mixxx, y Rekordbox si su versión tiene la lista)
     key_live: str | None = None        # Camelot que suena de verdad, con el tempo y el Master Tempo de ahora
 
     def with_(self, **kw) -> "DeckState":
@@ -58,9 +59,9 @@ class DeckState:
 
 @dataclass(frozen=True)
 class FxSlot:
-    """Uno de los efectos de Rekordbox: FX1 y FX2, con tres cada una."""
-    unit: int                          # 1 o 2
-    slot: int                          # 1, 2 o 3
+    """Un hueco de efecto. Rekordbox: FX1 y FX2, con tres cada una; Mixxx: cuatro unidades de cuatro."""
+    unit: int
+    slot: int
     on: bool
     fx: str | None = None              # "Echo", "Rev Roll"… ("#n" si no se conoce)
     beat: str | None = None
@@ -83,7 +84,7 @@ class MixerState:
     beat_fx_beat: str | None = None    # "1/2", "1"… (o el número de beats)
     beat_fx_level: float | None = None  # 0..1 knob LEVEL/DEPTH
     beat_fx_channel: str | None = None  # "1", "2", "MASTER"…
-    fx_slots: tuple[FxSlot, ...] | None = None   # los seis de Rekordbox (memory/controls.py); None = no se saben
+    fx_slots: tuple[FxSlot, ...] | None = None   # los de Rekordbox (memory/controls.py) o Mixxx; None = no se saben
 
 
 @dataclass(frozen=True)

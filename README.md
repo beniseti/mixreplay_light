@@ -151,7 +151,8 @@ Para leer la controladora con Serato, y para Mixxx solo con el mapeo, hace falta
 
 - **Mixxx**: la biblioteca sale de `%LOCALAPPDATA%\Mixxx\mixxxdb.sqlite` (se abre una copia).
   Lo que pasa en los decks se lee **directamente de Mixxx** (solo lectura de su memoria): basta con
-  tenerlo abierto, no hay que instalar ni activar nada. Probado con Mixxx 2.5.6. Si con otra versión no
+  tenerlo abierto, no hay que instalar ni activar nada. Probado con Mixxx 2.5.6. De ahí salen también
+  los efectos (las cuatro unidades), el filtro y los botones: SYNC, SLIP, cascos, hot cues y beat jump. Si con otra versión no
   funcionara, queda el método anterior: `dj.mixxx.live_source: "midi"` y un mapeo propio que lo envía
   por un **puerto MIDI virtual**:
   1. Instala [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html) y crea un puerto

@@ -14,6 +14,10 @@ buscan esos objetos por su nombre y después solo se leen sus valores.
 3. Desplazamiento del valor dentro del objeto: el primero (desde 0xB0, el de Mixxx 2.5.6) en el que
    los controles conocidos tienen valores posibles (volume 0..1, play 0/1…).
 
+Los efectos (cuatro unidades de cuatro) y los botones de los decks (SYNC, tono fijo, SLIP, cascos, hot cues,
+beat jump…) son controles como los demás: `deck_controls` y `fx_slots`. Cómo se llama cada efecto está en
+el ``effects.xml`` de Mixxx: ``loaded_effect`` es su posición en esa lista.
+
 Solo ``ReadProcessMemory`` (nunca se escribe). Mixxx es GPL y no prohíbe leer su memoria.
 Visto en real con Mixxx 2.5.6 (Windows): vtable en módulo+0x67D078, valor en +0xB0 (+0xB8 = valor
 por defecto), ~36 000 controles.
@@ -27,12 +31,14 @@ import struct
 import threading
 import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Callable, Iterable, Protocol
 
 from ..config import AppConfig
 from ..library.memory_library import InMemoryLibrary
+from ..memory.controls import apply_slots
 from ..memory.deck_reader import ReadResult
-from ..state import ConnectionMode, ConnectionStatus, DeckState, MixerState
+from ..state import ConnectionMode, ConnectionStatus, DeckControls, DeckState, FxSlot, MixerState
 from .mixxx_protocol import MixxxDeckData
 
 log = logging.getLogger(__name__)
@@ -46,6 +52,24 @@ MAX_STR = 120
 DECK_ITEMS = ("track_loaded", "play", "playposition", "duration", "bpm", "file_bpm", "file_key",
               "volume", "pregain", "loop_enabled", "loop_start_position", "loop_end_position",
               "track_samplerate")
+# Botones de cada deck (`_deck_controls`). Los de beat jump son momentáneos: 1 mientras se pulsan
+_JUMPS = tuple(f"beatjump_{n}{d}" for d in ("forward", "backward")
+               for n in ("", *(f"{s}_" for s in ("0.03125", "0.0625", "0.125", "0.25", "0.5",
+                                                 1, 2, 4, 8, 16, 32, 64, 128, 256, 512))))
+_HOT_PRESS = ("activate", "activatecue", "activateloop", "goto", "gotoandplay", "gotoandloop")
+BUTTON_ITEMS = ("play", "track_loaded", "playposition", "duration", "track_samplerate", "key", "file_key", "rate_ratio",
+                "cue_point", "sync_enabled", "sync_mode", "keylock", "slip_enabled", "quantize", "pfl", "hotcue_focus",
+                "loop_enabled", "loop_start_position", "loop_end_position") + _JUMPS
+FX_UNITS = FX_EFFECTS = (1, 2, 3, 4)       # EffectUnit1…4, con cuatro efectos cada una
+_AT_CUE_S = 0.05                           # parado a esto del cue = en el cue
+_JOIN_GAP = 0x1000                         # valores a menos de esto se leen de un tirón
+EFFECT_NAMES = {
+    "autopan": "Autopan", "balance": "Balance", "bessel4lvmixeq": "Bessel4 LV-Mix", "bessel8lvmixeq": "Bessel8 LV-Mix",
+    "biquadfullkilleq": "BQ EQ/Isolator", "bitcrusher": "Bitcrusher", "compressor": "Compressor",
+    "distortion": "Distortion", "echo": "Echo", "filter": "Filter", "flanger": "Flanger", "glitch": "Glitch",
+    "graphiceq": "Graphic EQ", "linkwitzrileyeq": "LR8 Isolator", "loudnesscontour": "Loudness", "metronome": "Metronome",
+    "moogladder4filter": "Moog Filter", "parametriceq": "Parametric EQ", "phaser": "Phaser", "pitchshift": "Pitch Shift",
+    "reverb": "Reverb", "threebandbiquadeq": "BQ EQ", "tremolo": "Tremolo", "whitenoise": "White Noise"}
 
 
 class Access(Protocol):
@@ -209,7 +233,7 @@ class ControlMap:
         t0 = time.monotonic()
         prefixes = tuple(f"[Channel{n}]" for n in range(1, 5)) + tuple(
             f"[{r}_[Channel{n}]" for r in ("EqualizerRack1", "QuickEffectRack1") for n in range(1, 5)) + \
-            ("[Master]", "[App]", "[Mixer]")
+            ("[EffectRack1_EffectUnit", "[Master]", "[App]", "[Mixer]")
         for vt in find_vtables(acc)[:6]:
             controls = find_controls(acc, vt, prefixes)
             try:
@@ -230,6 +254,113 @@ class ControlMap:
             return None
         v = struct.unpack("<d", raw)[0]
         return v if math.isfinite(v) else None
+
+    def read(self, acc: Access, keys: Iterable[tuple[str, str]]) -> dict[tuple[str, str], float]:
+        """Muchos valores de una vez, juntando los que están cerca. Los que no se pueden leer no salen."""
+        out: dict[tuple[str, str], float] = {}
+        spans: list[tuple[int, int, list]] = []
+        for addr, key in sorted((self.addresses[k], k) for k in set(keys) if k in self.addresses):
+            if spans and addr - spans[-1][1] < _JOIN_GAP:
+                a, _b, items = spans[-1]
+                spans[-1] = (a, addr + 8, items + [(addr, key)])
+            else:
+                spans.append((addr, addr + 8, [(addr, key)]))
+        for a, b, items in spans:
+            data = _read(acc, a, b - a)
+            for addr, key in items:                # un hueco sin memoria en medio: de uno en uno
+                raw = data[addr - a:addr - a + 8] if data else _read(acc, addr, 8)
+                if raw and math.isfinite(v := struct.unpack("<d", raw)[0]):
+                    out[key] = v
+        return out
+
+
+# --- botones y efectos -------------------------------------------------------------------
+@dataclass(frozen=True)
+class EffectNames:
+    """Nombres de los efectos, en el orden de los menús de Mixxx (su `effects.xml`)."""
+    effects: tuple[str, ...] = ()
+    quick: tuple[str, ...] = ()            # efectos rápidos (el knob de filtro de cada canal)
+
+    @classmethod
+    def load(cls, path: Path) -> "EffectNames":
+        import xml.etree.ElementTree as ET
+        try:
+            root = ET.parse(path).getroot()
+        except (OSError, ET.ParseError) as exc:
+            log.info("Mixxx: sin nombres de efectos (%s)", exc)
+            return cls()
+        ids = [(e.findtext("Id") or "").split(" ")[0].rsplit(".", 1)[-1] for e in root.iterfind("VisibleEffects/Effect")]
+        return cls(tuple(EFFECT_NAMES.get(i, i) for i in ids),
+                   tuple(e.text or "" for e in root.iterfind("QuickEffectPresetList/ChainPresetName")))
+
+
+def _position(v: float | None, rate: float | None) -> float | None:
+    """Posición de Mixxx (muestras estéreo, dos por frame) en segundos."""
+    return v / (2 * rate) if v is not None and v >= 0 and rate else None
+
+
+def deck_controls(values: dict, n: int, hot: dict) -> DeckControls:
+    """Botones del deck. ``hot``: valores de su último hot cue usado (``hotcue_N_…``)."""
+    g = f"[Channel{n}]"
+    v = lambda item: values.get((g, item))               # noqa: E731
+    on = lambda item: None if v(item) is None else v(item) > 0      # noqa: E731
+    if not v("track_loaded"):
+        return DeckControls(status=0)
+    rate, cue = v("track_samplerate"), _position(v("cue_point"), v("track_samplerate"))
+    pos = (v("playposition") or 0.0) * (v("duration") or 0.0)
+    status = 1 if v("play") else 3 if cue is not None and abs(pos - cue) <= _AT_CUE_S else 2
+    # Claves: 1…12 mayores y 13…24 menores, de semitono en semitono
+    now, orig, shift = v("key"), v("file_key"), None
+    if now and orig and (now > 12) == (orig > 12):
+        shift = (int(now - orig) + 5) % 12 - 5
+    ratio, loop = v("rate_ratio"), on("loop_enabled")
+    pad = int(v("hotcue_focus") or 0)
+    hot_s = _position(hot.get((g, f"hotcue_{pad}_position")), rate) if pad > 0 else None
+    return DeckControls(
+        status=status, tempo_pct=round((ratio - 1.0) * 100.0, 2) if ratio and 0.05 < ratio < 20 else None, key_shift=shift,
+        # 2 y 3 = líder. Mixxx lo elige solo entre los decks con SYNC, y su botón también da 2 (visto en 2.5.6)
+        master=None if v("sync_mode") is None else v("sync_mode") >= 2,
+        sync=on("sync_enabled"), master_tempo=on("keylock"), slip=on("slip_enabled"), quantize=on("quantize"),
+        phones=on("pfl"), loop=loop,
+        loop_in_s=_position(v("loop_start_position"), rate) if loop else None,
+        loop_out_s=_position(v("loop_end_position"), rate) if loop else None,
+        cue_s=cue, last_cue_s=hot_s, last_cue_is_hot=None if hot_s is None else True,
+        near_hot_cue=pad if hot_s is not None else None,
+        hot_pad=pad if hot_s is not None and any(hot.get((g, f"hotcue_{pad}_{p}")) for p in _HOT_PRESS) else None,
+        jump_pad=0 if any(v(j) for j in _JUMPS) else None)
+
+
+def fx_slots(values: dict, names: EffectNames) -> tuple[FxSlot, ...] | None:
+    """Los efectos cargados en cada unidad. Con MIX a cero no se oyen: cuentan como apagados."""
+    out = []
+    for u in FX_UNITS:
+        unit = f"[EffectRack1_EffectUnit{u}]"
+        mix = values.get((unit, "mix"))
+        works = bool(values.get((unit, "enabled"), 1.0)) and (mix is None or mix > 0.01)
+        decks = tuple(n for n in (1, 2, 3, 4) if values.get((unit, f"group_[Channel{n}]_enable")))
+        master = any(values.get((unit, f"group_[{m}]_enable")) for m in ("Master", "MasterOutput"))
+        for s in FX_EFFECTS:
+            get = lambda item, g=f"[EffectRack1_EffectUnit{u}_Effect{s}]": values.get((g, item))      # noqa: E731
+            i = int(get("loaded_effect") or 0)
+            if not (i or get("loaded")):
+                continue
+            fx = names.effects[i - 1] if 0 < i <= len(names.effects) else f"#{i}" if i else None
+            out.append(FxSlot(u, s, works and bool(get("enabled")), fx, None,
+                              None if mix is None else round(mix, 3), decks, master))
+    return tuple(out) or None
+
+
+def _wanted(decks: int) -> list[tuple[str, str]]:
+    keys = [(f"[Channel{n}]", item) for n in range(1, decks + 1) for item in BUTTON_ITEMS]
+    keys += [(f"[QuickEffectRack1_[Channel{n}]]", item) for n in range(1, decks + 1)
+             for item in ("enabled", "loaded_chain_preset", "num_chain_presets")]
+    for u in FX_UNITS:
+        unit = f"[EffectRack1_EffectUnit{u}]"
+        keys += [(unit, item) for item in ("enabled", "mix", *(f"group_[{c}]_enable" for c in (
+            "Channel1", "Channel2", "Channel3", "Channel4", "Master", "MasterOutput")))]
+        keys += [(f"[EffectRack1_EffectUnit{u}_Effect{s}]", item) for s in FX_EFFECTS
+                 for item in ("enabled", "loaded", "loaded_effect")]
+    return keys
 
 
 def deck_data(acc: Access, cmap: ControlMap, n: int) -> MixxxDeckData:
@@ -274,6 +405,8 @@ class MixxxMemorySource:
         self._track: dict[int, tuple[tuple, object]] = {}
         self._matching: dict[int, tuple] = {}      # deck → tema que se está reconociendo (en un hilo)
         self._first = True
+        self._names = EffectNames()
+        self._wanted = _wanted(self.decks)
         self.version = "Mixxx"
 
     @property
@@ -302,11 +435,40 @@ class MixxxMemorySource:
         self._track.clear()
         self._matching.clear()
         self._first = True
+        self._names = self._effect_names()
         self.version = proc.version or "Mixxx"
         fields = ("track_path", "bpm", "position", "fader", "eq_low", "eq_mid", "eq_high", "gain")
         return ConnectionStatus(ConnectionMode.FULL, proc.version, "Leyendo Mixxx directamente.",
                                 software="Mixxx",
                                 deck_fields=tuple((n, fields) for n in range(1, self.decks + 1)))
+
+    def _effect_names(self) -> EffectNames:
+        from .mixxx import default_db_path
+        db = self.cfg.dj.mixxx.db_path or default_db_path()
+        return EffectNames.load(Path(db).with_name("effects.xml")) if db else EffectNames()
+
+    def _controls(self) -> tuple[list[DeckControls], dict]:
+        """Botones de cada deck, y los valores leídos (de ahí salen también los efectos)."""
+        acc, cmap = self._acc, self._cmap
+        values = cmap.read(acc, self._wanted)
+        keys = []
+        for n in range(1, self.decks + 1):
+            g = f"[Channel{n}]"
+            if (pad := int(values.get((g, "hotcue_focus"), 0))) > 0:
+                keys += [(g, f"hotcue_{pad}_{x}") for x in ("position", *_HOT_PRESS)]
+        hot = cmap.read(acc, keys)
+        return [deck_controls(values, n, hot) for n in range(1, self.decks + 1)], values
+
+    def _quick_effects(self, d: DeckState, values: dict, used: set) -> DeckState:
+        """El knob de filtro solo cuenta con su efecto rápido encendido; en ``used``, cómo se llama."""
+        get = lambda item: values.get((f"[QuickEffectRack1_[Channel{d.deck}]]", item))      # noqa: E731
+        if get("enabled") == 0.0:
+            return d.with_(color_fx=0.5) if d.color_fx is not None else d
+        i, names = int(get("loaded_chain_preset") or 0), self._names.quick
+        # La lista de Mixxx lleva además «---» (0). Si no mide lo mismo, el archivo es de otro momento
+        if 0 < i <= len(names) and get("num_chain_presets") == len(names) + 1:
+            used.add(names[i - 1])
+        return d
 
     def _is_open(self, path: str) -> bool | None:
         proc = self._proc
@@ -365,11 +527,15 @@ class MixxxMemorySource:
         if not self._proc.is_alive():
             raise SourceError("Mixxx se ha cerrado")
         data = [deck_data(self._acc, self._cmap, n) for n in range(1, self.decks + 1)]
-        decks = tuple(self._deck_state(d) for d in data)
+        buttons, values = self._controls()
+        quick: set[str] = set()
+        decks = tuple(self._quick_effects(self._deck_state(d).with_(controls=c), values, quick)
+                      for d, c in zip(data, buttons))
         self._first = False
         xf = data[0].crossfader if data else None
-        mixer = MixerState(crossfader=xf if self.cfg.mixer.crossfader_enabled else None)
-        return ReadResult(decks, mixer, [], len(data))
+        mixer = MixerState(crossfader=xf if self.cfg.mixer.crossfader_enabled else None,
+                           color_fx_type=quick.pop() if len(quick) == 1 else None)
+        return apply_slots(ReadResult(decks, mixer, [], len(data)), fx_slots(values, self._names))
 
     def is_alive(self) -> bool:
         return self._proc is not None and self._proc.is_alive()

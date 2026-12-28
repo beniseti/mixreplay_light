@@ -371,15 +371,15 @@ def apply_controls(res, controls: dict[tuple[str, int], Control]):
     Beat FX cuando el encendido es otro de los seis: la tabla solo conoce el primero."""
     if not controls:
         return res
-    slots = fx_slots(controls)
+    res = replace(res, decks=tuple(d.with_(controls=deck_controls(controls, d.deck)) for d in res.decks))
+    return apply_slots(res, fx_slots(controls))
+
+
+def apply_slots(res, slots: tuple[FxSlot, ...] | None):
+    """Añade los efectos a una lectura, también como «el Beat FX» (los usa quien solo conoce uno). Vale para Mixxx."""
     on = [s for s in slots or () if s.on and (s.decks or s.master)]
     known = any(s.decks or s.master for s in slots or ())        # se sabe en qué canales está cada unidad
-    decks = []
-    for d in res.decks:
-        extra: dict = {"controls": deck_controls(controls, d.deck)}
-        if known:
-            extra["beat_fx_on"] = any(d.deck in s.decks for s in on)
-        decks.append(d.with_(**extra))
+    decks = [d.with_(beat_fx_on=any(d.deck in s.decks for s in on)) if known else d for d in res.decks]
     mixer = replace(res.mixer, fx_slots=slots)
     if known:
         mixer = replace(mixer, beat_fx_on=bool(on))

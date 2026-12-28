@@ -359,12 +359,13 @@ def test_effects_are_marked_only_while_the_deck_is_heard(pages):
     """Pedido del usuario: sin el fader subido no se marcan ni el Beat FX ni el COLOR."""
     iv = lambda a, b, **kw: {"start": START + a, "end": START + b, "duration_s": int(b) - int(a), "track_id": "1", **kw}      # noqa: E731
     page = pages(4, beat_fx=[iv("05", "09", fx="Filter", slot="FX2-1", beats=["1"], channel="3", deck=3, level_max=.5),
-                             iv("10", "30", fx="Reverb", slot="FX1-3", beats=[], channel="1+3", deck=None, level_max=.5)],
+                             iv("10", "30", fx="Reverb", slot="FX4-3", beats=[], channel="1+3", deck=None, level_max=.5)],
                  color_fx=[iv("06", "26", deck=1, fx="Filter", side="high", depth_max=.6), iv("06", "26", deck=4, fx="Filter", side="low", depth_max=.6)],
                  pad_fx=[iv("06", "08", deck=3, pad=2)])
     got = "events.filter((e) => ['beatfx', 'colorfx', 'padfx'].includes(e.kind)).map((e) => [e.kind, Math.round(e.t), Math.round(e.end), e.deck])"
     assert page.evaluate(got) == [["colorfx", 6, 26, 1], ["beatfx", 10, 30, 1]]              # los decks 3 y 4 están bajados
     assert page.evaluate("events.find((e) => e.kind === 'beatfx').d.channel") == "1"
+    assert "FX4-3 Reverb" in page.inner_text("#events")                                     # Mixxx tiene cuatro unidades
     assert "1 Beat FX · 1 Color FX" in page.inner_text("#info") and page.locator("#lg-padfx").is_hidden()
     # el fader del deck 1 sube en el segundo 20 (y un fader cut no parte el efecto): se marca desde ahí
     page.evaluate("for (const r of MIX.rows) r.d[0].fader = r.t < 20 || (r.t > 22 && r.t < 22.5) ? 0 : 1; buildEvents(); draw()")

@@ -104,7 +104,7 @@ class BeatFxEvent:
     t_start: float
     t_end: float
     deck_guessed: bool = False     # sin canal: deck que más sonaba (supuesto)
-    slot: str | None = None        # "FX1-2": cuál de los seis de Rekordbox; None = no se sabe
+    slot: str | None = None        # "FX1-2": cuál de sus huecos (state.FxSlot); None = no se sabe
 
     @property
     def duration_s(self) -> float:

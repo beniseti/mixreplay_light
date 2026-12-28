@@ -19,7 +19,7 @@ class FakeMixxx:
     module_base, module_size = MODULE, 0x1000000
 
     def __init__(self, values: dict[tuple[str, str], float], value_offset: int = 0xB0):
-        self.buf = bytearray(0x40000)
+        self.buf = bytearray(max(0x40000, len(values) * 0x200))
         self.off = value_offset
         self.values: dict[tuple[str, str], int] = {}
         self._next = 0x100
@@ -203,3 +203,126 @@ def test_open_files_of_this_process(tmp_path):
     assert os.getpid() not in users_of(str(f))
     with open(f, "rb"):
         assert os.getpid() in users_of(str(f))
+
+
+# --- botones y efectos ---------------------------------------------------------------------
+G1, U1 = "[Channel1]", "[EffectRack1_EffectUnit1]"
+
+
+def _full(tmp_path):
+    """Un Mixxx con todos sus botones y efectos, y su `effects.xml`."""
+    from rkbx_practice.dj.mixxx_memory import _wanted
+    (tmp_path / "effects.xml").write_text("""<?xml version='1.0' encoding='utf-8'?>
+<MixxxEffects><QuickEffectPresetList><ChainPresetName>Moog</ChainPresetName><ChainPresetName>Filtro</ChainPresetName>
+</QuickEffectPresetList><VisibleEffects>
+<Effect><Id>org.mixxx.effects.tremolo</Id></Effect><Effect><Id>org.mixxx.effects.whitenoise</Id></Effect>
+<Effect><Id>org.mixxx.effects.nuevo Built-In</Id></Effect></VisibleEffects></MixxxEffects>""", encoding="utf-8")
+    values = {k: 0.0 for k in _wanted(2)}
+    values.update(_controls())
+    values.update({(f"[Channel{n}]", f"hotcue_{p}_{x}"): 0.0 for n in (1, 2) for p in (1, 2)
+                   for x in ("position", "activate", "gotoandplay")})
+    values.update({(G1, "file_key"): 24.0, (G1, "key"): 24.0, (G1, "rate_ratio"): 1.02, (G1, "cue_point"): 88200.0,
+                   (G1, "hotcue_1_position"): 882000.0, (G1, "hotcue_2_position"): 1764000.0})
+    for u in (1, 2, 3, 4):
+        values.update({(f"[EffectRack1_EffectUnit{u}]", "enabled"): 1.0, (f"[EffectRack1_EffectUnit{u}]", "mix"): 1.0})
+    for n in (1, 2):
+        g = f"[QuickEffectRack1_[Channel{n}]]"
+        values.update({(g, "enabled"): 1.0, (g, "loaded_chain_preset"): 2.0, (g, "num_chain_presets"): 3.0})
+    mem = FakeMixxx(values)
+    src, _ = _source(mem)
+    src.cfg.dj.mixxx.db_path = str(tmp_path / "mixxxdb.sqlite")
+    src.connect()
+    return mem, src
+
+
+def test_deck_buttons(tmp_path):
+    mem, src = _full(tmp_path)
+    c = src.read().decks[0].controls
+    assert (c.status, c.tempo_pct, c.key_shift, c.cue_s) == (1, 2.0, 0, 1.0)
+    assert (c.sync, c.slip, c.phones, c.loop, c.near_hot_cue, c.jump_pad) == (False, False, False, False, None, None)
+    for item in ("sync_enabled", "keylock", "slip_enabled", "quantize", "pfl"):
+        mem.set(G1, item, 1.0)
+    mem.set(G1, "sync_mode", 2.0)
+    mem.set(G1, "key", 13.0)                              # Bm → Cm: un semitono más
+    c = src.read().decks[0].controls
+    assert (c.sync, c.master_tempo, c.slip, c.quantize, c.phones, c.master, c.key_shift) == (True,) * 6 + (1,)
+    mem.set(G1, "file_key", 12.0)                         # de mayor a menor no es subir la clave
+    assert src.read().decks[0].controls.key_shift is None
+    mem.set(G1, "hotcue_focus", 2.0)
+    mem.set(G1, "beatjump_4_forward", 1.0)
+    c = src.read().decks[0].controls
+    assert (c.near_hot_cue, c.last_cue_s, c.hot_pad, c.jump_pad) == (2, 20.0, None, 0)
+    mem.set(G1, "hotcue_2_activate", 1.0)
+    assert src.read().decks[0].controls.hot_pad == 2
+    mem.set(G1, "play", 0.0)
+    assert src.read().decks[0].controls.status == 2
+    mem.set(G1, "playposition", 1.0 / 220.8)
+    assert src.read().decks[0].controls.status == 3
+    mem.set(G1, "track_loaded", 0.0)
+    assert src.read().decks[0].controls.status == 0
+
+
+def test_effect_units(tmp_path):
+    mem, src = _full(tmp_path)
+    res = src.read()
+    assert res.mixer.fx_slots is None and res.mixer.color_fx_type == "Filtro"
+    e1, e2 = "[EffectRack1_EffectUnit1_Effect1]", "[EffectRack1_EffectUnit4_Effect3]"
+    mem.set(e1, "loaded_effect", 2.0)
+    mem.set(e1, "enabled", 1.0)
+    mem.set(U1, "group_[Channel2]_enable", 1.0)
+    mem.set(U1, "mix", 0.5)
+    mem.set(e2, "loaded_effect", 3.0)
+    res = src.read()
+    a, b = res.mixer.fx_slots
+    assert (a.name, a.on, a.fx, a.level, a.decks) == ("FX1-1", True, "White Noise", 0.5, (2,))
+    assert (b.name, b.on, b.fx, b.decks) == ("FX4-3", False, "nuevo", ())
+    assert [d.beat_fx_on for d in res.decks] == [False, True] and res.mixer.beat_fx_type == "White Noise"
+    mem.set(U1, "mix", 0.0)                               # encendido, pero no se oye nada de él
+    assert not src.read().mixer.fx_slots[0].on
+    # el knob de filtro con su efecto apagado no hace nada
+    mem.set("[QuickEffectRack1_[Channel1]]", "super1", 0.1)
+    assert src.read().decks[0].color_fx == pytest.approx(0.1)
+    mem.set("[QuickEffectRack1_[Channel1]]", "enabled", 0.0)
+    assert src.read().decks[0].color_fx == 0.5
+
+
+def test_recording_from_mixxx_has_buttons_jumps_and_effects(tmp_path):
+    """Lo leído de Mixxx llega a los mismos eventos que lo de Rekordbox."""
+    from rkbx_practice.live.enrich import SnapshotEnricher
+    from rkbx_practice.live.pipeline import LivePipeline
+    mem, src = _full(tmp_path)
+    en, pipe, out = SnapshotEnricher(src.matcher.library), LivePipeline(src.cfg), []
+    t, pos = 0.0, 30.0
+
+    def run(seconds):
+        nonlocal t, pos
+        for _ in range(int(seconds / 0.02)):
+            t, pos = t + 0.02, pos + 0.02 * 1.02
+            mem.set(G1, "playposition", pos / 220.8)
+            out.extend(pipe.process(en.enrich(src.read(), t)))
+
+    run(2)
+    mem.set(G1, "sync_enabled", 1.0)                      # SYNC en un deck solo: Mixxx lo hace líder
+    mem.set(G1, "sync_mode", 2.0)
+    run(1)
+    pos += 1.6
+    mem.set(G1, "beatjump_forward", 1.0)
+    run(0.1)
+    mem.set(G1, "beatjump_forward", 0.0)
+    run(1)
+    pos = 10.17                                           # con QUANTIZE no cae justo en el hot cue
+    mem.set(G1, "hotcue_focus", 1.0)
+    mem.set(G1, "hotcue_1_activate", 1.0)
+    run(0.1)
+    mem.set(G1, "hotcue_1_activate", 0.0)
+    mem.set("[EffectRack1_EffectUnit3_Effect2]", "loaded_effect", 1.0)
+    mem.set("[EffectRack1_EffectUnit3_Effect2]", "enabled", 1.0)
+    mem.set("[EffectRack1_EffectUnit3]", "group_[Channel1]_enable", 1.0)
+    run(1)
+    out += pipe.flush()
+    names = [type(e).__name__ for e in out]
+    assert [(e.button, e.on) for e in out if type(e).__name__ == "ButtonEvent"] == [("sync", True)]
+    assert [(e.kind, e.pad, e.beats) for e in out if type(e).__name__ == "JumpEvent"][0] == ("beat_jump", None, 4.0)
+    assert [(e.kind, e.pad) for e in out if type(e).__name__ == "JumpEvent"][1:] == [("hot_cue", 1)]
+    fx = next(e for e in out if type(e).__name__ == "BeatFxEvent")
+    assert (fx.slot, fx.fx, fx.deck) == ("FX3-2", "Tremolo", 1), names

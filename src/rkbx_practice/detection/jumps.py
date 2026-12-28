@@ -1,7 +1,7 @@
 """Saltos de posición con su origen: hot cue, beat jump, botón CUE o a mano.
 
-El salto se ve en la posición; de qué es lo dicen los botones del deck (`DeckState.controls`, solo en
-Rekordbox y con la lista de controles de su versión). Sin ellos no se avisa de ningún salto: no se sabría
+El salto se ve en la posición; de qué es lo dicen los botones del deck (`DeckState.controls`: Mixxx, y
+Rekordbox con la lista de controles de su versión). Sin ellos no se avisa de ningún salto: no se sabría
 de qué es. Las vueltas de un loop no cuentan aquí (`loops.py`).
 
 Un botón y el salto que provoca pueden llegar en lecturas distintas, así que cada salto espera
@@ -90,15 +90,18 @@ class JumpDetector:
         near = [c for t, c in self._seen[deck] if p.t - _BEFORE_S <= t]
         beat = 60.0 / p.bpm if p.bpm else 60.0 / self.cfg.default_bpm
         kind, pad = "manual", None
-        pressed = next((c.jump_pad for c in near if c.jump_pad), None)
+        pressed = next((c.jump_pad for c in near if c.jump_pad is not None), None)
+        hot = next((c.hot_pad for c in reversed(near) if c.hot_pad), None)
         loops = [(c.loop_in_s, c.loop_out_s) for c in near
                  if c.loop and c.loop_in_s is not None and c.loop_out_s is not None]
         cues = {c.last_cue_s for c in near if c.last_cue_is_hot and c.last_cue_s is not None}
         moved = len({c.last_cue_s for c in near}) > 1
         if any(abs(p.to - a) < _NEAR_S and abs(p.frm - b) < _NEAR_S for a, b in loops):
             return []                                    # una vuelta del loop
-        if pressed:
-            kind, pad = "beat_jump", pressed
+        if hot:                                          # con QUANTIZE no cae justo en el cue
+            kind, pad = "hot_cue", hot
+        elif pressed is not None:
+            kind, pad = "beat_jump", pressed or None
         elif any(abs(p.to - a) < beat and p.frm > a for a, _ in loops):
             return []                                    # la vuelta de un loop que se acaba de partir o mover
         elif any(-_NEAR_S <= p.to - c <= (beat if moved else _NEAR_S) for c in cues):

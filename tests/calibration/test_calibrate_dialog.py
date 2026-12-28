@@ -423,5 +423,6 @@ def test_every_button_the_app_reads_is_in_the_probe():
 
     from rkbx_practice.state import DeckControls
     from rkbx_practice.ui.calibrate_dialog import CONTROL_ROWS
-    internal = {"loop_in_s", "loop_out_s", "last_cue_s", "last_cue_is_hot", "slip_s"}     # para saber de dónde sale un salto
+    internal = {"loop_in_s", "loop_out_s", "last_cue_s", "last_cue_is_hot", "slip_s",     # para saber de dónde sale un salto
+                "hot_pad"}                                                                    # solo lo da Mixxx, que no se calibra
     assert {f.name for f in fields(DeckControls)} == {a for a, _l in CONTROL_ROWS} | internal
