@@ -38,13 +38,13 @@ Consumption (12 V WS2811 strips, 60 LED/m, about 14.4 W/m at full white):
 
 With normal effects (colours, blackouts, maximum brightness below 100 %) it uses quite a bit less.
 
-- **The one you already have (12 V / 150 W, 12.5 A) is fine**, with plenty to spare. The board's 5 A PTC fuse protects the tracks even though the
+- **A 12 V / 150 W one (12.5 A) is fine**, with plenty to spare. The board's 5 A PTC fuse protects the tracks even though the
   supply can deliver much more.
 - If you buy one: **12 V, 5 A (60 W)** at least, from a known brand (Mean Well or another with CE and short-circuit protection).
   - **The easiest and safest: a closed desktop power adapter** (like a laptop's), e.g. **Mean Well GST60A12**
     (12 V, 5 A) or similar. You don't touch the mains: it plugs into the wall and its round plug (5.5 × 2.1 mm, centre positive)
     goes straight into the board's DC jack.
-  - If you prefer a metal-case unit (like yours): **Mean Well LRS-75-12** (6 A) or **LRS-100-12** (8.5 A). These have the
+  - If you prefer a metal-case unit: **Mean Well LRS-75-12** (6 A) or **LRS-100-12** (8.5 A). These have the
     mains on exposed terminals: they must be enclosed in a box and earthed. To bring their 12 V to the board,
     use a lead with a 5.5 × 2.1 mm male plug (centre +).
 - If one day you add more or longer strips: allow **1.2 A per metre of strip** and leave a 20-30 % margin. Above 5 A
@@ -57,12 +57,12 @@ With normal effects (colours, blackouts, maximum brightness below 100 %) it uses
 | U2 | **74AHCT125** DIP-14 | 1 | The same one as on the stripboard (with the «T») |
 | — | DIP-14 socket | 1 | Notch to the **left**, as in the drawing |
 | U1 | **R-78E5.0-1.0** (RECOM) or **K7805-1000R3** (Mornsun) | 1 | 12 → 5 V switching regulator, 1 A, same pinout. Pin 1 (IN) in the square pad |
-| F1 | Resettable fuse (PTC) **5 A, ≥ 16 V**, radial, 5.08 mm pitch | 1 | E.g. Littelfuse RUEF500 / RXEF500 (30 V). If your strips draw little, 3 A is also fine |
+| F1 | Resettable fuse (PTC) **5 A, ≥ 16 V**, radial, **leads 5.08 mm apart** | 1 | E.g. Bourns MF-RG500. The MF-R500 does not fit: its leads are 10.2 mm apart. If your strips draw little, 3 A is also fine |
 | C1 | Electrolytic capacitor **100 µF, ≥ 25 V** | 1 | On the 12 V: **it must be rated 25 V or more** |
 | C2, C3 | Electrolytic capacitor 100 µF (≥ 10 V) | 2 | On the 5 V, next to the ESP32 (the ones from the stripboard) |
 | C4 | 100 nF ceramic capacitor | 1 | Optional but recommended, next to the chip |
 | R1-R4 | 330 Ω resistor, ¼ W | 4 | The same as on the stripboard |
-| J1 | 2-pin screw terminal, **5.08 mm** pitch | 1 | 12 V input |
+| J1 | Round DC jack, **5.5 × 2.1 mm** (DC-005 type), straight legs | 1 | 12 V input, centre positive |
 | J2-J5 | 3-pin screw terminal, **5.08 mm** pitch | 4 | One per strip (or interlocking 2 + 3 terminals if you can only find 2-pin ones) |
 | — | 1 × 19 female header strip, 2.54 mm pitch | 2 | To plug in the ESP32 (the ESP32 is not soldered) |
 | — | M3 screws + standoffs | 4 | Optional (3.2 mm holes in the corners) |
@@ -94,7 +94,7 @@ the 4 screw holes.
 6. Regulator U1: the side with the text facing you (bottom in the drawing), **pin 1 (IN) in the square hole**.
 7. Capacitors C1, C2, C3: **long leg (+) in the square hole**, marked «+». The capacitor's stripe
    (the −) towards the other hole.
-8. Terminals J1-J5, with the cable openings **facing off the board** (up).
+8. DC jack J1 and terminals J2-J5, with the openings **facing off the board** (up).
 
 The ESP32 plugs in with the **USB to the left** (the silkscreen says so): the antenna sticks out slightly on the right, which is how it should be
 (the antenna must not sit over copper).
@@ -105,7 +105,7 @@ Without the ESP32, without the chip and unpowered:
 
 | Measure | Mode | Should read |
 |---|---|---|
-| J1 «+12V» ↔ J1 «GND» | Continuity | **No beep** (if it beeps there is a short: do not power it) |
+| DC jack J1: centre (+12 V) ↔ outside (GND) | Continuity | **No beep** (if it beeps there is a short: do not power it) |
 | U1 IN pin ↔ any «+12» on the terminals | Continuity | Beeps |
 | U1 OUT pin ↔ «5V» pin of the ESP32 socket | Continuity | Beeps |
 | U1 OUT pin ↔ GND | Continuity | No beep |

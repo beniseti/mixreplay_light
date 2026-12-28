@@ -1,14 +1,14 @@
 # Enlaces de Mixlight
 
-**Estos enlaces funcionan cuando actualices el servidor** con esta versión. Antes dan error 404.
-
 ## Cuál poner
 
 | Dónde | Enlace |
 |---|---|
 | Bio de Instagram | `https://mixreplay.com/mixlight/ig` |
 | Historia (sticker de enlace) o mensaje directo sobre una publicación | `https://mixreplay.com/mixlight/ig/<código>` |
-| Mensajes a salas y colectivos | `https://mixreplay.com/mixlight/ig/clubs` |
+| Mensajes a salas y colectivos | `https://mixreplay.com/mixlight/ig/clubs` (abre la portada) |
+| Sala que pide instalación o alquiler | `https://mixreplay.com/mixlight/clubs/?utm_source=mixlight_ig&utm_content=clubs` |
+| Quien solo quiere los perfiles impresos | `https://mixreplay.com/mixlight/perfiles/?utm_source=mixlight_ig&utm_content=perfiles` |
 | Anuncio | `https://mixreplay.com/mixlight/ig/ad-<código>` |
 | TikTok · YouTube · Facebook | `https://mixreplay.com/mixlight/tt` · `/yt` · `/fb` |
 

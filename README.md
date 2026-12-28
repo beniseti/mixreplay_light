@@ -1,16 +1,37 @@
-# Asistente de práctica para Rekordbox
+# MixReplay y Mixlight
 
-Aplicación personal para Windows que funciona junto a Rekordbox 7: genera
-sesiones de práctica (BPM cercanos y tonalidades compatibles Camelot), tacha
-en vivo los temas que cargas en cada deck, sugiere el siguiente y graba la
-sesión (temas, transiciones, fader cuts y bass swaps).
+Dos programas para Windows que funcionan junto al programa de DJ (**Rekordbox**, **Serato DJ**, **Mixxx** y,
+en pruebas y con licencia Pro, **VirtualDJ**):
+
+- **MixReplay** graba tus sesiones con su análisis: el sonido, los temas de cada deck, cada transición,
+  fader cut, bass swap, loop, efecto y salto, y cómo se movieron los faders y el ecualizador. Se escuchan en el
+  navegador viendo la mesa moverse, y se pueden subir a la web (<https://mixreplay.com>) y compartir con un
+  enlace. También prepara la práctica: ordena una playlist por BPM y tonalidad, tacha lo que cargas y sugiere
+  el siguiente tema.
+- **Mixlight** mueve tiras LED al ritmo de lo que suena, con el análisis de cada tema (frases, subidas, drops)
+  y controladores ESP32 por Wi-Fi.
+
+Además están el servidor de la web (`cloud/`), con cuentas, planes, academias y la tienda de Mixlight, y el
+programa de los controladores (`esp32/`).
 
 Diseño y decisiones: ver [CLAUDE.md](CLAUDE.md).
+
+| Guía | Para qué |
+|---|---|
+| [docs/app/ajustes.md](docs/app/ajustes.md) | Qué ajustes se pueden tocar y qué hace cada uno |
+| [docs/app/calibrar_rekordbox.md](docs/app/calibrar_rekordbox.md) | Calibrar una versión nueva de Rekordbox |
+| [docs/app/otros_programas_dj.md](docs/app/otros_programas_dj.md) | Mixxx, Serato DJ y VirtualDJ: qué se lee de cada uno |
+| [docs/app/controles_rekordbox.md](docs/app/controles_rekordbox.md) | La lista de controles de Rekordbox por su nombre |
+| [docs/luces/protocolo_luces.md](docs/luces/protocolo_luces.md) | Órdenes que reciben los controladores de luces |
+| [docs/luces/pcb_luces_80w.md](docs/luces/pcb_luces_80w.md) | La placa de los controladores: piezas, montaje y cables |
+| [docs/luces/corriente_mixlight.md](docs/luces/corriente_mixlight.md) | Límites de corriente de fuente, placa, cables y tiras |
+| [esp32/README.md](esp32/README.md) · [cloud/README.md](cloud/README.md) · [packaging/README.md](packaging/README.md) | Controlador, servidor e instaladores |
+| [marketing/](marketing/) | Dossieres, campañas y textos |
 
 ## Instalación (Windows 10/11, Python 3.11+)
 
 ```powershell
-cd mixreplay_light
+# en la carpeta del proyecto
 python -m venv .venv
 .venv\Scripts\activate
 pip install -e .[tools,dev,audio]
@@ -20,26 +41,42 @@ Dependencias: `pyrekordbox` (master.db y ANLZ), `pymem` (lectura de memoria,
 solo Windows), `PySide6` (ventana). `numpy` solo para la herramienta de
 offsets (ya lo instala pyrekordbox). `pytest` para los tests. Extra `audio`:
 `soundcard` (captura del sonido de Windows, WASAPI) y `soundfile` (guarda FLAC) para
-grabar el audio de las sesiones; sin ellas las sesiones se guardan sin audio.
+grabar el audio de las sesiones (sin ellas no se puede grabar). Extra `midi` (`mido` y `python-rtmidi`): solo para
+la controladora con Serato y para el mapeo opcional de Mixxx.
 
-## Uso diario (Rekordbox 7.2.3 con controladora)
+Con el entorno activado hay dos órdenes cortas: `mixreplay` (igual que `python -m rkbx_practice`; sin nada detrás
+abre la ventana) y `mixlight` (la ventana solo con las luces).
+
+## Uso diario
 
 ```powershell
-cd C:\Users\Casa\Desktop\mixreplay_light
+# en la carpeta del proyecto
 .venv\Scripts\activate
 git pull
-python -m rkbx_practice ui
+mixreplay
 ```
 
-1. Abre Rekordbox y conecta la controladora (los faders se leen de la controladora).
-2. En la ventana elige la playlist y pulsa **Generar sesión**. Si ya hay un tema
-   sonando, la sesión empieza desde él.
-3. Carga los temas en los decks: se ponen en **verde** (tachados), la siguiente
-   sugerencia en **amarillo** (naranja si es comodín) y las sugerencias que te
-   saltas en **rojo**. Clic en un tema verde para destacharlo.
-4. **● Iniciar grabación** / **■ Parar grabación** para guardar la sesión **y su audio**,
-   y **Histórico** para revisarla (transiciones, fader cuts a tiempo, bass swaps).
-   **🎧 Escuchar en el navegador** abre la página de revisión.
+1. Abre tu programa de DJ y conecta la controladora. La app usa el que esté abierto. La primera vez,
+   **Ayuda → Comprobar mi equipo** dice si tu versión sirve: mueves los controles y se van marcando.
+2. En la ventana elige la playlist y pulsa **Generar sesión**. Si ya hay un tema sonando, la sesión empieza
+   desde él. La grabación empieza sola.
+3. Carga los temas en los decks: se ponen en **verde** (tachados), la siguiente sugerencia en **amarillo**
+   (naranja si es comodín) y las que te saltas en **rojo**. Clic en un tema verde para destacharlo.
+4. **Parar grabación** guarda la sesión con su audio (sin audio no se guarda nada) y te pregunta si la subes a la nube.
+   En **Histórico** se escucha, se renombra, se copia el tracklist, se comparte o se borra.
+
+La lectura en vivo depende de la versión del programa. Con tabla propia hay ahora mismo:
+
+| Programa | Versiones | Qué se lee |
+|---|---|---|
+| Rekordbox | 7.3.0 | Tema, BPM, posición, fader, EQ, TRIM y COLOR de 4 decks, la clave que suena, SYNC, cascos, hot cues y Pad FX |
+| Rekordbox | 7.2.3 | Tema, BPM, posición, fader y EQ de 2 decks; los faders se leen de la controladora |
+| Rekordbox | 7.2.14 | Incompleta: en el deck 2 faltan la posición y el fader |
+| Serato DJ | 5.2.0 | Tema (del historial), posición, BPM y fader de 4 decks. El EQ, sin calibrar todavía |
+| Mixxx | Probado con 2.5.6 | Busca los controles por su nombre: no necesita tabla |
+| VirtualDJ | En pruebas | Por OSC, con licencia Pro |
+
+En otras versiones de la misma serie se prueba la más cercana (ver «Offsets»).
 
 ## Ajustes propios
 
@@ -76,6 +113,10 @@ python -m rkbx_practice history review            # escuchar en el navegador
 python -m rkbx_practice audio devices             # salidas y entradas de audio
 python -m rkbx_practice audio test                # graba 5 s y dice si llega sonido
 
+# Programa de DJ
+python -m rkbx_practice dj status                  # cuál usa la app y dónde está cada biblioteca
+python -m rkbx_practice dj calibrate               # posición y mandos de Serato DJ, por memoria
+
 # Nube (cuenta en el servidor de cloud/)
 python -m rkbx_practice cloud login --url https://…   # guarda un token, no la contraseña
 python -m rkbx_practice cloud status                  # plan, uso y sesiones subidas
@@ -93,7 +134,8 @@ python -m rkbx_practice --library-json data/demo_library.json --demo live --sess
 ```
 
 `--demo` simula dos decks que pinchan las sugerencias (cargas, transiciones de
-8 s con bass swap) para ver la ventana y las detecciones funcionando.
+8 s con bass swap) para ver la ventana y las detecciones funcionando. `RKBX_NO_LOGIN=1` abre la ventana sin pedir la
+cuenta.
 
 ## Otros programas de DJ: Mixxx, Serato DJ y VirtualDJ
 
@@ -104,7 +146,7 @@ La app elige sola el programa que esté abierto (`dj.software: "auto"` en `confi
 python -m rkbx_practice dj status
 ```
 
-Para Serato (y para Mixxx solo con el mapeo) hace falta el soporte MIDI (dependencias nuevas: `mido` y `python-rtmidi`):
+Para leer la controladora con Serato, y para Mixxx solo con el mapeo, hace falta el soporte MIDI:
 `pip install -e .[midi]`. `python -m rkbx_practice dj midi-ports` lista los puertos MIDI.
 
 - **Mixxx**: la biblioteca sale de `%LOCALAPPDATA%\Mixxx\mixxxdb.sqlite` (se abre una copia).
@@ -119,11 +161,12 @@ Para Serato (y para Mixxx solo con el mapeo) hace falta el soporte MIDI (depende
      Tu DDJ-FLX4 sigue con su mapeo de siempre.
   Mixxx 2.5 no da el nombre del tema cargado: la app lo reconoce por el archivo que tiene abierto, su duración, BPM y
   tonalidad; si dos temas distintos coinciden, no tacha ninguno.
-- **Serato DJ 4**: el tema cargado sale del historial (`%APPDATA%\Serato\Library\master.sqlite`,
-  ~1 s de retraso) y faders, EQ, TRIM, crossfader, tempo y PLAY de los **mensajes MIDI de la
-  controladora** (`dj.serato.controller_port`, perfil `ddj-flx4`). Para que Serato y la app lean la
-  controladora a la vez hace falta Windows MIDI Services (Windows 11) o un repartidor de MIDI. La
-  posición es **estimada** (no ve loops ni hot cues). Serato 3: biblioteca de `_Serato_\database V2`.
+- **Serato DJ**: el tema cargado sale del historial (`%APPDATA%\Serato\Library\master.sqlite`, ~1 s de retraso).
+  La **posición, el BPM y los faders** (y el EQ y el TRIM, si se calibran) se leen de su memoria en las versiones con tabla
+  (`data/offsets/serato/`, hoy la 5.2.0). Para otra versión: **Opciones → Calibrar programa de DJ…** o
+  `python -m rkbx_practice dj calibrate`, moviendo la controladora. Sin tabla, la posición es **estimada** (no ve
+  loops ni hot cues) y los mandos salen de los mensajes MIDI de la controladora (`dj.serato.controller_port`),
+  si Windows deja que la lean los dos programas a la vez. Serato 3: biblioteca de `_Serato_\database V2`.
 - **VirtualDJ**: la biblioteca sale de los `database.xml` de su carpeta y de cada disco con música; en
   vivo, por su **OSC**, que **pide la licencia Pro de VirtualDJ** (con una LE recibe los mensajes pero no contesta) y viene apagado: en Ajustes → Opciones,
   pon `oscPort` en `9000` y `oscPortBack` en `9001` (los de `dj.virtualdj.osc_port` y `reply_port`).
@@ -131,8 +174,8 @@ Para Serato (y para Mixxx solo con el mapeo) hace falta el soporte MIDI (depende
 ## Audio de las sesiones
 
 Al grabar una sesión, la app graba también **lo que suena en el programa de DJ**, y solo eso: los avisos
-de Windows, el navegador y los demás programas no entran (hace falta Windows 10 2004 o posterior) en `history/<sesión>.flac`, con la hora de inicio para
-alinearlo con las transiciones, fader cuts y bass swaps. Configuración en `audio` de
+de Windows, el navegador y los demás programas no entran (hace falta Windows 10 2004 o posterior). Se guarda en
+`history/<sesión>.flac`, con la hora de inicio para alinearlo con las transiciones, fader cuts y bass swaps. Configuración en `audio` de
 `config/config.json`:
 
 - `only_program`: `true` graba solo el programa de DJ; `false`, todo lo que suena por la salida `device`.
@@ -155,21 +198,24 @@ por el PC, que es lo que se graba); en Rekordbox → Preferencias → Audio, ele
 controladora si lo ofrece; o un cable de la salida de la controladora a la entrada de línea del
 PC (`loopback: false`, `device: "Línea"`).
 
-**Revisión** (`history review` o **Histórico → 🎧 Escuchar en el navegador**,
-`http://127.0.0.1:8766/`): forma de onda de toda la sesión y un zoom con las marcas (temas
-cargados, transiciones en azul, fader cuts ✓/✗, bass swaps); clic en cualquier punto o en la lista
-para escuchar desde ahí; **Mezcla ⏭ / ⏮** salta a la siguiente/anterior transición (empieza 6 s
-antes). Teclas: espacio, ← →, N / P, + / − (zoom; también con la rueda).
+**Revisión** (`history review` o el botón de escuchar en el navegador del **Histórico**, `http://127.0.0.1:8766/`):
 
-Bajo el zoom, los **faders y EQ (HI/MID/LOW) de cada deck** en el tiempo, y un panel con el % de
-cada uno en el punto que suena (0 % = cortado, 50 % = centro, 100 % = máximo). Cada transición
-indica si hubo **choque de graves** (los graves de los dos decks sonando a la vez) y con qué EQ
-entró el tema nuevo.
+- Arriba, una fila por deck con la onda de cada canción: más alta cuanto más se oye, y cada banda según su EQ. Las
+  marcas van en la fila de su deck: temas cargados, transiciones, fader cuts ✓/✗, bass swaps, loops, efectos y
+  saltos. Clic en cualquier punto o en la lista para escuchar desde ahí; **⏮ / ⏭** van de mezcla en mezcla.
+  Teclas: espacio, ← →, N / P, + / − (zoom; también con la rueda).
+- Debajo, la mesa y los reproductores moviéndose como en la sesión. Sale el equipo con el que se grabó, si tiene
+  dibujo, y se puede elegir otro: reproductores, mesas o controladoras.
+- Cada transición dice cuánto duró, si las claves encajaban con el tempo de ese momento, si había SYNC, cuánto se
+  preescuchó en cascos y si hubo **choque de graves** (los de dos decks sonando a la vez).
+- El **tracklist**, con el minuto de cada tema y un botón para copiarlo.
+
+Las sesiones grabadas con versiones anteriores enseñan solo lo que se guardaba entonces.
 
 **Resumen en vídeo**: el botón **Crear resumen** de esa página (también en Histórico → Compartir… y en
 «Mi cuenta») monta solo un vídeo de 30 o 60 segundos con lo más intenso de tus temas, 5 o 10 s de cada
-uno como poco. Después se puede mover, cambiar o quitar cada trozo, y compartirlo en Instagram, TikTok,
-WhatsApp, X y Facebook. Se hace en el navegador (Chrome o Edge actualizados).
+uno como poco. Después se puede mover, cambiar o quitar cada trozo, elegir el equipo que se ve y compartirlo en
+Instagram, TikTok, WhatsApp, X y Facebook. Se hace en el navegador (Chrome o Edge actualizados).
 
 ## Cuenta y nube
 
@@ -184,7 +230,10 @@ Las sesiones grabadas se pueden subir a la cuenta para revisarlas desde cualquie
 compartirlas con un enlace público (más sesiones con los planes de pago).
 
 - Ventana: **Archivo → Cuenta en la nube…** (plan, «Salir de la cuenta»; casilla «Subir cada
-  sesión al parar la grabación» = `cloud.auto_upload`) y, en el **Histórico, ☁ Subir a la nube**.
+  sesión al parar la grabación» = `cloud.auto_upload`) y, en el **Histórico**, **Subir a la nube**.
+- En la web, el dueño puede dejar **notas** en un segundo de la sesión.
+- **Academias**: una suscripción por alumno. El profesor añade a sus alumnos por correo, pone lecciones con sus
+  canciones, escucha lo que suben y les deja notas en el segundo exacto (<https://mixreplay.com/academias>).
 - `cloud.url` en `config/config.json`: dirección del servidor. El token y las sesiones ya subidas
   se guardan en `config/cloud.local.json` (fuera de git).
 - Planes: Gratis 1 sesión, Normal 10 (3,99 €), Pro 30 (9,99 €) (pago mensual). Cada sesión, como mucho 1 h en el plan gratis y 3 h en los de pago. Compartir con un enlace público, en todos y sin ánimo de lucro.
@@ -194,54 +243,45 @@ compartirlas con un enlace público (más sesiones con los planes de pago).
 
 El servidor está en `cloud/` (ver `cloud/README.md`).
 
-## Luces (complemento opcional)
+## Mixlight: las luces
 
-Las luces son un **complemento aparte** (`src/rkbx_lights`). Desde el código se cargan solas;
-en la app instalada, con su propio instalador (ver `packaging/README.md`). Sin el complemento la
-app no tiene menú ni pestaña de luces.
+Mixlight (`src/rkbx_lights`) se instala solo o junto a MixReplay (ver `packaging/README.md`). Desde el código se
+carga solo: `mixlight` abre la ventana con las luces, y en MixReplay aparecen el menú y la pestaña **Luces**.
 
+La ventana lleva lo del directo: encender las luces, intensidad, destellos, latencia y el **estilo** (Energía o
+Ambiente). Lo demás son páginas que se abren en el navegador desde este PC (`http://127.0.0.1:8767/`,
+`lights.web_port`):
 
-**Mis tiras** y **Escenario** son páginas web de Mixlight: la app las abre en el navegador desde un
-servidor local (`http://127.0.0.1:8767/tiras/` y `/escenario/`, `lights.web_port`; solo acepta
-peticiones de este PC y de la propia página). Las mismas páginas se servirán en la web en `/mixlight/`.
+- **Mis tiras**: hasta **4 tiras por controlador**, con sus puntos de luz, sus partes (1-8), el cable entre ellas y
+  el pin de cada una. Se envía al ESP32, que lo recuerda. **Probar en las luces** enciende cada parte de un
+  color para ver su número. **¿Cuántos tiene mi tira?** calcula los puntos de luz con el largo y los LEDs por
+  metro (en WS2811 de 12 V, 3 LEDs = 1 punto) y enciende solo el último: si es justo el final de la tira, el
+  número es bueno.
+- **Escenario**: la sala en 3D o desde arriba. Arrastra cada tira a su sitio; Mayús + arrastrar la sube y la baja, Alt
+  encaja cada 10 cm, R la gira y + / − cambian su tamaño. Tiene formas (recta, arco, círculo, esquina, rectángulo,
+  zigzag, vertical y texto), la cabina y los altavoces, y se puede ver como DJ o como espectador.
+- **Efectos**: el análisis de cada tema en una línea de tiempo, con los efectos que salen solos y los que pongas a
+  mano. Se guardan en `data/lights/<id>.json`.
+- **Vista previa**: una sesión grabada con sus luces, y un vídeo corto de ella.
+- **Simulador**: hace de ESP32, para probar sin tiras.
 
-**Mis tiras** (menú Luces o botón del módulo Luces): cuántas tiras (hasta 8), cuántos píxeles y cuántos segmentos (zonas)
-tiene cada una y en qué pin va cada una. Se guarda en `config/config.local.json` y se envía al ESP32, que lo recuerda; no hace
-falta reprogramarlo. **Probar en las luces** enciende cada zona de un color para ver su número.
-**¿Cuántos tiene mi tira?** calcula los puntos de luz con el largo y los LEDs por metro (en WS2811 de
-12 V, 3 LEDs = 1 punto) y, en el PC, enciende solo el último punto según el número que pongas: si se
-enciende justo el final de la tira, el número es el bueno.
+En la web (<https://mixreplay.com/mixlight/>) están la Vista previa y el **Configurador** (el escenario, con el precio de
+lo que hay puesto), la prueba con tu propia grabación, la tienda y la página para clubs.
 
-**Escenario** (menú Luces o botón del módulo Luces): la sala en **3D** (girar con el ratón) o **vista desde arriba**, con una cuadrícula
-de 1 m. Cada tira puede ir a una **altura** (pared, techo) y la forma **Vertical** sube desde ella. Arrastra cada tira a su sitio (Mayús = encajar cada 10 cm), gírala (botones o rueda del
-ratón) y cambia el sentido (la flecha marca por dónde entra el cable de datos). Ancho y fondo de la
-sala y largo de cada tira en cm. La ola y la persecución van de izquierda a derecha de la sala, en
-el simulador y en el ESP32 (hay que volver a subir el firmware). **Forma** de cada tira: recta, arco
-(curvatura), círculo, esquina en L (dónde dobla y cuánto) o rectángulo (proporción); «⇅ Hacia el otro
-lado» dobla la curva o la esquina al revés. La forma se elige en la barra de encima del plano, que
-también tiene **＋ Cabina DJ**, **＋ Altavoz** (solo de referencia) y el **zoom** (rueda del ratón;
-Ctrl+rueda gira; arrastrar el fondo mueve la vista; ⤢ = ver la sala entera). La sala crece sola si
-arrastras algo fuera de ella.
+**Varios controladores**: en **Mis tiras**, añade una placa y elige en cada tira en cuál va. Todas llevan el mismo
+programa, y **Buscar placas** las encuentra y las enlaza (con un botón que las hace parpadear para saber cuál es cuál).
+Si no encuentran la Wi-Fi de casa, la primera crea la Wi-Fi `RKBX-LUCES` (clave `rekordbox`) y las demás se unen a
+ella: conecta el PC a esa Wi-Fi. Admite 8 controladores; para más hace falta un router.
 
-**Varias placas ESP32**: en **Mis tiras**, «＋ Añadir placa» (hasta 4) y en cada tira «Va en la
-placa». Todas las placas llevan el mismo programa (`pio run -t upload --upload-port COMx`); cada una
-se presenta con el identificador de su chip y **🔍 Buscar placas** las encuentra y las enlaza (con
-«💡 Parpadear» para saber cuál es cuál). Si no encuentran la Wi-Fi de casa, la primera placa crea la
-Wi-Fi `RKBX-LUCES` (clave `rekordbox`) y las demás se unen a ella: conecta el PC a esa Wi-Fi. Si las luces no reaccionan: `python -m rkbx_practice lights find --blink` muestra qué placas
-responden y adónde envía la app. El programa de las placas se actualiza por
-Wi-Fi, con contraseña, con `python -m rkbx_practice lights update` (la primera vez, por USB: `esp32/README.md`). Las zonas se
-numeran placa a placa y los efectos se ven como un único montaje. Con varias placas, todas tienen que
-estar en la Wi-Fi de casa.
-
-- **Efectos…** en la ventana: análisis de cada tema (frases y cambios de energía) en una línea de
-  tiempo y asignación de efectos; se guardan en `data/lights/<id>.json`.
-- **Luces**: activa el envío en directo al ESP32 (`lights.esp32_ip:esp32_port`).
-- **Simulador**: abre en el navegador una tira de LEDs que hace de ESP32.
+**Sin programa de DJ compatible**, con el micrófono opcional puesto en la placa, las luces siguen el ritmo de la música.
 
 ```powershell
-python -m rkbx_practice lights show "Welcome to Hell"
-python -m rkbx_practice lights simulate
+python -m rkbx_practice lights show "Welcome to Hell"      # análisis y efectos de un tema
+python -m rkbx_practice lights simulate                    # el simulador, sin la ventana
 python -m rkbx_practice lights send flash color=rojo dur_ms=200 --simulator
+python -m rkbx_practice lights find --blink                # qué controladores responden y adónde envía la app
+python -m rkbx_practice lights debug                       # en directo: por qué se envía o no cada efecto
+python -m rkbx_practice lights update                      # actualiza los controladores por Wi-Fi (la primera vez, por USB)
 ```
 
 ## Offsets (lectura en vivo)
@@ -259,11 +299,10 @@ Al calibrar una versión nueva, cada dato prueba primero la dirección de esa ve
 cercana con unas pocas acciones (BPM y posición, además, con otro tema y el otro deck);
 si no vale, se hace la búsqueda completa (`--no-nearby` para saltárselo).
 
-**Temas de calibración:** en la ventana de calibración puedes elegir 2 o 3 temas de tu
-biblioteca (analizados, con BPM fijo y distintos). Con ellos el asistente te dice qué tema cargar
-en cada paso y no hay que escribir el BPM; la línea de órdenes también los usa
-(`--no-fixed-tracks` para no usarlos). Cada paso se muestra además con un dibujo del control en la
-posición en que debe quedar.
+Desde la ventana: **Opciones → Calibrar programa de DJ…**. Cada paso enseña un dibujo del control en la posición en
+que debe quedar. Cuando pide cargar un tema, pregunta **cuál** has puesto (te sugiere los de tu biblioteca mientras
+escribes) y así no hay que copiar su BPM; déjalo vacío si no aparece. **Probar** enseña en una mesa todo lo que se está
+leyendo. En la línea de órdenes, `--no-library` evita esa pregunta.
 
 Para generarlos, con Rekordbox abierto:
 
@@ -314,7 +353,8 @@ La herramienta solo lee memoria. Ver `data/offsets/README.md`.
 pytest
 ```
 
-Todos los tests funcionan sin Rekordbox, sin Qt y en cualquier sistema.
+Funcionan sin Rekordbox y en cualquier sistema. Los que necesitan algo que falta (`fastapi` y `playwright` para la web,
+PySide6 para la ventana) **se saltan sin fallar**: mira los «skipped» antes de darlo todo por probado.
 
 ## Garantías de seguridad
 
@@ -322,9 +362,12 @@ Todos los tests funcionan sin Rekordbox, sin Qt y en cualquier sistema.
   copia temporal y nunca se hace commit.
 - Nunca se escribe en la memoria de Rekordbox: la capa de memoria solo tiene
   métodos de lectura.
-- No se usan offsets de otra versión.
+- Con offsets de una versión cercana, cada dato se comprueba al leerlo y el que da valores imposibles se desactiva.
+  Nunca se usan los de otra serie (7.2 con 7.3).
+- Lo mismo vale para Mixxx, Serato DJ y VirtualDJ: sus bibliotecas se abren en solo lectura.
 
 ## Instalador para Windows
 
-`packaging\build.bat` genera el instalador de la app y el del complemento de luces (necesita
-Python e Inno Setup). Detalles, carpetas de la app instalada y firma: `packaging/README.md`.
+`packaging\build.bat` genera tres instaladores: MixReplay con Mixlight, solo MixReplay y solo Mixlight (necesita
+Python e Inno Setup). `packaging\build_check.bat` genera el **comprobador del equipo**, un `.exe` que se abre sin
+instalar y dice si tu programa de DJ sirve para Mixlight. Detalles, carpetas de la app instalada y firma: `packaging/README.md`.

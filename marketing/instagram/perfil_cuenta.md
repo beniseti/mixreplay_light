@@ -4,31 +4,30 @@
 
 - `perfil.png` (1080 × 1080): la que se sube, igual en Instagram y en Facebook.
 - `perfil_circulo.png`: solo para ver cómo queda recortada en círculo (no se sube).
-- Solo el logo de barras, sin texto: a tamaño de miniatura (~110 px) el nombre no se leería, y el nombre ya sale al lado.
-- Se regenera con `node render_perfil.js` (diseño en `perfil.html`).
+- Solo el logo de barras, sin texto: en miniatura el nombre no se leería, y ya sale al lado.
+- Se rehace con `python marketing/instagram/render.py`, junto con las imágenes de `cuadricula/`.
 
 ## Instagram
 
-**Nombre** (campo «Nombre», máx. 30; también sale en las búsquedas, por eso lleva «DJ practice app»):
+**Nombre** (máx. 30; también sale en las búsquedas):
 ```
-MixReplay | DJ practice app
+MixReplay | DJ set analysis
 ```
 
 **Usuario:** `@mixreplay` (o `@mixreplay.app` si está cogido).
 
 **Categoría:** Software / App.
 
-**Biografía** (máx. 150, esta tiene 114):
+**Biografía** (máx. 150):
 ```
-🎧 Practise, record & replay your DJ mixes
-🎚 Free companion app for Rekordbox 7 · Windows
-🇬🇧 EN · 🇪🇸 ES
-👇 Free beta
+Upload your DJ set and watch every mix as it plays
+Rekordbox, Serato DJ and Mixxx (see versions) · Windows
+Free app, 1 session online for free
 ```
 
-**Enlace:** https://mixreplay.com (la web cambia sola a inglés si el navegador está en inglés).
+**Enlace:** el de `enlaces_utm.md` para Instagram.
 
-**Historias destacadas** (cuando haya contenido): «How it works», «Replay», «FAQ», «ES».
+**Historias destacadas** (cuando haya contenido): «How it works», «Replay», «FAQ», «Academies».
 
 ## Facebook (página)
 
@@ -36,34 +35,36 @@ MixReplay | DJ practice app
 
 **Categoría:** Aplicación de software (Software).
 
-**Presentación / Intro** (máx. 101, esta tiene 91):
+**Presentación / Intro** (máx. 101):
 ```
-Practise, record and replay your DJ mixes. Free companion app for Rekordbox 7 on Windows. 🎧
+Upload your DJ set and watch every mix as it plays. Free app for Windows.
 ```
 
 **Descripción larga** (apartado «Información»):
 ```
-MixReplay is a free companion app for DJs who practise with Rekordbox 7 on Windows.
+MixReplay keeps your DJ sets with their analysis. Press play and watch your faders and EQ move, with every transition, fader cut and bass swap marked at its second.
 
-• Builds practice sets from your playlists, ordered by BPM and Camelot key
-• Crosses off each track as soon as you load it on a deck and suggests the next one
-• Records your session with audio: transitions, fader cuts and bass swaps
-• Replay every mix in your browser, with your faders and EQ moving as it plays
+• Record with the free Windows app, next to your DJ software
+• Upload the session when you stop: the analysis is already inside
+• Listen in any browser, with the waveform of every song and a drawing of your controller
+• Share a public link, or make a 30 or 60 second video of the best parts
 
-You bring your own Rekordbox licence; MixReplay runs alongside it and never touches your library.
+It works with specific versions of Rekordbox, Serato DJ and Mixxx: the list is at https://mixreplay.com/en/. You use your own copy of the DJ software, and MixReplay never writes to your library.
+
+DJ academies: students record at home and the teacher leaves notes at the exact second. https://mixreplay.com/en/academies
 
 —
 
-🇪🇸 MixReplay es una app gratuita para DJs que practican con Rekordbox 7 en Windows: crea sesiones de práctica por BPM y tonalidad Camelot, tacha cada tema al cargarlo, graba tus transiciones, fader cuts y bass swaps, y te deja volver a escuchar cada mezcla en el navegador. Funciona junto a tu Rekordbox y nunca modifica tu biblioteca.
+🇪🇸 MixReplay guarda tus sesiones de DJ con su análisis: le das al play y ves moverse los faders y el ecualizador, con cada transición, corte y bass swap marcado. Se graba con la app gratuita para Windows, junto a tu programa de DJ, y se escucha en cualquier navegador. Funciona con versiones concretas de Rekordbox, Serato DJ y Mixxx (lista en la web) y nunca escribe en tu biblioteca.
 
 Web: https://mixreplay.com · Soporte: soporte@mixreplay.com
 ```
 
-**Botón de acción:** «Más información» o «Registrarte» → https://mixreplay.com (cuando haya descarga: «Usar la app» → enlace de descarga).
+**Botón de acción:** «Más información» → https://mixreplay.com.
 
-**Foto de portada:** pendiente (1640 × 624; se puede sacar del tríptico del logo).
+**Foto de portada:** pendiente (1640 × 624).
 
 ## Notas
 
-- Comprueba antes de publicar que «Free beta» encaja con cómo la vas a lanzar.
-- No se menciona a Pioneer/AlphaTheta como socio: solo «for Rekordbox 7», que describe compatibilidad.
+- Los nombres de otros programas solo dicen con qué funciona. No hay relación con sus fabricantes.
+- VirtualDJ está en pruebas y pide su licencia Pro: no ponerlo en la biografía ni en las imágenes.

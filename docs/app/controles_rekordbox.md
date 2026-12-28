@@ -21,7 +21,8 @@ por el nombre de la clase; si los valores salen imposibles, no se usa nada y tod
 - **Botones**: cada vez que se pulsa SYNC, KEY SYNC, MASTER, MASTER TEMPO, SLIP, QUANTIZE o el CUE de cascos (`detection/buttons.py`,
   lista `buttons` de la sesión). No cuenta lo que cambia solo al cargar un tema, al conectar la controladora o al parar el deck master.
 
-En «Probar» de la calibración se ve el estado de todos; en la revisión de una sesión, los botones salen solo cuando se pulsan.
+- **«Probar» de la calibración** (Opciones → Calibrar programa de DJ…): la mesa y la tabla enseñan toda la lista en directo, también
+  Slip, Quantize, Master Tempo, Key Sync, Master, el hot cue más cercano y los pads. En la revisión de una sesión, los botones salen solo cuando se pulsan.
 
 ## Lo importante
 
@@ -163,13 +164,13 @@ Fuentes: [CDJ HID Protocol](https://swiftb0y.github.io/CDJHidProtocol/hid-analys
 
 ## Fallos vistos de paso en la tabla de 7.3.0
 
-- `beat_fx_level` no se lee en este arranque: la cadena de punteros lleva a una dirección que no existe.
-- EQ, TRIM y COLOR tardan bastante en aparecer al abrir (más de 12 s, menos de 46), porque cada objeto se busca por separado. Con
-  una sola pasada serían unos 6 s.
+- `beat_fx_level` no se lee en este arranque: la cadena de punteros lleva a una dirección que no existe. **Ahora sale de la lista**.
+- EQ, TRIM y COLOR tardaban bastante en aparecer al abrir (más de 12 s, menos de 46), porque cada objeto se buscaba por separado.
+  **Arreglado**: una sola pasada para todos, unos 6 s.
 - El crossfader solo aparece con una controladora conectada (sin ella, nada en 46 s; con la DDJ-FLX6, a los 9 s).
 
-## Siguiente paso
+## Lo que falta
 
-Programarlo: buscar los controles por su nombre en una pasada al conectar, y grabar los marcados «Listo» en la sesión. Antes hay que
-comprobar en otra versión (7.2.3 u otra 7.3) que el objeto tiene la misma forma. El crossfader no sale
-en esta lista; faders, EQ, TRIM y COLOR no se movieron en la prueba, así que de momento siguen con la tabla de siempre.
+- Comprobar en otra versión (7.2.3 u otra 7.3) que el objeto tiene la misma forma.
+- Volver a probar lo que no se vio cambiar: efecto elegido del Beat FX, stems, lado del crossfader, MERGE FX y sampler.
+- El crossfader no sale en esta lista; faders, EQ, TRIM y COLOR no se movieron en la prueba, así que siguen con la tabla de siempre.

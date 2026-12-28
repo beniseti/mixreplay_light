@@ -14,12 +14,13 @@
 | `cabina/` | Una mezcla entera vista por el DJ, con lo que hacen las luces en cada momento (1920 × 1080, 70 s, en español e inglés; **con strobe**, y avisa al empezar) y sus portadas |
 | `historias/` · `perfil/` | Tres historias (1080 × 1920), la foto de perfil y las portadas de las destacadas |
 | `salas/` | Hoja A4 en PDF para clubs y colectivos, en español e inglés, con QR |
+| `wallapop/` | Dos anuncios de perfiles impresos (columna y letrero) con sus imágenes y las normas de Wallapop |
 
 Las imágenes y los textos de Instagram van en inglés, como en la cuenta de MixReplay.
 
 ## Rehacer los vídeos o las imágenes
 
-Todo sale de `src/` con la escena 3D y los cuatro escenarios de ejemplo de la web y las luces que genera Mixlight de verdad. En PowerShell, desde la carpeta del proyecto:
+Todo sale de `src/` con la escena 3D y cuatro de los escenarios de ejemplo de la web (Habitación, Discoteca, Club y Rave) y las luces que genera Mixlight de verdad. En PowerShell, desde la carpeta del proyecto:
 
 ```powershell
 python marketing\mixlight\src\make_tracks.py

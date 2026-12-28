@@ -60,15 +60,19 @@ No. If your mixer or controller is synced with the software, you play as usual a
 ```
 **Traktor? USB sticks on CDJs with no computer?**
 ```
-Not at the moment. Mixlight needs a computer running one of those four programs. What do you play on?
+Traktor, not at the moment. With USB sticks and no computer there is a microphone mode: the lights follow the kick, but they can't know what comes next. What do you play on?
 ```
 **How much is it?**
 ```
-The controller isn't on sale yet, so there's no final price. You can already see the lights for one of your sets for free, link in bio.
+The controller isn't on sale yet, but the site already gives you a price for your setup: place the strips in the Configurator and it adds it up, VAT and shipping included.
 ```
 **Can I use my own LED strips?**
 ```
 It drives WS2811 strips at 12 V. If yours are a different type, send me the model and I'll tell you.
+```
+**Can you install it in our club?**
+```
+We can design it, install it and leave it ready, to buy or to rent. Tell us about the room here and we'll get back to you: mixreplay.com/en/mixlight/clubs
 ```
 **Is this real or a render?**
 ```

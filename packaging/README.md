@@ -7,7 +7,7 @@ eran la app y un complemento de luces aparte):
 |---|---|
 | `MixReplay-Completo-Setup-<versión>.exe` | **MixReplay + Mixlight** en `Archivos de programa\MixReplay`: práctica, grabación, nube y luces (con el navegador integrado de Qt). |
 | `MixReplay-Setup-<versión>.exe` | **Solo MixReplay**: sin `rkbx_lights` ni QtWebEngine (~150 MB menos). |
-| `Mixlight-Setup-<versión>.exe` | **Solo Mixlight** en `Archivos de programa\Mixlight`: lectura en vivo del programa de DJ, motor de luces, servidor local y páginas web, calibración. Al arrancar es Mixlight (nombre, icono magenta, animación y ventana); sin práctica ni grabación ni la nube de MixReplay. Pide la **misma cuenta** (pantalla de inicio sin nombrar MixReplay). |
+| `Mixlight-Setup-<versión>.exe` | **Solo Mixlight** en `Archivos de programa\Mixlight`: lectura en vivo del programa de DJ, motor de luces, servidor local y páginas web, calibración. Al arrancar es Mixlight (nombre, icono con los dos haces naranjas, animación y ventana); sin práctica ni grabación ni la nube de MixReplay. Pide la **misma cuenta** (pantalla de inicio sin nombrar MixReplay). |
 
 **Convivencia** (decisión del usuario): Completo y Solo MixReplay son el mismo programa para Windows
 (mismo `AppId`): instalar uno sustituye al otro. Mixlight tiene su propio `AppId`, carpeta y ajustes
@@ -50,7 +50,7 @@ generarlo con `check.spec`. Sin firma, SmartScreen avisa igual que con los insta
 - `installer.iss` (Inno Setup): un solo archivo; `ISCC /DEdition=<edición>` da cada instalador.
   Los `Guid` **no deben cambiar** entre versiones. Al instalar se borra `addons\lights` (el antiguo
   complemento de luces, que taparía al Mixlight incluido).
-- `make_icon.py`: iconos (`app.ico` de MixReplay, `app_mixlight.ico` con los dos haces de Mixlight) y los PNG de sus páginas web).
+- `make_icon.py`: iconos (`app.ico` de MixReplay, `app_mixlight.ico` con los dos haces de Mixlight) y los PNG de sus páginas web.
 
 ## Dónde guarda las cosas la app instalada
 

@@ -38,13 +38,13 @@ Consumo (tiras WS2811 de 12 V, 60 LED/m, unos 14,4 W/m en blanco a tope):
 
 Con los efectos normales (colores, apagones, intensidad máxima por debajo del 100 %) se gasta bastante menos.
 
-- **La que ya tienes (12 V / 150 W, 12,5 A) vale** y sobra. El fusible PTC de 5 A de la placa protege las pistas aunque la
+- **Una de 12 V / 150 W (12,5 A) vale** y sobra. El fusible PTC de 5 A de la placa protege las pistas aunque la
   fuente pueda dar mucho más.
 - Si compras una: **12 V, 5 A (60 W)** como mínimo, de marca conocida (Mean Well u otra con CE y protección contra cortos).
   - **Lo más cómodo y seguro: un alimentador de sobremesa cerrado** (como el de un portátil), p. ej. **Mean Well GST60A12**
     (12 V, 5 A) o similar. No hay que tocar los 230 V: se enchufa a la pared y su clavija redonda (5,5 × 2,1 mm, centro positivo)
     entra directamente en el conector DC de la placa.
-  - Si prefieres una de caja metálica (como la tuya): **Mean Well LRS-75-12** (6 A) o **LRS-100-12** (8,5 A). Estas llevan los
+  - Si prefieres una de caja metálica: **Mean Well LRS-75-12** (6 A) o **LRS-100-12** (8,5 A). Estas llevan los
     230 V en bornas a la vista: tienen que ir cerradas en una caja y con toma de tierra. Para llevar sus 12 V a la placa,
     usa un cable con clavija macho de 5,5 × 2,1 mm (centro +).
 - Si un día pones más tiras o más largas: calcula **1,2 A por metro de tira** y deja un 20-30 % de margen. Por encima de 5 A
@@ -54,21 +54,21 @@ Con los efectos normales (colores, apagones, intensidad máxima por debajo del 1
 
 | Ref. | Componente | Cantidad | Notas |
 |---|---|---|---|
-| U2 | **74AHCT125** DIP-14 | 1 | El mismo que ya tienes (con «T») |
+| U2 | **74AHCT125** DIP-14 | 1 | El mismo de la placa de puntos (con «T») |
 | — | Zócalo DIP-14 | 1 | Muesca a la **izquierda**, como el dibujo |
 | U1 | **R-78E5.0-1.0** (RECOM) o **K7805-1000R3** (Mornsun) | 1 | Regulador conmutado 12 → 5 V, 1 A, mismas patas. Pata 1 (IN) en el cuadrado |
-| F1 | Fusible rearmable (PTC) **5 A, ≥ 16 V**, radial, paso 5,08 mm | 1 | P. ej. Littelfuse RUEF500 / RXEF500 (30 V). Si tus tiras gastan poco, 3 A también vale |
+| F1 | Fusible rearmable (PTC) **5 A, ≥ 16 V**, radial, **patas a 5,08 mm** | 1 | P. ej. Bourns MF-RG500. El MF-R500 no encaja: sus patas van a 10,2 mm. Si tus tiras gastan poco, 3 A también vale |
 | C1 | Condensador electrolítico **100 µF, ≥ 25 V** | 1 | En los 12 V: **tiene que ser de 25 V o más** |
-| C2, C3 | Condensador electrolítico 100 µF (≥ 10 V) | 2 | En los 5 V, junto al ESP32 (los que ya tienes) |
+| C2, C3 | Condensador electrolítico 100 µF (≥ 10 V) | 2 | En los 5 V, junto al ESP32 (los de la placa de puntos) |
 | C4 | Condensador cerámico 100 nF | 1 | Opcional pero recomendado, junto al chip |
 | R1-R4 | Resistencia 330 Ω, ¼ W | 4 | Las mismas de la placa de puntos |
-| J1 | Borna de tornillo 2 pines, paso **5,08 mm** | 1 | Entrada de 12 V |
+| J1 | Conector DC redondo **5,5 × 2,1 mm** (tipo DC-005), patas rectas | 1 | Entrada de 12 V, centro positivo |
 | J2-J5 | Borna de tornillo 3 pines, paso **5,08 mm** | 4 | Una por tira (o bornas de 2 + 3 encajables si solo encuentras de 2) |
 | — | Tira de pines hembra 1 × 19, paso 2,54 mm | 2 | Para enchufar el ESP32 (no se suelda el ESP32) |
 | — | Tornillos M3 + separadores | 4 | Opcional (agujeros de 3,2 mm en las esquinas) |
 
 **Antes de encargar, comprueba tu ESP32:** las dos filas de pines tienen que estar a **25,4 mm** (10 agujeros de la placa de puntos,
-como en tu montaje actual). Si tu placa es de las estrechas (22,9 mm), dímelo y cambio la separación.
+como en tu montaje actual). Si tu placa es de las estrechas (22,9 mm), hay que cambiar la separación en el diseño.
 
 ## Cómo encargarla (JLCPCB; PCBWay es igual)
 
@@ -94,7 +94,7 @@ los 4 agujeros de tornillo.
 6. Regulador U1: el lado con el texto mirando hacia ti (abajo en el dibujo), la **pata 1 (IN) en el agujero cuadrado**.
 7. Condensadores C1, C2, C3: **pata larga (+) en el agujero cuadrado**, marcado con «+». La franja del condensador
    (el −) hacia el otro agujero.
-8. Bornas J1-J5, con la abertura de los cables **hacia fuera de la placa** (arriba).
+8. Conector DC J1 y bornas J2-J5, con la abertura **hacia fuera de la placa** (arriba).
 
 El ESP32 se enchufa con el **USB a la izquierda** (lo dice la serigrafía): la antena sobresale un poco por la derecha, así va bien
 (la antena no debe quedar encima de cobre).
@@ -105,7 +105,7 @@ Sin el ESP32, sin el chip y sin alimentar:
 
 | Medir | Modo | Debe dar |
 |---|---|---|
-| J1 «+12V» ↔ J1 «GND» | Continuidad | **No pita** (si pita hay un corto: no alimentes) |
+| Conector DC J1: centro (+12 V) ↔ exterior (GND) | Continuidad | **No pita** (si pita hay un corto: no alimentes) |
 | Pata IN de U1 ↔ cualquier «+12» de las bornas | Continuidad | Pita |
 | Pata OUT de U1 ↔ pin «5V» del zócalo del ESP32 | Continuidad | Pita |
 | Pata OUT de U1 ↔ GND | Continuidad | No pita |

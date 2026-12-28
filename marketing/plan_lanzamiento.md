@@ -1,6 +1,15 @@
 # Plan de lanzamiento de MixReplay — fase 1: gratis en foros
 
 > **Resultado (diciembre 2026):** los foros no funcionaron. Este plan queda como referencia; la campaña de Mixlight va por Instagram ([mixlight/plan_campana.md](mixlight/plan_campana.md)).
+>
+> **Lo que ha cambiado desde entonces** (28 de diciembre de 2026). Si se reutiliza algo de aquí, con estos datos:
+>
+> - MixReplay se presenta como **la web donde subes tus sesiones y las escuchas con su análisis**. Ordenar la playlist y tachar temas queda en segundo plano.
+> - Funciona con **Rekordbox, Serato DJ y Mixxx, en versiones concretas** (la lista está en la web). VirtualDJ, en pruebas y con licencia Pro.
+> - El enlace para compartir es **público y está en todos los planes**. Hay vídeo de resumen de 30 o 60 segundos y notas en cada segundo.
+> - **Academias**: ya no se ofrecen códigos a las escuelas. Hay una suscripción por alumno (3 €, 2,70 € desde 15 y 2,40 € desde 30, al mes y con IVA), con panel del profesor y lecciones. El dossier está en [academias/](academias/).
+> - **Calibrar está abierto a todos** los usuarios. Enviar la tabla para que la reciban los demás, solo a los calibradores.
+> - Cobrar la nube ya funciona (Paddle, en producción).
 
 **Objetivo de la fase (8 semanas):** conseguir los primeros 100-200 DJs que usen la app de verdad, encontrar fallos en PCs reales (versiones de Rekordbox, controladoras, audio) y sacar testimonios y sesiones de ejemplo antes de empezar a cobrar la nube.
 
@@ -9,7 +18,7 @@
 - a los primeros que lleguen desde los foros y den feedback (p. ej. 3 meses de plan Normal);
 - a quien ayude a **completar versiones de Rekordbox** (sobre todo antiguas) calibrando los offsets en su PC (p. ej. 6 meses de Normal o 3 de Pro por versión validada).
 
-**Implementado:** códigos en el panel `/admin` (solo durante los 6 primeros meses), canje en «Mi cuenta» y código automático al aprobar una calibración (6 meses de Normal por defecto). Lo que sigue era la propuesta original: hoy «Calibrar Rekordbox…» es solo para administradores y la web dice que no se invita a calibrar. Opciones: un rol «calibrador» que se da a mano por cuenta (sin los demás permisos de administrador) y que el resultado se envíe para revisarlo antes de subirlo a `data/offsets`.
+**Implementado:** códigos en el panel `/admin` (solo durante los 6 primeros meses), canje en «Mi cuenta» y código automático al aprobar una calibración (6 meses de Normal por defecto). El rol «calibrador» se da a mano por cuenta, y su resultado se revisa antes de publicarlo.
 
 ---
 

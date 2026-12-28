@@ -22,6 +22,7 @@ En otra versión lo normal es que cambien solo las direcciones dentro del módul
 | TRIM | Un objeto por deck, vtable módulo+`0x3BC8118`; valor en `+0x60`; i32 en `+0x58` = deck − 1 | f64 0..1 |
 | COLOR | Un solo objeto, vtable módulo+`0x3B43338`; decks 1-4 en `+0xD0/+0xD4/+0xD8/+0xDC` | f32 0..1 |
 | Crossfader | Objeto con vtable módulo+`0x5912F20`, `+0x8` | f32 0..1023 |
+| Botones, tono que suena, SYNC, cascos, hot cues… | La lista de controles por su nombre (bloque `controls`): [controles_rekordbox.md](controles_rekordbox.md) | |
 | BPM / posición | `[0x6035020, 0x0/0x8, 0x2c0, 0x1a0]` (BPM f32) y `…, 0x138` (posición f64) | |
 
 En el JSON de offsets, un campo leído por vtable se escribe así:
@@ -52,10 +53,12 @@ En el JSON de offsets, un campo leído por vtable se escribe así:
 
 ## 5. Comprobar una tabla
 
-Con Rekordbox abierto, `python -m rkbx_practice live` (o la ventana) muestra cada deck. Para una prueba rápida de los 4 decks a la vez: mover un mando de cada deck, uno detrás de otro, y ver que solo cambia el suyo. Repetirlo tras reiniciar Rekordbox antes de publicar la tabla en `data/offsets/<versión>.json`.
+Con Rekordbox abierto, **Probar** (en Opciones → Calibrar programa de DJ…) enseña en una mesa todo lo que se lee: lo calibrado y la lista de controles por su nombre, con «sin calibrar» en lo que falta. También sirve `python -m rkbx_practice live`. Para una prueba rápida de los 4 decks a la vez: mover un mando de cada deck, uno detrás de otro, y ver que solo cambia el suyo. Repetirlo tras reiniciar Rekordbox antes de publicar la tabla en `data/offsets/<versión>.json`.
 
 ## 6. Lo que ya hace solo el asistente
 
+- Cuando pide cargar un tema, pregunta cuál has puesto y toma su BPM y su ruta de la biblioteca: no hay que copiar nada.
+- Si hay una versión cercana de la misma serie, prueba primero sus direcciones con unas pocas acciones.
 - Pide **el ratón** en cada paso de fader, EQ, TRIM y COLOR.
 - Calibra **todos los decks a la vez** (fader, EQ, TRIM, COLOR): primero pide poner todos los mandos en posiciones al azar; después todos arriba, todos abajo, 2-3 pasos en los que cada deck tiene su propio patrón y todos al centro. Unos 6 pasos para 4 decks.
 - Si el dato está dentro de un objeto con vtable, lo guarda **por objeto** (con `vtable_match` si hay un objeto por deck) y deduce los demás decks cambiando solo el número de deck.

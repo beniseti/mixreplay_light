@@ -1,8 +1,13 @@
 # Servidor web (nube)
 
-Servicio de pago para **guardar en la nube** las sesiones grabadas con la app, **revisarlas** en
-cualquier navegador y **compartirlas con un enlace público**. La app de escritorio sigue
-siendo gratuita y funciona igual sin cuenta: lo que se vende es el almacenamiento y la consulta.
+La web de **MixReplay** y de **Mixlight** (<https://mixreplay.com>), en un solo servidor y con la misma cuenta:
+
+- **MixReplay**: guardar en la nube las sesiones grabadas con la app, revisarlas en cualquier navegador con su análisis,
+  compartirlas con un enlace público y la suscripción para academias.
+- **Mixlight** (`/mixlight/`): portada, vista previa, Configurador, tienda, prueba con tu grabación, clubs y guías.
+
+La app de escritorio es gratis y graba y revisa en el PC, pero **pide una cuenta** gratuita con el correo confirmado.
+Lo que se vende es el almacenamiento y la consulta en la nube.
 
 Decisiones del usuario:
 
@@ -34,7 +39,8 @@ Decisiones del usuario:
   3) `POST /api/v1/sessions/<id>/complete` (comprueba tamaños y la duración real del FLAC).
   Subidas abandonadas se borran a las 24 h.
 - **Revisión** (`/r/`): la misma página que en el PC (`src/rkbx_practice/review/review.html`, con
-  rutas relativas): forma de onda, transiciones, fader cuts, bass swaps, faders y EQ por deck.
+  rutas relativas): la onda de cada canción por deck, transiciones, cortes, bass swaps, efectos y saltos, y la mesa
+  moviéndose con el equipo del DJ. El dueño puede dejar notas y hacer un vídeo de resumen.
   El audio se escucha desde una URL firmada que caduca.
 - **Sesiones compartidas** (`/s/<token>/`): un enlace público por sesión; lo abre cualquiera y funciona hasta
   que el dueño deja de compartir (o llega una solicitud de retirada). Sin botón de descarga y fuera de los
@@ -59,18 +65,41 @@ desde 30 (`PRICE_ACADEMY_EUR`, IVA incluido). La academia paga en `/academia` co
 sola; ahí mismo cambia las plazas (una diferencia de menos de 5 € va en el recibo siguiente, para no pagar otros 0,50 a
 Paddle), y cancela en «Gestionar suscripción».
 
-**Para abrir el pago** hacen falta los precios en Paddle, uno por tramo: `python -m rkbx_cloud paddle setup`, copiar
-las líneas `PADDLE_PRICE_ACADEMY_*` a `.env` y reiniciar. Hasta entonces la web dice que el pago se abre en breve y
-ofrece escribir a `SUPPORT_EMAIL`.
+**Pago**: hacen falta los precios en Paddle, uno por tramo: `python -m rkbx_cloud paddle setup`, copiar
+las líneas `PADDLE_PRICE_ACADEMY_*` a `.env` y reiniciar. Sin ellos la web dice que el pago se abre en breve y
+ofrece escribir a `SUPPORT_EMAIL`. **En producción ya está abierto**, con los precios creados a mano en el panel de Paddle: no
+repitas `paddle setup` si faltan esas líneas en `.env`, porque crearía otros iguales. Por eso `paddle check` avisa de «es de otro
+producto»: es normal.
 
 También se puede activar una a mano en `/admin#academies` (correo de quien la gestiona, plan, plazas y fecha de fin).
 Al acabar, las cuentas vuelven al plan que tuvieran y los profesores dejan de ver las sesiones. Parar una academia
 que paga con Paddle **no para el cobro**: hay que cancelarlo en Paddle.
 
+**Los alumnos entran por correo**: el profesor pega sus correos y a cada uno le llega una invitación, que guarda su plaza
+30 días. Al registrarse desde ella la cuenta queda confirmada y dentro (`invites.py`). Sin SMTP no se pueden enviar.
+
 **Panel del profesor** (`/academia`, con la academia activa): lo último que han subido sus alumnos, cursos, lecciones con
 su lista de canciones (enlaces, nunca archivos) y las entregas de cada una. Al publicar una lección se puede avisar por
 correo: un mensaje por alumno, que cuenta para el límite diario del servicio de correo. Las tablas nuevas
 (`academy_courses`, `academy_lessons`…) se crean solas al arrancar.
+
+## Mixlight
+
+| Dirección | Qué es |
+|---|---|
+| `/mixlight/` | Portada (`web/mixlight.html`) |
+| `/mixlight/vista-previa/` | Una sesión con sus luces en 3D: la de ejemplo o las tuyas; se puede compartir y hacer un vídeo |
+| `/mixlight/escenario/` | **Configurador**: diseñar la sala, con el precio de lo que hay puesto. Guardarlo y compartirlo pide cuenta |
+| `/mixlight/prueba/` | Subir el audio de una grabación y verla con luces (se borra a las 2 horas) |
+| `/mixlight/tienda/` | Presupuesto de controladores, tiras y perfiles. **El pago está desactivado**: se guarda el presupuesto y avisa a soporte |
+| `/mixlight/perfiles/` | La misma página, solo con los perfiles impresos y sin cuenta |
+| `/mixlight/clubs/` | Instalación para clubs, en compra o alquiler, con formulario |
+| `/mixlight/guias/`, `/mixlight/diy/` | Guías y planos |
+| `/mixlight/admin/costes` | Costes, márgenes, presupuestos y hojas de montaje (solo administradores) |
+
+Las páginas del escenario y la vista previa son las mismas que en el PC (`src/rkbx_lights/web/`). Tres archivos se generan:
+`python cloud/tools/make_mixlight_catalog.py` (al cambiar efectos o escenarios de ejemplo), `make_mixlight_diy.py` (al cambiar
+`docs/luces/placa_luces.md` o `pcb_luces.md`) y `slice_print_pieces.py` (al cambiar los STL).
 
 ## Comprobador del equipo (Mixlight)
 
@@ -91,8 +120,8 @@ español hay que cambiar su pareja: `pytest tests/web/test_cloud_i18n.py` avisa 
 ## Demo pública
 
 `/demo/` enseña una sesión de ejemplo a cualquiera (sin cuenta). Un administrador
-(`python -m rkbx_cloud set-admin CORREO`) la sube como cualquier otra y pulsa «★ Usar como demo»
-en «Mi cuenta». Usa solo música sin copyright. La landing enseña «▶ Ver demo en directo» cuando
+(`python -m rkbx_cloud set-admin CORREO`) la sube como cualquier otra y pulsa «Usar como demo»
+en «Mi cuenta». Usa solo música sin copyright. La portada enseña «Ver una sesión de ejemplo» cuando
 hay una elegida. Todas las revisiones muestran la mesa (knobs y faders que se mueven al
 escuchar).
 
@@ -107,7 +136,7 @@ python -m rkbx_cloud serve --port 8000  # SQLite y archivos en cloud/data/ (SECR
 Abre http://127.0.0.1:8000, crea una cuenta y, en la app: Archivo → «Cuenta en la nube…» con
 servidor `http://127.0.0.1:8000` (o `python -m rkbx_practice cloud login --url http://127.0.0.1:8000`).
 
-Tests (desde la raíz del repositorio): `pytest tests/web/test_cloud.py tests/web/test_cloud_client.py`.
+Tests (desde la raíz del repositorio): `pytest tests/web`.
 
 ## Desplegar
 
@@ -130,8 +159,8 @@ Tests (desde la raíz del repositorio): `pytest tests/web/test_cloud.py tests/we
    `python -m rkbx_cloud prices` y Paddle: `python -m rkbx_cloud paddle check`.
 5. `docker compose -f cloud/docker-compose.yml --env-file cloud/.env up -d --build`
    (servidor + PostgreSQL + Caddy con HTTPS automático).
-6. Revisa con un abogado `web/terms.html` y `web/privacy.html` (son borradores con huecos entre
-   corchetes) antes de abrir el registro.
+6. Revisa con un abogado `web/terms.html` y `web/privacy.html` (y sus versiones en inglés). Los apartados de academias, alumnos
+   y menores están escritos, pero **sin revisar por un abogado**.
 
 ## Configurar Paddle
 
@@ -256,24 +285,33 @@ Hetzner bloquea la salida por los puertos 25 y 465 en cuentas nuevas: usar el 58
 
 ## Administración
 
+Casi todo está en la web, en **`/admin`** (solo administradores): métricas, usuarios, academias, códigos «Fundador», offsets
+enviados, retiradas, clubs, escenarios y, en `/mixlight/admin/costes`, la tienda. Las órdenes siguen valiendo:
+
 ```bash
 python -m rkbx_cloud prices                    # coste máximo de cada plan frente a su precio
 python -m rkbx_cloud cleanup                   # limpieza (el servidor ya la hace cada 6 h)
 python -m rkbx_cloud set-plan CORREO pro       # plan a mano (free|normal|pro; auto = el de Paddle)
 python -m rkbx_cloud reset-password CORREO     # sin correo configurado
-python -m rkbx_cloud set-admin CORREO          # puede elegir la demo pública (--off para quitarlo)
+python -m rkbx_cloud sync-plan CORREO          # vuelve a leer en Paddle la suscripción de esa cuenta
+python -m rkbx_cloud set-admin CORREO          # administrador (--off para quitarlo)
+python -m rkbx_cloud set-calibrator CORREO     # puede enviar tablas de offsets para revisión (--off)
+python -m rkbx_cloud submissions               # offsets enviados por los calibradores
+python -m rkbx_cloud sync-offsets              # baja ya los offsets de GitHub (solo, cada 15 min)
+python -m rkbx_cloud storage-cors              # permiso para que el navegador suba al almacenamiento
 python -m rkbx_cloud paddle check              # configuración de Paddle (setup: crea lo que falte)
 ```
 
 ## Configuración
 
 Todo por variables de entorno: ver `.env.example` (precios, límites, almacenamiento, Paddle, SMTP).
-El correo (SMTP) es opcional y solo sirve para «He olvidado la contraseña».
+El correo (SMTP) se puede dejar vacío para probar, pero en producción hace falta: confirma las cuentas, recupera la
+contraseña, invita a los alumnos, avisa de las lecciones y manda a soporte los presupuestos y las peticiones de clubs.
 
 ## Pendiente de comprobar en real
 
 - Paddle: la compra, los avisos, el cambio de plazas y `paddle check` funcionan con la cuenta real. Falta ver que un
   cambio de plazas de menos de 5 € se cobra en la renovación, y `paddle setup` solo está probado con una API simulada.
-- Cloudflare R2 (URLs prefirmadas generadas con boto3 y probadas sin red), PostgreSQL y la imagen
-  Docker (no se pudo construir aquí: sin servicio Docker).
+- Con Cloudflare R2: el vídeo de resumen, el de la vista previa y la prueba con tu grabación (`/mixlight/prueba/`).
+- Las páginas y los vídeos en Safari y Firefox.
 - Esquema de base de datos creado con `create_all`; para cambios futuros convendrá Alembic.

@@ -2,6 +2,8 @@
 
 Hora orientativa: 19:00. Copia el pie tal cual. En los reels, elige como portada el archivo `_portada.jpg` del mismo nombre y deja puesta la música del vídeo.
 
+**Las publicaciones ya programadas en Meta no cambian al editar este archivo.** Si tocas el pie de una, cámbialo también allí.
+
 Escucha los seis reels antes de publicar: la música está hecha con código y solo se ha medido su volumen.
 
 | Fecha | Pieza | Archivos |
@@ -30,6 +32,8 @@ Escucha los seis reels antes de publicar: la música está hecha con código y s
 - Mar 12 ene: `historias/1_which_room` con encuesta («Behind the desk» / «On the ceiling»).
 - Jue 14 ene: `historias/2_try_it` con el enlace `…/mixlight/ig/f`. Guárdala en la destacada «Try it».
 - Mar 26 ene: `historias/3_party` con caja de preguntas.
+
+**Vídeo de la cabina.** `cabina/cabina_en.mp4` (70 s, horizontal) no tiene fecha. Va bien en YouTube, en Facebook y para enseñárselo a una sala. Lleva strobe: si se corta un trozo, conserva el aviso «Contains flashing lights».
 
 ---
 

@@ -1,14 +1,36 @@
-# Otros programas de DJ: Mixxx, Serato DJ y VirtualDJ (investigación, diciembre 2026)
+# Otros programas de DJ: Mixxx, Serato DJ y VirtualDJ
+
+## Estado a 28 de diciembre de 2026
+
+Los tres están programados en `src/rkbx_practice/dj/`, y MixReplay y Mixlight usan el que esté abierto. **Esta es la parte al
+día; lo demás es la investigación de partida**, que se conserva por las fuentes y los formatos.
+
+| | Mixxx | Serato DJ | VirtualDJ |
+|---|---|---|---|
+| Cómo se lee | **Su memoria, buscando los controles por su nombre**: sin offsets ni calibrar | Tema, del historial. **Posición, BPM y fader, de su memoria** con una tabla por versión (EQ y TRIM se pueden calibrar; la 5.2.0 no los tiene) | Su OSC, que **pide la licencia Pro** |
+| Probado en real | Con la 2.5.6 | Con la 5.2.0.646 y una DDJ-FLX6 | Solo que con una licencia LE recibe y no contesta. Sin probar con una Pro |
+| Si falla | Mapeo propio por MIDI virtual (`dj.mixxx.live_source: "midi"`) | Posición estimada con el PLAY, y mandos por MIDI si Windows deja compartir la controladora | Solo la biblioteca |
+| Versión nueva | No hace falta nada | Opciones → Calibrar programa de DJ…, o `dj calibrate` | No hace falta nada |
+| Mixlight | Completo | Completo en las versiones con tabla; en las demás, acceso limitado | En pruebas |
+
+- **Análisis para las luces**: si el mismo tema está en Rekordbox, se usa el suyo. Si no, lo saca la app del propio audio (`library/audio_analysis.py`):
+  onda por bandas, rejilla y secciones. Ya no hace falta Rekordbox.
+- **Licencias**: la memoria de VirtualDJ se descartó por su contrato. La de Serato se usa por decisión del usuario
+  (`dj.serato.memory_position: false` la quita).
+- **La web** ya los anuncia: Rekordbox, Serato DJ y Mixxx en versiones concretas; VirtualDJ, «en pruebas, con licencia Pro».
+- **Pendiente**: VirtualDJ con licencia Pro, otras versiones de Serato y las etiquetas GEOB de Serato (rejilla propia).
+
+## La investigación de partida
 
 Encargo del usuario: llevar MixReplay (sesiones, tachado en vivo, grabación y detecciones) a Mixxx,
-Serato DJ y VirtualDJ. Decisión del usuario (13 diciembre 2026): **los tres a la vez**; Mixxx con mapeo JS + MIDI virtual, Serato con historial + MIDI de la controladora, VirtualDJ con OSC nativo. Implementado en `src/rkbx_practice/dj/` (ver «Implementación» al final); **sin comprobar en real**.
+Serato DJ y VirtualDJ. Decisión del usuario (13 diciembre 2026): **los tres a la vez**.
 Datos necesarios por deck: tema cargado, BPM, posición, play, fader, EQ HI/MID/LOW, TRIM; global:
 crossfader. Biblioteca: temas (ruta, BPM, tonalidad, duración), playlists, rejilla y forma de onda.
 
 Límite: desde la sesión de investigación no se pudo abrir virtualdj.com, serato.com ni
-manual.mixxx.org (red); lo marcado «sin confirmar» hay que comprobarlo en un PC con el programa.
+manual.mixxx.org (red); lo marcado «sin confirmar» era lo que había que comprobar en un PC con el programa.
 
-## Resumen
+### Resumen
 
 | | Mixxx 2.5.6 (estable) | Serato DJ Pro 4.x | VirtualDJ 2025/26 |
 |---|---|---|---|
@@ -25,7 +47,7 @@ Descartados: OSC de Mixxx (no publicado; PR #14388 en borrador), historial de Mi
 salida MIDI de Serato (solo LEDs on/off), Serato Remote (protocolo cerrado), Network Control de
 VirtualDJ para sondeo rápido (se satura), historial de VirtualDJ (tras `historyDelay`).
 
-## Mixxx
+### Mixxx
 - Controles de un mapeo: `[ChannelN]` `play`, `playposition`, `duration`, `bpm`, `file_bpm`,
   `file_key`, `rate`, `volume`, `pregain`, `track_loaded`, `loop_enabled`, `loop_start_position`,
   `loop_end_position`; EQ `[EqualizerRack1_[ChannelN]_Effect1]` `parameter1/2/3` (LOW/MID/HIGH);
@@ -38,7 +60,7 @@ VirtualDJ para sondeo rápido (se satura), historial de VirtualDJ (tras `history
 - Fuentes: `controllerscriptinterfacelegacy.h`, `playerinfo.cpp`, `setlogfeature.cpp`,
   `res/schema.xml`, `src/proto/beats.proto`, `src/proto/waveform.proto` (github.com/mixxxdj/mixxx).
 
-## Serato DJ
+### Serato DJ
 - 4.x (desde agosto 2025): `%APPDATA%\Serato\Library\master.sqlite` (WAL; comprobar ruta):
   `history_session`, `history_entry` (`deck`, `start_time`, `end_time` 0/-1 mientras está cargado,
   `bpm`, `key`, `file_name`, `location_id`, `length_ms`). Algunas columnas usan funciones SQLite
@@ -50,7 +72,7 @@ VirtualDJ para sondeo rápido (se satura), historial de VirtualDJ (tras `history
   Services (varios clientes, Windows 11 reciente; sin confirmar) o repartidor. Comprobar si en modo
   Serato la FLX4 va por MIDI o HID.
 
-## VirtualDJ
+### VirtualDJ
 - VDJScript da todo: `deck 1 get_bpm`, `get_position`, `get_filepath`, `play`, `volume`,
   `eq_high/mid/low`, `gain`, `crossfader`, `get_loop`…
 - OSC: `/vdj/query/<script>` y `/vdj/subscribe/<script>` (envía al cambiar al puerto de vuelta;
@@ -59,7 +81,7 @@ VirtualDJ para sondeo rápido (se satura), historial de VirtualDJ (tras `history
   `GetInfo`/`GetStringInfo` seguras desde el callback de audio (cuelgues desde hilos propios en 8.1).
 - `database.xml` (uno por unidad), `Playlists\*.m3u`, `MyLists\`, `Folders\`.
 
-## Propuesta de arquitectura (pendiente de decisión del usuario)
+### Propuesta de arquitectura (hecha)
 - Paquete `rkbx_practice/dj/` con un `DjBackend` por programa: `name`, `detect()` (proceso abierto
   y versión), `open_library(cfg) -> InMemoryLibrary`, `make_source(cfg) -> DeckSource`,
   `beat_grid(track)`, `waveform(track)`, `capabilities` (qué datos da: posición exacta, EQ…).
@@ -79,7 +101,7 @@ VirtualDJ para sondeo rápido (se satura), historial de VirtualDJ (tras `history
   Rekordbox, Mixxx, Serato y VirtualDJ» solo cuando cada uno funcione; tabla de compatibilidad por
   programa; aviso de marcas ampliado (Serato Limited, Atomix Productions; Mixxx es libre).
 
-## Implementación (diciembre 2026, sin comprobar en real)
+## Cómo está hecho
 
 - `dj/__init__.py`: registro, `resolve_backend` (`dj.software`; `auto` = el programa abierto, si no
   `dj.last_used`, si no Rekordbox), `detect_running` (`dj/processes.py`, lista de procesos de Windows
@@ -88,14 +110,12 @@ VirtualDJ para sondeo rápido (se satura), historial de VirtualDJ (tras `history
   rejillas (`BeatGridCache(raw_keys=True)`). `ConnectionStatus.software` lleva el nombre a la ventana.
 - `DeckState.track_path` es ahora la clave del tema de cada programa: ruta ANLZ (Rekordbox),
   `mixxx:<id>` (Mixxx), ruta del audio (Serato, VirtualDJ). `InMemoryLibrary.track_by_file_path`.
-- Mixxx: `dj/mixxx.py`, `dj/mixxx_protocol.py` (SysEx), `dj/mixxx_mapping/MixReplay.{midi.xml,js}`
+- Mixxx: `dj/mixxx_memory.py` (memoria, por nombre de control), `dj/mixxx.py`, `dj/mixxx_protocol.py` (SysEx), `dj/mixxx_mapping/MixReplay.{midi.xml,js}`
   (probado con Node y un Mixxx simulado). Rejilla del protobuf `beats` sin dependencia.
-- Serato: `dj/serato.py` (historial 4.x, biblioteca 4.x por nombres de columna —esquema sin
-  confirmar—, posición estimada), `dj/serato_files.py` (database V2 y crates de 3.x),
+- Serato: `dj/memory_position.py` (posición y mandos por memoria), `dj/serato.py` (historial 4.x, biblioteca 4.x por
+  nombres de columna y posición estimada de reserva), `dj/serato_files.py` (database V2 y crates de 3.x),
   `dj/controllers.py` (DDJ-FLX4/DDJ-400, sacado del mapeo de Mixxx). Sin rejilla (GEOB pendiente).
 - VirtualDJ: `dj/virtualdj.py` (database.xml, m3u/vdjfolder, OSC con suscripción y consulta de
   respaldo a 10 Hz; VDJScript corregible en `dj.virtualdj.scripts`), `dj/osc.py`.
 - MIDI: `dj/midi.py` con `mido` + `python-rtmidi` (extra `midi`).
-- Calibración, offsets y luces siguen siendo solo de Rekordbox (las luces usan el análisis ANLZ).
-- Textos generalizados en la ventana: estado de conexión, «Buscando …», animación de arranque. Web y
-  textos de calibración sin cambiar (pendiente de decidir cuándo anunciar los otros programas).
+- La calibración vale para Rekordbox y Serato, con las tablas en `data/offsets/` y `data/offsets/serato/`.
