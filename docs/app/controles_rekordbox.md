@@ -12,7 +12,7 @@ por el nombre de la clase; si los valores salen imposibles, no se usa nada y tod
 
 - **Ventana**: la clave del deck enseña la que suena con el tempo de ahora («9A → 4A»).
 - **Cada transición**: la clave que sonó más tiempo en cada deck, si así eran compatibles, si había SYNC y cuánto se escuchó antes en
-  los cascos. La sugerencia y el orden de la sesión siguen usando la clave original.
+  los cascos. La sugerencia y el orden de la sesión siguen usando la clave original (decisión del usuario).
 - **Saltos** (`detection/jumps.py`): hot cue con su pad, beat jump con lo que saltó, botón CUE o a mano. Solo los de un deck que se está
   oyendo; las vueltas de un loop no cuentan.
 - **Pad FX**: pad y duración, sin el nombre del efecto.
