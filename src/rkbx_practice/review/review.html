@@ -461,19 +461,21 @@ async function loadSession(id) {
   applyView();
   $("noaudio").hidden = !!a.file;
   $("noaudio").textContent = a.file ? "" : `Esta sesión no tiene audio grabado${a.error ? " (" + dataText(a.error) + ")" : ""}: solo se pueden ver las marcas.`;
+  buildEvents();
+  const count = (kind) => events.filter((e) => e.kind === kind).length;      // de los efectos, los que se oyeron
   $("info").textContent = `${S.tracks.length} temas · ${S.transitions.length} transiciones · ` +
     `${S.fader_cuts.length} ráfagas de cortes · ${S.bass_swaps.length} bass swaps` +
     ((S.loops || []).length ? ` · ${S.loops.length} loops` : "") +
-    ((S.beat_fx || []).length ? ` · ${S.beat_fx.length} Beat FX` : "") +
-    ((S.color_fx || []).length ? ` · ${S.color_fx.length} Color FX` : "") +
+    (count("beatfx") ? ` · ${count("beatfx")} Beat FX` : "") +
+    (count("colorfx") ? ` · ${count("colorfx")} Color FX` : "") +
     ((S.jumps || []).length ? ` · ${S.jumps.length} saltos` : "") +
     ((S.buttons || []).length ? ` · ${S.buttons.length} botones` : "") +
     (a.device ? ` · audio: ${a.device}` : "");
   $("info").title = $("info").textContent;
   $("lg-loop").hidden = !(S.loops || []).length;
-  $("lg-beatfx").hidden = !(S.beat_fx || []).length;
-  $("lg-colorfx").hidden = !(S.color_fx || []).length;
-  $("lg-padfx").hidden = !(S.pad_fx || []).length;
+  $("lg-beatfx").hidden = !count("beatfx");
+  $("lg-colorfx").hidden = !count("colorfx");
+  $("lg-padfx").hidden = !count("padfx");
   $("lg-jump").hidden = !(S.jumps || []).length;
   $("lg-button").hidden = !(S.buttons || []).length;
   if (NOTED.has(id)) { try { NOTES = await notesApi("GET", encodeURIComponent(id)); $("noteBox").hidden = false; } catch (_) { NOTES = []; } }
@@ -565,6 +567,35 @@ const BUTTON_S = 1.5;       // lo que se ve un botón en la mesa después de pul
 const padText = (p) => p.pad > 16 ? `Pad FX ${p.pad - 16} (banco 2)` : `Pad FX ${p.pad}`;
 const pct = (v) => v == null ? "–" : `${Math.round(v * 100)} %`;
 
+// Un efecto con el fader bajado no se oye: de cada uno se marca solo lo que se oyó de sus decks (sin deck, de cualquiera).
+// Un fader cut no lo parte. Sin registro de faders, entero.
+const CUT_GAP_S = 2;
+function heardParts(kind, o, a, b) {
+  if (!MIX || !MIX.rows.some((r) => r.d.some((d) => d.fader != null))) return [[a, b, o]];
+  const own = kind === "beatfx" ? fxDecks(o) : [o.deck].filter((n) => n != null), ks = own.length ? own.map((n) => n - 1) : [...Array(MIX.decks).keys()];
+  const parts = [];
+  MIX.rows.forEach((r, i) => {
+    const s = Math.max(a, r.t), e = Math.min(b, i + 1 < MIX.rows.length ? MIX.rows[i + 1].t : r.t);
+    const on = e > s ? ks.filter((k) => audible(r.d[k])) : [];
+    if (!on.length) return;
+    let p = parts[parts.length - 1];
+    if (!p || s - p.b > CUT_GAP_S) parts.push(p = {a: s, b: e, ks: new Set(), top: null});
+    p.b = e; on.forEach((k) => p.ks.add(k));
+    const v = kind === "colorfx" ? r.d[ks[0]].color == null ? null : Math.abs(r.d[ks[0]].color - .5) * 2 : kind === "beatfx" ? r.fx.slots[o.slot] ?? r.fx.level : null;
+    if (v != null) p.top = Math.max(p.top ?? 0, v);
+  });
+  return parts.filter((p) => p.b - p.a >= .2).map((p) => {
+    const d = {...o, duration_s: p.b - p.a}, on = own.filter((n) => p.ks.has(n - 1));
+    if (own.length > 1) { d.channel = on.join("+"); d.deck = on.length === 1 ? on[0] : null; }
+    if (p.top != null) d[kind === "colorfx" ? "depth_max" : "level_max"] = p.top;
+    return [p.a, p.b, d];
+  });
+}
+const heardFx = (kind, list) => (list || []).flatMap((o) => {
+  const a = sec(o.start), b = sec(o.end);
+  return heardParts(kind, o, a, isFinite(b) ? Math.max(a, b) : a + (o.duration_s || 0));
+});
+
 function buildEvents() {
   events = [];
   for (const t of S.tracks) events.push({kind: "load", t: sec(t.at), deck: t.deck, d: t,
@@ -614,21 +645,18 @@ function buildEvents() {
       label: `Loop ${lens} ${Math.max(l.beats ?? 0, ...(l.lengths || [])) > 1 ? "beats" : "beat"} · deck ${l.deck ?? "?"} · ${secs(l.duration_s)}`,
       detail: join(trackTxt(trackFor(l.track_id, l.deck, a)), l.repeats != null ? `${l.repeats} repeticiones` : "")});
   }
-  for (const f of S.beat_fx || []) {
-    const [a, b] = span(f);
+  for (const [a, b, f] of heardFx("beatfx", S.beat_fx)) {
     const lvl = f.level_max != null ? `nivel máx. ${pct(f.level_max)}` : "";
     events.push({kind: "beatfx", t: a, end: b, deck: f.deck ?? null, d: f, short: fxText(f),
       label: join(fxText(f), beatsText(f.beats), chanText(f.channel), f.deck_guessed && f.deck != null ? `deck ${f.deck} (supuesto)` : "", secs(f.duration_s)),
       detail: join(f.deck != null ? trackTxt(trackFor(f.track_id, f.deck, a)) : "", lvl)});
   }
-  for (const c of S.color_fx || []) {
-    const [a, b] = span(c);
+  for (const [a, b, c] of heardFx("colorfx", S.color_fx)) {
     events.push({kind: "colorfx", t: a, end: b, deck: c.deck, d: c, short: `${colorName(c.fx)}`,
       label: join(`${colorName(c.fx)}`, `deck ${c.deck ?? "?"}`, sideText(c.side), c.depth_max != null ? pct(c.depth_max) : "", secs(c.duration_s)),
       detail: join(trackTxt(trackFor(c.track_id, c.deck, a)), c.depth_max != null ? `giro máximo desde el centro ${pct(c.depth_max)}` : "")});
   }
-  for (const p of S.pad_fx || []) {
-    const [a, b] = span(p);
+  for (const [a, b, p] of heardFx("padfx", S.pad_fx)) {
     events.push({kind: "padfx", t: a, end: b, deck: p.deck, d: p, short: padText(p),
       label: join(padText(p), `deck ${p.deck}`, secs(p.duration_s)), detail: trackTxt(trackFor(p.track_id, p.deck, a))});
   }
@@ -1226,7 +1254,7 @@ function mixState(t) {
   if (!decks.some((d) => d.near)) for (const d of decks) d.near = true;
   // Beat FX: del registro si lo hay; si no, del efecto apuntado en la sesión
   const fe = bfx[bfx.length - 1], beats = fe ? (fe.d.beats || []).filter(Boolean) : [];
-  const fx = {on: r && r.fx.on != null ? !!r.fx.on || !!fe : !!fe, level: fe && r && r.fx.slots[fe.d.slot] != null ? r.fx.slots[fe.d.slot] : r && r.fx.level != null ? r.fx.level : fe ? fe.d.level_max : null, name: fe ? fxName(fe.d.fx) : "",
+  const fx = {on: !!fe || !!(r && r.fx.on && !(S.beat_fx || []).length), level: fe && r && r.fx.slots[fe.d.slot] != null ? r.fx.slots[fe.d.slot] : r && r.fx.level != null ? r.fx.level : fe ? fe.d.level_max : null, name: fe ? fxName(fe.d.fx) : "",
     beats: beats.length ? beatsText([beats[beats.length - 1]]) : "", channel: fe ? chanShort(fe.d.channel) : "", decks: fe ? fxDecks(fe.d) : []};
   return {decks, fx, level, bfx, cfx, lps, pfx, btn, lows, drawWave: (c, d) => drawDeckWave(c, d.wave, d.pos), paintWave: (g, W, H, d) => paintDeckWave(g, W, H, d.wave, d.pos)};
 }

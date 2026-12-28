@@ -35,7 +35,7 @@ def _session(folder, decks, sound=False, **extra):
     (folder / f"{STEM}.json").write_text(json.dumps({**extra,
         "started_at": START + "00", "ended_at": START + "40", "name": "Mesa", "source": None, "mixer_file": f"{STEM}.mix.json",
         "tracks": [{**track, "id": str(n), "title": f"Tema {n}", "deck": n} for n in (1, 2)],
-        "transitions": [], "fader_cuts": [], "bass_swaps": [], "loops": [], "color_fx": [],
+        "transitions": [], "fader_cuts": [], "bass_swaps": [], "loops": [], "color_fx": extra.get("color_fx", []),
         "beat_fx": extra.get("beat_fx") or [{"start": START + "10", "end": START + "30", "duration_s": 20, "fx": "Echo", "beats": ["1/2"], "channel": "1",
                      "deck": 1, "level_max": .8}],
         "audio": {"file": f"{STEM}.wav", "peaks_file": f"{STEM}.peaks", "peaks_per_s": 20, "duration_s": 40.0,
@@ -353,6 +353,25 @@ def test_every_active_effect_is_shown_and_buttons_only_when_pressed(pages):
     assert "SYNC" not in at(11) and "SYNC encendido · deck 2" in at(12.5) and "SYNC" not in at(15.8)
     page.uncheck("#lg-button input")
     assert "SYNC" not in page.inner_text("#events")
+
+
+def test_effects_are_marked_only_while_the_deck_is_heard(pages):
+    """Pedido del usuario: sin el fader subido no se marcan ni el Beat FX ni el COLOR."""
+    iv = lambda a, b, **kw: {"start": START + a, "end": START + b, "duration_s": int(b) - int(a), "track_id": "1", **kw}      # noqa: E731
+    page = pages(4, beat_fx=[iv("05", "09", fx="Filter", slot="FX2-1", beats=["1"], channel="3", deck=3, level_max=.5),
+                             iv("10", "30", fx="Reverb", slot="FX1-3", beats=[], channel="1+3", deck=None, level_max=.5)],
+                 color_fx=[iv("06", "26", deck=1, fx="Filter", side="high", depth_max=.6), iv("06", "26", deck=4, fx="Filter", side="low", depth_max=.6)],
+                 pad_fx=[iv("06", "08", deck=3, pad=2)])
+    got = "events.filter((e) => ['beatfx', 'colorfx', 'padfx'].includes(e.kind)).map((e) => [e.kind, Math.round(e.t), Math.round(e.end), e.deck])"
+    assert page.evaluate(got) == [["colorfx", 6, 26, 1], ["beatfx", 10, 30, 1]]              # los decks 3 y 4 están bajados
+    assert page.evaluate("events.find((e) => e.kind === 'beatfx').d.channel") == "1"
+    assert "1 Beat FX · 1 Color FX" in page.inner_text("#info") and page.locator("#lg-padfx").is_hidden()
+    # el fader del deck 1 sube en el segundo 20 (y un fader cut no parte el efecto): se marca desde ahí
+    page.evaluate("for (const r of MIX.rows) r.d[0].fader = r.t < 20 || (r.t > 22 && r.t < 22.5) ? 0 : 1; buildEvents(); draw()")
+    assert page.evaluate(got) == [["beatfx", 20, 30, 1], ["colorfx", 20, 26, 1]]
+    page.evaluate("seek(15)")
+    assert "Reverb" not in page.inner_text("#nowfx") and "Filter" not in page.inner_text("#nowfx")
+    assert page.evaluate("mixState(15).fx.on") is False and page.evaluate("mixState(21).fx.on") is True
 
 
 def test_the_waveform_is_one_row_per_deck_with_each_song(pages):
