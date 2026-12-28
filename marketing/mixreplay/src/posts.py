@@ -71,6 +71,8 @@ def main():
             "6": pad("<h1>Check yours while you listen</h1><p>Record with the free Windows app and upload the session. The first one is free.</p>")
                  + f'<div style="position:absolute;left:66px;bottom:120px">{logo(210)}<p style="color:#F2F2F4;font-size:52px;margin-top:60px">mixreplay.com</p></div>',
         }
+        # Meta pone el sticker de enlace en el centro (y = 880-1040) y no se puede mover: la 1 y la 4 dejan ahí el hueco
+        gap = lambda body: f'<div style="position:absolute;left:80px;right:80px;top:1070px">{body}</div>'  # noqa: E731
         # Las historias dejan libres 250 px arriba y 330 abajo: ahí va la barra de Instagram y el enlace
         st = lambda body: f'<div style="padding:260px 80px">{body}</div><div class="b" style="position:absolute;left:80px;top:150px;font-size:36px">{logo(40)}MixReplay for DJ academies</div>'  # noqa: E731
         def shot(n, x, y, w, h, width):
@@ -82,13 +84,12 @@ def main():
         small = '<p style="font-size:30px;color:#9A9AA2">Example academy and students</p>'
         name = lambda i: f"{TIERS[i][0]} to {TIERS[i + 1][0] - 1} students" if i + 1 < len(TIERS) else f"{TIERS[i][0]} students or more"  # noqa: E731
         stories = {
-            "1": st("<h1>You can’t see your students’ hands at home</h1><p>Now you can. They record while they practise and you watch their faders and EQ as you listen.</p><div style='height:60px'></div>"
-                    + shot("revision", 54, 632, 1258, 925, 920)),
+            "1": st("<h1>You can’t see your students’ hands at home</h1><p>Now you can. They record while they practise and you watch their faders and EQ as you listen.</p>" + gap(shot("revision", 54, 632, 1258, 740, 920))),
             "2": st("<h2>Leave a note at the exact second</h2><p>The student reads it in place, next to what they did.</p><div style='height:60px'></div>" + shot("movil_notas", 0, 680, 1170, 1290, 860) + small),
             "3": st("<h2>See who has practised this week</h2><p>And which mixes you haven’t heard yet.</p><div style='height:60px'></div>" + shot("resumen", 60, 150, 1500, 1500, 920) + small),
-            "4": st("<h2>One subscription for the whole academy</h2><p>Your students pay nothing. No minimum and no commitment.</p><div style='height:80px'></div>"
-                    + "".join(f'<div class="row"><span>{name(i)}</span><b>€{e:.2f}</b></div>'.replace(".00", "") for i, (_, e) in enumerate(TIERS))
-                    + '<p style="font-size:34px">Per student and month, VAT included. Extra teachers count as students.</p><p style="color:#F2F2F4;font-weight:500;margin-top:70px">mixreplay.com/en/academies</p>'),
+            "4": st("<h2>One subscription for the whole academy</h2><p>Your students pay nothing. No minimum and no commitment.</p>" + gap(
+                    "".join(f'<div class="row"><span>{name(i)}</span><b>€{e:.2f}</b></div>'.replace(".00", "") for i, (_, e) in enumerate(TIERS))
+                    + '<p style="font-size:34px">Per student and month, VAT included. Extra teachers count as students.</p>')),
         }
         tmp = HERE / "_t.html"
         try:

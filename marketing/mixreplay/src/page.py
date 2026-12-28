@@ -5,7 +5,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "marketing/instagram"), str(ROOT / "marketing/dossier/src")]
-from playwright.sync_api import TimeoutError  # noqa: E402
+from playwright.sync_api import Error  # noqa: E402
 from render import logo  # noqa: E402
 from rkbx_practice.review.server import ReviewServer  # noqa: E402
 
@@ -28,13 +28,14 @@ def open_page(browser, url, session, mixer="MixReplay", extra=""):
     pg = browser.new_page(viewport={"width": 540, "height": 960}, device_scale_factor=2)
     pg.add_init_script(CLOCK)
     for left in (2, 1, 0):                       # con varias páginas a la vez, alguna no carga a la primera
-        pg.goto(f"{url}?s={session}")
         try:
+            pg.goto(f"{url}?s={session}")
             pg.wait_for_selector("#mixer:not([hidden])", timeout=8000)
             break
-        except TimeoutError:
+        except Error:
             if not left:
                 raise
+            pg.wait_for_timeout(700)
     pg.wait_for_timeout(500)
     if pg.input_value("#sessions") != session:
         pg.select_option("#sessions", session)
