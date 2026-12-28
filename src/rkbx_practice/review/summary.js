@@ -342,6 +342,7 @@ function platter(g, x, y, r, clip, t, kick) {
 // box: {x, y, h, gap} de todo el grupo; k: 0..1, lo que va de cambio de tema
 function equipment(g, G, box, clip, prev, t, k, kick) {
   const { x, y, h, gap } = box, pw = h * (G.player || 1), mw = h * G.mixer, far = x + pw + gap;
+  if (G.whole) { G.update(clip.start + t - clip.from, deckOf(clip) - 1); G.drawWhole(g, x, y, h); return; }     // una controladora se ve entera
   const player = (c, px) => {
     G.update(c.start + t - c.from);
     if (G.player) G.drawPlayer(g, deckOf(c) - 1, px, y, h); else platter(g, px + h / 2, y + h / 2, h / 2, c, t, kick);
@@ -366,7 +367,7 @@ export function drawFrame(g, w, h, t, reel, info) {
   const G = info.gear;
   let box = null, lines = tall ? 2 : 3, edge = P.tx - 24 * u;
   if (G) {
-    const gap = 24 * u, wide1 = (G.player || 1) + G.mixer, fitted = (W, H) => Math.min(H, (W - (G.mixer ? gap : 0)) / wide1);
+    const gap = G.whole ? 0 : 24 * u, wide1 = G.whole || (G.player || 1) + G.mixer, fitted = (W, H) => Math.min(H, (W - (G.mixer ? gap : 0)) / wide1);
     let h1;
     if (tall) { h1 = fitted(w - 80 * u, 780 * u); box = { x: (w - h1 * wide1 - (G.mixer ? gap : 0)) / 2, y: 705 * u - h1 / 2 }; P.name = Math.min(330 * u, box.y - 70 * u); }
     else if (!G.mixer) { h1 = wide ? 620 * u : 450 * u; box = { x: P.x - h1 * wide1 / 2, y: P.y - h1 / 2 }; }

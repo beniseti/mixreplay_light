@@ -19,6 +19,12 @@ def session_cfg() -> SessionConfig:
 
 
 @pytest.fixture(autouse=True)
+def _no_real_controllers(monkeypatch):
+    """Al grabar se mira qué controladora hay conectada: en los tests, ninguna (y sin abrir PowerShell)."""
+    monkeypatch.setattr("rkbx_practice.app.detect_controllers", lambda: None)
+
+
+@pytest.fixture(autouse=True)
 def _no_real_dj_libraries(monkeypatch):
     """Las luces buscan el mismo tema en otros programas instalados: nunca las bibliotecas del PC."""
     try:

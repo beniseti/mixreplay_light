@@ -13,7 +13,7 @@ import sys
 # Marcas y modelos de controladoras y mesas DJ (nombre del dispositivo en Windows)
 DJ_PATTERN = re.compile(
     r"\b(DDJ|XDJ|DJM|CDJ|Opus|Pioneer\s*DJ|AlphaTheta|Numark|Mixtrack|Party\s*Mix|Hercules|Inpulse|DJControl|"
-    r"Traktor|Kontrol\s*S\d|Denon\s*DJ|Prime\s*\d|MC\d{4}|SC\d{4}|Rane|Reloop|Mixon|Roland\s*DJ|DJ-\d{3})",
+    r"Traktor|Kontrol\s*S\d|Denon\s*DJ|Prime\s*\d|MC\d{4}|SC\d{4}|Rane|Reloop|Mixon|Xone|Allen\s*&\s*Heath|Roland\s*DJ|DJ-\d{3})",
     re.I)
 
 # Para el desplegable de la primera vez (la detectada se pone arriba)
@@ -21,7 +21,8 @@ COMMON_CONTROLLERS = [
     "Pioneer DJ DDJ-FLX4", "Pioneer DJ DDJ-400", "Pioneer DJ DDJ-FLX6", "Pioneer DJ DDJ-FLX10",
     "Pioneer DJ DDJ-REV1", "Pioneer DJ DDJ-REV7", "Pioneer DJ DDJ-1000", "Pioneer DJ DDJ-SB3",
     "Pioneer DJ XDJ-RX3", "Pioneer DJ XDJ-XZ", "AlphaTheta XDJ-AZ", "Pioneer DJ Opus Quad",
-    "CDJ / XDJ + DJM", "Numark", "Hercules", "Otra",
+    "CDJ / XDJ + DJM",
+    "Pioneer DJ DJM-A9", "Pioneer DJ DJM-V10", "Allen & Heath Xone:96", "Allen & Heath Xone:92", "Numark", "Hercules", "Otra",
 ]
 
 _PS = ("Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | "

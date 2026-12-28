@@ -4,7 +4,7 @@
 //
 // Los equipos reales son dibujos propios con la disposición de su panel (sin logotipos). Se mueve solo lo que
 // guarda la sesión: TRIM, EQ, COLOR, fader, Beat FX, tempo, posición y play. Lo demás es fijo.
-// Un equipo nuevo = una entrada en PLAYERS o MIXERS con su medida (w, h) y su función draw().
+// Un equipo nuevo = una entrada en PLAYERS, MIXERS o RIGS (controladoras) con su medida (w, h) y su función draw().
 const Booth = (() => {
   const EN = document.documentElement.lang === "en";
   const T = EN ? {live: "Live", cued: "Fader down", stopped: "Stopped", empty: "No track", unknown: "Unidentified track", channel: "channel", both: "your MID knob moves both mids", filter: "your COLOR knob"}
@@ -315,26 +315,177 @@ const Booth = (() => {
     circ(0, 0, 94, "none", 'stroke="#26262C" stroke-width="6"') + `<circle class="ring" r="94" fill="none" stroke="${DECK(k)}" stroke-width="6" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90)"/>` +
     `<g class="disc">${rect(-4, -84, 8, 27, DECK(k), 'rx="4"')}</g>` + circ(0, 0, 46, "#0D0D0F") + live("bpm", 0, 8, 28, "#F2F2F4", 'font-weight="600"') + text(0, 26, "BPM", 12, "#A6A6AE") + `</svg>`;
 
+  // ------------------------------------------------------------ controladoras
+  // Una controladora es todo a la vez: un lado con plato a la izquierda, la mesa y otro lado igual a la derecha, de 400 de
+  // alto. Con 2 canales, cada lado (y su canal) enseña el deck que se usa ahí: el 1 o el 3 a la izquierda, el 2 o el 4 a la
+  // derecha. Con 4, los canales van fijos (3 · 1 · 2 · 4) y solo cambia el plato.
+  const GREY = "#8E8E96", note = (x, y, s, size = 5.4, fill = GREY, more = "") => text(x, y, s, size, fill, more);
+  const key = (x, y, w, h, col, s = "", full = false) => rect(x - w / 2, y - h / 2, w, h, full ? col : "#0C0C0E", `rx="1.8" stroke="${col}" stroke-width=".9"`) + (s ? note(x, y + 1.9, s, 5.2, full ? "#1A0D00" : col) : "");
+  const dotBtn = (x, y, r, col = "#55555C") => circ(x, y, r, "#0E0E10", `stroke="${col}" stroke-width="1.2"`);
+  const padGrid = (x, y, w, h, cols, full) => [...Array(8).keys()].map((i) => {
+    const pw = (w - 12) / 4, ph = (h - 4) / 2, c = cols[i % cols.length];
+    return rect(x + (i % 4) * (pw + 4), y + (i >> 2) * (ph + 4), pw, ph, full ? c : "#131316", `rx="2.5" stroke="${full ? "#000" : c}" stroke-width="1.6"`);
+  }).join("");
+  const RGB = ["#FF4D4D", "#3FD0FF", "#8BE03A", "#6E6BFF", "#37D67A", "#FF9F43", "#3F7CFF", "#D8E03A"], RGB2 = ["#2F9BFF", "#4FCB2E", "#B98CF0", "#4FC8E0", "#4FC8E0", "#7B6BFF", "#35D0F0", "#2F7CFF"];
+  const twin = (x, yc, yp, r, o = {}) => [[yc, "cue", "CUE", o.cue || "#FF9A2E", "#5A3A14"], [yp, "play", "▶❚❚", o.play || "#3DFF7A", "#1C5A30"]].map(([y, id, s, on, dim]) =>
+    circ(x, y, r, o.face || "#17171A", 'stroke="#000"') + circ(x, y, r + 1, "none", `stroke="${o.ring || dim}" stroke-width="2"`) + lamp(id, circ(x, y, r + 1, "none", `stroke="${on}" stroke-width="2.8"`)) + note(x, y + 2.6, s, 7, o.ink || on)).join("");
+  // Plato: aro con hoyuelos, disco y centro. core: "mark" (dibujo fijo y nº de deck), "screen" (pantalla) o "art" (carátula)
+  function wheel(x, y, r, core, o = {}) {
+    const {rim = "#1E1E22", edge = "#3A3A42", disc = "#0A0A0C", part = .8, n = 22, holes = true, line: hair = "#17171B"} = o, p = r * part;
+    let s = circ(x, y, r, rim, `stroke="${edge}" stroke-width="2"`) + (holes ? dimples(x, y, (r + p) / 2, n, (r - p) * .36) : "") + circ(x, y, p, disc, `stroke="${o.lip || "#4A4A52"}" stroke-width="1.6"`);
+    s += [.9, .8, .7, .6].map((q) => circ(x, y, p * q, "none", `stroke="${hair}"`)).join("") + (o.light ? circ(x, y, p + 2.5, "none", `stroke="${o.light}" stroke-width="2.4"`) : "");
+    if (core === "screen") return s + spin(x, y, rect(-1.6, -p + 2, 3.2, p * .32, "#F2F2F4", 'opacity=".85"')) + circ(x, y, p * .46, "#05060A", 'stroke="#2A2A30" stroke-width="1.4"') + lamp("play", circ(x, y, p * .42, "none", 'stroke="#3F7CFF" stroke-width="1.6"')) + live("bpm", x, y + 1, f1(p * .19), "#F2F2F4", 'font-weight="600"') + live("time", x, y + p * .24, f1(p * .16), "#FF9F43") + live("deck", x, y - p * .22, f1(p * .14), "#A6A6AE");
+    if (core === "art") return s + spin(x, y, rect(-1.6, -p + 2, 3.2, p * .3, "#F2F2F4", 'opacity=".85"')) + circ(x, y, p * .34, "#050506", 'stroke="#2A2A30"') + `<circle class="deckfill" cx="${x}" cy="${y}" r="${f1(p * .28)}" fill="#333"/>` + live("bpm2", x, y + 3.6, f1(p * .15), "#0D0D0F", 'font-weight="600"');
+    return s + spin(x, y, rect(-1.6, -p + 2, 3.2, p * .3, o.mark || "#F2F2F4", 'opacity=".85"') + circ(0, 0, p * .34, "none", `stroke="${o.core || "#C9C9CF"}" stroke-width="${f1(p * .09)}" stroke-dasharray="2.4 1.6"`)) + circ(x, y, p * .2, "#050506") + live("deck", x, y + p * .07, f1(p * .2), "#F2F2F4", 'font-weight="600"');
+  }
+  // Tempo tumbado, en las de scratch
+  const flat = (x, y, half) => `<g transform="translate(${x} ${y}) rotate(90)">${tempo(0, -half, half, 18)}</g>`;
+  const wing = (w, face, inner, tops = ["", ""]) => ({w, h: 400, draw: (i) => rect(.5, .5, w - 1, 399, face, 'rx="5" stroke="#34343A"') + tops[i] + inner});
+  // Pantalla grande de los equipos todo en uno: una línea por lado
+  const mainScreen = (x, y, w, h) => rect(x, y, w, h, "#05060A", 'rx="3" stroke="#46464E"') + [0, 1].map((i) => {
+    const hh = (h - 6) / 2, t = y + 3 + i * hh, c = i ? "#FF2BD6" : "#22E5FF";
+    return rect(x + 3, t + 1, w - 6, hh - 3, "#0D111A", 'rx="2"') + rect(x + 3, t + 1, 2.4, hh - 3, c) + `<svg x="${f1(x + 9)}" y="${f1(t + 2)}" width="${f1(w - 16)}" height="${f1(hh * .4)}"><text x="0" y="${f1(hh * .3)}" font-size="${f1(hh * .24)}" fill="#F2F2F4" data-t="title@${i}"></text></svg>` +
+      `<text x="${f1(x + 9)}" y="${f1(t + hh * .7)}" font-size="${f1(hh * .23)}" fill="#A6A6AE" data-t="time@${i}"></text><text x="${f1(x + w - 7)}" y="${f1(t + hh * .7)}" font-size="${f1(hh * .27)}" fill="#F2F2F4" font-weight="600" text-anchor="end" data-t="bpm@${i}"></text>` +
+      rect(x + 9, t + hh * .8, w - 16, 2.6, "#23232A") + `<rect class="prog" x="${f1(x + 9)}" y="${f1(t + hh * .8)}" width="0" height="2.6" fill="${c}" data-w="${f1(w - 16)}" data-side="${i}"/>`;
+  }).join("");
+  const colorFx = (x, y) => [["dub", "DUB"], ["pitch", "PITCH"], ["noise", "NOISE"], ["filter", "FILT"]].map(([id, n], i) => { const X = x + (i % 2) * 17 - 16, Y = y + (i >> 1) * 12; return rect(X, Y, 15, 9, "#E6E6EA", 'rx="1.6" opacity=".3"') + lamp(`cfx:${id}`, rect(X, Y, 15, 9, "#F5F5F7", 'rx="1.6"')) + note(X + 7.5, Y + 6.2, n, 4.2, "#111"); }).join("");
+  const onOff = (x, y, r, col, dim) => note(x, y - r - 5, "ON/OFF") + circ(x, y, r + 1.5, "none", 'stroke="#55555C"') + circ(x, y, r, dim) + lamp("fxon", circ(x, y, r, col));
+  const depth = (x, y, r) => note(x, y - r - 6, "LEVEL/DEPTH", 4.8) + knob(x, y, r, {key: "fxlevel", name: "LEVEL/DEPTH", wide: 2, gap: 2.6});
+  // En qué canal está el Beat FX
+  const fxChan = (x, y, n, w = 11) => [...Array(n).keys()].map((k) => { const X = x + (k - (n - 1) / 2) * (w + 1.5) - w / 2; return rect(X, y - 4.5, w, 9, "#1B2A44", 'rx="1.6"') + lamp(`bfx${k}`, rect(X, y - 4.5, w, 9, "#4DB0FF", 'rx="1.6"')) + note(X + w / 2, y + 2.2, k + 1, 6.2, "#F2F2F4"); }).join("");
+  // Los canales de una controladora. xs: centro de cada uno; y: altura de cada cosa; meter: [desplazamiento, arriba, abajo] o null
+  function strips(d, has, o) {
+    const n = o.xs.length, order = n === 4 ? [2, 0, 1, 3] : [0, 1], {y, r = 11, rs = 9, rc = r, cw = 30, col = "#F08A1C"} = o;
+    return order.map((k, i) => {
+      const x = o.xs[i], left = o.name ? o.name[i] : 0, tag = (yy, s, rr) => o.over ? note(x, yy - rr - 5.8, s, 5) : left ? note(x + left * (rr + 5 + s.length * 1.5), yy + 2, s, 5) : "";
+      let q = tag(y[0], "TRIM", rs) + knob(x, y[0], rs, {k, key: "gain", name: "TRIM", wide: 1.8, gap: 2.4});
+      [["high", "HI"], ["mid", "MID"], ["low", "LOW"]].forEach(([id, s], j) => { q += tag(y[1 + j], s, r) + knob(x, y[1 + j], r, {k, key: id, name: s, wide: 2.1, gap: 2.6, cap: "#1D1D21", edge: "#6A6A72"}); });
+      q += tag(y[4], o.color || "COLOR", rc) + knob(x, y[4], rc, {k, key: "color", name: o.color || "COLOR", wide: 2.1, gap: 2.6, cap: "#2A2A2E", edge: "#9A9AA2"});
+      if (o.meter) q += meter(k, x + (Array.isArray(o.meter[0]) ? o.meter[0][i] : o.meter[0]), o.meter[1], o.meter[2], 4, 11, PIONEER_LED);
+      const [top, bottom] = o.fader;
+      if (o.cue) q += key(x, o.cue, 20, 8, col, "CUE", o.solid) + note(x, o.num, k + 1, 9, "#F2F2F4", 'font-weight="600"');
+      q += [...Array(9).keys()].map((j) => line(x - cw / 2 - 1, top + j * (bottom - top) / 8, x + cw / 2 + 1, top + j * (bottom - top) / 8, "rgba(255,255,255,.2)", .8)).join("");
+      return `<g class="ch${k < d || n === 2 && d > 1 ? "" : " unused"}" data-ch="${k}">${q}${fader(k, "fader", x, top, bottom, faderCap(cw, 13), {})}</g>`;
+    }).join("");
+  }
+  const xf = (x, y, half = 34) => [...Array(9).keys()].map((i) => line(x - half + i * half / 4, y - 7, x - half + i * half / 4, y + 7, "rgba(255,255,255,.2)", .8)).join("") + crossfader(x, y, half, rect(-5, -11, 10, 22, "#2B2B30", 'rx="1.5" stroke="#000"') + rect(-1.2, -11, 2.4, 22, "#F2F2F4"));
+  const rig = (name, w, side, face, draw, channels = 2) => ({name, h: 400, w: () => w, side, channels, draw: (d, has) => rect(.5, .5, w - 1, 399, face, 'rx="5" stroke="#34343A"') + draw(d, has) + note(w / 2, 394, name, 6.4, "#C9C9CF", 'font-weight="600"')});
+
+  // DDJ-FLX4 y DDJ-400: la misma disposición, en naranja o en rojo
+  const small = (name, w, accent, o) => rig(name, w, wing(246, o.face,
+    loopBtns([[33, 38, 10.5], [71, 38, 10.5]]) + dotBtn(110, 38, 6, o.loop) + dotBtn(149, 38, 5) + dotBtn(178, 38, 5) + circ(216, 38, 9, "#0E0E10", `stroke="${o.sync}" stroke-width="2"`) + note(216, 40, "SYNC", 4.6, o.sync) +
+    [["IN", 33], ["OUT", 71], [o.exit, 110], ["CUE/LOOP CALL", 163], ["MASTER", 216]].map(([s, x]) => note(x, 23, s)).join("") + wheel(125, 166, 105, "mark", o.wheel) + note(30, 273, "SHIFT", 5) + rect(24, 278, 13, 11, "#0A0A0C", 'rx="1.5" stroke="#46464E"') +
+    twin(34, 314, 358, 18, {face: "#101013", ring: "#8E8E96"}) + ["HOT CUE", o.pad2, "BEAT JUMP", "SAMPLER"].map((s, i) => key(78 + i * 34, 297, 30, 8, accent, s, o.solid)).join("") + padGrid(63, 306, 130, 74, [accent], false) + tempo(219, 290, 372, 22) + note(219, 392, "TEMPO")),
+  o.face, (d, has) => {
+    const L = o.left, R = w - 34, xs = [w / 2 - 33, w / 2 + 33];
+    return key(xs[0], 16, 22, 7, "#55555C") + key(xs[1], 16, 22, 7, "#55555C") + note(xs[0], 9, "LOAD", 5) + note(xs[1], 9, "LOAD", 5) + knob(w / 2, 17, 9, {cap: "#0A0A0C"}) +
+      strips(d, has, {xs, y: [48, 88, 128, 168, 208], name: [-1, 1], color: o.color, cue: 238, num: 256, fader: [272, 334], cw: 40, r: 13, rs: 10, col: accent, solid: true, meter: [[21, -21], 76, 180]}) +
+      L.map(([s, x, y, kind]) => kind === "knob" ? note(x, y - 15, s) + knob(x, y, 10, {}) : circ(x, y, 6.5, "#0E0E10", `stroke="${accent}" stroke-width="1.6"`) + note(x, y - 10, s)).join("") +
+      note(R, 20, "MASTER") + knob(R, 40, 11, {at: .62}) + key(R, 68, 22, 9, "#F08A1C", "CUE", true) + note(R, 92, "BEAT FX", 7, "#C9C9CF") + note(R, 107, "CH") + fxChan(R, 116, 2, 12) + note(R, 139, "FX SELECT") + key(R, 148, 20, 8, "#55555C", "▼") + key(R, 159, 20, 6, "#55555C") + note(R, 180, "BEAT") + key(R - 11, 189, 18, 9, "#55555C", "◀") + key(R + 11, 189, 18, 9, "#55555C", "▶") +
+      depth(R, 240, 12) + onOff(R, 290, 11, o.on, o.off) + xf(w / 2, 362, 38);
+  });
+  const flx4 = small("DDJ-FLX4", 236, "#F08A2E", {face: "#1C1C1E", loop: "#55555C", sync: "#F08A2E", exit: "4 BEAT/EXIT", pad2: "PAD FX", solid: true, color: "CFX", on: "#FF9A3A", off: "#5A3614",
+    wheel: {rim: "#19191B", edge: "#2C2C30", disc: "#252527", hair: "#2B2B2E", lip: "#303034", core: "#D8D8DE", line: "#2C2C30"}, left: [["MIC LEVEL", 32, 74, "knob"], ["SMART CFX", 32, 150], ["MIX", 32, 196, "knob"], ["LEVEL", 32, 244, "knob"], ["SMART FADER", 32, 296]]});
+  const d400 = small("DDJ-400", 228, "#E0393E", {face: "#121214", loop: "#FF9A2E", sync: "#E0393E", exit: "RELOOP/EXIT", pad2: "BEAT LOOP", solid: false, color: "FILTER", on: "#35B6FF", off: "#15405A",
+    wheel: {core: "#E8E8EC", lip: "#D8D8DE"}, left: [["MIXING", 31, 184, "knob"], ["LEVEL", 31, 240, "knob"]]});
+
+  // DDJ-SB3: tempo arriba, efectos del programa en cada lado y platos plateados
+  const sb3 = rig("DDJ-SB3", 168, wing(280, "#131315",
+    rect(16, 22, 164, 34, "none", 'rx="2" stroke="#7A2430" stroke-width=".9"') + [36, 74, 112].map((x, i) => key(x, 47, 23, 9, "#E0393E", String(i + 1))).join("") + note(28, 19, "FX", 7, "#C9C9CF") + knob(157, 44, 11, {}) + note(203, 34, "KEY LOCK") + key(203, 47, 22, 9, "#E0393E") + tempo(252, 24, 88, 24) + note(252, 104, "TEMPO") +
+    key(33, 90, 20, 22, "#F08A1C") + live("deck", 33, 94, 10, "#F08A1C") + wheel(142, 180, 104, "mark", {rim: "#2A2A2E", edge: "#5A5A62", disc: "#B4B6BA", hair: "#A2A4A8", lip: "#E4E6E8", line: "#A6A8AC", core: "#17171A", mark: "#17171A"}) + key(33, 240, 13, 9, "#46464E") + circ(33, 268, 8, "#0E0E10", 'stroke="#E0393E" stroke-width="1.6"') + note(33, 270, "SYNC", 4.6, "#E0393E") +
+    twin(33, 306, 352, 17, {ring: "#8E8E96"}) + ["HOT CUE", "FX FADE", "PAD SCRATCH", "SAMPLER"].map((s, i) => key(82 + i * 41, 297, 36, 8, "#E0393E", s)).join("") + padGrid(64, 306, 160, 74, ["#E0393E"], false) + key(252, 268, 24, 9, "#E0393E", "VINYL") + key(252, 297, 34, 8, "#E0393E", "AUTO LOOP") + [240, 264].map((x) => key(x, 320, 16, 9, "#46464E") + lamp("loop", rect(x - 8, 315.5, 16, 9, "#FF9F2E", 'rx="1.8"'))).join("") + note(252, 334, "IN · OUT")),
+  "#0F0F11", (d, has) => [34, 134].map((x) => key(x, 20, 22, 8, "#55555C") + note(x, 12, "LOAD", 5)).join("") + knob(84, 44, 12, {cap: "#0A0A0C"}) + note(84, 26, "BROWSE") + note(84, 77, "MASTER") + knob(84, 94, 11, {at: .62}) + note(84, 133, "PHONES") + knob(84, 150, 11, {}) + key(84, 186, 24, 9, "#F08A1C", "MASTER") + key(73, 214, 13, 11, "#F08A1C", "1") + key(95, 214, 13, 11, "#F08A1C", "2") + note(84, 204, "CUE") +
+    strips(d, has, {xs: [34, 134], y: [54, 96, 136, 176, 216], name: [-1, 1], color: "FILTER", fader: [262, 334], cw: 38, r: 12.5, rs: 11, meter: [[41, -41], 260, 336]}) + [34, 134].map((x, i) => note(x, 247, i + 1, 10, "#F2F2F4", 'font-weight="600"')).join("") + xf(84, 364, 32));
+
+  // Las de 4 canales de mesa entera
+  const bigSide = (w, o) => wing(w, o.face || "#121214",
+    loopBtns([[24, o.y0, o.lr || 9], [24 + 2.5 * (o.lr || 9), o.y0, o.lr || 9]]) + (o.loops || "") + wheel(o.jx, o.jy, o.jr, o.core, o.wheel) + (o.more || "") + twin(o.cx || 32, o.cue, o.play, o.cr || 16, o.twin) +
+    (o.pads ? [0, 1, 2, 3].map((i) => key(o.pads[0] + (o.pads[2] - 12) / 8 + i * ((o.pads[2] - 12) / 4 + 4), o.pads[1] - 9, (o.pads[2] - 12) / 4 - 2, 7, o.modes[i % o.modes.length])).join("") + padGrid(...o.pads, o.cols, o.full) : "") + tempo(w - (o.tx || 20), ...o.tempo, 20) + note(w - (o.tx || 20), o.tempo[1] + 16, "TEMPO", 5), Array.isArray(o.top) ? o.top : [o.top || "", o.top || ""]);
+  const flx6 = rig("DDJ-FLX6", 212, bigSide(264, {face: "#232326", y0: 24, lr: 8.5, jx: 124, jy: 160, jr: 108, core: "mark", wheel: {n: 26, part: .74, disc: "#070708", rim: "#17171A", core: "#B9B9C0", mark: "#FF4D4D"}, loops: dotBtn(80, 24, 5) + dotBtn(112, 24, 5) + dotBtn(134, 24, 5) + dotBtn(162, 24, 5) + circ(16, 52, 5, "#7A2A20") + circ(16, 76, 5, "#1D4FA8"),
+    more: note(232, 13, "MERGE FX", 5.6, "#C9C9CF") + circ(232, 40, 21, "none", 'stroke="#2F7CFF" stroke-width="3"') + knob(232, 40, 17, {at: .2}) + dotBtn(26, 262, 5) + dotBtn(214, 268, 5.5, "#D8D8DE") + dotBtn(240, 268, 5.5, "#F2B52E"), cue: 303, play: 350, cr: 18, twin: {face: "#101013", ring: "#8E8E96"}, pads: [66, 309, 146, 70], modes: ["#2F7CFF"], cols: ["#2F7CFF"], tempo: [292, 368]}),
+  "#1F1F22", (d, has) => rect(165, 1, 46, 398, "#0A0A0B") + key(24, 16, 20, 7, "#55555C") + key(139, 16, 20, 7, "#55555C") + knob(82, 18, 10, {cap: "#0A0A0C"}) +
+    strips(d, has, {xs: [25, 63, 101, 139], y: [48, 84, 120, 156, 196], over: true, color: "CFX", cue: 224, num: 242, fader: [260, 330], cw: 28, r: 11.5, rs: 9.5, rc: 13, solid: true, col: "#F2B52E", meter: [-18, 74, 166]}) +
+    note(188, 16, "MASTER") + knob(188, 34, 10, {at: .62}) + key(188, 58, 20, 8, "#F2B52E", "CUE", true) + note(188, 80, "BEAT FX", 7, "#C9C9CF") + note(188, 95, "CH SELECT", 5) + [0, 1].map((row) => [0, 1].map((c) => { const k = [2, 0, 1, 3][row * 2 + c]; return rect(174 + c * 15, 101 + row * 12, 13, 9, "#1B2A44", 'rx="1.6"') + lamp(`bfx${k}`, rect(174 + c * 15, 101 + row * 12, 13, 9, "#4DB0FF", 'rx="1.6"')) + note(180.5 + c * 15, 107.6 + row * 12, k + 1, 6, "#F2F2F4"); }).join("")).join("") +
+    note(188, 140, "FX SELECT", 5) + key(188, 150, 20, 9, "#55555C", "▼") + note(188, 176, "BEAT") + live("fxbeats", 188, 189, 8, "#FF5A4D") + key(178, 200, 17, 9, "#55555C", "◀") + key(198, 200, 17, 9, "#55555C", "▶") + depth(188, 240, 12) + onOff(188, 306, 14, "#3FA9FF", "#1B3A5C") + xf(82, 360, 36), 4);
+
+  // DDJ-1000 y DDJ-FLX10: pantalla en el plato, Sound Color FX y Beat FX con pantalla
+  const club = (name, w, side, o) => rig(name, w, side, "#0E0E10", (d, has) => {
+    const X = 40, W = 38, xs = [0, 1, 2, 3].map((i) => X + W / 2 + i * W), m = X + 4 * W, c = (m + w) / 2, rule = "rgba(255,255,255,.22)";
+    return (o.screen ? mainScreen(...o.screen) : "") + [0, 1, 2, 3, 4].map((i) => line(X + i * W, o.y[0] - 14, X + i * W, 338, rule)).join("") + o.left + colorFx(20, o.cfx) + note(20, o.cfx - 5, "COLOR FX", 4.8) + note(20, 292, "PHONES", 5) + knob(20, 308, 9, {}) + knob(20, 336, 9, {at: .35}) +
+      strips(d, has, {xs: xs.map((x) => x + 3), y: o.y, cue: o.cue, num: o.cue + 17, fader: [o.cue + 30, 334], cw: 27, r: o.r, rs: o.r - 1.5, rc: o.r + 1.5, over: o.over, solid: true, meter: [-17.5, o.y[1] - 8, o.y[3] + 8]}) +
+      note(c, o.y[0] - 13, "MASTER", 5) + knob(c, o.y[0] + 2, 9, {at: .62}) + meter("m", c - 7, o.y[1] - 6, o.y[3] + 6, 4, 13, PIONEER_LED) + meter("m", c + 7, o.y[1] - 6, o.y[3] + 6, 4, 13, PIONEER_LED) +
+      note(c, o.y[4] - 13, "BEAT FX", 6.4, "#C9C9CF") + fxScreen(c - 24, o.y[4] - 8, 48, 42, o.fx || "#3F7CFF") + (o.screen ? "" : key(c - 11, o.y[4] + 44, 18, 9, "#55555C", "◀") + key(c + 11, o.y[4] + 44, 18, 9, "#55555C", "▶")) + fxChan(c, o.y[4] + (o.screen ? 43 : 60), 4, 10.5) + depth(c, o.y[4] + (o.screen ? 75 : 96), 10.5) + onOff(c, o.screen ? 352 : 368, 11, o.on || "#3FA9FF", o.off || "#1B3A5C") + xf(X + 2 * W, 364, 40) + note(X + 2 * W - 52, 367, "A", 8) + note(X + 2 * W + 52, 367, "B", 8);
+  }, 4);
+  const mics = (ys) => note(20, ys[0] - 15, "MIC", 6) + ys.map((y) => knob(20, y, 7.5, {})).join("");
+  const d1000 = club("DDJ-1000", 250, bigSide(278, {y0: 22, lr: 10, jx: 142, jy: 156, jr: 122, core: "screen", wheel: {rim: "#26262A", n: 34, part: .76}, loops: key(90, 22, 36, 9, "#F08A1C", "4 BEAT"), more: key(26, 53, 26, 8, "#E0393E", "SLIP") + key(188, 22, 18, 9, "#E0393E") + key(212, 22, 18, 9, "#E0393E") + knob(254, 24, 11, {}) + knob(262, 78, 7, {}) + circ(264, 226, 6, "#D8D8DE"), cue: 313, play: 363, cr: 19, pads: [68, 318, 148, 66], cols: RGB2, modes: ["#8A6BFF"], full: true, tempo: [258, 368], tx: 22}),
+    {left: mics([50, 80, 110, 140]) + note(20, 238, "SAMPLER", 5) + knob(20, 256, 9, {}), cfx: 178, y: [50, 84, 118, 152, 192], r: 10, cue: 222, over: true});
+  const flx10 = club("DDJ-FLX10", 246, bigSide(262, {y0: 36, lr: 9, jx: 130, jy: 164, jr: 108, core: "screen", wheel: {rim: "#161618", part: .78, n: 28, light: "#D8D8DE"}, top: [["#2F7CFF", 26], ["#27C7A0", 56], ["#E0393E", 86]].map(([c, x]) => key(x, 14, 26, 7, c, "", true)).join(""), loops: dotBtn(74, 36, 7, "#FF9A2E"), more: [[214, "#55555C"], [240, "#55555C"], [214, "#E0393E"], [240, "#E0393E"]].map(([x, c], i) => key(x, 40 + (i >> 1) * 13, 20, 8, c)).join("") + knob(236, 16, 9, {}) + knob(244, 84, 7, {}) + key(22, 268, 22, 8, "#55555C"), cue: 306, play: 353, cr: 17, twin: {cue: "#FF9A2E", play: "#3DFF7A"}, pads: [62, 312, 140, 68], cols: RGB2, modes: ["#F08A1C"], full: false, tempo: [272, 368]}),
+    {left: mics([46, 72, 98, 124]) + note(20, 230, "SAMPLER", 5) + knob(20, 248, 9, {}), cfx: 160, y: [46, 80, 114, 148, 188], r: 10, cue: 220, over: true, fx: "#27C7A0"});
+
+  // Todo en uno, con la pantalla grande encima de la mesa
+  const strip2 = (h, w, inner) => rect(1, 1, w - 2, h, "#0A0A0B") + inner, level2 = (x, y) => [0, 1].map((r) => [...Array(12).keys()].map((i) => rect(x + i * 5, y + r * 6, 3.6, 3, i < 7 ? "#3FD67A" : i < 10 ? "#FFB02E" : "#FF4238", 'rx=".8" opacity=".35"')).join("")).join("");
+  const outs = (w, h) => strip2(h, w, note(24, 13, "MASTER", 5) + knob(24, 26, 8, {at: .62}) + level2(48, 14) + [0, 1].map((i) => key(w - 62 + i * 32, 24, 24, 12, "#46464E")).join("") + note(w - 46, 13, "USB", 5));
+  const mics2 = (x) => note(x, 14, "MIC", 6) + [0, 1, 2, 3].map((i) => knob(x + 24 + i * 22, 22, 7, {at: i ? .5 : .3})).join("");
+  const AIO = {left: note(20, 134, "AUX", 5) + knob(20, 150, 7.5, {}) + note(20, 240, "PARAM.", 5) + knob(20, 256, 8, {}), cfx: 194, y: [132, 156, 181, 206, 233], r: 8.5, cue: 254};
+  const xz = club("XDJ-XZ", 246, bigSide(256, {top: [strip2(48, 256, mics2(28) + knob(160, 22, 7, {}) + key(224, 24, 24, 12, "#46464E")), outs(256, 48)], y0: 66, lr: 8, jx: 132, jy: 192, jr: 100, core: "screen", wheel: {rim: "#1E1E22", part: .78, n: 32}, loops: dotBtn(72, 66, 5, "#FF9A2E"), more: key(18, 150, 20, 9, "#E0393E", "", true) + circ(236, 150, 5, "#D8D8DE") + circ(248, 150, 5, "#F08A1C") + [[14, 250], [30, 250], [14, 272], [30, 272]].map(([x, y]) => dotBtn(x, y, 5)).join(""), cue: 312, play: 354, cr: 15, pads: [72, 322, 130, 62], cols: RGB, modes: ["#D8D8DE", "#F08A1C", "#3F7CFF", "#E0393E"], tempo: [276, 368]}),
+    {...AIO, screen: [44, 8, 152, 102]});
+  const az = club("XDJ-AZ", 246, bigSide(256, {top: [strip2(44, 256, mics2(28) + key(224, 22, 24, 12, "#46464E")), outs(256, 44)], y0: 62, lr: 8, jx: 132, jy: 186, jr: 98, core: "art", wheel: {rim: "#1C1C1F", part: .78, n: 28, lip: "#C9C9CF"}, loops: dotBtn(72, 62, 5, "#FF9A2E"), more: key(18, 146, 20, 9, "#E0393E", "", true) + circ(236, 120, 5, "#D8D8DE") + circ(248, 120, 5, "#F08A1C") + [[14, 246], [30, 246], [14, 268], [30, 268]].map(([x, y]) => dotBtn(x, y, 5)).join(""), cue: 310, play: 354, cr: 16, pads: [70, 318, 134, 66], cols: RGB, modes: ["#D8D8DE", "#F08A1C", "#3F7CFF", "#E0393E"], tempo: [272, 368]}),
+    {...AIO, screen: [30, 6, 180, 106], on: "#3FA9FF"});
+  const opus = club("OPUS-QUAD", 246, bigSide(252, {face: "#17171A", top: rect(1, 388, 250, 11, "#7A5636") + knob(24, 28, 7, {}) + knob(24, 58, 7, {}) + rect(46, 8, 198, 58, "#05060A", 'rx="3" stroke="#2A2A30"') + `<svg x="58" y="12" width="176" height="18"><text x="0" y="13" font-size="11" fill="#F2F2F4" data-t="title"></text></svg><text x="58" y="54" font-size="18" fill="#F2F2F4" data-t="time"></text><text x="232" y="54" font-size="18" fill="#FF9F43" text-anchor="end" data-t="bpm"></text>` + [0, 1, 2, 3, 4, 5, 6, 7].map((i) => key(58 + i * 25, 82, 20, 6, "#8E8E96")).join(""), y0: 126, lr: 7, jx: 136, jy: 220, jr: 106, core: "mark", wheel: {holes: false, part: .9, rim: "#111113", edge: "#F0A040", disc: "#19191C", lip: "#2A2A2E", hair: "#232327"}, loops: circ(26, 100, 8, "#B87A50") + circ(26, 100, 11, "none", 'stroke="#46464E"'), more: key(236, 100, 20, 8, "#F08A1C") + dotBtn(238, 128, 5, "#D8D8DE"), cue: 312, play: 354, cr: 16, twin: {ring: "#D8D8DE", ink: "#D8D8DE"}, tempo: [286, 364], tx: 18}),
+    {...AIO, screen: [30, 6, 180, 106], fx: "#F08A1C", on: "#FF9A3A", off: "#5A3614"});
+  const rx3 = rig("XDJ-RX3", 226, bigSide(242, {top: [strip2(44, 242, mics2(28) + key(210, 22, 24, 12, "#46464E")), outs(242, 44)], y0: 62, lr: 8, jx: 126, jy: 180, jr: 92, core: "art", wheel: {rim: "#1C1C1F", part: .78, n: 26}, loops: dotBtn(72, 62, 5, "#FF9A2E"), more: key(20, 100, 22, 9, "#E0393E", "", true) + key(222, 86, 22, 9, "#3F7CFF", "", true) + circ(214, 106, 5, "#D8D8DE") + circ(230, 106, 5, "#F08A1C") + [[16, 236], [32, 236], [16, 258], [32, 258]].map(([x, y]) => dotBtn(x, y, 5)).join(""), cue: 302, play: 350, cr: 17, pads: [66, 312, 128, 70], cols: RGB, modes: ["#D8D8DE", "#F08A1C", "#3F7CFF", "#E0393E"], tempo: [272, 368]}), "#0E0E10", (d, has) =>
+    mainScreen(22, 6, 160, 124) + knob(204, 42, 11, {cap: "#0A0A0C"}) + key(196, 70, 13, 8, "#8E8E96") + key(212, 70, 13, 8, "#8E8E96") + note(26, 152, "MIC/AUX", 5) + knob(26, 168, 8, {}) + colorFx(26, 196) + note(26, 232, "PARAM.", 5) + knob(26, 247, 8, {}) + note(26, 274, "PHONES", 5) + knob(26, 290, 9, {}) + knob(26, 320, 9, {at: .35}) +
+    strips(d, has, {xs: [80, 146], y: [150, 176, 204, 232, 262], name: [-1, 1], r: 9.5, rs: 8, rc: 11.5, cue: 288, num: 305, fader: [314, 346], cw: 36, solid: true, meter: [[19, -19], 146, 246]}) + key(113, 288, 24, 8, "#F08A1C", "MASTER", true) +
+    note(200, 144, "BEAT FX", 6.4, "#C9C9CF") + fxScreen(178, 149, 44, 42, "#27C7A0") + key(189, 202, 18, 9, "#55555C", "◀") + key(211, 202, 18, 9, "#55555C", "▶") + knob(200, 226, 9, {at: .7}) + fxChan(200, 246, 2, 13) + depth(200, 281, 11) + onOff(200, 330, 12, "#3FA9FF", "#1B3A5C") + xf(113, 372, 38));
+
+  // Las de scratch: platos grandes, tempo tumbado arriba y los pads en la mesa
+  const battle = (name, w, side, o) => rig(name, w, side, "#101012", (d, has) => {
+    const xs = [w * .15, w * .85], mid = w / 2, pw = (w - 34) / 2;
+    return knob(mid, 18, 11, {cap: "#0A0A0C"}) + key(mid - 28, 16, 18, 8, "#55555C") + key(mid + 28, 16, 18, 8, "#55555C") + [[-1, xs[0]], [1, xs[1]]].map(([s, x]) => { const X = mid + s * 36; return rect(X - 9, 48, 18, 34, "#0A0A0C", 'rx="2" stroke="#46464E"') + rect(X - 10, 48, 20, 15, o.lever, 'rx="2" stroke="#000"') + [-11, 0, 11].map((q) => key(X + q, 98, 9, 7, o.accent)).join(""); }).join("") + note(mid, 44, "FX") + (o.screen ? fxScreen(mid - 22, 50, 44, 40, "#3F7CFF") : knob(mid, 66, 10, {key: "fxlevel", name: "LEVEL/DEPTH"})) +
+      [0, 1].map((k) => { const x = xs[k], q = k ? -1 : 1; return `<g class="ch" data-ch="${k}">` + [["gain", "TRIM", 0, 24], ["high", "HI", 27, 24], ["mid", "MID", 27, 58], ["low", "LOW", 27, 92], ["color", "FILTER", 0, 76]].map(([id, s, dx, y]) => note(x + q * (dx - 9), y - 15.6, s, 5) + knob(x + q * (dx - 9), y, 10.5, {k, key: id, name: s, wide: 2, gap: 2.6})).join("") +
+        [0, 1, 2, 3].map((i) => key((k ? w - 13 - pw : 13) + 13 + i * (pw - 9) / 4 + (pw / 4 - 13) / 2, 124, pw / 4 - 5, 7, o.accent)).join("") + padGrid(k ? w - 13 - pw : 13, 133, pw, 66, o.cols, o.full) + [...Array(9).keys()].map((j) => line(mid + (k ? 58 : -58) - 21, 232 + j * 10, mid + (k ? 58 : -58) + 21, 232 + j * 10, "rgba(255,255,255,.2)", .8)).join("") + fader(k, "fader", mid + (k ? 58 : -58), 232, 312, faderCap(38, 15, o.cap || "#2B2B30", o.cap ? "#111" : "#F2F2F4"), {}) + meter(k, mid + (k ? 26 : -26), 226, 318, 5, 12, PIONEER_LED) + note(mid + (k ? 58 : -58), 220, k + 1, 10, "#F2F2F4", 'font-weight="600"') + `</g>`; }).join("") +
+      note(mid, 232, "BEAT FX", 5) + fxChan(mid, 243, 2, 12) + circ(mid, 262, 5, "#1B2A44") + lamp("fxon", circ(mid, 262, 5, "#4DB0FF")) + key(mid, 284, 22, 9, o.accent, "MASTER") + key(mid - 8, 300, 13, 9, o.accent, "1") + key(mid + 8, 300, 13, 9, o.accent, "2") + xf(mid, 354, 40);
+  });
+  const disc = {rim: "#1A1A1C", edge: "#C9C9CF", disc: "#0B0B0D", hair: "#1D1D21", lip: "#2A2A30"};
+  const rev1 = battle("DDJ-REV1", 262, wing(250, "#161618", knob(26, 28, 10, {}) + flat(112, 28, 44) + key(196, 28, 26, 9, "#F08A1C", "SYNC") + key(230, 28, 22, 9, "#F08A1C") + key(26, 58, 20, 8, "#F08A1C") + live("deck", 26, 60.5, 7, "#F08A1C") + wheel(125, 196, 116, "mark", {...disc, n: 26, part: .8, core: "#3A3A40"}) +
+    key(152, 364, 30, 12, "#F08A1C", "CUE") + lamp("cue", rect(137, 358, 30, 12, "none", 'rx="1.8" stroke="#FF9A2E" stroke-width="2.4"')) + circ(212, 358, 18, "#17171A", 'stroke="#8E8E96" stroke-width="1.6"') + lamp("play", circ(212, 358, 18, "none", 'stroke="#3DFF7A" stroke-width="2.8"')) + note(212, 361, "▶❚❚", 8, "#3DFF7A")), {accent: "#F08A2E", cols: ["#F08A2E"], full: false, lever: "#2B2B30"});
+  const rev7 = battle("DDJ-REV7", 262, wing(250, "#111113", flat(84, 24, 52) + knob(224, 24, 12, {}) + circ(160, 24, 4.5, "#D93A3A") + circ(178, 24, 4.5, "#D8D8DE") + [28, 62, 96, 130].map((x) => key(x, 55, 28, 7, "#2F7CFF", "", x > 40)).join("") + [176, 206].map((x) => key(x, 50, 22, 7, "#8E8E96") + key(x, 61, 22, 7, "#2F7CFF", "", true)).join("") + lamp("loop", rect(14, 51.5, 28, 7, "#FF9F2E", 'rx="1.8"')) +
+    circ(125, 206, 118, "#D8D8DE", 'stroke="#8E8E96" stroke-width="1.6"') + circ(125, 206, 112, "#17171A", 'stroke="#000"') + dimples(125, 206, 106, 60, 2.2) + wheel(125, 206, 100, "screen", {...disc, holes: false, part: .99, lip: "#46464E"}) + circ(222, 362, 18, "#8F9094", 'stroke="#1D3A8A" stroke-width="3"') + lamp("play", circ(222, 362, 18, "none", 'stroke="#2F7CFF" stroke-width="4"')) + note(222, 365, "▶❚❚", 8, "#1D1D20") + key(30, 372, 30, 9, "#55555C") + key(168, 372, 22, 9, "#2F7CFF") + lamp("cue", rect(157, 367.5, 22, 9, "#FF9A2E", 'rx="1.8"')) + note(168, 374, "CUE", 5, "#F2F2F4")),
+    {accent: "#2F7CFF", cols: ["#E0393E", "#F08A2E", "#2F9BFF", "#F2B52E", "#37D67A", "#B98CF0", "#4FC8E0", "#7B6BFF"], full: true, lever: "#1D4FA8", cap: "#D8D8DE", screen: true});
+  const RIGS = {flx4, d400, flx6, flx10, d1000, sb3, rev1, rev7, rx3, xz, az, opus};
+
+  // Qué equipo es un nombre de Windows o del perfil («DDJ-FLX6», «Altavoces (DDJ-FLX4)», «CDJ / XDJ + DJM»): {player, mixer} o null
+  const MODELS = [[/FLX-?4/, "flx4"], [/DDJ-?400\b/, "d400"], [/FLX-?6/, "flx6"], [/FLX-?10/, "flx10"], [/DDJ-?1000/, "d1000"], [/SB-?3/, "sb3"], [/REV-?1/, "rev1"], [/REV-?7/, "rev7"], [/XDJ-?RX-?3/, "rx3"], [/XDJ-?XZ/, "xz"], [/XDJ-?AZ/, "az"], [/OPUS/, "opus"]];
+  function match(names) {
+    const s = names.filter(Boolean).join(" ").toUpperCase(), own = MODELS.find(([re]) => re.test(s));
+    if (own) return {player: "mixreplay", mixer: own[1]};
+    const mixer = /DJM-?A9/.test(s) ? "a9" : /DJM-?V10/.test(s) ? "v10" : /XONE\W*96/.test(s) ? "x96" : /XONE\W*92/.test(s) ? "x92" : "";
+    const player = /CDJ-?3000/.test(s) ? "cdj3000" : /CDJ-?2000/.test(s) ? "nxs2" : /SC-?6000/.test(s) ? "sc6000" : "";
+    if (/\bCDJ\b.*\bDJM\b/.test(s)) return {player: player || "cdj3000", mixer: mixer || "a9"};      // la opción genérica del perfil
+    return mixer || player ? {player: player || "mixreplay", mixer: mixer || "mixreplay"} : null;
+  }
+
   const PLAYERS = {mixreplay: {name: "MixReplay"}, nxs2, cdj3000, sc6000};
-  const MIXERS = {mixreplay: own, a9, v10, x96, x92};
+  const MIXERS = {mixreplay: own, a9, v10, x96, x92, ...RIGS};              // las controladoras (con «side») llevan sus platos
 
   // ------------------------------------------------------------ montaje, reparto del espacio y movimiento
   function create(box) {
-    let decks = [], mixer = null, table = null, P = null, M = null, near = "", mw = 1;
+    let decks = [], wings = [], sides = [0, 1], mixer = null, table = null, P = null, M = null, near = "", mw = 1;
     const collect = (root) => ({
       root, knobs: [...root.querySelectorAll(".kn")].map((el) => ({el, k: el.dataset.k, key: el.dataset.key, r: +el.dataset.r, name: el.dataset.name, note: el.dataset.note, ptr: el.querySelector(".ptr"), val: el.querySelector(".val"), title: el.querySelector("title")})),
       faders: [...root.querySelectorAll(".fd")].map((el) => ({k: el.dataset.k, key: el.dataset.key, top: +el.dataset.top, bottom: +el.dataset.bottom, cap: el.querySelector(".cap"), fill: el.querySelector(".fill")})),
       meters: [...root.querySelectorAll(".mt")].map((el) => ({k: el.dataset.k, segs: [...el.children], n: -1})),
       lamps: [...root.querySelectorAll(".lamp")].map((el) => [el, el.dataset.l]), texts: [...root.querySelectorAll("[data-t]")].map((el) => [el, el.dataset.t]),
     });
+    const deckAt = (k) => M.channels === 2 ? sides[k] : +k;                    // canal de la mesa → deck
     function apply(ui, val, lamps, texts, level) {
       for (const n of ui.knobs) {
         const v = val(n.k, n.key), at = v == null ? (FROM_MIN.has(n.key) ? 0 : .5) : clamp(v), deg = Math.round((-135 + at * 270) * 2) / 2;
-        if (n.deg === deg && n.none === (v == null)) continue;
-        n.deg = deg; n.none = v == null;
+        if (n.deg === deg && n.none === (v == null) && n.deck === deckAt(n.k)) continue;
+        n.deg = deg; n.none = v == null; n.deck = deckAt(n.k);
         n.ptr.setAttribute("transform", `rotate(${deg})`);
         n.val.setAttribute("d", v == null ? "" : arc(n.r, FROM_MIN.has(n.key) ? -135 : 0, deg));
-        n.title.textContent = [n.k === "" ? "" : `Deck ${+n.k + 1}`, `${n.name} ${pct(v)}`, n.note].filter(Boolean).join(" · ");
+        n.title.textContent = [n.k === "" ? "" : `Deck ${n.deck + 1}`, `${n.name} ${pct(v)}`, n.note].filter(Boolean).join(" · ");
       }
       for (const f of ui.faders) {
         const v = val(f.k, f.key), y = f.bottom - clamp(v ?? (f.key === "tempo" ? .5 : 0)) * (f.bottom - f.top);
@@ -350,11 +501,32 @@ const Booth = (() => {
       for (const [el, id] of ui.lamps) el.classList.toggle("lit", !!lamps(id));
       for (const [el, id] of ui.texts) { const s = texts(id) ?? ""; if (el.textContent !== s) el.textContent = s; }
     }
+    const HEADLINE = (k) => `<div class="dhead"><b class="dn">${k + 1}</b><span class="dt"><span class="ttl" data-t="full"></span><span class="sub"><span class="st" data-t="state"></span><span data-t="info"></span></span></span></div>`;
+    const TIMES = '<div class="times"><span data-t="time"></span><span data-t="pitch"></span><span data-t="left"></span></div>';
+    const svgOf = (w, h, name, art) => `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${name}">${art}</svg>`;
+    // Una controladora: el equipo entero y, a los lados o encima, qué suena en cada deck (no lleva pantallas para eso)
+    function buildWhole(count, has, waves) {
+      table = document.createElement("div"); table.className = "table whole own";
+      const cards = document.createElement("div"), cols = [0, 1].map(() => document.createElement("div"));
+      cards.className = "cards"; cards.append(...cols); table.append(cards);
+      decks = [...Array(count).keys()].map((k) => {
+        const el = document.createElement("div");
+        el.className = "deck"; el.dataset.k = k; el.style.setProperty("--dk", DECK(k));
+        el.innerHTML = `${HEADLINE(k)}<div class="unit">${waves ? "<canvas></canvas>" : ""}${TIMES}</div><div class="tags"></div>`;
+        cols[k % 2].append(el);
+        return {...collect(el), k, canvas: el.querySelector("canvas"), tags: el.querySelector(".tags"), tag: "", near: true};
+      });
+      const piece = (cls, w, art) => { const el = document.createElement("div"); el.className = cls; el.innerHTML = svgOf(w, M.h, M.name, art); table.append(el); return el; };
+      const wing = (i) => { const el = piece(`wing w${i}`, M.side.w, M.side.draw(i)); return {...collect(el), disc: el.querySelector(".disc"), prog: el.querySelector(".prog"), tint: el.querySelector(".deckfill")}; };
+      const first = wing(0); mixer = collect(piece("desk", mw, M.draw(count, has))); wings = [first, wing(1)];
+      mixer.progs = [...mixer.root.querySelectorAll(".prog")];
+    }
     const pct = (v) => v == null ? "–" : `${Math.round(v * 100)} %`;
 
     function build({count, has, waves, player, mixer: mx}) {
       P = PLAYERS[player] || PLAYERS.mixreplay; M = MIXERS[mx] || MIXERS.mixreplay; near = "";
-      mw = M.w(count);
+      mw = M.w(count); wings = [];
+      if (M.side) { buildWhole(count, has, waves); box.replaceChildren(table); layout(); return; }
       const order = count >= 4 ? [2, 0, "m", 1, 3] : count === 3 ? [2, 0, "m", 1] : count === 1 ? [0, "m"] : [0, "m", 1];
       table = document.createElement("div"); table.className = `table${P.draw ? "" : " own"}`;
       decks = [];
@@ -362,14 +534,14 @@ const Booth = (() => {
         const el = document.createElement("div");
         table.append(el); el.style.gridArea = k === "m" ? "m" : `d${k}`;
         if (k === "m") {
-          el.className = "desk"; el.innerHTML = `<svg viewBox="0 0 ${mw} ${M.h}" role="img" aria-label="${M.name}">${M.draw(count, has)}</svg>`;
+          el.className = "desk"; el.innerHTML = svgOf(mw, M.h, M.name, M.draw(count, has));
           mixer = collect(el); continue;
         }
         const art = P.draw && P.draw();
         el.className = "deck"; el.dataset.k = k; el.style.setProperty("--dk", DECK(k));
-        el.innerHTML = `<div class="dhead"><b class="dn">${k + 1}</b><span class="dt"><span class="ttl" data-t="full"></span><span class="sub"><span class="st" data-t="state"></span><span data-t="info"></span></span></span></div>` +
-          (art ? `<div class="unit"><svg viewBox="0 0 ${P.w} ${P.h}" role="img" aria-label="${P.name}">${art.svg}</svg>${waves ? "<canvas></canvas>" : ""}</div>`
-            : `<div class="unit">${waves ? "<canvas></canvas>" : ""}<div class="jogbox">${jog(k)}</div><div class="times"><span data-t="time"></span><span data-t="pitch"></span><span data-t="left"></span></div></div>`) + `<div class="tags"></div>`;
+        el.innerHTML = HEADLINE(k) +
+          (art ? `<div class="unit">${svgOf(P.w, P.h, P.name, art.svg)}${waves ? "<canvas></canvas>" : ""}</div>`
+            : `<div class="unit">${waves ? "<canvas></canvas>" : ""}<div class="jogbox">${jog(k)}</div>${TIMES}</div>`) + `<div class="tags"></div>`;
         const c = el.querySelector("canvas");
         if (c && art) { const [x, y, w, h] = art.wave; c.style.cssText = `left:${x / P.w * 100}%;top:${y / P.h * 100}%;width:${w / P.w * 100}%;height:${h / P.h * 100}%`; }
         decks.push({...collect(el), k, canvas: c, unit: el.querySelector(".unit"), disc: el.querySelector(".disc"), ring: el.querySelector(".ring"), prog: el.querySelector(".prog"), tint: el.querySelector(".deckfill"), tags: el.querySelector(".tags"), tag: "", near: true});
@@ -386,6 +558,7 @@ const Booth = (() => {
       if (!W) return;
       table.classList.toggle("stack", !row); if (!row) table.classList.remove("pile");
       const size = (el, w, h) => { el.style.width = `${Math.floor(w)}px`; el.style.height = h == null ? "" : `${Math.floor(h)}px`; };
+      if (M.side) { layoutWhole(W, H, row, size); return; }
       const real = !!P.draw, left = decks.filter((d) => d.k % 2 === 0), right = decks.filter((d) => d.k % 2);
       if (!row) {
         const w = (W - GAP) / 2, m = Math.min(W, 560);
@@ -412,17 +585,39 @@ const Booth = (() => {
         d.root.classList.toggle("tight", w < 250);
       }
     }
+    // La controladora, tan grande como quepa: con las fichas de los decks a los lados o encima. En el móvil, los dos lados
+    // en fila y la mesa debajo.
+    function layoutWhole(W, H, row, size) {
+      const all = (2 * M.side.w + mw) / M.h, [a, b] = wings, CARD = 176, TOP = 104;
+      for (const d of decks) { d.root.style.width = d.root.style.height = ""; d.root.classList.toggle("idle", decks.length > 2 && !d.near); }
+      const beside = Math.min(H, (W - 2 * CARD - 24) / all), above = Math.min(H - TOP, W / all), top = row && above > beside, h = Math.max(beside, above);
+      table.classList.toggle("top", top);
+      if (!row) {
+        const w = W / 2, m = Math.min(W, 300);
+        for (const x of wings) size(x.root, w, w * M.h / M.side.w);
+        size(mixer.root, m, m * M.h / mw); return;
+      }
+      for (const x of wings) size(x.root, h * M.side.w / M.h, h);
+      size(mixer.root, h * mw / M.h, h);
+      table.style.setProperty("--card", `${Math.floor(top ? Math.min(W, Math.max(h * all, 680)) / 2 - 6 : Math.min(340, (W - h * all) / 2 - 12))}px`);
+    }
+    // El deck que se ve en cada lado: el que suena con el fader más alto; si no, el que está en marcha o se usa cerca de aquí
+    function pickSides(s) {
+      const score = (d) => d.audible ? 3 + (d.fader || 0) : d.playing ? 2 : d.near ? 1 : d.title ? .5 : 0;
+      return [0, 1].map((q) => s.pin != null && s.pin % 2 === q ? s.pin : [q, q + 2].filter((k) => s.decks[k]).reduce((best, k) => best == null || score(s.decks[k]) > score(s.decks[best]) ? k : best, null) ?? q);
+    }
     new ResizeObserver(() => { layout(); if (api.onresize) api.onresize(); }).observe(box);
 
     function update(s) {
       const key = s.decks.map((d) => +d.near).join("");
       if (key !== near) { near = key; for (const d of decks) d.near = s.decks[d.k].near; layout(); }
+      if (M.side) sides = pickSides(s);
       const most = (list) => list.map((k) => s.decks[k]).filter(Boolean).reduce((a, d) => d.color != null && (a == null || Math.abs(d.color - .5) > Math.abs(a - .5)) ? d.color : a, null);
       const filt = {filt1: most([0, 2]), filt2: most([1, 3])}, off = (v) => v == null ? 0 : v - .5, OUT = .03;
-      apply(mixer, (k, key2) => k === "" ? (key2 === "fxlevel" ? s.fx.level : filt[key2]) : s.decks[k] ? s.decks[k][key2] : null,
+      apply(mixer, (k, key2) => k === "" ? (key2 === "fxlevel" ? s.fx.level : filt[key2]) : s.decks[deckAt(k)] ? s.decks[deckAt(k)][key2] : null,
         (id) => {
           if (id === "fxon") return s.fx.on;
-          if (id.startsWith("bfx")) return s.fx.on && s.fx.decks.includes(+id.slice(3) + 1);
+          if (id.startsWith("bfx")) return s.fx.on && s.fx.decks.includes(deckAt(id.slice(3)) + 1);
           if (id.startsWith("fsw")) { const d = s.decks[id.slice(3)]; return d && Math.abs(off(d.color)) > OUT; }
           if (id.startsWith("cfx:")) return s.decks.some((d) => (d.colorName || "").toLowerCase().includes(id.slice(4)));
           if (id === "lpf") return s.decks.some((d) => off(d.color) < -OUT);
@@ -434,32 +629,34 @@ const Booth = (() => {
           if (id === "fxname") return (s.fx.name || "").slice(0, 11);
           if (id === "fxbeats") return s.fx.beats;
           if (id === "fxch") return s.fx.name ? s.fx.channel : "";
+          if (id.includes("@")) { const d = s.decks[sides[id.slice(-1)]]; return d && d[id.slice(0, -2)]; }        // pantalla grande: un lado en cada línea
           const [, key2, k] = /^(\D+)(\d)$/.exec(id), d = s.decks[k];
           return key2 === "state" ? (d.fx ? "FX" : d.audible ? T.live : "") : pct(d[key2]);
         },
-        (k) => k === "m" ? s.level : s.decks[k] ? s.decks[k].level : 0);
+        (k) => k === "m" ? s.level : k !== "" && s.decks[deckAt(k)] ? s.decks[deckAt(k)].level : 0);
+      for (const p of mixer.progs || []) p.setAttribute("width", (clamp((s.decks[sides[p.dataset.side]] || {}).progress ?? 0) * p.dataset.w).toFixed(1));
       for (const el of mixer.root.querySelectorAll(".strip")) {
         const d = s.decks[el.dataset.ch];
         el.classList.toggle("on", d.audible); el.classList.toggle("clash", d.clash); el.classList.toggle("bfx", d.fx);
       }
-      for (const u of decks) {
-        const d = s.decks[u.k];
+      for (const u of [...decks, ...wings]) {
+        const k = u.k ?? sides[wings.indexOf(u)], d = s.decks[k] || {tags: "", angle: 0, title: "", bpm: "", time: ""};
         apply(u, () => d.pitch == null ? null : .5 - d.pitch / .2,                              // en un CDJ, hacia abajo va más rápido
           (id) => id === "play" ? d.playing : id === "loop" ? !!d.loop : id === "cue" ? !d.playing && !!d.title : false,
-          (id) => ({title: d.title, full: d.title || (d.playing ? T.unknown : T.empty), info: d.info, bpm: d.bpm, bpm2: d.bpm, time: d.time, left: d.left, deck: String(u.k + 1),
+          (id) => ({title: d.title, full: d.title || (d.playing ? T.unknown : T.empty), info: d.info, bpm: d.bpm, bpm2: d.bpm, time: d.time, left: d.left, deck: String(k + 1),
             pitch: d.pitch == null ? "" : `${d.pitch >= 0 ? "+" : "−"}${Math.abs(d.pitch * 100).toFixed(1)} %`, state: d.audible ? T.live : d.playing ? T.cued : T.stopped})[id],
           () => 0);
         u.root.classList.toggle("on", d.audible); u.root.classList.toggle("playing", d.playing);
-        u.root.querySelector(".ttl").title = d.title;
-        u.disc.setAttribute("transform", `rotate(${d.angle.toFixed(1)})`);
+        const name = u.root.querySelector(".ttl"); if (name) name.title = d.title;
+        if (u.disc) u.disc.setAttribute("transform", `rotate(${d.angle.toFixed(1)})`);
         if (u.ring) u.ring.setAttribute("stroke-dasharray", `${(clamp(d.progress ?? 0) * 100).toFixed(2)} 100`);
         if (u.prog) u.prog.setAttribute("width", (clamp(d.progress ?? 0) * u.prog.dataset.w).toFixed(1));
-        if (u.tint) u.tint.setAttribute("fill", d.playing ? DECK(u.k) : "#8A8A92");
+        if (u.tint) u.tint.setAttribute("fill", d.playing ? DECK(k) : "#8A8A92");
         if (u.canvas) s.drawWave(u.canvas, d);
-        if (u.tag !== d.tags) { u.tag = d.tags; u.tags.innerHTML = d.tags; }
+        if (u.tags && u.tag !== d.tags) { u.tag = d.tags; u.tags.innerHTML = d.tags; }
       }
     }
-    const api = {build, update, layout, onresize: null, parts: () => ({P, M, mw, mixer, decks})};
+    const api = {build, update, layout, onresize: null, parts: () => ({P, M, mw, mixer, decks, wings})};
     return api;
   }
 
@@ -533,18 +730,24 @@ const Booth = (() => {
     }
     if (n.moves) g.restore();
   }
-  // player y mixer: ancho / alto de cada uno (0 = el reproductor MixReplay, que lo dibuja el resumen, o sin mesa)
+  // player y mixer: ancho / alto de cada uno (0 = el reproductor MixReplay, que lo dibuja el resumen, o sin mesa);
+  // whole: el de una controladora entera (0 = no lo es), que se dibuja de una vez con drawWhole
   function painter({count, has, player, mixer}) {
     const b = create(document.createElement("div"));
     b.build({count, has, waves: false, player, mixer: mixer || "mixreplay"});
-    const {P, M, mw, mixer: desk, decks} = b.parts(), at = (g, x, y, s, draw) => { g.save(); g.translate(x, y); g.scale(s, s); draw(); g.restore(); };
+    const {P, M, mw, mixer: desk, decks, wings} = b.parts(), at = (g, x, y, s, draw) => { g.save(); g.translate(x, y); g.scale(s, s); draw(); g.restore(); };
     const piece = (g, x, y, s, W, H, draw) => at(g, x, y, s, () => { view = {base: g.getTransform(), s, w: Math.ceil(W * s), h: Math.ceil(H * s)}; draw(); });
-    const table = mixer && compile(desk.root.querySelector("svg")), units = P.draw ? decks.map((d) => [d.k, compile(d.root.querySelector(".unit svg"))]) : [], wave = P.draw && P.draw().wave;
+    const table = mixer && compile(desk.root.querySelector("svg")), sides = wings.map((x) => [x.root, compile(x.root.querySelector("svg"))]), units = P.draw && !M.side ? decks.map((d) => [d.k, compile(d.root.querySelector(".unit svg"))]) : [], wave = P.draw && P.draw().wave;
     let state = null;
     return {
-      player: P.draw ? P.w / P.h : 0, mixer: mixer ? mw / M.h : 0,
+      player: P.draw ? P.w / P.h : 0, mixer: mixer ? mw / M.h : 0, whole: M.side ? (2 * M.side.w + mw) / M.h : 0,
       update(s) { state = s; b.update(s); },
       drawMixer(g, x, y, h) { piece(g, x, y, h / M.h, mw, M.h, () => paint(g, table)); },
+      drawWhole(g, x, y, h) {
+        const s = h / M.h, w = M.side.w;
+        sides.forEach(([el, n], i) => piece(g, x + i * (w + mw) * s, y, s, w, M.h, () => faded(g, el.classList.contains("playing") ? 1 : .62, (q) => paint(q, n))));
+        piece(g, x + w * s, y, s, mw, M.h, () => paint(g, table));
+      },
       drawPlayer(g, k, x, y, h) {
         const s = h / P.h, d = state.decks[k];
         piece(g, x, y, s, P.w, P.h, () => faded(g, d.playing ? 1 : .62, (q) => {
@@ -558,5 +761,5 @@ const Booth = (() => {
       },
     };
   }
-  return {create, painter, PLAYERS, MIXERS};
+  return {create, painter, match, PLAYERS, MIXERS};
 })();

@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import logging
 import random
+import threading
 from typing import Callable
 
 from .config import AppConfig, SessionConfig
+from .devices import detect_controllers
 from .events import LiveEvent, TrackLoaded
 from .history import SessionRecorder
 from .library.anlz import BeatGridCache
@@ -74,7 +76,7 @@ class PracticeController:
         if self._review is None:
             self._review = ReviewServer(self.cfg.resolve_path(self.cfg.history.dir),
                                         port=self.cfg.audio.review_http_port,
-                                        language=self.cfg.ui.language)
+                                        language=self.cfg.ui.language, equipment=self.cfg.ui.controller)
             self._review.start()
         return self._review.url
 
@@ -145,6 +147,8 @@ class PracticeController:
         self.recorder.settings = settings
         extra = {"crossfader_enabled": self.cfg.mixer.crossfader_enabled}
         stem = self.recorder.start(self.source_label, extra)
+        # Preguntar a Windows qué hay conectado tarda un par de segundos: aparte, sin retrasar la grabación
+        threading.Thread(target=lambda: self.recorder.set_gear(detect_controllers()), name="gear", daemon=True).start()
         self.audio = None
         if self.cfg.audio.enabled:
             from .audio import AudioRecorder, extension

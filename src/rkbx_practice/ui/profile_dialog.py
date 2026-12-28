@@ -294,6 +294,20 @@ def remember_music(cfg, music: str) -> None:
         log.warning("No se pudo guardar el estilo de música", exc_info=True)
 
 
+def remember_controller(cfg, name: str) -> None:
+    """La controladora del perfil, también en el PC: la página de revisión enseña ese equipo."""
+    if not name or name == cfg.ui.controller:
+        return
+    cfg.ui.controller = name
+    if cfg.source_path is None:
+        return
+    try:
+        from ..config import save_value
+        save_value(cfg.source_path, ["ui", "controller"], name)
+    except Exception:  # noqa: BLE001
+        log.warning("No se pudo guardar la controladora", exc_info=True)
+
+
 def needs_profile(account: dict | None) -> bool:
     return isinstance(account, dict) and bool(account) and not account.get("profile")
 
@@ -319,6 +333,7 @@ def ask_profile(cfg, parent=None, detector=None, software_detector=None) -> dict
             log.exception("No se pudo guardar el número de decks")
     remember_software(cfg, prof.get("software", ""))
     remember_music(cfg, prof.get("music", ""))
+    remember_controller(cfg, prof.get("controller", ""))
 
     def send():
         try:

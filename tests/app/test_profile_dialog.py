@@ -43,3 +43,14 @@ def test_profile_without_software_detection(app):
     assert not dlg.ok_btn.isEnabled()                                  # falta el programa
     dlg._software_button("mixxx").setChecked(True)
     assert dlg.ok_btn.isEnabled() and dlg.result_profile()["software"] == "mixxx"
+
+
+def test_the_controller_is_kept_on_this_pc(tmp_path):
+    from rkbx_practice.config import AppConfig, load_config
+    from rkbx_practice.ui.profile_dialog import remember_controller
+    path = tmp_path / "config.json"
+    path.write_text("{}", encoding="utf-8")
+    cfg = load_config(path)
+    remember_controller(cfg, "DDJ-FLX4")
+    assert cfg.ui.controller == "DDJ-FLX4" and load_config(path).ui.controller == "DDJ-FLX4"
+    remember_controller(AppConfig(), "")                             # sin nada que guardar

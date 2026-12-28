@@ -336,6 +336,20 @@ def test_shared_session_is_public(share_env):
     assert anyone.get("/s/no-existe/").status_code == 404
 
 
+def test_shared_session_tells_the_equipment_but_nothing_written_by_hand(share_env):
+    """La revisión dibuja la mesa del DJ, también en el enlace público: solo salen modelos conocidos, nunca lo que escribió."""
+    s, app, c, sent, sid = share_env
+    url = share_link(c, sid)["url"].replace("http://testserver", "")
+    seen = lambda: {k: TestClient(app).get(f"{url}api/session/{sid}").json()[k] for k in ("gear", "equipment")}
+    assert seen() == {"gear": [], "equipment": ""}
+    with app.state.sessionmaker() as db:
+        db.query(User).one().profile = {"controller": "la DDJ-FLX4 de Marta Ruiz"}
+        cs = db.query(CloudSession).filter(CloudSession.id == sid).one()
+        cs.data = json.dumps({**json.loads(cs.data or "{}"), "gear": ["Altavoces de Marta (DDJ-FLX6)", "Micro de Marta"]})
+        db.commit()
+    assert seen() == {"gear": ["DDJ-FLX6"], "equipment": "DDJ-FLX4"}
+
+
 def test_public_json_hides_pc_paths():
     """Las rutas del PC llevan el nombre de usuario de Windows: en público van como un código estable."""
     a = "C:\\Users\\Marta\\Pioneer\\USBANLZ\\1\\ANLZ0000.DAT"

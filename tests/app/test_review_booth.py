@@ -15,9 +15,10 @@ STEM = "session-20261227-210000"
 START = "2026-12-27T21:00:"
 PLAYERS = ["mixreplay", "nxs2", "cdj3000", "sc6000"]
 MIXERS = ["mixreplay", "a9", "v10", "x96", "x92"]
+RIGS = {"flx4": 2, "d400": 2, "flx6": 4, "flx10": 4, "d1000": 4, "sb3": 2, "rev1": 2, "rev7": 2, "rx3": 2, "xz": 4, "az": 4, "opus": 4}  # canales
 
 
-def _session(folder, decks, sound=False):
+def _session(folder, decks, sound=False, **extra):
     """40 s: suenan los decks 1 y 2; el fader del 1 sube, su LOW baja y su COLOR gira; Beat FX en el canal 1."""
     path = "/pioneer/usbanlz/p1/anlz0000.dat"
     cols = ["t"] + [f"d{n}_{k}" for n in range(1, decks + 1) for k in ("fader", "high", "mid", "low", "gain", "color", "playing", "pos", "bpm")]
@@ -31,7 +32,7 @@ def _session(folder, decks, sound=False):
         "version": 3, "started_at": START + "00", "decks": decks, "columns": cols + ["fx_on", "fx_level"], "samples": rows,
         "waves": {path: {"per_s": 50, "low": band, "mid": band, "high": band, "source": "PWV7", "v": 2}}}), encoding="utf-8")
     track = {"artist": "DJ", "bpm": 120, "camelot": "8A", "at": START + "00", "anlz_path": path}
-    (folder / f"{STEM}.json").write_text(json.dumps({
+    (folder / f"{STEM}.json").write_text(json.dumps({**extra,
         "started_at": START + "00", "ended_at": START + "40", "name": "Mesa", "source": None, "mixer_file": f"{STEM}.mix.json",
         "tracks": [{**track, "id": str(n), "title": f"Tema {n}", "deck": n} for n in (1, 2)],
         "transitions": [], "fader_cuts": [], "bass_swaps": [], "loops": [], "color_fx": [],
@@ -61,8 +62,9 @@ def pages(tmp_path):
             srv.stop()
             pytest.skip("sin navegador")
 
-        def open_(decks=4, width=1366, height=650, summary=False):
-            _session(tmp_path, decks, summary)
+        def open_(decks=4, width=1366, height=650, summary=False, equipment="", **extra):
+            srv._httpd.RequestHandlerClass.equipment = equipment
+            _session(tmp_path, decks, summary, **extra)
             page = b.new_context(viewport={"width": width, "height": height}, reduced_motion="reduce").new_page()
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.route("**/fonts.googleapis.com/**", lambda r: r.abort())
@@ -84,7 +86,7 @@ def pages(tmp_path):
 OUTSIDE = """() => {
   const R = (e) => e.getBoundingClientRect(), box = R(document.getElementById('booth')), bad = [];
   const inside = (e, b, n) => { const r = R(e); if (r.left < b.left - 2 || r.right > b.right + 2 || r.top < b.top - 2 || r.bottom > b.bottom + 2) bad.push([n, [r.left, r.top, r.right, r.bottom].map(Math.round), [b.left, b.top, b.right, b.bottom].map(Math.round)]); };
-  const pieces = [...document.querySelectorAll('#booth .deck, #booth .desk')];
+  const pieces = [...document.querySelectorAll('#booth .deck, #booth .desk, #booth .wing')];
   pieces.forEach((p) => { inside(p, box, p.className); p.querySelectorAll('svg').forEach((s) => s.querySelectorAll('.kn, .fd, text').forEach((x) => inside(x, R(s), x.textContent.trim() || x.dataset.key))); });
   for (let i = 0; i < pieces.length; i++) for (let j = i + 1; j < pieces.length; j++) {
     const a = R(pieces[i]), b = R(pieces[j]);
@@ -107,6 +109,12 @@ def test_every_skin_fits_at_a_glance(pages, decks):
             page.wait_for_timeout(400)                                     # los reproductores cambian de ancho poco a poco
             assert page.evaluate(OUTSIDE) == [], (size, player, mixer)
             assert page.locator("#booth .deck").count() == decks
+        for rig, channels in RIGS.items():                                 # una controladora: los dos lados y la mesa, de una pieza
+            page.select_option("#gearMixer", rig)
+            page.wait_for_timeout(60)
+            assert page.evaluate(OUTSIDE) == [], (size, rig)
+            assert page.locator("#booth .deck").count() == decks and page.locator("#booth .wing").count() == 2
+            assert page.locator("#booth .desk .fd").count() == channels and page.locator("#gearPlayer").is_hidden()
         page.context.close()
 
 
@@ -114,7 +122,7 @@ def test_the_controls_follow_the_session(pages):
     page = pages(2)
     knob = "([k, key]) => { const n = document.querySelector(`#booth .desk .kn[data-k='${k}'][data-key='${key}']`); return [n.querySelector('.ptr').getAttribute('transform'), n.querySelector('title').textContent]; }"
     cap = "() => document.querySelector(\"#booth .desk .fd[data-k='0'] .cap\").getAttribute('transform')"
-    for mixer in MIXERS:
+    for mixer in [*MIXERS, *RIGS]:
         page.select_option("#gearMixer", mixer)
         page.evaluate("seek(20, false)")
         assert page.evaluate(knob, ["0", "low"])[0] == "rotate(0)", mixer                # LOW a la mitad
@@ -139,7 +147,8 @@ def test_the_choice_is_remembered_and_mixreplay_is_the_default(pages):
     page = pages(2)
     assert [page.input_value("#gearPlayer"), page.input_value("#gearMixer")] == ["mixreplay", "mixreplay"]
     assert page.eval_on_selector_all("#gearPlayer option", "l => l.map(o => o.value)") == PLAYERS
-    assert page.eval_on_selector_all("#gearMixer option", "l => l.map(o => o.value)") == MIXERS
+    assert page.eval_on_selector_all("#gearMixer option", "l => l.map(o => o.value)") == ["mine", *MIXERS, *RIGS]
+    assert page.eval_on_selector("#gearMixer option[value=mine]", "o => o.disabled && o.hidden")      # no se sabe qué usa
     page.select_option("#gearPlayer", "cdj3000")
     page.select_option("#gearMixer", "x96")
     page.reload()
@@ -148,7 +157,7 @@ def test_the_choice_is_remembered_and_mixreplay_is_the_default(pages):
     assert page.locator("#booth svg[aria-label='Xone:96']").count() == 1
     assert page.locator("#booth svg[aria-label='CDJ-3000']").count() == 2
     # Algo guardado que ya no existe no deja la página sin mesa
-    page.evaluate("localStorage.setItem('mixreplay.gear', '{\"player\": \"nada\", \"mixer\": 3}')")
+    page.evaluate("localStorage.setItem('mixreplay.equipment', '{\"player\": \"nada\", \"mixer\": 3}')")
     page.reload()
     page.wait_for_function("LOADED !== null")
     assert page.input_value("#gearMixer") == "mixreplay" and page.locator("#booth .desk .strip").count() == 2
@@ -179,7 +188,7 @@ COMPARE = """async ([png, box, what]) => {
   const w = im.width, h = im.height, make = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', {willReadFrequently: true}); g.fillStyle = '#0D0D0F'; g.fillRect(0, 0, w, h); return g; };
   const a = make(), b = make(), p = Booth.painter({count: MIX.decks, has: MIX.has, ...GEAR});
   a.drawImage(im, 0, 0); p.update(mixState(20));
-  if (what === 'desk') p.drawMixer(b, box.dx, box.dy, box.h); else p.drawPlayer(b, 0, box.dx, box.dy, box.h);
+  if (what === 'rig') p.drawWhole(b, box.dx, box.dy, box.h); else if (what === 'desk') p.drawMixer(b, box.dx, box.dy, box.h); else p.drawPlayer(b, 0, box.dx, box.dy, box.h);
   // A un cuarto de tamaño: el suavizado de las letras, que no es igual, deja de contar
   const small = (g) => { const c = document.createElement('canvas'); c.width = w >> 2; c.height = h >> 2; const q = c.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(g.canvas, 0, 0, c.width, c.height); return q.getImageData(0, 0, c.width, c.height).data; };
   const x = small(a), y = small(b);
@@ -204,7 +213,19 @@ def test_the_video_draws_the_same_equipment_as_the_page(pages):
             png = page.screenshot(clip={"x": x, "y": y, "width": int(r["width"]), "height": int(r["height"])})
             box = {"dx": r["x"] - x, "dy": r["y"] - y, "h": r["height"]}
             worst[mixer if what == "desk" else player] = page.evaluate(COMPARE, [base64.b64encode(png).decode(), box, what])
-    assert len(worst) == 8 and all(mean < 2.5 and off < .02 for mean, off in worst.values()), worst
+    for rig in RIGS:
+        page.select_option("#gearMixer", rig)
+        page.evaluate("seek(20, false)")
+        side, mix = page.evaluate("m => [Booth.MIXERS[m].side.w, document.querySelector('#booth .desk svg').viewBox.baseVal.width]", rig)
+        # Pieza a pieza: la página redondea el ancho de cada una a píxeles enteros y el vídeo no
+        for n, (css, left) in enumerate(((".wing.w0", 0), (".desk", side), (".wing.w1", side + mix))):
+            r = page.locator(f"#booth {css} svg").first.bounding_box()
+            x, y = int(r["x"]), int(r["y"])
+            png = page.screenshot(clip={"x": x, "y": y, "width": int(r["width"]), "height": int(r["height"])})
+            scale = min(r["height"] / 400, r["width"] / (mix if n == 1 else side))
+            box = {"dx": r["x"] - x - left * scale, "dy": r["y"] - y + (r["height"] - 400 * scale) / 2, "h": 400 * scale}
+            worst[f"{rig} {n}"] = page.evaluate(COMPARE, [base64.b64encode(png).decode(), box, "rig"])
+    assert len(worst) == 8 + 3 * len(RIGS) and all(mean < 2.5 and off < .02 for mean, off in worst.values()), worst
 
 
 def test_the_summary_video_uses_the_chosen_equipment(pages):
@@ -218,7 +239,7 @@ def test_the_summary_video_uses_the_chosen_equipment(pages):
     shot = "document.getElementById('sumCanvas').toDataURL()"
     assert page.evaluate(chosen) == ["mixreplay", ""]                                   # el plato de siempre
     assert page.eval_on_selector_all("#sumPlayer option", "l => l.map(o => o.value)") == PLAYERS
-    assert page.eval_on_selector_all("#sumMixer option", "l => l.map(o => o.value)") == ["", *MIXERS]
+    assert page.eval_on_selector_all("#sumMixer option", "l => l.map(o => o.value)") == ["", *MIXERS, *RIGS]
     for shape in ("story", "square", "wide"):
         page.check(f"[name=sumShape][value={shape}]", force=True)
         seen = set()
@@ -227,13 +248,68 @@ def test_the_summary_video_uses_the_chosen_equipment(pages):
             page.select_option("#sumMixer", mixer)
             seen.add(page.evaluate(shot))
         assert len(seen) == 10, shape                                                   # cada equipo cambia el vídeo
+        for rig in RIGS:
+            page.select_option("#sumMixer", rig)
+            assert page.locator("#sumPlayer").is_hidden()
+            seen.add(page.evaluate(shot))
+        assert len(seen) == 10 + len(RIGS), shape
+        page.select_option("#sumMixer", "x92")
     # Se recuerda para el siguiente resumen, sin cambiar el de la página
     again()
     assert page.evaluate(chosen) == ["cdj3000", "x92"] and page.input_value("#gearMixer") == "mixreplay"
     # Sin elegir nada para el vídeo, el equipo de la página
-    page.evaluate("localStorage.removeItem('mixreplay.gear.video'); localStorage.setItem('mixreplay.gear', JSON.stringify({player: 'sc6000', mixer: 'a9'}))")
+    page.evaluate("localStorage.removeItem('mixreplay.equipment.video'); localStorage.setItem('mixreplay.equipment', JSON.stringify({player: 'sc6000', mixer: 'a9'}))")
     again()
     assert page.evaluate(chosen) == ["sc6000", "a9"]
+
+
+SHOWN = "[GEAR.player, GEAR.mixer, document.getElementById('gearMixer').selectedOptions[0].text]"
+
+
+@pytest.mark.parametrize("equipment, extra, player, mixer, text", [
+    ("", {"gear": ["DDJ-FLX4", "2 - DDJ-FLX4 [0]"]}, "mixreplay", "flx4", "Equipo del DJ: DDJ-FLX4"),       # conectada al grabar
+    ("DDJ-400", {"gear": ["Altavoces (DDJ-FLX6)"]}, "mixreplay", "flx6", "Equipo del DJ: DDJ-FLX6"),       # manda lo que usó esa vez
+    ("Pioneer DJ DDJ-400", {}, "mixreplay", "d400", "Equipo del DJ: DDJ-400"),                             # la del perfil
+    ("CDJ XDJ DJM", {}, "cdj3000", "a9", "Equipo del DJ: DJM-A9"),
+    ("Allen & Heath Xone:96", {}, "mixreplay", "x96", "Equipo del DJ: Xone:96"),
+    ("Hercules", {"gear": []}, "mixreplay", "mixreplay", "MixReplay"),                                     # sin dibujo suyo
+])
+def test_the_page_wears_the_equipment_of_the_dj(pages, equipment, extra, player, mixer, text):
+    page = pages(2, equipment=equipment, **extra)
+    assert page.evaluate(SHOWN) == [player, mixer, text]
+
+
+def test_what_the_user_chooses_wins_until_they_go_back(pages):
+    page = pages(2, equipment="DDJ-FLX4")
+    page.select_option("#gearMixer", "v10")
+    page.reload()
+    page.wait_for_function("LOADED !== null")
+    assert page.evaluate(SHOWN) == ["mixreplay", "v10", "DJM-V10"]
+    page.select_option("#gearMixer", "mine")
+    page.reload()
+    page.wait_for_function("LOADED !== null")
+    assert page.evaluate(SHOWN)[1] == "flx4"
+
+
+def test_every_controller_of_the_profile_is_recognised(pages):
+    from rkbx_practice.devices import COMMON_CONTROLLERS
+    page = pages(2)
+    known = page.evaluate("l => l.map(n => { const g = Booth.match([n]); return g && g.mixer; })", COMMON_CONTROLLERS)
+    assert [c for c, m in zip(COMMON_CONTROLLERS, known) if m is None] == ["Numark", "Hercules", "Otra"]
+    assert {m for m in known if m} == {*MIXERS[1:], *RIGS}
+
+
+def test_a_two_channel_controller_shows_the_deck_in_use(pages):
+    """Con 4 decks en el programa, una DDJ-FLX4 enseña a cada lado el que suena: aquí, a la izquierda, el 3."""
+    page = pages(4)
+    page.select_option("#gearMixer", "flx4")
+    middle = "[...document.querySelectorAll('#booth .wing [data-t=deck]')].map(e => e.textContent)"
+    assert page.evaluate(middle) == ["1", "2"]
+    page.evaluate("for (const r of MIX.rows) { Object.assign(r.d[2], r.d[0], {low: 1}); r.d[0] = {...r.d[0], playing: false, fader: 0}; } draw()")
+    assert page.evaluate(middle) == ["3", "2"]
+    knob = page.locator("#booth .desk .kn[data-k='0'][data-key='low']")
+    assert knob.locator("title").text_content() == "Deck 3 · LOW 100 %"
+    assert page.locator("#booth .deck").count() == 4 and page.locator("#booth .deck.idle[data-k='3']").count() == 1
 
 
 def test_booth_texts_have_both_languages():

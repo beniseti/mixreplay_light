@@ -408,6 +408,16 @@ def delete_session(s: Settings, db: Session, storage: Storage, user: User, cs: C
     db.commit()
 
 
+_MODEL = re.compile(r"\b(?:(?:DDJ|XDJ|CDJ|DJM)(?:[- ]?[A-Z]{0,4}\d[A-Z0-9]*|-[A-Z]{2})?|Opus[- ]?Quad|SC\d{4}|Xone[: ]?\d{2})\b", re.I)
+
+
+def equipment_of(user: User | None) -> str:
+    """Controladora o mesa del perfil del dueño, para dibujarla en la revisión. Solo los modelos que se reconocen:
+    el resto lo ha escrito el usuario a mano y esto también se ve en los enlaces públicos."""
+    profile = user.profile if user is not None and isinstance(user.profile, dict) else {}
+    return " ".join(_MODEL.findall(str(profile.get("controller") or "")))
+
+
 def session_json_for_review(cs: CloudSession) -> dict:
     """JSON de la sesión tal como lo espera la página de revisión (nombres de archivo genéricos)."""
     data = json.loads(cs.data or "{}")
@@ -421,6 +431,8 @@ def session_json_for_review(cs: CloudSession) -> dict:
     data["mixer_file"] = "mixer" if "mixer" in files else None
     for k in ("tracks", "transitions", "fader_cuts", "bass_swaps"):
         data.setdefault(k, [])
+    data["gear"] = [m for name in (data.get("gear") if isinstance(data.get("gear"), list) else []) for m in _MODEL.findall(str(name))]     # lo conectado al grabar
+    data["equipment"] = equipment_of(cs.user)
     return data
 
 

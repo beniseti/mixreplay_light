@@ -106,6 +106,7 @@ hiciste, aquí se ajusta.
 | `language` | `"es"` | `"es"` o `"en"`. Menú Idioma |
 | `module` | `"all"` | Qué abre: `"all"` (pestañas), `"practice"` (solo práctica) o `"lights"` (solo luces) |
 | `light_view` | `false` | Abre el panel lateral con las luces. Luces → Ver luces en la ventana |
+| `controller` | `""` | Tu controladora o mesa, la que dijiste la primera vez (por ejemplo `"DDJ-FLX4"`). La revisión de una sesión enseña ese equipo cuando la sesión no guardó cuál había conectado. **`""`**: el dibujo de MixReplay |
 | `splash` | `true` | Animación de arranque. **`false`**: abre directamente |
 | `setup_check` | `""` | Tutorial «Comprobar mi equipo» que sale una vez al abrir la app instalada: `"done"` (hecho) o `"later"` (lo dejaste). **`""`**: vuelve a salir. También está en Ayuda |
 

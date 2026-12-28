@@ -85,6 +85,7 @@ class _Handler(BaseHTTPRequestHandler):
     server_version = "rkbx-review"
     history_dir: Path = Path("history")
     language: str = "es"
+    equipment: str = ""
 
     def log_message(self, fmt, *args):  # noqa: D401 - silencio en consola
         log.debug("review: " + fmt, *args)
@@ -198,7 +199,7 @@ class _Handler(BaseHTTPRequestHandler):
                 self._json(session_list(self.history_dir))
             elif len(parts) == 3 and parts[:2] == ["api", "session"]:
                 found = self._session(parts[2])
-                self._json(found[1]) if found else self._json({"error": "no existe"}, 404)
+                self._json({**found[1], "equipment": self.equipment}) if found else self._json({"error": "no existe"}, 404)
             elif len(parts) == 2 and parts[0] == "audio":
                 p = self._file_for(parts[1], "file")
                 if p is None:
@@ -238,9 +239,10 @@ class _QuietServer(ThreadingHTTPServer):
 
 class ReviewServer:
     def __init__(self, history_dir: str | Path, host: str = "127.0.0.1", port: int = 8766,
-                 language: str = "es"):
+                 language: str = "es", equipment: str = ""):
         self.history_dir = Path(history_dir)
         self.language = language
+        self.equipment = equipment      # controladora o mesa del usuario, para las sesiones que no la llevan
         self.host, self.port = host, port
         self._httpd: ThreadingHTTPServer | None = None
         self.external = False     # el puerto ya lo usaba otra copia de la app: se usa esa
@@ -250,7 +252,8 @@ class ReviewServer:
         return f"http://{self.host}:{self.port}/"
 
     def start(self) -> None:
-        handler = type("Handler", (_Handler,), {"history_dir": self.history_dir, "language": self.language})
+        handler = type("Handler", (_Handler,), {"history_dir": self.history_dir, "language": self.language,
+                                               "equipment": self.equipment})
         try:
             self._httpd = _QuietServer((self.host, self.port), handler)
         except OSError:

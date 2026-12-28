@@ -54,6 +54,12 @@ class SessionRecorder:
             stem = f"{base}-{n}"
         return stem
 
+    def set_gear(self, names: list[str] | None) -> None:
+        """Controladoras y mesas conectadas al grabar: la revisión enseña ese equipo."""
+        with self._lock:
+            if self._data is not None and names:
+                self._data["gear"] = list(names)[:6]
+
     @property
     def recording(self) -> bool:
         return self._data is not None

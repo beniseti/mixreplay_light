@@ -290,7 +290,7 @@ def cmd_history_review(cfg, args) -> int:
     import webbrowser
     from .review import ReviewServer
     srv = ReviewServer(cfg.resolve_path(cfg.history.dir), port=args.port or cfg.audio.review_http_port,
-                       language=cfg.ui.language)
+                       language=cfg.ui.language, equipment=cfg.ui.controller)
     srv.start()
     url = srv.url + (f"?s={Path(args.session).stem}" if args.session else "")
     if srv.external:
