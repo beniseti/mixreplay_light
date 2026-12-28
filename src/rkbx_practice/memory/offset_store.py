@@ -335,12 +335,13 @@ def _same_series_files(cfg, version: str) -> list[dict]:
 
 
 def add_named_fields(cfg, table: OffsetTable, version: str | None) -> OffsetTable:
-    """Completa la tabla con los datos que se buscan por el nombre de su clase (EQ, TRIM, COLOR) y que no lleva:
+    """Completa la tabla con los datos que se buscan por el nombre de su clase (`FieldSpec.named`) y que no lleva:
     calibrar en una versión nueva solo lo que falta no debe quitar lo que ya se leía con la cercana."""
     v = normalize_version(version)
     if v is None:
         return table
     decks = {n: dict(fields) for n, fields in table.decks.items()}
+    globals_ = dict(table.globals)
     for data in _same_series_files(cfg, v):
         try:
             other = OffsetTable.from_dict(data)
@@ -348,9 +349,12 @@ def add_named_fields(cfg, table: OffsetTable, version: str | None) -> OffsetTabl
             continue
         for n, fields in decks.items():
             for name, spec in other.deck_fields(n).items():
-                if spec.class_name:
-                    fields.setdefault(name, spec)
-    return replace(table, decks=decks)
+                if spec.named:
+                    fields.setdefault(name, spec.named)
+        for name, spec in other.globals.items():
+            if spec.named:
+                globals_.setdefault(name, spec.named)
+    return replace(table, decks=decks, globals=globals_)
 
 
 def find_controls(cfg, table: OffsetTable, version: str | None) -> dict | None:

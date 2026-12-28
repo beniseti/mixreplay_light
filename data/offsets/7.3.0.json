@@ -42,7 +42,20 @@
           "0x3f0"
         ],
         "type": "ptr_utf8",
-        "max_len": 512
+        "max_len": 512,
+        "by_class": {
+          "vtable": "0x3A88E40",
+          "class": {
+            "name": "LoadedContentsManager@browse",
+            "base": "0x0"
+          },
+          "chain": [
+            "0x8",
+            "0x3f0"
+          ],
+          "type": "ptr_utf8",
+          "max_len": 512
+        }
       },
       "bpm": {
         "chain": [
@@ -77,7 +90,26 @@
           0.0,
           1.0
         ],
-        "_note": "fader de Rekordbox del deck (objeto de canal): sigue a controladora y raton"
+        "_note": "fader de Rekordbox del deck (objeto de canal): sigue a controladora y raton",
+        "by_class": {
+          "vtable": "0x3BC8498",
+          "class": {
+            "name": "ChannelFaderComp",
+            "base": "0x200"
+          },
+          "vtable_match": {
+            "at": "0x30",
+            "value": 0
+          },
+          "chain": [
+            "0x38"
+          ],
+          "type": "f64",
+          "map": [
+            0.0,
+            1.0
+          ]
+        }
       },
       "eq_low": {
         "vtable": "0x3BC7E10",
@@ -172,7 +204,20 @@
           "0x3f0"
         ],
         "type": "ptr_utf8",
-        "max_len": 512
+        "max_len": 512,
+        "by_class": {
+          "vtable": "0x3A88E40",
+          "class": {
+            "name": "LoadedContentsManager@browse",
+            "base": "0x0"
+          },
+          "chain": [
+            "0x10",
+            "0x3f0"
+          ],
+          "type": "ptr_utf8",
+          "max_len": 512
+        }
       },
       "bpm": {
         "chain": [
@@ -207,7 +252,26 @@
           0.0,
           1.0
         ],
-        "_note": "fader de Rekordbox del deck (objeto de canal): sigue a controladora y raton"
+        "_note": "fader de Rekordbox del deck (objeto de canal): sigue a controladora y raton",
+        "by_class": {
+          "vtable": "0x3BC8498",
+          "class": {
+            "name": "ChannelFaderComp",
+            "base": "0x200"
+          },
+          "vtable_match": {
+            "at": "0x30",
+            "value": 1
+          },
+          "chain": [
+            "0x38"
+          ],
+          "type": "f64",
+          "map": [
+            0.0,
+            1.0
+          ]
+        }
       },
       "eq_low": {
         "vtable": "0x3BC7E10",
@@ -322,7 +386,20 @@
           "0x3f0"
         ],
         "type": "ptr_utf8",
-        "max_len": 512
+        "max_len": 512,
+        "by_class": {
+          "vtable": "0x3A88E40",
+          "class": {
+            "name": "LoadedContentsManager@browse",
+            "base": "0x0"
+          },
+          "chain": [
+            "0x18",
+            "0x3f0"
+          ],
+          "type": "ptr_utf8",
+          "max_len": 512
+        }
       },
       "bpm": {
         "chain": [
@@ -357,7 +434,26 @@
           0.0,
           1.0
         ],
-        "_note": "fader de Rekordbox del deck (objeto de canal): sigue a controladora y raton"
+        "_note": "fader de Rekordbox del deck (objeto de canal): sigue a controladora y raton",
+        "by_class": {
+          "vtable": "0x3BC8498",
+          "class": {
+            "name": "ChannelFaderComp",
+            "base": "0x200"
+          },
+          "vtable_match": {
+            "at": "0x30",
+            "value": 2
+          },
+          "chain": [
+            "0x38"
+          ],
+          "type": "f64",
+          "map": [
+            0.0,
+            1.0
+          ]
+        }
       },
       "eq_low": {
         "vtable": "0x3BC7E10",
@@ -464,7 +560,20 @@
           "0x3f0"
         ],
         "type": "ptr_utf8",
-        "max_len": 512
+        "max_len": 512,
+        "by_class": {
+          "vtable": "0x3A88E40",
+          "class": {
+            "name": "LoadedContentsManager@browse",
+            "base": "0x0"
+          },
+          "chain": [
+            "0x20",
+            "0x3f0"
+          ],
+          "type": "ptr_utf8",
+          "max_len": 512
+        }
       },
       "bpm": {
         "chain": [
@@ -499,7 +608,26 @@
           0.0,
           1.0
         ],
-        "_note": "fader de Rekordbox del deck (objeto de canal): sigue a controladora y raton"
+        "_note": "fader de Rekordbox del deck (objeto de canal): sigue a controladora y raton",
+        "by_class": {
+          "vtable": "0x3BC8498",
+          "class": {
+            "name": "ChannelFaderComp",
+            "base": "0x200"
+          },
+          "vtable_match": {
+            "at": "0x30",
+            "value": 3
+          },
+          "chain": [
+            "0x38"
+          ],
+          "type": "f64",
+          "map": [
+            0.0,
+            1.0
+          ]
+        }
       },
       "eq_low": {
         "vtable": "0x3BC7E10",
@@ -601,9 +729,17 @@
   },
   "global": {
     "crossfader": {
-      "vtable": "0x5912F20",
+      "vtable": "0x59EDE80",
+      "class": {
+        "name": "CrossFaderVolumeControl",
+        "base": "0x0"
+      },
+      "vtable_match": {
+        "at": "0x1c",
+        "value": 1
+      },
       "chain": [
-        "0x8"
+        "0x30"
       ],
       "type": "f32",
       "map": [
@@ -666,6 +802,6 @@
   },
   "_source": "calibrated",
   "_note_color_fx": "COLOR por vtable (módulo+0x3B43338, objeto único); sin comprobar tras reiniciar",
-  "_note_crossfader": "Crossfader por vtable (módulo+0x5912F20, 4 objetos con el mismo valor 0..1023); aguanta reinicio",
+  "_note_crossfader": "Crossfader por clase (CrossFaderVolumeControl, uno por deck con el mismo valor 0..1023; +0x1c = deck-1)",
   "_note_fx_on": "DDJ-FLX4: el ON del Beat FX va por canal (fx_on de cada deck); el antiguo beat_fx_on global era el del canal 1"
 }

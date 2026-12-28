@@ -61,7 +61,8 @@ class MemorySource:
                 f"No hay offsets para Rekordbox {self.version or '(versión desconocida)'} (ni descargados "
                 "ni con firmas). Biblioteca y sesiones disponibles; sin detección en vivo. Puedes "
                 "calibrarlo en Opciones → Calibrar o probar el programa de DJ…")
-        table = add_named_fields(self.cfg, found.table, self.version)
+        other_version = found.source == "nearby"
+        table = add_named_fields(self.cfg, found.table.by_class() if other_version else found.table, self.version)
         if table.pointer_size != self._proc.access.pointer_size:
             self._reader = None
             return ConnectionStatus(ConnectionMode.LIMITED, self.version,
@@ -69,6 +70,8 @@ class MemorySource:
         self._reader = DeckReader(self._proc.access, table, self.cfg.rekordbox.decks,
                                   self.cfg.mixer.crossfader_enabled,
                                   disable_after=self.cfg.rekordbox.disable_field_after)
+        if other_version:
+            self._reader.wait_objects()
         layout = ControlsLayout.from_dict(find_controls(self.cfg, table, self.version))
         self._controls = ControlReader(self._proc.access, layout) if layout else None
         self._named = NamedDeckData(trust_table=found.source in ("local", "download"))

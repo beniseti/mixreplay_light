@@ -53,7 +53,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 log = logging.getLogger(__name__)
@@ -112,6 +112,9 @@ class FieldSpec:
     # su dirección es otra, se busca por el nombre (memory/rtti.py)
     class_name: str = ""
     class_base: int = 0
+    # El mismo dato, por el nombre de su clase (``"by_class": {…}``): se usa si la tabla es de otra versión. En la
+    # suya se prefiere la cadena de siempre, que responde al momento (buscar los objetos tarda unos segundos)
+    by_class: "FieldSpec | None" = None
 
     @classmethod
     def from_dict(cls, name: str, data: dict) -> "FieldSpec":
@@ -139,7 +142,13 @@ class FieldSpec:
                           if data.get("vtable_match") else None),
             class_name=str((data.get("class") or {}).get("name") or ""),
             class_base=_parse_int((data.get("class") or {}).get("base") or 0),
+            by_class=cls.from_dict(f"{name}.by_class", data["by_class"]) if data.get("by_class") else None,
         )
+
+    @property
+    def named(self) -> "FieldSpec | None":
+        """Cómo leer el dato en cualquier versión: por el nombre de su clase (None = no se sabe)."""
+        return self if self.class_name else self.by_class
 
     def label(self, raw) -> str | None:
         """Nombre de un valor enumerado (``labels``); sin nombre conocido → ``#<valor>``."""
@@ -174,6 +183,11 @@ class OffsetTable:
 
     def deck_fields(self, deck: int) -> dict[str, FieldSpec]:
         return self.decks.get(deck, {})
+
+    def by_class(self) -> "OffsetTable":
+        """La tabla para otra versión: por clase todo lo que se pueda, y lo demás como está."""
+        change = lambda fields: {k: s.named or s for k, s in fields.items()}      # noqa: E731
+        return replace(self, decks={n: change(f) for n, f in self.decks.items()}, globals=change(self.globals))
 
     def supported_decks(self) -> list[int]:
         return sorted(self.decks)

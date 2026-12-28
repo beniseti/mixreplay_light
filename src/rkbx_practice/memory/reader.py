@@ -122,6 +122,7 @@ class _VtableCache:
         self.lock = threading.Lock()
         self.instances: dict[int, tuple[float, list[int], int]] = {}
         self.scan_lock = threading.Lock()
+        self.tried: set = set()               # ya buscadas alguna vez, con o sin éxito
         self.wanted: dict[int, int] = {}      # vtables que hacen falta → máximo de objetos
 
     def want(self, rva: int, limit: int = 32) -> None:
@@ -178,6 +179,7 @@ class _VtableCache:
             _log.exception("vtable módulo+0x%X: fallo al buscar el objeto", rva)
         finally:
             with self.lock:
+                self.tried.add(key)
                 self.busy.discard(key)
 
 

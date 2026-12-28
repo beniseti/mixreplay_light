@@ -26,7 +26,9 @@ por el nombre de la clase; si los valores salen imposibles, no se usa nada y tod
 
 ## Que valga para otras versiones
 
-Programado el 28 de diciembre de 2026, sin comprobar aún con Rekordbox abierto ni en otra versión:
+Programado el 28 de diciembre de 2026. Comprobado con Rekordbox 7.3.0 y la DDJ-FLX6 estropeando a propósito todas las direcciones
+de la tabla: en 13.000 lecturas, con temas cargados y los mandos en movimiento, el camino por nombre lee lo mismo que la tabla y está
+listo unos 7 s después de conectar. **Sin comprobar en otra versión de verdad.**
 
 - **EQ, TRIM y COLOR**: el campo de la tabla lleva `"class": {"name": "EqControlComp", "base": "0x200"}` (`base` = sitio de esa vtable
   dentro del objeto). Si en su dirección no está la vtable de esa clase, se busca por el nombre en el ejecutable (`memory/rtti.py`,
@@ -37,7 +39,18 @@ Programado el 28 de diciembre de 2026, sin comprobar aún con Rekordbox abierto 
 - Una tabla calibrada a medias en una versión nueva se completa con los campos por clase de la versión más cercana de su serie.
 - La calibración apunta la clase de lo que guarda por objeto.
 
-Lo que sigue dependiendo de cada versión: **tema cargado, fader y crossfader**, y los desplazamientos dentro de cada objeto.
+- **Tema cargado y fader**: el campo lleva las dos formas, la cadena de su versión y `by_class`. En su versión se usa la cadena, que
+  responde al momento; en otra, la clase, y al conectar se espera a encontrar los objetos (si el tema apareciera después, contaría
+  como recién cargado y se tacharía). El **crossfader** va siempre por clase.
+
+| Dato | Clase (sitio de la vtable) | Dónde | Deck |
+|---|---|---|---|
+| Tema (ruta ANLZ) | `LoadedContentsManager@browse` (0), un objeto | puntero en +8 × deck a su `RowDataTrack@db`; en +0x3F0 de este, el texto | por el hueco |
+| Fader | `ChannelFaderComp` (0x200), 6 objetos | f64 en +0x38 | i32 en +0x30 = deck − 1 |
+| Crossfader | `CrossFaderVolumeControl` (0), 5 objetos | f32 0-1023 en +0x30 | todos igual; +0x1C = deck − 1 |
+
+Lo que sigue dependiendo de cada versión: los desplazamientos dentro de cada objeto y el `fx_on` y el Beat FX de la tabla (que ya
+salen de la lista de controles).
 
 ## Lo importante
 
@@ -70,7 +83,7 @@ Contraste con la tabla actual: `@FX1-1Select` = 1 (Echo) y `@FX1-1Beat` = 4 (1/2
 
 El ejecutable conserva los nombres de sus clases (RTTI). Los objetos que ya leemos son `EqControlComp` (EQ),
 `MixerControlComp` (TRIM) y `RbxCfxControlBehavior` (COLOR). La dirección de la vtable se puede sacar del propio
-`rekordbox.exe` por el nombre, sin calibrar, y así lo hace ya la app. El objeto del crossfader no tiene nombre. **Por comprobar con otra versión**:
+`rekordbox.exe` por el nombre, sin calibrar, y así lo hace ya la app. El crossfader está dentro de `CrossFaderVolumeControl` (su vtable de siempre, sin nombre, es la de una parte de ese objeto). **Por comprobar con otra versión**:
 que los nombres sigan y que los desplazamientos dentro del objeto no cambien.
 
 ## Comprobado con la controladora

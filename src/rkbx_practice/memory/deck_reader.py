@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 from dataclasses import dataclass, field, replace
 
 from ..state import DeckState, MixerState
@@ -62,6 +63,7 @@ class DeckReader:
             for spec in specs.values():
                 if spec.vtable is not None and not self._of_other_version(spec):
                     _vtable_cache(mem).want(spec.vtable)
+        self._searching = bool(self._moved)
         if self._moved:
             if getattr(mem, "vtable_scan_sync", False):
                 self._find_classes()
@@ -79,7 +81,31 @@ class DeckReader:
                 self._moved[key] = None
         return not self._checked[key]
 
+    def wait_objects(self, timeout: float = 20.0) -> None:
+        """Espera a encontrar las clases y sus objetos. Con la tabla de otra versión, el tema sale de uno de ellos:
+        si apareciera segundos después de conectar, contaría como recién cargado y se tacharía."""
+        specs = [s for fields in [*(self.table.deck_fields(n) for n in range(1, self.decks + 1)), self.table.globals]
+                 for s in fields.values() if s.vtable is not None]
+        end = time.monotonic() + timeout
+        cache = _vtable_cache(self.mem)
+        while time.monotonic() < end:
+            pending = self._searching
+            for s in specs:
+                rva = self._moved.get((s.class_name, s.class_base), s.vtable)
+                if rva is not None and (rva, s.vtable_match) not in cache.tried:
+                    cache.get(self.mem, rva, s.vtable_match)
+                    pending = True
+            if not pending:
+                return
+            time.sleep(0.05)
+
     def _find_classes(self) -> None:
+        try:
+            self._find_moved()
+        finally:
+            self._searching = False
+
+    def _find_moved(self) -> None:
         for key in list(self._moved):
             try:
                 rva = find_class_vtable(self.mem, *key)

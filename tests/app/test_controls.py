@@ -2,6 +2,7 @@
 
 import json
 import struct
+import time
 from dataclasses import replace
 from datetime import datetime, timedelta
 
@@ -515,3 +516,38 @@ def test_published_mixer_fields_carry_their_class():
     table = OffsetTable.from_dict(json.loads(open("data/offsets/7.3.0.json", encoding="utf-8").read()))
     for deck in (1, 2, 3, 4):
         assert all(table.deck_fields(deck)[f].class_name for f in ("eq_low", "eq_mid", "eq_high", "gain", "color_fx"))
+
+
+def test_other_versions_use_the_way_by_class_and_this_one_its_chain():
+    chain = {"chain": ["0x7000"], "type": "f64", "map": [0.0, 1.0], "by_class": EQ}
+    table = OffsetTable.from_dict({"version": "7.3.0", "decks": {"1": {"eq_low": chain, "bpm": {"chain": ["0x10"], "type": "f32"}}}})
+    mem = eq_memory(0x3000)
+    mem.write_f64(mem.module_base + 0x7000, 0.25)
+    assert DeckReader(mem, table, decks=1).read().decks[0].eq_low == 0.25
+    other = table.by_class()
+    assert set(other.deck_fields(1)) == {"eq_low", "bpm"}
+    assert DeckReader(eq_memory(0x3000), other, decks=1).read().decks[0].eq_low == 0.75
+
+
+def test_connecting_to_another_version_waits_for_the_objects():
+    """Si el tema apareciera segundos después de conectar, contaría como recién cargado."""
+    mem = eq_memory(0x3000)
+    mem.vtable_scan_sync = False                         # como en la app: buscar en otro hilo
+    reader = DeckReader(mem, OffsetTable.from_dict({"version": "7.3.0", "decks": {"1": {"eq_low": EQ}}}), decks=1)
+    reader.wait_objects(10)
+    assert reader.read().decks[0].eq_low == 0.75
+    gone = eq_memory(0x3000, name=b"Other")
+    gone.vtable_scan_sync = False
+    t0 = time.monotonic()
+    DeckReader(gone, OffsetTable.from_dict({"version": "7.3.0", "decks": {"1": {"eq_low": EQ}}}), decks=1).wait_objects(10)
+    assert time.monotonic() - t0 < 5                     # la clase no está: no se espera de más
+
+
+def test_published_table_reads_everything_by_name_in_another_version():
+    table = OffsetTable.from_dict(json.loads(open("data/offsets/7.3.0.json", encoding="utf-8").read())).by_class()
+    for deck in (1, 2, 3, 4):
+        for f in ("track_path", "fader", "eq_low", "eq_mid", "eq_high", "gain", "color_fx"):
+            assert table.deck_fields(deck)[f].class_name, (deck, f)
+        assert table.deck_fields(deck)["fader"].vtable_match == (0x30, deck - 1)
+        assert table.deck_fields(deck)["track_path"].chain == (8 * deck, 0x3F0)
+    assert table.globals["crossfader"].class_name
