@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from datetime import timedelta, timezone, datetime
 
 import pytest
@@ -13,7 +14,7 @@ pytest.importorskip("httpx")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from rkbx_cloud import mail, paddle, service  # noqa: E402
+from rkbx_cloud import academies, mail, paddle, service  # noqa: E402
 from rkbx_cloud.app import create_app  # noqa: E402
 from rkbx_cloud.db import Academy, AcademyMember, AcademyRequest, CloudSession, SessionNote, User, utcnow  # noqa: E402
 from test_cloud import H, app_token, make_settings, register, upload, webhook  # noqa: E402
@@ -375,8 +376,8 @@ def test_launch_offer(shop, monkeypatch):
     promo = lambda c=shop.owner: c.get(A).json()["offer"]["promo"]  # noqa: E731
     buy = lambda n, c=shop.owner: c.post(f"{A}/checkout", json={"name": "Escuela Sur", "seats": n}).json()["discount_id"]  # noqa: E731
     assert promo() is None and buy(5) is None                                # sin el descuento de Paddle no se promete
-    s.paddle_discount_academy = "dsc_1"
-    assert shop.owner.get("/api/v1/plans").json()["academy"]["promo"] == {"pct": 30, "max_seats": 10, "months": 3, "until": None}
+    s.paddle_discount_academy, s.academy_promo_until = "dsc_1", "2999-01-01"
+    assert shop.owner.get("/api/v1/plans").json()["academy"]["promo"] == {"pct": 30, "max_seats": 10, "months": 3, "until": "2999-01-01"}
     assert (buy(1), buy(10), buy(11), buy(30)) == ("dsc_1", "dsc_1", None, None)
     ends = (datetime.now(timezone.utc) + timedelta(days=80)).isoformat()
     period = {"ends_at": (datetime.now(timezone.utc) + timedelta(days=30)).isoformat()}
@@ -478,3 +479,12 @@ def test_pages(web):
     url = web.owner.get(A, headers={"x-lang": "en"}).json()["academy"]["members"][1]["url"]
     assert url.startswith("/en/academy/alumno/") and "Sessions by Marta" in web.owner.get(url).text
     assert json.dumps(web.owner.get(url + "api/sessions").json()) == "[]"
+
+
+def test_launch_offer_day_is_the_one_in_the_terms(monkeypatch):
+    from rkbx_cloud.settings import Settings
+    monkeypatch.delenv("ACADEMY_PROMO_UNTIL", raising=False)
+    assert Settings.from_env().academy_promo_until == "2027-03-31"
+    web_dir = Path(academies.__file__).parent / "web"
+    assert "31 de marzo de 2027" in (web_dir / "terms.html").read_text(encoding="utf-8")
+    assert "31 March 2027" in (web_dir / "terms.en.html").read_text(encoding="utf-8")

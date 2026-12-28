@@ -75,8 +75,8 @@ producto»: es normal.
 (`ACADEMY_PROMO_*`). La aplica un descuento de Paddle; sin su identificador en `PADDLE_DISCOUNT_ACADEMY` la web no la
 enseña. Lo crea `paddle setup` (la API key necesita permiso de escritura en *Discounts*) si los `PADDLE_PRICE_ACADEMY_*`
 ya están en `.env`; a mano, en Paddle → Catalog → Discounts: porcentaje 30, recurrente durante 3 periodos, solo para el
-precio de 1 a 14 alumnos y con el pago en la web permitido. Para cerrarla, `ACADEMY_PROMO_UNTIL` con el último día y **sin
-quitar** `PADDLE_DISCOUNT_ACADEMY`, que hace falta para quien ya la tiene.
+precio de 1 a 14 alumnos y con el pago en la web permitido. Se cierra sola tras
+el 31 de marzo de 2027 (`ACADEMY_PROMO_UNTIL`, último día incluido). **No quites** `PADDLE_DISCOUNT_ACADEMY`, que hace falta para quien ya la tiene.
 
 También se puede activar una a mano en `/admin#academies` (correo de quien la gestiona, plan, plazas y fecha de fin).
 Al acabar, las cuentas vuelven al plan que tuvieran y los profesores dejan de ver las sesiones. Parar una academia

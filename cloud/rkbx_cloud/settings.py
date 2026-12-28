@@ -83,7 +83,7 @@ class Settings:
     academy_promo_pct: float = 30.0
     academy_promo_max_seats: int = 10
     academy_promo_months: int = 3
-    academy_promo_until: str | None = None
+    academy_promo_until: str | None = "2027-03-31"        # último día para apuntarse, incluido
 
     # Costes para comprobar que ningún plan de pago cuesta menos de lo que cuesta mantenerlo.
     # R2 estándar: 0,0185 $ desde 2027 (antes 0,015; quien ya lo tenía, desde el 15 de marzo). Paddle: 5 % + 0,50 $ por
@@ -204,7 +204,7 @@ class Settings:
             academy_promo_pct=_float("ACADEMY_PROMO_PCT", d.academy_promo_pct),
             academy_promo_max_seats=int(_env("ACADEMY_PROMO_MAX_SEATS", str(d.academy_promo_max_seats))),
             academy_promo_months=int(_env("ACADEMY_PROMO_MONTHS", str(d.academy_promo_months))),
-            academy_promo_until=_promo_day(_env("ACADEMY_PROMO_UNTIL")),
+            academy_promo_until=_promo_day(_env("ACADEMY_PROMO_UNTIL", d.academy_promo_until)),
             paddle_discount_academy=_env("PADDLE_DISCOUNT_ACADEMY"),
             storage_cost_eur_gb_month=_float("STORAGE_COST_EUR_GB_MONTH", d.storage_cost_eur_gb_month),
             payment_fee_pct=_float("PAYMENT_FEE_PCT", d.payment_fee_pct),

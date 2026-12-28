@@ -86,7 +86,7 @@ class FakePaddle:
 
 
 def settings(**kw) -> Settings:
-    s = Settings(base_url="https://mixreplay.com", paddle_env="sandbox", paddle_api_key=API_KEY,
+    s = Settings(academy_promo_until="2999-01-01", base_url="https://mixreplay.com", paddle_env="sandbox", paddle_api_key=API_KEY,
                  paddle_client_token="test_abc")
     for k, v in kw.items():
         setattr(s, k, v)
