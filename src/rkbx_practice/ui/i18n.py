@@ -16,6 +16,22 @@ LANGUAGES = {"es": "Español", "en": "English"}
 _lang = "es"
 
 EN: dict[str, str] = {
+    "&Buscar actualizaciones…": "&Check for updates…",
+    "Tienes la última versión ({v}).": "You have the latest version ({v}).",
+    "No se pudo buscar una versión nueva: {error}": "Couldn't check for a new version: {error}",
+    "Actualizar a {v}": "Update to {v}",
+    "Esta copia no se instaló con el instalador, así que no se actualiza sola. Versión {v}.": "This copy wasn't set up with the installer, so it doesn't update itself. Version {v}.",
+    "Estás grabando. Para la grabación y actualiza después.": "You're recording. Stop the recording and update afterwards.",
+    "Actualizar {app}": "Update {app}",
+    "Hay una versión nueva, la {new}. Tienes la {old}.\n\nSe descargan {mb} MB, la app se cierra, se actualiza y se vuelve a abrir. Tus ajustes y tus grabaciones no cambian. Si Windows te pide permiso, acéptalo.": "There's a new version, {new}. You have {old}.\n\nIt downloads {mb} MB, then the app closes, updates and opens again. Your settings and recordings stay the same. If Windows asks for permission, accept it.",
+    "Actualizar": "Update",
+    "Reintentar": "Try again",
+    "Descargando la versión {v}… Puedes seguir usando el programa de DJ.": "Downloading version {v}… You can keep using your DJ software.",
+    "Instalando la versión {v}… Si Windows te pide permiso, acéptalo.": "Installing version {v}… If Windows asks for permission, accept it.",
+    "no se dio permiso o el instalador no arrancó": "permission wasn't given or the installer didn't start",
+    "el archivo no llegó entero": "the file didn't arrive complete",
+    "esta copia no está instalada": "this copy isn't installed",
+    "No se pudo actualizar: {error}. La app sigue como estaba.": "Couldn't update: {error}. The app is unchanged.",
     "Necesitas una cuenta gratis para usar {app}.": "You need a free account to use {app}.",
     "Te enviaremos un correo para confirmar la cuenta.": "We'll send you an email to confirm your account.",
     "Luces automáticas para tu programa de DJ.": "Automatic lights for your DJ software.",

@@ -32,7 +32,7 @@ from fastapi.responses import (HTMLResponse, JSONResponse, RedirectResponse, Res
                                StreamingResponse)
 from sqlalchemy import select
 
-from . import academies, admin, clip, founder, i18n, invites, mail, paddle, seo, service, sources
+from . import academies, admin, clip, founder, i18n, invites, mail, paddle, releases, seo, service, sources
 from .compress import TextGzip
 from .db import (AuthToken, CloudSession, ShareLink, TakedownRequest, User, make_engine,
                  make_sessionmaker, utcnow, aware)
@@ -283,6 +283,11 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
             return Response(status_code=404)
         return FileResponse(f, filename=name, media_type="application/octet-stream")
 
+    @app.get("/api/v1/app/latest")
+    def app_latest(edition: str = "full"):
+        """Último instalador publicado de una edición (la app instalada se actualiza con él)."""
+        return JSONResponse({"latest": releases.latest(s, edition)}, headers={"Cache-Control": "no-store"})
+
     @app.get("/descargar")
     def download(request: Request):
         """Lleva al instalador (`DOWNLOAD_URL`) y cuenta el clic con su origen."""
@@ -290,7 +295,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
             return RedirectResponse(i18n.url("/"), status_code=302)
         with Session_() as db:
             sources.count_download(db, request, "mixreplay", auth(request, db, required=False))
-        resp = RedirectResponse(s.download_url, status_code=302)
+        resp = RedirectResponse(releases.latest_url(s, s.download_url), status_code=302)
         resp.headers["Cache-Control"] = "no-store"
         return resp
 
@@ -724,7 +729,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
     def api_plans():
         return {"plans": service.plans_public(s), "max_session_s": s.max_session_s,
                 "grace_days": s.grace_days, "max_app_devices": s.max_app_devices, "academy": academies.offer(s),
-                "download_url": s.download_url, "brand": s.brand_name, "support_email": s.support_email}
+                "download_url": releases.latest_url(s, s.download_url), "brand": s.brand_name, "support_email": s.support_email}
 
     @app.post("/api/v1/auth/register")
     async def register(request: Request):

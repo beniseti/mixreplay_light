@@ -39,6 +39,7 @@ from . import clip, i18n, mixlight_demo, mixlight_stages, seo, sources
 from .db import CloudSession
 from .security import RateLimiter
 from .service import ServiceError
+from . import releases
 from .settings import CHECK_TOOL
 
 WEB = Path(__file__).with_name("web")
@@ -227,7 +228,7 @@ def register(app: FastAPI, auth: Callable, client_ip: Callable[[Request], str]) 
             return RedirectResponse(i18n.prefix() + BASE + "/", status_code=302)
         with Session_() as db:
             sources.count_download(db, request, "mixlight", auth(request, db, required=False))
-        return RedirectResponse(s.mixlight_download_url, status_code=302, headers={"Cache-Control": "no-store"})
+        return RedirectResponse(releases.latest_url(s, s.mixlight_download_url), status_code=302, headers={"Cache-Control": "no-store"})
 
     @app.get(BASE + "/comprobador")
     def ml_check_tool(request: Request):

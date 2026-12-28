@@ -191,6 +191,7 @@ class UiConfig:
     module: str = "all"        # módulo al abrir: "all" (pestañas), "practice" o "lights" (solo luces)
     light_view: bool = False   # panel lateral con las luces (simulador dentro de la ventana)
     setup_check: str = ""      # tutorial «Comprobar mi equipo»: "done", "later" o "" (sale al abrir la app instalada)
+    check_updates: bool = True # la app instalada busca una versión nueva al abrirse (también a mano, en Ayuda)
     controller: str = ""       # controladora o mesa del usuario (perfil): la revisión la enseña si la sesión no lo dice
     splash: bool = True        # animación de arranque (también RKBX_NO_SPLASH=1 para quitarla)
 

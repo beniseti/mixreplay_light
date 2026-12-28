@@ -108,6 +108,12 @@ Las páginas del escenario y la vista previa son las mismas que en el PC (`src/r
 `python cloud/tools/make_mixlight_catalog.py` (al cambiar efectos o escenarios de ejemplo), `make_mixlight_diy.py` (al cambiar
 `docs/luces/placa_luces.md` o `pcb_luces.md`) y `slice_print_pieces.py` (al cambiar los STL).
 
+## Instaladores y actualizaciones
+
+Copia a `cloud/downloads/` cada instalador con su `.sha256.txt` (los dos los deja `packaging/build.bat`). Al momento, sin tocar
+`.env` ni reiniciar, la web descarga el último de cada edición y las apps instaladas ofrecen actualizarse. Para retirar una
+versión, borra sus archivos: se vuelve a ofrecer la anterior.
+
 ## Comprobador del equipo (Mixlight)
 
 Copia `packaging/Output/Mixlight-Comprobar-mi-equipo.exe` a `cloud/downloads/` del servidor, con ese nombre. La

@@ -12,11 +12,15 @@
 ; mismo programa (decisión del usuario: instalar uno sustituye al otro); Mixlight es otro y puede
 ; estar instalado a la vez.
 #if Edition == "mixlight"
+  #ifndef Guid
   #define Guid "544EE438-0347-416E-B83E-7475602065A0"
+  #endif
   #define OutName AppId + "-Setup-" + AppVersion
   #define IconFile "app_mixlight.ico"
 #else
+  #ifndef Guid
   #define Guid "DE78B4DE-8944-4BF0-B377-90E16EE6287D"
+  #endif
   #if Edition == "full"
     #define OutName AppId + "-Completo-Setup-" + AppVersion
   #else
@@ -78,9 +82,69 @@ Root: HKA; Subkey: "Software\Classes\mixreplay\shell\open\command"; ValueType: s
 #endif
 
 [Run]
+; Actualización lanzada por la app (src/rkbx_practice/updates.py): al acabar se vuelve a abrir, sin permisos de administrador
+Filename: "{app}\{#AppName}.exe"; Flags: nowait runasoriginaluser; Check: IsUpdate
 Filename: "{app}\{#AppName}.exe"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 
 ; Al desinstalar se borran los complementos instalados dentro de la carpeta del programa.
 ; Los ajustes (%APPDATA%) y las grabaciones (Música) del usuario NO se tocan.
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\addons"
+
+[Code]
+var
+  Installed: Boolean;
+
+function IsUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:UPDATE|}') <> '';
+end;
+
+{ El .exe no se puede abrir para escribir mientras el programa está en marcha }
+function InUse(const Name: String): Boolean;
+var
+  F: TFileStream;
+begin
+  Result := False;
+  if FileExists(Name) then
+    try
+      F := TFileStream.Create(Name, fmOpenReadWrite or fmShareExclusive);
+      F.Free;
+    except
+      Result := True;
+    end;
+end;
+
+{ Actualización: avisar a la app de que ya hay permiso y esperar a que se cierre, antes de tocar nada }
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  I: Integer;
+  Exe: String;
+begin
+  Result := '';
+  if not IsUpdate then
+    Exit;
+  Exe := ExpandConstant('{app}\{#AppName}.exe');
+  SaveStringToFile(ExpandConstant('{param:UPDATE|}'), 'ok', False);
+  for I := 1 to 120 do begin
+    if not InUse(Exe) then
+      Exit;
+    Sleep(500);
+  end;
+  Result := '{#AppName} is still running';
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+    Installed := True;
+end;
+
+{ Si la actualización no se hizo, se vuelve a abrir la versión que había }
+procedure DeinitializeSetup;
+var
+  Code: Integer;
+begin
+  if IsUpdate and not Installed and FileExists(ExpandConstant('{param:UPDATE|}')) then
+    ExecAsOriginalUser(ExpandConstant('{app}\{#AppName}.exe'), '', '', SW_SHOWNORMAL, ewNoWait, Code);
+end;

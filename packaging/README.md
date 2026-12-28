@@ -38,6 +38,19 @@ Usa las tablas de offsets del servidor y, sin internet, las que lleva dentro: co
 versiones nuevas. Es un único `.exe` a pesar de la LGPL de Qt porque quien quiera cambiar Qt puede volver a
 generarlo con `check.spec`. Sin firma, SmartScreen avisa igual que con los instaladores.
 
+## Publicar una versión nueva (la app se actualiza sola)
+
+1. Sube `APP_VERSION` en `src/rkbx_practice/branding.py`. Sin un número mayor, nadie recibe la actualización.
+2. `packaging\build.bat`.
+3. Copia a `cloud/downloads/` del servidor los `.exe` **y sus `.sha256.txt`**. No hay que tocar `.env` ni reiniciar: la web
+   ofrece el último de cada edición. Uno sin su suma, o a medio copiar, no se ofrece.
+
+La app instalada pregunta al abrirse (`GET /api/v1/app/latest`), enseña «Actualizar a X» en la cabecera y, al pulsarlo,
+descarga el instalador, comprueba su SHA-256 y lo lanza en silencio (`src/rkbx_practice/updates.py`; `[Code]` de `installer.iss`).
+Windows pide permiso si se instaló para todos los usuarios; si se dice que no, la app sigue abierta como estaba. El registro de
+la última actualización queda en `%APPDATA%\<APP_ID>\updates\update.log`. **La 0.1.0 no sabe actualizarse**: hay que instalar
+la 0.2.0 encima a mano, una vez.
+
 ## Qué hace cada pieza
 
 - `launcher.py`: arranque del programa. Sin argumentos abre la ventana; sin consola, los

@@ -978,6 +978,11 @@ class MainWindow(QMainWindow):
         if neon_on:
             self.conn_label.setProperty("role", "pill")
         hl.addWidget(self.conn_label, 0 if neon_on else 1)
+        self.update_btn = QPushButton("")                      # versión nueva (ui/update_dialog.py)
+        self.update_btn.setProperty("role", "primary")
+        self.update_btn.setCursor(Qt.PointingHandCursor)
+        self.update_btn.hide()
+        hl.addWidget(self.update_btn)
         self.account_btn = QPushButton("")
         self.account_btn.setProperty("role", "chip")
         self.account_btn.setCursor(Qt.PointingHandCursor)
@@ -1004,7 +1009,11 @@ class MainWindow(QMainWindow):
         self.tabs.tabBar().setVisible(self.tabs.count() > 1)
         root.addWidget(self.tabs, 1)
 
+        from .update_dialog import Updater
+        self.updater = Updater(self)
+        self.update_btn.clicked.connect(self.updater.open)
         self._build_menu()
+        self.updater.start()
         self.statusBar().showMessage(tr("Listo"))
 
         # Refresco a ~10 Hz (el sondeo va a 50 Hz).
@@ -1098,6 +1107,7 @@ class MainWindow(QMainWindow):
 
         m = mb.addMenu(tr("Ay&uda"))
         self._action(m, "&Comprobar mi equipo…", self.show_setup_check)
+        self._action(m, "&Buscar actualizaciones…", self.updater.ask)
         self._action(m, "&Acerca de…", self.about)
 
     # --- acciones ---------------------------------------------------------------
