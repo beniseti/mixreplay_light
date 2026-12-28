@@ -220,6 +220,13 @@ def variant(html: str, only: bool) -> str:
     return re.sub(r"[ \t]*<!--/?(?:full|only)-->\n?", "", html)
 
 
+def export(db, user: User) -> list[dict]:
+    """Presupuestos guardados, para «Descargar mis datos»: lo que ve el cliente, nunca los costes."""
+    rows = db.scalars(select(ShopQuote).where(ShopQuote.user_id == user.id).order_by(ShopQuote.created_at)).all()
+    return [{"created_at": aware(q.created_at).isoformat(), "status": q.status, "total": q.total, "note": q.note,
+             "layout": q.layout, "result": shop_pricing.public_view(q.result)} for q in rows]
+
+
 def register(app: FastAPI) -> None:
     s = app.state.settings
     Session_ = app.state.sessionmaker

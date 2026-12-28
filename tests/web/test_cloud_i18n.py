@@ -158,3 +158,9 @@ def test_language_switch_on_login_page():
     html = i18n.lang_switch("/entrar")
     assert "/lang/es?next=/entrar" in html and "/lang/en?next=/en/login" in html
     assert "/lang/es?next=/entrar" in i18n.lang_switch("/en/login")
+
+
+def test_every_page_link_goes_to_its_english_version():
+    """Un enlace a cualquier página con dirección en inglés no puede quedarse en la española."""
+    for slug, en in i18n.SLUGS.items():
+        assert i18n.translate_html(f'<a href="/{slug}">x</a>', (), "en") == f'<a href="/en/{en}">x</a>'

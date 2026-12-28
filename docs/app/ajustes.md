@@ -219,7 +219,7 @@ Ejemplo: drops sin strobe previo y apagón de 2 beats:
 
 ### Montaje (`layout`)
 
-Las tiras, partes, pines, placas y su sitio en la sala. **No lo edites a mano**: usa «Mis tiras» y «Escenario» (módulo Luces), que
+Las tiras, partes, pines, placas y su sitio en la sala. **No lo edites a mano**: usa «Mis tiras» y «Configurador» (módulo Luces), que
 comprueban los límites y mandan el montaje a las placas.
 
 ---

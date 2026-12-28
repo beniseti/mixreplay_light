@@ -985,6 +985,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
     @app.get("/api/v1/account/export")
     def export(request: Request):
         """Copia de los datos de la cuenta (RGPD). El audio se descarga sesión a sesión."""
+        from . import mixlight_shop
         with Session_() as db:
             user = auth(request, db)
             out = {"account": service.account_info(s, db, user),
@@ -992,7 +993,8 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
                    "sessions": [json.loads(cs.data or "{}") | {"cloud_id": cs.id}
                                 for cs in user.sessions if cs.status == "ready"],
                    "light_demos": mixlight_demo.export(s, db, user),
-                   "stages": mixlight_stages.export(s, db, user), **academies.export(db, user)}
+                   "stages": mixlight_stages.export(s, db, user),
+                   "shop_quotes": mixlight_shop.export(db, user), **academies.export(db, user)}
             return JSONResponse(out, headers={"Content-Disposition": 'attachment; filename="mi-cuenta.json"'})
 
     @app.post("/api/v1/account/delete")

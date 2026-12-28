@@ -89,7 +89,7 @@ class CloudDialog(QDialog):
             lay.addWidget(neon.kicker(tr("Tu cuenta"), "kickerCyan"))
             lay.addWidget(neon.title(tr("Cuenta en la nube"), 15))
         intro = QLabel(tr("Sube tus sesiones grabadas para revisarlas desde cualquier navegador y "
-                          "compartirlas de forma privada."))
+                          "compartirlas con un enlace."))
         intro.setWordWrap(True)
         intro.setProperty("role", "soft")
         lay.addWidget(intro)

@@ -262,7 +262,7 @@ Ambiente). Lo demás son páginas que se abren en el navegador desde este PC (`h
   color para ver su número. **¿Cuántos tiene mi tira?** calcula los puntos de luz con el largo y los LEDs por
   metro (en WS2811 de 12 V, 3 LEDs = 1 punto) y enciende solo el último: si es justo el final de la tira, el
   número es bueno.
-- **Escenario**: la sala en 3D o desde arriba. Arrastra cada tira a su sitio; Mayús + arrastrar la sube y la baja, Alt
+- **Configurador**: la sala en 3D o desde arriba. Arrastra cada tira a su sitio; Mayús + arrastrar la sube y la baja, Alt
   encaja cada 10 cm, R la gira y + / − cambian su tamaño. Tiene formas (recta, arco, círculo, esquina, rectángulo,
   zigzag, vertical y texto), la cabina y los altavoces, y se puede ver como DJ o como espectador.
 - **Efectos**: el análisis de cada tema en una línea de tiempo, con los efectos que salen solos y los que pongas a

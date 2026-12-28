@@ -198,8 +198,8 @@
     "en": "Twinkle"
    },
    "description": {
-    "es": "Puntos que se encienden al azar sobre un fondo tenue, cada medio beat.",
-    "en": "Random points light up over a dim background, every half beat."
+    "es": "Puntos que se encienden al azar cada medio beat, con el resto apagado.",
+    "en": "Random points light up every half beat, with everything else off."
    },
    "params": {
     "color": "azul",

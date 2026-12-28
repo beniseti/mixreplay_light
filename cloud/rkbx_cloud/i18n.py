@@ -219,7 +219,7 @@ def load_pairs(path: Path) -> tuple[tuple[str, str], ...]:
 
 
 # Enlaces internos entre comillas: "/entrar", '/cuenta', `/r/?id=…`, "/" …
-_LINK = re.compile(r'''(?P<q>["'`])(?P<p>/(?:entrar|sesiones|cuenta|academias|academia|admin|terminos|privacidad|r/|demo/|mixlight/admin/costes|guias/(?:[a-z0-9-]+/)?|mixlight/guias/[a-z0-9-]+/|mixlight/(?:[a-z-]+/)?)?)(?=["'`?#])''')
+_LINK = re.compile(r'''(?P<q>["'`])(?P<p>/(?:entrar|sesiones|cuenta|academias|academia|admin|terminos|privacidad|retirada|r/|demo/|mixlight/admin/costes|guias/(?:[a-z0-9-]+/)?|mixlight/guias/[a-z0-9-]+/|mixlight/(?:[a-z-]+/)?)?)(?=["'`?#])''')
 
 
 def translate_html(html: str, pairs, lang: str | None = None) -> str:

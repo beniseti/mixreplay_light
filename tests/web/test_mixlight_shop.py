@@ -448,6 +448,8 @@ def test_save_quotes(env):
     mine = c.get("/mixlight/api/shop/quotes").json()["quotes"]
     assert len(mine) == 1 and mine[0]["result"]["finish"]["id"] == "printed+aluminium"
     assert c.get("/mixlight/api/shop/admin/quotes").status_code == 403
+    out = c.get("/api/v1/account/export").json()["shop_quotes"]          # «Descargar mis datos»: también, sin costes
+    assert len(out) == 1 and out[0]["layout"] and "cost" not in json.dumps(out)
 
 
 def test_admin_settings_versions_and_simulate(env):

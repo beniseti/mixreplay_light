@@ -325,7 +325,7 @@ class LightsManager:
                 if path:
                     self.problems[track.id] = f"no se pudo leer el análisis de Rekordbox ({path})"
                 elif track.id not in self.problems:   # el análisis del audio ya dice su motivo
-                    self.problems[track.id] = ("el tema no tiene ruta de análisis en master.db" if rekordbox
+                    self.problems[track.id] = ("el tema no tiene ruta de análisis en la biblioteca de Rekordbox" if rekordbox
                                                else "el tema no tiene análisis ni se pudo analizar su audio")
                 log.warning("Luces: %s: %s", track.display, self.problems[track.id])
         else:

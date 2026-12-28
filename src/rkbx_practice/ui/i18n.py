@@ -243,7 +243,7 @@ EN: dict[str, str] = {
     "Deck {deck}: tachado «{title}»": "Deck {deck}: struck «{title}»",
     "Deck {deck}: «{title}» no está en la sesión (no se tacha)":
         "Deck {deck}: «{title}» is not in the session (not struck)",
-    "Deck {deck}: tema no encontrado en master.db ({path})": "Deck {deck}: track not found in master.db ({path})",
+    "Deck {deck}: tema no encontrado en la biblioteca ({path})": "Deck {deck}: track not found in the library ({path})",
     "Transición {a}→{b} ({s:.1f} s)": "Transition {a}→{b} ({s:.1f} s)",
     "Fader cuts en deck {deck}: {n}": "Fader cuts on deck {deck}: {n}",
     "Bass swap {a}→{b}": "Bass swap {a}→{b}",
@@ -312,8 +312,8 @@ EN: dict[str, str] = {
 
     "Cuenta en la &nube…": "&Cloud account…",
     "☁ Subir a la nube": "☁ Upload to the cloud",
-    "Sube la sesión elegida (audio sin pérdida y marcas) a tu cuenta para revisarla en cualquier navegador o compartirla de forma privada":
-        "Uploads the selected session (lossless audio and markers) to your account to review it in any browser or share it privately",
+    "Sube la sesión elegida (audio sin pérdida y marcas) a tu cuenta para revisarla en cualquier navegador o compartirla con un enlace":
+        "Uploads the selected session (lossless audio and markers) to your account to review it in any browser or share it with a link",
     "Preparando…": "Preparing…",
     "Ya estaba en la nube.": "It was already in the cloud.",
     "Subida.": "Uploaded.",
@@ -347,8 +347,8 @@ EN: dict[str, str] = {
     "No se pudo entrar: {error}": "Could not sign in: {error}",
     "Sesión cerrada en este PC.": "Signed out on this PC.",
     "Módulo {name}": "{name} module",
-    "Asistente de práctica para Rekordbox: sesiones y grabación de mezclas.":
-        "Practice assistant for Rekordbox: sessions and mix recording.",
+    "Graba tus sesiones de DJ con su análisis y prepara la práctica con tus playlists.":
+        "Record your DJ sets with their analysis and plan your practice from your playlists.",
     "Cabina (como la web)": "Booth (like the website)",
     # --- menú Opciones: calibrar Rekordbox (los mensajes del asistente siguen en español) ---
     "&Opciones": "&Options",
@@ -383,8 +383,8 @@ EN: dict[str, str] = {
     '{program} {version} detectado. Esta versión todavía se lee de prueba: con tu ayuda quedará comprobada para todos.': "{program} {version} detected. This version is still read on a trial basis: with your help it will be checked for everyone.",
     '{program} {version} está abierto.': '{program} {version} is open.',
     '✓ Tu versión, {program} {version}, ya funciona con la app: no hace falta calibrarla. ¡Gracias!': '✓ Your version, {program} {version}, already works with the app: no need to calibrate it. Thank you!',
-    "Busca los offsets de tu versión de Rekordbox, pruébalos y guárdalos":
-        "Find the offsets for your Rekordbox version, test them and save them",
+    "Mira qué lee la app de tu programa de DJ y calibra lo que falte en tu versión":
+        "See what the app reads from your DJ software and calibrate what's missing in your version",
     "Calibrar Rekordbox": "Calibrate Rekordbox",
     "La calibración solo funciona en Windows, con Rekordbox abierto.":
         "Calibration only works on Windows, with Rekordbox open.",
@@ -499,8 +499,8 @@ EN: dict[str, str] = {
     "Buscando los botones de Rekordbox (SYNC, SLIP, cascos, pads…): tarda unos segundos.": "Looking for Rekordbox's buttons (SYNC, SLIP, headphones, pads…): it takes a few seconds.",
     "Los botones (SYNC, SLIP, cascos, pads…) solo se ven con la controladora conectada.": "The buttons (SYNC, SLIP, headphones, pads…) are only visible with the controller connected.",
     # --- pantalla de inicio (cuenta obligatoria) y rediseño neón ---
-    "Sube tus sesiones grabadas para revisarlas desde cualquier navegador y compartirlas de forma privada.":
-        "Upload your recorded sessions to review them from any browser and share them privately.",
+    "Sube tus sesiones grabadas para revisarlas desde cualquier navegador y compartirlas con un enlace.":
+        "Upload your recorded sessions to review them from any browser and share them with a link.",
     "Tu cuenta": "Your account",
     "Conectado como {email}.": "Signed in as {email}.",
     "Entra en tu cuenta": "Sign in to your account",

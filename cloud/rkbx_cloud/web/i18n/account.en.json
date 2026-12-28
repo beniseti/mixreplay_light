@@ -30,7 +30,7 @@
  "\"El pago está hecho; el plan se activará en unos minutos (recarga la página).\"": "\"The payment is done; the plan will be activated in a few minutes (reload the page).\"",
  "\"¿Cambiar de plan? Se cobra ahora solo la diferencia de lo que queda de mes (al bajar de plan, la diferencia queda a tu favor). Si tenías la suscripción cancelada, se reactiva.\"": "\"Change plan? You are only charged the difference for the rest of the month (when downgrading, the difference is credited to you). If your subscription was cancelled, it is reactivated.\"",
  "} de ${d.max_devices} equipos. Para usar la app en otro PC, desconecta uno de estos.": "} of ${d.max_devices} computers. To use the app on another PC, disconnect one of these.",
- "\"Ninguna. En la app: Archivo → «Cuenta en la nube…» y entra con tu correo y contraseña.\"": "\"None. In the app: File → “Cloud account…” and sign in with your email and password.\"",
+ "\"Ninguno. Abre la app y entra con tu correo y contraseña.\"": "\"None. Open the app and sign in with your email and password.\"",
  " · conectada ${": " · connected ${",
  "\" · último uso \"": "\" · last used \"",
  ">Desconectar<": ">Disconnect<",

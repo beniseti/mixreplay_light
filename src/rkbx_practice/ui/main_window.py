@@ -239,7 +239,7 @@ class HistoryDialog(QDialog):
         self.cfg = cfg
         self.upload_btn = QPushButton(tr("☁ Subir a la nube"))
         self.upload_btn.setToolTip(tr("Sube la sesión elegida (audio sin pérdida y marcas) a tu cuenta para "
-                                      "revisarla en cualquier navegador o compartirla de forma privada"))
+                                      "revisarla en cualquier navegador o compartirla con un enlace"))
         self.upload_btn.clicked.connect(self._upload)
         row.addWidget(self.upload_btn)
         self.tracklist_btn = QPushButton(tr("📋 Copiar tracklist"))
@@ -729,7 +729,7 @@ class PracticePage(QWidget):
                              deck=ev.deck, title=t.display)
                 self.status(msg, 6000)
         for ev in unknown:
-            self.status(tr("Deck {deck}: tema no encontrado en master.db ({path})",
+            self.status(tr("Deck {deck}: tema no encontrado en la biblioteca ({path})",
                            deck=ev.deck, path=ev.track_path), 8000)
         for ev in events:
             if isinstance(ev, TransitionEvent):
@@ -1090,10 +1090,10 @@ class MainWindow(QMainWindow):
             dgroup.addAction(act)
             dm.addAction(act)
 
-        # Solo administradores (decisión del usuario): para el resto el menú no aparece.
+        # Cualquier usuario con la sesión iniciada (cloud/account.can_calibrate); sin ella, no aparece.
         self.options_menu = mb.addMenu(tr("&Opciones"))
         self.calibrate_act = self._action(self.options_menu, "&Calibrar o probar el programa de DJ…", self.show_calibrate,
-                                          tip="Busca los offsets de tu versión de Rekordbox, pruébalos y guárdalos")
+                                          tip="Mira qué lee la app de tu programa de DJ y calibra lo que falte en tu versión")
         self._update_admin_menu()
 
         m = mb.addMenu(tr("&Idioma"))
@@ -1353,7 +1353,7 @@ class MainWindow(QMainWindow):
 
     def about(self) -> None:
         text = (tr("Luces automáticas para tu programa de DJ.") if is_mixlight() else
-                tr("Asistente de práctica para Rekordbox: sesiones y grabación de mezclas."))
+                tr("Graba tus sesiones de DJ con su análisis y prepara la práctica con tus playlists."))
         QMessageBox.about(self, tr("Acerca de"), f"{APP_NAME} {APP_VERSION}\n\n" + text)
 
     # --- en vivo -----------------------------------------------------------------

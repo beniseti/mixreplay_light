@@ -198,7 +198,7 @@ async function loadTokens() {
   const d = await api("GET", "/api/v1/tokens");
   const head = `<p>${d.tokens.length} de ${d.max_devices} equipos. Para usar la app en otro PC, desconecta uno de estos.</p>`;
   $("tokens").innerHTML = head + (!d.tokens.length
-    ? "Ninguna. En la app: Archivo → «Cuenta en la nube…» y entra con tu correo y contraseña."
+    ? "Ninguno. Abre la app y entra con tu correo y contraseña."
     : d.tokens.map((t) => `<div class="row" style="justify-content:space-between;margin-bottom:6px">
         <span>${esc(t.name)} · conectada ${esc(fmtDate(t.created_at))}${t.last_used_at ? " · último uso " + esc(fmtDate(t.last_used_at)) : ""}</span>
         <button class="danger" data-tok="${t.id}">Desconectar</button></div>`).join(""));

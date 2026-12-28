@@ -249,8 +249,8 @@ export const EN = {
   "Se cambia en «Mis tiras»": "Change it in “My strips”",
   // mis tiras
   "Tus tiras de luz": "Your light strips",
-  "Añade tus tiras (hasta 8 por placa) y dile cuántas luces tiene cada una y en cuántas partes la quieres dividir. Cada parte de color puede tener su propio efecto. Toca una parte para verla encenderse.":
-    "Add your strips (up to 8 per board) and tell it how many lights each one has and how many parts you want to split it into. Each coloured part can have its own effect. Tap a part to see it light up.",
+  "Añade tus tiras (hasta 4 por placa) y dile cuántas luces tiene cada una y en cuántas partes la quieres dividir. Cada parte de color puede tener su propio efecto. Toca una parte para verla encenderse.":
+    "Add your strips (up to 4 per board) and tell it how many lights each one has and how many parts you want to split it into. Each coloured part can have its own effect. Tap a part to see it light up.",
   "Placas:": "Boards:",
   "＋ Añadir placa": "＋ Add board",
   "Otra placa ESP32, con sus 4 salidas para tiras. Puedes poner las que necesites.": "Another ESP32 board, with its 4 outputs for strips. Add as many as you need.",
@@ -289,8 +289,8 @@ export const EN = {
   "Dirección (opcional)": "Address (optional)",
   "Opcional: nombre en la red o IP, por si no responde a la búsqueda. Varias, separadas por comas.":
     "Optional: network name or IP, in case it doesn't answer the search. Several, separated by commas.",
-  "Todas las placas llevan el mismo programa: cada una se presenta con el identificador de su chip y la app la encuentra sola. Con varias placas, todas tienen que estar en la Wi-Fi de casa.":
-    "All boards run the same program: each one introduces itself with its chip ID and the app finds it on its own. With several boards, they all need to be on the home Wi-Fi.",
+  "Todas las placas llevan el mismo programa: cada una se presenta con el identificador de su chip y la app la encuentra sola. Con varias placas, todas tienen que estar en la misma Wi-Fi: la de casa o la que crea la primera.":
+    "All boards run the same program: each one introduces itself with its chip ID and the app finds it on its own. With several boards, they all need to be on the same Wi-Fi: your home one or the one the first board creates.",
   "Quitar placa": "Remove board",
   "Vale": "OK",
   "Buscar placas": "Find boards",

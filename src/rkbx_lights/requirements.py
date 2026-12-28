@@ -63,13 +63,13 @@ def check(status: ConnectionStatus | None, disabled=(), capabilities=None) -> Re
             return RequirementCheck(
                 LIMITED, tuple(f"{software}: {x}" for x in lacking),
                 f"Con {software} Mixlight no recibe estos datos exactos de los decks: {', '.join(lacking)}. "
-                "Calibra la posición por memoria (python -m rkbx_practice dj calibrate); mientras, "
+                "Calíbralos (Opciones → Calibrar o probar el programa de DJ…); mientras, "
                 "acceso limitado con la sesión de ejemplo.")
     if status.mode == ConnectionMode.LIMITED:
         return RequirementCheck(
             CALIBRATE,
             message=f"No hay offsets para Rekordbox {status.version or ''}".rstrip() +
-                    ": calibra Rekordbox para usar Mixlight en directo (Opciones → Calibrar Rekordbox…). "
+                    ": calibra Rekordbox para usar Mixlight en directo (Opciones → Calibrar o probar el programa de DJ…). "
                     "Mientras, puedes ver la sesión de ejemplo.")
     if status.deck_fields is None:          # fuente que no lo declara: se supone completa
         return RequirementCheck(OK)
@@ -87,6 +87,4 @@ def check(status: ConnectionStatus | None, disabled=(), capabilities=None) -> Re
     return RequirementCheck(
         LIMITED, tuple(missing),
         "Mixlight necesita la posición y el fader de los decks (faltan: " + ", ".join(missing) +
-        "). " + ("Calibra esos datos (Opciones → Calibrar Rekordbox…)" if software in ("Rekordbox", "el programa de DJ")
-                 else "Calibra la posición por memoria (python -m rkbx_practice dj calibrate)") +
-        "; mientras, acceso limitado con la sesión de ejemplo.")
+        "). Calibra esos datos (Opciones → Calibrar o probar el programa de DJ…); mientras, acceso limitado con la sesión de ejemplo.")

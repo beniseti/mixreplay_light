@@ -36,7 +36,7 @@ class Guide:
 
 
 GUIDES = (
-    Guide("practice", "/guias/practicar-mezclas-dj/", "2026-12-23", {
+    Guide("practice", "/guias/practicar-mezclas-dj/", "2026-12-29", {
         "es": ("Cómo practicar mezclas de DJ en casa y revisarlas",
                "Practicar mezclas de DJ en casa: qué grabar y qué revisar",
                "Un método para practicar transiciones de DJ: sesiones cortas, grabarlas siempre y qué escuchar después en "
@@ -54,7 +54,7 @@ GUIDES = (
                "Camelot wheel: which keys mix together",
                "All 24 Camelot codes with their musical key (8A = A minor) and the codes each one mixes with, plus the +2 and "
                "+7 energy boosts.")}),
-    Guide("record", "/guias/grabar-sesion-dj/", "2026-12-23", {
+    Guide("record", "/guias/grabar-sesion-dj/", "2026-12-29", {
         "es": ("Cómo grabar una sesión de DJ en Rekordbox, Serato o Mixxx",
                "Cómo grabar una sesión de DJ en el ordenador",
                "Qué necesitas para grabar un set en Rekordbox, Serato DJ y Mixxx, qué límites tiene cada uno, el nivel de "
@@ -72,7 +72,7 @@ GUIDES = (
                "How to sync LED lights with Rekordbox, Serato or Mixxx",
                "Rekordbox Lighting mode, SoundSwitch, WLED with LedFx and Mixlight compared: which lights each one drives, "
                "what it needs and whether it knows the drop is coming.")}),
-    Guide("room", "/mixlight/guias/luces-habitacion-dj/", "2026-12-23", {
+    Guide("room", "/mixlight/guias/luces-habitacion-dj/", "2026-12-29", {
         "es": ("Luces LED para habitación de DJ: metros, potencia y sitio",
                "Luces LED para la habitación o la cabina de un DJ",
                "Dónde poner las tiras LED en un cuarto de DJ, qué tipo comprar, cuántos vatios necesita la fuente y un montaje "
@@ -81,7 +81,7 @@ GUIDES = (
                "LED lights for a DJ bedroom or booth",
                "Where to put LED strips in a DJ room, which type to buy, how many watts the power supply needs, and an "
                "example set-up with measurements.")}),
-    Guide("check", "/mixlight/guias/comprobar-mi-equipo/", "2026-12-27", {
+    Guide("check", "/mixlight/guias/comprobar-mi-equipo/", "2026-12-29", {
         "es": ("Comprueba que Mixlight funciona con tu equipo",
                "Comprueba que Mixlight funciona con tu equipo",
                "Antes de comprar las luces: cómo ver en dos minutos que tu versión de Rekordbox, Serato DJ o Mixxx es compatible "
