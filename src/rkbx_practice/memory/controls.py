@@ -111,6 +111,7 @@ class ControlReader:
         self._objects: dict[tuple[str, int], list[int]] = {}
         self._spans: list[tuple[int, int, list[tuple[tuple[str, int], int]]]] = []
         self._busy = False
+        self.missing = False                             # buscados, y no están en esta versión
         self._next_scan = 0.0
         self._wait = RESCAN_S
         self._usable = True
@@ -133,6 +134,7 @@ class ControlReader:
                 self.vtable = find_class_vtable(self.mem, self.layout.class_name)
                 if self.vtable is None:
                     self._usable = False
+                    self.missing = True
                     log.info("No se encuentra la lista de controles en esta versión de Rekordbox")
                     return
             hits = _vtable_cache(self.mem)._instances(self.mem, self.vtable, MAX_OBJECTS)
@@ -141,8 +143,10 @@ class ControlReader:
                 self._objects = objects
                 self._spans = self._join(objects)
                 self.found = True
+                self.missing = False
                 log.info("Lista de controles: %d objetos, %d controles en uso", len(hits), len(objects))
             else:
+                self.missing = True
                 log.info("Lista de controles: %d objetos, pero faltan los básicos (se reintenta)", len(hits))
         except Exception:  # noqa: BLE001  (nunca parar la app)
             log.exception("No se pudo leer la lista de controles")

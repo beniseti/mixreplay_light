@@ -2,7 +2,8 @@
 
 Abre directamente la ventana de :mod:`.setup_check`, sin cuenta ni ventana principal: espera a que se abra un
 programa de DJ, se conecta en solo lectura y va marcando los pasos. No deja nada en el PC: las tablas de offsets
-que descarga van a una carpeta temporal que se borra al cerrar (``RKBX_DATA_DIR``).
+que descarga van a una carpeta temporal que se borra al cerrar (``RKBX_DATA_DIR``). Si no encuentra los controles de
+esa versión, avisa al servidor de cuál es (:mod:`rkbx_practice.compat_report`).
 
 El .exe lo hace ``packaging/build_check.bat``. Desde el código: ``python packaging/check_launcher.py``.
 ``--autotest ARCHIVO`` comprueba que el .exe lleva todo lo que necesita (lo usa ese .bat) y escribe el resultado.
@@ -19,6 +20,7 @@ import threading
 from pathlib import Path
 from types import SimpleNamespace
 
+from .. import compat_report
 from ..config import AppConfig, load_config
 from ..dj import detect_running
 from ..library.memory_library import InMemoryLibrary
@@ -58,6 +60,7 @@ class LiveCheck:
 
     # --- buscar el programa abierto -------------------------------------------------
     def start(self) -> None:
+        compat_report.install(self.cfg, checker=True)
         self._thread.start()
 
     def stop(self) -> None:

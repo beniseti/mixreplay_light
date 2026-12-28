@@ -118,6 +118,14 @@ class DeckReader:
             _vtable_cache(self.mem).want(rva)
             self._moved[key] = rva
 
+    def not_found(self) -> list[str]:
+        """Campos cuya clase no está en esta versión de Rekordbox (vacío mientras se buscan)."""
+        if self._searching:
+            return []
+        groups = [(f"deck {n}: ", self.table.deck_fields(n)) for n in range(1, self.decks + 1)] + [("", self.table.globals)]
+        return [pre + name for pre, fields in groups for name, s in fields.items()
+                if s.vtable is not None and self._moved.get((s.class_name, s.class_base), 0) is None]
+
     def _get(self, key: str, name: str, spec):
         """Lee un campo, comprueba que el valor tiene sentido y lo normaliza (`map`, `scale`…).
         Un valor imposible se devuelve como None (y tras muchas seguidas, el campo se desactiva)."""

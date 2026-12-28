@@ -1476,8 +1476,9 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
     mixlight_shop.register(app)
     from . import mixlight_demo                 # demo «pon luces a tu sesión» (/mixlight/prueba/)
     mixlight_demo.register(app, auth, require_confirmed)
-    from . import guides, mixlight, mixlight_clubs, mixlight_stages     # web de Mixlight (/mixlight), CLAUDE.md §19
+    from . import compat, guides, mixlight, mixlight_clubs, mixlight_stages     # web de Mixlight (/mixlight), CLAUDE.md §19
     mixlight_stages.register(app, auth, require_confirmed, mixlight.catalog)   # escenarios compartidos
+    compat.register(app, auth, client_ip)               # versiones en las que la app no encuentra los controles
     mixlight_clubs.register(app, auth, client_ip)       # instalación para clubs: pedir presupuesto
     mixlight.register(app, auth, client_ip)
     guides.register(app, page)                  # guías públicas (/guias/, /mixlight/guias/)

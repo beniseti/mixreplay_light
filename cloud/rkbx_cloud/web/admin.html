@@ -53,6 +53,7 @@
     <a href="#users" data-tab="users">Usuarios</a>
     <a href="#founder" data-tab="founder">Fundador</a>
     <a href="#offsets" data-tab="offsets">Offsets enviados <i class="badge" id="bOffsets"></i></a>
+    <a href="#versions" data-tab="versions">Versiones sin leer <i class="badge" id="bVersions"></i></a>
     <a href="#takedowns" data-tab="takedowns">Retiradas <i class="badge" id="bTakedowns"></i></a>
     <a href="#academies" data-tab="academies">Academias <i class="badge" id="bAcademies"></i></a>
     <h2 class="sep">Mixlight</h2>
@@ -130,6 +131,14 @@
       data/offsets en GitHub: si no, la próxima versión que haya allí la sustituirá.</p>
     <div id="offList" class="hint">…</div>
     <div class="msg" id="offMsg"></div>
+  </section>
+
+  <section class="card" id="versions">
+    <h2>Versiones sin leer</h2>
+    <p class="hint">Versiones de programas de DJ en las que la app o el comprobador no encuentran los controles. Avisan solos, sin datos
+      de quien los usa. Al marcar una como resuelta, vuelve a salir si falla con una app más nueva.</p>
+    <div id="veList" class="hint">…</div>
+    <div class="msg" id="veMsg"></div>
   </section>
 
   <dialog id="cmpDlg">
@@ -213,8 +222,10 @@ async function loadMetrics() {
     tile("Calibradores", m.calibrators), tile("Con código Fundador", m.founder_users), tile("Administradores", m.admins),
     tile("Offsets por revisar", m.pending_offsets, m.pending_offsets > 0),
     tile("Retiradas pendientes", m.open_takedowns, m.open_takedowns > 0), tile("Academias activas", m.academies), tile("Alumnos de academias", m.academy_students), tile("Academias por contestar", m.open_academies, m.open_academies > 0), tile("Clubs por contestar", m.open_clubs, m.open_clubs > 0),
+    tile("Versiones sin leer", m.open_versions, m.open_versions > 0),
   ].join("");
   $("bOffsets").textContent = m.pending_offsets || "";
+  $("bVersions").textContent = m.open_versions || "";
   $("bClubs").textContent = m.open_clubs || "";
   $("bAcademies").textContent = m.open_academies || "";
   $("bTakedowns").textContent = m.open_takedowns || "";
@@ -363,6 +374,23 @@ function showAcademies(d) {
   };
 }
 
+async function loadVersions() {
+  const d = await api("GET", "/api/v1/admin/compat");
+  $("veList").innerHTML = !d.reports.length ? "Todavía no hay ninguna." : d.reports.map((r) => `<div class="plan" style="margin-bottom:8px">
+    <div class="row" style="justify-content:space-between"><b>${esc(r.software)} ${esc(r.version)}</b>
+      <span class="${r.status === "open" ? "warn" : "muted"}">${r.status === "open" ? "Por resolver" : "Resuelta"}</span></div>
+    <div><span class="muted">No encuentra:</span> ${r.missing.map(esc).join(" · ")}</div>
+    <div class="hint">${r.count} ${r.count === 1 ? "aviso" : "avisos"} · ${esc(fmtDate(r.last_at))} · app ${esc(r.app_version)}${r.edition === "checker" ? " (comprobador)" : ""}${r.source ? ` · tabla: ${esc(r.source)}` : ""}</div>
+    <div class="row" style="margin-top:6px"><button data-ver="${esc(r.id)}" data-to="${r.status === "open" ? "done" : "open"}">${r.status === "open" ? "Marcar como resuelta" : "Volver a pendiente"}</button>
+      <button class="danger" data-ver="${esc(r.id)}">Borrar</button></div></div>`).join("");
+  for (const b of $("veList").querySelectorAll("[data-ver]")) b.onclick = async () => {
+    const url = `/api/v1/admin/compat/${b.dataset.ver}`;
+    if (!b.dataset.to && !confirm("¿Borrar este aviso? No se puede deshacer.")) return;
+    try { await (b.dataset.to ? api("POST", url, {status: b.dataset.to}) : api("DELETE", url)); await loadVersions(); loadMetrics(); }
+    catch (e) { say($("veMsg"), e.message, "err"); }
+  };
+}
+
 const CL_MODE = {buy: "Comprar", rent: "Alquilar", unsure: "No lo sabe todavía"};
 async function loadClubs() {
   const d = await api("GET", "/api/v1/admin/clubs");
@@ -437,7 +465,7 @@ $("prev").onclick = () => { PAGE = Math.max(0, PAGE - 1); loadUsers(); };
 $("next").onclick = () => { PAGE += 1; loadUsers(); };
 $("reload").onclick = () => loadMetrics();
 
-const TABS = ["metrics", "users", "founder", "offsets", "takedowns", "academies", "clubs", "stages"];
+const TABS = ["metrics", "users", "founder", "offsets", "versions", "takedowns", "academies", "clubs", "stages"];
 function showTab() {
   const t = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "metrics";
   TABS.forEach(x => $(x).classList.toggle("on", x === t));
@@ -450,7 +478,7 @@ showTab();
 (async () => {
   try {
     ME = await api("GET", "/api/v1/me");
-    await Promise.all([loadMetrics(), loadUsers(), loadFounder(), loadOffsets(), loadTakedowns(), loadAcademies(), loadClubs(), loadStages()]);
+    await Promise.all([loadMetrics(), loadUsers(), loadFounder(), loadOffsets(), loadVersions(), loadTakedowns(), loadAcademies(), loadClubs(), loadStages()]);
   } catch (e) {
     if (e.status === 401) location.href = "/entrar";
     else say($("userMsg"), e.message, "err");

@@ -37,6 +37,14 @@ def _no_real_dj_libraries(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_real_reports(monkeypatch):
+    """Los tests nunca avisan al servidor de verdad de versiones sin leer."""
+    from rkbx_practice import compat_report
+    monkeypatch.setattr(compat_report, "_post", lambda url, data: None)
+    monkeypatch.setattr(compat_report, "_reporter", None)
+
+
+@pytest.fixture(autouse=True)
 def _no_real_dj_process(monkeypatch):
     """Los tests nunca leen la memoria de un programa de DJ abierto en el PC."""
     from rkbx_practice.memory import process

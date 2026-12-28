@@ -178,6 +178,7 @@ class AudioConfig:
 class CloudConfig:
     """Cuenta en la nube (servidor de `cloud/`): subir sesiones y revisarlas o compartirlas en la web."""
     url: str | None = None        # p. ej. "https://practica.example.com"; null = sin nube
+    report_versions: bool = True  # avisar al servidor si no se encuentran los controles de una versión (compat_report.py)
     auto_upload: bool = False     # subir cada sesión al pararse la grabación (si hay sesión iniciada)
     # Credenciales (token de la app) y sesiones ya subidas; fuera de git.
     credentials_file: str = "config/cloud.local.json"

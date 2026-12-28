@@ -12,6 +12,7 @@ import random
 import threading
 from typing import Callable
 
+from . import compat_report
 from .config import AppConfig, SessionConfig
 from .devices import detect_controllers
 from .events import LiveEvent, TrackLoaded
@@ -252,6 +253,7 @@ class PracticeController:
                 hook()
             except Exception:  # noqa: BLE001
                 log.exception("Error en un complemento")
+        compat_report.install(self.cfg)
         self.poller = LivePoller(self.cfg, self.source_factory, enricher, pipeline, _Tee(),
                                  software=self.backend.name)
         self.poller.start()

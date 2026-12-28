@@ -27,6 +27,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Callable
 
+from .. import compat_report
 from ..memory.rtti import find_class_vtable
 from ..memory.reader import MemoryReadError
 from ..state import DeckControls, FxSlot
@@ -451,11 +452,18 @@ class SeratoMemory:
         t0 = time.monotonic()
         try:
             found = SeratoControls.discover(proc.access, self.decks)
+        except SeratoNotReadable as exc:
+            log.warning("Serato %s: %s", proc.version, exc)
+            compat_report.missing("Serato DJ", proc.version, [str(exc)])
+            self.message = str(exc)
+            proc.close()
+            return None
         except Exception as exc:  # noqa: BLE001  (Serato aún arrancando, versión distinta, sin numpy…)
             log.warning("Serato: %s", exc)
             self.message = str(exc)
             proc.close()
             return None
+        compat_report.ok("Serato DJ")
         log.info("Serato %s: %d controles en %.1f s", proc.version, len(found.records), time.monotonic() - t0)
         return proc, found
 

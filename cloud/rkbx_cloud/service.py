@@ -611,8 +611,9 @@ def cleanup(s: Settings, db: Session, storage: Storage, now: datetime | None = N
             db.delete(cs)
             out["deleted_over_limit"] += 1
         user.over_limit_since = None
-    from . import academies, mixlight_clubs, mixlight_demo
+    from . import academies, compat, mixlight_clubs, mixlight_demo
     out["academy_requests"] = academies.cleanup(db, now)
+    out["compat_reports"] = compat.cleanup(db, now)
     out["club_requests"] = mixlight_clubs.cleanup(db, now)
     out["light_demos"] = mixlight_demo.cleanup(s, db, storage, now)
     for tok in db.scalars(select(AuthToken).where(AuthToken.expires_at.is_not(None))).all():

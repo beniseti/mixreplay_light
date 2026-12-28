@@ -95,6 +95,7 @@ hiciste, aquí se ajusta.
 | `audio.silence_threshold_db` | `-50` | Por debajo de este nivel se considera silencio. **Subir** (-40) si hay ruido de fondo y nunca se para sola; **bajar** (-60) si corta pasajes muy flojos |
 | `audio.max_duration_s` | `10800` | Duración máxima (s; 3 h). Avisa 5 min antes y se para. **`0`**: sin límite (la nube solo admite 3 h; 1 h en el plan gratis) |
 | `history.require_audio` | `true` | Sin audio no se guarda la sesión. **`false`**: guarda los datos aunque no haya audio |
+| `cloud.report_versions` | `true` | Si la app no encuentra los controles de tu programa de DJ, nos avisa sola del programa, su versión y qué falta, sin datos tuyos. **`false`**: no envía nada |
 | `cloud.auto_upload` | `false` | Sube cada sesión a la nube al parar la grabación. **`false`**: pregunta al acabar |
 
 ## Ventana (`ui`)

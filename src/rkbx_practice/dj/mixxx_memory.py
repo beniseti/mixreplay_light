@@ -34,6 +34,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable, Protocol
 
+from .. import compat_report
 from ..config import AppConfig
 from ..library.memory_library import InMemoryLibrary
 from ..memory.controls import apply_slots
@@ -429,8 +430,10 @@ class MixxxMemorySource:
         try:
             self._cmap = ControlMap.discover(proc.access, self.decks)
         except ControlsNotFound as exc:
+            compat_report.missing("Mixxx", proc.version, [str(exc)])
             proc.close()
             raise SourceError(f"No se pueden leer los datos de Mixxx: {exc}") from exc
+        compat_report.ok("Mixxx")
         self._proc = proc
         self._track.clear()
         self._matching.clear()

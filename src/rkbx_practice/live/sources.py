@@ -11,9 +11,11 @@ interfaz; está pendiente de confirmar (ver CLAUDE.md §13).
 from __future__ import annotations
 
 import logging
+import time
 from pathlib import Path
 from typing import Callable, Iterable, Protocol
 
+from .. import compat_report
 from ..config import AppConfig
 from ..memory.controls import ControlReader, ControlsLayout, NamedDeckData, apply_controls
 from ..memory.deck_reader import DeckReader, ReadResult
@@ -22,6 +24,8 @@ from ..memory.offsets import normalize_version
 from ..state import ConnectionMode, ConnectionStatus, DeckState, MixerState
 
 log = logging.getLogger(__name__)
+
+LOOK_MISSING_S = 10.0        # cada cuánto se mira si hay controles que no aparecen
 
 
 class SourceError(RuntimeError):
@@ -44,6 +48,9 @@ class MemorySource:
         self._controls: ControlReader | None = None
         self._named = NamedDeckData()
         self.version: str | None = None
+        self._lacking: tuple[str, ...] = ()      # datos que la tabla no tiene
+        self._from = ""
+        self._next_look = 0.0
 
     def connect(self) -> ConnectionStatus:
         from ..memory import process as proc_mod
@@ -56,6 +63,8 @@ class MemorySource:
         found = find_table(self.cfg, self.version, getattr(self._proc, "access", None))
         if found is None:
             self._reader = None
+            if self.cfg.rekordbox.use_nearby_versions:       # sin eso no se ha buscado nada
+                compat_report.missing("Rekordbox", self.version, ["todos los controles"])
             return ConnectionStatus(
                 ConnectionMode.LIMITED, self.version,
                 f"No hay offsets para Rekordbox {self.version or '(versión desconocida)'} (ni descargados "
@@ -86,6 +95,9 @@ class MemorySource:
                 msg += " Desactivado por valores imposibles: " + ", ".join(sorted(bad)) + "."
         listed = {"bpm", "position"} if layout else set()       # estos salen también de la lista de controles
         missing = [m for m in table.missing_fields(self.cfg.rekordbox.decks) if m.split(": ")[-1] not in listed]
+        self._lacking = tuple(missing)
+        self._from = f"{found.source} {found.from_version or ''}".strip()
+        self._next_look = 0.0
         if missing:
             msg += " Faltan offsets: " + ", ".join(missing)
         if found.notes:
@@ -109,7 +121,17 @@ class MemorySource:
             except Exception:  # noqa: BLE001  (los botones son un extra: sin ellos sigue lo de siempre)
                 log.exception("Lista de controles desactivada")
                 self._controls = None
+        if time.monotonic() >= self._next_look:
+            self._next_look = time.monotonic() + LOOK_MISSING_S
+            self._report_missing(res)
         return res
+
+    def _report_missing(self, res: ReadResult) -> None:
+        """Avisa de los controles que no se encuentran en esta versión (compat_report.py)."""
+        what = [*self._lacking, *(f"{d} (valores imposibles)" for d in res.disabled), *self._reader.not_found()]
+        if self._controls is None or self._controls.missing:
+            what.append("lista de controles por nombre")
+        compat_report.missing("Rekordbox", self.version, what, self._from)
 
     def is_alive(self) -> bool:
         return self._proc is not None and self._proc.is_alive()
