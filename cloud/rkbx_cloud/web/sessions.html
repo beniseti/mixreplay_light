@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Mis sesiones</title>
+<link rel="stylesheet" href="/static/style.css">
+<style>
+  main { max-width: 1180px; gap: 0; padding-block: 32px; }
+  .head { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .head h1 { margin: 0; }
+  .use { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; color: var(--muted); font-size: 14px; }
+  .use .bar { width: 140px; background: var(--s3); }
+  svg.i { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  #sessMsg:empty { min-height: 0; }
+  .month { margin: 32px 0 10px; color: var(--muted); font-size: 15px; font-weight: 500; letter-spacing: 0; }
+  .month::first-letter { text-transform: uppercase; }
+  .list { margin: 0; padding: 0; list-style: none; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; }
+  .ses { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 18px; align-items: center; padding: 16px 20px; }
+  .ses + .ses { border-top: 1px solid var(--line); }
+  .day { text-align: center; line-height: 1.15; color: var(--muted); font-size: 13px; }
+  .day b { display: block; color: var(--text); font-size: 26px; font-weight: 500; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .name { font-size: 16px; font-weight: 500; overflow-wrap: anywhere; }
+  .name a { text-decoration: none; } .name a:hover { text-decoration: underline; }
+  .tag { display: inline-block; margin-left: 8px; padding: 1px 8px; border: 1px solid var(--line2); border-radius: 6px; color: var(--muted); font-size: 12px; font-weight: 400; vertical-align: 1px; white-space: nowrap; }
+  .tag.on { color: var(--ok); border-color: rgba(76,195,138,.4); } .tag.warn { color: var(--warn); border-color: rgba(226,163,54,.4); }
+  .meta { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 3px; color: var(--muted); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+  .acts { display: flex; gap: 8px; align-items: center; }
+  .more { position: relative; }
+  .more summary { list-style: none; width: 36px; padding: 0; } .more summary::-webkit-details-marker { display: none; }
+  .more summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .more[open] summary { background: var(--s3); }
+  .menu { position: absolute; z-index: 5; right: 0; top: calc(100% + 6px); width: max-content; min-width: 210px; padding: 6px; background: var(--panel2); border: 1px solid var(--line2); border-radius: 12px; }
+  .menu > * { display: flex; width: 100%; min-height: 38px; justify-content: flex-start; padding: 0 10px; border: 0; border-radius: 8px; }
+  .menu > *:hover { background: var(--s3); }
+  .empty { padding: 40px 24px; text-align: center; } .empty p { max-width: 52ch; margin: 0 auto 16px; color: var(--muted); }
+  .tip { margin: 20px 0 0; }
+  @media (max-width: 760px) {
+    .ses { grid-template-columns: 44px minmax(0, 1fr); gap: 12px; padding: 14px; }
+    .acts { grid-column: 1 / -1; } .acts > .btn, .acts > button { flex: 1; padding: 0 8px; }
+    .head button { width: 100%; }
+  }
+  @media (max-width: 420px) { .acts > * > svg.i:not(.dots) { display: none; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/?web=1"><span class="logo" aria-hidden="true"><i style="height:40%;background:var(--d1)"></i><i style="height:100%;background:var(--d2)"></i><i style="height:65%;background:var(--d1)"></i><i style="height:85%;background:var(--d2)"></i></span>{{BRAND}}</a>
+  {{NAV}}
+  <span class="row">{{LANGS}}</span>
+</header>
+<main>
+  <div class="head">
+    <h1>Mis sesiones</h1>
+    <button class="primary" id="record"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></svg>Grabar una nueva sesión</button>
+  </div>
+  <div class="use" id="use" hidden><span id="usage"></span><span class="bar"><i id="usageBar" style="width:0"></i></span><span class="warn" id="full" hidden>Tu plan está lleno.</span><a href="/cuenta" id="upgrade" hidden>Mejorar el plan</a></div>
+  <p class="warn" id="unconfirmed" hidden>Confirma tu correo para poder subir y compartir sesiones. <a href="/cuenta">Ir a mi cuenta</a></p>
+  <div class="msg" id="sessMsg" role="status"></div>
+  <div id="sessions"><p class="muted">Cargando…</p></div>
+  <p class="hint tip" id="tip" hidden>Al parar una grabación, la app te ofrece subirla. Las que ya tenías están en su Histórico, con el botón «Subir a la nube».</p>
+</main>
+<footer><a href="/?web=1">Ver la web</a> · <a href="/terminos">Términos de uso</a> · <a href="/privacidad">Privacidad</a> · <a href="https://discord.gg/2ucJTGUGzM" target="_blank" rel="noopener">Comunidad y feedback (Discord)</a> · <a href="/retirada">Retirada de contenido</a> · <a href="mailto:soporte@mixreplay.com">soporte@mixreplay.com</a></footer>
+
+<dialog id="recDlg">
+  <h2 style="margin-top:0">Grabar una nueva sesión</h2>
+  <div id="recWin">
+    <p>Abriendo MixReplay en este ordenador. Si el navegador te pregunta, dile que sí.</p>
+    <p>En la app, pulsa «Iniciar grabación» y pincha. Al parar, te ofrecerá subir la sesión y aparecerá aquí.</p>
+    <p class="hint">¿No se abre? Instala la última versión de la app o ábrela desde el menú Inicio.</p>
+  </div>
+  <div id="recOther" hidden>
+    <p>Las sesiones se graban con la app MixReplay, en el ordenador con Windows en el que pinchas. Abre esta página allí para lanzarla.</p>
+  </div>
+  <div class="row"><button class="primary" id="recAgain">Volver a intentarlo</button><a class="btn" id="recGet" href="/descargar">Descargar para Windows</a><button id="recClose">Cerrar</button></div>
+</dialog>
+
+<dialog id="shareDlg">
+  <h2 style="margin-top:0">Compartir la sesión</h2>
+  <div id="shOff" hidden>
+    <p>Cualquiera que tenga el enlace podrá escuchar y revisar la sesión, sin cuenta ni contraseña.</p>
+    <div class="row"><button class="primary" id="shCreate">Compartir la sesión</button></div>
+  </div>
+  <div id="shOn" hidden>
+    <label>Enlace público <input type="text" id="shUrl" readonly></label>
+    <div class="row"><button class="primary" id="shCopy">Copiar enlace</button>
+      <a class="btn" id="shWa" target="_blank" rel="noopener">WhatsApp</a><a class="btn" id="shTg" target="_blank" rel="noopener">Telegram</a>
+      <a class="btn" id="shX" target="_blank" rel="noopener">X</a><a class="btn" id="shFb" target="_blank" rel="noopener">Facebook</a></div>
+    <p class="hint" id="shViews"></p>
+    <div class="row"><button class="danger" id="shStop">Dejar de compartir</button></div>
+  </div>
+  <div class="msg" id="shMsg"></div>
+  <p class="hint">No está permitido ganar dinero con las sesiones compartidas.</p>
+  <div class="row"><button id="shClose">Cerrar</button></div>
+</dialog>
+
+<script src="/static/common.js"></script>
+<script>
+let ME = null, shareFor = null;
+const PATHS = {
+  play: '<path d="M7 4.5v15l12-7.5Z"/>',
+  share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.5M8.2 13.2l7.6 4.5"/>',
+  film: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 5v14M16 5v14M3 12h18"/>',
+  light: '<path d="M9 18h6M10 21h4M8.5 14.5a6 6 0 1 1 7 0c-.6.5-1 1.2-1 2h-5c0-.8-.4-1.5-1-2Z"/>',
+  down: '<path d="M12 4v11m-4.5-4.500L12 15l4.5-4.500M5 20h14"/>',
+  pen: '<path d="M12 20h9M16.5 3.500a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  star: '<path d="m12 4 2.5 5 5.5.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.5-.8Z"/>',
+  bin: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',
+};
+const icon = (k) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${PATHS[k]}</svg>`;
+
+async function loadMe() {
+  ME = await api("GET", "/api/v1/me");
+  const full = ME.used_sessions >= ME.max_sessions;
+  $("use").hidden = false;
+  $("usage").textContent = `${ME.used_sessions} de ${ME.max_sessions} ${ME.max_sessions === 1 ? "sesión" : "sesiones"}`;
+  $("usageBar").style.width = Math.min(100, ME.used_sessions / Math.max(1, ME.max_sessions) * 100) + "%";
+  $("full").hidden = !full;
+  $("upgrade").hidden = !full || ME.plan === "pro";
+  $("unconfirmed").hidden = ME.email_confirmed !== false;
+}
+
+function row(x) {
+  const d = new Date(x.started_at || NaN), ok = !isNaN(d), id = encodeURIComponent(x.id);
+  const name = x.name || x.source || "Sesión sin nombre";
+  const tags = [x.blocked ? '<span class="tag warn" title="Hay una solicitud de retirada en revisión: ha dejado de estar compartida">En revisión</span>' : "",
+    x.shared ? '<span class="tag on">Compartida</span>' : "", x.is_demo ? '<span class="tag" title="Se ve en /demo">Demo pública</span>' : ""].join("");
+  const meta = [ok ? d.toLocaleTimeString(LOCALE, {hour: "2-digit", minute: "2-digit"}) : "", fmtDur(x.duration_s),
+    `${x.tracks} ${x.tracks === 1 ? "tema" : "temas"}`, `${x.transitions} ${x.transitions === 1 ? "transición" : "transiciones"}`,
+    x.notes ? `${x.notes} ${x.notes === 1 ? "nota" : "notas"}` : "", x.has_audio ? "" : "sin audio"].filter(Boolean);
+  const cannot = x.blocked ? "En revisión por una solicitud de retirada" : ME.email_confirmed === false ? "Confirma tu correo para compartir" : "";
+  return `<li class="ses">
+    <time class="day" datetime="${esc(x.started_at || "")}"><b>${ok ? d.getDate() : "–"}</b>${ok ? esc(d.toLocaleDateString(LOCALE, {weekday: "short"})) : ""}</time>
+    <div><div class="name"><a href="/r/?s=${id}">${esc(name)}</a>${tags}</div>
+      <div class="meta">${meta.map((m) => `<span>${esc(m)}</span>`).join("")}</div></div>
+    <div class="acts">
+      <a class="btn primary" href="/r/?s=${id}">${icon("play")}Escuchar</a>
+      <button data-share="${esc(x.id)}" data-name="${esc(name)}"${cannot ? ` disabled title="${cannot}"` : ""}>${icon("share")}Compartir</button>
+      ${x.has_audio && !x.blocked ? `<a class="btn" href="/r/?s=${id}&resumen=1" title="Vídeo de 30 o 60 segundos con lo más intenso, para tus redes">${icon("film")}Resumen</a>` : ""}
+      <details class="more"><summary class="btn" title="Más opciones" aria-label="Más opciones"><svg class="i dots" viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="2.5" d="M5 12h.01M12 12h.01M19 12h.01"/></svg></summary>
+        <div class="menu">
+          ${x.has_lights ? `<a class="btn" href="/mixlight/vista-previa/?session=${id}" title="La sesión con sus luces, en Mixlight">${icon("light")}Ver luces</a>` : ""}
+          ${x.has_audio ? `<a class="btn" href="/api/v1/sessions/${id}/download/audio">${icon("down")}Descargar audio (${fmtBytes(x.total_bytes)})</a>` : ""}
+          <button data-ren="${esc(x.id)}" data-name="${esc(x.name || x.source || "")}">${icon("pen")}Cambiar el nombre</button>
+          ${ME.is_admin && !x.blocked ? (x.is_demo ? `<button data-undemo="1">${icon("star")}Quitar de la demo</button>`
+                                     : `<button data-demo="${esc(x.id)}" title="La verá cualquiera en /demo">${icon("star")}Usar como demo</button>`) : ""}
+          <button class="danger" data-del="${esc(x.id)}">${icon("bin")}Borrar</button>
+        </div></details>
+    </div></li>`;
+}
+
+async function loadSessions() {
+  const list = (await api("GET", "/api/v1/sessions")).sessions, box = $("sessions");
+  $("tip").hidden = !list.length;
+  if (!list.length) {
+    box.innerHTML = '<div class="card empty" style="margin-top:16px"><h2>Todavía no has subido ninguna sesión</h2><p>Graba una con la app mientras pinchas. Al parar te ofrece subirla y la tendrás aquí para escucharla y compartirla.</p><a class="btn" href="/?web=1#como-funciona">Cómo se graba y se sube</a></div>';
+    return;
+  }
+  const months = new Map();
+  for (const x of list) {
+    const d = new Date(x.started_at || NaN);
+    const m = isNaN(d) ? "Sin fecha" : d.toLocaleDateString(LOCALE, {month: "long", year: "numeric"});
+    months.set(m, (months.get(m) || "") + row(x));
+  }
+  box.innerHTML = [...months].map(([m, rows]) => `<h2 class="month">${esc(m)}</h2><ul class="list">${rows}</ul>`).join("");
+}
+
+const act = async (fn, done) => {
+  try { await fn(); say($("sessMsg"), done || "", "ok"); await Promise.all([loadSessions(), loadMe()]); }
+  catch (e) { say($("sessMsg"), e.message, "err"); }
+};
+$("sessions").onclick = (ev) => {
+  const b = ev.target.closest("button");
+  if (!b) return;
+  const d = b.dataset, menu = b.closest("details");
+  if (menu) menu.open = false;
+  if (d.share) openShare(d.share, d.name);
+  else if (d.ren) {
+    const name = prompt("Nombre de la sesión:", d.name);
+    if (name && name.trim()) act(() => api("PATCH", `/api/v1/sessions/${d.ren}`, {name}));
+  } else if (d.del) {
+    if (confirm("¿Borrar esta sesión de la nube? Se borra también su audio y, si la compartías, el enlace deja de funcionar. La copia de tu PC no se toca."))
+      act(() => api("DELETE", `/api/v1/sessions/${d.del}`));
+  } else if (d.demo) {
+    if (confirm("¿Usar esta sesión como demo pública? Cualquiera podrá escucharla en /demo (no sale en los buscadores). Usa solo música sin copyright o tuya."))
+      act(() => api("POST", `/api/v1/sessions/${d.demo}/demo`), "Demo pública actualizada: " + location.origin + "/demo/");
+  } else if (d.undemo) act(() => api("DELETE", "/api/v1/demo"), "La demo pública se ha quitado.");
+};
+// Un solo menú abierto; se cierra al pulsar fuera o con Esc
+const closeMenus = (but) => { for (const m of document.querySelectorAll(".more[open]")) if (m !== but) m.open = false; };
+document.addEventListener("click", (ev) => closeMenus(ev.target.closest(".more")));
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") closeMenus(null); });
+
+// Abre la app de escritorio con su enlace propio (lo registra el instalador). El navegador no dice si se ha abierto.
+const openApp = () => { location.href = "mixreplay://grabar"; };
+$("record").onclick = () => {
+  const win = /Windows/.test(navigator.userAgent);
+  $("recWin").hidden = $("recAgain").hidden = !win;
+  $("recOther").hidden = win;
+  $("recDlg").showModal();
+  if (win) openApp();
+  api("GET", "/api/v1/plans").then((d) => { $("recGet").hidden = !d.download_url; }).catch(() => {});
+};
+$("recAgain").onclick = openApp;
+$("recClose").onclick = () => $("recDlg").close();
+// Al volver de la app, lo recién subido ya sale
+document.addEventListener("visibilitychange", () => { if (!document.hidden && ME && !document.querySelector("dialog[open], .more[open]")) Promise.all([loadSessions(), loadMe()]).catch(() => {}); });
+
+async function openShare(id, title) {
+  shareFor = {id, title};
+  $("shOff").hidden = $("shOn").hidden = true;
+  $("shareDlg").showModal();
+  await share("GET");
+}
+
+async function share(method) {
+  say($("shMsg"), "");
+  $("shCreate").disabled = $("shStop").disabled = true;
+  try {
+    const x = (await api(method, `/api/v1/sessions/${shareFor.id}/share`)).share, q = encodeURIComponent;
+    $("shOff").hidden = !!x; $("shOn").hidden = !x;
+    if (x) {
+      $("shUrl").value = x.url; $("shCopy").textContent = "Copiar enlace";
+      $("shViews").textContent = x.views === 1 ? "1 visita" : `${x.views} visitas`;
+      $("shWa").href = `https://wa.me/?text=${q(`${shareFor.title} ${x.url}`)}`;
+      $("shTg").href = `https://t.me/share/url?url=${q(x.url)}&text=${q(shareFor.title)}`;
+      $("shX").href = `https://x.com/intent/post?text=${q(shareFor.title)}&url=${q(x.url)}`;
+      $("shFb").href = `https://www.facebook.com/sharer/sharer.php?u=${q(x.url)}`;
+    }
+  } catch (e) { say($("shMsg"), e.message, "err"); }
+  $("shCreate").disabled = $("shStop").disabled = false;
+}
+$("shCreate").onclick = () => share("POST");
+$("shStop").onclick = () => { if (confirm("¿Dejar de compartir? El enlace dejará de funcionar para todos.")) share("DELETE"); };
+$("shCopy").onclick = async () => {
+  try { await navigator.clipboard.writeText($("shUrl").value); $("shCopy").textContent = "Copiado"; }
+  catch (e) { $("shUrl").focus(); $("shUrl").select(); }
+};
+$("shClose").onclick = () => $("shareDlg").close();
+$("shareDlg").onclose = () => loadSessions().catch(() => {});
+
+(async () => {
+  try { await loadMe(); await loadSessions(); }
+  catch (e) {
+    if (e.status === 401) location.href = "/entrar";
+    else { $("sessions").textContent = ""; say($("sessMsg"), e.message, "err"); }
+  }
+})();
+</script>
+</body>
+</html>

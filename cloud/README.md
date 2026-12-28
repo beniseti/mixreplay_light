@@ -109,7 +109,7 @@ tienda, la guía y `/mixlight/comprobador` lo ofrecen al momento, sin tocar `.en
 
 ## Idiomas
 
-La web está en **español** (`/`, `/entrar`, `/cuenta`…) e **inglés** (`/en/`, `/en/login`, `/en/account`…),
+La web está en **español** (`/`, `/entrar`, `/sesiones`, `/cuenta`…) e **inglés** (`/en/`, `/en/login`, `/en/sessions`, `/en/account`…),
 con selector ES · EN en la cabecera. La primera visita a `/` sigue el idioma del navegador. Los
 enlaces compartidos (`/s/…`) se ven en el idioma de quien los abre. Las páginas se escriben en
 español y se traducen con `rkbx_cloud/web/i18n/<página>.en.json` (la revisión, con
@@ -121,7 +121,7 @@ español hay que cambiar su pareja: `pytest tests/web/test_cloud_i18n.py` avisa 
 
 `/demo/` enseña una sesión de ejemplo a cualquiera (sin cuenta). Un administrador
 (`python -m rkbx_cloud set-admin CORREO`) la sube como cualquier otra y pulsa «Usar como demo»
-en «Mi cuenta». Usa solo música sin copyright. La portada enseña «Ver una sesión de ejemplo» cuando
+en «Mis sesiones». Usa solo música sin copyright. La portada enseña «Ver una sesión de ejemplo» cuando
 hay una elegida. Todas las revisiones muestran la mesa (knobs y faders que se mueven al
 escuchar).
 

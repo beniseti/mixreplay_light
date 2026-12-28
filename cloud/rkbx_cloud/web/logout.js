@@ -15,11 +15,12 @@
     acc.href = (en ? "/en" : "") + (s.is_admin ? "/admin" : en ? "/account" : "/cuenta");
   }
   if (adm) adm.hidden = !s.is_admin;
+  if (s.is_admin) for (const a of document.querySelectorAll("[data-admin]")) a.hidden = false;
   const css = document.createElement("style");
   css.textContent = `#logout { display: inline-flex; flex: none; align-items: center; min-height: 34px; padding: 0 14px; border-radius: 8px; cursor: pointer; white-space: nowrap;
     font: 600 14px/1 Geist, "Segoe UI", system-ui, sans-serif; color: #FFB4B6; background: rgba(229,72,77,.16); border: 1px solid #E5484D; }
     #logout:hover { color: #FFFFFF; background: #C93A3F; } #logout:focus-visible { outline: 2px solid #FFB4B6; outline-offset: 2px; }
-    @media (max-width: 600px) { #logout { padding: 0 10px; font-size: 13px; } header .right .btn.main { display: none; } }`;
+    @media (max-width: 600px) { #logout { padding: 0 10px; font-size: 13px; } header .right .enter { display: none; } header:not(.top) .brand { flex: none; font-size: 0; } header .right .btn.main { white-space: nowrap; padding: 0 12px; } }`;
   document.head.append(css);
   const b = document.createElement("button");
   b.type = "button"; b.id = "logout"; b.textContent = en ? "Sign out" : "Cerrar sesión";

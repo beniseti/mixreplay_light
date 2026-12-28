@@ -130,6 +130,6 @@ def sitemap(s: Settings) -> str:
 def robots(s: Settings) -> str:
     """Lo privado, fuera. ``/api/`` no se bloquea: los buscadores la necesitan para pintar planes y efectos.
     ``/s/`` tampoco: las redes leen ahí el título y la imagen del enlace, y su cabecera ya dice ``noindex``."""
-    private = ("/r/", "/cuenta", "/academia/", "/admin", "/lang/", "/en/r/", "/en/account", "/en/academy", "/en/admin")
+    private = ("/r/", "/sesiones", "/cuenta", "/academia/", "/admin", "/lang/", "/en/r/", "/en/sessions", "/en/account", "/en/academy", "/en/admin")
     return ("User-agent: *\n" + "".join(f"Disallow: {p}\n" for p in private)
             + f"\nSitemap: {s.base_url.rstrip('/')}/sitemap.xml\n")

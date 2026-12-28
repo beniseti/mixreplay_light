@@ -1,4 +1,5 @@
 {
+ "\"Mis sesiones\"": "\"My sessions\"",
  "// Landing": "Parejas español → inglés de landing.html (se aplican de la más larga a la más corta). Las relaciones Camelot de la demo se traducen en el JS (REL_EN).",
  "aria-label=\"{{BRAND}}, inicio\"": "aria-label=\"{{BRAND}}, home\"",
  "id=\"navEnter\">Entrar<": "id=\"navEnter\">Log in<",

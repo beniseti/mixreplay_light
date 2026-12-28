@@ -41,6 +41,11 @@ def main() -> int:
     from rkbx_practice.branding import APP_NAME
     from rkbx_practice.cli import main as cli_main
     args = sys.argv[1:] or ["ui"]
+    from rkbx_practice.ui import single
+    if single.is_link(args):                                     # abierta desde la web (mixreplay://)
+        if single.raise_running():
+            return 0
+        args = ["ui"]
     try:
         return cli_main(args)
     except SystemExit as exc:

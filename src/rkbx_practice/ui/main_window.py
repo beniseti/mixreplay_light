@@ -1512,6 +1512,8 @@ def run_ui(cfg: AppConfig, library: InMemoryLibrary, controller: PracticeControl
     """Abre la app. Con cuenta obligatoria (``cloud.url`` y sin ``RKBX_NO_LOGIN``), antes la pantalla de inicio."""
     from ..cloud.account import login_required
     app = ensure_app(cfg)
+    from . import single
+    single.listen(app)
     ctl = controller or PracticeController(cfg, library)
 
     def first_window() -> None:

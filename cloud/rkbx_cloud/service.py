@@ -236,7 +236,9 @@ def list_sessions(db: Session, user: User) -> list[dict]:
                                                  CloudSession.status == "ready")
                       .order_by(CloudSession.started_at.desc(), CloudSession.created_at.desc())).all()
     demo = _demo_id(db)
-    return [_session_summary(r) | {"is_demo": r.id == demo} for r in rows]
+    shared = set(db.scalars(select(ShareLink.session_id).join(CloudSession).where(
+        CloudSession.user_id == user.id, ShareLink.revoked_at.is_(None))))
+    return [_session_summary(r) | {"is_demo": r.id == demo, "shared": r.id in shared} for r in rows]
 
 
 def _find_lights(storage: Storage, cs: CloudSession) -> bool | None:

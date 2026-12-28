@@ -68,6 +68,15 @@ Source: "dist\{#AppId}-{#Edition}\*"; DestDir: "{app}"; Flags: ignoreversion rec
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppName}.exe"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppName}.exe"; Tasks: desktopicon
 
+; Enlace mixreplay:// (botón «Grabar una nueva sesión» de la web): abre la app
+#if Edition != "mixlight"
+[Registry]
+Root: HKA; Subkey: "Software\Classes\mixreplay"; ValueType: string; ValueName: ""; ValueData: "URL:{#AppName}"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\mixreplay"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKA; Subkey: "Software\Classes\mixreplay\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#AppName}.exe,0"
+Root: HKA; Subkey: "Software\Classes\mixreplay\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppName}.exe"" ""%1"""
+#endif
+
 [Run]
 Filename: "{app}\{#AppName}.exe"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 

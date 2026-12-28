@@ -213,7 +213,7 @@ PC (`loopback: false`, `device: "Línea"`).
 Las sesiones grabadas con versiones anteriores enseñan solo lo que se guardaba entonces.
 
 **Resumen en vídeo**: el botón **Crear resumen** de esa página (también en Histórico → Compartir… y en
-«Mi cuenta») monta solo un vídeo de 30 o 60 segundos con lo más intenso de tus temas, 5 o 10 s de cada
+«Mis sesiones») monta solo un vídeo de 30 o 60 segundos con lo más intenso de tus temas, 5 o 10 s de cada
 uno como poco. Después se puede mover, cambiar o quitar cada trozo, elegir el equipo que se ve y compartirlo en
 Instagram, TikTok, WhatsApp, X y Facebook. Se hace en el navegador (Chrome o Edge actualizados).
 

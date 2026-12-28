@@ -2,8 +2,8 @@
 
 Rutas principales:
 
-- Páginas: ``/`` (landing), ``/entrar`` (entrar / crear cuenta / nueva contraseña), ``/cuenta`` (plan, sesiones,
-  enlaces, conexiones de la app), ``/r/`` (revisión de mis sesiones), ``/s/<token>/`` (sesión
+- Páginas: ``/`` (landing), ``/entrar`` (entrar / crear cuenta / nueva contraseña), ``/sesiones`` (mis sesiones),
+  ``/cuenta`` (plan, conexiones de la app), ``/r/`` (revisión de mis sesiones), ``/s/<token>/`` (sesión
   compartida con su enlace público), ``/terminos`` y ``/privacidad``.
 - API para la app de escritorio y la web: ``/api/v1/…`` (ver README).
 - Webhook de Paddle: ``/api/paddle/webhook``.
@@ -144,6 +144,8 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
             html = i18n.translate_html(src.read_text(encoding="utf-8"),
                                        i18n.load_pairs(WEB / "i18n" / f"{src.stem}.en.json"))
         html = html.replace("{{LANGS}}", i18n.lang_switch(here(request)))
+        if "{{NAV}}" in html:
+            html = html.replace("{{NAV}}", i18n.site_nav(here(request)))
         icons = ICON_LINKS
         if "{{TOP}}" in html:                           # guías de Mixlight: su cabecera y su icono
             icons = mixlight.ICON_LINKS
@@ -224,12 +226,12 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
         if s.secure_cookies:
             response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
         p = request.url.path
-        if p.startswith(("/api/", "/r/", "/s/", "/cuenta", "/storage/")):
+        if p.startswith(("/api/", "/r/", "/s/", "/cuenta", "/sesiones", "/storage/")):
             response.headers.setdefault("Cache-Control", "no-store")
         if p == "/academia" or p.startswith("/academia/"):            # /academias es pública
             response.headers.setdefault("Cache-Control", "no-store")
             response.headers.setdefault("X-Robots-Tag", "noindex, nofollow")
-        if p.startswith(("/s/", "/r/", "/cuenta", "/storage/", "/api/")):
+        if p.startswith(("/s/", "/r/", "/cuenta", "/sesiones", "/storage/", "/api/")):
             response.headers.setdefault("X-Robots-Tag", "noindex, nofollow")
         if head:
             from starlette.responses import Response as _R
@@ -255,14 +257,14 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
     # ------------------------------------------------------------ páginas
     @app.get("/", response_class=HTMLResponse)
     def index(request: Request, web: str | None = None):
-        # Decisión del usuario: con la sesión iniciada no se enseña la landing sino la revisión de
-        # sesiones (/r/). `?web=1` (enlace «Ver la web» de «Mi cuenta») la muestra igualmente.
+        # Decisión del usuario: con la sesión iniciada no se enseña la landing sino la lista
+        # de sesiones (/sesiones). `?web=1` (enlace «Ver la web» de «Mi cuenta») la muestra igualmente.
         if web is None and request.cookies.get(COOKIE):
             with Session_() as db:
                 user = auth(request, db, required=False)
                 if user is not None:
                     # Decisión del usuario: un administrador va directo al panel.
-                    resp = RedirectResponse(i18n.url("/admin" if user.is_admin else "/r/"), status_code=302)
+                    resp = RedirectResponse(i18n.url("/admin" if user.is_admin else "/sesiones"), status_code=302)
                     resp.headers["Vary"] = "Accept-Language, Cookie"
                     resp.headers["Cache-Control"] = "no-store"
                     return resp
@@ -296,6 +298,14 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
     @app.get("/entrar", response_class=HTMLResponse)
     def enter(request: Request):
         return page("entrar.html", request)
+
+    @app.get("/sesiones", response_class=HTMLResponse)
+    def sessions_page(request: Request):
+        """Mis sesiones: la lista, con escuchar, compartir, resumen, descargar y borrar."""
+        with Session_() as db:
+            if auth(request, db, required=False) is None:
+                return RedirectResponse(i18n.url("/entrar?next=/sesiones"), status_code=303)
+        return page("sessions.html", request)
 
     @app.get("/cuenta", response_class=HTMLResponse)
     def account_page(request: Request):
@@ -1202,8 +1212,9 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
             user = auth(request, db, required=False)
             if user is None:
                 return RedirectResponse(i18n.url("/entrar"), status_code=303)
-            back, label = ("/admin", "← Administración") if user.is_admin else ("/cuenta", "← Mi cuenta")
-        return review_page(request, f'<a href="{i18n.url(back)}" style="color:#22E5FF">{tr(label)}</a>')
+            back, label = ("/admin", tr("Administración")) if user.is_admin else ("/cuenta", tr("Mi cuenta"))
+        return review_page(request, f'<a href="{i18n.url("/sesiones")}" style="color:#22E5FF">← {tr("Mis sesiones")}</a>'
+                                    f'<a href="{i18n.url(back)}" style="color:#A6A6AE;text-decoration:none">{label}</a>')
 
     @app.get("/r/api/sessions")
     def review_list(request: Request):

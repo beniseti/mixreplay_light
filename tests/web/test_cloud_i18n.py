@@ -103,7 +103,7 @@ def test_server_messages_have_translations():
 
 
 # ------------------------------------------------------------ parejas de traducción de las páginas
-PAGES = [(WEB / f"{n}.html", WEB / "i18n" / f"{n}.en.json") for n in ("landing", "academias", "academia", "academia_profesor", "entrar", "account", "gone", "admin",
+PAGES = [(WEB / f"{n}.html", WEB / "i18n" / f"{n}.en.json") for n in ("landing", "academias", "academia", "academia_profesor", "entrar", "account", "sessions", "gone", "admin",
                                                                       "mixlight", "mixlight_clubs", "mixlight_diy", "mixlight_try")] + \
         [(REVIEW / "review.html", REVIEW / "review.en.json")]
 

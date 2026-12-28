@@ -34,7 +34,7 @@ _lang: ContextVar[str] = ContextVar("lang", default=DEFAULT)
 _prefixed: ContextVar[bool] = ContextVar("lang_prefixed", default=False)
 
 # Páginas con dirección propia en cada idioma (español → inglés)
-SLUGS = {"entrar": "login", "cuenta": "account", "terminos": "terms", "privacidad": "privacy",
+SLUGS = {"entrar": "login", "sesiones": "sessions", "cuenta": "account", "terminos": "terms", "privacidad": "privacy",
          "retirada": "takedown", "admin": "admin", "academias": "academies", "academia": "academy"}
 SLUGS_EN = {v: k for k, v in SLUGS.items()}
 ES_PAGES = {"/", *("/" + k for k in SLUGS)}
@@ -219,7 +219,7 @@ def load_pairs(path: Path) -> tuple[tuple[str, str], ...]:
 
 
 # Enlaces internos entre comillas: "/entrar", '/cuenta', `/r/?id=…`, "/" …
-_LINK = re.compile(r'''(?P<q>["'`])(?P<p>/(?:entrar|cuenta|academias|academia|admin|terminos|privacidad|r/|demo/|mixlight/admin/costes|guias/(?:[a-z0-9-]+/)?|mixlight/guias/[a-z0-9-]+/|mixlight/(?:[a-z-]+/)?)?)(?=["'`?#])''')
+_LINK = re.compile(r'''(?P<q>["'`])(?P<p>/(?:entrar|sesiones|cuenta|academias|academia|admin|terminos|privacidad|r/|demo/|mixlight/admin/costes|guias/(?:[a-z0-9-]+/)?|mixlight/guias/[a-z0-9-]+/|mixlight/(?:[a-z-]+/)?)?)(?=["'`?#])''')
 
 
 def translate_html(html: str, pairs, lang: str | None = None) -> str:
@@ -250,6 +250,16 @@ def lang_switch(current_path: str) -> str:
     sep = '<span aria-hidden="true" style="color:#7C7C84;font-size:13px">·</span>'
     return ('<nav class="langs" aria-label="Idioma / Language" style="display:inline-flex;align-items:center;gap:6px;'
             'vertical-align:middle">' + sep.join(items) + "</nav>")
+
+
+def site_nav(current_path: str) -> str:
+    """Menú de las páginas con la sesión iniciada (``{{NAV}}``). «Administración» la enseña logout.js a quien lo es."""
+    here = es_url(current_path) if (current_path + "/").startswith("/en/") else current_path
+    items = []
+    for path, label in (("/sesiones", "Mis sesiones"), ("/cuenta", "Mi cuenta"), ("/admin", "Administración")):
+        on = ' aria-current="page"' if here.rstrip("/") == path else ""
+        items.append(f'<a href="{url(path)}"{on}{" data-admin hidden" if path == "/admin" else ""}>{t(label)}</a>')
+    return f'<nav class="menu-top" aria-label="{t("Menú")}">{"".join(items)}</nav>'
 
 
 def alternates(base_url: str, es_path: str) -> list[tuple[str, str]]:
@@ -347,8 +357,10 @@ EN: dict[str, str] = {
     # nombres de los planes
     "Gratis": "Free",
     # páginas generadas en el servidor
-    "← Mi cuenta": "← My account",
-    "← Administración": "← Administration",
+    "Mis sesiones": "My sessions",
+    "Mi cuenta": "My account",
+    "Administración": "Administration",
+    "Menú": "Menu",
     "Sesión de ejemplo grabada con la app, con música sin copyright. Pulsa ▶ Play y mira cómo se mueven los knobs y faders.":
         "Example session recorded with the app, with copyright-free music. Press ▶ Play and watch the knobs and faders move.",
     "Crear cuenta gratis": "Create a free account",

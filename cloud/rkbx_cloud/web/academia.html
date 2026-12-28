@@ -29,7 +29,8 @@
 <body>
 <header class="top">
   <a class="brand" href="/?web=1"><span class="logo" aria-hidden="true"><i style="height:40%;background:var(--d1)"></i><i style="height:100%;background:var(--d2)"></i><i style="height:65%;background:var(--d1)"></i><i style="height:85%;background:var(--d2)"></i></span>{{BRAND}}</a>
-  <span class="row">{{LANGS}}<a class="btn" href="/cuenta">← Mi cuenta</a></span>
+  {{NAV}}
+  <span class="row">{{LANGS}}</span>
 </header>
 <main>
   <section class="card" id="joinBox" hidden>
@@ -74,7 +75,7 @@
     <h2 id="sName"></h2>
     <p id="sInfo"></p>
     <p class="hint">Tu profesor ve las sesiones que has subido desde que entraste. Sus notas te salen al revisarlas, en el segundo en que las escribió. Tus compañeros solo oyen lo que entregas en una lección, y si tu profesor lo permite.</p>
-    <div class="row"><a class="btn primary" href="/r/">Revisar mis sesiones</a><button class="danger" id="leave">Salir de la academia</button></div>
+    <div class="row"><a class="btn primary" href="/sesiones">Revisar mis sesiones</a><button class="danger" id="leave">Salir de la academia</button></div>
     <div class="msg" id="sMsg" role="status"></div>
   </section>
 

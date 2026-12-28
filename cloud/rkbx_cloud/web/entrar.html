@@ -126,7 +126,7 @@ $("loginForm").onsubmit = async (e) => {
   try {
     await api("POST", "/api/v1/auth/login", {email: $("lEmail").value, password: $("lPass").value});
     const me = await api("GET", "/api/v1/me");
-    location.href = NEXT || (me.is_admin ? "/admin" : me.email_confirmed === false ? "/cuenta" : "/r/");
+    location.href = NEXT || (me.is_admin ? "/admin" : me.email_confirmed === false ? "/cuenta" : "/sesiones");
   } catch (err) { say($("lMsg"), err.message, "err"); }
 };
 $("registerForm").onsubmit = async (e) => {
@@ -203,7 +203,7 @@ $("resetForm").onsubmit = async (e) => {
     try {
       await api("POST", "/api/v1/auth/confirm", {token: params.get("confirm")});
       const ses = await api("GET", "/api/v1/session");
-      if (ses.logged_in) { location.replace(NEXT || (ses.is_admin ? "/admin" : "/cuenta")); return; }
+      if (ses.logged_in) { location.replace(NEXT || (ses.is_admin ? "/admin" : "/sesiones")); return; }
       say($("lMsg"), "Correo confirmado. Ya puedes entrar.", "ok");
     } catch (err) {
       say($("lMsg"), err.message + " Entra y pide otro enlace en «Mi cuenta».", "err");
@@ -220,7 +220,7 @@ $("resetForm").onsubmit = async (e) => {
   try {
     if ((await api("GET", "/api/v1/session")).logged_in) {
       const me = await api("GET", "/api/v1/me");
-      location.replace(NEXT || (me.is_admin ? "/admin" : "/r/"));
+      location.replace(NEXT || (me.is_admin ? "/admin" : "/sesiones"));
     }
   } catch (e) { /* sin sesión o sin red */ }
 })();

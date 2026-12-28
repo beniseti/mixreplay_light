@@ -20,6 +20,10 @@ header.top { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; jus
   min-height: 64px; padding: 12px max(5vw, 16px); border-bottom: 1px solid var(--line); }
 header.top .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: 17px; letter-spacing: -.01em;
   color: var(--text); text-decoration: none; }
+header.top nav.menu-top { display: flex; gap: 4px; margin-right: auto; padding-left: 12px; }
+nav.menu-top a { padding: 7px 12px; border-radius: 8px; color: var(--muted); font-size: 14px; font-weight: 500; text-decoration: none; white-space: nowrap; }
+nav.menu-top a:hover { color: var(--text); background: var(--panel); }
+nav.menu-top a[aria-current] { color: var(--text); background: var(--s3); }
 .logo { display: inline-flex; align-items: center; gap: 3px; height: 20px; }
 .logo i { width: 3px; border-radius: 1.5px; display: block; }
 main { max-width: 980px; margin: 0 auto; padding: 24px 16px; display: grid; gap: 16px; }
@@ -72,8 +76,6 @@ footer a:hover { color: var(--text); }
 .legal h2 { margin-top: 28px; font-size: 19px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 @media (max-width: 640px) {
-  #sessions tr { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line); padding: 6px 0; }
-  #sessions td { border: 0; padding: 4px 8px; }
-  #sessions td.actions { grid-column: 1 / -1; white-space: normal; display: flex; flex-wrap: wrap; gap: 6px; }
+  header.top nav.menu-top { order: 3; width: 100%; padding-left: 0; overflow-x: auto; }
   table thead { display: none; }
 }
