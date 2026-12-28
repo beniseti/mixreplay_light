@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Mi academia</title>
+<link rel="stylesheet" href="/static/style.css">
+<style>
+  main { max-width: calc(1600px + 8vw); padding: 0 max(4vw, 16px) 48px; gap: 24px; grid-template-columns: minmax(0, 1fr); }
+  #msg:empty { display: none; }
+  input[type="date"] { color-scheme: dark; }
+  header.top { padding-inline: max(4vw, 16px); }
+  .headline { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 32px; border-bottom: 1px solid var(--line); padding-top: 28px; }
+  h1 { margin: 0 0 16px; font-size: 28px; overflow-wrap: anywhere; }
+  nav.sections { display: flex; gap: 4px; overflow-x: auto; max-width: 100%; }
+  nav.sections a { padding: 10px 14px 14px; color: var(--muted); text-decoration: none; white-space: nowrap; border-bottom: 2px solid transparent; font-weight: 500; }
+  nav.sections a:hover { color: var(--text); }
+  nav.sections a[aria-current] { color: var(--text); border-color: var(--text); }
+  .view, .stack { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); }
+  .figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .figs > div { padding: 4px 24px; border-left: 1px solid var(--line2); }
+  .figs > div:first-child { padding-left: 0; border-left: 0; }
+  .figs b { display: block; font-size: 32px; font-weight: 500; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .figs span { color: var(--muted); font-size: 14px; }
+  .split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 24px; align-items: start; }
+  .bar1 { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+  .bar1 h2 { margin: 0; }
+  .bar1 select, .bar1 input { width: auto; min-width: 180px; min-height: 36px; }
+  td .hint { display: block; }
+  td.num { white-space: nowrap; }
+  td, .people li { overflow-wrap: anywhere; }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 6px; background: var(--s3); color: var(--muted); font-size: 12.5px; text-decoration: none; }
+  a.tag:hover { color: var(--text); }
+  .plainrows { list-style: none; margin: 0; padding: 0; }
+  .plainrows li { padding: 12px 0; border-top: 1px solid var(--line); display: grid; gap: 6px; }
+  .plainrows li:first-child { border-top: 0; padding-top: 0; }
+  .plainrows .r { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; } .plainrows .r .muted { white-space: nowrap; }
+  .bar { max-width: 220px; }
+  .bar i { background: var(--muted); }
+  .steps { margin: 0; padding-left: 22px; display: grid; gap: 14px; max-width: 60ch; }
+  .steps b { font-weight: 500; }
+  .instructions { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 72ch; margin: 0; }
+  .songs { margin: 0; padding: 0; list-style: none; max-width: 860px; }
+  .songs li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; padding: 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+  .songs li:first-child { border-top: 0; }
+  .songs .muted { font-variant-numeric: tabular-nums; }
+  label.sw { margin: 0; align-items: center; } label.sw input { margin: 0; }
+  .narrow { display: none; }
+  dialog { width: min(760px, calc(100vw - 24px)); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); }
+  dialog h2 { margin: 0 0 16px; font-size: 20px; font-weight: 500; }
+  textarea { resize: vertical; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+  #songsPreview { max-height: 220px; overflow-y: auto; margin-bottom: 16px; padding: 4px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; font-size: 14px; }
+  .people { list-style: none; margin: 0 0 16px; padding: 4px 12px; max-height: 300px; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; }
+  .people label { margin: 0; padding: 8px 0; color: var(--text); }
+  @media (max-width: 900px) { .split { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 640px) {
+    .card { padding: 16px; }
+    .figs > div { padding: 0 12px; } .figs b { font-size: 26px; } .figs span { font-size: 13px; line-height: 1.35; display: block; }
+    .pair { grid-template-columns: minmax(0, 1fr); }
+    .rows tr { display: grid; grid-template-columns: 1fr 1fr; padding: 10px 0; border-bottom: 1px solid var(--line); }
+    .rows td { border: 0; padding: 4px 8px 4px 0; }
+    .rows td:first-child, .rows td.actions, .rows td.wide { grid-column: 1 / -1; }
+    .rows td.actions { white-space: normal; display: flex; flex-wrap: wrap; gap: 6px; }
+    .rows td:empty { display: none; }
+    .narrow { display: inline; }
+    .bar1 select, .bar1 input { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/?web=1"><span class="logo" aria-hidden="true"><i style="height:40%;background:var(--d1)"></i><i style="height:100%;background:var(--d2)"></i><i style="height:65%;background:var(--d1)"></i><i style="height:85%;background:var(--d2)"></i></span>{{BRAND}}</a>
+  <span class="row">{{LANGS}}<a class="btn" href="/cuenta">← Mi cuenta</a></span>
+</header>
+<main>
+  <div class="headline">
+    <h1 id="aName"></h1>
+    <nav class="sections" id="tabs" aria-label="Apartados de la academia">
+      <a href="#resumen">Resumen</a><a href="#alumnos">Alumnos</a><a href="#lecciones">Lecciones</a><a href="#cursos">Cursos</a><a href="#ajustes">Ajustes</a>
+    </nav>
+  </div>
+  <div class="msg" id="msg" role="status"></div>
+
+  <section class="view" data-view="resumen" hidden>
+    <div class="card" id="start" hidden>
+      <h2>Para empezar</h2>
+      <ol class="steps">
+        <li><b>Pasa el enlace a tus alumnos.</b> <span class="muted">Crean su cuenta, entran con su nombre y ya tienen el plan.</span><br><button class="primary" data-copy="invite" style="margin-top:8px">Copiar enlace</button></li>
+        <li><b>Si tienes varios grupos, crea un curso para cada uno.</b> <span class="muted">Cada curso tiene su propio enlace.</span></li>
+        <li><b>Publica una lección.</b> <span class="muted">Explica qué hay que practicar y, si quieres, con qué canciones. Los alumnos entregan ahí su mezcla.</span></li>
+      </ol>
+    </div>
+    <div id="overview" class="view" hidden>
+      <div class="figs">
+        <div><b id="fPending"></b><span>sesiones sin notas</span></div>
+        <div><b id="fWeek"></b><span>alumnos han subido algo en 7 días</span></div>
+        <div><b id="fOpen"></b><span>lecciones en marcha</span></div>
+      </div>
+      <div class="split">
+        <div class="card">
+          <h2>Lo último que han subido</h2>
+          <div class="table-wrap"><table class="rows"><thead><tr><th>Alumno</th><th>Sesión</th><th>Subida</th><th>Notas</th><th></th></tr></thead><tbody id="recent"></tbody></table></div>
+        </div>
+        <div class="stack">
+          <div class="card"><div class="bar1" style="margin-bottom:16px"><h2>Lecciones en marcha</h2><button data-new-lesson>Nueva</button></div><ul class="plainrows" id="openLessons"></ul></div>
+          <div class="card" id="quietBox" hidden><h2 id="quietTitle"></h2><ul class="plainrows" id="quiet"></ul></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" data-view="alumnos" hidden>
+    <div class="card">
+      <div class="bar1" style="margin-bottom:12px"><h2>Alumnos</h2><span class="row"><input id="findStudent" type="search" placeholder="Buscar por nombre" aria-label="Buscar por nombre"><select id="byCourse" aria-label="Curso"></select></span></div>
+      <div class="table-wrap"><table class="rows"><thead><tr><th>Nombre</th><th>Sesiones</th><th>Sin notas</th><th>Lecciones entregadas</th><th>Última subida</th><th></th></tr></thead><tbody id="members"></tbody></table></div>
+    </div>
+  </section>
+
+  <section class="view" data-view="lecciones" hidden>
+    <div class="card" id="lessonList">
+      <div class="bar1" style="margin-bottom:12px"><h2>Lecciones</h2><button class="primary" data-new-lesson>Nueva lección</button></div>
+      <div class="table-wrap"><table class="rows"><thead><tr><th>Lección</th><th>Para</th><th>Fecha</th><th>Entregas</th><th>Sin notas</th></tr></thead><tbody id="lessons"></tbody></table></div>
+    </div>
+    <div class="view" id="lessonOne" hidden>
+      <div class="card">
+        <p style="margin:0 0 12px"><a href="#lecciones">← Todas las lecciones</a></p>
+        <div class="bar1"><h2 id="lTitle"></h2><span class="row"><button id="lEdit">Editar</button><button id="lCopy">Duplicar</button><button class="danger" id="lDelete">Borrar</button></span></div>
+        <p class="muted" id="lMeta"></p>
+        <p class="instructions" id="lText"></p>
+        <div id="lSongsBox"><h3 style="font-weight:500;margin:20px 0 4px;font-size:16px">Canciones</h3><ul class="songs" id="lSongs"></ul></div>
+      </div>
+      <div class="card">
+        <div class="bar1" style="margin-bottom:12px"><h2>Entregas</h2><a class="btn" id="lListen">Escuchar las entregas</a></div>
+        <div class="table-wrap"><table class="rows"><thead><tr><th>Alumno</th><th>Sesión</th><th>Canciones</th><th>Notas</th><th>La oyen sus compañeros</th><th></th></tr></thead><tbody id="lRows"></tbody></table></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" data-view="cursos" hidden>
+    <div class="card">
+      <div class="bar1" style="margin-bottom:12px"><h2>Cursos</h2><button class="primary" id="newCourse">Nuevo curso</button></div>
+      <p class="hint" style="margin-top:0">Un curso agrupa alumnos. Quien entra con el enlace de un curso queda dentro de él; a los que ya están, los añades en «Editar».</p>
+      <div class="table-wrap"><table class="rows"><thead><tr><th>Curso</th><th>Alumnos</th><th></th></tr></thead><tbody id="courses"></tbody></table></div>
+    </div>
+  </section>
+
+  <section class="view" data-view="ajustes" hidden>
+    <div class="card">
+      <h2>Entrar en la academia</h2>
+      <p id="aInfo"></p>
+      <label style="max-width:640px">Enlace para tus alumnos <input id="inviteUrl" readonly></label>
+      <div class="row"><button class="primary" data-copy="invite">Copiar enlace</button><button id="newCode" hidden>Cambiar el código</button></div>
+      <p class="hint">También pueden escribir el código <b id="inviteCode"></b> en su cuenta. Tu clase lo comparte: si se escapa, cámbialo y el anterior deja de valer, también en los enlaces de los cursos.</p>
+    </div>
+    <form class="card" id="seatsForm" hidden>
+      <h2>Plazas y pago</h2>
+      <p id="payInfo"></p>
+      <div class="row"><input id="newSeats" type="number" min="1" required inputmode="numeric" aria-label="Plazas" style="width:110px"><button>Cambiar las plazas</button><button type="button" id="portal">Gestionar suscripción</button></div>
+      <p class="hint">Al añadir plazas pagas solo lo que queda de mes: si son menos de <span id="small">5 €</span>, en el recibo siguiente; si es más, ahora. Al quitarlas, la diferencia se descuenta del recibo siguiente. Para cancelar o cambiar la tarjeta, «Gestionar suscripción».</p>
+    </form>
+  </section>
+</main>
+
+<dialog id="lessonDlg" aria-labelledby="lessonDlgTitle">
+  <form id="lessonForm">
+    <h2 id="lessonDlgTitle"></h2>
+    <label>Título <input name="title" required maxlength="120" autocomplete="off"></label>
+    <div class="pair">
+      <label>Para <select name="course"></select></label>
+      <label>Fecha de entrega (opcional) <input name="due" type="date"></label>
+    </div>
+    <label>Qué hay que hacer <textarea name="text" rows="5" maxlength="4000"></textarea></label>
+    <label>Canciones que hay que usar (opcional) <textarea name="songs" rows="5" spellcheck="false" placeholder="Artista - Título | 128 | 8A | https://…" aria-describedby="songsHelp"></textarea></label>
+    <p class="hint" id="songsHelp" style="margin-top:-6px">Una por línea. Detrás del título puedes poner BPM, tonalidad y un enlace para conseguirla. También puedes pegar lo que exporta Rekordbox (.txt). Los archivos de audio no se suben.</p>
+    <ul class="songs" id="songsPreview" hidden></ul>
+    <label class="check"><input type="checkbox" name="peers"> <span>Los compañeros pueden escuchar lo que se entrega<span class="hint" style="display:block">Ven el nombre del alumno y su mezcla, sin tus notas. Se puede cambiar después, también en una sola entrega.</span></span></label>
+    <label class="check" id="notifyBox"><input type="checkbox" name="notify" checked> <span>Avisar por correo a los alumnos al publicarla</span></label>
+    <div class="msg" id="lessonMsg" role="status"></div>
+    <div class="row"><button class="primary" id="lessonSave" value="publish"></button><button id="lessonDraft" value="draft">Guardar como borrador</button><button type="button" data-close>Cancelar</button></div>
+  </form>
+</dialog>
+
+<dialog id="courseDlg" aria-labelledby="courseDlgTitle">
+  <form id="courseForm">
+    <h2 id="courseDlgTitle"></h2>
+    <label>Nombre del curso <input name="name" required maxlength="80" autocomplete="off"></label>
+    <p class="muted" style="margin:0 0 6px;font-size:14px">Alumnos del curso</p>
+    <ul class="people" id="coursePeople"></ul>
+    <div class="msg" id="courseMsg" role="status"></div>
+    <div class="row"><button class="primary">Guardar</button><button type="button" data-close>Cancelar</button></div>
+  </form>
+</dialog>
+
+<footer><a href="/academias">Academias</a> · <a href="/terminos">Términos de uso</a> · <a href="/privacidad">Privacidad</a> · <a href="mailto:soporte@mixreplay.com">soporte@mixreplay.com</a></footer>
+<script src="/static/common.js"></script>
+<script>
+const API = "/api/v1/academy", DAY = 864e5;
+let A = null, OFFER = null, OPEN = null, EDIT = null, COURSE = null;      // OPEN: lección a la vista · EDIT/COURSE: lo que se edita
+const students = () => A.members.filter((m) => m.role === "student");
+const courseName = (id) => (A.courses.find((c) => c.id === id) || {}).name;
+const today = () => new Date().toLocaleDateString("sv-SE");
+const running = (l) => l.published && (!l.due || l.due >= today());
+const noteState = (n) => n ? `<span class="muted">${n} ${n === 1 ? "nota" : "notas"}</span>` : '<span class="warn">Sin notas</span>';
+const forWhom = (l) => l.course ? courseName(l.course) : "Toda la academia";
+const progress = (l) => `${l.delivered} de ${l.students}<div class="bar" aria-hidden="true"><i style="width:${l.students ? 100 * l.delivered / l.students : 0}%"></i></div>`;
+const mixInfo = (s) => `${fmtDur(s.duration_s)} · ${s.transitions} ${s.transitions === 1 ? "transición" : "transiciones"}`;
+const empty = (n, text) => `<tr><td colspan="${n}" class="muted wide">${text}</td></tr>`;
+
+function render() {
+  const boss = A.role === "owner", all = students();
+  $("aName").textContent = A.name;
+  // resumen
+  const uploads = all.reduce((n, m) => n + m.sessions, 0), now = Date.now();
+  $("start").hidden = !!all.length && !!(A.lessons.length || uploads);
+  $("overview").hidden = !all.length;
+  $("fPending").textContent = all.reduce((n, m) => n + m.pending, 0);
+  $("fWeek").textContent = `${all.filter((m) => m.last_at && now - new Date(m.last_at) < 7 * DAY).length} de ${all.length}`;
+  const open = A.lessons.filter(running);
+  $("fOpen").textContent = open.length;
+  $("recent").innerHTML = A.recent.map((r) => `<tr>
+    <td><b>${esc(r.student)}</b></td><td class="wide">${esc(r.name)}<span class="hint">${mixInfo(r)}</span>${r.lessons.map((l) => `<a class="tag" href="#leccion-${l.id}">${esc(l.title)}</a>`).join(" ")}</td>
+    <td>${esc(fmtDate(r.at))}</td><td>${noteState(r.notes)}</td><td class="actions"><a class="btn" href="${esc(r.url)}">Escuchar</a></td></tr>`).join("") || empty(5, "Todavía no han subido nada desde que entraron.");
+  $("openLessons").innerHTML = open.map((l) => `<li><div class="r"><a href="#leccion-${l.id}">${esc(l.title)}</a><span class="muted">${l.due ? esc(fmtDay(l.due)) : ""}</span></div>
+    <div class="hint">${esc(forWhom(l))} · ${progress(l)}</div></li>`).join("") || '<li class="muted">No hay ninguna.</li>';
+  const quiet = all.filter((m) => now - new Date(m.last_at || m.joined_at) > A.quiet_days * DAY);
+  $("quietBox").hidden = !quiet.length;
+  $("quietTitle").textContent = `Sin subir nada en ${A.quiet_days} días`;
+  $("quiet").innerHTML = quiet.map((m) => `<li><div class="r"><span>${esc(m.name)}</span><span class="muted">${m.last_at ? esc(fmtDate(m.last_at)) : "Nunca"}</span></div></li>`).join("");
+  // alumnos
+  const chosen = $("byCourse").value;
+  $("byCourse").innerHTML = `<option value="">Todos los cursos</option>${A.courses.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}<option value="none">Sin curso</option>`;
+  $("byCourse").value = [...$("byCourse").options].some((o) => o.value === chosen) ? chosen : "";
+  $("byCourse").hidden = !A.courses.length;
+  renderMembers();
+  // lecciones
+  $("lessons").innerHTML = A.lessons.map((l) => `<tr>
+    <td><a href="#leccion-${l.id}">${esc(l.title)}</a>${l.published ? "" : ' <span class="tag">Borrador</span>'}${l.songs.length ? `<span class="hint">${l.songs.length} ${l.songs.length === 1 ? "canción" : "canciones"}</span>` : ""}</td>
+    <td>${esc(forWhom(l))}</td><td class="num">${l.due ? esc(fmtDay(l.due)) : '<span class="muted">Sin fecha</span>'}</td><td>${l.published ? progress(l) : ""}</td>
+    <td>${l.pending ? `<span class="warn">${l.pending} sin notas</span>` : l.delivered ? '<span class="muted">Al día</span>' : ""}</td></tr>`).join("") ||
+    empty(5, "Todavía no hay lecciones. En cada una explicas qué practicar y los alumnos entregan ahí su mezcla.");
+  // cursos
+  $("courses").innerHTML = A.courses.map((c) => `<tr><td><b>${esc(c.name)}</b></td><td>${c.students.length} ${c.students.length === 1 ? "alumno" : "alumnos"}</td>
+    <td class="actions"><button data-copy="${c.id}">Copiar enlace</button> <button data-course="${c.id}">Editar</button> <button class="danger" data-course-del="${c.id}">Borrar</button></td></tr>`).join("") ||
+    empty(3, "Todavía no hay cursos. Si solo tienes un grupo no te hacen falta: las lecciones pueden ser para toda la academia.");
+  // ajustes
+  const until = A.until ? ` hasta el ${fmtDate(A.until)}` : "";
+  $("aInfo").textContent = `${A.used_seats} de ${A.seats} plazas · plan ${A.plan_label} en cada cuenta${until}`;
+  $("inviteUrl").value = A.invite_url; $("inviteCode").textContent = A.code; $("newCode").hidden = !boss;
+  $("seatsForm").hidden = !A.paid;
+  if (A.paid) {
+    const day = A.renews ? new Date(A.renews).toLocaleDateString(LOCALE, {dateStyle: "long"}) : "";
+    $("payInfo").textContent = A.ending ? `Suscripción cancelada: la academia sigue activa hasta el ${day}.` : `${A.seats} × ${fmtEur(seatPrice(OFFER.tiers, A.seats))} al mes. Próximo pago: ${day}.`;
+    $("small").textContent = fmtEur(OFFER.small_charge_eur); $("newSeats").value = A.seats; $("newSeats").max = OFFER.max_seats; $("newSeats").min = Math.max(1, A.used_seats);
+  }
+}
+
+function renderMembers() {
+  const boss = A.role === "owner", c = $("byCourse").value, q = $("findStudent").value.trim().toLowerCase();
+  const rows = A.members.filter((m) => m.role !== "owner" && (!q || (m.name + " " + m.email).toLowerCase().includes(q)) &&
+    (!c || (m.role === "student" && (c === "none" ? !m.courses.length : m.courses.includes(c)))));
+  $("members").innerHTML = rows.map((m) => `<tr>
+    <td><b>${esc(m.name)}</b>${m.role === "teacher" ? ' <span class="tag">Profesor</span>' : ""}<span class="hint">${esc(m.email)}</span>${(m.courses || []).map((x) => `<span class="tag">${esc(courseName(x))}</span>`).join(" ")}</td>
+    ${m.role === "teacher" ? "<td></td><td></td><td></td><td></td>" : `<td>${m.sessions} ${m.sessions === 1 ? "sesión" : "sesiones"}</td>
+    <td>${m.pending ? `<span class="warn">${m.pending} sin notas</span>` : m.sessions ? '<span class="muted">Al día</span>' : ""}</td><td>${m.assigned ? `${m.delivered} de ${m.assigned}<span class="narrow"> lecciones</span>` : ""}</td><td>${m.last_at ? esc(fmtDate(m.last_at)) : '<span class="muted">Nunca</span>'}</td>`}
+    <td class="actions">${m.sessions ? `<a class="btn" href="${esc(m.url)}">Escuchar</a>` : ""}
+      ${boss ? `<button data-role="${m.role === "teacher" ? "student" : "teacher"}" data-id="${m.id}">${m.role === "teacher" ? "Pasar a alumno" : "Hacer profesor"}</button>` : ""}
+      ${boss || m.role === "student" ? `<button class="danger" data-out="${m.id}" data-name="${esc(m.name)}">Quitar</button>` : ""}</td></tr>`).join("") ||
+    empty(6, A.members.length > 1 ? "Ningún alumno coincide." : "Todavía no ha entrado nadie. El enlace para entrar está en «Ajustes».");
+}
+
+async function showLesson(l) {
+  OPEN = l;
+  $("lTitle").textContent = l.title;
+  $("lMeta").textContent = [forWhom(l), l.due ? `Entrega: ${fmtDay(l.due)}` : "Sin fecha de entrega", l.peers ? "Los compañeros oyen las entregas" : "Los compañeros no oyen las entregas", l.published ? "" : "Borrador"].filter(Boolean).join(" · ");
+  $("lText").textContent = l.text; $("lText").hidden = !l.text;
+  $("lSongsBox").hidden = !l.songs.length; $("lSongs").innerHTML = songsHtml(l.songs);
+  $("lListen").href = l.url; $("lListen").hidden = true;
+  $("lRows").innerHTML = "";
+  if (!l.published) { $("lRows").innerHTML = empty(6, "Es un borrador: tus alumnos no la ven hasta que la publiques en «Editar»."); return; }
+  try { showRows(await api("GET", `${API}/lessons/${l.id}`)); } catch (e) { say($("msg"), e.message, "err"); }
+}
+function showRows(d) {
+  if (!OPEN || d.id !== OPEN.id) return;
+  $("lListen").hidden = !d.rows.some((r) => r.submission);
+  $("lRows").innerHTML = d.rows.map(({name, submission: s}) => !s ? `<tr><td><b>${esc(name)}</b></td><td class="muted wide" colspan="5">Sin entregar</td></tr>` : `<tr>
+    <td><b>${esc(name)}</b></td><td>${esc(s.name)}<span class="hint">${mixInfo(s)}<br>${esc(fmtDate(s.at))}${s.late ? ' · <span class="warn">fuera de plazo</span>' : ""}</span></td>
+    <td>${s.songs ? `${s.songs.used} de ${s.songs.total}<span class="narrow"> canciones</span>${s.songs.missing.length ? `<span class="hint">Faltan: ${esc(s.songs.missing.join(", "))}</span>` : ""}` : ""}</td>
+    <td>${noteState(s.notes)}</td><td><label class="check sw"><input type="checkbox" data-peers="${s.id}" ${s.peers ? "checked" : ""}> <span><span class="narrow">La oyen sus compañeros: </span>${s.peers ? "Sí" : "No"}</span></label></td>
+    <td class="actions"><a class="btn" href="${esc(s.url)}">Escuchar</a></td></tr>`).join("") || empty(6, "No hay ningún alumno en este curso.");
+}
+$("lRows").onchange = async (e) => {
+  const x = e.target.dataset.peers;
+  if (!x) return;
+  try { showRows(await api("POST", `${API}/lessons/${OPEN.id}/submissions/${x}`, {peers: e.target.checked})); }
+  catch (err) { e.target.checked = !e.target.checked; say($("msg"), err.message, "err"); }
+};
+
+// ------------------------------------------------------------ apartados
+function route() {
+  const h = location.hash.slice(1), one = h.startsWith("leccion-") ? A.lessons.find((l) => l.id === h.slice(8)) : null;
+  const views = [...document.querySelectorAll("[data-view]")].map((v) => v.dataset.view);
+  const view = h.startsWith("leccion-") ? "lecciones" : views.includes(h) ? h : "resumen";
+  document.querySelectorAll("[data-view]").forEach((v) => { v.hidden = v.dataset.view !== view; });
+  document.querySelectorAll("#tabs a").forEach((a) => a.hash === "#" + view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  $("lessonOne").hidden = !one; $("lessonList").hidden = !!one;
+  if (one) showLesson(one); else OPEN = null;
+}
+function show(a) { if (!a || !a.members) return location.reload(); A = a; render(); route(); }
+addEventListener("hashchange", () => { say($("msg"), ""); route(); scrollTo(0, 0); });
+async function act(method, path, body, box = "msg") {
+  say($(box), "");
+  try { const d = await api(method, path, body); show(d.academy); return d; } catch (e) { say($(box), e.message, "err"); return false; }
+}
+
+// ------------------------------------------------------------ lecciones
+function editLesson(l, copy) {
+  const f = $("lessonForm").elements;
+  EDIT = copy ? null : l;
+  $("lessonDlgTitle").textContent = EDIT ? "Editar la lección" : "Nueva lección";
+  f.course.innerHTML = `<option value="">Toda la academia</option>${A.courses.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}`;
+  f.title.value = l ? l.title : ""; f.course.value = l && l.course || ""; f.due.value = l && !copy && l.due || "";
+  f.text.value = l ? l.text : ""; f.songs.value = l ? l.songs_text : ""; f.peers.checked = !!(l && l.peers); f.notify.checked = true;
+  const live = !!EDIT && EDIT.published;
+  $("lessonSave").textContent = live ? "Guardar cambios" : "Publicar";
+  $("lessonDraft").hidden = $("notifyBox").hidden = live;
+  say($("lessonMsg"), ""); preview(); $("lessonDlg").showModal(); f.title.focus();
+}
+let wait = 0;
+async function preview() {
+  const v = $("lessonForm").elements.songs.value;
+  if (!v.trim()) { $("songsPreview").hidden = true; return; }
+  try {
+    const d = await api("POST", `${API}/songs`, {songs: v});
+    if (v !== $("lessonForm").elements.songs.value) return;
+    $("songsPreview").innerHTML = songsHtml(d.songs); $("songsPreview").hidden = !d.songs.length; say($("lessonMsg"), "");
+  } catch (e) { say($("lessonMsg"), e.message, "err"); }
+}
+$("lessonForm").elements.songs.oninput = () => { clearTimeout(wait); wait = setTimeout(preview, 400); };
+$("lessonForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const f = e.target.elements, publish = !e.submitter || e.submitter.value !== "draft";
+  const body = {title: f.title.value, course: f.course.value, due: f.due.value, text: f.text.value, songs: f.songs.value,
+    peers: f.peers.checked, notify: f.notify.checked, published: publish};
+  $("lessonSave").disabled = $("lessonDraft").disabled = true;
+  const d = await act("POST", EDIT ? `${API}/lessons/${EDIT.id}` : `${API}/lessons`, body, "lessonMsg");
+  $("lessonSave").disabled = $("lessonDraft").disabled = false;
+  if (!d) return;
+  $("lessonDlg").close();
+  if (location.hash === `#leccion-${d.id}`) route(); else location.hash = `leccion-${d.id}`;
+};
+$("lEdit").onclick = () => editLesson(OPEN);
+$("lCopy").onclick = () => editLesson(OPEN, true);
+$("lDelete").onclick = async () => {
+  if (!confirm("¿Borrar esta lección? Se quitan también sus entregas. Las sesiones siguen en la cuenta de cada alumno.")) return;
+  if (await act("DELETE", `${API}/lessons/${OPEN.id}`)) location.hash = "lecciones";
+};
+
+// ------------------------------------------------------------ cursos
+function editCourse(c) {
+  COURSE = c;
+  $("courseDlgTitle").textContent = c ? "Editar el curso" : "Nuevo curso";
+  $("courseForm").elements.name.value = c ? c.name : "";
+  $("coursePeople").innerHTML = students().map((m) => `<li><label class="check"><input type="checkbox" value="${m.id}" ${c && c.students.includes(m.id) ? "checked" : ""}> <span>${esc(m.name)} <span class="muted">${esc(m.email)}</span></span></label></li>`).join("") ||
+    '<li class="muted" style="padding:8px 0">Todavía no hay alumnos. Pásales el enlace del curso cuando lo crees.</li>';
+  say($("courseMsg"), ""); $("courseDlg").showModal();
+}
+$("newCourse").onclick = () => editCourse(null);
+$("courseForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const body = {name: e.target.elements.name.value, students: [...$("coursePeople").querySelectorAll("input:checked")].map((x) => x.value)};
+  if (await act("POST", COURSE ? `${API}/courses/${COURSE.id}` : `${API}/courses`, body, "courseMsg")) $("courseDlg").close();
+};
+
+// ------------------------------------------------------------ botones
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("button");
+  if (!b || !A) return;
+  const d = b.dataset;
+  if ("close" in d) b.closest("dialog").close();
+  else if ("newLesson" in d) editLesson(null);
+  else if (d.course) editCourse(A.courses.find((c) => c.id === d.course));
+  else if (d.courseDel) {
+    const n = A.lessons.filter((l) => l.course === d.courseDel).length;
+    if (confirm(n ? `¿Borrar este curso? Se borran también sus lecciones (${n}) y sus entregas. Los alumnos siguen en la academia.` : "¿Borrar este curso? Los alumnos siguen en la academia.")) act("DELETE", `${API}/courses/${d.courseDel}`);
+  } else if (d.copy) {
+    const url = d.copy === "invite" ? A.invite_url : A.courses.find((c) => c.id === d.copy).invite_url;
+    try { await navigator.clipboard.writeText(url); b.textContent = "Copiado"; setTimeout(() => { b.textContent = "Copiar enlace"; }, 1500); }
+    catch (err) { prompt("Copia este enlace:", url); }
+  } else if (d.role) {
+    if (d.role === "student" || confirm("¿Hacerlo profesor? Podrá ver las sesiones de todos los alumnos.")) act("POST", `${API}/members/${d.id}`, {role: d.role});
+  } else if (d.out && confirm(`¿Quitar a ${d.name}? Dejaréis de ver sus sesiones y su cuenta volverá a su plan.`)) act("DELETE", `${API}/members/${d.out}`);
+});
+$("byCourse").onchange = $("findStudent").oninput = renderMembers;
+$("newCode").onclick = () => { if (confirm("¿Cambiar el código? El enlace anterior dejará de valer. Quien ya está dentro sigue.")) act("POST", `${API}/code`); };
+$("seatsForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const n = Number($("newSeats").value);
+  if (n === A.seats || !confirm(`¿Cambiar a ${n} plazas? Pagarás ${fmtEur(n * seatPrice(OFFER.tiers, n))} al mes.`)) return;
+  const d = await act("POST", `${API}/seats`, {seats: n});
+  if (d) say($("msg"), d.charged_now ? "Plazas cambiadas. Se ha cobrado lo que queda de mes." : "Plazas cambiadas. La diferencia va en el recibo siguiente.", "ok");
+};
+$("portal").onclick = async () => {
+  try { location.href = (await api("POST", "/api/v1/billing/portal")).url; } catch (e) { say($("msg"), e.message, "err"); }
+};
+async function load() {
+  const q = new URLSearchParams(location.search).get("leccion");           // enlace de un correo
+  if (q) history.replaceState(null, "", `${location.pathname}#leccion-${q}`);
+  try { const d = await api("GET", API); OFFER = d.offer; show(d.academy); }
+  catch (e) { if (e.status === 401) location.href = "/entrar"; else say($("msg"), e.message, "err"); }
+}
+load();
+addEventListener("pageshow", (e) => { if (e.persisted) load(); });          // al volver de escuchar una sesión
+</script>
+</body>
+</html>

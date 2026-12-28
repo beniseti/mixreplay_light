@@ -67,6 +67,11 @@ También se puede activar una a mano en `/admin#academies` (correo de quien la g
 Al acabar, las cuentas vuelven al plan que tuvieran y los profesores dejan de ver las sesiones. Parar una academia
 que paga con Paddle **no para el cobro**: hay que cancelarlo en Paddle.
 
+**Panel del profesor** (`/academia`, con la academia activa): lo último que han subido sus alumnos, cursos, lecciones con
+su lista de canciones (enlaces, nunca archivos) y las entregas de cada una. Al publicar una lección se puede avisar por
+correo: un mensaje por alumno, que cuenta para el límite diario del servicio de correo. Las tablas nuevas
+(`academy_courses`, `academy_lessons`…) se crean solas al arrancar.
+
 ## Comprobador del equipo (Mixlight)
 
 Copia `packaging/Output/Mixlight-Comprobar-mi-equipo.exe` a `cloud/downloads/` del servidor, con ese nombre. La

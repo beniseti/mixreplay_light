@@ -375,7 +375,7 @@ def register(app: FastAPI, auth, require_confirmed, catalog) -> None:
             return api({"ok": True})
 
 
-def text_block(value) -> str | None:
+def text_block(value, most: int = 1000) -> str | None:
     """Mensaje de varias líneas, sin caracteres de control."""
-    lines = [_CONTROL.sub(" ", x).rstrip() for x in str(value or "")[:1000].splitlines()]
+    lines = [_CONTROL.sub(" ", x).rstrip() for x in str(value or "")[:most].splitlines()]
     return "\n".join(lines).strip() or None

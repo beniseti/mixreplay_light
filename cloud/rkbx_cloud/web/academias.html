@@ -30,6 +30,7 @@
   .rev li.on { background: var(--s3); color: var(--text); }
   .rev li b { display: block; font-weight: 500; color: var(--text); }
   .rev li code { font-size: 13px; color: var(--dim); }
+  .rev li.two1 { grid-template-columns: minmax(0, 1fr) auto; border-top: 1px solid var(--line); border-radius: 0; padding-inline: 0; } .rev li.two1:first-child { border-top: 0; }
   .steps3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; margin-top: 40px; }
   .steps3 > div { padding-top: 18px; border-top: 1px solid var(--line2); display: grid; gap: 8px; align-content: start; }
   .steps3 p, .qa p, .rows td { color: var(--muted); font-size: 15px; }
@@ -86,7 +87,30 @@
   <div class="steps3">
     <div><h3>Pasas un enlace a la clase</h3><p>Cada alumno crea su cuenta, entra en la academia con su nombre y ya tiene el plan. No paga nada.</p></div>
     <div><h3>El alumno se graba y la sube</h3><p>La app de Windows graba el sonido y lo que hace en la mesa. Al parar, le ofrece subirla con su análisis.</p></div>
-    <div><h3>La escuchas y le dejas notas</h3><p>En tu lista ves quién ha subido algo y qué sesiones siguen sin notas. El alumno recibe un correo y las lee en su sitio mientras escucha.</p></div>
+    <div><h3>La escuchas y le dejas notas</h3><p>En tu panel ves lo último que ha subido cada uno y qué sesiones siguen sin notas. El alumno recibe un correo y las lee en su sitio mientras escucha.</p></div>
+  </div>
+</section>
+
+<section id="lecciones">
+  <div class="two">
+    <div>
+      <h2>Pon lecciones y recoge ahí las mezclas</h2>
+      <p class="lead">Explicas qué hay que practicar, con qué canciones y para cuándo. Cada alumno entrega su sesión y tú ves de un vistazo quién falta.</p>
+      <table class="rows" style="margin-top:28px">
+        <tr><th scope="row">Canciones</th><td>Pegas la lista con sus enlaces. Al entregar, se ve cuáles ha usado el alumno y cuáles le faltan.</td></tr>
+        <tr><th scope="row">Cursos</th><td>Un grupo de los martes y otro de avanzados, por ejemplo. Cada lección es para un curso o para toda la academia.</td></tr>
+        <tr><th scope="row">Entre compañeros</th><td>Tú decides en cada lección si los del curso pueden escuchar lo que entregan los demás. También en una sola entrega.</td></tr>
+      </table>
+    </div>
+    <div class="rev" role="figure" aria-label="Ejemplo: una lección con las entregas de cuatro alumnos">
+      <div class="bar1"><b style="font-weight:500">Semana 4: cambio de graves</b><span class="muted">Entrega: 8 de enero</span></div>
+      <ol style="padding-top:12px">
+        <li class="two1"><span><b>Marta</b>24 min · usa 5 de 5 canciones</span><span>2 notas</span></li>
+        <li class="two1"><span><b>Leo</b>31 min · usa 4 de 5, falta «The One»</span><span class="warn">Sin notas</span></li>
+        <li class="two1"><span><b>Iria</b>22 min · usa 5 de 5 canciones</span><span class="warn">Sin notas</span></li>
+        <li class="two1"><span><b>Nil</b>Sin entregar</span><span></span></li>
+      </ol>
+    </div>
   </div>
 </section>
 
@@ -95,7 +119,7 @@
     <div><h2>Qué ve cada uno</h2><p class="lead">Las sesiones son del alumno. Por eso el acceso del profesor empieza y acaba con la academia.</p></div>
     <table class="rows">
       <tr><th scope="row">El profesor</th><td>El nombre y el correo de cada alumno, y las sesiones que suben desde que entran. Puede escucharlas y anotarlas, pero no descargarlas ni compartirlas.</td></tr>
-      <tr><th scope="row">El alumno</th><td>Sus sesiones y las notas que le han dejado. No ve las de sus compañeros.</td></tr>
+      <tr><th scope="row">El alumno</th><td>Sus sesiones, las notas que le han dejado y sus lecciones. De sus compañeros, solo la mezcla que entregan en una lección, con su nombre y sin las notas, si el profesor lo permite.</td></tr>
       <tr><th scope="row">Quien gestiona la academia</th><td>Lo mismo que un profesor. Además elige qué cuentas son de profesor y cambia el código de entrada.</td></tr>
       <tr><th scope="row">Si alguien sale</th><td>El profesor deja de ver sus sesiones. El alumno las conserva, con sus notas, y su cuenta vuelve al plan que tuviera.</td></tr>
     </table>
@@ -108,6 +132,8 @@
     <div><h3>¿Qué necesita cada alumno?</h3><p>Un ordenador con Windows 10 u 11 y Rekordbox, Serato DJ o Mixxx en una <a href="/?web=1#compatibilidad">versión compatible</a>. El profesor solo necesita un navegador.</p></div>
     <div><h3>¿Sirve para sesiones grabadas en un club con USB?</h3><p>No. El análisis sale del programa de DJ del ordenador, así que tiene que estar en marcha mientras se pincha.</p></div>
     <div><h3>¿Puede haber varios profesores?</h3><p>Sí. Cada profesor cuenta como un alumno más. La cuenta que gestiona la academia no se paga y conserva su propio plan.</p></div>
+    <div><h3>¿Subo yo las canciones?</h3><p>No. En la lección va la lista, con un enlace a la tienda o al sitio donde se consiguen. MixReplay no guarda ni reparte archivos de música.</p></div>
+    <div><h3>¿Quién crea las lecciones?</h3><p>Cualquier profesor de la academia. Puede guardarlas como borrador y duplicarlas para el curso siguiente.</p></div>
     <div><h3>¿Y si un alumno se va a mitad de curso?</h3><p>Lo quitas de la lista y su plaza queda libre para otro. Si no la vas a usar, baja el número de alumnos y pagas menos.</p></div>
   </div>
 </section>

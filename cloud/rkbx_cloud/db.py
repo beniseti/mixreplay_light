@@ -272,6 +272,48 @@ class AcademyMember(Base):
     joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class AcademyCourse(Base):
+    """Curso o grupo de una academia (:mod:`.lessons`). Sus alumnos están en ``academy_course_members``."""
+    __tablename__ = "academy_courses"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    academy_id: Mapped[str] = mapped_column(ForeignKey("academies.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AcademyCourseMember(Base):
+    __tablename__ = "academy_course_members"
+    course_id: Mapped[str] = mapped_column(ForeignKey("academy_courses.id", ondelete="CASCADE"), primary_key=True)
+    member_id: Mapped[str] = mapped_column(ForeignKey("academy_members.id", ondelete="CASCADE"), primary_key=True, index=True)
+
+
+class AcademyLesson(Base):
+    """Lección: lo que hay que hacer, las canciones y, si se quiere, una fecha. Los alumnos entregan una sesión."""
+    __tablename__ = "academy_lessons"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    academy_id: Mapped[str] = mapped_column(ForeignKey("academies.id", ondelete="CASCADE"), index=True)
+    course_id: Mapped[str | None] = mapped_column(ForeignKey("academy_courses.id", ondelete="CASCADE"), index=True)   # vacío = toda la academia
+    title: Mapped[str] = mapped_column(String(120))
+    text: Mapped[str | None] = mapped_column(Text)
+    songs: Mapped[list] = mapped_column(JSON, default=list)                  # [{title, artist, bpm, key, url}]
+    due: Mapped[str | None] = mapped_column(String(10))                      # AAAA-MM-DD, ese día incluido
+    peers: Mapped[bool] = mapped_column(Boolean, default=False)              # los compañeros escuchan lo entregado
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))   # vacío = borrador
+
+
+class LessonSubmission(Base):
+    """Sesión que entrega un alumno en una lección (una por alumno; puede cambiarla o retirarla)."""
+    __tablename__ = "lesson_submissions"
+    __table_args__ = (UniqueConstraint("lesson_id", "member_id"),)
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    lesson_id: Mapped[str] = mapped_column(ForeignKey("academy_lessons.id", ondelete="CASCADE"), index=True)
+    member_id: Mapped[str] = mapped_column(ForeignKey("academy_members.id", ondelete="CASCADE"), index=True)
+    session_id: Mapped[str] = mapped_column(ForeignKey("sessions.id", ondelete="CASCADE"), index=True)
+    peers: Mapped[bool | None] = mapped_column(Boolean)                      # vacío = lo que diga la lección
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class SessionNote(Base):
     """Nota escrita en un segundo de una sesión, por su dueño o por un profesor de su academia."""
     __tablename__ = "session_notes"

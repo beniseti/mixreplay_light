@@ -10,15 +10,20 @@
   main { max-width: none; padding-inline: max(5vw, 16px); }
   .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
   form.join { max-width: 420px; }
-  td .hint { display: block; }
-  td select { width: auto; min-height: 30px; padding: 4px 8px; font-size: 13px; }
+  .lesson { display: grid; gap: 16px; }
+  .lesson:target { border-color: var(--line2); }
+  .lesson h3 { margin: 0; font-size: 19px; font-weight: 500; letter-spacing: -.01em; overflow-wrap: anywhere; }
+  .lesson p { margin: 0; }
+  .lesson .msg:empty { display: none; }
+  .instructions { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 72ch; }
+  .songs { margin: 0; padding: 0; list-style: none; max-width: 860px; }
+  .songs li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; padding: 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+  .songs .muted { font-variant-numeric: tabular-nums; }
+  .handin { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding-top: 16px; border-top: 1px solid var(--line); }
+  .handin select { flex: 1 1 260px; width: auto; max-width: 460px; min-height: 36px; }
+  .handin .hint { flex-basis: 100%; }
+  .good { color: var(--ok); }
   @media (max-width: 800px) { .cols { grid-template-columns: minmax(0, 1fr); } }
-  @media (max-width: 640px) {
-    #members tr { display: grid; grid-template-columns: 1fr 1fr; padding: 8px 0; border-bottom: 1px solid var(--line); }
-    #members td { border: 0; padding: 4px 8px; }
-    #members td:first-child, #members td.actions { grid-column: 1 / -1; }
-    #members td.actions { white-space: normal; display: flex; flex-wrap: wrap; gap: 6px; }
-  }
 </style>
 </head>
 <body>
@@ -60,40 +65,23 @@
     </form>
   </section>
 
+  <div id="lessons" style="display:grid;gap:16px;grid-template-columns:minmax(0,1fr)"></div>
+
   <section class="card" id="studentBox" hidden>
     <h2 id="sName"></h2>
     <p id="sInfo"></p>
-    <p class="hint">Tu profesor ve las sesiones que has subido desde que entraste. Sus notas te salen al revisarlas, en el segundo en que las escribió.</p>
+    <p class="hint">Tu profesor ve las sesiones que has subido desde que entraste. Sus notas te salen al revisarlas, en el segundo en que las escribió. Tus compañeros solo oyen lo que entregas en una lección, y si tu profesor lo permite.</p>
     <div class="row"><a class="btn primary" href="/r/">Revisar mis sesiones</a><button class="danger" id="leave">Salir de la academia</button></div>
     <div class="msg" id="sMsg" role="status"></div>
   </section>
 
   <section class="card" id="teacherBox" hidden>
     <h2 id="tName"></h2>
-    <p id="tInfo"></p>
-    <div id="invite">
-      <label style="max-width:640px">Enlace para tus alumnos <input id="inviteUrl" readonly></label>
-      <div class="row"><button class="primary" id="copyInvite">Copiar enlace</button><button id="newCode" hidden>Cambiar el código</button></div>
-      <p class="hint">También pueden escribir el código <b id="inviteCode"></b> en su cuenta. Tu clase lo comparte: si se escapa, cámbialo y el anterior deja de valer.</p>
-    </div>
-    <form id="seatsForm" hidden>
-      <h3>Plazas y pago</h3>
-      <p id="payInfo"></p>
-      <div class="row"><input id="newSeats" type="number" min="1" required inputmode="numeric" aria-label="Plazas" style="width:110px"><button>Cambiar las plazas</button><button type="button" id="portal">Gestionar suscripción</button></div>
-      <p class="hint">Al añadir plazas pagas solo lo que queda de mes: si son menos de <span id="small">5 €</span>, en el recibo siguiente; si es más, ahora. Al quitarlas, la diferencia se descuenta del recibo siguiente. Para cancelar o cambiar la tarjeta, «Gestionar suscripción».</p>
-    </form>
+    <p>La suscripción no está activa. Tus alumnos, cursos y lecciones se guardan: al volver a activarla no tienen que entrar otra vez.</p>
+    <button id="portal" hidden>Gestionar suscripción</button>
     <div class="msg" id="tMsg" role="status"></div>
   </section>
 
-  <section class="card" id="membersBox" hidden>
-    <h2>Alumnos</h2>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>Nombre</th><th>Sesiones</th><th>Sin notas</th><th>Última subida</th><th></th></tr></thead>
-        <tbody id="members"></tbody>
-      </table>
-    </div>
-  </section>
 </main>
 <footer><a href="/academias">Academias</a> · <a href="/terminos">Términos de uso</a> · <a href="/privacidad">Privacidad</a> · <a href="mailto:soporte@mixreplay.com">soporte@mixreplay.com</a></footer>
 <script src="/static/common.js"></script>
@@ -114,35 +102,51 @@ function show(a) {
   $("joinBox").hidden = !!a;
   $("studentBox").hidden = !a || teacher;
   $("teacherBox").hidden = !teacher;
-  $("membersBox").hidden = !teacher || !a.active;
+  $("lessons").innerHTML = "";
   if (!a) return;
   const until = a.until ? ` hasta el ${fmtDate(a.until)}` : "";
   if (!teacher) {
-    $("sName").textContent = a.name;
+    $("sName").textContent = a.courses && a.courses.length ? `${a.name} · ${a.courses.join(", ")}` : a.name;
     $("sInfo").textContent = a.active ? `Tienes el plan ${a.plan_label} con tu academia${until}.` : "La suscripción de tu academia no está activa: tu cuenta vuelve a su plan.";
+    if (a.active) $("lessons").innerHTML = a.lessons.map(lesson).join("") || '<section class="card"><h2>Lecciones</h2><p class="muted" style="margin:0">Tu profesor todavía no ha publicado ninguna.</p></section>';
     return;
   }
   $("tName").textContent = a.name;
-  $("seatsForm").hidden = !a.paid;
-  if (a.paid) {
-    const day = a.renews ? new Date(a.renews).toLocaleDateString(LOCALE, {dateStyle: "long"}) : "";
-    $("payInfo").textContent = a.ending ? `Suscripción cancelada: la academia sigue activa hasta el ${day}.` : `${a.seats} × ${fmtEur(seatPrice(OFFER.tiers, a.seats))} al mes. Próximo pago: ${day}.`;
-    $("small").textContent = fmtEur(OFFER.small_charge_eur); $("newSeats").value = a.seats; $("newSeats").max = OFFER.max_seats; $("newSeats").min = Math.max(1, a.used_seats);
-  }
-  $("tInfo").textContent = a.active ? `${a.used_seats} de ${a.seats} plazas · plan ${a.plan_label} en cada cuenta${until}` : "La suscripción no está activa. Tus alumnos siguen en la lista: al volver a activarla no tienen que entrar otra vez.";
-  $("invite").hidden = !a.active;
-  if (!a.active) return;
-  $("inviteUrl").value = a.invite_url; $("inviteCode").textContent = a.code;
-  $("newCode").hidden = a.role !== "owner";
-  const boss = a.role === "owner", rows = a.members.filter((m) => m.role !== "owner");
-  $("members").innerHTML = !rows.length ? '<tr><td colspan="5" class="muted">Todavía no ha entrado nadie. Pásales el enlace de arriba.</td></tr>' : rows.map((m) => `<tr>
-    <td><b>${esc(m.name)}</b>${m.role === "teacher" ? ' <span class="muted">· Profesor</span>' : ""}<span class="hint">${esc(m.email)}</span></td>
-    ${m.role === "teacher" ? "<td></td><td></td><td></td>" : `<td>${m.sessions} ${m.sessions === 1 ? "sesión" : "sesiones"}</td>
-    <td>${m.pending ? `<span class="warn">${m.pending} sin notas</span>` : '<span class="muted">Al día</span>'}</td><td>${esc(fmtDate(m.last_at))}</td>`}
-    <td class="actions">${m.role === "student" ? (m.sessions ? `<a class="btn" href="${esc(m.url)}">Escuchar</a>` : "") : ""}
-      ${boss ? `<button data-role="${m.role === "teacher" ? "student" : "teacher"}" data-id="${m.id}">${m.role === "teacher" ? "Pasar a alumno" : "Hacer profesor"}</button>` : ""}
-      ${boss || m.role === "student" ? `<button class="danger" data-out="${m.id}" data-name="${esc(m.name)}">Quitar</button>` : ""}</td></tr>`).join("");
+  $("portal").hidden = !a.paid;                // parada por un administrador: el cobro sigue
 }
+$("portal").onclick = async () => {
+  try { location.href = (await api("POST", "/api/v1/billing/portal")).url; } catch (e) { say($("tMsg"), e.message, "err"); }
+};
+const today = () => new Date().toLocaleDateString("sv-SE");
+function lesson(l) {
+  const s = l.submission, late = !s && l.due && l.due < today();
+  const pick = `<select aria-label="Sesión que entregas">${A.sessions.map((x) => `<option value="${x.id}"${s && s.session === x.id ? " selected" : ""}>${esc(x.name)} · ${esc(fmtDate(x.at))} · ${fmtDur(x.duration_s)}</option>`).join("")}</select>`;
+  const who = l.peers ? "La oirán tu profesor y tus compañeros, con tu nombre." : "La oirá tu profesor y, si lo permite, también tus compañeros, con tu nombre.";
+  return `<section class="card lesson" id="leccion-${l.id}" data-lesson="${l.id}">
+    <div><h3>${esc(l.title)}</h3><p class="muted">${[l.course_name && esc(l.course_name), l.due ? `Entrega: ${esc(fmtDay(l.due))}` : "Sin fecha de entrega"].filter(Boolean).join(" · ")}
+      · ${s ? '<span class="good">Entregada</span>' : late ? '<span class="warn">Fuera de plazo, aún puedes entregar</span>' : "Sin entregar"}</p></div>
+    ${l.text ? `<p class="instructions">${esc(l.text)}</p>` : ""}
+    ${l.songs.length ? `<div><p style="font-weight:500;margin-bottom:6px">Canciones que hay que usar</p><ul class="songs">${songsHtml(l.songs)}</ul></div>` : ""}
+    ${s ? `<div class="handin"><span>${esc(s.name)} <span class="muted">· ${esc(fmtDate(s.at))}</span></span>
+        <a class="btn" href="${esc(s.url)}">${s.notes ? `Escuchar con sus notas (${s.notes})` : "Escuchar"}</a><button data-change>Cambiar</button><button data-back class="danger">Retirar</button>
+        ${s.songs ? `<span class="hint">Suenan ${s.songs.used} de ${s.songs.total} canciones de la lista.${s.songs.missing.length ? ` Faltan: ${esc(s.songs.missing.join(", "))}` : ""}</span>` : ""}
+        <span class="hint">${s.peers ? "Tus compañeros pueden escucharla." : "Solo la oye tu profesor."}</span></div>` : ""}
+    <form class="handin"${s ? " hidden" : ""}>${A.sessions.length ? `${pick}<button class="primary">Entregar</button><span class="hint">${who}</span>` :
+      '<span class="muted">Para entregar, graba tu mezcla con la app y súbela. Aquí te saldrán las sesiones que subas.</span>'}</form>
+    ${l.others ? `<div><a class="btn" href="${esc(l.url)}">Escuchar a tus compañeros (${l.others})</a></div>` : ""}
+    <div class="msg" id="msg-${l.id}" role="status"></div></section>`;
+}
+$("lessons").onsubmit = async (e) => {
+  e.preventDefault();
+  const id = e.target.closest("[data-lesson]").dataset.lesson;
+  if (await act("msg-" + id, "POST", `/api/v1/academy/lessons/${id}/submission`, {session: e.target.querySelector("select").value})) say($("msg-" + id), "Entregada.", "ok");
+};
+$("lessons").onclick = (e) => {
+  const b = e.target.closest("button"), box = e.target.closest("[data-lesson]");
+  if (!b || !box) return;
+  if ("change" in b.dataset) { const f = box.querySelector("form"); f.hidden = !f.hidden; }
+  else if ("back" in b.dataset && confirm("¿Retirar la entrega? La sesión sigue en tu cuenta.")) act("msg-" + box.dataset.lesson, "DELETE", `/api/v1/academy/lessons/${box.dataset.lesson}/submission`);
+};
 async function act(box, method, path, body) {
   say($(box), "");
   try { const d = await api(method, path, body); show(d.academy ?? null); return d; }
@@ -168,47 +172,29 @@ async function waitForAcademy() {
   for (let i = 0; i < 30; i++) {
     await new Promise((r) => setTimeout(r, 2000));
     const d = await api("GET", "/api/v1/academy").catch(() => null);
-    if (d && d.academy && d.academy.active) { show(d.academy); say($("tMsg"), "Academia activa. Pasa el enlace a tus alumnos.", "ok"); return; }
+    if (d && d.academy && d.academy.active) { location.href = "/academia"; return; }
   }
   say($("buyMsg"), "El pago está hecho; la academia se activará en unos minutos (recarga la página).", "ok");
 }
-$("seatsForm").onsubmit = async (e) => {
-  e.preventDefault();
-  const n = Number($("newSeats").value);
-  if (n === A.seats || !confirm(`¿Cambiar a ${n} plazas? Pagarás ${fmtEur(n * seatPrice(OFFER.tiers, n))} al mes.`)) return;
-  const d = await act("tMsg", "POST", "/api/v1/academy/seats", {seats: n});
-  if (d) say($("tMsg"), d.charged_now ? "Plazas cambiadas. Se ha cobrado lo que queda de mes." : "Plazas cambiadas. La diferencia va en el recibo siguiente.", "ok");
-};
-$("portal").onclick = async () => {
-  try { location.href = (await api("POST", "/api/v1/billing/portal")).url; } catch (e) { say($("tMsg"), e.message, "err"); }
-};
 $("joinForm").onsubmit = async (e) => {
   e.preventDefault();
-  if (await act("joinMsg", "POST", "/api/v1/academy/join", {code: $("code").value, name: $("name").value})) history.replaceState(null, "", location.pathname);
+  if (await act("joinMsg", "POST", "/api/v1/academy/join", {code: $("code").value, name: $("name").value, course: new URLSearchParams(location.search).get("curso")})) history.replaceState(null, "", location.pathname);
 };
 $("leave").onclick = () => { if (confirm("¿Salir de la academia? Tu profesor dejará de ver tus sesiones y tu cuenta volverá a su plan.")) act("sMsg", "POST", "/api/v1/academy/leave"); };
-$("newCode").onclick = () => { if (confirm("¿Cambiar el código? El enlace anterior dejará de valer. Quien ya está dentro sigue.")) act("tMsg", "POST", "/api/v1/academy/code"); };
-$("copyInvite").onclick = async () => {
-  try { await navigator.clipboard.writeText($("inviteUrl").value); $("copyInvite").textContent = "Copiado"; setTimeout(() => { $("copyInvite").textContent = "Copiar enlace"; }, 1500); }
-  catch (e) { $("inviteUrl").focus(); $("inviteUrl").select(); }
-};
-$("members").onclick = (e) => {
-  const b = e.target.closest("button");
-  if (!b) return;
-  const path = `/api/v1/academy/members/${b.dataset.id || b.dataset.out}`;
-  if (b.dataset.role) { if (b.dataset.role === "student" || confirm("¿Hacerlo profesor? Podrá ver las sesiones de todos los alumnos.")) act("tMsg", "POST", path, {role: b.dataset.role}); }
-  else if (confirm(`¿Quitar a ${b.dataset.name}? Dejaréis de ver sus sesiones y su cuenta volverá a su plan.`)) act("tMsg", "DELETE", path);
-};
-(async () => {
+async function load() {
   const q = new URLSearchParams(location.search);
   $("code").value = q.get("codigo") || ""; $("acSeats").value = q.get("plazas") || 10;
   try {
     const d = await api("GET", "/api/v1/academy");
     OFFER = d.offer; show(d.academy);
+    const l = q.get("leccion") || location.hash.replace("#leccion-", "");     // enlace de un correo, o al volver de escucharla
+    if (l && $("leccion-" + l)) { location.hash = ""; location.hash = "leccion-" + l; }
     if (!d.academy && q.get("plazas")) { $("buyBox").after($("joinBox")); $("acName").focus(); }
   }
   catch (e) { if (e.status === 401) location.href = "/entrar"; else { $("joinBox").hidden = false; say($("joinMsg"), e.message, "err"); } }
-})();
+}
+load();
+addEventListener("pageshow", (e) => { if (e.persisted) load(); });
 </script>
 </body>
 </html>

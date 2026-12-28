@@ -14,9 +14,11 @@
 - El profesor **solo ve lo que el alumno sube desde que entra**, nunca lo anterior ni lo bloqueado por una
   retirada, y no puede descargarlo ni compartirlo. Al salir el alumno, deja de verlo.
 - Las notas no salen nunca en los enlaces públicos ni en la demo.
+- Cursos, lecciones con sus canciones, entregas y lo que oyen los compañeros: :mod:`.lessons`.
 
-Páginas: ``/academias`` (pública), ``/academia`` (alumno o profesor), ``/academia/alumno/<miembro>/`` (la revisión
-con las sesiones de un alumno). API: ``/api/v1/academy…``, ``/api/v1/academies/request``, ``/api/v1/admin/academies…``.
+Páginas: ``/academias`` (pública), ``/academia`` (el panel del profesor, ``academia_profesor.html``; o la del alumno y
+quien aún no tiene academia, ``academia.html``), ``/academia/alumno/<miembro>/`` (la revisión con las sesiones de un
+alumno) y ``/academia/leccion/<lección>/`` (con lo entregado). API: ``/api/v1/academy…``, ``/api/v1/academies/request``, ``/api/v1/admin/academies…``.
 """
 
 from __future__ import annotations
@@ -188,7 +190,7 @@ def new_code() -> str:
     return "ACAD-" + "-".join("".join(secrets.choice(ALPHABET) for _ in range(4)) for _ in range(2))
 
 
-def join(s: Settings, db: Session, user: User, code: str, name: str) -> None:
+def join(s: Settings, db: Session, user: User, code: str, name: str, course: str | None = None) -> None:
     a = db.scalar(select(Academy).where(Academy.code == text(code, 32).upper()))
     if a is None:
         raise ServiceError(404, "Ese código no existe. Pídeselo otra vez a tu academia.")
@@ -201,8 +203,11 @@ def join(s: Settings, db: Session, user: User, code: str, name: str) -> None:
         raise ServiceError(400, "Escribe tu nombre para que tu profesor sepa quién eres")
     if used_seats(db, a) >= a.seats:
         raise ServiceError(409, "Tu academia no tiene plazas libres. Avísales para que las amplíen.")
-    db.add(AcademyMember(academy_id=a.id, user_id=user.id, name=name))
+    m = AcademyMember(academy_id=a.id, user_id=user.id, name=name)
+    db.add(m)
     db.flush()
+    from .lessons import enrol
+    enrol(db, a, m, course)
     service.refresh_limit_state(s, db, user)
     db.commit()
 
@@ -228,7 +233,8 @@ def close_own(db: Session, user: User) -> None:
 
 
 def info(s: Settings, db: Session, user: User) -> dict | None:
-    """Lo que ve en ``/academia``: el alumno, su academia; un profesor, además, sus alumnos."""
+    """Lo que ve en ``/academia``: el alumno, su academia y sus lecciones; un profesor, sus alumnos, cursos y lecciones."""
+    from . import lessons
     found = membership(db, user)
     if found is None:
         return None
@@ -240,8 +246,10 @@ def info(s: Settings, db: Session, user: User) -> dict | None:
         out |= {"used_seats": used_seats(db, a), "paid": sub is not None,
                 "renews": aware(sub.current_period_end).isoformat() if sub and sub.current_period_end else None,
                 "ending": bool(sub and sub.scheduled_change)}
-    if me.role not in TEACHERS or not is_live(a):
+    if not is_live(a):
         return out
+    if me.role not in TEACHERS:
+        return out | lessons.student_overview(db, me, a)
     reviewed = select(SessionNote.session_id).where(SessionNote.by_teacher.is_(True))
     members = []
     for m, u in db.execute(select(AcademyMember, User).join(User, User.id == AcademyMember.user_id)
@@ -253,10 +261,10 @@ def info(s: Settings, db: Session, user: User) -> dict | None:
         pending = db.scalar(select(func.count()).select_from(CloudSession)
                             .where(*visible(m), CloudSession.id.not_in(reviewed)))
         members.append({"id": m.id, "name": m.name or "", "email": u.email, "role": m.role, "me": False,
-                        "sessions": count, "pending": pending, "last_at": aware(last).isoformat() if last else None,
+                        "joined_at": aware(m.joined_at).isoformat(), "sessions": count, "pending": pending, "last_at": aware(last).isoformat() if last else None,
                         "url": i18n.url(f"/academia/alumno/{m.id}/")})
     return out | {"code": a.code, "seats": a.seats, "used_seats": used_seats(db, a), "members": members,
-                  "invite_url": f"{s.base_url.rstrip('/')}/academia?codigo={a.code}"}
+                  "invite_url": f"{s.base_url.rstrip('/')}/academia?codigo={a.code}"} | lessons.teacher_overview(s, db, a, members)
 
 
 # ------------------------------------------------------------------ pago (Paddle)
@@ -436,11 +444,12 @@ def note_counts(db: Session, user: User) -> dict[str, int]:
 
 
 def export(db: Session, user: User) -> dict:
+    from . import lessons
     found = membership(db, user)
     notes = db.scalars(select(SessionNote).outerjoin(CloudSession, CloudSession.id == SessionNote.session_id)
                        .where((SessionNote.author_id == user.id) | (CloudSession.user_id == user.id)))
     return {"academy": {"name": found[1].name, "role": found[0].role, "your_name": found[0].name,
-                        "joined_at": aware(found[0].joined_at).isoformat()} if found else None,
+                        "joined_at": aware(found[0].joined_at).isoformat(), "submissions": lessons.export(db, user)} if found else None,
             "notes": [{"session": n.session_id, "t": n.t, "text": n.text, "mine": n.author_id == user.id,
                        "created_at": aware(n.created_at).isoformat()} for n in notes]}
 
@@ -541,14 +550,19 @@ def register(app: FastAPI, auth: Callable, require_confirmed: Callable, limit: C
         return RedirectResponse(i18n.url("/academias") + (f"?{q}" if q else ""), status_code=301)
 
     @app.get("/academia")
-    def academy_page(request: Request, codigo: str | None = None, plazas: str | None = None):
+    def academy_page(request: Request, codigo: str | None = None, plazas: str | None = None, curso: str | None = None,
+                     leccion: str | None = None):
         with Session_() as db:
-            if auth(request, db, required=False) is None:
-                q = f"?codigo={quote(codigo)}" if codigo else f"?plazas={quote(plazas)}" if plazas else ""
+            user = auth(request, db, required=False)
+            if user is None:
+                group = f"&curso={quote(curso)}" if curso else ""
+                q = f"?codigo={quote(codigo)}{group}" if codigo else f"?plazas={quote(plazas)}" if plazas else f"?leccion={quote(leccion)}" if leccion else ""
                 back = i18n.url("/academia" + q)
-                new = "&registro=1" if q else ""               # con una invitación o para crear una: casi nunca tiene cuenta
+                new = "&registro=1" if codigo or plazas else ""               # con una invitación o para crear una: casi nunca tiene cuenta
                 return RedirectResponse(i18n.url(f"/entrar?next={quote(back, safe='/')}{new}"), status_code=303)
-        return page("academia.html", request)
+            found = membership(db, user)
+            teaches = found is not None and found[0].role in TEACHERS and is_live(found[1])
+        return page("academia_profesor.html" if teaches else "academia.html", request)
 
     @app.get("/academia/alumno/{member_id}/")
     def student_page(request: Request, member_id: str):
@@ -606,6 +620,8 @@ def register(app: FastAPI, auth: Callable, require_confirmed: Callable, limit: C
                 delete_note(db, cs, user, note_id)
                 return JSONResponse(list_notes(db, cs, user))
 
+    from . import lessons
+    lessons.register(app, auth, limit, body_json, review_page, serve_asset, public_json, notes_routes)
     notes_routes("/r", lambda request, db, user, cs_id: own_session(db, user, cs_id))
     notes_routes("/academia/alumno/{member_id}", lambda request, db, user, cs_id:
                  student_session(db, user, request.path_params["member_id"], cs_id))
@@ -649,7 +665,7 @@ def register(app: FastAPI, auth: Callable, require_confirmed: Callable, limit: C
         with Session_() as db:
             user = auth(request, db)
             require_confirmed(user)
-            join(s, db, user, data.get("code"), data.get("name"))
+            join(s, db, user, data.get("code"), data.get("name"), data.get("course"))
             return {"academy": info(s, db, user)}
 
     @app.post("/api/v1/academy/leave")

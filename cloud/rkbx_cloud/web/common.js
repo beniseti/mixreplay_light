@@ -27,6 +27,12 @@ function fmtDate(iso) {
   const d = new Date(iso);
   return isNaN(d) ? String(iso).slice(0, 16).replace("T", " ") : d.toLocaleString(LOCALE, {dateStyle: "medium", timeStyle: "short"});
 }
+// Día sin hora («AAAA-MM-DD»), y lista de canciones de una lección (academias)
+const fmtDay = (d) => new Date(d + "T12:00").toLocaleDateString(LOCALE, {day: "numeric", month: "short", ...(d.slice(0, 4) === String(new Date().getFullYear()) ? {} : {year: "numeric"})});
+const songsHtml = (songs) => songs.map((s) => {
+  const name = esc(s.artist ? `${s.artist} - ${s.title}` : s.title), web = s.url ? s.url.split("/")[2].replace(/^www\./, "") : "";
+  return `<li><span>${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer nofollow">${name}</a> <span class="muted">${esc(web)}</span>` : name}</span><span class="muted">${[s.bpm, s.key].filter(Boolean).map(esc).join(" · ")}</span></li>`;
+}).join("");
 function fmtEur(v) { return v ? v.toLocaleString(LOCALE, {style: "currency", currency: "EUR"}) : "0 €"; }
 // Academias: precio por alumno según cuántos son (el del tramo vale para todos)
 const seatPrice = (tiers, n) => tiers.reduce((p, t) => n >= t.from ? t.price_eur : p, tiers[0].price_eur);
