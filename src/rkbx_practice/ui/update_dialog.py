@@ -16,11 +16,13 @@ log = logging.getLogger(__name__)
 
 
 class Updater(QObject):
-    """Busca una versión nueva al abrir la ventana (sin molestar si no hay red) y enseña el botón de la cabecera."""
+    """Busca una versión nueva al abrir (sin molestar si no hay red) y enseña el botón de la cabecera. La ventana,
+    la principal o la de entrar en la cuenta, tiene ``cfg`` y ``update_btn``."""
 
     def __init__(self, win):
         super().__init__(win)
         self.win, self._worker, self.asked = win, None, False
+        self._then = None
 
     @property
     def found(self):
@@ -31,7 +33,21 @@ class Updater(QObject):
         if self.found is None and updates.can_update(self.win.cfg):
             updates.clean()                                                 # el instalador de la última actualización
             if self.win.cfg.ui.check_updates:
-                QTimer.singleShot(4000, self.look)
+                self.look()
+
+    def unless_found(self, then) -> None:
+        """Llama a ``then`` cuando se sepa que no hay versión nueva, o si la búsqueda tarda: nada debe abrirse encima
+        del aviso (visto por el usuario: el tutorial del equipo lo tapaba)."""
+        self._then = then
+        if self._worker is None:
+            QTimer.singleShot(800, self._go_on)
+        else:
+            QTimer.singleShot(5000, self._go_on)
+
+    def _go_on(self) -> None:
+        then, self._then = self._then, None
+        if then is not None and self.found is None:
+            QTimer.singleShot(0, then)
 
     def look(self, asked: bool = False) -> None:
         self.asked = self.asked or asked
@@ -50,12 +66,14 @@ class Updater(QObject):
             QMessageBox.information(self.win, APP_NAME, tr("Tienes la última versión ({v}).", v=APP_VERSION))
         elif asked:
             self.open()
+        self._go_on()
 
     def _failed(self, msg: str) -> None:
         self._worker, asked, self.asked = None, self.asked, False
         log.info("No se pudo buscar una versión nueva: %s", msg)
         if asked:
             QMessageBox.warning(self.win, APP_NAME, tr("No se pudo buscar una versión nueva: {error}", error=msg))
+        self._go_on()
 
     def show_button(self) -> None:
         up = self.found
@@ -74,7 +92,8 @@ class Updater(QObject):
     def open(self) -> None:
         if self.found is None:
             return
-        if self.win.ctl.recorder.recording:
+        ctl = getattr(self.win, "ctl", None)                               # al entrar en la cuenta aún no hay
+        if ctl is not None and ctl.recorder.recording:
             QMessageBox.information(self.win, APP_NAME, tr("Estás grabando. Para la grabación y actualiza después."))
             return
         UpdateDialog(self.win, self.found).exec()

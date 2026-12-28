@@ -1449,7 +1449,7 @@ def open_main_window(cfg: AppConfig, library: InMemoryLibrary, ctl: PracticeCont
     win.show()
     from .setup_check import should_offer
     if should_offer(cfg):
-        QTimer.singleShot(800, win.show_setup_check)
+        win.updater.unless_found(win.show_setup_check)
     return win
 
 

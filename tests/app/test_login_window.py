@@ -100,7 +100,7 @@ def test_register_confirm_and_enter(app, server, tmp_path):
     assert not got
 
     lw.resend_btn.click()
-    assert wait(app, lambda: len(sent) == 2)
+    assert wait(app, lambda: len(sent) == 2 and not lw._busy)      # con la petición en marcha, el botón no responde
     token = re.search(r"confirm=([\w-]+)", sent[-1][2]).group(1)
     import urllib.request
     urllib.request.urlopen(urllib.request.Request(f"{url}/api/v1/auth/confirm", data=json.dumps(

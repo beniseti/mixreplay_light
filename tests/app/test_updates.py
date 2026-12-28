@@ -115,3 +115,42 @@ def test_dialog(cfg, monkeypatch, tmp_path):
     app.processEvents()
     assert quits == [1]
     d.deleteLater(), win.deleteLater()
+
+
+def test_notice_comes_first_and_nothing_covers_it(cfg, monkeypatch):
+    """Visto por el usuario: el tutorial del equipo se abría encima del botón «Actualizar»."""
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6.QtWidgets")
+    import time
+
+    from PySide6.QtWidgets import QApplication
+    from rkbx_practice.ui.login_window import LoginWindow
+    app = QApplication.instance() or QApplication([])
+    up = updates.check(cfg, "0.1.0", server())
+    monkeypatch.setattr(updates, "can_update", lambda c: True)
+    monkeypatch.setattr(updates, "clean", lambda: None)
+
+    def run(result):
+        def check(_cfg):
+            if isinstance(result, Exception):
+                raise result
+            return result
+        app._rkbx_update = None
+        monkeypatch.setattr(updates, "check", check)
+        lw, opened = LoginWindow(cfg, check_first=False), []            # antes de entrar en la cuenta
+        lw.updater.unless_found(lambda: opened.append(1))
+        end = time.monotonic() + 1.5
+        while time.monotonic() < end:
+            app.processEvents()
+            time.sleep(0.01)
+        seen = (not lw.update_btn.isHidden(), bool(opened))
+        lw._build()                                                     # cambio de idioma: el botón sigue
+        assert (not lw.update_btn.isHidden()) == seen[0]
+        lw.close(), lw.deleteLater()
+        return seen
+    try:
+        assert run(up) == (True, False)
+        assert run(None) == (False, True)
+        assert run(OSError("sin red")) == (False, True)
+    finally:
+        app._rkbx_update = None

@@ -109,7 +109,7 @@ hiciste, aquí se ajusta.
 | `light_view` | `false` | Abre el panel lateral con las luces. Luces → Ver luces en la ventana |
 | `controller` | `""` | Tu controladora o mesa, la que dijiste la primera vez (por ejemplo `"DDJ-FLX4"`). La revisión de una sesión enseña ese equipo cuando la sesión no guardó cuál había conectado. **`""`**: el dibujo de MixReplay |
 | `splash` | `true` | Animación de arranque. **`false`**: abre directamente |
-| `check_updates` | `true` | La app instalada mira al abrirse si hay una versión nueva y enseña el botón «Actualizar». **`false`**: solo si lo pides en Ayuda → «Buscar actualizaciones…» |
+| `check_updates` | `true` | La app instalada mira al abrirse, ya en la pantalla de entrar, si hay una versión nueva y enseña el botón «Actualizar». **`false`**: solo si lo pides en Ayuda → «Buscar actualizaciones…» |
 | `setup_check` | `""` | Tutorial «Comprobar mi equipo» que sale una vez al abrir la app instalada: `"done"` (hecho) o `"later"` (lo dejaste). **`""`**: vuelve a salir. También está en Ayuda |
 
 ---

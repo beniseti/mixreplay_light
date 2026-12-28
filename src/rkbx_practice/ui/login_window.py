@@ -93,7 +93,10 @@ class LoginWindow(QWidget):
         self.setWindowTitle(APP_NAME)
         self.resize(940, 760)
         self.setMinimumSize(560, 640)
+        from .update_dialog import Updater
+        self.updater = Updater(self)
         self._build()
+        self.updater.start()
         if check_first and self.creds.token:
             self._check()
         else:
@@ -128,6 +131,12 @@ class LoginWindow(QWidget):
         hl.setContentsMargins(24, 18, 24, 18)
         hl.addWidget(neon.brand(26))
         hl.addStretch(1)
+        self.update_btn = QPushButton("")                 # versión nueva: también sin entrar en la cuenta
+        self.update_btn.setProperty("role", "primary")
+        self.update_btn.setCursor(Qt.PointingHandCursor)
+        self.update_btn.clicked.connect(self.updater.open)
+        self.updater.show_button()
+        hl.addWidget(self.update_btn)
         for code in LANGUAGES:
             b = QPushButton(code.upper())
             b.setProperty("role", "chip")
