@@ -21,7 +21,7 @@ por el nombre de la clase; si los valores salen imposibles, no se usa nada y tod
 - **Botones**: cada vez que se pulsa SYNC, KEY SYNC, MASTER, MASTER TEMPO, SLIP, QUANTIZE o el CUE de cascos (`detection/buttons.py`,
   lista `buttons` de la sesión). No cuenta lo que cambia solo al cargar un tema, al conectar la controladora o al parar el deck master.
 
-- **«Probar» de la calibración** (Opciones → Calibrar programa de DJ…): la mesa y la tabla enseñan toda la lista en directo, también
+- **«Probar» de la calibración** (Opciones → Calibrar o probar el programa de DJ…): la mesa y la tabla enseñan toda la lista en directo, también
   Slip, Quantize, Master Tempo, Key Sync, Master, el hot cue más cercano y los pads. En la revisión de una sesión, los botones salen solo cuando se pulsan.
 
 ## Lo importante

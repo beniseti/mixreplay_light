@@ -53,9 +53,9 @@ Lo mismo que los ajustes rápidos de la ventana («Generar sesión»).
 | `dj.software` | `"auto"` | Con qué programa trabaja la app: `"auto"` (el que esté abierto), `"rekordbox"`, `"serato"`, `"mixxx"` o `"virtualdj"`. Fíjalo solo si tienes varios abiertos a la vez |
 | `rekordbox.use_nearby_versions` | `true` | Si tu versión de Rekordbox aún no está mapeada, prueba las direcciones de la versión más cercana (7.3.12 → 7.3.2), marcadas «de prueba». **`false`**: sin la versión exacta, modo limitado (sin detección en vivo) |
 | `rekordbox.download_offsets` | `true` | Descarga las direcciones de tu versión del servidor. **`false`**: solo las que tengas en el PC |
-| `dj.serato.controller_port` | `"DDJ-FLX4"` | Serato: parte del nombre de tu controladora tal como sale en Windows (p. ej. `"DDJ-400"`, `"DDJ-FLX6"`) |
-| `dj.serato.pitch_range_pct` | `8.0` | Serato: el recorrido del slider de tempo que tengas puesto en Serato (8, 16, 50…). Si no coincide, el BPM estimado sale mal |
-| `dj.serato.memory_position` | `true` | Serato: lee la posición exacta de la memoria si está calibrada. **`false`**: posición estimada por el botón PLAY |
+| `dj.serato.controller_port` | `"DDJ-FLX4"` | Serato, solo si no se pueden leer sus controles: parte del nombre de tu controladora tal como sale en Windows (p. ej. `"DDJ-400"`, `"DDJ-FLX6"`) |
+| `dj.serato.pitch_range_pct` | `8.0` | Serato, solo si no se pueden leer sus controles: el recorrido del slider de tempo que tengas puesto en Serato (8, 16, 50…). Si no coincide, el BPM estimado sale mal |
+| `dj.serato.memory_position` | `true` | Serato: lee de su memoria la posición, el mezclador, los efectos y los botones. **`false`**: posición estimada por el botón PLAY y mandos por MIDI, sin efectos ni botones |
 | `mixer.crossfader_enabled` | `false` | Ten en cuenta el crossfader para saber qué deck suena. Actívalo solo si mezclas con el crossfader (si lo dejas siempre en el centro, déjalo en `false`) |
 | `mixer.crossfader_assign` | 1 y 3 → A, 2 y 4 → B | Lado del crossfader de cada deck: `"A"`, `"B"` o `"THRU"` (no le afecta) |
 

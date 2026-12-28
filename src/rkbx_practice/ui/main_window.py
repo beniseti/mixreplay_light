@@ -1092,7 +1092,7 @@ class MainWindow(QMainWindow):
 
         # Solo administradores (decisión del usuario): para el resto el menú no aparece.
         self.options_menu = mb.addMenu(tr("&Opciones"))
-        self.calibrate_act = self._action(self.options_menu, "&Calibrar programa de DJ…", self.show_calibrate,
+        self.calibrate_act = self._action(self.options_menu, "&Calibrar o probar el programa de DJ…", self.show_calibrate,
                                           tip="Busca los offsets de tu versión de Rekordbox, pruébalos y guárdalos")
         self._update_admin_menu()
 

@@ -199,7 +199,7 @@ def test_main_window_has_options_menu(env, library):
     assert "&Opciones" in titles
     assert titles.index("&Ver") < titles.index("&Opciones") < titles.index("&Idioma")
     menu = next(a.menu() for a in win.menuBar().actions() if a.text() == "&Opciones")
-    assert [a.text() for a in menu.actions()] == ["&Calibrar programa de DJ…"]
+    assert [a.text() for a in menu.actions()] == ["&Calibrar o probar el programa de DJ…"]
     win._handover = True
     win.close()
 
@@ -372,7 +372,7 @@ def test_dialog_picks_the_open_program(env, tmp_path, monkeypatch):
     dlg3 = CalibrateDialog(cfg, memory_factory=closed, access_factory=lambda: rb.m,
                            software_detector=lambda: ([], ["mixxx"]))
     assert "No hace falta calibrar Mixxx" in dlg3.version_label.text()
-    assert not dlg3.start_btn.isEnabled()
+    assert not dlg3.start_btn.isEnabled() and dlg3.probe_btn.isEnabled() and dlg3._grid_box.isHidden()
     for d in (dlg, dlg2, dlg3):
         d.close()
 
@@ -403,7 +403,7 @@ def test_probe_shows_every_button_rekordbox_lists(env):
     dlg._probe_tick()
     t = dlg.probe_table
     rows = [t.verticalHeaderItem(r).text() for r in range(t.rowCount())]
-    assert all(label in rows for _attr, label in CONTROL_ROWS)
+    assert all(label in rows for attr, label in CONTROL_ROWS if attr != "hot_pad")      # los hot cues, en Mixxx y Serato
     got = {name: [t.item(r, c).text() for c in range(2)] for r, name in enumerate(rows)}
     assert got["Estado del deck"] == ["sonando", "sonando"] and got["Tempo"] == ["+4.30 %", "+4.30 %"]
     assert got["SYNC"] == ["no", "no"] and got["MASTER"] == ["sí", "no"]
@@ -423,6 +423,61 @@ def test_every_button_the_app_reads_is_in_the_probe():
 
     from rkbx_practice.state import DeckControls
     from rkbx_practice.ui.calibrate_dialog import CONTROL_ROWS
-    internal = {"loop_in_s", "loop_out_s", "last_cue_s", "last_cue_is_hot", "slip_s",     # para saber de dónde sale un salto
-                "hot_pad"}                                                                    # solo lo da Mixxx, que no se calibra
+    internal = {"loop_in_s", "loop_out_s", "last_cue_s", "last_cue_is_hot", "slip_s"}     # para saber de dónde sale un salto
     assert {f.name for f in fields(DeckControls)} == {a for a, _l in CONTROL_ROWS} | internal
+
+
+@pytest.mark.parametrize("sid", ["mixxx", "serato"])
+def test_probe_shows_everything_mixxx_and_serato_give(env, tmp_path, monkeypatch, sid):
+    """Pedido del usuario: «Muestra en Mixxx/Serato todo lo disponible», sin calibrar nada."""
+    from rkbx_practice.dj import memory_position as mpmod
+    from rkbx_practice.memory.deck_reader import ReadResult
+    from rkbx_practice.state import DeckControls, DeckState, FxSlot, MixerState
+    from rkbx_practice.ui.calibrate_dialog import CONTROL_ROWS, NOT_GIVEN, CalibrateDialog
+    monkeypatch.setattr(mpmod, "offsets_dir", lambda _sid: tmp_path / "sin_offsets")
+    cfg, rb, mem, *_ = env
+
+    class Live:
+        live, decks, globals, closed = True, 4, {"crossfader", "color_fx_type"}, False
+        slots = (FxSlot(1, 1, True, "Reverb", "1/2", 0.6, (2,), True),)
+
+        def deck_fields(self, n):
+            return ("track_path", "bpm", "position", "fader", "eq_low", "eq_mid", "eq_high", "gain", "color_fx")
+
+        def title(self, deck):
+            return "Ana - Uno" if deck.track_id else None
+
+        def read(self):
+            on = DeckControls(1, 2.5, 0, sync=True, slip=False, quantize=True, phones=True, loop=True, hot_pad=3)
+            d2 = DeckState(2, "x", "t1", 128.0, 61.0, fader=0.5, eq_low=0.5, eq_mid=0.5, eq_high=0.5, gain=0.5,
+                           color_fx=0.8, playing=True, controls=on)
+            empty = [DeckState(n, controls=DeckControls(0)) for n in (1, 3, 4)]
+            return ReadResult((empty[0], d2, *empty[1:]), MixerState(crossfader=0.25, color_fx_type="Filter",
+                                                                      fx_slots=self.slots), [], 9)
+
+        def close(self):
+            self.closed = True
+
+    live = Live()
+    dlg = CalibrateDialog(cfg, memory_factory=lambda: mem, access_factory=lambda: rb.m, source_factory=lambda s: live,
+                          software_detector=lambda: (["serato"], []) if sid == "serato" else ([], ["mixxx"]))
+    assert dlg.software_id == sid and "No hace falta calibrar" in dlg.version_label.text()
+    dlg.toggle_probe()
+    dlg._on_source(live)                              # el hilo avisa con una señal: aquí, a mano
+    t = dlg.probe_table
+    rows = [t.verticalHeaderItem(r).text() for r in range(t.rowCount())]
+    got = {name: [c.text() if (c := t.item(r, i)) else "" for i in range(4)] for r, name in enumerate(rows)}
+    assert all((label in rows) == (attr not in NOT_GIVEN[sid]) for attr, label in CONTROL_ROWS)
+    assert got["Tema cargado"][1] == "Ana - Uno" and got["COLOR"][1] == "80 %" and got["Tempo"][1] == "+2.50 %"
+    assert got["SYNC"][1] == "sí" and got["SLIP"][1] == "no" and got["Hot cue pulsado"][1] == "3"
+    assert got["Crossfader"][0] == "25 %" and got["Tipo de Color FX"][0] == "Filter"
+    assert got["FX1-1"][:2] == ["Reverb · encendido", "beat 1/2 · 60 % · 2+M"]
+    Live.slots += (FxSlot(3, 4, False, "Echo", None, 0.2),)                  # se añade un efecto con la prueba en marcha
+    dlg._probe_tick()
+    assert "FX3-4" in [t.verticalHeaderItem(r).text() for r in range(t.rowCount())]
+    dlg.probe_mixer.resize(700, 420)
+    assert not dlg.probe_mixer.grab().isNull()
+    dlg.done(0)
+    assert live.closed
+    from rkbx_practice.ui.live_mixer import clock_text
+    assert [clock_text(x) for x in (0.0, -0.02, -1.5, 59.96, 61.04)] == ["0:00.0", "0:00.0", "-0:01.5", "1:00.0", "1:01.0"]

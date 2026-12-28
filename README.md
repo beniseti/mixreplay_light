@@ -72,7 +72,7 @@ La lectura en vivo depende de la versión del programa. Con tabla propia hay aho
 | Rekordbox | 7.3.0 | Tema, BPM, posición, fader, EQ, TRIM y COLOR de 4 decks, la clave que suena, SYNC, cascos, hot cues y Pad FX |
 | Rekordbox | 7.2.3 | Tema, BPM, posición, fader y EQ de 2 decks; los faders se leen de la controladora |
 | Rekordbox | 7.2.14 | Incompleta: en el deck 2 faltan la posición y el fader |
-| Serato DJ | 5.2.0 | Tema (del historial), posición, BPM y fader de 4 decks. El EQ, sin calibrar todavía |
+| Serato DJ | Probado con 5.2.0 | Tema (del historial) y todo lo demás por su nombre, sin tabla: posición, mezclador, efectos y botones de 4 decks |
 | Mixxx | Probado con 2.5.6 | Busca los controles por su nombre: no necesita tabla |
 | VirtualDJ | En pruebas | Por OSC, con licencia Pro |
 
@@ -163,11 +163,15 @@ Para leer la controladora con Serato, y para Mixxx solo con el mapeo, hace falta
   Mixxx 2.5 no da el nombre del tema cargado: la app lo reconoce por el archivo que tiene abierto, su duración, BPM y
   tonalidad; si dos temas distintos coinciden, no tacha ninguno.
 - **Serato DJ**: el tema cargado sale del historial (`%APPDATA%\Serato\Library\master.sqlite`, ~1 s de retraso).
-  La **posición, el BPM y los faders** (y el EQ y el TRIM, si se calibran) se leen de su memoria en las versiones con tabla
-  (`data/offsets/serato/`, hoy la 5.2.0). Para otra versión: **Opciones → Calibrar programa de DJ…** o
-  `python -m rkbx_practice dj calibrate`, moviendo la controladora. Sin tabla, la posición es **estimada** (no ve
+  Todo lo demás se lee **directamente de Serato** (solo lectura de su memoria), sin calibrar: posición, BPM, fader, EQ,
+  TRIM, filtro, las dos unidades de efectos, SYNC, SLIP, cascos, loops, hot cues y beat jump. Los busca por su nombre al
+  conectar: unos segundos. Probado con Serato DJ Pro 5.2.0. Si con otra versión no los encontrara, usa las direcciones
+  calibradas de esa versión (`data/offsets/serato/`; **Opciones → Calibrar o probar el programa de DJ…** o
+  `python -m rkbx_practice dj calibrate`, moviendo la controladora). Sin ellas, la posición es **estimada** (no ve
   loops ni hot cues) y los mandos salen de los mensajes MIDI de la controladora (`dj.serato.controller_port`),
   si Windows deja que la lean los dos programas a la vez. Serato 3: biblioteca de `_Serato_\database V2`.
+- **Ver qué lee**: con Serato o Mixxx abierto, **Opciones → Calibrar o probar el programa de DJ… → Probar** enseña en una
+  mesa todo lo que llega de ese programa, en directo (con Mixxx empieza sola). Es lo mismo que se graba.
 - **VirtualDJ**: la biblioteca sale de los `database.xml` de su carpeta y de cada disco con música; en
   vivo, por su **OSC**, que **pide la licencia Pro de VirtualDJ** (con una LE recibe los mensajes pero no contesta) y viene apagado: en Ajustes → Opciones,
   pon `oscPort` en `9000` y `oscPortBack` en `9001` (los de `dj.virtualdj.osc_port` y `reply_port`).
@@ -300,7 +304,7 @@ Al calibrar una versión nueva, cada dato prueba primero la dirección de esa ve
 cercana con unas pocas acciones (BPM y posición, además, con otro tema y el otro deck);
 si no vale, se hace la búsqueda completa (`--no-nearby` para saltárselo).
 
-Desde la ventana: **Opciones → Calibrar programa de DJ…**. Cada paso enseña un dibujo del control en la posición en
+Desde la ventana: **Opciones → Calibrar o probar el programa de DJ…**. Cada paso enseña un dibujo del control en la posición en
 que debe quedar. Cuando pide cargar un tema, pregunta **cuál** has puesto (te sugiere los de tu biblioteca mientras
 escribes) y así no hay que copiar su BPM; déjalo vacío si no aparece. **Probar** enseña en una mesa todo lo que se está
 leyendo. En la línea de órdenes, `--no-library` evita esa pregunta.

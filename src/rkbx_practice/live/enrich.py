@@ -66,7 +66,8 @@ class SnapshotEnricher:
             track_id = d.track_id or self._resolve(d.track_path)
             key = track_id or d.track_path
             prev = self._prev.get(d.deck)
-            playing, jumped = None, False
+            # Vacío = parado (sus efectos no se oyen). Sin posición y con tema, no se sabe
+            playing, jumped = False if d.controls is not None and d.controls.status == 0 else None, False
             last_advance = None
             if d.position_s is not None and prev is not None and prev.position is not None \
                     and prev.track_key == key:

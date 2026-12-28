@@ -7,20 +7,21 @@ día; lo demás es la investigación de partida**, que se conserva por las fuent
 
 | | Mixxx | Serato DJ | VirtualDJ |
 |---|---|---|---|
-| Cómo se lee | **Su memoria, buscando los controles por su nombre**: sin offsets ni calibrar | Tema, del historial. **Posición, BPM y fader, de su memoria** con una tabla por versión (EQ y TRIM se pueden calibrar; la 5.2.0 no los tiene) | Su OSC, que **pide la licencia Pro** |
+| Cómo se lee | **Su memoria, buscando los controles por su nombre**: sin offsets ni calibrar | Tema, del historial. **Todo lo demás, de su memoria, buscando los controles por su nombre**: sin calibrar | Su OSC, que **pide la licencia Pro** |
 | Probado en real | Con la 2.5.6 | Con la 5.2.0.646 y una DDJ-FLX6 | Solo que con una licencia LE recibe y no contesta. Sin probar con una Pro |
-| Si falla | Mapeo propio por MIDI virtual (`dj.mixxx.live_source: "midi"`) | Posición estimada con el PLAY, y mandos por MIDI si Windows deja compartir la controladora | Solo la biblioteca |
-| Versión nueva | No hace falta nada | Opciones → Calibrar programa de DJ…, o `dj calibrate` | No hace falta nada |
-| Mixlight | Completo | Completo en las versiones con tabla; en las demás, acceso limitado | En pruebas |
+| Si falla | Mapeo propio por MIDI virtual (`dj.mixxx.live_source: "midi"`) | La tabla calibrada de esa versión; sin ella, posición estimada con el PLAY y mandos por MIDI si Windows deja compartir la controladora | Solo la biblioteca |
+| Versión nueva | No hace falta nada | En principio, nada. Si no se encuentran los controles, Opciones → Calibrar o probar el programa de DJ…, o `dj calibrate` | No hace falta nada |
+| Mixlight | Completo | Completo si se leen sus controles o hay tabla; si no, acceso limitado | En pruebas |
 
 - **Análisis para las luces**: si el mismo tema está en Rekordbox, se usa el suyo. Si no, lo saca la app del propio audio (`library/audio_analysis.py`):
   onda por bandas, rejilla y secciones. Ya no hace falta Rekordbox.
 - **Licencias**: la memoria de VirtualDJ se descartó por su contrato. La de Serato se usa por decisión del usuario
   (`dj.serato.memory_position: false` la quita).
-- **Efectos y botones** (28 diciembre 2026): Mixxx los da igual que los faders, por su nombre y sin calibrar; Serato
-  y VirtualDJ, no. Detalle en «Efectos y botones de Mixxx», al final.
+- **Efectos y botones** (28 diciembre 2026): Mixxx y Serato los dan igual que los faders, por su nombre y sin
+  calibrar; VirtualDJ, no. Detalle al final. «Probar» (Opciones → Calibrar o probar el programa de DJ…) enseña en directo todo
+  lo que se lee de los dos.
 - **La web** ya los anuncia: Rekordbox, Serato DJ y Mixxx en versiones concretas; VirtualDJ, «en pruebas, con licencia Pro».
-- **Pendiente**: VirtualDJ con licencia Pro, otras versiones de Serato y las etiquetas GEOB de Serato (rejilla propia).
+- **Pendiente**: VirtualDJ con licencia Pro, comprobar Serato en otra versión y las etiquetas GEOB de Serato (rejilla propia).
 
 ## La investigación de partida
 
@@ -114,7 +115,7 @@ VirtualDJ para sondeo rápido (se satura), historial de VirtualDJ (tras `history
   `mixxx:<id>` (Mixxx), ruta del audio (Serato, VirtualDJ). `InMemoryLibrary.track_by_file_path`.
 - Mixxx: `dj/mixxx_memory.py` (memoria, por nombre de control), `dj/mixxx.py`, `dj/mixxx_protocol.py` (SysEx), `dj/mixxx_mapping/MixReplay.{midi.xml,js}`
   (probado con Node y un Mixxx simulado). Rejilla del protobuf `beats` sin dependencia.
-- Serato: `dj/memory_position.py` (posición y mandos por memoria), `dj/serato.py` (historial 4.x, biblioteca 4.x por
+- Serato: `dj/serato_memory.py` (memoria, por nombre de control), `dj/memory_position.py` (reserva: tabla calibrada), `dj/serato.py` (historial 4.x, biblioteca 4.x por
   nombres de columna y posición estimada de reserva), `dj/serato_files.py` (database V2 y crates de 3.x),
   `dj/controllers.py` (DDJ-FLX4/DDJ-400, sacado del mapeo de Mixxx). Sin rejilla (GEOB pendiente).
 - VirtualDJ: `dj/virtualdj.py` (database.xml, m3u/vdjfolder, OSC con suscripción y consulta de
@@ -144,3 +145,34 @@ Comprobado con Mixxx 2.5.6 (una copia de prueba, pulsando sus botones desde el t
 - Una pulsación corta de SYNC lo enciende y lo apaga al soltar: son dos eventos.
 - No hay beats por efecto, Pad FX ni KEY SYNC. Con `live_source: "midi"` no hay nada de esto.
 - Leerlo todo cuesta 1,3 ms por pasada con cuatro decks (0,3 antes).
+
+## Controles de Serato
+
+Comprobado con Serato DJ Pro 5.2.0.646 y la DDJ-FLX6, con temas propios. Se leen en `dj/serato_memory.py`:
+
+- **Los nombres**: un `unordered_map<string, int>` con 1.422 nombres. Nodo: siguiente, anterior, `std::string` en +0x10 y el
+  número en +0x30. Se encuentra por el nombre `keylock`.
+- **Los valores**: un registro por control con `{número, deck, grupo, hueco}` en +0x10 y, en +0x30, el puntero a su último
+  mensaje (`UserIO_IntMessageData`, `…Float…` o `…String…`), que lleva el valor en +0x38. Cada mensaje puede estar en otro
+  sitio, así que siempre se sigue el puntero y se comprueba que es de ese control.
+- **La controladora**: el objeto `DualControlledController`, con la posición de cada mando de 0 a 1 (desde +0x54, 0x34 por
+  deck). De ahí salen TRIM y filtro, solo si su fader y su EQ dicen lo mismo que los controles con nombre.
+
+| Dato | Control de Serato (grupo 0 = decks; 4 = efectos) |
+|---|---|
+| Posición, BPM, tempo, play | `playhead_position` (s), `bpm`, `pitch` (fracción), `is_play`; `song_loaded` = 0, deck vacío |
+| Fader y EQ | `upfader`, `deck_eq_level_hi`, `_mid`, `_lo` (0..1). `trim`, `deck_eq_hi` y `channel_effects_value` existen, pero no cambian |
+| Efectos (`FX1-1`…`FX2-3`) | `effect_select` (nombre), `effect_level_1_slot_enable`, `effect_level_1_slot_parameter_1` (nivel) |
+| Canales y beats de cada unidad | `effect_bank_channel_assign` (0 = Master, 1-4), `effect_bank_beats_multiplier_info` (texto) |
+| Filtro | Nombre: `channel_effects_select` (Filter, Dub Echo, Reverb, Noise). Giro: la controladora |
+| SYNC, tono fijo, SLIP, QUANTIZE, KEY SYNC, cascos | `sync`, `keylock`, `slip_mode`, `quantize` (uno para todos los decks), `musical_key_sync`, `pfl` |
+| Loop | `loop`, `loop_start_point` y `loop_end_point` (ms) |
+| Hot cues | `cue_point` hueco 0-7 = 1 mientras se pulsa |
+| Clave que suena | `absolute_key_shift` (semitonos) |
+
+- **Beat jump**: además de `beat_jump`, se reconoce por su medida (un salto de 1, 2, 4… beats justos, sin loop ni SLIP).
+- No hay deck MASTER, y el punto del botón CUE no se ha encontrado: ese salto sale «a mano».
+- Buscarlo todo cuesta 4-5 segundos al conectar, y leerlo, 1 ms por pasada con cuatro decks. Con el PC sin memoria libre, Windows
+  guarda parte de Serato en el disco y la búsqueda puede pasar de un minuto.
+- **Sin comprobar**: beat jump con los pads, cambio de clave, el crossfader y otra versión de Serato. TRIM, filtro y EQ se han
+  visto en reposo, no girándolos.

@@ -570,7 +570,7 @@ def cmd_dj_calibrate(cfg, args) -> int:
         _out(f"{backend.name} ya da la posición exacta: no hace falta calibrar.")
         return 0
     if args.software == "rekordbox":
-        _out("Para Rekordbox usa Opciones → Calibrar programa de DJ… o python -m tools.offset_detect.")
+        _out("Para Rekordbox usa Opciones → Calibrar o probar el programa de DJ… o python -m tools.offset_detect.")
         return 0
     if sys.platform != "win32":
         _out("La lectura de memoria solo funciona en Windows.")

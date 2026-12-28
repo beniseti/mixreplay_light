@@ -437,7 +437,7 @@ class MixxxMemorySource:
         self._first = True
         self._names = self._effect_names()
         self.version = proc.version or "Mixxx"
-        fields = ("track_path", "bpm", "position", "fader", "eq_low", "eq_mid", "eq_high", "gain")
+        fields = ("track_path", "bpm", "position", "fader", "eq_low", "eq_mid", "eq_high", "gain", "color_fx")
         return ConnectionStatus(ConnectionMode.FULL, proc.version, "Leyendo Mixxx directamente.",
                                 software="Mixxx",
                                 deck_fields=tuple((n, fields) for n in range(1, self.decks + 1)))

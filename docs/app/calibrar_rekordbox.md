@@ -53,7 +53,7 @@ En el JSON de offsets, un campo leído por vtable se escribe así:
 
 ## 5. Comprobar una tabla
 
-Con Rekordbox abierto, **Probar** (en Opciones → Calibrar programa de DJ…) enseña en una mesa todo lo que se lee: lo calibrado y la lista de controles por su nombre, con «sin calibrar» en lo que falta. También sirve `python -m rkbx_practice live`. Para una prueba rápida de los 4 decks a la vez: mover un mando de cada deck, uno detrás de otro, y ver que solo cambia el suyo. Repetirlo tras reiniciar Rekordbox antes de publicar la tabla en `data/offsets/<versión>.json`.
+Con Rekordbox abierto, **Probar** (en Opciones → Calibrar o probar el programa de DJ…) enseña en una mesa todo lo que se lee: lo calibrado y la lista de controles por su nombre, con «sin calibrar» en lo que falta. También sirve `python -m rkbx_practice live`. Para una prueba rápida de los 4 decks a la vez: mover un mando de cada deck, uno detrás de otro, y ver que solo cambia el suyo. Repetirlo tras reiniciar Rekordbox antes de publicar la tabla en `data/offsets/<versión>.json`.
 
 ## 6. Lo que ya hace solo el asistente
 

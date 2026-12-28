@@ -1,7 +1,7 @@
 """Botones de los decks: un evento cada vez que uno se enciende o se apaga (pedido del usuario: «solo muestra
 el evento cuando se pulsan, no que estén estáticos»).
 
-Salen de `DeckState.controls` (Rekordbox y Mixxx). No cuenta lo que cambia solo: al cargar un
+Salen de `DeckState.controls` (Rekordbox, Mixxx y Serato). No cuenta lo que cambia solo: al cargar un
 tema, al conectar la controladora, o el MASTER que pasa a otro deck porque el suyo se ha parado
 o porque se ha puesto o quitado SYNC (en Mixxx, el líder lo decide él entonces). Para saberlo,
 cada cambio espera `_WAIT_S` antes de darse por bueno.

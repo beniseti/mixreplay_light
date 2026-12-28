@@ -46,6 +46,12 @@ def _num(v) -> float | None:
         return None
 
 
+def clock_text(s: float) -> str:
+    """Minutos y segundos; antes del principio del tema, en negativo."""
+    tenths = round(abs(s) * 10)
+    return f"{'-' if s < 0 and tenths else ''}{tenths // 600}:{tenths % 600 / 10:04.1f}"
+
+
 def track_name(path) -> str:
     if not isinstance(path, str) or not path:
         return ""
@@ -62,10 +68,12 @@ class LiveMixer(QWidget):
         self.decks = 2
         self.deck_vals: list[dict] = [{} for _ in range(4)]
         self.globals: dict = {}
+        self.not_given: frozenset = frozenset()      # botones que ese programa no tiene: no se dibujan
         self.setMinimumHeight(300)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
 
-    def set_values(self, decks: int, deck_vals: list[dict], globals_: dict) -> None:
+    def set_values(self, decks: int, deck_vals: list[dict], globals_: dict, not_given=()) -> None:
+        self.not_given = frozenset(not_given)
         self.decks = max(2, min(4, decks))
         self.deck_vals = deck_vals + [{} for _ in range(4 - len(deck_vals))]
         self.globals = globals_
@@ -196,7 +204,7 @@ class LiveMixer(QWidget):
                    "BPM" if getattr(buttons, "tempo_pct", None) is None else f"{buttons.tempo_pct:+.1f} % · BPM", 7,
                    "TEXT_DIM", True, True, Qt.AlignRight | Qt.AlignTop)
         pv = self._val(n, "position")
-        ptxt = "✗" if pv is ERROR else ("—" if pos is None else f"{int(pos // 60)}:{pos % 60:04.1f}")
+        ptxt = "✗" if pv is ERROR else ("—" if pos is None else clock_text(pos))
         self._text(p, QRectF(info.left(), info.top() + info.height() * 0.62, info.width(), 22), ptxt, 12,
                    "#ff4d4d" if pv is ERROR else "TEXT", True, True, Qt.AlignRight | Qt.AlignVCenter)
 
@@ -205,7 +213,7 @@ class LiveMixer(QWidget):
         z = r.height() / FOOT_H
         cols, gap, h = 4, 3, 13 * z
         w = (r.width() - gap * (cols - 1)) / cols
-        for i, (attr, label) in enumerate(LAMPS):
+        for i, (attr, label) in enumerate(x for x in LAMPS if x[0] not in self.not_given):
             v = getattr(c, attr, None)
             box = QRectF(r.left() + (i % cols) * (w + gap), r.top() + (i // cols) * (h + gap), w, h)
             p.setPen(QPen(_c("ACCENT") if v else _c("BORDER"), 1, Qt.DotLine if v is None else Qt.SolidLine))
@@ -213,17 +221,18 @@ class LiveMixer(QWidget):
             p.drawRoundedRect(box, 3, 3)
             self._text(p, box, tr(label), min(7.5, 6.0 * z), "TEXT" if v else "TEXT_DIM", bold=bool(v))
         # pads: el que se está pulsando y de qué modo es
-        jump, pad_fx = getattr(c, "jump_pad", None), getattr(c, "pad_fx", None)
-        pad, y = pad_fx or jump, r.top() + 2 * (h + gap) + 1
+        jump, pad_fx, hot = (getattr(c, a, None) for a in ("jump_pad", "pad_fx", "hot_pad"))
+        pad, y = pad_fx or hot or jump, r.top() + 2 * (h + gap) + 1
         s = min(11.0 * z, (r.width() * 0.6 - 7 * gap) / 8)
         for i in range(8):
-            on = pad is not None and (pad - 1) % 8 == i
+            on = bool(pad) and (pad - 1) % 8 == i       # 0 = se ha pulsado, sin saber cuál
             p.setPen(QPen(_c("ACCENT") if on else _c("BORDER"), 1))
             p.setBrush(_c("ACCENT") if on else Qt.NoBrush)
             p.drawRoundedRect(QRectF(r.left() + i * (s + gap), y, s, s), 2, 2)
         left = r.left() + 8 * (s + gap) + 2
-        what = (f"PAD FX {pad_fx}" if pad_fx else f"BEAT JUMP {jump}" if jump else "PADS")
-        self._text(p, QRectF(left, y - 1, r.right() - left, s + 2), what, min(8.0, 6.5 * z), "TEXT" if pad else "TEXT_DIM", bool(pad),
+        what = (f"PAD FX {pad_fx}" if pad_fx else f"HOT CUE {hot}" if hot else
+                f"BEAT JUMP {jump or ''}".strip() if jump is not None else "PADS")
+        self._text(p, QRectF(left, y - 1, r.right() - left, s + 2), what, min(8.0, 6.5 * z), "TEXT" if pad is not None else "TEXT_DIM", pad is not None,
                    align=Qt.AlignLeft | Qt.AlignVCenter)
         # en qué está el deck, cuánto se ha movido la clave y el hot cue más cercano
         state = {0: "vacío", 1: "sonando", 2: "en pausa", 3: "en el cue"}.get(getattr(c, "status", None))
@@ -234,16 +243,19 @@ class LiveMixer(QWidget):
                    align=Qt.AlignLeft | Qt.AlignVCenter)
 
     def _fx_units(self, p: QPainter, r: QRectF, slots: dict) -> QRectF:
-        """FX1 y FX2 con sus tres efectos cada una: encendidos en magenta los que están puestos."""
+        """Cada unidad de efectos con los suyos: encendidos en magenta los que están puestos. Dos de tres en
+        Rekordbox y Serato; en Mixxx, las que tengan algún efecto (hasta cuatro de cuatro)."""
         h, gap = 25.0, 3.0
-        for i, unit in enumerate((1, 2)):
+        units = sorted({1, 2} | {u for u, _ in slots})
+        per_unit = max(3, *(k for _, k in slots))
+        for i, unit in enumerate(units):
             y = r.top() + i * (h + gap)
             own = [s for (u, _), s in slots.items() if u == unit]
             where = "+".join([*map(str, own[0].decks), *(["M"] if own[0].master else [])]) if own else ""
             self._text(p, QRectF(r.left(), y, 34, 13), f"FX{unit}", 7.5, "TEXT", True, True)
             self._text(p, QRectF(r.left(), y + 12, 34, 11), where or "—", 6.5, "TEXT_DIM", mono=True)
-            w = (r.width() - 36) / 3
-            for k in (1, 2, 3):
+            w = (r.width() - 36) / per_unit
+            for k in range(1, per_unit + 1):
                 s, box = slots.get((unit, k)), QRectF(r.left() + 36 + (k - 1) * w, y, w - gap, h)
                 on = s is not None and s.on
                 p.setPen(QPen(_c("#FF2BD6" if on else "BORDER"), 1))
@@ -254,7 +266,7 @@ class LiveMixer(QWidget):
                 more = " · ".join(x for x in (s.beat, None if s.level is None else f"{s.level * 100:.0f} %") if x)
                 self._text(p, QRectF(box.left(), y + 1, box.width(), 13), (s.fx or "?").upper(), 7, "TEXT" if on else "TEXT_DIM", on)
                 self._text(p, QRectF(box.left(), y + 12, box.width(), 11), more, 6.5, "TEXT" if on else "TEXT_DIM", mono=True)
-        return QRectF(r.left(), r.top(), r.width(), 2 * h + gap)
+        return QRectF(r.left(), r.top(), r.width(), len(units) * (h + gap) - gap)
 
     def _mixer(self, p: QPainter, r: QRectF) -> None:
         p.setPen(QPen(_c("BORDER"), 1))

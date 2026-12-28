@@ -1,21 +1,18 @@
-"""Serato DJ: tema cargado por el historial y mandos por el MIDI de la controladora.
+"""Serato DJ: tema cargado por el historial y todo lo demás por su memoria.
 
-Serato no tiene SDK ni salida de datos (docs/app/otros_programas_dj.md). Sin leer su memoria
-(decisión del usuario):
+Serato no tiene SDK ni salida de datos (docs/app/otros_programas_dj.md).
 
-- **Tema cargado**: el historial. Serato DJ 4.x lo guarda en ``master.sqlite``
-  (``history_entry``: ``deck``, ``file_name``, ``location_id``, ``bpm``, ``key``, ``start_time``,
-  ``end_time`` = −1/0 mientras sigue cargado; esquema de sslscrobbler, Serato DJ Pro 4.0.6). Se
-  lee en solo lectura cada ``dj.serato.history_poll_ms``. Retraso ~1 s.
-- **Fader, EQ, TRIM, crossfader, tempo y PLAY**: los mensajes MIDI de la controladora
-  (dj/controllers.py), leídos a la vez que Serato (Windows MIDI Services o un repartidor).
-- **Posición y BPM**: ESTIMADOS: se cuenta el tiempo en play (pulsaciones de PLAY desde que se
-  cargó el tema) × el tempo del slider (``dj.serato.pitch_range_pct``). No ve loops, hot cues ni
-  saltos; el BPM es el del análisis × el tempo.
-- **Biblioteca**: 4.x ``master.sqlite`` (lectura por nombres de columna, sin comprobar con una
-  base real) o, si no, 3.x ``_Serato_/database V2`` + ``Subcrates``.
-
-Sin comprobar en real.
+- **Tema cargado**: el historial. Serato DJ 4.x lo guarda en ``master.sqlite`` (``history_entry``: ``deck``,
+  ``file_name``, ``location_id``, ``bpm``, ``key``, ``start_time``, ``end_time`` = −1/0 mientras sigue
+  cargado). Se lee en solo lectura cada ``dj.serato.history_poll_ms``. Retraso ~1 s.
+- **Posición, BPM, mandos, efectos y botones**: los controles de Serato, buscados por su nombre en su memoria
+  (`serato_memory.py`, solo lectura). No hay que calibrar nada. Visto en real con Serato DJ Pro 5.2.0.646.
+- **Si no se encuentran** (otra versión, permisos): la tabla calibrada de esa versión, si la hay
+  (`memory_position.py`), y los mensajes MIDI de la controladora (dj/controllers.py; en Windows 10 el puerto
+  suele tenerlo Serato). Sin tabla, la posición se ESTIMA contando el tiempo en play × el tempo del slider
+  (``dj.serato.pitch_range_pct``): no ve loops, hot cues ni saltos.
+- **Biblioteca**: 4.x ``master.sqlite`` (lectura por nombres de columna) o, si no, 3.x
+  ``_Serato_/database V2`` + ``Subcrates``.
 """
 
 from __future__ import annotations
@@ -31,12 +28,14 @@ from typing import Callable
 from ..config import AppConfig
 from ..library.memory_library import InMemoryLibrary, file_key
 from ..library.models import NodeKind, PlaylistNode, Track
+from ..memory.controls import apply_slots
 from ..memory.deck_reader import ReadResult
 from ..state import ConnectionMode, ConnectionStatus, DeckState, MixerState
 from .base import (Capabilities, DjBackend, DjLibraryError, close_sqlite, columns, env_path,
                    music_dir, open_sqlite_readonly, tables)
 from .controllers import ControllerState, profile
 from .midi import MidiInput, MidiUnavailable
+from .serato_memory import CHANNEL_FX, SeratoMemory, fx_slots
 
 log = logging.getLogger(__name__)
 
@@ -199,7 +198,7 @@ class SeratoSource:
     def __init__(self, cfg: AppConfig, library: InMemoryLibrary | None,
                  history: SeratoHistory | None = None,
                  midi_factory: Callable[[Callable], MidiInput] | None = None,
-                 clock: Callable[[], float] = time.monotonic):
+                 clock: Callable[[], float] = time.monotonic, memory: SeratoMemory | None = None):
         self.cfg = cfg
         self.scfg = cfg.dj.serato
         self.library = library
@@ -215,6 +214,7 @@ class SeratoSource:
         self._connected = False
         self.version = None
         self._mempos = None          # posición por memoria (si se ha calibrado; memory_position.py)
+        self._memory = memory or SeratoMemory(SeratoBackend.process_names, self.decks, clock=clock)
 
     def connect(self) -> ConnectionStatus:
         from ..live.sources import SourceError
@@ -224,6 +224,8 @@ class SeratoSource:
                 raise SourceError("No se encuentra el historial de Serato (master.sqlite de Serato DJ 4). "
                                   "Indícalo en dj.serato.db_path.")
             self._history = SeratoHistory(path)
+        if self.scfg.memory_position and self._memory.connect():
+            return self._connected_by_name()
         notes = []
         if self.scfg.controller_port:
             factory = self._midi_factory or (lambda cb: MidiInput(self.scfg.controller_port, cb))
@@ -240,7 +242,7 @@ class SeratoSource:
             if self._mempos is None:
                 self._mempos = MemoryPosition("serato", SeratoBackend.process_names, self.decks)
             exact = self._mempos.connect()
-            notes.append(f"Posición: {self._mempos.message}.")
+            notes.append(f"Controles de Serato: {self._memory.message}. Posición: {self._mempos.message}.")
         mem_fields = {f for fs in self._mempos.fields.values() for f in fs} if exact else set()
         mixer = ("por la memoria" if "fader" in mem_fields else "por la controladora" if self._midi is not None
                  else "sin leer")
@@ -256,6 +258,40 @@ class SeratoSource:
         return ConnectionStatus(ConnectionMode.FULL, self._mempos.version if exact else None,
                                 " ".join([msg] + notes), software="Serato DJ", deck_fields=deck_fields,
                                 offsets_from=self._mempos.from_version if exact else None)
+
+    def _connected_by_name(self) -> ConnectionStatus:
+        self._connected = True
+        fields = tuple(sorted({"track_path", "bpm", "position", "fader", "eq_low", "eq_mid", "eq_high"}
+                              | ({"gain", "color_fx"} if self._memory.pads() else set())))
+        return ConnectionStatus(ConnectionMode.FULL, self._memory.version,
+                                "Serato: tema por el historial; posición, mandos, efectos y botones leídos de Serato.",
+                                software="Serato DJ",
+                                deck_fields=tuple((n, fields) for n in range(1, self.decks + 1)))
+
+    def _read_by_name(self, values: dict, errors: list[str]) -> ReadResult:
+        """Una lectura con los controles de Serato por su nombre (serato_memory.py)."""
+        pads = self._memory.pads()
+        decks = []
+        for n in range(1, self.decks + 1):
+            v = lambda name, n=n: values.get((name, n - 1, 0, 0))      # noqa: E731
+            controls = self._memory.deck_controls(values, n)
+            pad = pads.get(n, {})
+            deck = DeckState(deck=n, fader=v("upfader"), eq_low=v("deck_eq_level_lo"), eq_mid=v("deck_eq_level_mid"),
+                             eq_high=v("deck_eq_level_hi"), gain=pad.get("gain"), color_fx=pad.get("color_fx"),
+                             controls=controls)
+            entry = self._loaded.get(n)
+            if entry is not None and (controls is None or controls.status != 0):
+                track = self._track(entry)
+                deck = deck.with_(track_path=entry["path"] or f"serato:{entry['id']}",
+                                  track_id=track.id if track else None,
+                                  bpm=v("bpm") or (track.bpm if track else None) or entry.get("bpm"),
+                                  position_s=v("playhead_position"), playing=bool(v("is_play")))
+            decks.append(deck)
+        xf = values.get(("crossfader", 0, 0, 0)) if self.cfg.mixer.crossfader_enabled else None
+        kind = next((name for i, name in enumerate(CHANNEL_FX)
+                     if (values.get(("channel_effects_select", 0, 0, i)) or 0) > 0), None)
+        res = ReadResult(tuple(decks), MixerState(crossfader=xf, color_fx_type=kind), errors, len(self._loaded))
+        return apply_slots(res, fx_slots(values))
 
     def _poll_history(self, now: float, errors: list[str]) -> None:
         if now - self._last_poll < self.scfg.history_poll_ms / 1000.0:
@@ -285,6 +321,11 @@ class SeratoSource:
         now = self._clock()
         errors: list[str] = []
         self._poll_history(now, errors)
+        if self._memory.found_late:              # Serato se abrió después: al reconectar ya se usan
+            raise SourceError("Ya se pueden leer los controles de Serato")
+        values = self._memory.read() if self.scfg.memory_position else None
+        if values is not None:
+            return self._read_by_name(values, errors)
         mem = self._mempos.read() if self._mempos is not None and self.scfg.memory_position else {}
         decks = []
         range_pct = self.scfg.pitch_range_pct
@@ -343,6 +384,7 @@ class SeratoSource:
         self._midi = None
         if self._mempos is not None:
             self._mempos.close()
+        self._memory.close()
         self._connected = False
 
 

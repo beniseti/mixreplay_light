@@ -34,3 +34,13 @@ def _no_real_dj_libraries(monkeypatch):
     orig = twins.TwinFinder.libraries
     monkeypatch.setattr(twins.TwinFinder, "libraries",
                         lambda self: orig(self) if self._libs is not None else {})
+
+
+@pytest.fixture(autouse=True)
+def _no_real_dj_process(monkeypatch):
+    """Los tests nunca leen la memoria de un programa de DJ abierto en el PC."""
+    from rkbx_practice.memory import process
+
+    def attach(name="rekordbox.exe", module_name=None):
+        raise process.ProcessNotFound(f"No se encuentra {name} en ejecución")
+    monkeypatch.setattr(process, "attach", attach)

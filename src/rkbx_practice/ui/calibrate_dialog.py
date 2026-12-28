@@ -1,9 +1,10 @@
-"""Calibrar el programa de DJ desde la ventana (menú Opciones → «Calibrar programa de DJ…»).
+"""Calibrar el programa de DJ desde la ventana (menú Opciones → «Calibrar o probar el programa de DJ…»).
 
 Pedido del usuario (14 diciembre 2026): la ventana elige sola qué programa calibra (el que está abierto;
 si hay varios, un desplegable). Rekordbox calibra todo; Serato DJ, posición, BPM, fader, EQ y TRIM
 (el tema sale de su historial) moviendo la controladora (no tiene mezclador en pantalla) y se guarda en
-``offsets/serato/<versión>.json``; Mixxx y VirtualDJ no lo necesitan.
+``offsets/serato/<versión>.json``; Mixxx y VirtualDJ no lo necesitan. Desde el 28 de diciembre de 2026
+Serato tampoco: Serato y Mixxx se leen por el nombre de sus controles, y «Probar» enseña todo lo que dan.
 
 Pedido del usuario: que quien tenga una versión de Rekordbox sin offsets pueda calibrarla él
 mismo, **probar** el resultado y **guardarlo**, sin consola. Es el mismo asistente que
@@ -28,6 +29,7 @@ Solo se LEE la memoria de Rekordbox: nunca se escribe en ella.
 
 from __future__ import annotations
 
+import copy
 import json
 import logging
 import shutil
@@ -44,6 +46,7 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QFrame, QGroupBox, QHBoxLayou
                                QTableWidget, QTableWidgetItem, QVBoxLayout)
 
 from .i18n import tr
+from .live_mixer import clock_text
 from .step_picture import StepPicture
 from ..config import AppConfig
 from ..offset_detect.visual import step_visual
@@ -75,8 +78,13 @@ GLOBAL_ROWS = [("crossfader", "Crossfader"), ("color_fx_type", "Tipo de Color FX
 CONTROL_ROWS = [("status", "Estado del deck"), ("tempo_pct", "Tempo"), ("key_shift", "Cambio de clave (semitonos)"),
                 ("master", "MASTER"), ("sync", "SYNC"), ("key_sync", "KEY SYNC"), ("master_tempo", "MASTER TEMPO"),
                 ("slip", "SLIP"), ("quantize", "QUANTIZE"), ("phones", "Cascos (CUE del canal)"), ("loop", "Loop puesto"),
-                ("cue_s", "Punto CUE"), ("near_hot_cue", "Hot cue anterior más cercano"), ("jump_pad", "Pad de beat jump pulsado"),
-                ("pad_fx", "Pad de Pad FX pulsado")]
+                ("cue_s", "Punto CUE"), ("near_hot_cue", "Hot cue anterior más cercano"), ("hot_pad", "Hot cue pulsado"),
+                ("jump_pad", "Pad de beat jump pulsado"), ("pad_fx", "Pad de Pad FX pulsado")]
+# Lo que cada programa no da: su fila no sale
+NOT_GIVEN = {"rekordbox": {"hot_pad"}, "mixxx": {"key_sync", "pad_fx"},
+             "serato": {"master", "cue_s", "near_hot_cue", "pad_fx"}}
+# Programas que se leen por el nombre de sus controles, sin calibrar: «Probar» enseña lo mismo que lee la app en vivo
+BY_NAME = ("serato", "mixxx")
 # Los seis efectos de Rekordbox (`MixerState.fx_slots`), de la misma lista
 FX_ROWS = [f"FX{u}-{s}" for u in (1, 2) for s in (1, 2, 3)]
 PERCENT_FIELDS = {"fader", "eq_high", "eq_mid", "eq_low", "gain", "color_fx", "crossfader",
@@ -277,8 +285,7 @@ def _fmt(field: str, value) -> str:
         parts = [p for p in str(value).replace("\\", "/").split("/") if p]
         return "…/" + "/".join(parts[-3:-1]) if len(parts) > 2 else str(value)
     if field == "position":
-        v = float(value)
-        return f"{int(v // 60)}:{v % 60:04.1f}"
+        return clock_text(float(value))
     if field == "bpm":
         return f"{float(value):.2f}"
     if field in PERCENT_FIELDS and isinstance(value, (int, float)):
@@ -286,6 +293,49 @@ def _fmt(field: str, value) -> str:
     if isinstance(value, float):
         return f"{value:.3g}"
     return str(value)
+
+
+class _LiveSource:
+    """La lectura en vivo de un programa (`DeckSource`), con la forma que espera «Probar»."""
+    live = True
+
+    def __init__(self, cfg: AppConfig, software_id: str, library=None):
+        from ..dj import get_backend
+        cfg = copy.deepcopy(cfg)
+        cfg.mixer.crossfader_enabled = True
+        cfg.rekordbox.decks = 4                       # los que tenga el programa, aunque la app use menos
+        backend = get_backend(software_id)
+        if getattr(getattr(library, "dj_backend", None), "id", None) != software_id:
+            try:
+                library = backend.open_library(cfg)
+            except Exception as exc:  # noqa: BLE001  (sin biblioteca no salen los nombres; lo demás sí)
+                log.info("«Probar» sin la biblioteca de %s: %s", backend.name, exc)
+                library = None
+        self.library = library
+        self.decks = 4
+        self.source = backend.make_source(cfg, library)
+        try:
+            self.status = self.source.connect()
+        except Exception:
+            self.source.close()
+            raise
+        self._fields = dict(self.status.deck_fields or ())
+        self.globals = {"crossfader", "color_fx_type"}
+
+    def deck_fields(self, n: int):
+        return self._fields.get(n, ())
+
+    def title(self, deck) -> str | None:
+        track = self.library.track(deck.track_id) if self.library is not None and deck.track_id else None
+        if track is not None:
+            return " - ".join(x for x in (track.artist, track.title) if x)
+        return tr("(tema fuera de la biblioteca)") if (deck.track_path or "").startswith("mixxx:?") else None
+
+    def read(self):
+        return self.source.read()
+
+    def close(self) -> None:
+        self.source.close()
 
 
 # ---------------------------------------------------------------------------
@@ -300,11 +350,13 @@ class CalibrateDialog(QDialog):
     step_saved = Signal(str)
     #: Resultado de buscar controladoras (desde otro hilo)
     controllers_found = Signal(object)
+    #: «Probar» en Mixxx o Serato: la lectura lista, o el error (desde otro hilo)
+    source_ready = Signal(object)
 
     def __init__(self, cfg: AppConfig, parent=None, memory_factory=None, access_factory=None,
                  on_saved: Callable[[Path], None] | None = None,
                  library=None, simple: bool | None = None, controller_detector=None,
-                 software: str | None = None, software_detector=None):
+                 software: str | None = None, software_detector=None, source_factory=None):
         super().__init__(parent)
         self.cfg = cfg
         self.library = library             # para elegir los temas de calibración
@@ -319,6 +371,9 @@ class CalibrateDialog(QDialog):
         self._software_fixed = software is not None
         self.memory_factory = memory_factory or (lambda: default_memory_factory(cfg, self.software_id))
         self.access_factory = access_factory or (lambda: default_access_factory(cfg, self.software_id))
+        self.source_factory = source_factory or (lambda sid: _LiveSource(cfg, sid, library))
+        self._connecting = False          # «Probar» está buscando los controles del programa
+        self.source_ready.connect(self._on_source)
         self.on_saved = on_saved
         # Modo sencillo (pedido del usuario: «más friendly para un usuario normal»): para los calibradores,
         # sin tabla ni registro técnico; calibra todo lo que falta, con barra de progreso.
@@ -597,13 +652,23 @@ class CalibrateDialog(QDialog):
         from ..dj.memory_position import calibration_fields
         return calibration_fields(self.software_id)
 
+    @property
+    def by_name(self) -> bool:
+        """Se lee por el nombre de sus controles: no hace falta calibrarlo."""
+        return self.software_id in BY_NAME
+
+    @property
+    def calibratable(self) -> bool:
+        from ..dj.memory_position import CALIBRATABLE
+        return self.software_id in CALIBRATABLE
+
     def _fill_programs(self) -> None:
         """Busca los programas abiertos y rellena el desplegable (solo se ve si hay que elegir)."""
         if self._software_fixed:
             self.open_programs, self.other_programs = [self.software_id], []
         else:
             self.open_programs, self.other_programs = self.software_detector()
-        choices = list(self.open_programs)
+        choices = self.open_programs + [s for s in self.other_programs if s in BY_NAME]
         if self.software_id not in choices and (not choices or self._software_fixed):
             choices.insert(0, self.software_id)
         if self.software_id not in choices:
@@ -622,7 +687,7 @@ class CalibrateDialog(QDialog):
         sid = self.program_combo.itemData(index)
         if sid and sid != self.software_id and self._mode == "idle":
             self._set_program(sid)
-            self.detect()
+            self.set_simple(self.simple)              # vuelve a enseñar lo que toca con este programa
             self.mark_missing(all_fields=self.simple)
 
     def _set_program(self, software_id: str) -> None:
@@ -662,7 +727,8 @@ class CalibrateDialog(QDialog):
             self.set_simple_texts()
 
     def set_simple_texts(self) -> None:
-        title = (tr("Ayudar a calibrar {program}", program=self.program) if self.simple
+        title = (tr("Probar {program}", program=self.program) if not self.calibratable else
+                 tr("Ayudar a calibrar {program}", program=self.program) if self.simple
                  else tr("Calibrar {program}", program=self.program))
         self.setWindowTitle(title)
         if getattr(self, "_title", None) is not None:
@@ -678,6 +744,7 @@ class CalibrateDialog(QDialog):
         self._precheck.setVisible(simple)
         self.advanced_cb.setVisible(True)
         self.version_label.setVisible(True)
+        self._step_panel.setVisible(True)
         if simple:
             self._pre_timer.start(3000)
             self._refresh_precheck()
@@ -687,10 +754,8 @@ class CalibrateDialog(QDialog):
         self.details_btn.setVisible(simple)
         self.log_view.setVisible(not simple or self.details_btn.isChecked())
         self.start_btn.setText(tr("Empezar") if simple else tr("Empezar calibración"))
-        self.setWindowTitle(tr("Ayudar a calibrar {program}", program=self.program) if simple
-                            else tr("Calibrar {program}", program=self.program))
+        self.set_simple_texts()
         if getattr(self, "_title", None) is not None:
-            self._title.setText(self.windowTitle())
             self._kicker.setText((tr("Calibrador") if simple else tr("Opciones")).upper())
         if self._mode == "idle":
             self.step_label.setText(tr("Pulsa «Empezar». Ten {program} abierto y la controladora conectada.",
@@ -734,7 +799,7 @@ class CalibrateDialog(QDialog):
         self._update_buttons()
 
     def _precheck_tick(self) -> None:
-        if self._mode != "idle" or not self.simple:
+        if self._mode != "idle" or not self.simple or not self.calibratable:
             return
         if self.unavailable is not None:
             self.detect()
@@ -808,7 +873,7 @@ class CalibrateDialog(QDialog):
             self.unavailable = tr("Falta una dependencia para calibrar ({name}). Instálala con: "
                                   "pip install numpy pymem", name="numpy")
         mem = None
-        if self.unavailable is None:
+        if self.unavailable is None and self.calibratable:
             try:
                 mem = self.memory_factory()
             except CalibrationUnavailable as exc:
@@ -821,7 +886,13 @@ class CalibrateDialog(QDialog):
             if not self.version:
                 self.unavailable = tr("No se pudo leer la versión de {program}.", program=self.program)
         self.published = bool(self.version) and self._is_published()
-        if self.unavailable and not self.open_programs and self.other_programs:
+        if self.by_name and (self.unavailable is None or not self.calibratable):
+            text = tr("No hace falta calibrar {program}: la app lee sus controles por su nombre. Pulsa «Probar» para ver "
+                      "todo lo que lee.", program=" ".join(x for x in (self.program, self.version) if x))
+            if self.calibratable:
+                text += " " + tr("Calíbralo solo si ahí falta algo.")
+            self.version_label.setText("ℹ️ " + text)
+        elif self.unavailable and not self.open_programs and self.other_programs:
             others = ", ".join(_program_name(s) for s in self.other_programs)
             self.version_label.setText("ℹ️ " + tr("No hace falta calibrar {program}: ya da a la app todo lo que "
                                                  "necesita.", program=others))
@@ -861,7 +932,10 @@ class CalibrateDialog(QDialog):
         self.start_btn.setEnabled(ok and not running and not (self.simple and getattr(self, "published", False))
                                   and (not self.simple or self.ready_to_start()))
         self.recheck_btn.setEnabled(ok and not running and self._has_candidates())
-        self.probe_btn.setEnabled(not running and self.saved_file() is not None and self.version is not None)
+        self.probe_btn.setEnabled(not running and (self.by_name and (self.version is not None or not self.calibratable)
+                                                   or self.saved_file() is not None and self.version is not None))
+        for w in (self.start_btn, self.recheck_btn):
+            w.setVisible(self.calibratable and (w is self.start_btn or not self.simple))
         self.cancel_btn.setEnabled(running)
         self.detect_btn.setEnabled(not running)
         self.program_combo.setEnabled(not running)
@@ -872,6 +946,11 @@ class CalibrateDialog(QDialog):
         self.done_btn.setVisible(self._mode in ("action", "busy"))
         self.answer_edit.setVisible(self._mode == "ask")
         self.accept_btn.setVisible(self._mode == "ask")
+        if not self.calibratable:                     # Mixxx: solo se prueba
+            self.start_btn.setEnabled(False)
+            for w in (self._intro, self.simple_intro, self._precheck, self.advanced_cb, self._grid_box, self._step_panel,
+                      self.details_btn, self.log_view):
+                w.setVisible(False)
 
     def _has_candidates(self) -> bool:
         if not self.version:
@@ -1232,6 +1311,11 @@ class CalibrateDialog(QDialog):
         if self._probe is not None:
             self._stop_probe()
             return
+        if self._connecting:
+            return
+        if self.by_name:
+            self._connect_source()
+            return
         from ..memory.deck_reader import DeckReader
         from ..memory.offsets import OffsetTable
         path = self.table_file()
@@ -1251,7 +1335,42 @@ class CalibrateDialog(QDialog):
         decks = max(table.supported_decks() or [2])
         reader = DeckReader(access, table, decks, crossfader_enabled=True)
         self._probe_controls = self._control_reader(access, table)
+        self._show_probe(handle, reader, table, decks, 200)
+
+    def _connect_source(self) -> None:
+        """Mixxx y Serato: buscar sus controles tarda unos segundos, así que va en otro hilo."""
+        self._connecting = True
+        self.probe_btn.setEnabled(False)
+        self.status_label.setText(tr("Buscando los controles de {program}: tarda unos segundos.", program=self.program))
+        sid = self.software_id
+
+        def work():
+            try:
+                found = self.source_factory(sid)
+            except Exception as exc:  # noqa: BLE001  (programa cerrado, versión distinta…)
+                found = exc
+            try:
+                self.source_ready.emit(found)
+            except RuntimeError:                      # la ventana ya no existe
+                if not isinstance(found, Exception):
+                    _close(found)
+        threading.Thread(target=work, name="probar-programa", daemon=True).start()
+
+    def _on_source(self, found) -> None:
+        wanted, self._connecting = self._connecting, False
+        if isinstance(found, Exception) or not wanted:
+            if not isinstance(found, Exception):
+                _close(found)
+            elif wanted:
+                self.status_label.setText(tr("No se pudo abrir {program}: {error}", program=self.program, error=found))
+            self._update_buttons()
+            return
+        self._probe_controls = None
+        self._show_probe(found, found, found, found.decks, 50)       # rápido: un botón pulsado dura poco
+
+    def _show_probe(self, handle, reader, table, decks: int, every_ms: int) -> None:
         self._probe = (handle, reader, table, decks)
+        self._probe_frows = []
         self._build_probe_table(table, decks)
         # La mesa ocupa toda la ventana: debajo del resto quedaba fuera de la vista
         self._probe_hid = [w for w in (self._intro, self.simple_intro, self._precheck, self.advanced_cb, self._grid_box,
@@ -1263,7 +1382,7 @@ class CalibrateDialog(QDialog):
         self.probe_btn.setText(tr("Parar"))
         self._update_buttons()
         self._probe_tick()
-        self._probe_timer.start(200)
+        self._probe_timer.start(every_ms)
 
     def _control_reader(self, access, table):
         """Los botones que se leen por su nombre (SYNC, SLIP, cascos, pads…): solo Rekordbox, y si su versión los tiene."""
@@ -1280,11 +1399,16 @@ class CalibrateDialog(QDialog):
         rows = [(f, a, label) for f, a, label in DECK_ROWS if any(f in table.deck_fields(n) for n in range(1, decks + 1))
                 or (f != "is_master" and (allowed is None or f in allowed))]
         grows = [(f, label) for f, label in GLOBAL_ROWS if allowed is None or f in allowed or f in table.globals]
-        crows = CONTROL_ROWS if self._probe_controls is not None else []
+        live = getattr(table, "live", False)
+        if live:
+            rows = [r for r in DECK_ROWS if any(r[0] in table.deck_fields(n) for n in range(1, decks + 1))]
+            grows = [r for r in GLOBAL_ROWS if r[0] in table.globals]
+        crows = [r for r in CONTROL_ROWS if r[0] not in NOT_GIVEN[self.software_id]] if live or self._probe_controls else []
         self._probe_rows = rows
         self._probe_grows = grows
         self._probe_crows = crows
-        self._probe_frows = FX_ROWS if crows else []
+        if not live:
+            self._probe_frows = FX_ROWS if crows else []
         t = self.probe_table
         cols = [tr("Deck {n}", n=n) for n in range(1, decks + 1)]
         t.clear()
@@ -1316,6 +1440,14 @@ class CalibrateDialog(QDialog):
             except Exception as exc:  # noqa: BLE001  (los botones son un extra: lo calibrado se sigue viendo)
                 self.log_view.appendPlainText(tr("Error leyendo: {error}", error=exc))
                 self._probe_controls = None
+        live = getattr(reader, "live", False)
+        if live:
+            if any(d.controls is not None for d in res.decks):
+                found = res.decks
+            new = sorted({s.name for s in res.mixer.fx_slots or ()} | set(self._probe_frows))
+            if new != self._probe_frows:                  # en Mixxx los efectos se ponen y se quitan
+                self._probe_frows = new
+                self._build_probe_table(table, decks)
         errors = {e.split(":", 1)[0] for e in res.errors}
         t = self.probe_table
         for r, (f, attr, _label) in enumerate(self._probe_rows):
@@ -1326,6 +1458,8 @@ class CalibrateDialog(QDialog):
                     text = "✗"
                 else:
                     text = _fmt(f, getattr(res.decks[n - 1], attr, None))
+                    if live and f == "track_path":
+                        text = reader.title(res.decks[n - 1]) or text
                 t.item(r, n - 1).setText(text)
         from .live_mixer import ERROR, MISSING
         dvals = []
@@ -1343,6 +1477,8 @@ class CalibrateDialog(QDialog):
                 d["fx_on"] = res.decks[n - 1].beat_fx_on             # de la lista de botones
             if found is not None:
                 d["controls"] = res.decks[n - 1].controls
+            if live:
+                d["title"] = reader.title(res.decks[n - 1])
             dvals.append(d)
         # El ON y el LEVEL del Beat FX pueden salir de la lista de botones sin estar calibrados
         gvals = {}
@@ -1350,7 +1486,7 @@ class CalibrateDialog(QDialog):
             v = getattr(res.mixer, f, None)
             gvals[f] = v if v is not None else ERROR if f in errors else None if f in table.globals else MISSING
         gvals["fx_slots"] = res.mixer.fx_slots
-        self.probe_mixer.set_values(decks, dvals, gvals)
+        self.probe_mixer.set_values(decks, dvals, gvals, NOT_GIVEN[self.software_id])
         base = len(self._probe_rows)
         for i, (f, _label) in enumerate(self._probe_crows):
             for n in range(1, decks + 1):
@@ -1371,13 +1507,17 @@ class CalibrateDialog(QDialog):
                             "+".join([*map(str, s.decks), *(["M"] if s.master else [])])) if x))
         text = tr("Mueve los faders, los knobs y los botones de la controladora y mira si cambian "
                   "(✗ = no se puede leer).")
-        if found is not None and not found:
+        if live:
+            if found is None:
+                text += " " + reader.status.message
+        elif found is not None and not found:
             text += " " + tr("Buscando los botones de Rekordbox (SYNC, SLIP, cascos, pads…): tarda unos segundos.")
         elif found and all(d.controls is None or d.controls.sync is None for d in res.decks):
             text += " " + tr("Los botones (SYNC, SLIP, cascos, pads…) solo se ven con la controladora conectada.")
         self.status_label.setText(text)
 
     def _stop_probe(self) -> None:
+        self._connecting = False
         self._probe_timer.stop()
         if self._probe is not None:
             _close(self._probe[0])
@@ -1389,6 +1529,11 @@ class CalibrateDialog(QDialog):
             self.status_label.setText(tr("Prueba terminada."))
             self._update_buttons()
         self.probe_btn.setText(tr("Probar"))
+
+    def showEvent(self, event) -> None:  # noqa: N802
+        super().showEvent(event)
+        if not self.calibratable and self._probe is None and self.probe_btn.isEnabled():
+            QTimer.singleShot(0, self.toggle_probe)       # con Mixxx no hay nada más que hacer aquí
 
     # --- cerrar ----------------------------------------------------------------
     def done(self, r: int) -> None:  # noqa: D401  (QDialog.done: Cerrar, Esc o la X de la ventana)
