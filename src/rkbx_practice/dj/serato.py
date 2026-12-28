@@ -22,6 +22,7 @@ import re
 import sqlite3
 import threading
 import time
+from dataclasses import replace
 from pathlib import Path
 from typing import Callable
 
@@ -214,6 +215,7 @@ class SeratoSource:
         self._connected = False
         self.version = None
         self._mempos = None          # posición por memoria (si se ha calibrado; memory_position.py)
+        self._last_named: ReadResult | None = None      # última lectura por el nombre de los controles
         self._memory = memory or SeratoMemory(SeratoBackend.process_names, self.decks, clock=clock)
 
     def connect(self) -> ConnectionStatus:
@@ -325,7 +327,12 @@ class SeratoSource:
             raise SourceError("Ya se pueden leer los controles de Serato")
         values = self._memory.read() if self.scfg.memory_position else None
         if values is not None:
-            return self._read_by_name(values, errors)
+            self._last_named = self._read_by_name(values, errors)
+            return self._last_named
+        if self._last_named is not None:         # una lectura suelta que falla no pasa a la posición estimada
+            if self._memory.active:
+                return replace(self._last_named, errors=["Serato: lectura incompleta"])
+            raise SourceError("Serato se ha cerrado")
         mem = self._mempos.read() if self._mempos is not None and self.scfg.memory_position else {}
         decks = []
         range_pct = self.scfg.pitch_range_pct
@@ -385,6 +392,7 @@ class SeratoSource:
         if self._mempos is not None:
             self._mempos.close()
         self._memory.close()
+        self._last_named = None
         self._connected = False
 
 

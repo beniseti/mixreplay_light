@@ -237,3 +237,17 @@ def test_serato_closed_and_opened_later():
     with pytest.raises(SourceError):                                       # la app reconecta y ya los usa
         src.read()
     assert src.connect().version == "5.2.0" and src.read().decks[0].fader == 1.0
+
+
+def test_serato_closing_never_falls_back_to_the_estimated_position():
+    s, clock = Serato(), Clock()
+    s.play(0, 30.0)
+    src, _ = s.source(clock, rows={1: {"id": 1, "path": "C:/m/a.mp3"}})
+    src.connect()
+    assert src.read().decks[0].position_s == 30.0
+    s.mem._regions.pop(0x5000000)                                          # Serato se cierra
+    lost = src.read()
+    assert lost.decks[0].position_s == 30.0 and lost.errors
+    with pytest.raises(SourceError):
+        for _ in range(40):
+            src.read()
