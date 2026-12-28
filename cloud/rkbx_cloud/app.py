@@ -263,8 +263,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
             with Session_() as db:
                 user = auth(request, db, required=False)
                 if user is not None:
-                    # Decisión del usuario: un administrador va directo al panel.
-                    resp = RedirectResponse(i18n.url("/admin" if user.is_admin else "/sesiones"), status_code=302)
+                    resp = RedirectResponse(i18n.url("/sesiones"), status_code=302)
                     resp.headers["Vary"] = "Accept-Language, Cookie"
                     resp.headers["Cache-Control"] = "no-store"
                     return resp

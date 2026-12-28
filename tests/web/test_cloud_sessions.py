@@ -160,6 +160,10 @@ def test_in_the_browser(web):
             with app.state.sessionmaker() as db:
                 db.query(User).filter_by(email=EMAIL).one().is_admin = True
                 db.commit()
+            q = visit("/")  # también él entra en sus sesiones, no en el panel
+            assert q.url.endswith("/sesiones")
+            q = visit("/entrar")
+            q.wait_for_url("**/sesiones")
             q = visit("/admin")
             q.wait_for_selector("nav.menu-top [data-admin]:visible")
             q.click("nav.menu-top a:text('Mis sesiones')")
