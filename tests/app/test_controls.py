@@ -21,7 +21,7 @@ from rkbx_practice.memory import FakeMemory, OffsetTable
 from rkbx_practice.memory.controls import (Control, ControlReader, ControlsLayout, NamedDeckData, apply_controls,
                                            deck_controls, find_class_vtable)
 from rkbx_practice.memory.deck_reader import DeckReader, ReadResult
-from rkbx_practice.memory.offset_store import add_named_fields, find_controls
+from rkbx_practice.memory.offset_store import add_named_fields, find_controls, find_table
 from rkbx_practice.memory.rtti import class_of
 from rkbx_practice.state import DeckControls, DeckState, LiveSnapshot, MixerState
 
@@ -306,13 +306,13 @@ def test_without_buttons_everything_stays_as_before(tmp_path):
 
 
 # --- tablas --------------------------------------------------------------------
-def test_block_of_the_nearest_version_of_the_same_series(tmp_path, monkeypatch):
+def test_block_of_the_nearest_version(tmp_path, monkeypatch):
     monkeypatch.setattr("rkbx_practice.memory.offset_store.search_dirs", lambda cfg: [tmp_path])
     for v, block in (("7.2.9", {"vtable": "0x1"}), ("7.3.0", {"vtable": "0x2"}), ("7.3.4", {"vtable": "0x3"})):
         (tmp_path / f"{v}.json").write_text(json.dumps({"version": v, "controls": block}))
     empty = OffsetTable("7.3.5")
     assert find_controls(None, empty, "7.3.5") == {"vtable": "0x3"}
-    assert find_controls(None, empty, "7.1.0") is None
+    assert find_controls(None, empty, "7.1.0") == {"vtable": "0x1"}        # va por nombre: vale de otra serie
     own = OffsetTable.from_dict({"version": "7.3.5", "controls": {"vtable": "0x9"}})
     assert find_controls(None, own, "7.3.5") == {"vtable": "0x9"}
 
@@ -509,7 +509,42 @@ def test_calibrating_only_part_keeps_what_is_found_by_class(tmp_path, monkeypatc
     full = add_named_fields(None, own, "7.3.1")
     assert sorted(full.deck_fields(1)) == ["eq_low", "fader"]          # las cadenas de otra versión, no
     assert sorted(own.deck_fields(1)) == ["fader"]
-    assert add_named_fields(None, own, "7.4.0").deck_fields(1).keys() == {"fader"}
+    other_series = add_named_fields(None, own, "7.4.0").deck_fields(1)
+    assert other_series.keys() == {"eq_low", "fader"}                  # lo que va por nombre, también a otra serie
+
+
+# --- versión de otra serie sin tabla: solo por nombre --------------------------------------------
+@pytest.fixture
+def series(tmp_path, monkeypatch):
+    """7.3.0 con el tema, el fader y el EQ por clase; 7.2.9, solo con direcciones."""
+    monkeypatch.setattr("rkbx_practice.memory.offset_store.search_dirs", lambda cfg: [tmp_path])
+    klass = lambda: {"vtable": "0x2000", "class": {"name": "EqControlComp", "base": "0x200"},      # noqa: E731
+                     "chain": ["0x80"], "type": "f64"}
+    deck = {"track_path": dict(chain=["0x10"], type="utf8", by_class=klass()), "eq_low": EQ,
+            "fader": dict(chain=["0x20"], type="f64", by_class=klass()), "bpm": {"chain": ["0x30"], "type": "f32"}}
+    (tmp_path / "7.3.0.json").write_text(json.dumps({"version": "7.3.0", "decks": {"1": deck, "2": deck}}))
+    plain = {"fader": {"chain": ["0x40"], "type": "f64"}, "track_path": {"chain": ["0x50"], "type": "utf8"}}
+    (tmp_path / "7.2.9.json").write_text(json.dumps({"version": "7.2.9", "decks": {"1": plain, "2": plain}}))
+    cfg = AppConfig()
+    cfg.rekordbox.download_offsets = cfg.rekordbox.use_signatures = False
+    return cfg
+
+
+def test_other_series_is_read_only_by_name(series):
+    for version in ("7.2.0", "7.5.0"):                   # con una de su serie que solo tiene direcciones, y sin ninguna
+        found = find_table(series, version, mem=eq_memory(0x3000))
+        assert found.source == "nearby" and found.from_version == "7.3.0"
+        fields = found.table.deck_fields(1)
+        assert sorted(fields) == ["eq_low", "fader", "track_path"]     # el BPM va por dirección: no se usa
+        assert all(f.vtable == 0x3000 for f in fields.values())        # la de esta versión
+    series.rekordbox.use_nearby_versions = False
+    assert find_table(series, "7.5.0", mem=eq_memory(0x3000)) is None
+
+
+def test_without_those_names_it_stays_as_before(series):
+    gone = eq_memory(0x3000, name=b"Other")
+    assert find_table(series, "6.8.0", mem=gone) is None               # modo limitado
+    assert find_table(series, "7.2.0", mem=gone).from_version == "7.2.9"
 
 
 def test_published_mixer_fields_carry_their_class():

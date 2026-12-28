@@ -18,7 +18,10 @@ Orden al conectar:
    números), del disco o del servidor (`GET <offsets_url>` lista las versiones). Se usan tal cual,
    sin guardarlos como de esta versión; la ventana lo dice («offsets de 7.3.2, de prueba») y lo que
    lea valores imposibles se desactiva. `rekordbox.use_nearby_versions: false` lo apaga.
-5. Nada: modo limitado.
+5. **Por nombre** (decisión del usuario, 28 diciembre 2026): lo que se busca por el nombre de su clase
+   (`FieldSpec.named`) y la lista de controles valen de cualquier serie (comprobado: lo de la 7.3.0, en la
+   7.2.0). Va antes que las direcciones de una versión cercana. Las direcciones nunca salen de su serie.
+6. Nada: modo limitado.
 
 Antes la regla era no usar nunca los offsets de otra versión (CLAUDE.md §3); el usuario la cambió
 para la misma serie. Todo lo que sale de 2, 3 y 4 pasa además por las comprobaciones de
@@ -38,6 +41,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from .offsets import OffsetsError, OffsetTable, normalize_version
+from .rtti import class_of, find_class_vtable
 
 log = logging.getLogger(__name__)
 
@@ -323,34 +327,73 @@ def nearby_offsets(cfg, version: str, fetch=None) -> tuple[str, dict, OffsetTabl
     return None
 
 
-def _same_series_files(cfg, version: str) -> list[dict]:
-    """Tablas de las demás versiones de la misma serie, de la más cercana a la más lejana."""
-    out: list[tuple[tuple, dict]] = []
+def _other_files(cfg, version: str) -> list[tuple[str, dict]]:
+    """Tablas de las demás versiones: primero las de la misma serie y, en cada grupo, la más cercana. De otra
+    serie solo se puede usar lo que va por nombre."""
+    out: list[tuple[tuple, str, dict]] = []
     for d in search_dirs(cfg):
         for path in sorted(d.glob("*.json")) if d.is_dir() else ():
             other = path.name[:-5]
-            if _VERSION_NAME.fullmatch(other) and same_series(other, version):
-                out.append((_distance(other, version), _read_json(path) or {}))
-    return [data for _dist, data in sorted(out, key=lambda x: x[0])]
+            if _VERSION_NAME.fullmatch(other) and normalize_version(other) != version:
+                pa, pb = _parts(other), _parts(version)
+                n = max(len(pa), len(pb))
+                pa, pb = pa + (0,) * (n - len(pa)), pb + (0,) * (n - len(pb))
+                out.append(((not same_series(other, version), tuple(abs(x - y) for x, y in zip(pa, pb))),
+                            other, _read_json(path) or {}))
+    return [(other, data) for _order, other, data in sorted(out, key=lambda x: x[0])]
+
+
+def named_table(cfg, version: str, mem) -> tuple[OffsetTable, str] | None:
+    """Tabla hecha solo con lo que se busca por el nombre de su clase, venga de la versión que venga, y la
+    versión de la que sale el tema. None si en este ejecutable no están las clases del tema y del fader."""
+    if mem is None or not getattr(cfg.rekordbox, "use_nearby_versions", True):
+        return None
+    where: dict[tuple[str, int], int | None] = {}
+
+    def here(spec):
+        key = (spec.class_name, spec.class_base)
+        if key not in where:
+            where[key] = spec.vtable if class_of(mem, spec.vtable) == key else find_class_vtable(mem, *key)
+        return None if where[key] is None else replace(spec, vtable=where[key])
+
+    decks: dict[int, dict] = {}
+    globals_: dict = {}
+    origin = None
+    for other, data in _other_files(cfg, version):
+        try:
+            table = OffsetTable.from_dict(data)
+        except (OffsetsError, ValueError):
+            continue
+        for fields, into in [*((f, decks.setdefault(n, {})) for n, f in table.decks.items()),
+                             (table.globals, globals_)]:
+            for name, spec in fields.items():
+                if spec.named and name not in into and (found := here(spec.named)):
+                    into[name] = found
+                    if name == "track_path":
+                        origin = origin or other
+    if not all({"track_path", "fader"} <= decks.get(n, {}).keys() for n in (1, 2)):
+        return None
+    log.info("Sin offsets para %s: se lee por nombre, como en %s", version, origin)
+    return OffsetTable(version=version, decks=decks, globals=globals_), origin
 
 
 def add_named_fields(cfg, table: OffsetTable, version: str | None) -> OffsetTable:
     """Completa la tabla con los datos que se buscan por el nombre de su clase (`FieldSpec.named`) y que no lleva:
-    calibrar en una versión nueva solo lo que falta no debe quitar lo que ya se leía con la cercana."""
+    calibrar en una versión nueva solo lo que falta no debe quitar lo que ya se leía por nombre."""
     v = normalize_version(version)
     if v is None:
         return table
     decks = {n: dict(fields) for n, fields in table.decks.items()}
     globals_ = dict(table.globals)
-    for data in _same_series_files(cfg, v):
+    for _other, data in _other_files(cfg, v):
         try:
             other = OffsetTable.from_dict(data)
         except (OffsetsError, ValueError):
             continue
-        for n, fields in decks.items():
-            for name, spec in other.deck_fields(n).items():
+        for n, more in other.decks.items():
+            for name, spec in more.items():
                 if spec.named:
-                    fields.setdefault(name, spec.named)
+                    decks.setdefault(n, {}).setdefault(name, spec.named)
         for name, spec in other.globals.items():
             if spec.named:
                 globals_.setdefault(name, spec.named)
@@ -359,16 +402,16 @@ def add_named_fields(cfg, table: OffsetTable, version: str | None) -> OffsetTabl
 
 def find_controls(cfg, table: OffsetTable, version: str | None) -> dict | None:
     """Bloque ``controls`` de la tabla o, si no lo lleva (calibrada en este PC, otra versión), el de la
-    versión más cercana de la misma serie: su vtable se vuelve a buscar por el nombre de la clase."""
+    versión más cercana: su vtable se vuelve a buscar por el nombre de la clase."""
     v = normalize_version(version)
     if table.controls or v is None:
         return table.controls
-    return next((d["controls"] for d in _same_series_files(cfg, v) if isinstance(d.get("controls"), dict)), None)
+    return next((d["controls"] for _other, d in _other_files(cfg, v) if isinstance(d.get("controls"), dict)), None)
 
 
 def find_table(cfg, version: str | None, mem=None, fetch=None) -> FoundTable | None:
     """Tabla para la versión abierta, en el orden del docstring del módulo: la exacta si la hay;
-    si no, la de una versión cercana de la misma serie, de prueba."""
+    si no, por nombre o con la de una versión cercana de la misma serie, de prueba."""
     v = normalize_version(version)
     if v is None:
         return None
@@ -393,6 +436,10 @@ def find_table(cfg, version: str | None, mem=None, fetch=None) -> FoundTable | N
     if res:
         return FoundTable(res[0], "signatures", res[1], res[2])
     near = find_nearby(cfg, v, fetch)
+    if not near or not any("track_path" in f and f["track_path"].named for f in near[0].decks.values()):
+        named = named_table(cfg, v, mem)
+        if named:
+            return FoundTable(named[0], "nearby", None, [], from_version=named[1])
     if near:
         return FoundTable(near[0], "nearby", near[1], [], from_version=near[2])
     return None

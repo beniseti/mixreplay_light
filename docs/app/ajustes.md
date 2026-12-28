@@ -51,7 +51,7 @@ Lo mismo que los ajustes rápidos de la ventana («Generar sesión»).
 |---|---|---|
 | `rekordbox.decks` | `2` | Cuántos decks usas (2, 3 o 4). También en Ver → Decks. Pon los que de verdad uses: con 4, se leen y calibran 4 |
 | `dj.software` | `"auto"` | Con qué programa trabaja la app: `"auto"` (el que esté abierto), `"rekordbox"`, `"serato"`, `"mixxx"` o `"virtualdj"`. Fíjalo solo si tienes varios abiertos a la vez |
-| `rekordbox.use_nearby_versions` | `true` | Si tu versión de Rekordbox aún no está mapeada, prueba las direcciones de la versión más cercana (7.3.12 → 7.3.2), marcadas «de prueba». **`false`**: sin la versión exacta, modo limitado (sin detección en vivo) |
+| `rekordbox.use_nearby_versions` | `true` | Si tu versión de Rekordbox aún no está mapeada, busca los datos por su nombre o, si no están, prueba las direcciones de la versión más cercana de su serie (7.3.12 → 7.3.2); sale marcado «de prueba». **`false`**: sin la versión exacta, modo limitado (sin detección en vivo) |
 | `rekordbox.download_offsets` | `true` | Descarga las direcciones de tu versión del servidor. **`false`**: solo las que tengas en el PC |
 | `dj.serato.controller_port` | `"DDJ-FLX4"` | Serato, solo si no se pueden leer sus controles: parte del nombre de tu controladora tal como sale en Windows (p. ej. `"DDJ-400"`, `"DDJ-FLX6"`) |
 | `dj.serato.pitch_range_pct` | `8.0` | Serato, solo si no se pueden leer sus controles: el recorrido del slider de tempo que tengas puesto en Serato (8, 16, 50…). Si no coincide, el BPM estimado sale mal |

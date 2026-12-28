@@ -28,7 +28,12 @@ por el nombre de la clase; si los valores salen imposibles, no se usa nada y tod
 
 Programado el 28 de diciembre de 2026. Comprobado con Rekordbox 7.3.0 y la DDJ-FLX6 estropeando a propósito todas las direcciones
 de la tabla: en 13.000 lecturas, con temas cargados y los mandos en movimiento, el camino por nombre lee lo mismo que la tabla y está
-listo unos 7 s después de conectar. Sonando (15 s, 654 lecturas del deck 1), la posición de la lista difiere 0,7 ms de mediana y 13 ms como mucho. **Sin comprobar en otra versión de verdad.**
+listo unos 7 s después de conectar. Sonando (15 s, 654 lecturas del deck 1), la posición de la lista difiere 0,7 ms de mediana y 13 ms como mucho.
+
+**Comprobado en Rekordbox 7.2.0** (28 de diciembre de 2026, DDJ-FLX6), que no tiene tabla: con lo de la 7.3.0 se leen los dos temas
+cargados, su BPM, la posición (160 de 164 tramos de medio segundo al ritmo justo), fader, EQ, TRIM y COLOR moviéndose en los decks 1 y
+2, y SYNC, MASTER, cascos y play. Allí la vtable propia de fader, EQ y TRIM está en +0x1F0 en vez de +0x200. La app conecta en unos
+10 s. Sin ver en 7.2.0: crossfader, un efecto encendido y los mandos de los decks 3 y 4 moviéndose.
 
 - **EQ, TRIM y COLOR**: el campo de la tabla lleva `"class": {"name": "EqControlComp", "base": "0x200"}` (`base` = sitio de esa vtable
   dentro del objeto). Si en su dirección no está la vtable de esa clase, se busca por el nombre en el ejecutable (`memory/rtti.py`,
@@ -36,7 +41,9 @@ listo unos 7 s después de conectar. Sonando (15 s, 654 lecturas del deck 1), la
 - **BPM y posición**: `NamedDeckData` compara la tabla con `@BPM` y `@CurrentTime`. Mientras coinciden se usa la tabla, que es más
   fina; si falta, falla o no cuadra 10 lecturas seguidas (0,2 s), manda la lista. Con la tabla de otra versión, la lista manda
   desde el principio.
-- Una tabla calibrada a medias en una versión nueva se completa con los campos por clase de la versión más cercana de su serie.
+- **Versión sin tabla**: `offset_store.named_table` junta lo que va por nombre de cualquier versión, también de otra serie (la más
+  cercana primero), y lo usa antes que las direcciones de una versión cercana. Sin las clases del tema y del fader, no se usa.
+- Una tabla calibrada a medias, o sin algún dato, se completa igual.
 - La calibración apunta la clase de lo que guarda por objeto.
 
 - **Tema cargado y fader**: el campo lleva las dos formas, la cadena de su versión y `by_class`. En su versión se usa la cadena, que
@@ -199,6 +206,5 @@ Fuentes: [CDJ HID Protocol](https://swiftb0y.github.io/CDJHidProtocol/hid-analys
 
 ## Lo que falta
 
-- Comprobar en otra versión (7.2.3 u otra 7.3) que el objeto tiene la misma forma.
 - Volver a probar lo que no se vio cambiar: efecto elegido del Beat FX, stems, lado del crossfader, MERGE FX y sampler.
 - El crossfader no sale en esta lista; faders, EQ, TRIM y COLOR no se movieron en la prueba, así que siguen con la tabla de siempre.

@@ -117,7 +117,7 @@ class ConnectionStatus:
     mode: ConnectionMode
     version: str | None = None
     message: str = ""
-    offsets_from: str | None = None   # offsets de otra versión de la misma serie, de prueba (7.3.2)
+    offsets_from: str | None = None   # versión de la que salen los datos, de prueba (7.3.2)
     # Datos que la fuente puede dar en cada deck ((deck, ("position", "fader", …)), …); None = no se
     # sabe (fuentes simuladas, otros programas): se supone que todos. Lo usa Mixlight para saber si
     # tiene posición y fader (CLAUDE.md §19).

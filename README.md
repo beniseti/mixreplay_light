@@ -76,7 +76,7 @@ La lectura en vivo depende de la versión del programa. Con tabla propia hay aho
 | Mixxx | Probado con 2.5.6 | Busca los controles por su nombre: no necesita tabla |
 | VirtualDJ | En pruebas | Por OSC, con licencia Pro |
 
-En otras versiones de la misma serie se prueba la más cercana (ver «Offsets»).
+En las demás versiones de Rekordbox se leen los controles por su nombre, sin tabla (ver «Offsets»). Probado con la 7.2.0.
 
 ## Ajustes propios
 
@@ -293,8 +293,10 @@ python -m rkbx_practice lights update                      # actualiza los contr
 
 Las direcciones de memoria cambian con cada versión de Rekordbox y van en
 `data/offsets/<versión>.json` (nunca en el código). Sin archivo para tu versión
-(ni descarga ni firmas), la app **prueba los de la versión más cercana de la misma
-serie** (para 7.3.12, los de 7.3.2; la ventana dice «offsets de 7.3.2, de prueba»):
+(ni descarga ni firmas), la app **busca cada dato por su nombre**, que el ejecutable
+conserva de una versión a otra, también de otra serie. Si no encuentra esos nombres,
+prueba las direcciones de la versión más cercana de la misma serie (para 7.3.12, las
+de 7.3.2). En los dos casos la ventana dice «offsets de 7.3.0, de prueba»:
 cada dato se comprueba al leerlo y el que da valores imposibles se desactiva. Se
 puede quitar con `"rekordbox": {"use_nearby_versions": false}`. Si tampoco hay de
 la misma serie, funciona en **modo limitado** (biblioteca y sesiones, sin detección
@@ -368,7 +370,7 @@ PySide6 para la ventana) **se saltan sin fallar**: mira los «skipped» antes de
 - Nunca se escribe en la memoria de Rekordbox: la capa de memoria solo tiene
   métodos de lectura.
 - Con offsets de una versión cercana, cada dato se comprueba al leerlo y el que da valores imposibles se desactiva.
-  Nunca se usan los de otra serie (7.2 con 7.3).
+  Las direcciones nunca se usan en otra serie (7.2 con 7.3); solo lo que se busca por nombre.
 - Lo mismo vale para Mixxx, Serato DJ y VirtualDJ: sus bibliotecas se abren en solo lectura.
 
 ## Instalador para Windows

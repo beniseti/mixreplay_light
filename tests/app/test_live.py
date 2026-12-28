@@ -119,9 +119,10 @@ def test_poller_with_scripted_source_and_reconnect(library):
 
 
 def test_memory_source_limited_mode_without_offsets(tmp_path):
+    from rkbx_practice.memory import FakeMemory
     cfg = AppConfig()
     cfg.rekordbox.offsets_dir = str(tmp_path)
-    proc = SimpleNamespace(version="7.9.99.0", access=SimpleNamespace(pointer_size=8),
+    proc = SimpleNamespace(version="7.9.99.0", access=FakeMemory(module_size=0x1000),
                            is_alive=lambda: True, close=lambda: None)
     src = MemorySource(cfg, attach=lambda name: proc)
     status = src.connect()

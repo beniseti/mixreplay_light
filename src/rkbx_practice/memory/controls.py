@@ -5,7 +5,7 @@ vtable. Se buscan una vez, en segundo plano, y después se leen todos juntos en 
 No hay que calibrar cada dato: basta con el bloque ``controls`` de `<versión>.json` (dónde está la
 vtable y la forma del objeto). Solo lectura.
 
-En otra versión de la misma serie sin ese bloque se prueba la forma de la más cercana y la vtable se
+En otra versión sin ese bloque se prueba la forma de la más cercana y la vtable se
 busca por el nombre de la clase, que el ejecutable conserva. Si lo que sale no cuadra, no se usa nada.
 """
 
