@@ -640,7 +640,21 @@ def test_public_demo(env):
     # la demo no se borra aunque sobren sesiones tras bajar de plan
     with app.state.sessionmaker() as db:
         assert service.cleanup(s, db, app.state.storage, now=utcnow() + timedelta(days=999))["deleted_over_limit"] == 0
+    # se pueden marcar varias y quitarlas una a una
     c.post("/api/v1/auth/login", json={"email": "dj@example.com", "password": "secreto123"})
+    with app.state.sessionmaker() as db:
+        db.query(User).one().plan_override = "pro"
+        db.commit()
+    other = upload(c, auth, stem="session-20260102-200000").json()["id"]
+    assert c.post(f"/api/v1/sessions/{other}/demo", headers=H).status_code == 200
+    assert {x["id"] for x in guest.get("/demo/api/sessions").json()} == {sid, other}
+    assert guest.get(f"/demo/api/session/{sid}").status_code == 200
+    assert guest.get(f"/demo/api/session/{other}").status_code == 200
+    with app.state.sessionmaker() as db:
+        assert service.find_reported_session(s, db, f"/demo/?s={sid}").id == sid
+        assert service.find_reported_session(s, db, "/demo/") is None            # con varias no se adivina
+    assert c.delete(f"/api/v1/sessions/{other}/demo", headers=H).status_code == 200
+    assert [x["id"] for x in guest.get("/demo/api/sessions").json()] == [sid]
     assert c.delete("/api/v1/demo", headers=H).status_code == 200
     assert guest.get("/demo/api/sessions").status_code == 404
 

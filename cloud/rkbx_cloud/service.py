@@ -188,25 +188,41 @@ def _too_long(s: Settings, plan) -> ServiceError:
 DEMO_KEY = "demo_session"
 
 
-def demo_session(db: Session) -> CloudSession | None:
-    """Sesión que se enseña en /demo (la elige un administrador en «Mi cuenta»)."""
+def demo_ids(db: Session) -> list[str]:
+    """Las marcadas como demo, la última primero. Antes solo había una y se guardaba su id a secas."""
     row = db.get(SiteSetting, DEMO_KEY)
-    cs = db.get(CloudSession, row.value) if row is not None and row.value else None
-    return cs if cs is not None and cs.status == "ready" and cs.blocked_at is None else None
+    value = row.value if row is not None else None
+    if not value:
+        return []
+    return json.loads(value) if value.startswith("[") else [value]
 
 
-def set_demo_session(db: Session, cs_id: str | None) -> None:
+def demo_sessions(db: Session) -> list[CloudSession]:
+    """Sesiones que se enseñan en /demo (las marca un administrador en «Mis sesiones»). Delante, las que
+    llevan luces: la app de Mixlight usa la primera como sesión de ejemplo."""
+    found = [db.get(CloudSession, i) for i in demo_ids(db)]
+    ready = [x for x in found if x is not None and x.status == "ready" and x.blocked_at is None]
+    return sorted(ready, key=lambda x: not x.has_lights)
+
+
+def _save_demos(db: Session, ids: list[str]) -> None:
     row = db.get(SiteSetting, DEMO_KEY)
     if row is None:
         row = SiteSetting(key=DEMO_KEY)
         db.add(row)
-    row.value = cs_id
+    row.value = json.dumps(ids) if ids else None
+
+
+def add_demo_session(db: Session, cs_id: str) -> None:
+    # de paso se olvidan las que ya se borraron
+    _save_demos(db, [cs_id] + [i for i in demo_ids(db) if i != cs_id and db.get(CloudSession, i) is not None])
     db.commit()
 
 
-def _demo_id(db: Session) -> str | None:
-    row = db.get(SiteSetting, DEMO_KEY)
-    return row.value if row is not None else None
+def remove_demo_session(db: Session, cs_id: str | None = None) -> None:
+    """Quita una demo, o todas si no se dice cuál."""
+    _save_demos(db, [i for i in demo_ids(db) if i != cs_id] if cs_id else [])
+    db.commit()
 
 
 def _session_data(cs: CloudSession) -> dict:
@@ -254,10 +270,10 @@ def list_sessions(db: Session, user: User) -> list[dict]:
     rows = db.scalars(select(CloudSession).where(CloudSession.user_id == user.id,
                                                  CloudSession.status == "ready")
                       .order_by(CloudSession.started_at.desc(), CloudSession.created_at.desc())).all()
-    demo = _demo_id(db)
+    demo = set(demo_ids(db))
     shared = set(db.scalars(select(ShareLink.session_id).join(CloudSession).where(
         CloudSession.user_id == user.id, ShareLink.revoked_at.is_(None))))
-    return [_session_summary(r) | {"is_demo": r.id == demo, "shared": r.id in shared} for r in rows]
+    return [_session_summary(r) | {"is_demo": r.id in demo, "shared": r.id in shared} for r in rows]
 
 
 def _find_lights(storage: Storage, cs: CloudSession) -> bool | None:
@@ -513,10 +529,8 @@ def block_session(db: Session, cs: CloudSession) -> None:
     for link in cs.shares:
         if link.revoked_at is None:
             link.revoked_at = now
-    if _demo_id(db) == cs.id:
-        row = db.get(SiteSetting, DEMO_KEY)
-        if row is not None:
-            db.delete(row)
+    if cs.id in demo_ids(db):
+        _save_demos(db, [i for i in demo_ids(db) if i != cs.id])
 
 
 def find_reported_session(s: Settings, db: Session, url: str) -> CloudSession | None:
@@ -526,8 +540,11 @@ def find_reported_session(s: Settings, db: Session, url: str) -> CloudSession | 
         link = db.scalar(select(ShareLink).where(ShareLink.token == m.group(1)))
         return link.session if link is not None else None
     if re.search(r"/demo(/|$|\?)", url or ""):
-        demo = _demo_id(db)
-        return db.get(CloudSession, demo) if demo else None
+        # /demo/?s=<id> dice cuál; sin él, solo se sabe si hay una
+        demos = demo_ids(db)
+        asked = re.search(r"[?&]s=([A-Za-z0-9_-]+)", url)
+        demo = asked.group(1) if asked else demos[0] if len(demos) == 1 else None
+        return db.get(CloudSession, demo) if demo in demos else None
     return None
 
 
@@ -624,8 +641,8 @@ def cleanup(s: Settings, db: Session, storage: Storage, now: datetime | None = N
         ready = db.scalars(select(CloudSession).where(CloudSession.user_id == user.id,
                                                       CloudSession.status == "ready")
                            .order_by(CloudSession.started_at.desc(), CloudSession.created_at.desc())).all()
-        demo = _demo_id(db)
-        for cs in [x for x in ready if x.id != demo][limit:]:   # se conservan las más recientes
+        demo = set(demo_ids(db))
+        for cs in [x for x in ready if x.id not in demo][limit:]:   # se conservan las más recientes
             storage.delete_prefix(f"u/{user.id}/{cs.id}/")
             db.delete(cs)
             out["deleted_over_limit"] += 1

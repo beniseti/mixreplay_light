@@ -401,7 +401,7 @@ async function init() {
   const sel = $("#sessions");
   for (const s of list) {
     const o = document.createElement("option"); o.value = s.id;
-    o.textContent = s.id === "demo" ? t("Sesión de ejemplo") : s.own ? s.title : `${s.title}${when(s.started_at)}${s.has_audio ? "" : " · " + t("sin audio")}`;
+    o.textContent = s.example ? s.title : s.own ? s.title : `${s.title}${when(s.started_at)}${s.has_audio ? "" : " · " + t("sin audio")}`;
     sel.append(o);
   }
   sel.addEventListener("change", () => openSession(sel.value));

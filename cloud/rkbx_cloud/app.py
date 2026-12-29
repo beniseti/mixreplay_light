@@ -1288,12 +1288,12 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
     @app.get("/api/v1/demo")
     def demo_info():
         with Session_() as db:
-            cs = service.demo_session(db)
-            return {"available": cs is not None, "url": i18n.url("/demo/") if cs is not None else None}
+            found = bool(service.demo_sessions(db))
+            return {"available": found, "url": i18n.url("/demo/") if found else None}
 
     @app.post("/api/v1/sessions/{cs_id}/demo")
     def set_demo(request: Request, cs_id: str):
-        """Un administrador elige una de sus sesiones como demo pública."""
+        """Un administrador añade una de sus sesiones a las demos públicas."""
         with Session_() as db:
             user = auth(request, db)
             if not user.is_admin:
@@ -1301,8 +1301,17 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
             cs = own_session(db, user, cs_id)
             if cs.blocked_at is not None:
                 raise ServiceError(409, "Esta sesión está en revisión por una solicitud de retirada: no se puede compartir")
-            service.set_demo_session(db, cs.id)
+            service.add_demo_session(db, cs.id)
             return {"ok": True, "url": f"{s.base_url}{i18n.prefix()}/demo/"}
+
+    @app.delete("/api/v1/sessions/{cs_id}/demo")
+    def remove_demo(request: Request, cs_id: str):
+        with Session_() as db:
+            user = auth(request, db)
+            if not user.is_admin:
+                raise ServiceError(403, "Solo un administrador puede quitar la demo pública")
+            service.remove_demo_session(db, cs_id)
+            return {"ok": True}
 
     @app.delete("/api/v1/demo")
     def unset_demo(request: Request):
@@ -1310,14 +1319,20 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
             user = auth(request, db)
             if not user.is_admin:
                 raise ServiceError(403, "Solo un administrador puede quitar la demo pública")
-            service.set_demo_session(db, None)
+            service.remove_demo_session(db)
             return {"ok": True}
 
-    def the_demo(request: Request, db) -> CloudSession:
+    def the_demos(request: Request, db) -> list[CloudSession]:
         limit(request, "demo", 300, 60)
-        cs = service.demo_session(db)
-        if cs is None:
+        found = service.demo_sessions(db)
+        if not found:
             raise ServiceError(404, "Todavía no hay sesión de demostración")
+        return found
+
+    def the_demo(request: Request, db, cs_id: str) -> CloudSession:
+        cs = next((x for x in the_demos(request, db) if x.id == cs_id), None)
+        if cs is None:
+            raise ServiceError(404, "No existe")
         return cs
 
     @app.get("/demo")
@@ -1327,7 +1342,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
     @app.get("/demo/", response_class=HTMLResponse)
     def demo_page(request: Request):
         with Session_() as db:
-            if service.demo_session(db) is None:
+            if not service.demo_sessions(db):
                 return RedirectResponse(i18n.url("/"), status_code=303)
         return review_page(
             request,
@@ -1339,14 +1354,12 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
     @app.get("/demo/api/sessions")
     def demo_list(request: Request):
         with Session_() as db:
-            return JSONResponse([service.review_list_item(the_demo(request, db))])
+            return JSONResponse([service.review_list_item(x) for x in the_demos(request, db)])
 
     @app.get("/demo/api/session/{cs_id}")
     def demo_session_json(request: Request, cs_id: str):
         with Session_() as db:
-            cs = the_demo(request, db)
-            if cs_id != cs.id:
-                raise ServiceError(404, "No existe")
+            cs = the_demo(request, db, cs_id)
             return public_json(service.session_json_for_review(cs))
 
     @app.get("/demo/{kind}/{cs_id}")
@@ -1354,9 +1367,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
         if kind not in ("audio", "peaks", "mixer"):
             raise ServiceError(404, "No existe")
         with Session_() as db:
-            cs = the_demo(request, db)
-            if cs_id != cs.id:
-                raise ServiceError(404, "No existe")
+            cs = the_demo(request, db, cs_id)
             return serve_asset(cs, kind, public=True)
 
     # ------------------------------------------------------------ sesiones compartidas

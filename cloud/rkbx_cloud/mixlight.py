@@ -382,11 +382,13 @@ def register(app: FastAPI, auth: Callable, client_ip: Callable[[Request], str]) 
     def ml_analysis(track_id: str):
         raise ServiceError(404, "No existe")
 
-    # Vista previa: en la nube, la sesión de la demo (la misma de /demo/), con su bloque «lights»
+    # Vista previa: en la nube, las sesiones de la demo (las mismas de /demo/), con su bloque «lights»
     # (lo que se disparó en cada tema), para reproducirla con luces en el escenario 3D.
-    def _demo(db):
+    def _demos(db) -> dict:
+        """Las demos con registro del mezclador; la primera se llama «demo» y las demás «demo-<id>»."""
         from . import service
-        return service.demo_session(db)
+        found = [x for x in service.demo_sessions(db) if "mixer" in (x.files or {})]
+        return {("demo" if not i else f"demo-{x.id}"): x for i, x in enumerate(found)}
 
     # Detrás, las de quien está conectado: las grabadas con Mixlight y subidas a su cuenta, y las
     # grabaciones de la prueba «Con tu sesión» (mixlight_demo.py). Solo las ve su dueño.
@@ -399,12 +401,16 @@ def register(app: FastAPI, auth: Callable, client_ip: Callable[[Request], str]) 
                      "duration_s": x.duration_s, "has_audio": "audio" in (x.files or {})}
                     for x in (service.lights_sessions(db, user) if user is not None else [])]
             mine += mixlight_demo.preview_list(s, db, user)
-            cs = _demo(db)
-            if cs is None or "mixer" not in (cs.files or {}):
-                return api_json(mine)
-            data = json.loads(cs.data or "{}")
-            return api_json([{"id": "demo", "title": tx("Sesión de ejemplo"), "started_at": data.get("started_at"),
-                              "duration_s": cs.duration_s, "has_audio": "audio" in (cs.files or {})}] + mine)
+            demos = _demos(db)
+            listed = []
+            for sid, cs in demos.items():
+                title = tx("Sesión de ejemplo")
+                if len(demos) > 1:                  # con varias hay que distinguirlas
+                    title += f" · {service._session_name(cs) or cs.source or len(listed) + 1}"
+                listed.append({"id": sid, "title": title, "example": True,
+                               "started_at": json.loads(cs.data or "{}").get("started_at"),
+                               "duration_s": cs.duration_s, "has_audio": "audio" in (cs.files or {})})
+            return api_json(listed + mine)
 
     @app.get(BASE + "/api/session/{sid}")
     def ml_session(request: Request, sid: str):
@@ -413,7 +419,7 @@ def register(app: FastAPI, auth: Callable, client_ip: Callable[[Request], str]) 
             with Session_() as db:
                 user = auth(request, db, required=False)
                 return api_json(mixlight_demo.preview_session(s, db, app.state.storage, user, sid))
-        if sid != "demo":
+        if not sid.startswith("demo"):
             with Session_() as db:
                 user = auth(request, db, required=False)
                 cs = db.get(CloudSession, sid) if user is not None else None
@@ -424,8 +430,8 @@ def register(app: FastAPI, auth: Callable, client_ip: Callable[[Request], str]) 
                 return api_json({"session": service.session_json_for_review(cs), "mix": mix, "mine": True,
                                  "audio_url": f"/r/audio/{cs.id}" if "audio" in cs.files else None})
         with Session_() as db:
-            cs = _demo(db)
-            if cs is None or "mixer" not in (cs.files or {}):
+            cs = _demos(db).get(sid)
+            if cs is None:
                 raise ServiceError(404, "Todavía no hay sesión de demostración")
             store = app.state.storage
             mix = json.loads(store.read(cs.files["mixer"]["key"]).decode("utf-8"))
@@ -445,8 +451,9 @@ def register(app: FastAPI, auth: Callable, client_ip: Callable[[Request], str]) 
                 mixlight_demo.preview_session(s, db, app.state.storage, user, sid)       # comprueba que es suya
                 key = db.get(LightDemo, sid[len(mixlight_demo.PREFIX):]).key
             else:
-                cs = _demo(db) if sid == "demo" else db.get(CloudSession, sid) if user is not None else None
-                if cs is None or (sid != "demo" and cs.user_id != user.id) or cs.status != "ready" \
+                example = sid.startswith("demo")
+                cs = _demos(db).get(sid) if example else db.get(CloudSession, sid) if user is not None else None
+                if cs is None or (not example and cs.user_id != user.id) or cs.status != "ready" \
                         or "audio" not in (cs.files or {}):
                     raise ServiceError(404, "No existe")
                 key = cs.files["audio"]["key"]

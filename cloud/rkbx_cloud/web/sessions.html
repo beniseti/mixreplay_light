@@ -143,7 +143,7 @@ function row(x) {
           ${x.has_lights ? `<a class="btn" href="/mixlight/vista-previa/?session=${id}" title="La sesión con sus luces, en Mixlight">${icon("light")}Ver luces</a>` : ""}
           ${x.has_audio ? `<a class="btn" href="/api/v1/sessions/${id}/download/audio">${icon("down")}Descargar audio (${fmtBytes(x.total_bytes)})</a>` : ""}
           <button data-ren="${esc(x.id)}" data-name="${esc(x.name || x.source || "")}">${icon("pen")}Cambiar el nombre</button>
-          ${ME.is_admin && !x.blocked ? (x.is_demo ? `<button data-undemo="1">${icon("star")}Quitar de la demo</button>`
+          ${ME.is_admin && !x.blocked ? (x.is_demo ? `<button data-undemo="${esc(x.id)}">${icon("star")}Quitar de la demo</button>`
                                      : `<button data-demo="${esc(x.id)}" title="La verá cualquiera en /demo">${icon("star")}Usar como demo</button>`) : ""}
           <button class="danger" data-del="${esc(x.id)}">${icon("bin")}Borrar</button>
         </div></details>
@@ -185,7 +185,7 @@ $("sessions").onclick = (ev) => {
   } else if (d.demo) {
     if (confirm("¿Usar esta sesión como demo pública? Cualquiera podrá escucharla en /demo (no sale en los buscadores). Usa solo música sin copyright o tuya."))
       act(() => api("POST", `/api/v1/sessions/${d.demo}/demo`), "Demo pública actualizada: " + location.origin + "/demo/");
-  } else if (d.undemo) act(() => api("DELETE", "/api/v1/demo"), "La demo pública se ha quitado.");
+  } else if (d.undemo) act(() => api("DELETE", `/api/v1/sessions/${d.undemo}/demo`), "La demo pública se ha quitado.");
 };
 // Un solo menú abierto; se cierra al pulsar fuera o con Esc
 const closeMenus = (but) => { for (const m of document.querySelectorAll(".more[open]")) if (m !== but) m.open = false; };
