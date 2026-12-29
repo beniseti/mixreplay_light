@@ -655,7 +655,12 @@ def test_logged_in_home_goes_to_review(env):
     assert c.get("/?web=1", follow_redirects=False).status_code == 200    # «Ver la web»
     r = c.get("/en/", follow_redirects=False)
     assert r.status_code == 302 and r.headers["location"] == "/en/sessions"
-    assert 'href="/?web=1"' in c.get("/cuenta").text
+    assert '<a href="/?web=1">Ver la web</a>' in c.get("/cuenta").text
+    # el logo lleva a «/» en todas las páginas, así que con la sesión iniciada también acaba en la lista
+    for path in ("/cuenta", "/sesiones", "/r/", "/guias/", "/academias", "/terminos", "/retirada"):
+        assert 'class="brand" href="/"' in c.get(path).text, path
+    for path in ("/en/account", "/en/r/"):
+        assert 'class="brand" href="/en/"' in c.get(path).text, path
 
 
 # ------------------------------------------------------------ confirmación del correo

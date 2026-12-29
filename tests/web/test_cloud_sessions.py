@@ -155,6 +155,8 @@ def test_in_the_browser(web):
                     q.wait_for_selector(sel)
                     q.wait_for_selector("#logout")
                     assert q.evaluate("document.documentElement.scrollWidth <= innerWidth"), (path, width)
+            q.click("a.brand")  # el logo no lleva a la portada, sino a sus sesiones
+            q.wait_for_url("**/sesiones")
             # solo un administrador ve «Administración», y desde el panel llega a sus sesiones
             assert not q.is_visible("nav.menu-top [data-admin]")
             with app.state.sessionmaker() as db:
@@ -166,6 +168,7 @@ def test_in_the_browser(web):
             q.wait_for_url("**/sesiones")
             q = visit("/admin")
             q.wait_for_selector("nav.menu-top [data-admin]:visible")
+            assert q.get_attribute("a.brand", "href").endswith("/?web=1")  # a él, el logo sí le lleva a la portada
             q.click("nav.menu-top a:text('Mis sesiones')")
             q.wait_for_selector(".ses")
             b.close()

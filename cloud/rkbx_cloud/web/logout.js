@@ -16,6 +16,8 @@
   }
   if (adm) adm.hidden = !s.is_admin;
   if (s.is_admin) for (const a of document.querySelectorAll("[data-admin]")) a.hidden = false;
+  // el logo lleva a «/», que con la sesión iniciada es «Mis sesiones»; a quien administra, a la portada
+  if (s.is_admin) for (const a of document.querySelectorAll('a.brand[href="/"], a.brand[href="/en/"]')) a.href += "?web=1";
   if (s.academy) for (const a of document.querySelectorAll("[data-academy]")) a.hidden = false;
   const css = document.createElement("style");
   css.textContent = `#logout { display: inline-flex; flex: none; align-items: center; min-height: 34px; padding: 0 14px; border-radius: 8px; cursor: pointer; white-space: nowrap;

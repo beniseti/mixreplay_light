@@ -258,7 +258,8 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
     @app.get("/", response_class=HTMLResponse)
     def index(request: Request, web: str | None = None):
         # Decisión del usuario: con la sesión iniciada no se enseña la landing sino la lista
-        # de sesiones (/sesiones). `?web=1` (enlace «Ver la web» de «Mi cuenta») la muestra igualmente.
+        # de sesiones (/sesiones), también al pulsar el logo. `?web=1` la muestra igualmente: «Ver la web»
+        # y el logo de un administrador (logout.js).
         if web is None and request.cookies.get(COOKIE):
             with Session_() as db:
                 user = auth(request, db, required=False)
@@ -711,7 +712,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
                        for h, c in ((40, "#22E5FF"), (100, "#FF2BD6"), (65, "#22E5FF"), (85, "#FF2BD6")))
         banner = ('<div style="padding:10px 16px;background:#0D0D0F;border-bottom:1px solid rgba(240,240,245,.08);display:flex;'
                   'flex-wrap:wrap;gap:8px 24px;align-items:center">'
-                  f'<a href="{i18n.url("/?web=1")}" style="display:inline-flex;align-items:center;gap:10px;color:#F2F2F4;'
+                  f'<a class="brand" href="{i18n.url("/")}" style="display:inline-flex;align-items:center;gap:10px;color:#F2F2F4;'
                   'font-weight:600;font-size:17px;letter-spacing:-.01em;text-decoration:none">'
                   f'<span aria-hidden="true" style="display:inline-flex;align-items:center;gap:3px;height:20px">{logo}</span>'
                   f'{escape(s.brand_name)}</a>{banner}'
