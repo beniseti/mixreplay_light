@@ -23,12 +23,12 @@ Hora de España. Todo va a Instagram y a Facebook. Los trípticos se suben al re
 |---|---|---|---|---|
 | Lun 28 dic | tarde | Tríptico Logo | `meta/logo_3`, `_2`, `_1` | publicado |
 | Lun 28 dic | noche | Historia · Watch your last mix back | `historias/hello` | publicado |
-| Mar 29 dic | 12:00, 12:05, 12:10 | Tríptico La página | `meta/app_3`, `_2`, `_1` | programado |
+| Mar 29 dic | 12:00, 12:05, 12:10 | Tríptico La página | `meta/app_3`, `_2`, `_1` | publicado |
 | **Mar 29 dic** | 16:12 | Historias de academias, las cuatro seguidas | `academias/story_1` a `_4` | publicado |
-| **Mar 29 dic** | 16:40 | **Profesores 2 · ¿Qué corriges más?** | `profesores/2_fallo_01` y `_02`; en Facebook, `2_fallo_facebook` | programado |
-| **Mar 29 dic** | 16:45 | **Profesores 4 · «Bájalo también»** | `profesores/4_nota_01` y `_02`; en Facebook, `4_nota_facebook` | programado |
-| **Mar 29 dic** | 16:50 | **Profesores 3 · Una lección para esta semana** (carrusel) | `profesores/3_leccion_01` a `_10` | programado |
-| **Mar 29 dic** | 16:55 | **Profesores 1 · ¿Cómo corriges lo que tu alumno mezcla en casa?** (carrusel) | `profesores/1_casa_01` a `_10` | programado |
+| **Mar 29 dic** | 16:40 | **Profesores 2 · ¿Qué corriges más?** | `profesores/2_fallo_01` y `_02`; en Facebook, `2_fallo_facebook` | publicado |
+| **Mar 29 dic** | 16:45 | **Profesores 4 · «Bájalo también»** | `profesores/4_nota_01` y `_02`; en Facebook, `4_nota_facebook` | publicado |
+| **Mar 29 dic** | 16:50 | **Profesores 3 · Una lección para esta semana** (carrusel) | `profesores/3_leccion_01` a `_10` | publicado |
+| **Mar 29 dic** | 16:55 | **Profesores 1 · ¿Cómo corriges lo que tu alumno mezcla en casa?** (carrusel) | `profesores/1_casa_01` a `_10` | publicado |
 | Mar 29 dic | 19:00, 19:05, 19:10 | Tríptico Replay | `meta/replay_3`, `_2`, `_1` | programado |
 | Mié 30 dic | 12:00, 12:05, 12:10 | Tríptico Cómo funciona | `meta/pasos_3`, `_2`, `_1` | programado |
 | Jue 31 dic | 19:00 | Historia · ¿A o B? | `historias/booth` | programado |
