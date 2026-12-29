@@ -24,6 +24,11 @@ Hora de España. Todo va a Instagram y a Facebook. Los trípticos se suben al re
 | Lun 28 dic | tarde | Tríptico Logo | `meta/logo_3`, `_2`, `_1` | publicado |
 | Lun 28 dic | noche | Historia · Watch your last mix back | `historias/hello` | publicado |
 | Mar 29 dic | 12:00, 12:05, 12:10 | Tríptico La página | `meta/app_3`, `_2`, `_1` | programado |
+| **Mar 29 dic** | 16:12 | Historias de academias, las cuatro seguidas | `academias/story_1` a `_4` | publicado |
+| **Mar 29 dic** | 16:40 | **Profesores 2 · ¿Qué corriges más?** | `profesores/2_fallo_01` y `_02`; en Facebook, `2_fallo_facebook` | programado |
+| **Mar 29 dic** | 16:45 | **Profesores 4 · «Bájalo también»** | `profesores/4_nota_01` y `_02`; en Facebook, `4_nota_facebook` | programado |
+| **Mar 29 dic** | 16:50 | **Profesores 3 · Una lección para esta semana** (carrusel) | `profesores/3_leccion_01` a `_10` | programado |
+| **Mar 29 dic** | 16:55 | **Profesores 1 · ¿Cómo corriges lo que tu alumno mezcla en casa?** (carrusel) | `profesores/1_casa_01` a `_10` | programado |
 | Mar 29 dic | 19:00, 19:05, 19:10 | Tríptico Replay | `meta/replay_3`, `_2`, `_1` | programado |
 | Mié 30 dic | 12:00, 12:05, 12:10 | Tríptico Cómo funciona | `meta/pasos_3`, `_2`, `_1` | programado |
 | Jue 31 dic | 19:00 | Historia · ¿A o B? | `historias/booth` | programado |
@@ -37,23 +42,18 @@ Hora de España. Todo va a Instagram y a Facebook. Los trípticos se suben al re
 | Sáb 9 ene | 19:00 | Historia · Bass swap | `historias/swap` | programado |
 | **Lun 11 ene** | 19:00 | **Reel 2 · Your hands, played back** | `reels/02_your_hands` | programado |
 | Mar 12 ene | 19:00 | Historia · ¿Está tu controladora? | `historias/controllers` | programado |
-| **Mié 13 ene** | 19:00 | **Profesores 1 · ¿Cómo corriges lo que tu alumno mezcla en casa?** (carrusel) | `profesores/1_casa_01` a `_10` | programado |
-| Jue 14 ene | 11:00 | Historias de academias, las cuatro seguidas | `academias/story_1` a `_4` | programado |
 | **Vie 15 ene** | 19:00 | **Reel 4 · Pick your booth** | `reels/04_pick_your_booth` | programado |
 | Dom 17 ene | 19:00 | Historia · Resumen en 30 segundos | `historias/highlights` | programado |
 | **Mar 19 ene** | 19:00 | **Reel 5 · Is yours here?** | `reels/05_your_controller` | programado |
-| **Jue 21 ene** | 19:00 | **Profesores 2 · ¿Qué corriges más?** | `profesores/2_fallo_01` y `_02`; en Facebook, `2_fallo_facebook` | programado |
-| **Dom 24 ene** | 19:00 | **Profesores 3 · Una lección para esta semana** (carrusel) | `profesores/3_leccion_01` a `_10` | programado |
-| **Mar 26 ene** | 19:00 | **Profesores 4 · «Bájalo también»** | `profesores/4_nota_01` y `_02`; en Facebook, `4_nota_facebook` | programado |
 
-La cuadrícula va de tres en tres: reel 1, carrusel y reel 2 son una fila. Profesores 1 y los reels 4 y 5 son la siguiente, y Profesores 2, 3 y 4, la última. El reel 3 va como historia por lo mismo.
+La cuadrícula va de tres en tres: reel 1, carrusel y reel 2 son una fila. Las cuatro de profesores se adelantaron al 29 de diciembre (decisión del usuario) y, como son cuatro, los trípticos anteriores (La página y Logo) quedan corridos un hueco. El reel 3 va como historia por lo mismo.
 
 En `meta/` están las mismas imágenes en 4:5, la forma que admite Meta al programar; las de `profesores/` ya lo son. Meta deja programar 29 días por delante, y el vídeo de un reel programado no se puede cambiar.
 
 **Destacadas.** Se crean cuando la historia ya ha salido: en el móvil, o en Meta Business Suite → Contenido → Historias → «Nuevo».
 
-- 4 de enero → «How it works».
-- 14 de enero → «Academies», la última de la fila.
+- «How it works», creada el 29 de diciembre con la historia `hello`. El 4 de enero se le añade la de los tres pasos.
+- «Academies», creada el 29 de diciembre con las cuatro de academias.
 
 ## Textos
 
@@ -244,7 +244,7 @@ En Instagram, Meta solo admite el enlace en las historias de imagen, no en las d
 
 ## Academias: mensajes directos
 
-Desde el 14 de enero, con la primera publicación para profesores y la destacada ya puestas. Cinco por semana, elegidas a mano y con una frase sobre la suya. Nada de envíos en masa.
+Los cinco primeros se enviaron el 29 de diciembre, con la destacada ya puesta (decisión del usuario; el plan era el 14 de enero). Quién es quién está en la hoja de contactos, fuera de git. Cinco por semana, elegidas a mano y con una frase sobre la suya. Nada de envíos en masa.
 
 **El primer mensaje solo pide permiso** (decisión del usuario, 29 de diciembre: mensaje corto, y el correo si les interesa). Sin precio, enlace ni ventajas: así no es publicidad, según una resolución de la AEPD de 2017 ([E/01415/2017](https://www.aepd.es/documento/e-01415-2017.pdf)). Que acepten la solicitud de mensaje en Instagram no es el permiso; lo es que contesten que sí. Sin respuesta no se manda recordatorio.
 
