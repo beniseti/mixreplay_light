@@ -1,6 +1,6 @@
 # Campaña de MixReplay: diciembre de 2026 y enero de 2027
 
-Dos líneas, en `@mixreplay.app` y en la página de Facebook «Mixreplay», con los mismos textos en inglés:
+Dos líneas, en `@mixreplay.app` y en la página de Facebook «Mixreplay», con los mismos textos en inglés; las publicaciones para profesores, en castellano y en inglés:
 
 1. **Primera impresión.** Quien llega al perfil entiende en cinco segundos qué es MixReplay, y el primer vídeo le enseña un problema suyo: una mezcla que suena embarrada.
 2. **Academias y profesores.** Cuatro publicaciones para profesores de DJ (pedido del usuario, 29 de diciembre; antes no salía en la cuadrícula), cuatro historias que se quedan en una destacada y mensajes directos que piden permiso para mandar el dossier.
@@ -37,14 +37,14 @@ Hora de España. Todo va a Instagram y a Facebook. Los trípticos se suben al re
 | Sáb 9 ene | 19:00 | Historia · Bass swap | `historias/swap` | programado |
 | **Lun 11 ene** | 19:00 | **Reel 2 · Your hands, played back** | `reels/02_your_hands` | programado |
 | Mar 12 ene | 19:00 | Historia · ¿Está tu controladora? | `historias/controllers` | programado |
-| **Mié 13 ene** | 19:00 | **Profesores 1 · ¿Cómo corriges lo que tu alumno mezcla en casa?** (carrusel) | `profesores/es/1_casa_1` a `_6` | **sin programar** |
+| **Mié 13 ene** | 19:00 | **Profesores 1 · ¿Cómo corriges lo que tu alumno mezcla en casa?** (carrusel) | `profesores/1_casa_01` a `_10` | programado |
 | Jue 14 ene | 11:00 | Historias de academias, las cuatro seguidas | `academias/story_1` a `_4` | programado |
 | **Vie 15 ene** | 19:00 | **Reel 4 · Pick your booth** | `reels/04_pick_your_booth` | programado |
 | Dom 17 ene | 19:00 | Historia · Resumen en 30 segundos | `historias/highlights` | programado |
 | **Mar 19 ene** | 19:00 | **Reel 5 · Is yours here?** | `reels/05_your_controller` | programado |
-| **Jue 21 ene** | 19:00 | **Profesores 2 · ¿Qué corriges más?** | `profesores/es/2_fallo` | **sin programar** |
-| **Dom 24 ene** | 19:00 | **Profesores 3 · Una lección para esta semana** (carrusel) | `profesores/es/3_leccion_1` a `_6` | **sin programar** |
-| **Mié 27 ene** | 19:00 | **Profesores 4 · «Bájalo también»** | `profesores/es/4_nota` | **sin programar** |
+| **Jue 21 ene** | 19:00 | **Profesores 2 · ¿Qué corriges más?** | `profesores/2_fallo_01` y `_02`; en Facebook, `2_fallo_facebook` | programado |
+| **Dom 24 ene** | 19:00 | **Profesores 3 · Una lección para esta semana** (carrusel) | `profesores/3_leccion_01` a `_10` | programado |
+| **Mar 26 ene** | 19:00 | **Profesores 4 · «Bájalo también»** | `profesores/4_nota_01` y `_02`; en Facebook, `4_nota_facebook` | programado |
 
 La cuadrícula va de tres en tres: reel 1, carrusel y reel 2 son una fila. Profesores 1 y los reels 4 y 5 son la siguiente, y Profesores 2, 3 y 4, la última. El reel 3 va como historia por lo mismo.
 
@@ -134,9 +134,9 @@ mixreplay.com (link in bio)
 
 ### Para profesores
 
-Están en castellano y en inglés (`profesores/es` y `profesores/en`). La cuenta publica en inglés, pero 60 de los 67 contactos hablan español: se recomienda la versión en castellano, que es la que verán al entrar en el perfil después del mensaje.
+Cada publicación va en los dos idiomas (decisión del usuario, 29 de diciembre): primero las imágenes en castellano y luego las de inglés, con el texto doble. Meta admite diez imágenes por publicación, así que los carruseles son de cinco por idioma. En Facebook, la 2 y la 4 son una sola imagen con los dos idiomas (`…_facebook.png`), porque pone juntas las dos verticales y les corta el texto; allí van como publicación aparte de la de Instagram.
 
-Todas acaban igual: que escriban **ACADEMIA** por mensaje. Quien lo hace ha pedido el PDF, y ya se le puede mandar.
+La 1, la 3 y la 4 piden que escriban **ACADEMIA** por mensaje. Quien lo hace ha pedido el PDF, y ya se le puede mandar.
 
 **1 · ¿Cómo corriges lo que tu alumno mezcla en casa?**
 
@@ -149,10 +149,8 @@ Escríbenos ACADEMIA por mensaje y te mandamos el PDF.
 
 ¿Cómo lo haces tú ahora?
 
-#profesordedj #escueladedj #cursodedj #clasesdedj #djtips
-```
+In English:
 
-```
 Your student sends you a recording of their practice. You hear something go wrong, but you can't see what they did.
 
 With MixReplay they record at home and you open the session in your browser. Their faders and EQ move while you listen, and you leave the note at the right second.
@@ -161,7 +159,7 @@ Message us ACADEMY and we'll send you the PDF.
 
 How do you do it now?
 
-#djteacher #djschool #djlessons #djcourse #djtips
+#profesordedj #escueladedj #cursodedj #djteacher #djschool
 ```
 
 **2 · ¿Qué corriges más?**
@@ -171,15 +169,13 @@ Pregunta para quien da clase de DJ: ¿cuál de estos cuatro corriges más?
 
 Si es otro, cuéntanoslo en los comentarios.
 
-#profesordedj #escueladedj #cursodedj #clasesdedj #djtips
-```
+In English:
 
-```
 A question for anyone who teaches DJing: which of these four do you correct most?
 
 If it's another one, tell us in the comments.
 
-#djteacher #djschool #djlessons #djcourse #djtips
+#profesordedj #escueladedj #cursodedj #djteacher #djschool
 ```
 
 **3 · Una lección para esta semana**
@@ -193,10 +189,8 @@ Al corregirla, mira tres cosas: si sonaron los dos graves a la vez, si el cambio
 
 Guárdala y úsala con tus alumnos, con MixReplay o sin él.
 
-#profesordedj #escueladedj #cursodedj #clasesdedj #bassswap
-```
+In English:
 
-```
 A lesson for your next class: swapping the bass over 16 bars.
 
 The new track comes in without bass. On bar 9 both LOW knobs swap together, and the old track is gone before the next phrase.
@@ -205,7 +199,7 @@ When you mark it, check three things: whether both basslines played at once, whe
 
 Save it and use it with your students, with MixReplay or without it.
 
-#djteacher #djschool #djlessons #djcourse #bassswap
+#profesordedj #escueladedj #cursodedj #djteacher #bassswap
 ```
 
 **4 · «Bájalo también»**
@@ -217,17 +211,15 @@ Así se lee una nota en MixReplay: en el 1:55 de la mezcla, justo donde pasa. El
 
 Escríbenos ACADEMIA por mensaje y te mandamos el PDF.
 
-#profesordedj #escueladedj #cursodedj #clasesdedj #djtips
-```
+In English:
 
-```
 "You've already closed deck 1's mids here. Bring it down too: its fader stays up for another 16 seconds."
 
 That's a note in MixReplay: at 1:55 in the mix, right where it happens. The teacher and the note are examples.
 
 Message us ACADEMY and we'll send you the PDF.
 
-#djteacher #djschool #djlessons #djcourse #djtips
+#profesordedj #escueladedj #cursodedj #djteacher #djschool
 ```
 
 Respuesta a quien escriba:
