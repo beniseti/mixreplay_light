@@ -3,7 +3,7 @@
 Dos líneas, en `@mixreplay.app` y en la página de Facebook «Mixreplay», con los mismos textos en inglés:
 
 1. **Primera impresión.** Quien llega al perfil entiende en cinco segundos qué es MixReplay, y el primer vídeo le enseña un problema suyo: una mezcla que suena embarrada.
-2. **Academias, sin ruido.** No sale en la cuadrícula. Va en cuatro historias que se quedan en una destacada, y en mensajes directos con el dossier.
+2. **Academias y profesores.** Cuatro publicaciones para profesores de DJ (pedido del usuario, 29 de diciembre; antes no salía en la cuadrícula), cuatro historias que se quedan en una destacada y mensajes directos que piden permiso para mandar el dossier.
 
 Lo principal son los **reels**, con la página de verdad, y una **historia cada dos o tres días** (decisión del usuario, 28 de diciembre). Los foros no funcionaron y no se usan.
 
@@ -37,14 +37,18 @@ Hora de España. Todo va a Instagram y a Facebook. Los trípticos se suben al re
 | Sáb 9 ene | 19:00 | Historia · Bass swap | `historias/swap` | programado |
 | **Lun 11 ene** | 19:00 | **Reel 2 · Your hands, played back** | `reels/02_your_hands` | programado |
 | Mar 12 ene | 19:00 | Historia · ¿Está tu controladora? | `historias/controllers` | programado |
+| **Mié 13 ene** | 19:00 | **Profesores 1 · ¿Cómo corriges lo que tu alumno mezcla en casa?** (carrusel) | `profesores/es/1_casa_1` a `_6` | **sin programar** |
 | Jue 14 ene | 11:00 | Historias de academias, las cuatro seguidas | `academias/story_1` a `_4` | programado |
 | **Vie 15 ene** | 19:00 | **Reel 4 · Pick your booth** | `reels/04_pick_your_booth` | programado |
 | Dom 17 ene | 19:00 | Historia · Resumen en 30 segundos | `historias/highlights` | programado |
 | **Mar 19 ene** | 19:00 | **Reel 5 · Is yours here?** | `reels/05_your_controller` | programado |
+| **Jue 21 ene** | 19:00 | **Profesores 2 · ¿Qué corriges más?** | `profesores/es/2_fallo` | **sin programar** |
+| **Dom 24 ene** | 19:00 | **Profesores 3 · Una lección para esta semana** (carrusel) | `profesores/es/3_leccion_1` a `_6` | **sin programar** |
+| **Mié 27 ene** | 19:00 | **Profesores 4 · «Bájalo también»** | `profesores/es/4_nota` | **sin programar** |
 
-La cuadrícula va de tres en tres: reel 1, carrusel y reel 2 son una fila. A los reels 4 y 5 les falta una tercera pieza. El reel 3 va como historia por lo mismo.
+La cuadrícula va de tres en tres: reel 1, carrusel y reel 2 son una fila. Profesores 1 y los reels 4 y 5 son la siguiente, y Profesores 2, 3 y 4, la última. El reel 3 va como historia por lo mismo.
 
-En `meta/` están las mismas imágenes en 4:5, la forma que admite Meta al programar. Meta deja programar 29 días por delante, y el vídeo de un reel programado no se puede cambiar.
+En `meta/` están las mismas imágenes en 4:5, la forma que admite Meta al programar; las de `profesores/` ya lo son. Meta deja programar 29 días por delante, y el vídeo de un reel programado no se puede cambiar.
 
 **Destacadas.** Se crean cuando la historia ya ha salido: en el móvil, o en Meta Business Suite → Contenido → Historias → «Nuevo».
 
@@ -128,6 +132,111 @@ mixreplay.com (link in bio)
 #djcontroller #ddjflx4 #djsetup #djpractice #bedroomdj
 ```
 
+### Para profesores
+
+Están en castellano y en inglés (`profesores/es` y `profesores/en`). La cuenta publica en inglés, pero 60 de los 67 contactos hablan español: se recomienda la versión en castellano, que es la que verán al entrar en el perfil después del mensaje.
+
+Todas acaban igual: que escriban **ACADEMIA** por mensaje. Quien lo hace ha pedido el PDF, y ya se le puede mandar.
+
+**1 · ¿Cómo corriges lo que tu alumno mezcla en casa?**
+
+```
+Tu alumno te manda un audio de su práctica. Oyes que algo falla, pero no ves qué hizo.
+
+Con MixReplay se graba en casa y tú abres la sesión en el navegador. Sus faders y su EQ se mueven mientras escuchas, y le dejas la nota en el segundo que toca.
+
+Escríbenos ACADEMIA por mensaje y te mandamos el PDF.
+
+¿Cómo lo haces tú ahora?
+
+#profesordedj #escueladedj #cursodedj #clasesdedj #djtips
+```
+
+```
+Your student sends you a recording of their practice. You hear something go wrong, but you can't see what they did.
+
+With MixReplay they record at home and you open the session in your browser. Their faders and EQ move while you listen, and you leave the note at the right second.
+
+Message us ACADEMY and we'll send you the PDF.
+
+How do you do it now?
+
+#djteacher #djschool #djlessons #djcourse #djtips
+```
+
+**2 · ¿Qué corriges más?**
+
+```
+Pregunta para quien da clase de DJ: ¿cuál de estos cuatro corriges más?
+
+Si es otro, cuéntanoslo en los comentarios.
+
+#profesordedj #escueladedj #cursodedj #clasesdedj #djtips
+```
+
+```
+A question for anyone who teaches DJing: which of these four do you correct most?
+
+If it's another one, tell us in the comments.
+
+#djteacher #djschool #djlessons #djcourse #djtips
+```
+
+**3 · Una lección para esta semana**
+
+```
+Una lección para tu próxima clase: cambiar los graves en 16 compases.
+
+El tema nuevo entra sin graves. En el compás 9 se cambian los dos LOW a la vez, y el viejo se va antes de la frase siguiente.
+
+Al corregirla, mira tres cosas: si sonaron los dos graves a la vez, si el cambio cayó en el primer tiempo y si el fader viejo llegó a cero.
+
+Guárdala y úsala con tus alumnos, con MixReplay o sin él.
+
+#profesordedj #escueladedj #cursodedj #clasesdedj #bassswap
+```
+
+```
+A lesson for your next class: swapping the bass over 16 bars.
+
+The new track comes in without bass. On bar 9 both LOW knobs swap together, and the old track is gone before the next phrase.
+
+When you mark it, check three things: whether both basslines played at once, whether the swap landed on the first beat, and whether the old fader reached zero.
+
+Save it and use it with your students, with MixReplay or without it.
+
+#djteacher #djschool #djlessons #djcourse #bassswap
+```
+
+**4 · «Bájalo también»**
+
+```
+«Aquí ya has cerrado los medios del 1. Bájalo también: su fader sigue arriba 16 segundos más.»
+
+Así se lee una nota en MixReplay: en el 1:55 de la mezcla, justo donde pasa. El profesor y la nota son de ejemplo.
+
+Escríbenos ACADEMIA por mensaje y te mandamos el PDF.
+
+#profesordedj #escueladedj #cursodedj #clasesdedj #djtips
+```
+
+```
+"You've already closed deck 1's mids here. Bring it down too: its fader stays up for another 16 seconds."
+
+That's a note in MixReplay: at 1:55 in the mix, right where it happens. The teacher and the note are examples.
+
+Message us ACADEMY and we'll send you the PDF.
+
+#djteacher #djschool #djlessons #djcourse #djtips
+```
+
+Respuesta a quien escriba:
+
+```
+Gracias por escribir. ¿A qué correo te mando el PDF? Si prefieres verlo ya, está todo aquí:
+https://mixreplay.com/academias?utm_source=instagram&utm_campaign=academias&utm_content=mensaje
+```
+
 ### Enlaces de las historias
 
 | Historia | Texto del enlace | Dirección |
@@ -143,29 +252,19 @@ En Instagram, Meta solo admite el enlace en las historias de imagen, no en las d
 
 ## Academias: mensajes directos
 
-Desde el 14 de enero, cuando la destacada ya esté puesta. Cinco academias por semana, elegidas a mano y con una frase sobre la suya. Nada de envíos en masa. Si no contestan, un solo recordatorio a la semana. El correo, solo a la dirección de contacto que publica la academia, y sin insistir si dicen que no.
+Desde el 14 de enero, con la primera publicación para profesores y la destacada ya puestas. Cinco por semana, elegidas a mano y con una frase sobre la suya. Nada de envíos en masa.
 
-**En castellano** (adjuntar `../academias/MixReplay_Academias_ES.pdf` si es por correo):
-
-```
-Hola, soy [nombre], de MixReplay. He visto [algo concreto de la academia].
-
-Hago una herramienta para escuchar las prácticas de los alumnos viendo sus faders y su ecualizador. El alumno se graba en casa, tú abres la sesión en el navegador y le dejas notas en el segundo que toca.
-
-¿Te la enseño con una clase pequeña? Aquí está lo que hace y lo que cuesta:
-https://mixreplay.com/academias?utm_source=escuelas&utm_campaign=academias
-```
-
-**En inglés** (`../academias/MixReplay_Academies_EN.pdf`):
+**El primer mensaje solo pide permiso** (decisión del usuario, 29 de diciembre: mensaje corto, y el correo si les interesa). Sin precio, enlace ni ventajas: así no es publicidad, según una resolución de la AEPD de 2017 ([E/01415/2017](https://www.aepd.es/documento/e-01415-2017.pdf)). Que acepten la solicitud de mensaje en Instagram no es el permiso; lo es que contesten que sí. Sin respuesta no se manda recordatorio.
 
 ```
-Hi, I'm [name], from MixReplay. I saw [something specific about the academy].
-
-I make a tool for listening to your students' practice while you see their faders and EQ. They record at home, you open the session in your browser and leave notes at the right second.
-
-Could I show it to you with one small class? What it does and what it costs:
-https://mixreplay.com/en/academies?utm_source=escuelas&utm_campaign=academias
+Hola, soy David, de MixReplay. He visto que [algo concreto de la academia]. ¿Os puedo mandar por correo información sobre una herramienta para corregir las prácticas de los alumnos? Si os interesa, decidme a qué dirección. Si no, no os escribo más.
 ```
+
+```
+Hi, I'm David, from MixReplay. I saw that [something specific about the academy]. Could I email you some information about a tool for correcting students' practice? If you're interested, tell me which address. If not, I won't write again.
+```
+
+Con el sí, el correo con `../academias/MixReplay_Academias_ES.pdf` o `../academias/MixReplay_Academies_EN.pdf`.
 
 ## Qué mirar
 
@@ -176,7 +275,7 @@ En `/admin` → Métricas → Origen de las visitas. Primera revisión, el 18 de
 | ¿Engancha el reel 1? | Meta: personas que siguen viendo a los 3 segundos y veces que se ha guardado o enviado |
 | ¿Se entiende el perfil? | Meta: visitas al perfil frente a clics en el enlace |
 | ¿Se registran? | Panel: cuentas con origen `instagram` |
-| ¿Interesa a academias? | Panel: campaña `academias`, por historia y por mensaje |
+| ¿Interesa a academias? | Mensajes con ACADEMIA y síes a los mensajes directos. Panel: campaña `academias`, por historia y por mensaje |
 
 Si un reel va claramente mejor que el otro, el siguiente vídeo sale de ese tema.
 
@@ -184,7 +283,7 @@ Si un reel va claramente mejor que el otro, el siguiente vídeo sale de ese tema
 
 - **La mezcla de los reels y del carrusel** es música propia, hecha con código, y los movimientos de los mandos están escritos en `src/demo_mix.py`. Las marcas, los avisos y las medidas no: salen de los detectores de la app. No es la mezcla de ningún usuario y no hay que presentarla así.
 - **La demo pública no se usa** porque lleva remezclas de temas comerciales e Instagram podría silenciarlas.
-- **Las academias, los alumnos y las notas** de las historias son de ejemplo, y las imágenes con alumnos lo dicen.
+- **Las academias, los alumnos y las notas** de las historias y de las publicaciones para profesores son de ejemplo, y las imágenes con alumnos lo dicen.
 - Los precios salen de `cloud/rkbx_cloud/settings.py`.  La promoción de lanzamiento para academias pequeñas no se nombra: cuando esté activa en la web, se puede contar en los mensajes directos.
 
 Para rehacerlo, desde la raíz del proyecto (con ffmpeg, Chrome, playwright y scipy):
@@ -200,6 +299,9 @@ python marketing/mixreplay/src/posts.py
 ```
 ```powershell
 python marketing/mixreplay/src/meta45.py
+```
+```powershell
+python marketing/mixreplay/src/teachers.py
 ```
 ```powershell
 python marketing/mixreplay/src/stories.py

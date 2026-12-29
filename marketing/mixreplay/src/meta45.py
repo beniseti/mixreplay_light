@@ -23,13 +23,14 @@ def widen(img: Image.Image, tiles: int) -> list[Image.Image]:
     return [Image.fromarray(a[:, max(0, min(s, a.shape[1] - W)):][:, :W]) for s in starts]
 
 
-OUT.mkdir(exist_ok=True)
-for name in ("logo", "app", "replay", "pasos"):
-    parts = [Image.open(ROOT / "instagram" / "cuadricula" / f"{name}_{i}.png").convert("RGB") for i in (1, 2, 3)]
-    whole = Image.new("RGB", (3 * parts[0].width, parts[0].height))
-    for i, p in enumerate(parts):
-        whole.paste(p, (i * p.width, 0))
-    for i, im in enumerate(widen(whole, 3), 1):
-        im.save(OUT / f"{name}_{i}.png")
-for i in range(1, 7):
-    widen(Image.open(ROOT / "mixreplay" / "posts" / f"check_{i}.png"), 1)[0].save(OUT / f"check_{i}.png")
+if __name__ == "__main__":
+    OUT.mkdir(exist_ok=True)
+    for name in ("logo", "app", "replay", "pasos"):
+        parts = [Image.open(ROOT / "instagram" / "cuadricula" / f"{name}_{i}.png").convert("RGB") for i in (1, 2, 3)]
+        whole = Image.new("RGB", (3 * parts[0].width, parts[0].height))
+        for i, p in enumerate(parts):
+            whole.paste(p, (i * p.width, 0))
+        for i, im in enumerate(widen(whole, 3), 1):
+            im.save(OUT / f"{name}_{i}.png")
+    for i in range(1, 7):
+        widen(Image.open(ROOT / "mixreplay" / "posts" / f"check_{i}.png"), 1)[0].save(OUT / f"check_{i}.png")
