@@ -1080,3 +1080,16 @@ def test_offsets_index_says_which_versions_read_the_named_controls(tmp_path):
     r = TestClient(create_app(make_settings(tmp_path, offsets_dir=str(d)))).get("/api/v1/offsets")
     assert {v: c["controls"] for v, c in r.json()["components"].items()} == {"7.3.0": True, "7.2.3": False}
     assert "0x3F92100" not in r.text                                          # nunca direcciones
+
+
+def test_real_passwords_keep_their_cost():
+    """En los tests las contraseñas van con un coste mínimo (`_quick_accounts`): aquí, el que se usa en el servidor."""
+    import importlib.util
+    from rkbx_cloud import security
+    spec = importlib.util.spec_from_file_location("security_as_deployed", security.__file__)
+    real = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(real)
+    assert real.SCRYPT_N >= 2 ** 14 and real.SCRYPT_R >= 8
+    stored = real.hash_password("secreto123")
+    assert stored.startswith(f"scrypt${real.SCRYPT_N}$") and security.verify_password("secreto123", stored)
+    assert not security.verify_password("secreto124", stored)

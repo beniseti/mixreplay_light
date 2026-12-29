@@ -1274,9 +1274,8 @@ def test_profiles_page_is_the_shop_without_controllers(env):
             assert "<!--full-->" not in page and "<!--/only-->" not in page
 
 
-def test_profiles_page_copies_the_quote_in_the_browser(env, tmp_path):
+def test_profiles_page_copies_the_quote_in_the_browser(env, tmp_path, chromium):
     """Lo que se copia dice las piezas y el precio de la pantalla, y no lleva enlaces (Wallapop no los admite)."""
-    sync_api = pytest.importorskip("playwright.sync_api")
     _app, c = env
 
     def relay(route):
@@ -1285,11 +1284,7 @@ def test_profiles_page_copies_the_quote_in_the_browser(env, tmp_path):
         r = c.request(req.method, req.url.replace("http://mix.test", ""), content=req.post_data_buffer, headers=headers)
         route.fulfill(status=r.status_code, body=r.content, headers={"content-type": r.headers.get("content-type", "")})
 
-    with sync_api.sync_playwright() as p:
-        try:
-            b = p.chromium.launch()
-        except Exception as exc:  # noqa: BLE001 - sin Chromium instalado
-            pytest.skip(f"sin Chromium para Playwright: {exc}")
+    with chromium() as b:
         page = b.new_page(viewport={"width": 1280, "height": 900})
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
@@ -1331,5 +1326,4 @@ def test_profiles_page_copies_the_quote_in_the_browser(env, tmp_path):
         page.wait_for_function("document.querySelector('#total').textContent.match(/\\d/)")
         assert page.is_visible("#payBtn") and page.is_visible("#what") and not page.is_visible("#copyBtn")
         assert page.is_checked("input[name=what][value=full]")
-        b.close()
     assert not errors

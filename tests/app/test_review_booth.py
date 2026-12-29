@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from rkbx_practice.review import ReviewServer
+from tests.limits import frames
 
 REVIEW = Path(__file__).resolve().parents[2] / "src" / "rkbx_practice" / "review"
 STEM = "session-20261227-210000"
@@ -47,37 +48,36 @@ def _session(folder, decks, sound=False, **extra):
         (folder / f"{STEM}.peaks").write_bytes(bytes([200] * 800))
 
 
+# Los cambios de tamaño, de golpe: así no hay que esperar a que acaben de moverse para medir.
+STILL = "*, *::before, *::after { transition: none !important; animation: none !important; }"
+
+
 @pytest.fixture
-def pages(tmp_path):
+def pages(tmp_path, chromium):
     """Abre la página de una sesión con el nº de decks y el tamaño que se pidan; al acabar comprueba que no hubo errores."""
-    sync = pytest.importorskip("playwright.sync_api")
     _session(tmp_path, 4)
     srv = ReviewServer(tmp_path, port=0)
     srv.start()
     errors = []
-    with sync.sync_playwright() as p:
-        try:
-            b = p.chromium.launch()
-        except Exception:  # noqa: BLE001
-            srv.stop()
-            pytest.skip("sin navegador")
-
-        def open_(decks=4, width=1366, height=650, summary=False, equipment="", **extra):
-            srv._httpd.RequestHandlerClass.equipment = equipment
-            _session(tmp_path, decks, summary, **extra)
-            page = b.new_context(viewport={"width": width, "height": height}, reduced_motion="reduce").new_page()
-            page.on("pageerror", lambda e: errors.append(str(e)))
-            page.route("**/fonts.googleapis.com/**", lambda r: r.abort())
-            page.goto(srv.url + f"?s={STEM}" + ("&resumen=1" if summary else ""))
-            page.wait_for_function("LOADED !== null")
-            if summary:
-                page.wait_for_selector("#sumMake:not([disabled])", timeout=20000)
-            else:
-                page.evaluate("seek(20, false)")
-            return page
-        yield open_
-        b.close()
-    srv.stop()
+    try:
+        with chromium() as b:
+            def open_(decks=4, width=1366, height=650, summary=False, equipment="", **extra):
+                srv._httpd.RequestHandlerClass.equipment = equipment
+                _session(tmp_path, decks, summary, **extra)
+                page = b.new_context(viewport={"width": width, "height": height}, reduced_motion="reduce").new_page()
+                page.on("pageerror", lambda e: errors.append(str(e)))
+                page.route("**/fonts.googleapis.com/**", lambda r: r.abort())
+                page.goto(srv.url + f"?s={STEM}" + ("&resumen=1" if summary else ""))
+                page.add_style_tag(content=STILL)
+                page.wait_for_function("LOADED !== null")
+                if summary:
+                    page.wait_for_selector("#sumMake:not([disabled])", timeout=20000)
+                else:
+                    page.evaluate("seek(20, false)")
+                return page
+            yield open_
+    finally:
+        srv.stop()
     assert not errors
 
 
@@ -106,12 +106,12 @@ def test_every_skin_fits_at_a_glance(pages, decks):
         for player, mixer in [(p, "mixreplay") for p in PLAYERS] + [(PLAYERS[i % 4], m) for i, m in enumerate(MIXERS)]:
             page.select_option("#gearPlayer", player)
             page.select_option("#gearMixer", mixer)
-            page.wait_for_timeout(400)                                     # los reproductores cambian de ancho poco a poco
+            frames(page)
             assert page.evaluate(OUTSIDE) == [], (size, player, mixer)
             assert page.locator("#booth .deck").count() == decks
         for rig, channels in RIGS.items():                                 # una controladora: los dos lados y la mesa, de una pieza
             page.select_option("#gearMixer", rig)
-            page.wait_for_timeout(60)
+            frames(page)
             assert page.evaluate(OUTSIDE) == [], (size, rig)
             assert page.locator("#booth .deck").count() == decks and page.locator("#booth .wing").count() == 2
             assert page.locator("#booth .desk .fd").count() == channels and page.locator("#gearPlayer").is_hidden()
@@ -168,8 +168,8 @@ def test_the_wave_of_each_track_is_on_its_player(pages):
     inked = "l => l.map(c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] && d[i] + d[i + 1] + d[i + 2] > 200) n++; return n > c.width * 4; })"
     for player in PLAYERS:
         page.select_option("#gearPlayer", player)
-        page.wait_for_timeout(500)
-        assert page.eval_on_selector_all("#booth .deck canvas", inked) == [True, True], player
+        page.wait_for_function(f"JSON.stringify(({inked})([...document.querySelectorAll('#booth .deck canvas')])) === '[true,true]'",
+                               timeout=5000)
 
 
 def test_only_a_player_that_shares_its_side_shrinks(pages):
@@ -327,7 +327,7 @@ def test_jumps_and_pads_are_shown_and_still_fit(pages):
     text = page.inner_text("#events")
     assert "Hot cue 3 · deck 1" in text and "Beat jump −4 · deck 2" in text and "Pad FX 2 (banco 2) · deck 1" in text
     assert "Pad FX 2 (banco 2)" in page.inner_text("#nowfx")
-    page.wait_for_timeout(400)
+    frames(page)
     assert page.evaluate(OUTSIDE) == []
     page.uncheck("#lg-jump input")
     assert "Hot cue 3" not in page.inner_text("#events")
@@ -347,7 +347,7 @@ def test_every_active_effect_is_shown_and_buttons_only_when_pressed(pages):
     assert page.evaluate("events.filter((e) => e.kind === 'beatfx').map((e) => e.line)") == [0, 0, 1]
     tags = "[...document.querySelectorAll('#booth .deck .tags')].map((e) => [...e.children].map((b) => b.textContent))"
     assert page.evaluate(tags)[0][:2] == ["FX1-3 Spiral", "FX2-2 Rev Roll"]
-    page.wait_for_timeout(400)
+    frames(page)
     assert page.evaluate(OUTSIDE) == []
     at = lambda t: page.evaluate("(t) => { seek(t); return $('nowfx').innerText + '|' + document.querySelector('#booth').innerText; }", t)     # noqa: E731
     assert "SYNC" not in at(11) and "SYNC encendido · deck 2" in at(12.5) and "SYNC" not in at(15.8)

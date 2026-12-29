@@ -438,9 +438,8 @@ def test_shared_link_opens_the_session_with_its_lights(tmp_path, monkeypatch):
     assert anyone.get(f"{url}api/lights").status_code == 410
 
 
-def test_video_and_share_dialogs(tmp_path, monkeypatch):
+def test_video_and_share_dialogs(tmp_path, monkeypatch, chromium):
     """Elegir tramo, escenario y forma; el MP4 sale entero (o, sin H.264 en ese navegador, lo dice)."""
-    sync_api = pytest.importorskip("playwright.sync_api")
     c, sid, _ = _lit_session(tmp_path, monkeypatch)
 
     def relay(route, who=c):
@@ -449,16 +448,7 @@ def test_video_and_share_dialogs(tmp_path, monkeypatch):
                       headers={k: v for k, v in req.headers.items() if k in ("content-type", "x-requested-with")})
         route.fulfill(status=r.status_code, body=r.content, content_type=r.headers.get("content-type", ""))
 
-    with sync_api.sync_playwright() as p:
-        b = None
-        for channel in ("chrome", "msedge", None):                    # el Chromium de Playwright no lleva H.264
-            try:
-                b = p.chromium.launch(**({"channel": channel} if channel else {}))
-                break
-            except Exception:  # noqa: BLE001
-                continue
-        if b is None:
-            pytest.skip("sin navegador para Playwright")
+    with chromium("chrome", "msedge", None) as b:                     # el Chromium de Playwright no lleva H.264
         page = b.new_page(viewport={"width": 1200, "height": 760})
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
@@ -541,24 +531,18 @@ def test_video_and_share_dialogs(tmp_path, monkeypatch):
         page.click("#lStop")
         page.wait_for_selector("#lOff:visible")
         assert plain.get(shared).status_code == 410
-        b.close()
     assert not errors
 
 
-def test_dj_and_crowd_views_only_turn_the_camera(client):
+def test_dj_and_crowd_views_only_turn_the_camera(client, chromium):
     """«Ver como DJ» / «Ver como espectador»: los ojos no se mueven del sitio, solo gira la mirada."""
-    sync_api = pytest.importorskip("playwright.sync_api")
 
     def relay(route):
         req = route.request
         r = client.request(req.method, req.url.replace("http://mix.test", ""), content=req.post_data_buffer)
         route.fulfill(status=r.status_code, body=r.content, content_type=r.headers.get("content-type", ""))
 
-    with sync_api.sync_playwright() as p:
-        try:
-            b = p.chromium.launch()
-        except Exception as exc:  # noqa: BLE001 - sin Chromium instalado
-            pytest.skip(f"sin Chromium para Playwright: {exc}")
+    with chromium() as b:
         page = b.new_page()
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
@@ -602,7 +586,6 @@ def test_dj_and_crowd_views_only_turn_the_camera(client):
         page.wait_for_function("n => window.mixlightStage.getLayout().strips[0].length_cm === n", arg=json.loads(before)["strips"][0]["length_cm"])
         assert page.evaluate(layout) == before
         assert not errors
-        b.close()
 
 
 def test_every_strip_of_the_example_stages_lights_up():
@@ -675,9 +658,8 @@ def test_example_stages_fit_the_limits():
     assert {"house", "pumpkin", "tomb", "ghost", "skeleton", "deadtree", "cobweb", "cauldron"} <= set(kinds["example_halloween.json"])
 
 
-def test_phones_load_the_light_models(tmp_path):
+def test_phones_load_the_light_models(tmp_path, chromium):
     """Los modelos detallados solo se bajan en el ordenador; en el móvil, los ligeros de siempre."""
-    sync_api = pytest.importorskip("playwright.sync_api")
     import http.server
     import threading
     web = ROOT / "src" / "rkbx_lights" / "web"
@@ -709,11 +691,7 @@ def test_phones_load_the_light_models(tmp_path):
       await new Promise((r) => setTimeout(r, 300));
       s.dispose(); return true; }"""
     try:
-        with sync_api.sync_playwright() as p:
-            try:
-                b = p.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
-            except Exception:
-                pytest.skip("sin navegador para Playwright")
+        with chromium() as b:
             got = {}
             for name, opts in (("pc", {"viewport": {"width": 1280, "height": 800}}),
                                ("movil", {"viewport": {"width": 390, "height": 664}, "is_mobile": True, "has_touch": True})):
@@ -725,7 +703,6 @@ def test_phones_load_the_light_models(tmp_path):
                 assert page.evaluate(draw) and not errors, errors
                 got[name] = {f for f in files if f.endswith("-hd.js")}
                 page.close()
-            b.close()
     finally:
         srv.shutdown()
     assert got["movil"] == set()
@@ -746,20 +723,15 @@ def test_seasonal_scenery_is_known_everywhere():
         assert k in OBJECT_KINDS and f"{k}: [" in sizes and f"{k}: t(" in names, k
 
 
-def test_seasonal_stages_only_show_up_in_their_dates(client):
+def test_seasonal_stages_only_show_up_in_their_dates(client, chromium):
     """Navidad y Halloween: desde un mes antes; el resto del año ni salen ni se abren con ?stage=."""
-    sync_api = pytest.importorskip("playwright.sync_api")
 
     def relay(route):
         req = route.request
         r = client.request(req.method, req.url.replace("http://mix.test", ""), content=req.post_data_buffer)
         route.fulfill(status=r.status_code, body=r.content, content_type=r.headers.get("content-type", ""))
 
-    with sync_api.sync_playwright() as p:
-        try:
-            b = p.chromium.launch()
-        except Exception as exc:  # noqa: BLE001 - sin Chromium instalado
-            pytest.skip(f"sin Chromium para Playwright: {exc}")
+    with chromium() as b:
         errors = []
 
         def visit(day, url):
@@ -805,24 +777,18 @@ def test_seasonal_stages_only_show_up_in_their_dates(client):
             assert page.evaluate("window.mixlightStage.getLayout().stage.look === 'halloween'") is admin
         page = visit("2026-07-15", "/mixlight/vista-previa/?stage=navidad")
         page.wait_for_function("document.querySelector('#stages').value === 'navidad'")
-        b.close()
     assert not errors
 
 
-def test_pick_an_example_stage(client):
+def test_pick_an_example_stage(client, chromium):
     """Selector de la web: cambia de escenario, su botón vuelve al elegido y Vista previa lo recuerda."""
-    sync_api = pytest.importorskip("playwright.sync_api")
 
     def relay(route):
         req = route.request
         r = client.request(req.method, req.url.replace("http://mix.test", ""), content=req.post_data_buffer)
         route.fulfill(status=r.status_code, body=r.content, content_type=r.headers.get("content-type", ""))
 
-    with sync_api.sync_playwright() as p:
-        try:
-            b = p.chromium.launch()
-        except Exception as exc:  # noqa: BLE001 - sin Chromium instalado
-            pytest.skip(f"sin Chromium para Playwright: {exc}")
+    with chromium() as b:
         page = b.new_page()
         page.clock.set_fixed_time("2026-07-15T12:00:00")              # fuera de temporada: sin Navidad ni Halloween
         errors = []
@@ -850,24 +816,18 @@ def test_pick_an_example_stage(client):
         assert page.locator("#stages option").all_inner_texts() == ["Club", "Big club", "Rave", "Bedroom"]
         page.select_option("#stages", "club")
         page.wait_for_timeout(500)
-        b.close()
     assert not errors
 
 
-def test_design_from_an_empty_room_and_see_its_price(client):
+def test_design_from_an_empty_room_and_see_its_price(client, chromium):
     """Sala vacía (mesa y dos altavoces) → una tira → su precio, el mismo en la tienda → y vuelta sin perder nada."""
-    sync_api = pytest.importorskip("playwright.sync_api")
 
     def relay(route):
         req = route.request
         r = client.request(req.method, req.url.replace("http://mix.test", ""), content=req.post_data_buffer, headers=req.headers)
         route.fulfill(status=r.status_code, body=r.content, content_type=r.headers.get("content-type", ""))
 
-    with sync_api.sync_playwright() as p:
-        try:
-            b = p.chromium.launch()
-        except Exception as exc:  # noqa: BLE001 - sin Chromium instalado
-            pytest.skip(f"sin Chromium para Playwright: {exc}")
+    with chromium() as b:
         page = b.new_page(device_scale_factor=0.25)              # sin tarjeta gráfica, dibujar la sala entera tarda demasiado
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
@@ -952,7 +912,6 @@ def test_design_from_an_empty_room_and_see_its_price(client):
         assert page.evaluate("window.cuts") == [[True, 0, True], [False, 1, False]]
         assert got[:3] == [[], [True, 0, 0, got[1][3]], [True, 0, 6, got[2][3]]] and got[1][3] > 0
         assert got[3] == [False, 2, 0, 0]                                 # no hay sitio que llegue a las dos: no se mueve
-        b.close()
     assert not errors
 
 
@@ -1050,13 +1009,12 @@ def test_gear_checker_download(tmp_path):
     assert _clicks(c) == [("mixlight_check", "mixlight_ig", None, None)]
 
 
-def test_preview_controls_fit_on_a_phone(tmp_path):
+def test_preview_controls_fit_on_a_phone(tmp_path, chromium):
     """El play y la barra de tiempo se ven sin desplazar en el móvil, también con la barra del navegador (dvh)."""
     from tests.web.test_cloud import app_token, register, upload, H
     from rkbx_cloud.db import User
     from pathlib import Path
     web = Path(__file__).parents[2] / "src/rkbx_lights/web"
-    sync_api = pytest.importorskip("playwright.sync_api")
     for name in ("vista-previa", "escenario"):      # 100vh cuenta el alto SIN la barra de Chrome: tapa lo de abajo
         assert "height: 100vh; height: 100dvh;" in (web / f"{name}.html").read_text(encoding="utf-8")
     c = make_client(tmp_path)
@@ -1073,11 +1031,7 @@ def test_preview_controls_fit_on_a_phone(tmp_path):
         r = guest.request(req.method, req.url.replace("http://mix.test", ""), content=req.post_data_buffer)
         route.fulfill(status=r.status_code, body=r.content, content_type=r.headers.get("content-type", ""))
 
-    with sync_api.sync_playwright() as p:
-        try:
-            b = p.chromium.launch()
-        except Exception as exc:  # noqa: BLE001 - sin Chromium instalado
-            pytest.skip(f"sin Chromium para Playwright: {exc}")
+    with chromium() as b:
         page = b.new_page(viewport={"width": 390, "height": 664}, has_touch=True, is_mobile=True)
         page.route("**/*", relay)
         page.goto("http://mix.test/mixlight/vista-previa/")
@@ -1121,7 +1075,6 @@ def test_preview_controls_fit_on_a_phone(tmp_path):
                 now, k = page.evaluate("mixlightStage.eye"), math.radians(70) / box["height"]
                 assert abs(now["yaw"] - was["yaw"] - dx * k) < 0.06 and abs(now["pitch"] - was["pitch"] - dy * k) < 0.06, (pov, dx, dy, was, now)
                 assert page.evaluate("scrollY") == top
-        b.close()
 
 
 def test_supported_versions_open_below_and_do_not_leave_the_page():

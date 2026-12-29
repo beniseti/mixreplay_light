@@ -157,14 +157,9 @@ def test_server_gives_the_clip_and_the_scripts(server):
         assert e.value.code == code, bad
 
 
-def test_summary_opens_put_together_and_can_be_changed(server):
+def test_summary_opens_put_together_and_can_be_changed(server, chromium):
     pytest.importorskip("soundfile")
-    sync = pytest.importorskip("playwright.sync_api")
-    with sync.sync_playwright() as p:
-        try:
-            b = p.chromium.launch()
-        except Exception:  # noqa: BLE001
-            pytest.skip("sin navegador")
+    with chromium() as b:
         page = b.new_page(viewport={"width": 1366, "height": 768})
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
@@ -185,4 +180,3 @@ def test_summary_opens_put_together_and_can_be_changed(server):
         page.click("#sumClose")
         assert not page.is_visible("#sumDlg") and page.is_visible("#sumOpen")
         assert not errors
-        b.close()

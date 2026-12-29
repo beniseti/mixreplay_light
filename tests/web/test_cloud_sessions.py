@@ -69,8 +69,7 @@ def test_list_says_which_are_shared(web):
     assert not any(x["shared"] for x in c.get("/api/v1/sessions").json()["sessions"])
 
 
-def test_in_the_browser(web):
-    sync_api = pytest.importorskip("playwright.sync_api")
+def test_in_the_browser(web, chromium):
     uvicorn = pytest.importorskip("uvicorn")
     app, c = web
     srv = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="error"))
@@ -80,11 +79,7 @@ def test_in_the_browser(web):
     url = "http://127.0.0.1:%d" % srv.servers[0].sockets[0].getsockname()[1]
     errors = []
     try:
-        with sync_api.sync_playwright() as p:
-            try:
-                b = p.chromium.launch()
-            except Exception as exc:  # noqa: BLE001 - sin Chromium instalado
-                pytest.skip(f"sin Chromium para Playwright: {exc}")
+        with chromium() as b:
 
             def visit(path, width=1280, height=900, cookies=True, **kw):
                 ctx = b.new_context(viewport={"width": width, "height": height}, locale="es-ES", **kw)
@@ -171,7 +166,6 @@ def test_in_the_browser(web):
             assert q.get_attribute("a.brand", "href").endswith("/?web=1")  # a él, el logo sí le lleva a la portada
             q.click("nav.menu-top a:text('Mis sesiones')")
             q.wait_for_selector(".ses")
-            b.close()
     finally:
         srv.should_exit = True
     assert not errors, errors

@@ -13,6 +13,7 @@ pytest.importorskip("fastapi")
 from rkbx_cloud import mail, mixlight, mixlight_stages  # noqa: E402
 from rkbx_cloud.db import SharedStage, User  # noqa: E402
 from test_mixlight_web import CSRF, login, make_client  # noqa: E402
+from tests.limits import frames  # noqa: E402
 
 API = "/mixlight/api/stages"
 JPEG = b"\xff\xd8\xff\xe0" + b"x" * 200
@@ -153,9 +154,8 @@ def test_deleted_with_the_account(client, tmp_path):
     assert not list((tmp_path / "files").rglob("*.jpg"))
 
 
-def test_buttons_in_the_browser(client):
+def test_buttons_in_the_browser(client, chromium):
     """Reiniciar; guardar sin cuenta conserva lo hecho al volver; el enlace guardado se abre con todo."""
-    sync_api = pytest.importorskip("playwright.sync_api")
 
     def relay(route):
         req = route.request
@@ -163,11 +163,7 @@ def test_buttons_in_the_browser(client):
         r = client.request(req.method, req.url.replace("http://mix.test", ""), content=req.post_data_buffer, headers=headers)
         route.fulfill(status=r.status_code, body=r.content, headers={"content-type": r.headers.get("content-type", "")})
 
-    with sync_api.sync_playwright() as p:
-        try:
-            b = p.chromium.launch()
-        except Exception as exc:  # noqa: BLE001 - sin Chromium instalado
-            pytest.skip(f"sin Chromium para Playwright: {exc}")
+    with chromium() as b:
         page = b.new_page(viewport={"width": 1280, "height": 860})
         errors, asked = [], []
         page.on("pageerror", lambda e: errors.append(str(e)))
@@ -219,6 +215,7 @@ def test_buttons_in_the_browser(client):
         x, y = x + box["x"], y + box["y"]
 
         def drag(dx, dy):
+            frames(page)
             page.mouse.move(x, y)
             page.mouse.down()
             page.mouse.move(x + dx, y + dy, steps=3)
@@ -343,13 +340,11 @@ def test_buttons_in_the_browser(client):
         page.goto("http://mix.test/mixlight/escenario/?s=000000000000")
         ready()
         assert lay()["strips"] and "ya no existe" in page.inner_text("#ml-toast")
-        b.close()
     assert not errors
 
 
-def test_zigzag_and_hooks_in_the_browser(client, tmp_path):
+def test_zigzag_and_hooks_in_the_browser(client, tmp_path, chromium):
     """Zigzag y ganchos: del Configurador a la tienda, con las mismas medidas y lo que se añade al precio."""
-    sync_api = pytest.importorskip("playwright.sync_api")
 
     def relay(route):
         req = route.request
@@ -357,11 +352,7 @@ def test_zigzag_and_hooks_in_the_browser(client, tmp_path):
         r = client.request(req.method, req.url.replace("http://mix.test", ""), content=req.post_data_buffer, headers=headers)
         route.fulfill(status=r.status_code, body=r.content, headers={"content-type": r.headers.get("content-type", "")})
 
-    with sync_api.sync_playwright() as p:
-        try:
-            b = p.chromium.launch()
-        except Exception as exc:  # noqa: BLE001 - sin Chromium instalado
-            pytest.skip(f"sin Chromium para Playwright: {exc}")
+    with chromium() as b:
         page = b.new_page(viewport={"width": 1280, "height": 860})
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
@@ -407,4 +398,3 @@ def test_zigzag_and_hooks_in_the_browser(client, tmp_path):
         page.select_option('[data-i="3"] [data-piece="0"]', "90")
         assert "15 cm" in page.inner_text('[data-i="3"] .pieces li:first-child')
         assert not errors
-        b.close()

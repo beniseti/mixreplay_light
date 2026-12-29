@@ -10,6 +10,7 @@ import pytest
 
 from rkbx_practice.config import AppConfig
 from rkbx_lights.config import ensure_config
+from tests.limits import frames
 
 WEB = Path(__file__).resolve().parents[2] / "src" / "rkbx_lights" / "web"
 
@@ -298,15 +299,9 @@ def test_every_page_text_has_english_translation():
 
 # --- en un navegador de verdad (Playwright, si está) -------------------------------------------
 @pytest.fixture
-def browser():
-    sync_api = pytest.importorskip("playwright.sync_api")
-    try:
-        with sync_api.sync_playwright() as p:
-            b = p.chromium.launch()
-            yield b
-            b.close()
-    except Exception as exc:  # noqa: BLE001 - sin Chromium instalado
-        pytest.skip(f"sin Chromium para Playwright: {exc}")
+def browser(chromium):
+    with chromium() as b:
+        yield b
 
 
 def _open(browser, url):
@@ -333,6 +328,7 @@ def test_escenario_page_in_browser(browser, server):
     assert any(c.fx == "wave" for c in server.test_sender.sent)
     # elegir la tira 1 (centro de la sala) y hacerla vertical
     box = page.locator("#view").bounding_box()
+    frames(page)
     page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] * 0.27)
     page.wait_for_timeout(200)
     assert page.evaluate("window.mixlightStage.selection()") == [["strip", 0]]

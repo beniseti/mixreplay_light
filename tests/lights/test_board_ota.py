@@ -196,40 +196,32 @@ def test_the_board_that_makes_the_wifi_goes_last(board, tmp_path, monkeypatch, c
     assert "Placas: bbbbbb, aaaaaa" in capsys.readouterr().out
 
 
-def test_the_page_of_the_board_updates_it(board, tmp_path):
-    sync_api = pytest.importorskip("playwright.sync_api")
+def test_the_page_of_the_board_updates_it(board, tmp_path, chromium):
     path = make_firmware(tmp_path / "firmware.bin")
     good, bad, off = board(), board(works=False), board(password=None)
-    try:
-        with sync_api.sync_playwright() as p:
-            browser = p.chromium.launch()
-            tab = browser.new_page()
-            errors = []
-            tab.on("pageerror", lambda e: errors.append(str(e)))
+    with chromium() as browser:
+        tab = browser.new_page()
+        errors = []
+        tab.on("pageerror", lambda e: errors.append(str(e)))
 
-            def update(b, file, password):
-                tab.goto(f"http://127.0.0.1:{b.port}/")
-                tab.click("[data-tab=conf]")
-                tab.set_input_files("#otafile", str(file))
-                tab.fill("#otapass", password)
-                tab.click("#otago")
-                tab.wait_for_function("/^[✓✗]/.test(document.getElementById('otast').textContent)", timeout=20000)
-                return tab.text_content("#otast")
-
-            for n in (0, 1, 55, 56, 63, 64, 119, 120, 1000):          # el SHA-256 escrito a mano en la página
-                data = bytes(i * 7 % 256 for i in range(n))
-                assert tab.goto(f"http://127.0.0.1:{good.port}/") and tab.evaluate(
-                    "d => hex(sha256(new Uint8Array(d)))", list(data)) == hashlib.sha256(data).hexdigest()
-            assert "incorrecta" in update(good, path, "otra-clave-9") and good.received is None
-            assert "no es el programa" in update(good, make_firmware(tmp_path / "x.bin", marker=b"nada"), PASSWORD)
-            assert "Actualizada" in update(good, path, PASSWORD) and good.received == path.read_bytes()
-            assert "de antes" in update(bad, path, PASSWORD)
-            tab.goto(f"http://127.0.0.1:{off.port}/")
+        def update(b, file, password):
+            tab.goto(f"http://127.0.0.1:{b.port}/")
             tab.click("[data-tab=conf]")
-            tab.wait_for_selector("#otaoff", state="visible")
-            assert not tab.is_visible("#ota") and not errors
-            browser.close()
-    except sync_api.Error as e:
-        if "Executable doesn't exist" in str(e):
-            pytest.skip("sin navegador de Playwright")
-        raise
+            tab.set_input_files("#otafile", str(file))
+            tab.fill("#otapass", password)
+            tab.click("#otago")
+            tab.wait_for_function("/^[✓✗]/.test(document.getElementById('otast').textContent)", timeout=20000)
+            return tab.text_content("#otast")
+
+        for n in (0, 1, 55, 56, 63, 64, 119, 120, 1000):          # el SHA-256 escrito a mano en la página
+            data = bytes(i * 7 % 256 for i in range(n))
+            assert tab.goto(f"http://127.0.0.1:{good.port}/") and tab.evaluate(
+                "d => hex(sha256(new Uint8Array(d)))", list(data)) == hashlib.sha256(data).hexdigest()
+        assert "incorrecta" in update(good, path, "otra-clave-9") and good.received is None
+        assert "no es el programa" in update(good, make_firmware(tmp_path / "x.bin", marker=b"nada"), PASSWORD)
+        assert "Actualizada" in update(good, path, PASSWORD) and good.received == path.read_bytes()
+        assert "de antes" in update(bad, path, PASSWORD)
+        tab.goto(f"http://127.0.0.1:{off.port}/")
+        tab.click("[data-tab=conf]")
+        tab.wait_for_selector("#otaoff", state="visible")
+        assert not tab.is_visible("#ota") and not errors

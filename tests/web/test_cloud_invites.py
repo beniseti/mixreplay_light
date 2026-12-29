@@ -221,9 +221,8 @@ def test_an_old_database_loses_the_code(tmp_path):
     assert "code" not in {x["name"] for x in inspect(e).get_columns("academies")} and inspect(e).has_table("academy_invites")
 
 
-def test_in_a_browser(web, box, monkeypatch):
+def test_in_a_browser(web, box, monkeypatch, chromium):
     """El profesor añade a dos alumnos; una se registra desde el móvil y el otro, que ya tenía cuenta, entra con ella."""
-    sync_api = pytest.importorskip("playwright.sync_api")
     uvicorn = pytest.importorskip("uvicorn")
     import threading
     import time
@@ -236,11 +235,7 @@ def test_in_a_browser(web, box, monkeypatch):
     url = "http://127.0.0.1:%d" % srv.servers[0].sockets[0].getsockname()[1]
     errors = []
     try:
-        with sync_api.sync_playwright() as p:
-            try:
-                b = p.chromium.launch()
-            except Exception as exc:  # noqa: BLE001 - sin Chromium instalado
-                pytest.skip(f"sin Chromium para Playwright: {exc}")
+        with chromium() as b:
 
             def visit(path, client=None, width=1280):
                 ctx = b.new_context(viewport={"width": width, "height": 800}, locale="es-ES")
@@ -291,7 +286,6 @@ def test_in_a_browser(web, box, monkeypatch):
             boss.reload()
             boss.wait_for_selector("#members tr >> nth=1")
             assert not boss.is_visible("#invitesBox")
-            b.close()
     finally:
         srv.should_exit = True
     assert not errors, errors

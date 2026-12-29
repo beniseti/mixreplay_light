@@ -363,6 +363,9 @@ pytest
 Funcionan sin Rekordbox y en cualquier sistema. Los que necesitan algo que falta (`fastapi` y `playwright` para la web,
 PySide6 para la ventana) **se saltan sin fallar**: mira los «skipped» antes de darlo todo por probado.
 
+Van con prioridad baja y usan como mucho el 35 % del procesador (`tests/limits.py`). Para cambiarlo, la variable
+`RKBX_TEST_CPU` con el porcentaje (0 = sin límite). Para pasar solo una parte: `pytest tests/web/test_mixlight_shop.py`.
+
 ## Garantías de seguridad
 
 - Nunca se escribe en `master.db` ni en ningún archivo de Rekordbox: se lee una
