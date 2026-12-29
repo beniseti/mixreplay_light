@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (QInputDialog, QAbstractItemView, QApplication, QC
                                QPlainTextEdit, QProgressBar, QPushButton, QSizePolicy, QSplitter, QTabWidget,
                                QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
-from . import collector, neon, theme
+from . import collector, neon, pending_lessons, theme
 from .i18n import LANGUAGES, language, set_language, tr
 from ..branding import APP_NAME, APP_VERSION, ICON_FILE, is_mixlight
 from ..app import PracticeController
@@ -1088,6 +1088,12 @@ class MainWindow(QMainWindow):
         self.update_btn.setCursor(Qt.PointingHandCursor)
         self.update_btn.hide()
         hl.addWidget(self.update_btn)
+        self.lessons_btn = QPushButton("")                      # entregas de la academia sin hacer
+        self.lessons_btn.setProperty("role", "chip")
+        self.lessons_btn.setCursor(Qt.PointingHandCursor)
+        self.lessons_btn.clicked.connect(lambda: pending_lessons.show(self))
+        self.lessons_btn.hide()
+        hl.addWidget(self.lessons_btn)
         self.account_btn = QPushButton("")
         self.account_btn.setProperty("role", "chip")
         self.account_btn.setCursor(Qt.PointingHandCursor)
@@ -1279,6 +1285,10 @@ class MainWindow(QMainWindow):
         """Cuenta comprobada al abrir (ok) o sin conexión (offline): chip de la cabecera."""
         self.account_state = state
         self._update_admin_menu()
+        rows = [] if is_mixlight() else pending_lessons.pending(state)
+        if rows:
+            self.lessons_btn.setText(pending_lessons.button_text(rows))
+        self.lessons_btn.setVisible(bool(rows))
         if state is None:
             self.account_btn.hide()
             return
@@ -1617,8 +1627,15 @@ def open_main_window(cfg: AppConfig, library: InMemoryLibrary, ctl: PracticeCont
     ctl.start_live(bridge)
     win.show()
     from .setup_check import should_offer
-    if should_offer(cfg):
-        win.updater.unless_found(win.show_setup_check)
+    setup, lessons = should_offer(cfg), not is_mixlight() and bool(pending_lessons.pending(account_state))
+
+    def welcome() -> None:
+        if setup:
+            win.show_setup_check()
+        if lessons:
+            pending_lessons.show(win)
+    if setup or lessons:
+        win.updater.unless_found(welcome)
     return win
 
 

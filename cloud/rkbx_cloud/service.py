@@ -95,6 +95,7 @@ def account_info(s: Settings, db: Session, user: User) -> dict:
     since = aware(user.over_limit_since)
     sub = own_subscription(user)
     from .academies import is_live, membership
+    from .lessons import pending
     academy = membership(db, user)
     return {
         "user_id": user.id,
@@ -115,6 +116,7 @@ def account_info(s: Settings, db: Session, user: User) -> dict:
         "is_calibrator": bool(user.is_calibrator),
         "profile": user.profile,
         "academy": {"name": academy[1].name, "role": academy[0].role, "active": is_live(academy[1])} if academy else None,
+        "pending_lessons": pending(db, user),
         "promo": None if user.promo_until is None or aware(user.promo_until) <= utcnow() else {
             "plan": user.promo_plan, "until": aware(user.promo_until).isoformat()},
         "can_calibrate": True,                    # abierto a todos (decisión del usuario, 13 dic. 2026)

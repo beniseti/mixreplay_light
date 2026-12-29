@@ -365,6 +365,16 @@ def student_overview(db: Session, me: AcademyMember, a: Academy) -> dict:
                           "duration_s": cs.duration_s} for cs in own]}
 
 
+def pending(db: Session, user: User) -> list[dict]:
+    """Lecciones que un alumno tiene sin entregar (la app las avisa al abrirse), la que antes vence primero."""
+    found = academies.membership(db, user)
+    if found is None or found[0].role != "student" or not academies.is_live(found[1]):
+        return []
+    rows = [{"id": x["id"], "title": x["title"], "due": x["due"]}
+            for x in student_overview(db, *found)["lessons"] if not x["submission"]]
+    return sorted(rows, key=lambda x: x["due"] or "9999")
+
+
 # ------------------------------------------------------------------ cambios
 def _set_students(db: Session, a: Academy, course: AcademyCourse, ids) -> None:
     ids = {str(x) for x in ids} if isinstance(ids, list) else set()

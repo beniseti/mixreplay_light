@@ -385,3 +385,15 @@ def test_the_pages_work_in_a_browser(school, chromium):
     finally:
         srv.should_exit = True
     assert not errors, errors
+
+
+def test_the_app_is_told_what_is_still_to_hand_in(school):
+    later, soon = school.lesson(title="Con calma"), school.lesson(title="Ya", due="2026-01-15")
+    school.lesson("Avanzado")                                                                          # de otro curso
+    marta = school.people["Marta"]
+    pending = lambda: marta.get("/api/v1/me").json()["pending_lessons"]  # noqa: E731
+    assert [x["id"] for x in pending()] == [soon, later]                                               # antes, la que vence
+    assert pending()[0] == {"id": soon, "title": "Ya", "due": "2026-01-15"}
+    school.hand_in("Marta", soon)
+    assert [x["id"] for x in pending()] == [later]
+    assert school.owner.get("/api/v1/me").json()["pending_lessons"] == []                              # el profesor no entrega

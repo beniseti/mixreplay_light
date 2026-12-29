@@ -23,6 +23,7 @@
   .handin select { flex: 1 1 260px; width: auto; max-width: 460px; min-height: 36px; }
   .handin .hint { flex-basis: 100%; }
   .good { color: var(--ok); }
+  .todo { display: inline-block; color: var(--warn); border: 1px solid currentColor; border-radius: 6px; padding: 1px 8px; font-weight: 500; }
   @media (max-width: 800px) { .cols { grid-template-columns: minmax(0, 1fr); } }
 </style>
 </head>
@@ -129,7 +130,7 @@ function lesson(l) {
   const who = l.peers ? "La oirán tu profesor y tus compañeros, con tu nombre." : "La oirá tu profesor y, si lo permite, también tus compañeros, con tu nombre.";
   return `<section class="card lesson" id="leccion-${l.id}" data-lesson="${l.id}">
     <div><h3>${esc(l.title)}</h3><p class="muted">${[l.course_name && esc(l.course_name), l.due ? `Entrega: ${esc(fmtDay(l.due))}` : "Sin fecha de entrega"].filter(Boolean).join(" · ")}
-      · ${s ? '<span class="good">Entregada</span>' : late ? '<span class="warn">Fuera de plazo, aún puedes entregar</span>' : "Sin entregar"}</p></div>
+      · ${s ? '<span class="good">Entregada</span>' : late ? '<span class="todo">Fuera de plazo, aún puedes entregar</span>' : '<span class="todo">Sin entregar</span>'}</p></div>
     ${l.text ? `<p class="instructions">${esc(l.text)}</p>` : ""}
     ${l.songs.length ? `<div><p style="font-weight:500;margin-bottom:6px">Canciones que hay que usar</p><ul class="songs">${songsHtml(l.songs)}</ul></div>` : ""}
     ${s ? `<div class="handin"><span>${esc(s.name)} <span class="muted">· ${esc(fmtDate(s.at))}</span></span>

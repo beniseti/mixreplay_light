@@ -43,7 +43,7 @@
  "`Entrega: ${esc(fmtDay(l.due))}` : \"Sin fecha de entrega\"": "`Due ${esc(fmtDay(l.due))}` : \"No due date\"",
  ">Entregada<": ">Handed in<",
  ">Fuera de plazo, aún puedes entregar<": ">Past the due date, you can still hand in<",
- "\"Sin entregar\"": "\"Not handed in\"",
+ ">Sin entregar<": ">Not handed in<",
  ">Canciones que hay que usar<": ">Songs to use<",
  "`Escuchar con sus notas (${s.notes})` : \"Escuchar\"": "`Listen with their notes (${s.notes})` : \"Listen\"",
  ">Cambiar<": ">Change<",
