@@ -11,7 +11,7 @@
  },
  "controllers": [
   {
-   "name": "Placa 1",
+   "name": "Controlador 1",
    "x": 0.5,
    "y": 0.04
   }

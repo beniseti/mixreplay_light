@@ -281,6 +281,7 @@ import { createStage } from "../static/stage3d.js";
 import { stageSize, ZIGZAG_CM, ZIGZAG_RUN } from "../static/fx.js";
 import * as LY from "../static/layout.js";
 import { isFixed, sceneryHeight } from "../static/scenery.js";
+import { boardName } from "../static/i18n.js";
 import { saveDraft, setupShare, takeDraft } from "../static/share-stage.js";
 
 const $ = (id) => document.getElementById(id);
@@ -306,6 +307,10 @@ let L = draft ? LY.fillDefaults(draft.layout) : LY.clone(original);
 let dirty = false;
 let changed = !!draft;                   // en la web: hay algo hecho que se perdería
 
+// En la web es un controlador, como en la tienda; en el PC, la placa de «Mis tiras».
+const newBoardName = (n) => local ? t("Placa {n}", { n }) : t("Controlador {n}", { n });
+const percent = (v) => v.toLocaleString(document.documentElement.lang || "es", { style: "percent" });
+const degrees = (v) => (Math.round((v || 0) * 10) / 10).toLocaleString(document.documentElement.lang || "es");
 const SHAPES = [["line", "━", "Recta"], ["arc", "◠", "Arco"], ["circle", "◯", "Círculo"], ["corner", "┗", "Esquina en L"],
                 ["rect", "▭", "Rectángulo"], ["vline", "┃", "Vertical"], ["zigzag", "∿", "Zigzag"], ["text", "A", "Texto"]];
 SHAPES.forEach(([k, icon, name]) => {
@@ -326,8 +331,9 @@ const stage = createStage($("view"), L, {
     const [k, i] = stage.focus(), it = (k === "strip" ? L.strips : L.objects)[i];
     if (lift && it) readout(t("Altura {m} m", { m: meters(it.z || 0) }));
   },
-  onZoom: (z) => { $("zoomLabel").textContent = `${Math.round(z * 100)} %`; },
+  onZoom: (z) => { $("zoomLabel").textContent = percent(z); },
 });
+$("zoomLabel").textContent = percent(1);
 stage.partColors();
 if (!local) LY.EXAMPLE_STAGES.forEach(([id, name]) => {
   const b = document.createElement("button");
@@ -391,7 +397,7 @@ async function restart() {
 $("reset").onclick = () => {
   if (!canLose()) return;
   opening++;
-  L = { stage: L.stage, controllers: [{ name: t("Placa {n}", { n: 1 }), x: 0.5, y: 0.04 }], strips: [], objects: L.objects };
+  L = { stage: L.stage, controllers: [{ name: newBoardName(1), x: 0.5, y: 0.04 }], strips: [], objects: L.objects };
   shared = saved = null;                     // lo que se guarde ahora es otro escenario
   history.replaceState(null, "", location.pathname);
   showShared();
@@ -464,7 +470,7 @@ function addStrip(shape = "line") {
   const newBoard = () => {
     if (L.controllers.length >= LY.MAX_BOARDS) return -1;
     const n = L.controllers.length;
-    L.controllers.push({ name: t("Placa {n}", { n: n + 1 }), ...boardSpot(n) });
+    L.controllers.push({ name: newBoardName(n + 1), ...boardSpot(n) });
     return n;
   };
   if (board < 0) board = newBoard();
@@ -529,12 +535,12 @@ function showPanel() {
     $("selHint").textContent = t("Pulsa «＋ Tira» o una forma para poner tu primera tira. Luego arrástrala a su sitio.");
   } else if (!sel.length && !isStrip) {
     $("selTitle").textContent = t("Nada elegido");
-    $("selHint").textContent = t("Toca una tira, una placa, la cabina o un altavoz.");
+    $("selHint").textContent = local ? t("Toca una tira, una placa, la cabina o un altavoz.") : t("Toca una tira, un controlador, la cabina o un altavoz.");
   } else if (sel.length > 1) {
     $("selTitle").textContent = t("{n} elegidos", { n: sel.length });
     $("selHint").textContent = "";
   } else if (sel.length === 1 && sel[0][0] === "board") {
-    $("selTitle").textContent = (L.controllers[sel[0][1]] || {}).name || t("Placa {n}", { n: sel[0][1] + 1 });
+    $("selTitle").textContent = boardName((L.controllers[sel[0][1]] || {}).name) || newBoardName(sel[0][1] + 1);
     $("selHint").textContent = local ? t("Se cambia en «Mis tiras»") : t("Ponla cerca de sus tiras. Con Mayús y arrastrando sube a la pared o al techo.");
   } else {
     $("selTitle").textContent = isObj ? objectName(L.objects[fi].kind) : t("Tira {n}", { n: fi + 1 });
@@ -543,9 +549,9 @@ function showPanel() {
   $("rotBox").hidden = !hasFocus && !sel.length;
   if (isStrip) {
     const s = L.strips[fi];
-    $("angleInfo").textContent = t("Girada {deg}°", { deg: Math.round((s.angle || 0) * 10) / 10 });
+    $("angleInfo").textContent = t("Girada {deg}°", { deg: degrees(s.angle) });
     const b = L.controllers[s.controller || 0] || {};
-    const board = b.name || t("Placa {n}", { n: (s.controller || 0) + 1 });      // el pin, solo en el PC
+    const board = boardName(b.name) || newBoardName((s.controller || 0) + 1);      // el pin, solo en el PC
     $("boardInfo").textContent = local ? t("Conectada a {board} · pin {pin}", { board, pin: s.pin ?? "?" }) : t("Conectada a {board}", { board });
     const lim = cableLimit(), wire = LY.needM(L, fi, lim), far = wire > lim.max_m + 1e-9, m = (v) => v.toLocaleString(document.documentElement.lang || "es");
     $("cableInfo").textContent = far ? t("Necesita {m} m de cable y el máximo es {max} m", { m: m(wire), max: m(lim.max_m) }) : t("{m} m de cable (máximo {max} m)", { m: m(wire), max: m(lim.max_m) });
@@ -575,10 +581,10 @@ function showPanel() {
     $("gapField").hidden = $("partsInfo").hidden = isText || parts <= 1;
     $("gap").value = gap;
     $("partsInfo").textContent = t(gap ? "{n} partes de {cm} cm · {total} cm con los cables" : "{n} partes de {cm} cm",
-                                   { n: parts, cm: Math.round(lit / parts * 10) / 10, total: Math.round(lit + gap * (parts - 1)) });
+                                   { n: parts, cm: (Math.round(lit / parts * 10) / 10).toLocaleString(document.documentElement.lang || "es"), total: Math.round(lit + gap * (parts - 1)) });
   } else if (isObj) {
     const o = L.objects[fi], [w, d] = LY.objectSize(o);
-    $("angleInfo").textContent = t("Girada {deg}°", { deg: Math.round((o.angle || 0) * 10) / 10 });
+    $("angleInfo").textContent = t("Girada {deg}°", { deg: degrees(o.angle) });
     $("objW").value = w; $("objD").value = d;
   } else $("angleInfo").textContent = "";
 }
@@ -685,7 +691,7 @@ function rotateKey(deg) {
   if (!n && (stage.selection().length || focusStrip() === null)) return;
   stage.rotateSelection(deg);
   const [k, i] = stage.focus(), it = (k === "strip" ? L.strips : L.objects)[i];
-  if (it) readout(t("Girada {deg}°", { deg: Math.round((it.angle || 0) * 10) / 10 }));
+  if (it) readout(t("Girada {deg}°", { deg: degrees(it.angle) }));
 }
 function scaleKey(dir) {
   const sel = stage.selection(), f = dir > 0 ? 1.1 : 1 / 1.1;

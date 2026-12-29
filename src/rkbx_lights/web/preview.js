@@ -61,6 +61,10 @@ const EN = {
 };
 let LANG = "es";
 const t = (s) => (LANG === "en" && EN[s]) || s;
+function when(iso) {                       // « · 15 dic 2026, 17:26», en la hora de quien mira
+  const d = new Date(iso || "");
+  return isNaN(d) ? "" : " · " + d.toLocaleString(LANG === "en" ? "en-GB" : "es-ES", { dateStyle: "medium", timeStyle: "short" });
+}
 // Efecto básico mientras manda un tema sin efectos guardados (como `lights.fallback` de la app).
 const FALLBACK = { fx: "wave", params: { color: "azul", color2: "morado", beats: 4 } };
 const BG = new Set(["color", "off", "pulse", "breathe", "alternate", "chase", "wave", "twinkle", "melody", "kicks"]);
@@ -241,7 +245,7 @@ function step() {
   $("#decks").replaceChildren(...(P.data.own ? [] : decks).map((d) => {
     const s = document.createElement("span");
     if (lead && d.n === lead.n) s.className = "lead";
-    s.innerHTML = `<b>${t("deck")} ${d.n}</b> ${d.load ? (d.load.title || "").replace(/</g, "&lt;") : "—"} · fader ${Math.round(d.fader * 100)} %${d.playing ? "" : " · " + t("parado")}`;
+    s.innerHTML = `<b>${t("deck")} ${d.n}</b> ${d.load ? (d.load.title || "").replace(/</g, "&lt;") : "—"} · fader ${d.fader.toLocaleString(LANG, { style: "percent" })}${d.playing ? "" : " · " + t("parado")}`;
     return s;
   }));
   drawScrub(tnow);
@@ -394,7 +398,7 @@ async function init() {
   const sel = $("#sessions");
   for (const s of list) {
     const o = document.createElement("option"); o.value = s.id;
-    o.textContent = s.id === "demo" ? t("Sesión de ejemplo") : s.own ? s.title : `${s.title} · ${(s.started_at || "").slice(0, 16).replace("T", " ")}${s.has_audio ? "" : " · " + t("sin audio")}`;
+    o.textContent = s.id === "demo" ? t("Sesión de ejemplo") : s.own ? s.title : `${s.title}${when(s.started_at)}${s.has_audio ? "" : " · " + t("sin audio")}`;
     sel.append(o);
   }
   sel.addEventListener("change", () => openSession(sel.value));

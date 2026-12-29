@@ -504,8 +504,12 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
                           tr("Hemos recibido una solicitud de retirada (referencia {ref}) sobre tu sesión del {date}. "
                              "Mientras la revisamos, sus enlaces compartidos quedan anulados; tú sigues viéndola en "
                              "tu cuenta.\n\nSi crees que es un error, responde a {support} con la referencia.",
-                             ref=ref, date=(cs.started_at or "")[:10], support=s.support_email))
+                             ref=ref, date=_day(cs), support=s.support_email))
             return {"ok": True, "ref": ref, "blocked": cs is not None}
+
+    def _day(cs: CloudSession) -> str:
+        """Fecha de la sesión como se lee en los dos idiomas de la web: día/mes/año."""
+        return "/".join(reversed((cs.started_at or "")[:10].split("-")))
 
     def require_admin(request: Request, db) -> User:
         user = auth(request, db)
@@ -530,7 +534,8 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
 
     @app.post("/api/v1/admin/takedowns/{req_id}")
     async def admin_takedown_action(request: Request, req_id: str):
-        """remove = borrar la sesión · restore = desbloquearla (los enlaces siguen anulados) · close = cerrar."""
+        """remove = borrar la sesión · restore = desbloquearla (los enlaces siguen anulados) · close = cerrar,
+        solo si no queda ninguna sesión bloqueada."""
         data = await body_json(request)
         action = data.get("action")
         if action not in ("remove", "restore", "close"):
@@ -546,14 +551,16 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
                 service.delete_session(s, db, store, owner, cs)
                 mail.send(s, owner.email, tr("Hemos retirado una de tus sesiones"),
                           tr("Tras revisar la solicitud de retirada {ref}, hemos borrado tu sesión del {date}.\n\n"
-                             "Dudas: {support}", ref=r.id[:8].upper(), date=(cs.started_at or "")[:10],
+                             "Dudas: {support}", ref=r.id[:8].upper(), date=_day(cs),
                              support=s.support_email))
             elif cs is not None and action == "restore":
                 cs.blocked_at = None
                 mail.send(s, cs.user.email, tr("Tu sesión vuelve a estar disponible"),
                           tr("Hemos revisado la solicitud de retirada {ref}: tu sesión del {date} vuelve a estar "
                              "disponible. Los enlaces que tenía siguen anulados; crea otros si los necesitas.",
-                             ref=r.id[:8].upper(), date=(cs.started_at or "")[:10]))
+                             ref=r.id[:8].upper(), date=_day(cs)))
+            elif cs is not None and cs.blocked_at is not None:         # cerrarla así la dejaría bloqueada para siempre
+                raise ServiceError(409, "La sesión sigue bloqueada: bórrala o restáurala")
             r.status = {"remove": "removed", "restore": "restored", "close": "dismissed"}[action]
             r.resolved_at = utcnow()
             db.commit()
@@ -781,7 +788,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
         db.commit()
         return mail.send(s, user.email, tr("Confirma tu cuenta de {brand}", brand=s.brand_name),
                          tr("Hola:\n\nPara activar tu cuenta de {brand} abre este enlace (caduca en {days} días):\n\n"
-                            "{link}\n\nHasta entonces puedes entrar en la web, pero no conectar la app, subir sesiones "
+                            "{link}\n\nHasta entonces puedes entrar en la web, pero no conectar la app, subir ni compartir sesiones "
                             "ni contratar un plan. Si no has creado tú la cuenta, ignora este correo: se borrará "
                             "sola.\n\nDudas: {support}",
                             brand=s.brand_name, days=s.unconfirmed_days, support=s.support_email,
@@ -801,7 +808,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
             row = db.scalar(select(AuthToken).where(
                 AuthToken.token_hash == token_hash(str(data.get("token") or "")), AuthToken.kind == "confirm"))
             if row is None or aware(row.expires_at) < utcnow():
-                raise ServiceError(400, "El enlace ha caducado")
+                raise ServiceError(400, "El enlace ha caducado o ya se ha usado.", code="link_expired")
             user = row.user
             if user.email_confirmed_at is None:
                 user.email_confirmed_at = utcnow()
@@ -922,8 +929,8 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
                 db.add(AuthToken(user_id=user.id, token_hash=token_hash(tok), kind="reset",
                                  expires_at=utcnow() + timedelta(hours=1)))
                 db.commit()
-                mail.send(s, email, tr("Restablecer la contraseña"),
-                          tr("Para elegir una contraseña nueva abre este enlace (caduca en 1 hora):\n\n{link}\n\n"
+                mail.send(s, email, tr("Restablecer la contraseña de {brand}", brand=s.brand_name),
+                          tr("Hola:\n\nPara elegir una contraseña nueva abre este enlace (caduca en 1 hora):\n\n{link}\n\n"
                             "Si no lo has pedido tú, ignora este correo.\n\nDudas: {support}",
                             support=s.support_email, link=f"{s.base_url}{i18n.url('/entrar')}?reset={tok}"))
         return {"ok": True}     # misma respuesta exista o no la cuenta
@@ -939,7 +946,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
             row = db.scalar(select(AuthToken).where(
                 AuthToken.token_hash == token_hash(str(data.get("token") or "")), AuthToken.kind == "reset"))
             if row is None or aware(row.expires_at) < utcnow():
-                raise ServiceError(400, "El enlace ha caducado")
+                raise ServiceError(400, "El enlace ha caducado o ya se ha usado.", code="link_expired")
             user = row.user
             user.password_hash = hash_password(new)
             if user.email_confirmed_at is None:      # el enlace llegó a su correo: queda confirmado
@@ -955,6 +962,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
         with Session_() as db:
             user = auth(request, db, required=False)
             return {"logged_in": user is not None, "is_admin": bool(user and user.is_admin),
+                    "academy": bool(user and academies.membership(db, user)),
                     "email_confirmed": bool(user and user.email_confirmed_at is not None)}
 
     @app.get("/api/v1/me")

@@ -10,7 +10,9 @@
  "Declaro de buena fe que el uso denunciado no está\n    autorizado por el titular de los derechos, su representante ni la ley.": "I declare in good faith that the reported use is not\n    authorised by the rights holder, their agent or the law.",
  "Declaro que los datos de esta solicitud son exactos y que soy\n    el titular de los derechos o estoy autorizado para actuar en su nombre.": "I declare that the information in this request is accurate and that I am\n    the rights holder or am authorised to act on their behalf.",
  ">Enviar solicitud<": ">Send request<",
- "También puedes escribir a soporte desde el pie de la web. Los datos de esta solicitud solo se usan\n  para tramitarla (ver la <a href=\"/privacidad\">política de privacidad</a>).": "You can also write to support from the website footer. The details in this request are only used\n  to process it (see the <a href=\"/privacidad\">privacy policy</a>).",
+ "También puedes escribir a <span": "You can also write to <span",
+ "[activa JavaScript para ver el correo]": "[enable JavaScript to see the address]",
+ "Los datos de esta solicitud solo se usan\n  para tramitarla (ver la <a href=\"/privacidad\">política de privacidad</a>).": "The details in this request are only used\n  to process it (see the <a href=\"/privacidad\">privacy policy</a>).",
  "\"Solicitud recibida y contenido bloqueado mientras la revisamos. Referencia: \"": "\"Request received and content blocked while we review it. Reference: \"",
  "\"Solicitud recibida; la revisaremos a mano. Referencia: \"": "\"Request received; we will review it manually. Reference: \""
 }

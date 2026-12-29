@@ -134,7 +134,7 @@ function lesson(l) {
     ${l.songs.length ? `<div><p style="font-weight:500;margin-bottom:6px">Canciones que hay que usar</p><ul class="songs">${songsHtml(l.songs)}</ul></div>` : ""}
     ${s ? `<div class="handin"><span>${esc(s.name)} <span class="muted">· ${esc(fmtDate(s.at))}</span></span>
         <a class="btn" href="${esc(s.url)}">${s.notes ? `Escuchar con sus notas (${s.notes})` : "Escuchar"}</a><button data-change>Cambiar</button><button data-back class="danger">Retirar</button>
-        ${s.songs ? `<span class="hint">Suenan ${s.songs.used} de ${s.songs.total} canciones de la lista.${s.songs.missing.length ? ` Faltan: ${esc(s.songs.missing.join(", "))}` : ""}</span>` : ""}
+        ${s.songs ? `<span class="hint">Canciones de la lista que suenan: ${s.songs.used} de ${s.songs.total}.${s.songs.missing.length ? ` Faltan: ${esc(s.songs.missing.join(", "))}` : ""}</span>` : ""}
         <span class="hint">${s.peers ? "Tus compañeros pueden escucharla." : "Solo la oye tu profesor."}</span></div>` : ""}
     <form class="handin"${s ? " hidden" : ""}>${A.sessions.length ? `${pick}<button class="primary">Entregar</button><span class="hint">${who}</span>` :
       '<span class="muted">Para entregar, graba tu mezcla con la app y súbela. Aquí te saldrán las sesiones que subas.</span>'}</form>

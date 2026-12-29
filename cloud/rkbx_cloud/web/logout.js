@@ -16,6 +16,7 @@
   }
   if (adm) adm.hidden = !s.is_admin;
   if (s.is_admin) for (const a of document.querySelectorAll("[data-admin]")) a.hidden = false;
+  if (s.academy) for (const a of document.querySelectorAll("[data-academy]")) a.hidden = false;
   const css = document.createElement("style");
   css.textContent = `#logout { display: inline-flex; flex: none; align-items: center; min-height: 34px; padding: 0 14px; border-radius: 8px; cursor: pointer; white-space: nowrap;
     font: 600 14px/1 Geist, "Segoe UI", system-ui, sans-serif; color: #FFB4B6; background: rgba(229,72,77,.16); border: 1px solid #E5484D; }

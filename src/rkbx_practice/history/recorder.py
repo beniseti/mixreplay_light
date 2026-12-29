@@ -10,7 +10,7 @@ import json
 import logging
 import threading
 from dataclasses import asdict
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable
 
@@ -135,7 +135,7 @@ class SessionRecorder:
                 except Exception:  # noqa: BLE001  (un complemento nunca impide guardar la sesión)
                     log.exception("No se pudieron añadir los datos de %s a la sesión", key)
         data["mixer_file"] = self._save_mixer(mixer, stem)
-        data["tracklist"] = build_tracklist(data)
+        data["tracklist"] = build_tracklist(data, _opening_track(data, mixer))
         data["tracklist_file"] = self._save_tracklist(data["tracklist"], stem)
         return self._save(data, stem)
 
@@ -403,10 +403,29 @@ def _name(info: dict) -> str | None:
     return f"{info['artist']} - {title}" if info.get("artist") else title
 
 
-def build_tracklist(data: dict) -> list[dict]:
+def _opening_track(data: dict, mixer: MixerLog | None) -> dict | None:
+    """El tema que sonaba al empezar: el que tenía puesto el primer deck que se oye. Sin ninguna transición es lo único
+    que dice qué era, porque no se cargó durante la grabación."""
+    if mixer is None:
+        return None
+    col = {name: i for i, name in enumerate(mixer.columns)}
+    for row in mixer.samples:
+        heard = [(row[col[f"d{n}_fader"]], n) for n in range(1, mixer.decks + 1)
+                 if (row[col[f"d{n}_fader"]] or 0) > 0.05 and row[col[f"d{n}_playing"]] != 0]
+        if not heard:
+            continue
+        deck = max(heard)[1]
+        now = _iso(mixer.started + timedelta(seconds=row[0]))
+        loads = [t for t in data.get("tracks") or [] if t.get("deck") == deck and t["at"] <= now]
+        return loads[-1] if loads else next((t for t in mixer.initial if t["deck"] == deck), None)
+    return None
+
+
+def build_tracklist(data: dict, opening: dict | None = None) -> list[dict]:
     """Tracklist con la hora de cada tema respecto al principio del audio (pedido del usuario:
     para publicar la mezcla en Mixcloud/SoundCloud). El primer tema empieza en 0:00 y cada
-    transición marca la entrada del siguiente (al empezar la transición)."""
+    transición marca la entrada del siguiente (al empezar la transición). `opening`: el que ya
+    sonaba, para las sesiones sin transiciones (:func:`_opening_track`)."""
     audio = data.get("audio") or {}
     origin = audio.get("started_at") if audio.get("file") else None
     origin = datetime.fromisoformat(origin or data["started_at"])
@@ -416,6 +435,8 @@ def build_tracklist(data: dict) -> list[dict]:
         marks.append((0.0, trs[0]["out"]))
         for t in trs:
             marks.append(((datetime.fromisoformat(t["start"]) - origin).total_seconds(), t["in"]))
+    elif opening and _name(opening):
+        marks.append((0.0, opening))
     elif data.get("tracks"):
         marks.append((0.0, data["tracks"][0]))
     out: list[dict] = []

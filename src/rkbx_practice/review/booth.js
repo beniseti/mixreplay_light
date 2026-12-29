@@ -6,7 +6,7 @@
 // guarda la sesión: TRIM, EQ, COLOR, fader, Beat FX, tempo, posición y play. Lo demás es fijo.
 // Un equipo nuevo = una entrada en PLAYERS, MIXERS o RIGS (controladoras) con su medida (w, h) y su función draw().
 const Booth = (() => {
-  const EN = document.documentElement.lang === "en";
+  const EN = document.documentElement.lang === "en", PC = EN ? "%" : " %";
   const T = EN ? {live: "Live", cued: "Fader down", stopped: "Stopped", empty: "No track", unknown: "Unidentified track", channel: "channel", both: "your MID knob moves both mids", filter: "your COLOR knob"}
     : {live: "Suena", cued: "Fader abajo", stopped: "Parado", empty: "Sin tema", unknown: "Tema sin identificar", channel: "canal", both: "tu MID mueve los dos medios", filter: "tu knob COLOR"};
   const DECK = (k) => k % 2 ? "#FF2BD6" : "#22E5FF";
@@ -521,7 +521,7 @@ const Booth = (() => {
       const first = wing(0); mixer = collect(piece("desk", mw, M.draw(count, has))); wings = [first, wing(1)];
       mixer.progs = [...mixer.root.querySelectorAll(".prog")];
     }
-    const pct = (v) => v == null ? "–" : `${Math.round(v * 100)} %`;
+    const pct = (v) => v == null ? "–" : `${Math.round(v * 100)}${PC}`;
 
     function build({count, has, waves, player, mixer: mx}) {
       P = PLAYERS[player] || PLAYERS.mixreplay; M = MIXERS[mx] || MIXERS.mixreplay; near = "";
@@ -644,7 +644,7 @@ const Booth = (() => {
         apply(u, () => d.pitch == null ? null : .5 - d.pitch / .2,                              // en un CDJ, hacia abajo va más rápido
           (id) => id === "play" ? d.playing : id === "loop" ? !!d.loop : id === "cue" ? !d.playing && !!d.title : false,
           (id) => ({title: d.title, full: d.title || (d.playing ? T.unknown : T.empty), info: d.info, bpm: d.bpm, bpm2: d.bpm, time: d.time, left: d.left, deck: String(k + 1),
-            pitch: d.pitch == null ? "" : `${d.pitch >= 0 ? "+" : "−"}${Math.abs(d.pitch * 100).toFixed(1)} %`, state: d.audible ? T.live : d.playing ? T.cued : T.stopped})[id],
+            pitch: d.pitch == null ? "" : `${d.pitch >= 0 ? "+" : "−"}${Math.abs(d.pitch * 100).toFixed(1)}${PC}`, state: d.audible ? T.live : d.playing ? T.cued : T.stopped})[id],
           () => 0);
         u.root.classList.toggle("on", d.audible); u.root.classList.toggle("playing", d.playing);
         const name = u.root.querySelector(".ttl"); if (name) name.title = d.title;

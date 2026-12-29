@@ -286,7 +286,7 @@ function freeController() {
   const c = LAYOUT.controllers.findIndex((_, k) => LAYOUT.strips.filter((s) => s.controller === k).length < OPTS.max_strips_per_board);
   return c >= 0 ? c : LAYOUT.controllers.push({name: `Placa ${LAYOUT.controllers.length + 1}`}) - 1;
 }
-// Partes que aún caben en esta tira: 8 como mucho y 64 en todo el montaje
+// Partes que aún caben en esta tira: 8 como mucho
 function partsLine(s) {
   const n = partsOf(s), gap = Number(s.gap_cm) || 0, L = lengthOf(s);
   if (n < 2 || !gap || s.shape === "text" || s.shape === "chain") return "";
@@ -378,7 +378,7 @@ function drawStage() {
 // ------------------------------------------------------------ opciones
 function renderOptions() {
   CUR = OPTS.currency || "EUR";
-  $("vatLabel").textContent = `IVA (${OPTS.vat_pct.toLocaleString(LOCALE)} %)`;
+  $("vatLabel").textContent = `IVA (${(OPTS.vat_pct / 100).toLocaleString(LOCALE, {style: "percent", maximumFractionDigits: 1})})`;
   const def = OPTS.strip_types.find((t) => t.default) || OPTS.strip_types[0];
   state.strip_type = state.strip_type || def.id;
   state.finish = OPTS.finishes[0].id;                 // el impreso; el aluminio se elige tira a tira
@@ -481,7 +481,7 @@ async function loadQuotes() {
     $("myQuotes").hidden = !d.quotes.length;
     $("quoteRows").innerHTML = d.quotes.map((q) => `<tr>
       <td>${new Date(q.created_at).toLocaleString(LOCALE, {dateStyle: "medium", timeStyle: "short"})}</td>
-      <td>${q.strips}</td><td>${q.result.only_profiles ? "–" : esc(q.result.strip_type.leds_per_m) + " LED/m"}</td><td>${q.result.only_profiles ? "Solo los perfiles" : esc(q.result.finish.label)}</td>
+      <td>${q.strips}</td><td>${q.result.only_profiles ? "–" : esc(q.result.strip_type.leds_per_m) + " LED/m"}</td><td>${q.result.only_profiles ? "Solo los perfiles" : esc((OPTS.finishes.find((f) => f.id === q.result.finish.id) || q.result.finish).label)}</td>
       <td class="num">${money(q.total)}</td><td><span class="tag">Solicitado</span></td></tr>`).join("");
   } catch (e) { $("myQuotes").hidden = true; }
 }

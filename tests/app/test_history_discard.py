@@ -31,3 +31,21 @@ def test_tracklist_relative_to_audio():
             "transitions": [{"start": "2026-12-08T20:05:10", "out": a, "in": b},
                             {"start": "2026-12-08T21:10:15", "out": b, "in": c}]}
     assert tracklist_text(build_tracklist(data)) == "00:00 A - Uno\n05:00 B - Dos\n1:10:05 Tres\n"
+
+
+def test_tracklist_with_the_track_that_was_already_playing():
+    """Sin transiciones, el tema que sonaba al empezar a grabar no se cargó: sale del registro del mezclador."""
+    from datetime import datetime
+    from rkbx_practice.history.mixer_log import MixerLog
+    from rkbx_practice.history.recorder import _opening_track, build_tracklist
+    log = MixerLog(2, datetime(2026, 12, 8, 20, 0))
+    log.initial = [{"deck": 2, "t": 0.0, "title": "Uno", "artist": "A"}]
+    col = {name: i for i, name in enumerate(log.columns)}
+    row = [None] * len(log.columns)
+    row[col["t"]], row[col["d1_fader"]], row[col["d2_fader"]], row[col["d2_playing"]] = 1.0, 0.0, 1.0, 1
+    log.samples = [row]
+    data = {"started_at": "2026-12-08T20:00:00.000", "transitions": [],
+            "tracks": [{"at": "2026-12-08T20:03:00.000", "deck": 1, "title": "Dos", "artist": "B"}]}
+    opening = _opening_track(data, log)
+    assert [x["name"] for x in build_tracklist(data, opening)] == ["A - Uno"]
+    assert _opening_track(data, None) is None

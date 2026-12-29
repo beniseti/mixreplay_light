@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="/static/style.css">
 <style>
   main { max-width: none; padding-inline: max(5vw, 16px); }                  /* alineado con la cabecera */
+  @media (max-width: 760px) { #who { display: none; } }                      /* en el móvil no cabe: sale en «Seguridad y datos» */
   @media (min-width: 1100px) { main { grid-template-columns: 1fr 1fr; } main > .card { grid-column: 1 / -1; } main > .card.half { grid-column: auto; } }
 </style>
 </head>
@@ -65,6 +66,7 @@
 
   <section class="card half">
     <h2>Seguridad y datos</h2>
+    <p class="hint">Entras con <b id="email"></b></p>
     <form id="pwForm" class="grid">
       <label>Contraseña actual <input type="password" id="pwOld" autocomplete="current-password" required></label>
       <label>Contraseña nueva <input type="password" id="pwNew" autocomplete="new-password" minlength="8" required></label>
@@ -88,7 +90,7 @@
 let ME = null, BILLING = null, PLANS = null;
 async function loadMe() {
   ME = await api("GET", "/api/v1/me");
-  $("who").textContent = ME.email;
+  $("who").textContent = $("email").textContent = ME.email;
   $("planName").textContent = "Plan " + ME.plan_label;
   $("usage").textContent = `${ME.used_sessions} de ${ME.max_sessions} ${ME.max_sessions === 1 ? "sesión" : "sesiones"}`;
   $("usageBar").style.width = Math.min(100, ME.used_sessions / Math.max(1, ME.max_sessions) * 100) + "%";
@@ -139,6 +141,7 @@ function renderPlans() {
     const cur = p.key === ME.plan;
     let action = "";
     if (cur) action = '<span class="hint">Tu plan actual</span>';
+    else if (ME.promo && !ME.subscription && p.key !== "free" && p.max_sessions < ME.max_sessions) action = '<span class="hint">El plan que tienes gratis ya incluye más</span>';
     else if (p.key === "free") action = ME.subscription ? '<span class="hint">Cancela la suscripción para volver al plan gratis</span>' : "";
     else if (!BILLING || !BILLING.enabled || !BILLING.prices[p.key]) action = '<span class="hint">Próximamente</span>';
     else if (ME.email_confirmed === false) action = '<span class="hint">Confirma tu correo para contratar</span>';
@@ -146,8 +149,8 @@ function renderPlans() {
     else action = `<button class="primary" data-buy="${p.key}">Contratar</button>`;
     if (BILLING && BILLING.test && !cur && p.key !== "free") action += '<div class="hint">Pago de prueba (sandbox, solo administradores)</div>';
     return `<div class="plan${cur ? " current" : ""}"><b>${esc(p.label)}</b>
-      <div class="price">${p.price_eur ? fmtEur(p.price_eur) : "Gratis"}${p.price_eur ? '<span class="hint"> / mes</span>' : ""}</div>
-      <div>${p.max_sessions} ${p.max_sessions === 1 ? "sesión" : "sesiones"} · hasta ${Math.round((p.max_session_s || PLANS.max_session_s) / 3600)} h cada una</div>
+      <div class="price">${fmtEur(p.price_eur)}<span class="hint"> / mes</span></div>
+      <div>${p.max_sessions} ${p.max_sessions === 1 ? "sesión" : "sesiones"} de hasta ${Math.round((p.max_session_s || PLANS.max_session_s) / 3600)} h</div>
       <div style="margin-top:8px">${action}</div></div>`;
   }).join("");
   for (const b of document.querySelectorAll("[data-buy]")) b.onclick = () => buy(b.dataset.buy);
@@ -196,12 +199,11 @@ $("portal").onclick = async () => {
 
 async function loadTokens() {
   const d = await api("GET", "/api/v1/tokens");
-  const head = `<p>${d.tokens.length} de ${d.max_devices} equipos. Para usar la app en otro PC, desconecta uno de estos.</p>`;
-  $("tokens").innerHTML = head + (!d.tokens.length
-    ? "Ninguno. Abre la app y entra con tu correo y contraseña."
-    : d.tokens.map((t) => `<div class="row" style="justify-content:space-between;margin-bottom:6px">
-        <span>${esc(t.name)} · conectada ${esc(fmtDate(t.created_at))}${t.last_used_at ? " · último uso " + esc(fmtDate(t.last_used_at)) : ""}</span>
-        <button class="danger" data-tok="${t.id}">Desconectar</button></div>`).join(""));
+  const n = d.tokens.length, max = d.max_devices;
+  $("tokens").innerHTML = !n ? `Ninguno. Abre la app en tu PC y entra con tu correo y contraseña. Puedes usarla en ${max} equipos.`
+    : `<p>${n} de ${max} equipos.${n < max ? "" : " Para usar la app en otro PC, desconecta uno de estos."}</p>` + d.tokens.map((t) => `<div class="row" style="justify-content:space-between;margin-bottom:6px">
+        <span>${esc(t.name)} · conectado ${esc(fmtDate(t.created_at))}${t.last_used_at ? " · último uso " + esc(fmtDate(t.last_used_at)) : ""}</span>
+        <button class="danger" data-tok="${t.id}">Desconectar</button></div>`).join("");
   for (const b of $("tokens").querySelectorAll("[data-tok]")) b.onclick = async () => {
     await api("DELETE", `/api/v1/tokens/${b.dataset.tok}`); loadTokens();
   };

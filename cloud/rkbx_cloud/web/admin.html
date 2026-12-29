@@ -37,6 +37,8 @@
   .panes > section.on { display: block; }
   @media (max-width: 800px) { .admin { grid-template-columns: minmax(0, 1fr); } .side { position: static; flex-direction: row; flex-wrap: wrap; } .side h2 { width: 100%; } }
   .filters { display: grid; grid-template-columns: 1fr 220px; gap: 8px; margin-bottom: 8px; }
+  td.when { white-space: nowrap; }
+  @media (max-width: 600px) { .tiles { grid-template-columns: 1fr 1fr; } .filters { grid-template-columns: minmax(0, 1fr); } }
 </style>
 </head>
 <body>
@@ -172,7 +174,7 @@
     <div class="msg" id="acMsg"></div>
     <div id="acList" class="hint">…</div>
     <h2 style="margin-top:24px">Mensajes de academias</h2>
-    <p class="hint">Lo que escriben en la página de academias. También te llega por correo. Se borran solas al año.</p>
+    <p class="hint">Lo que escriben en la página de academias. También te llega por correo. Se borran solos al año.</p>
     <div id="acReq" class="hint">…</div>
   </section>
 
@@ -217,7 +219,7 @@ async function loadMetrics() {
     tile("Suscripciones activas", m.active_subscriptions), tile("Ingresos al mes", fmtEur(m.mrr_eur)),
     tile("Aceptan correos comerciales", m.marketing), tile("Demos de luces", m.light_demos), tile("Usuarios que han probado las luces", m.light_demo_users), tile("Escenarios guardados", m.stages),
     tile("Sesiones en la nube", m.sessions), tile("Subidas 7 días", m.uploads_7d),
-    tile("Almacenamiento", fmtBytes(m.storage_bytes)), tile("Horas de audio", m.audio_hours),
+    tile("Almacenamiento", fmtBytes(m.storage_bytes)), tile("Horas de audio", m.audio_hours.toLocaleString(LOCALE)),
     tile("Equipos con la app", m.app_devices), tile("Enlaces activos", m.active_links),
     tile("Calibradores", m.calibrators), tile("Con código Fundador", m.founder_users), tile("Administradores", m.admins),
     tile("Offsets por revisar", m.pending_offsets, m.pending_offsets > 0),
@@ -242,6 +244,7 @@ async function loadMetrics() {
   bars($("chartUploads"), m.uploads_per_day);
 }
 
+const day = (iso) => iso ? new Date(iso).toLocaleDateString(LOCALE, {day: "numeric", month: "short", year: "numeric"}) : "–";
 async function loadUsers() {
   const q = encodeURIComponent($("q").value.trim()), role = $("role").value;
   const d = await api("GET", `/api/v1/admin/users?q=${q}&role=${role}&page=${PAGE}`);
@@ -250,15 +253,15 @@ async function loadUsers() {
   $("prev").disabled = PAGE === 0; $("next").disabled = PAGE + 1 >= pages;
   $("userRows").innerHTML = !d.users.length ? `<tr><td colspan="8" class="muted">Ningún usuario.</td></tr>` : d.users.map((u) => `<tr>
     <td>${esc(u.email)}${u.promo_plan ? ` <span class="pill on">Fundador ${esc(PLAN_NAMES[u.promo_plan])}</span>` : ""}${u.confirmed ? "" : ` <span class="pill warn">sin confirmar</span>`}${u.over_limit ? ` <span class="pill warn">excede el plan</span>` : ""}${u.marketing ? ` <span class="pill on">correos</span>` : ""}${u.light_demos ? ` <span class="pill on">Luces: ${u.light_demos}</span>` : ""}</td>
-    <td>${esc(fmtDate(u.created_at))}</td>
+    <td class="when" title="${esc(fmtDate(u.created_at))}">${esc(day(u.created_at))}</td>
     <td><select data-plan="${u.id}">
       <option value="auto"${u.plan_override ? "" : " selected"}>Automático (${esc(PLAN_NAMES[u.plan] || u.plan)})</option>
       ${["free", "normal", "pro"].map((p) => `<option value="${p}"${u.plan_override === p ? " selected" : ""}>${PLAN_NAMES[p]} (a mano)</option>`).join("")}
     </select></td>
-    <td>${u.sessions} · ${esc(fmtBytes(u.storage_bytes))}</td>
+    <td class="when">${u.sessions}${u.sessions ? ` · ${esc(fmtBytes(u.storage_bytes))}` : ""}</td>
     <td>${u.devices}</td>
     <td class="hint">${u.profile ? `${esc(LV_SHORT[u.profile.level] || u.profile.level)} · ${u.profile.decks} decks${u.profile.software ? " · " + esc(SW_SHORT[u.profile.software] || u.profile.software_other || u.profile.software) : ""}<br>${esc(u.profile.controller || "")}` : "—"}</td>
-    <td>${esc(fmtDate(u.last_seen))}</td>
+    <td class="when" title="${esc(fmtDate(u.last_seen))}">${esc(day(u.last_seen))}</td>
     <td class="actions">
       <button data-flag="is_calibrator" data-id="${u.id}" data-val="${u.is_calibrator ? 0 : 1}" class="${u.is_calibrator ? "primary" : ""}">Calibrador</button>
       <button data-flag="is_admin" data-id="${u.id}" data-val="${u.is_admin ? 0 : 1}" class="${u.is_admin ? "primary" : ""}"${u.email === ME.email ? " disabled" : ""}>Admin</button>
@@ -327,7 +330,7 @@ async function loadTakedowns() {
     ${r.status === "open" ? `<div class="row" style="margin-top:6px">
       ${r.session ? `<button class="danger" data-td="${r.id}" data-act="remove">Borrar la sesión</button>
                      <button data-td="${r.id}" data-act="restore">Restaurar</button>` : ""}
-      <button data-td="${r.id}" data-act="close">Cerrar sin hacer nada</button></div>` : ""}
+      ${r.session && r.session.blocked ? "" : `<button data-td="${r.id}" data-act="close">Cerrar</button>`}</div>` : ""}
   </div>`).join("");
   for (const b of $("tdList").querySelectorAll("[data-td]")) b.onclick = async () => {
     if (b.dataset.act === "remove" && !confirm("¿Borrar la sesión denunciada? No se puede deshacer.")) return;
@@ -353,7 +356,7 @@ function showAcademies(d) {
   AC = d;
   $("acList").innerHTML = !d.academies.length ? "Todavía no hay ninguna." : d.academies.map((a) => `<form class="plan" data-ac="${esc(a.id)}" style="margin-bottom:8px">
     <div class="row" style="justify-content:space-between"><b>${esc(a.name)}</b><span class="${a.live ? "ok-t" : "warn"}">${a.live ? "Activa" : "Parada"}</span></div>
-    <div>${esc(a.email || "sin cuenta que la gestione")} · ${a.used_seats} de ${a.seats} plazas ocupadas</div>
+    <div>${esc(a.email || "sin cuenta que la gestione")} · ${a.used_seats} de ${a.seats} plazas ocupadas o invitadas</div>
     <div class="row" style="margin-top:8px">${a.paid ? `<span>Paga con Paddle: ${a.seats} × ${fmtEur(seatPrice(d.tiers, a.seats))} al mes</span>` : `<select name="plan" aria-label="Plan de cada cuenta" style="width:auto"><option value="normal"${a.plan === "normal" ? " selected" : ""}>Normal</option><option value="pro"${a.plan === "pro" ? " selected" : ""}>Pro</option></select>
       <input name="seats" type="number" min="1" max="2000" value="${a.seats}" aria-label="Plazas" style="width:100px"><input name="until" type="date" value="${a.until || ""}" aria-label="Activa hasta" style="width:170px">
       <button>Guardar</button>`}<button type="button" data-on="${a.active ? "" : "1"}">${a.active ? "Parar" : "Reactivar"}</button></div></form>`).join("");
@@ -362,7 +365,7 @@ function showAcademies(d) {
     const b = f.querySelector("[data-on]");
     b.onclick = () => { if (b.dataset.on || confirm("¿Parar esta academia? Sus cuentas vuelven al plan que tuvieran y los profesores dejan de ver las sesiones. Si paga con Paddle, el cobro no se para: cancélalo allí.")) saveAcademy("POST", "/" + f.dataset.ac, {active: !!b.dataset.on}); };
   }
-  $("acReq").innerHTML = !d.requests.length ? "Todavía no hay ninguna." : d.requests.map((r) => `<div class="plan" style="margin-bottom:8px">
+  $("acReq").innerHTML = !d.requests.length ? "Todavía no hay ninguno." : d.requests.map((r) => `<div class="plan" style="margin-bottom:8px">
     <div class="row" style="justify-content:space-between"><b>${esc(r.academy)}</b><span class="${r.status === "open" ? "warn" : "muted"}">${r.status === "open" ? "Por contestar" : "Contestado"}</span></div>
     <div>${esc(r.name)} &lt;<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>&gt; · ${esc(fmtDate(r.created_at))}${r.students ? ` · Alumnos: ${esc(r.students)}` : ""}</div>
     ${r.message ? `<div style="white-space:pre-wrap">${esc(r.message)}</div>` : ""}

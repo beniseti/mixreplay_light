@@ -118,7 +118,9 @@ tr.neg td { color: var(--ml-red, #FF3B30); }
 .pieces li { counter-increment: p; display: flex; align-items: center; gap: 6px; border: 1px solid var(--ml-line, #26262B);
   border-radius: var(--ml-radius, 6px); padding: 4px 4px 4px 8px; background: var(--ml-bg, #0D0D0F); font-size: 13px; }
 .pieces li::before { content: counter(p); color: var(--ml-muted, #8A8A93); font-family: var(--ml-font-mono, monospace); font-size: 11px; }
+.pieces li > * { flex: none; } .pieces select { width: auto; padding: 4px 6px; }
 .pieces input { width: 66px; padding: 4px 6px; } .pieces button { padding: 4px 8px; }
+@media (max-width: 480px) { .pieces li { flex-wrap: wrap; } }
 [data-add] { white-space: nowrap; }
 svg.stage { width: 100%; height: auto; max-height: 360px; background: var(--ml-bg, #0D0D0F); border: 1px solid var(--ml-line, #26262B); border-radius: var(--ml-radius, 6px); }
 dialog { background: var(--ml-panel, #141417); color: var(--ml-text, #EDEDEF); border: 1px solid var(--ml-amber, #F0632F);
@@ -128,7 +130,7 @@ dialog::backdrop { background: rgba(0,0,0,.7); }
 /* panel de costes */
 .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
 .tabs button.on, #drawTools button.on { border-color: var(--ml-amber, #F0632F); color: var(--ml-amber, #F0632F); }
-.grid4 { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.grid4 { display: grid; align-items: end; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
 table.edit { min-width: 980px; }
 table.edit td { padding: 3px 4px; }
 table.edit input, table.edit select { padding: 5px 6px; font-size: 13px; }

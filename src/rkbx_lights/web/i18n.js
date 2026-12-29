@@ -26,6 +26,8 @@ export const EN = {
   "Hay cambios sin guardar": "There are unsaved changes",
   "Tira {n}": "Strip {n}",
   "Placa {n}": "Board {n}",
+  "Controlador {n}": "Controller {n}",
+  "Controlador": "Controller",
   "Cabina DJ": "DJ booth",
   "Escenario de ejemplo": "Example stage",
   "Discoteca": "Club",
@@ -196,6 +198,7 @@ export const EN = {
   "Ver la sala entera (Ctrl+0)": "See the whole room (Ctrl+0)",
   "Nada elegido": "Nothing selected",
   "Toca una tira, una placa, la cabina o un altavoz.": "Tap a strip, a board, the booth or a speaker.",
+  "Toca una tira, un controlador, la cabina o un altavoz.": "Tap a strip, a controller, the booth or a speaker.",
   "{n} elegidos": "{n} selected",
   "Girada {deg}°": "Turned {deg}°",
   "Girar a la izquierda": "Turn left",
@@ -327,6 +330,32 @@ export const EN = {
   "Esta tira es nueva o has cambiado pines: guarda primero para poder probarla.": "This strip is new or you changed pins: save first to be able to try it.",
   "Solo en el PC, con la app abierta.": "Only on the PC, with the app open.",
   "No se pudo enviar a las luces: {error}": "Couldn't send to the lights: {error}",
+  // nombres de los controladores de los escenarios de ejemplo (se les añade su número: boardName)
+  "Barandillas": "Railings",
+  "Bastones derecha": "Candy canes, right",
+  "Bastones izquierda": "Candy canes, left",
+  "Camino derecha": "Path, right",
+  "Camino izquierda": "Path, left",
+  "Casa": "House",
+  "Claro derecha": "Clearing, right",
+  "Claro izquierda": "Clearing, left",
+  "Fondo de la planta": "Back of the floor",
+  "Fondo derecha": "Back, right",
+  "Fondo izquierda": "Back, left",
+  "Lateral derecho": "Right side",
+  "Lateral izquierdo": "Left side",
+  "Pista": "Dance floor",
+  "Pista derecha": "Dance floor, right",
+  "Pista izquierda": "Dance floor, left",
+  "Puestos": "Stalls",
+  "Suelo y esquinas": "Floor and corners",
+  "Techo": "Ceiling",
+  "Torres derecha": "Towers, right",
+  "Torres izquierda": "Towers, left",
+  "Ventanas": "Windows",
+  "Árboles": "Trees",
+  "Árboles derecha": "Trees, right",
+  "Árboles izquierda": "Trees, left",
 };
 
 export function setLang(lang) { LANG = lang === "en" ? "en" : "es"; }
@@ -336,6 +365,12 @@ export function t(key, params = {}) {
   let s = LANG === "en" && EN[key] !== undefined ? EN[key] : key;
   Object.entries(params).forEach(([k, v]) => { s = s.split(`{${k}}`).join(String(v)); });
   return s;
+}
+
+/** Nombre de un controlador: los de los ejemplos («Fondo izquierda 2»), en el idioma de la página. */
+export function boardName(name) {
+  const [, base, n] = /^(.*?)( \d+)?$/.exec(name || "");
+  return t(base) + (n || "");
 }
 
 export function applyI18n(root = document) {

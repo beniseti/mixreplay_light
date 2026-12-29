@@ -88,6 +88,16 @@ def test_join_gives_the_plan_and_leaving_takes_it_back(web):
     assert web.owner.post(f"{A}/leave").status_code == 409
 
 
+def test_the_menu_knows_who_is_in_an_academy(web):
+    """El enlace «Academia» del menú (logout.js) sale solo a quien está en una."""
+    web.activate()
+    marta, nobody = web.person("marta@example.com"), web.person("nadie@example.com")
+    assert web.join(marta).status_code == 200
+    assert [c.get("/api/v1/session").json()["academy"] for c in (web.owner, marta, nobody)] == [True, True, False]
+    page = nobody.get("/cuenta").text
+    assert "data-academy hidden" in page
+
+
 def test_the_academy_never_lowers_a_better_plan(web):
     web.activate()
     pro = web.person("pro@example.com")

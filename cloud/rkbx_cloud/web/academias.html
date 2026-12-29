@@ -213,7 +213,7 @@ $("ask").onsubmit = async (ev) => {
   catch (e) { say($("askMsg"), e.message, "err"); }
   b.disabled = false;
 };
-let OFFER = null, touched = false;
+let OFFER = null, touched = false, UNTIL = "";
 function calc() {
   if (!OFFER) return;
   const n = Math.min(OFFER.max_seats, Math.max(1, Math.floor(Number($("n").value) || 1)));
@@ -237,13 +237,14 @@ api("GET", "/api/v1/plans").then((d) => {
   $("promo").hidden = $("offer").hidden = !p;
   if (p) {
     const one = OFFER.tiers[0].price_eur;
+    if (p.until) UNTIL = new Date(p.until + "T12:00").toLocaleDateString(LOCALE, {day: "numeric", month: "long", year: "numeric"});
     $("offerPct").textContent = `−${p.pct} %`;
     $("offerText").innerHTML = `<b>${fmtEur(one * promoOff(p, 1))} por alumno al mes</b> en lugar de ${fmtEur(one)}, los ${p.months} primeros meses. Para academias nuevas de hasta ${p.max_seats} alumnos.`;
-    $("offerUntil").textContent = p.until ? `Apúntate antes de que acabe el ${new Date(p.until + "T12:00").toLocaleDateString(LOCALE, {day: "numeric", month: "long", year: "numeric"})}.` : "";
+    $("offerUntil").textContent = p.until ? `Apúntate antes de que acabe el ${UNTIL}.` : "";
     if (!touched) $("n").value = p.max_seats;
     $("offerGo").onclick = () => { $("n").value = Math.min(p.max_seats, Number($("n").value) || 1); calc(); };
   }
-  if (p) $("promo").textContent = `Promoción de lanzamiento: las academias nuevas de hasta ${p.max_seats} alumnos pagan un ${p.pct} % menos los ${p.months} primeros meses.` + (p.until ? ` Para altas hasta el ${fmtDay(p.until)}.` : "");
+  if (p) $("promo").textContent = `Promoción de lanzamiento: las academias nuevas de hasta ${p.max_seats} alumnos pagan un ${p.pct} % menos los ${p.months} primeros meses.` + (p.until ? ` Para altas hasta el ${UNTIL}.` : "");
   $("what").textContent = `Hasta ${OFFER.max_sessions} sesiones guardadas por alumno, de ${Math.round(OFFER.max_session_s / 3600)} h como mucho`;
   $("create").hidden = !OFFER.available; $("soon").hidden = OFFER.available; calc();
 }).catch(() => {});

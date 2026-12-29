@@ -319,6 +319,7 @@
 // URLs relativas: la misma página sirve en el PC (/) y en la nube (/r/ y /s/<enlace>/).
 const $ = (id) => document.getElementById(id);
 const audio = $("audio");
+const PUBLIC = /\/(s|demo)\//.test(location.pathname);      // enlace compartido o demo: quien mira no es el DJ
 const WANT_SUMMARY = new URLSearchParams(location.search).has("resumen");
 const PREROLL = {transition: 6, cut: 3, swap: 4, load: 1, loop: 3, beatfx: 3, colorfx: 3, padfx: 3, jump: 3, button: 3, note: 3};
 const SPANS = ["loop", "beatfx", "colorfx", "padfx"];   // marcas con duración (inicio → fin) además de las transiciones
@@ -354,6 +355,8 @@ const DATA_EN = [
   [/^no hay ningún dispositivo que contenga «(.*?)» \(hay: /, "there is no device containing «$1» (available: "],
   [/^no se pudo abrir el dispositivo de audio: /, "could not open the audio device: "],
   [/^no se pudo crear (\S+): /, "could not create $1: "],
+  [/ \(lo que suena\)$/, " (what it plays)"],
+  [/ \(entrada\)$/, " (input)"],
   [/^no existe$/, "not found"],
   [/^sin registro del mezclador$/, "no mixer log"],
 ];
@@ -367,8 +370,10 @@ const hasAudio = () => !!(S && S.audio && S.audio.file && !audio.error && audio.
 const now = () => hasAudio() ? audio.currentTime : fakeTime;
 // Números con coma decimal en español («7,5 s») y punto en inglés
 const DEC = () => document.documentElement.lang === "en" ? "." : ",";
+const PC = () => document.documentElement.lang === "en" ? "%" : " %";
 const num1 = (v) => v == null || !isFinite(v) ? "–" : Number(v).toFixed(1).replace(".", DEC());
 const secs = (v) => `${num1(v)} s`;
+const many = (n, one, more) => `${n} ${n === 1 ? one : more}`;
 // Beats: 0.5 → «1/2», 0.25 → «1/4», 4 → «4», 1.5 → «1,5»
 function fb(b) {
   if (b == null || !isFinite(b)) return "?";
@@ -461,16 +466,18 @@ async function loadSession(id) {
   applyView();
   $("noaudio").hidden = !!a.file;
   $("noaudio").textContent = a.file ? "" : `Esta sesión no tiene audio grabado${a.error ? " (" + dataText(a.error) + ")" : ""}: solo se pueden ver las marcas.`;
+  alreadyLoaded();
   buildEvents();
   const count = (kind) => events.filter((e) => e.kind === kind).length;      // de los efectos, los que se oyeron
-  $("info").textContent = `${S.tracks.length} temas · ${S.transitions.length} transiciones · ` +
-    `${S.fader_cuts.length} ráfagas de cortes · ${S.bass_swaps.length} bass swaps` +
-    ((S.loops || []).length ? ` · ${S.loops.length} loops` : "") +
+  OPENING = openingTrack();
+  $("info").textContent = `${many(songCount(), "tema", "temas")} · ${many(S.transitions.length, "transición", "transiciones")} · ` +
+    `${many(S.fader_cuts.length, "ráfaga de cortes", "ráfagas de cortes")} · ${many(S.bass_swaps.length, "bass swap", "bass swaps")}` +
+    ((S.loops || []).length ? ` · ${many(S.loops.length, "loop", "loops")}` : "") +
     (count("beatfx") ? ` · ${count("beatfx")} Beat FX` : "") +
     (count("colorfx") ? ` · ${count("colorfx")} Color FX` : "") +
-    ((S.jumps || []).length ? ` · ${S.jumps.length} saltos` : "") +
-    ((S.buttons || []).length ? ` · ${S.buttons.length} botones` : "") +
-    (a.device ? ` · audio: ${a.device}` : "");
+    ((S.jumps || []).length ? ` · ${many(S.jumps.length, "salto", "saltos")}` : "") +
+    ((S.buttons || []).length ? ` · ${many(S.buttons.length, "botón", "botones")}` : "") +
+    (a.device && !PUBLIC ? ` · audio: ${dataText(a.device)}` : "");
   $("info").title = $("info").textContent;
   $("lg-loop").hidden = !(S.loops || []).length;
   $("lg-beatfx").hidden = !count("beatfx");
@@ -565,7 +572,7 @@ const BUTTON_ES = {sync: "SYNC", key_sync: "KEY SYNC", master: "MASTER", master_
 const buttonText = (b) => `${BUTTON_ES[b.button] || b.button}${b.button === "master" ? "" : b.on ? " encendido" : " apagado"}`;
 const BUTTON_S = 1.5;       // lo que se ve un botón en la mesa después de pulsarlo
 const padText = (p) => p.pad > 16 ? `Pad FX ${p.pad - 16} (banco 2)` : `Pad FX ${p.pad}`;
-const pct = (v) => v == null ? "–" : `${Math.round(v * 100)} %`;
+const pct = (v) => v == null ? "–" : `${Math.round(v * 100)}${PC()}`;
 
 // Un efecto con el fader bajado no se oye: de cada uno se marca solo lo que se oyó de sus decks (sin deck, de cualquiera).
 // Un fader cut no lo parte. Sin registro de faders, entero.
@@ -609,7 +616,7 @@ function buildEvents() {
     let tip = "";
     if (st) {
       tip = st.clash >= 1.5
-        ? `<br><span class="warn">Graves de los dos decks a la vez durante ${st.clash.toFixed(1)} s: corta los graves de uno antes de subir el otro (bass swap).</span>`
+        ? `<br><span class="warn">Graves de los dos decks a la vez durante ${secs(st.clash)}: corta los graves de uno antes de subir el otro (bass swap).</span>`
         : `<br><span class="ok">✓ Sin choque de graves</span>`;
       if (st.startEq) tip += ` · el entrante empezó con HI ${pct(st.startEq.high)} · MID ${pct(st.startEq.mid)} · LOW ${pct(st.startEq.low)}`;
     }
@@ -617,7 +624,7 @@ function buildEvents() {
       tr.phones_s === 0 ? "sin escuchar antes en los cascos" : tr.phones_s > 0 ? `${secs(tr.phones_s)} de preescucha` : ""].filter(Boolean).join(" · ");
     if (how) tip += `<br>${how}`;
     events.push({kind: "transition", t: sec(tr.start), end: sec(tr.end), d: tr,
-      label: `Transición ${tr.out.deck}→${tr.in.deck} · ${tr.duration_s.toFixed(1)} s`,
+      label: `Transición ${tr.out.deck}→${tr.in.deck} · ${secs(tr.duration_s)}`,
       detail: `${esc(name(tr.out))} (${keyText(tr.out)}) → ${esc(name(tr.in))} (${keyText(tr.in)}) ${ok}${tip}`});
   }
   for (const b of S.fader_cuts) {
@@ -633,7 +640,7 @@ function buildEvents() {
   const yn = (v) => v === true ? '<span class="ok">sí</span>' : v === false ? '<span class="bad">no</span>' : "?";
   for (const s of S.bass_swaps) events.push({kind: "swap", t: sec(s.at), d: s,
     label: `Bass swap ${s.from_deck}→${s.to_deck}`,
-    detail: `separación ${s.gap_beats.toFixed(1)} beats · compás ${yn(s.on_bar)} · frase ${yn(s.on_phrase)}`});
+    detail: `separación ${num1(s.gap_beats)} beats · compás ${yn(s.on_bar)} · frase ${yn(s.on_phrase)}`});
   // Loops, Beat FX y Color FX (sesiones nuevas; las antiguas no tienen estas listas)
   const span = (o) => { const a = sec(o.start); let b = sec(o.end); if (!isFinite(b)) b = a + (o.duration_s || 0); return [a, Math.max(a, b)]; };
   const trackTxt = (tk) => tk ? `<b>${esc(name(tk))}</b>` : "";
@@ -643,7 +650,7 @@ function buildEvents() {
     const lens = (l.lengths || []).length > 1 ? l.lengths.map(fb).join(" → ") : fb(l.beats ?? (l.lengths || [])[0]);
     events.push({kind: "loop", t: a, end: b, deck: l.deck, d: l, short: `Loop ${lens}`,
       label: `Loop ${lens} ${Math.max(l.beats ?? 0, ...(l.lengths || [])) > 1 ? "beats" : "beat"} · deck ${l.deck ?? "?"} · ${secs(l.duration_s)}`,
-      detail: join(trackTxt(trackFor(l.track_id, l.deck, a)), l.repeats != null ? `${l.repeats} repeticiones` : "")});
+      detail: join(trackTxt(trackFor(l.track_id, l.deck, a)), l.repeats != null ? many(l.repeats, "repetición", "repeticiones") : "")});
   }
   for (const [a, b, f] of heardFx("beatfx", S.beat_fx)) {
     const lvl = f.level_max != null ? `nivel máx. ${pct(f.level_max)}` : "";
@@ -740,7 +747,32 @@ let TL = [];
 const tlTime = (s) => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
   return (h ? `${h}:${String(m).padStart(2, "0")}` : String(m).padStart(2, "0")) + `:${String(x).padStart(2, "0")}`; };
 const tlName = (o) => !o || !o.title ? null : (o.artist ? `${o.artist} - ${o.title}` : o.title);
+// Las sesiones antiguas no guardan qué había en cada deck al empezar: lo dice la primera transición de ese deck
+// si antes no se cargó nada en él
+function alreadyLoaded() {
+  if (!MIX) return;
+  const seen = new Set(MIX.initial.map((x) => x.deck));
+  for (const tr of S.transitions) for (const x of [tr.out, tr.in]) {
+    if (!x || !x.deck || seen.has(x.deck)) continue;
+    seen.add(x.deck);
+    if (tlName(x) && !S.tracks.some((l) => l.deck === x.deck && ms(l.at) <= ms(tr.start))) MIX.initial.push({...x, t: 0});
+  }
+}
+// El tema que ya sonaba al empezar a grabar: estaba puesto, así que ninguna carga lo dice
+let OPENING = null;
+function openingTrack() {
+  const r = MIX && MIX.rows.find((x) => x.d.some(audible));
+  if (!r) return null;
+  const k = r.d.reduce((best, d, i) => audible(d) && (best < 0 || d.fader > r.d[best].fader) ? i : best, -1);
+  return trackOnDeck(k + 1, r.t);
+}
+// Temas distintos de la sesión: los cargados y los que ya estaban puestos y sonaron
+function songCount() {
+  const key = (o) => o && (tlName(o) || o.anlz_path || o.id);
+  return new Set([OPENING, ...S.tracks, ...S.transitions.flatMap((x) => [x.out, x.in])].map(key).filter(Boolean)).size;
+}
 function buildTracklist() {
+  if (!S.transitions.length && tlName(OPENING)) return [{t: 0, name: tlName(OPENING)}];
   if (Array.isArray(S.tracklist) && S.tracklist.length) return S.tracklist.map((e) => ({t: e.t, name: e.name}));
   const marks = [];
   if (S.transitions.length) {
@@ -779,8 +811,8 @@ $("tlCopy").onclick = async () => {
 };
 
 function currentTrack(t) {
-  // Lo que suena: el tema entrante de la última transición terminada; si no, el último cargado.
-  let cur = null;
+  // Lo que suena: el tema entrante de la última transición terminada; si no, el que ya sonaba al empezar o el primero cargado.
+  let cur = OPENING;
   for (const e of events) {
     if (e.t > t) break;
     if (e.kind === "transition" && e.end <= t) cur = e.d.in;
@@ -894,7 +926,7 @@ function drawLanes(c, a, b, detailed) {
     if (detailed) {
       g.fillRect(x0, 0, w, HEAD - 2); g.fillStyle = css("--blue"); g.font = "11px Geist, Segoe UI, sans-serif";
       const from = Math.max(0, x0) + 4, dk = `${e.d.out.deck}→${e.d.in.deck}`, room = Math.min(W, x0 + w) - from;
-      const txt = [`${dk} · ${e.d.duration_s.toFixed(1)} s`, dk].find((o) => g.measureText(o).width <= room);
+      const txt = [`${dk} · ${secs(e.d.duration_s)}`, dk].find((o) => g.measureText(o).width <= room);
       if (txt) g.fillText(txt, from, 10);
     }
   }
@@ -982,7 +1014,7 @@ function drawRange(c, a, b, detailed) {
   if (show.transition) for (const e of events) if (e.kind === "transition" && e.end >= a && e.t <= b) {
     g.fillStyle = css("--trans"); g.fillRect(x(e.t), 0, Math.max(2, x(e.end) - x(e.t)), H);
     if (detailed) { g.fillStyle = css("--blue"); g.font = "12px Segoe UI, sans-serif";
-      g.fillText(`${e.d.out.deck}→${e.d.in.deck} ${e.d.duration_s.toFixed(1)} s`, Math.max(2, x(e.t)) + 3, H - 6); }
+      g.fillText(`${e.d.out.deck}→${e.d.in.deck} ${secs(e.d.duration_s)}`, Math.max(2, x(e.t)) + 3, H - 6); }
   }
   // loops, Beat FX y Color FX: banda tenue (la barra de color va encima de la onda)
   const spanBars = (bar) => SPANS.forEach((kind, row) => {

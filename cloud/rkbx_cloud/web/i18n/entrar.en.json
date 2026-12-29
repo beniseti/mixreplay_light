@@ -16,9 +16,9 @@
  "\"Elige una contraseña nueva\"": "\"Choose a new password\"",
  "\"Escribe tu correo y vuelve a pulsar «He olvidado la contraseña».\"": "\"Enter your email and click “I forgot my password” again.\"",
  "\"Si existe una cuenta con ese correo, te hemos enviado un enlace para elegir otra contraseña.\"": "\"If an account with that email exists, we have sent you a link to choose a new password.\"",
- "\"Contraseña cambiada. Ya puedes entrar.\"": "\"Password changed. You can sign in now.\"",
+ "\"Contraseña cambiada. Ya puedes entrar; si usas la app, también te la pedirá.\"": "\"Password changed. You can sign in now; if you use the app, it will ask for it too.\"",
  "\"Correo confirmado. Ya puedes entrar.\"": "\"Email confirmed. You can sign in now.\"",
- "\" Entra y pide otro enlace en «Mi cuenta».\"": "\" Sign in and ask for a new link in “My account”.\"",
+ "\" Entra y, si hace falta, pide otro en «Mi cuenta».\"": "\" Sign in and, if you still need it, ask for a new one in “My account”.\"",
  "Acepto los <a href=\"/terminos\" target=\"_blank\">términos de uso</a> y la <a href=\"/privacidad\" target=\"_blank\">política de privacidad</a>. Declaro bajo mi responsabilidad que solo subiré grabaciones de mis propias prácticas, que tengo los derechos o licencias de las pistas y que no obtendré ningún beneficio económico al compartirlas.": "I accept the <a href=\"/terminos\" target=\"_blank\">terms of use</a> and the <a href=\"/privacidad\" target=\"_blank\">privacy policy</a>. I declare under my own responsibility that I will only upload recordings of my own practice sessions, that I hold the rights or licences for the tracks, and that I will not make any financial gain from sharing them.",
  ">Términos de uso</a>": ">Terms of use</a>",
  ">Privacidad</a>": ">Privacy</a>",
@@ -32,5 +32,6 @@
  "\"Crea tu cuenta y ya estás dentro, con el plan incluido.\"": "\"Create your account and you’re in, with the plan included.\"",
  "\"Ya tienes una cuenta con este correo. Entra con tu contraseña de siempre.\"": "\"You already have an account with this email. Sign in with your usual password.\"",
  "\"Contraseña (mínimo 8 caracteres)\" : \"Contraseña\"": "\"Password (at least 8 characters)\" : \"Password\"",
- "\"Crear mi cuenta\" : \"Entrar en la academia\"": "\"Create my account\" : \"Join the academy\""
+ "\"Crear mi cuenta\" : \"Entrar en la academia\"": "\"Create my account\" : \"Join the academy\"",
+ "\" Escribe tu correo y pulsa «He olvidado la contraseña» para recibir otro.\"": "\" Enter your email and press “I forgot my password” to get a new one.\""
 }

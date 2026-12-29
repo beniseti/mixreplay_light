@@ -207,11 +207,27 @@ def _demo_id(db: Session) -> str | None:
     return row.value if row is not None else None
 
 
-def _session_name(cs: CloudSession) -> str | None:
+def _session_data(cs: CloudSession) -> dict:
     try:
-        return json.loads(cs.data or "{}").get("name")
+        return json.loads(cs.data or "{}")
     except ValueError:
-        return None
+        return {}
+
+
+def _session_name(cs: CloudSession) -> str | None:
+    return _session_data(cs).get("name")
+
+
+def _song_count(data: dict) -> int:
+    """Temas distintos de una sesión: los cargados y los que ya estaban puestos al empezar a grabar, que solo salen
+    en las transiciones y en el tracklist (la misma cuenta que ``songCount`` en review.html)."""
+    loaded = [x for x in data.get("tracks") or [] if isinstance(x, dict)]
+    mixed = [x.get(side) for x in data.get("transitions") or [] if isinstance(x, dict) for side in ("out", "in")]
+    seen = {e.get("name") for e in data.get("tracklist") or [] if isinstance(e, dict)}
+    for x in [*loaded, *(m for m in mixed if isinstance(m, dict))]:
+        title, artist = x.get("title"), x.get("artist")
+        seen.add((f"{artist} - {title}" if artist else title) if title else x.get("anlz_path") or x.get("id"))
+    return len(seen - {None})
 
 
 def rename_session(db: Session, cs: CloudSession, name: str) -> None:
@@ -223,9 +239,10 @@ def rename_session(db: Session, cs: CloudSession, name: str) -> None:
 
 
 def _session_summary(cs: CloudSession) -> dict:
-    return {"id": cs.id, "stem": cs.stem, "name": _session_name(cs), "status": cs.status, "started_at": cs.started_at,
+    data = _session_data(cs)
+    return {"id": cs.id, "stem": cs.stem, "name": data.get("name"), "status": cs.status, "started_at": cs.started_at,
             "ended_at": cs.ended_at, "source": cs.source, "duration_s": cs.duration_s,
-            "tracks": cs.tracks, "transitions": cs.transitions,
+            "tracks": _song_count(data), "transitions": cs.transitions,
             "has_audio": "audio" in (cs.files or {}), "total_bytes": cs.total_bytes,
             "created_at": aware(cs.created_at).isoformat(), "blocked": cs.blocked_at is not None,
             "has_lights": bool(cs.has_lights)}
@@ -351,7 +368,7 @@ def begin_upload(s: Settings, db: Session, storage: Storage, user: User, payload
     cs.started_at = data.get("started_at")
     cs.ended_at = data.get("ended_at")
     cs.source = (data.get("source") or None) and str(data.get("source"))[:300]
-    cs.tracks = len(data.get("tracks") or [])
+    cs.tracks = _song_count(data)
     cs.transitions = len(data.get("transitions") or [])
     cs.duration_s = float(audio.get("duration_s") or 0) or _span_s(data)
     db.commit()

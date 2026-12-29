@@ -47,6 +47,7 @@ import { LightFx, commandFromConfig, stageSize, partColor, zigzagPieces } from "
 import { BOARD_COLORS, BOARD_W_M, BOARD_H_M, boardPos, boardHeight, objectSize, stripPoint, stripHeight, ledT, pieces, textShape, MAX_HEIGHT_M } from "./layout.js";
 import { contactShadow, groundTexture, horizon, isFixed, isOutdoor, isScenery, outdoorGroup, sceneryGroup } from "./scenery.js";
 import { HD } from "./detail.js";
+import { boardName } from "./i18n.js";
 
 const AMBER = 0xf0632f;
 const GEAR = HD ? await import("./gear-hd.js") : null;      // en el móvil no se descarga
@@ -494,7 +495,7 @@ export function createStage(target, layout, opts = {}) {
         const e = new THREE.LineSegments(new THREE.EdgesGeometry(box.geometry), new THREE.LineBasicMaterial({ color: chosen ? AMBER : col }));
         e.position.copy(box.position);
         itemGroup.add(e);
-        if (o.labels) { const lab = textSprite(c.name || `${i + 1}`, BOARD_COLORS[i % BOARD_COLORS.length], 26); lab.position.set(box.position.x, box.position.y + 0.18, box.position.z); itemGroup.add(lab); }
+        if (o.labels) { const lab = textSprite(boardName(c.name) || `${i + 1}`, BOARD_COLORS[i % BOARD_COLORS.length], 26); lab.position.set(box.position.x, box.position.y + 0.18, box.position.z); itemGroup.add(lab); }
         L.strips.forEach((s) => {
           if ((s.controller || 0) !== i) return;
           const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(box.position.x, box.position.y + 0.02, box.position.z), point3(s, 0, st)]);

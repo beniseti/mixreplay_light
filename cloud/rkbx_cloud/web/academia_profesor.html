@@ -95,9 +95,9 @@
     </div>
     <div id="overview" class="view" hidden>
       <div class="figs">
-        <div><b id="fPending"></b><span>sesiones sin notas</span></div>
+        <div><b id="fPending"></b><span id="fPendingOf"></span></div>
         <div><b id="fWeek"></b><span>alumnos han subido algo en 7 días</span></div>
-        <div><b id="fOpen"></b><span>lecciones en marcha</span></div>
+        <div><b id="fOpen"></b><span id="fOpenOf"></span></div>
       </div>
       <div class="split">
         <div class="card">
@@ -229,10 +229,11 @@ function render() {
   const uploads = all.reduce((n, m) => n + m.sessions, 0), now = Date.now();
   $("start").hidden = !!all.length && !!(A.lessons.length || uploads);
   $("overview").hidden = !all.length;
-  $("fPending").textContent = all.reduce((n, m) => n + m.pending, 0);
+  const pending = all.reduce((n, m) => n + m.pending, 0);
+  $("fPending").textContent = pending; $("fPendingOf").textContent = pending === 1 ? "sesión sin notas" : "sesiones sin notas";
   $("fWeek").textContent = `${all.filter((m) => m.last_at && now - new Date(m.last_at) < 7 * DAY).length} de ${all.length}`;
   const open = A.lessons.filter(running);
-  $("fOpen").textContent = open.length;
+  $("fOpen").textContent = open.length; $("fOpenOf").textContent = open.length === 1 ? "lección en marcha" : "lecciones en marcha";
   $("recent").innerHTML = A.recent.map((r) => `<tr>
     <td><b>${esc(r.student)}</b></td><td class="wide">${esc(r.name)}<span class="hint">${mixInfo(r)}</span>${r.lessons.map((l) => `<a class="tag" href="#leccion-${l.id}">${esc(l.title)}</a>`).join(" ")}</td>
     <td>${esc(fmtDate(r.at))}</td><td>${noteState(r.notes)}</td><td class="actions"><a class="btn" href="${esc(r.url)}">Escuchar</a></td></tr>`).join("") || empty(5, "Todavía no han subido nada desde que entraron.");
@@ -260,14 +261,14 @@ function render() {
     empty(3, "Todavía no hay cursos. Si solo tienes un grupo no te hacen falta: las lecciones pueden ser para toda la academia.");
   // ajustes
   const until = A.until ? ` hasta el ${fmtDate(A.until)}` : "";
-  $("aInfo").textContent = `${A.used_seats} de ${A.seats} plazas · plan ${A.plan_label} en cada cuenta${until}`;
+  $("aInfo").textContent = `${A.used_seats} de ${A.seats} ${A.seats === 1 ? "plaza" : "plazas"} · plan ${A.plan_label} en cada cuenta${until}`;
   $("seatsForm").hidden = !A.paid;
   if (A.paid) {
     const day = A.renews ? new Date(A.renews).toLocaleDateString(LOCALE, {dateStyle: "long"}) : "";
     $("payInfo").textContent = A.ending ? `Suscripción cancelada: la academia sigue activa hasta el ${day}.` : `${A.seats} × ${fmtEur(seatPrice(OFFER.tiers, A.seats))} al mes. Próximo pago: ${day}.`;
     if (A.discount && !A.ending) {
       const full = A.seats * seatPrice(OFFER.tiers, A.seats), end = A.discount.until ? new Date(A.discount.until).toLocaleDateString(LOCALE, {dateStyle: "long"}) : "";
-      $("payInfo").textContent = `${A.seats} plazas: ${fmtEur(full * promoOff(A.discount, A.seats))} al mes con el ${A.discount.pct} % de descuento de lanzamiento. Próximo pago: ${day}.` +
+      $("payInfo").textContent = `${A.seats} ${A.seats === 1 ? "plaza" : "plazas"}: ${fmtEur(full * promoOff(A.discount, A.seats))} al mes con el ${A.discount.pct} % de descuento de lanzamiento. Próximo pago: ${day}.` +
         (end ? ` El descuento acaba el ${end}; después, ${fmtEur(full)} al mes.` : "");
     }
     $("small").textContent = fmtEur(OFFER.small_charge_eur); $("newSeats").value = A.seats; $("newSeats").max = OFFER.max_seats; $("newSeats").min = Math.max(1, A.used_seats);
@@ -284,7 +285,7 @@ function renderMembers() {
     <td>${m.pending ? `<span class="warn">${m.pending} sin notas</span>` : m.sessions ? '<span class="muted">Al día</span>' : ""}</td><td>${m.assigned ? `${m.delivered} de ${m.assigned}<span class="narrow"> lecciones</span>` : ""}</td><td>${m.last_at ? esc(fmtDate(m.last_at)) : '<span class="muted">Nunca</span>'}</td>`}
     <td class="actions">${m.sessions ? `<a class="btn" href="${esc(m.url)}">Escuchar</a>` : ""}
       ${boss ? `<button data-role="${m.role === "teacher" ? "student" : "teacher"}" data-id="${m.id}">${m.role === "teacher" ? "Pasar a alumno" : "Hacer profesor"}</button>` : ""}
-      ${boss || m.role === "student" ? `<button class="danger" data-out="${m.id}" data-name="${esc(m.name)}">Quitar</button>` : ""}</td></tr>`).join("") ||
+      ${boss || m.role === "student" ? `<button class="danger" data-out="${m.id}" data-was="${m.role}" data-name="${esc(m.name)}">Quitar</button>` : ""}</td></tr>`).join("") ||
     empty(6, A.members.length > 1 ? "Ningún alumno coincide." : "Todavía no ha entrado nadie. Añade a tus alumnos con su correo.");
   $("invitesBox").hidden = !A.invites.length;
   $("invites").innerHTML = A.invites.map((i) => `<tr><td>${i.name ? `<b>${esc(i.name)}</b><span class="hint">${esc(i.email)}</span>` : esc(i.email)}</td>
@@ -310,7 +311,7 @@ function showRows(d) {
     <td><b>${esc(name)}</b></td><td>${esc(s.name)}<span class="hint">${mixInfo(s)}<br>${esc(fmtDate(s.at))}${s.late ? ' · <span class="warn">fuera de plazo</span>' : ""}</span></td>
     <td>${s.songs ? `${s.songs.used} de ${s.songs.total}<span class="narrow"> canciones</span>${s.songs.missing.length ? `<span class="hint">Faltan: ${esc(s.songs.missing.join(", "))}</span>` : ""}` : ""}</td>
     <td>${noteState(s.notes)}</td><td><label class="check sw"><input type="checkbox" data-peers="${s.id}" ${s.peers ? "checked" : ""}> <span><span class="narrow">La oyen sus compañeros: </span>${s.peers ? "Sí" : "No"}</span></label></td>
-    <td class="actions"><a class="btn" href="${esc(s.url)}">Escuchar</a></td></tr>`).join("") || empty(6, "No hay ningún alumno en este curso.");
+    <td class="actions"><a class="btn" href="${esc(s.url)}">Escuchar</a></td></tr>`).join("") || empty(6, OPEN.course ? "No hay ningún alumno en este curso." : "Todavía no hay ningún alumno.");
 }
 $("lRows").onchange = async (e) => {
   const x = e.target.dataset.peers;
@@ -326,6 +327,8 @@ function route() {
   const view = h.startsWith("leccion-") ? "lecciones" : views.includes(h) ? h : "resumen";
   document.querySelectorAll("[data-view]").forEach((v) => { v.hidden = v.dataset.view !== view; });
   document.querySelectorAll("#tabs a").forEach((a) => a.hash === "#" + view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  const tab = document.querySelector("#tabs [aria-current]"), box = $("tabs");         // en el móvil no caben todas
+  if (tab) box.scrollLeft = tab.offsetLeft - box.offsetLeft - (box.clientWidth - tab.clientWidth) / 2;
   $("lessonOne").hidden = !one; $("lessonList").hidden = !!one;
   if (one) showLesson(one); else OPEN = null;
 }
@@ -437,14 +440,14 @@ document.addEventListener("click", async (e) => {
   else if (d.uninvite) { if (confirm("¿Quitar esta invitación? Su enlace dejará de valer.")) act("DELETE", `${API}/invites/${d.uninvite}`);
   } else if (d.role) {
     if (d.role === "student" || confirm("¿Hacerlo profesor? Podrá ver las sesiones de todos los alumnos.")) act("POST", `${API}/members/${d.id}`, {role: d.role});
-  } else if (d.out && confirm(`¿Quitar a ${d.name}? Dejaréis de ver sus sesiones y su cuenta volverá a su plan.`)) act("DELETE", `${API}/members/${d.out}`);
+  } else if (d.out && confirm(d.was === "teacher" ? `¿Quitar a ${d.name}? Dejará de ver las sesiones de los alumnos y su cuenta volverá a su plan.` : `¿Quitar a ${d.name}? Dejaréis de ver sus sesiones y su cuenta volverá a su plan.`)) act("DELETE", `${API}/members/${d.out}`);
 });
 $("byCourse").onchange = $("findStudent").oninput = renderMembers;
 $("seatsForm").onsubmit = async (e) => {
   e.preventDefault();
   const n = Number($("newSeats").value);
   const lost = A.discount && n > A.discount.max_seats ? ` Con más de ${A.discount.max_seats} plazas se acaba el descuento de lanzamiento, y no vuelve si luego las bajas.` : "";
-  if (n === A.seats || !confirm(`¿Cambiar a ${n} plazas? Pagarás ${fmtEur(n * seatPrice(OFFER.tiers, n) * promoOff(A.discount, n))} al mes.` + lost)) return;
+  if (n === A.seats || !confirm(`¿Cambiar a ${n} ${n === 1 ? "plaza" : "plazas"}? Pagarás ${fmtEur(n * seatPrice(OFFER.tiers, n) * promoOff(A.discount, n))} al mes.` + lost)) return;
   const d = await act("POST", `${API}/seats`, {seats: n});
   if (d) say($("msg"), d.charged_now ? "Plazas cambiadas. Se ha cobrado lo que queda de mes." : "Plazas cambiadas. La diferencia va en el recibo siguiente.", "ok");
 };

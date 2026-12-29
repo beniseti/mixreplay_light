@@ -34,10 +34,12 @@ RESEND_EVERY = timedelta(minutes=10)
 EN = {
     "Escribe el correo de tus alumnos, uno por línea": "Enter your students' email addresses, one per line",
     "Revisa esta línea, no tiene un correo válido: {line}": "Check this line, it has no valid email address: {line}",
-    "Tienes {free} plazas libres y has escrito {n} alumnos. Amplía las plazas o quita alguno.":
-        "You have {free} free places and entered {n} students. Add places or remove some of them.",
+    "Plazas libres: {free}. Has escrito {n} alumnos: amplía las plazas o quita alguno.":
+        "Free places: {free}. You entered {n} students: add places or remove some of them.",
     "Esta invitación ya no vale. Pide a tu profesor que te añada otra vez.":
         "This invitation is no longer valid. Ask your teacher to add you again.",
+    "Este enlace ya se ha usado o ha caducado. Si ya tienes cuenta, entra con ella; si no, pide a tu profesor que te añada otra vez.":
+        "This link has already been used or has expired. If you already have an account, sign in; if not, ask your teacher to add you again.",
     "Esta invitación es para {email}. Entra con esa cuenta.": "This invitation is for {email}. Sign in with that account.",
     "Acabamos de enviar esa invitación. Espera unos minutos para repetirla.":
         "We have just sent that invitation. Wait a few minutes before sending it again.",
@@ -120,7 +122,7 @@ def add(s: Settings, db: Session, a: Academy, data: dict) -> tuple[list, list[st
     new = [(e, n) for e, n in people if e not in known]
     free = max(0, a.seats - taken_seats(db, a))
     if len(new) > free:
-        raise ServiceError(409, "Tienes {free} plazas libres y has escrito {n} alumnos. Amplía las plazas o quita alguno.",
+        raise ServiceError(409, "Plazas libres: {free}. Has escrito {n} alumnos: amplía las plazas o quita alguno.",
                            params={"free": free, "n": len(new)})
     course = db.get(AcademyCourse, text(data.get("course"), 32)) if data.get("course") else None
     if course is not None and course.academy_id != a.id:
@@ -140,7 +142,8 @@ def add(s: Settings, db: Session, a: Academy, data: dict) -> tuple[list, list[st
 def by_token(db: Session, token) -> AcademyInvite:
     inv = db.scalar(select(AcademyInvite).where(AcademyInvite.token_hash == token_hash(str(token or "")), _fresh()))
     if inv is None:
-        raise ServiceError(404, "Esta invitación ya no vale. Pide a tu profesor que te añada otra vez.")
+        raise ServiceError(404, "Este enlace ya se ha usado o ha caducado. Si ya tienes cuenta, entra con ella; si no, pide "
+                                "a tu profesor que te añada otra vez.")
     return inv
 
 

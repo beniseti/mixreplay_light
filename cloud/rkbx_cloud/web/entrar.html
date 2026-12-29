@@ -170,7 +170,10 @@ async function openInvite() {
     if (STATE === "new") { $("iPass").minLength = 8; $("iGo").before($("rTerms").closest("label"), $("rNews").closest("label")); }
     $("iGo").textContent = STATE === "new" ? "Crear mi cuenta" : "Entrar en la academia";
     (d.name ? $("iPass") : $("iName")).focus();
-  } catch (err) { say($("lMsg"), err.message, "err"); }
+  } catch (err) {
+    if ((await api("GET", "/api/v1/session").catch(() => ({}))).academy) return location.replace("/academia");     // ya entró con ese enlace
+    say($("lMsg"), err.message, "err");
+  }
 }
 $("inviteForm").onsubmit = async (e) => {
   e.preventDefault();
@@ -191,8 +194,11 @@ $("resetForm").onsubmit = async (e) => {
     await api("POST", "/api/v1/auth/reset", {token: params.get("reset"), password: $("newPass").value});
     history.replaceState(null, "", "/entrar");
     tab("login");
-    say($("lMsg"), "Contraseña cambiada. Ya puedes entrar.", "ok");
-  } catch (err) { say($("resetMsg"), err.message, "err"); }
+    say($("lMsg"), "Contraseña cambiada. Ya puedes entrar; si usas la app, también te la pedirá.", "ok");
+  } catch (err) {
+    if ((err.data || {}).code === "link_expired") { tab("login"); say($("lMsg"), err.message + " Escribe tu correo y pulsa «He olvidado la contraseña» para recibir otro.", "err"); }
+    else say($("resetMsg"), err.message, "err");
+  }
 };
 
 (async () => {
@@ -206,7 +212,9 @@ $("resetForm").onsubmit = async (e) => {
       if (ses.logged_in) { location.replace(NEXT || "/sesiones"); return; }
       say($("lMsg"), "Correo confirmado. Ya puedes entrar.", "ok");
     } catch (err) {
-      say($("lMsg"), err.message + " Entra y pide otro enlace en «Mi cuenta».", "err");
+      const ses = await api("GET", "/api/v1/session").catch(() => ({}));
+      if (ses.email_confirmed) { location.replace(NEXT || "/sesiones"); return; }                 // ya estaba confirmado
+      say($("lMsg"), err.message + " Entra y, si hace falta, pide otro en «Mi cuenta».", "err");
     }
     return;
   }

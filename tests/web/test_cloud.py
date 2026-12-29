@@ -420,6 +420,8 @@ def test_takedown_blocks_and_admin_resolves(share_env):
         db.commit()
     reqs = c.get("/api/v1/admin/takedowns", headers=H).json()["requests"]
     assert len(reqs) == 1 and reqs[0]["session"]["id"] == sid and reqs[0]["status"] == "open"
+    # cerrarla sin más dejaría la sesión bloqueada para siempre: hay que borrarla o restaurarla
+    assert c.post(f"/api/v1/admin/takedowns/{reqs[0]['id']}", headers=H, json={"action": "close"}).status_code == 409
     assert c.post(f"/api/v1/admin/takedowns/{reqs[0]['id']}", headers=H, json={"action": "restore"}).status_code == 200
     assert c.get("/api/v1/sessions", headers=H).json()["sessions"][0]["blocked"] is False
     url = share_link(c, sid)["url"].replace("http://testserver", "")         # se puede volver a compartir
@@ -431,6 +433,15 @@ def test_takedown_blocks_and_admin_resolves(share_env):
     target = next(x for x in open_ if x["session"])
     assert c.post(f"/api/v1/admin/takedowns/{target['id']}", headers=H, json={"action": "remove"}).status_code == 200
     assert c.get("/api/v1/sessions", headers=H).json()["sessions"] == []
+
+
+def test_song_count_includes_what_was_already_playing():
+    """El tema que ya sonaba al empezar a grabar no tiene evento de carga: sale en las transiciones o en el tracklist."""
+    a, b = {"title": "Uno", "artist": "A", "id": "1"}, {"title": "Dos", "artist": "B", "id": "2"}
+    assert service._song_count({"tracks": [b], "transitions": [{"out": a, "in": b}]}) == 2
+    assert service._song_count({"tracks": [], "tracklist": [{"t": 0, "name": "A - Uno"}]}) == 1
+    assert service._song_count({"tracks": [a, b, a], "tracklist": [{"t": 0, "name": "A - Uno"}]}) == 2     # recargar no suma
+    assert service._song_count({}) == 0
 
 
 # ------------------------------------------------------------------ Paddle
@@ -682,7 +693,8 @@ def test_new_account_must_confirm_email(mail_env):
     assert c.post("/api/v1/auth/confirm", json={"token": new}).status_code == 200
     assert c.get("/api/v1/me", headers=H).json()["email_confirmed"] is True
     app_token(c)                                         # ahora sí
-    assert c.post("/api/v1/auth/confirm", json={"token": new}).status_code == 400   # un solo uso
+    r = c.post("/api/v1/auth/confirm", json={"token": new})                          # un solo uso
+    assert r.status_code == 400 and r.json()["code"] == "link_expired"
 
 
 def test_resend_confirmation_from_app_login(mail_env):

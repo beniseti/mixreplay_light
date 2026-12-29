@@ -48,7 +48,7 @@
  "`Escuchar con sus notas (${s.notes})` : \"Escuchar\"": "`Listen with their notes (${s.notes})` : \"Listen\"",
  ">Cambiar<": ">Change<",
  ">Retirar<": ">Take back<",
- "Suenan ${s.songs.used} de ${s.songs.total} canciones de la lista.": "${s.songs.used} of the ${s.songs.total} songs on the list are played.",
+ "Canciones de la lista que suenan: ${s.songs.used} de ${s.songs.total}.": "Songs from the list you played: ${s.songs.used} of ${s.songs.total}.",
  "` Faltan: ${": "` Missing: ${",
  "\"Tus compañeros pueden escucharla.\" : \"Solo la oye tu profesor.\"": "\"Your classmates can listen to it.\" : \"Only your teacher can hear it.\"",
  ">Entregar<": ">Hand in<",

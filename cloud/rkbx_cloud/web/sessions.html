@@ -127,7 +127,7 @@ function row(x) {
   const tags = [x.blocked ? '<span class="tag warn" title="Hay una solicitud de retirada en revisión: ha dejado de estar compartida">En revisión</span>' : "",
     x.shared ? '<span class="tag on">Compartida</span>' : "", x.is_demo ? '<span class="tag" title="Se ve en /demo">Demo pública</span>' : ""].join("");
   const meta = [ok ? d.toLocaleTimeString(LOCALE, {hour: "2-digit", minute: "2-digit"}) : "", fmtDur(x.duration_s),
-    `${x.tracks} ${x.tracks === 1 ? "tema" : "temas"}`, `${x.transitions} ${x.transitions === 1 ? "transición" : "transiciones"}`,
+    x.tracks ? `${x.tracks} ${x.tracks === 1 ? "tema" : "temas"}` : "", `${x.transitions} ${x.transitions === 1 ? "transición" : "transiciones"}`,
     x.notes ? `${x.notes} ${x.notes === 1 ? "nota" : "notas"}` : "", x.has_audio ? "" : "sin audio"].filter(Boolean);
   const cannot = x.blocked ? "En revisión por una solicitud de retirada" : ME.email_confirmed === false ? "Confirma tu correo para compartir" : "";
   return `<li class="ses">

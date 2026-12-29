@@ -515,12 +515,13 @@ def create(s: Settings, db: Session, data: dict) -> Academy:
 
 
 def admin_list(s: Settings, db: Session) -> dict:
+    from . import invites
     out = []
     for a in db.scalars(select(Academy).order_by(Academy.created_at.desc())):
         owner = db.scalar(select(User.email).join(AcademyMember, AcademyMember.user_id == User.id)
                           .where(AcademyMember.academy_id == a.id, AcademyMember.role == "owner"))
         out.append({"id": a.id, "name": a.name, "email": owner, "plan": a.plan, "seats": a.seats,
-                    "used_seats": used_seats(db, a), "active": a.disabled_at is None, "paid": subscription(a) is not None, "live": is_live(a),
+                    "used_seats": invites.taken_seats(db, a), "active": a.disabled_at is None, "paid": subscription(a) is not None, "live": is_live(a),
                     "until": (aware(a.until) - timedelta(days=1)).date().isoformat() if a.until else None,
                     "created_at": aware(a.created_at).isoformat()})
     keys = ("id", "status", "lang", "name", "email", "academy", "students", "message")

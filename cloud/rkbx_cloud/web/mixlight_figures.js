@@ -77,7 +77,7 @@ export function along(pts, n) {
 
 export const svgPath = (p) => p.map((q, i) => (i ? "L" : "M") + q[0].toFixed(3) + " " + q[1].toFixed(3)).join("");
 
-export const pieceName = (p, T) => p.kind === "line" ? T.line : `${p.kind === "corner" ? T.corner : T.curve} ${p.deg}°`;
+export const pieceName = (p, T) => p.kind === "line" ? T.line : `${p.kind === "corner" ? T.corner : T.curve} ${fmtDeg(p.deg)}°`;
 
 const ADD = [["line", 0], ["curve", 90], ["curve", -90], ["curve", 45], ["curve", -45], ["corner", 90], ["corner", -90]];
 const P = 15;                                   // cm de cada pieza impresa
@@ -100,7 +100,7 @@ export function fitChain(pieces) {
   }
   return pieces;
 }
-const fmtDeg = (d) => String(d).replace(".", ",");
+const fmtDeg = (d) => Number(d).toLocaleString(document.documentElement.lang || "es").replace("-", "−");
 
 // Montador: lista ordenada de piezas con su largo, y botones para añadir. `pieces` se cambia en su sitio.
 export function chainEditor(host, pieces, T, onChange) {
