@@ -332,6 +332,13 @@ def cmd_lights_update(cfg, args) -> int:
     from getpass import getpass
     from .discovery import discover
     from .ota import Board, UpdateError, load_firmware
+    boards = discover(cfg.lights.esp32_port, timeout=args.timeout)
+    if args.board:
+        want = args.board.lower()
+        boards = [b for b in boards if want in (b.id, b.ip)]
+    if not boards:
+        raise SystemExit("No responde ninguna placa" + (f" «{args.board}»" if args.board else "")
+                         + ". Comprueba que está encendida y en la misma Wi-Fi que el PC.")
     project = Path(__file__).resolve().parents[2] / "esp32" / "rkbx_lights"
     if args.file:
         path = Path(args.file)
@@ -344,13 +351,6 @@ def cmd_lights_update(cfg, args) -> int:
         fw = load_firmware(path)
     except UpdateError as e:
         raise SystemExit(str(e))
-    boards = discover(cfg.lights.esp32_port, timeout=args.timeout)
-    if args.board:
-        want = args.board.lower()
-        boards = [b for b in boards if want in (b.id, b.ip)]
-    if not boards:
-        raise SystemExit("No responde ninguna placa" + (f" «{args.board}»" if args.board else "")
-                         + ". Comprueba que está encendida y en la misma Wi-Fi que el PC.")
     boards.sort(key=lambda b: b.net == "master")       # la que crea la Wi-Fi, la última: las demás cuelgan de ella
     _out(f"Programa {fw.build} ({len(fw.data) // 1024} KB). Placas: {', '.join(b.id for b in boards)}")
     password = None
@@ -481,7 +481,8 @@ def cmd_lights_simulate(cfg, args) -> int:
     lc = cfg.lights
     sim = LightSimulator(udp_host=args.host, udp_port=args.udp_port or lc.simulator_port,
                          http_port=args.http_port or lc.simulator_http_port,
-                         leds=args.leds or lc.simulator_leds, effects=lc.effects, layout=lc.layout)
+                         leds=args.leds or lc.simulator_leds, effects=lc.effects, layout=lc.layout,
+                         language=lambda: cfg.ui.language)
     if not args.solo:                                 # los botones de prueba van también a las luces
         from .commands import LightCommand
         from .layout import controller_targets, controllers_from

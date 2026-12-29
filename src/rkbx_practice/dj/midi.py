@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 from typing import Callable
+from ..ui.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -27,11 +28,11 @@ def input_names() -> list[str]:
     try:
         import mido
     except ImportError as exc:
-        raise MidiUnavailable("Falta el soporte MIDI. Instálalo con: pip install mido python-rtmidi") from exc
+        raise MidiUnavailable(tr("Falta el soporte MIDI. Instálalo con: pip install mido python-rtmidi")) from exc
     try:
         return list(mido.get_input_names())
     except Exception as exc:  # noqa: BLE001
-        raise MidiUnavailable(f"No se pueden listar los puertos MIDI: {exc}") from exc
+        raise MidiUnavailable(tr("No se pueden listar los puertos MIDI: {error}", error=exc)) from exc
 
 
 def find_port(names: list[str], wanted: str) -> str | None:
@@ -60,7 +61,7 @@ class MidiInput:
         name = find_port(names, self.wanted)
         if name is None:
             shown = ", ".join(names) or "ninguno"
-            raise MidiUnavailable(f"No se encuentra el puerto MIDI «{self.wanted}» (hay: {shown})")
+            raise MidiUnavailable(tr("No se encuentra el puerto MIDI «{wanted}» (hay: {shown})", wanted=self.wanted, shown=shown))
         opener = self._opener
         if opener is None:
             import mido
@@ -68,7 +69,7 @@ class MidiInput:
         try:
             self._port = opener(name, callback=self._on_msg)
         except Exception as exc:  # noqa: BLE001
-            raise MidiUnavailable(f"No se pudo abrir «{name}» (¿lo tiene abierto otro programa?): {exc}") from exc
+            raise MidiUnavailable(tr("No se pudo abrir «{name}» (¿lo tiene abierto otro programa?): {error}", name=name, error=exc)) from exc
         self.name = name
         log.info("MIDI: escuchando %s", name)
         return name

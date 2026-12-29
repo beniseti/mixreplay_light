@@ -128,6 +128,7 @@
 
 <script type="module">
 import { boot, api, toast, t } from "../static/common.js";
+import { boardName as nameOf } from "../static/i18n.js";
 import { partColor } from "../static/fx.js";
 import * as LY from "../static/layout.js";
 
@@ -141,7 +142,7 @@ try { original = LY.sortByBoard(LY.fillDefaults(await api("layout"))); }
 catch (e) { toast(t("No se pudo cargar el montaje: {error}", { error: e.message }), "bad"); original = LY.fillDefaults({}); }
 let L = LY.clone(original);
 let dirty = false;
-const boardName = (i) => (L.controllers[i] && L.controllers[i].name) || t("Placa {n}", { n: i + 1 });
+const boardName = (i) => nameOf((L.controllers[i] || {}).name) || t("Placa {n}", { n: i + 1 });
 
 function changed(send = true) {
   dirty = true;

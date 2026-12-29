@@ -82,6 +82,7 @@
  "`Sin subir nada en ${A.quiet_days} días`": "`Nothing uploaded in ${A.quiet_days} days`",
  "\"Nunca\"": "\"Never\"",
  ">Nunca<": ">Never<",
+ ">Última subida: <": ">Last upload: <",
  ">Todos los cursos<": ">All courses<",
  ">Sin curso<": ">No course<",
  ">Borrador<": ">Draft<",

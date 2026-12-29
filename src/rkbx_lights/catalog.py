@@ -15,7 +15,10 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 from pathlib import Path
+
+from rkbx_practice.ui.i18n import language, tr
 
 from . import layout as lay
 from .config import LightsConfig
@@ -82,11 +85,11 @@ EFFECTS: dict[str, dict[str, str]] = {
                      "flickering and ends in a strobe. For the end of some build-ups; with strobe and speed-up "
                      "at 0, slow laps for quiet parts."},
     "melody": {"name_es": "Melodía", "name_en": "Melody",
-               "es": "El brillo sube y baja con la melodía del tema. Para los breakdowns.",
-               "en": "Brightness rises and falls with the track's melody. For breakdowns."},
+               "es": "El brillo sube y baja con la melodía del tema. Para los breakdowns y los drops con melodía.",
+               "en": "Brightness rises and falls with the track's melody. For breakdowns and melodic drops."},
     "kicks": {"name_es": "Golpes del tema", "name_en": "Track's hits",
-              "es": "La luz salta en los golpes que se oyen, no en cada beat. Para ritmos rotos.",
-              "en": "Light jumps on the hits you hear rather than on every beat. For broken rhythms."},
+              "es": "La luz salta en los golpes que se oyen, no en cada beat. Para ritmos rotos y drops con riff.",
+              "en": "Light jumps on the hits you hear rather than on every beat. For broken rhythms and riff drops."},
     "roll": {"name_es": "Redoble", "name_en": "Drum roll",
              "es": "Da los mismos golpes que el redoble del tema, cada vez con más luces. Antes de un drop.",
              "en": "Plays the same strokes as the track's drum roll, with more and more lights. Before a drop."},
@@ -96,8 +99,8 @@ EFFECTS: dict[str, dict[str, str]] = {
              "en": "Light comes in from both ends of each strip and closes in the middle. It moves on every beat, and "
                    "what plays pushes it further. For build-ups before a drop."},
     "prebuild": {"name_es": "Carga", "name_en": "Charge",
-                 "es": "Las luces se van encendiendo una a una al azar hasta llenarlo todo. Para varias subidas seguidas.",
-                 "en": "Lights switch on one by one at random until everything is lit. For several build-ups in a row."},
+                 "es": "Las luces se van encendiendo una a una al azar hasta llenarlo todo. Para subidas largas que montes a mano.",
+                 "en": "Lights switch on one by one at random until everything is lit. For long build-ups you set up by hand."},
 }
 
 PARAMS: dict[str, dict[str, str]] = {
@@ -285,6 +288,25 @@ def effect_ids() -> list[str]:
         if extra and extra not in ids:
             ids.append(extra)
     return ids
+
+
+# Partes de un tema como las nombra el generador (show.py), sin lo que va detrás: «Drop medio (Chorus)»
+PART_NAMES = ("Subida", "Apagón", "Pre-drop", "Drop suave", "Drop medio", "Drop fuerte", "Pico suave", "Pico medio",
+              "Pico fuerte", "Minidrop", "Breakdown", "Golpe", "Golpes", "Intro", "Groove", "Outro", "Volumen bajo",
+              "Reposo", "Efecto básico")
+
+
+def event_name(label: str | None) -> str:
+    """Nombre corto de una parte del tema para la ventana, en su idioma: «Subida (Up) · carga» → «Subida».
+    Lo que ha escrito el usuario se deja como está."""
+    short = re.split(r" \(| · ", label or "", maxsplit=1)[0]
+    return tr(short) if short in PART_NAMES else (label or "")
+
+
+def effect_name(fx: str | None) -> str:
+    """«Cierre» en lugar de «rise»."""
+    info = EFFECTS.get(fx or "")
+    return info["name_en" if language() == "en" else "name_es"] if info else (fx or "")
 
 
 def build_catalog() -> dict:

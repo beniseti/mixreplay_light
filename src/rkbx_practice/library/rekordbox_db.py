@@ -20,6 +20,7 @@ from pathlib import Path
 from ..config import LibraryConfig
 from .memory_library import InMemoryLibrary
 from .models import NodeKind, PlaylistNode, Track
+from ..ui.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -39,7 +40,7 @@ def _import_pyrekordbox():
         from pyrekordbox import Rekordbox6Database
     except ImportError as exc:  # pragma: no cover - depende del entorno
         raise LibraryError(
-            "Falta pyrekordbox. Instálalo con: pip install pyrekordbox"
+            tr("Falta pyrekordbox. Instálalo con: pip install pyrekordbox")
         ) from exc
     return Rekordbox6Database
 
@@ -129,11 +130,11 @@ def open_rekordbox_library(cfg: LibraryConfig) -> InMemoryLibrary:
         if db_dir is not None:
             original = db_dir / "master.db"
     if original is not None and not original.exists():
-        raise LibraryError(f"No se encuentra master.db en {original}")
+        raise LibraryError(tr("No se encuentra master.db en {original}", original=original))
     if original is None and cfg.copy_before_open:
         # Sin ruta no podemos copiar; no abrimos el original para no arriesgarlo.
-        raise LibraryError("No se encuentra master.db automáticamente. Indica su ruta en "
-                           "config.json → library.master_db_path")
+        raise LibraryError(tr("No se encuentra master.db automáticamente. Indica su ruta en config.json → "
+                              "library.master_db_path"))
 
     kwargs = {}
     if cfg.db_key:
@@ -152,7 +153,7 @@ def open_rekordbox_library(cfg: LibraryConfig) -> InMemoryLibrary:
         db = Rekordbox6Database(**kwargs)
     except Exception as exc:  # noqa: BLE001
         _remove_copy(tmp_copy)
-        raise LibraryError(f"No se pudo abrir master.db: {exc}") from exc
+        raise LibraryError(tr("No se pudo abrir master.db: {error}", error=exc)) from exc
 
     try:
         tracks = [_content_to_track(c) for c in db.get_content()]

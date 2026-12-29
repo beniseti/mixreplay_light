@@ -198,7 +198,7 @@ async function load() {
     if (l && $("leccion-" + l)) { location.hash = ""; location.hash = "leccion-" + l; }
     if (!d.academy && q.get("plazas")) { $("buyBox").after($("joinBox")); $("acName").focus(); }
   }
-  catch (e) { if (e.status === 401) location.href = "/entrar"; else { $("joinBox").hidden = false; say($("joinMsg"), e.message, "err"); } }
+  catch (e) { if (e.status === 401) toLogin(); else { $("joinBox").hidden = false; say($("joinMsg"), e.message, "err"); } }
 }
 load();
 addEventListener("pageshow", (e) => { if (e.persisted) load(); });

@@ -2,7 +2,7 @@
 
 Un complemento es un paquete de Python con estos nombres (todos opcionales salvo ``ID``):
 
-- ``ID``, ``NAME``, ``ICON``: identificador («lights»), nombre visible y emoji de su pestaña.
+- ``ID``, ``NAME``: identificador («lights») y nombre visible de su pestaña.
 - ``setup(cfg)``: crea su configuración a partir de ``cfg.extra[<sección>]``.
 - ``attach(controller)``: se engancha al controlador (``controller.extensions``,
   ``snapshot_hooks``, ``live_start_hooks``).
@@ -65,7 +65,9 @@ def loaded() -> list:
     for name in _candidates():
         try:
             mod = importlib.import_module(name)
-        except ImportError:
+        except ModuleNotFoundError as exc:
+            if exc.name != name:           # está instalado, pero le falta algo: que quede en el registro
+                log.exception("No se pudo cargar el complemento %s", name)
             continue
         except Exception:  # noqa: BLE001  (un complemento roto no debe impedir abrir la app)
             log.exception("No se pudo cargar el complemento %s", name)

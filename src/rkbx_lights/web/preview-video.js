@@ -2,6 +2,7 @@
 // Se elige tema, tramo, escenario, cámara y forma; el MP4 lo hace el navegador (video.js) con la misma
 // escena 3D y las mismas luces que se ven en la página, y el sonido del tramo (api/session/<id>/clip).
 
+import { ask } from "./i18n.js";
 import { AUDIO_RATE, makeVideo, SHARE_MAX, videoSupport } from "./video.js";
 
 const $ = (id) => document.getElementById(id);
@@ -157,8 +158,7 @@ export function setupVideo(ctx) {
       if (!how) throw new Error(t("Este navegador no puede crear vídeos. Prueba con Chrome o Edge actualizados."));
       let audio = null;
       if (hasAudio) {
-        const r = await fetch(`../api/session/${encodeURIComponent(id)}/clip?start=${(from - P.data.audioOff).toFixed(3)}&length=${seconds}`, { credentials: "same-origin", signal });
-        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText);
+        const r = await ask(`../api/session/${encodeURIComponent(id)}/clip?start=${(from - P.data.audioOff).toFixed(3)}&length=${seconds}`, { credentials: "same-origin", signal });
         audio = await new OfflineAudioContext(2, 1, AUDIO_RATE).decodeAudioData(await r.arrayBuffer());
       }
       const out = document.createElement("canvas"), c = out.getContext("2d", { alpha: false });

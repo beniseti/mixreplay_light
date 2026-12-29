@@ -1,11 +1,10 @@
 # Lights PCB (to order)
 
-The same electronics as the stripboard that already works ([placa_luces.md](placa_luces.md)), but on a real PCB
+The same electronics as the stripboard that already works ([its plans](placa_luces.md)), but on a real PCB
 of **90 × 70 mm**, 2 layers, to order from JLCPCB, PCBWay or similar. You only need to solder the parts in place.
 
 - **File for the manufacturer:** [`pcb/mixreplay_luces_gerbers.zip`](pcb/mixreplay_luces_gerbers.zip)
 - Top side view: [`pcb/pcb_luces_top.png`](pcb/pcb_luces_top.png) · bottom side: [`pcb/pcb_luces_bottom.png`](pcb/pcb_luces_bottom.png)
-- Generated with `python docs/luces/src/pcb_luces.py` (it checks clearances and that all of GND is connected before writing the files).
 
 ![Top side](pcb/pcb_luces_top.png)
 

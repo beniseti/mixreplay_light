@@ -109,9 +109,10 @@ def make_app(lang: str | None = None):
     from PySide6.QtGui import QIcon
     from PySide6.QtWidgets import QApplication
     from ..branding import APP_NAME, ICON_FILE
-    from . import theme
+    from . import collector, theme
     from .i18n import set_language
     app = QApplication.instance() or QApplication([])
+    collector.install(app)
     if lang is None:
         lang = "es" if QLocale.system().name().split("_")[0] in ("es", "ca", "gl", "eu") else "en"
     set_language(lang)

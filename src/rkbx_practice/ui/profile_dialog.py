@@ -26,8 +26,20 @@ DECK_HINTS = {2: "Lo habitual (DDJ-FLX4, DDJ-400…)", 3: "Dos decks y uno de ap
               4: "Mesas de 4 canales"}
 
 
+def _choice_qss() -> str:
+    """Tarjetas para elegir, con los colores del tema (el acento, solo en la elegida)."""
+    from . import theme
+    if not theme.is_neon():
+        return ""                          # estilo de Windows: el botón normal
+    return (f"QToolButton {{ padding: 8px; border-radius: 12px; border: 1px solid {theme.BORDER};"
+            f" background: {theme.PANEL}; color: {theme.TEXT}; font-weight: 500; }}"
+            f"QToolButton:hover {{ background: {theme.PANEL_2}; }}"
+            f"QToolButton:checked {{ border: 1px solid {theme.ACCENT}; background: {theme.TONAL}; }}")
+
+
 def decks_pixmap(n: int, size: QSize = QSize(168, 84)) -> QPixmap:
     """Dibujo de n platos (diseño propio, como los de la revisión)."""
+    from . import theme
     pm = QPixmap(size * 2)
     pm.setDevicePixelRatio(2)
     pm.fill(Qt.transparent)
@@ -39,11 +51,11 @@ def decks_pixmap(n: int, size: QSize = QSize(168, 84)) -> QPixmap:
     x0 = (w - (n * d + (n - 1) * gap)) / 2
     for i in range(n):
         r = QRectF(x0 + i * (d + gap), (h - d) / 2, d, d)
-        color = QColor("#22E5FF") if i % 2 == 0 else QColor("#FF2BD6")
+        color = QColor(theme.CYAN if i % 2 == 0 else theme.PINK)
         p.setPen(QPen(color, 2.2))
-        p.setBrush(QColor("#14111F"))
+        p.setBrush(QColor(theme.DEEP))
         p.drawEllipse(r)
-        p.setPen(QPen(QColor("#2A2638"), 1))
+        p.setPen(QPen(QColor(theme.LINE3), 1))
         for k in (0.72, 0.5):
             p.drawEllipse(r.center(), d * k / 2, d * k / 2)
         p.setPen(Qt.NoPen)
@@ -54,7 +66,7 @@ def decks_pixmap(n: int, size: QSize = QSize(168, 84)) -> QPixmap:
 
 
 class ProfileDialog(QDialog):
-    """Tres preguntas cortas. ``result_profile()`` → {decks, controller, detected, level} o None."""
+    """Cinco preguntas cortas. ``result_profile()`` → {decks, controller, detected, level} o None."""
     controllers_found = Signal(object)
     software_found = Signal(object)
 
@@ -87,9 +99,7 @@ class ProfileDialog(QDialog):
             b.setIconSize(QSize(168, 84))
             b.setMinimumSize(220, 160)
             b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-            b.setStyleSheet("QToolButton { padding: 10px; border-radius: 16px; border: 1px solid #3A3550;"
-                            " background: #14111F; color: #F4F2FF; font-weight: 600; }"
-                            "QToolButton:checked { border: 2px solid #22E5FF; background: #102530; }")
+            b.setStyleSheet(_choice_qss())
             self.decks_group.addButton(b, n)
             row.addWidget(b)
         if self.decks_group.button(decks) is not None:
@@ -107,9 +117,7 @@ class ProfileDialog(QDialog):
             b.setCheckable(True)
             b.setMinimumHeight(44)
             b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-            b.setStyleSheet("QToolButton { padding: 8px; border-radius: 12px; border: 1px solid #3A3550;"
-                            " background: #14111F; color: #F4F2FF; font-weight: 600; }"
-                            "QToolButton:checked { border: 2px solid #22E5FF; background: #102530; }")
+            b.setStyleSheet(_choice_qss())
             b.setProperty("software", key)
             self.software_group.addButton(b, i)
             srow.addWidget(b)
@@ -152,9 +160,7 @@ class ProfileDialog(QDialog):
             b.setCheckable(True)
             b.setMinimumSize(220, 72)
             b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-            b.setStyleSheet("QToolButton { padding: 10px; border-radius: 14px; border: 1px solid #3A3550;"
-                            " background: #14111F; color: #F4F2FF; font-weight: 600; }"
-                            "QToolButton:checked { border: 2px solid #FF2BD6; background: #2A1030; }")
+            b.setStyleSheet(_choice_qss())
             b.setProperty("level", key)
             self.level_group.addButton(b, i)
             grid.addWidget(b, 0, i)
@@ -172,9 +178,7 @@ class ProfileDialog(QDialog):
             b.setCheckable(True)
             b.setMinimumSize(220, 64)
             b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-            b.setStyleSheet("QToolButton { padding: 10px; border-radius: 14px; border: 1px solid #3A3550;"
-                            " background: #14111F; color: #F4F2FF; font-weight: 600; }"
-                            "QToolButton:checked { border: 2px solid #22E5FF; background: #102530; }")
+            b.setStyleSheet(_choice_qss())
             b.setProperty("music", key)
             self.music_group.addButton(b, i)
             mrow.addWidget(b)
@@ -232,7 +236,7 @@ class ProfileDialog(QDialog):
             parts.append(tr("Abierto ahora: {name}", name=", ".join(names.get(x, x) for x in running)))
         if installed:
             parts.append(tr("Instalado: {name}", name=", ".join(names.get(x, x) for x in installed)))
-        self.software_label.setText(("✅ " + " · ".join(parts)) if parts else
+        self.software_label.setText(("✓ " + " · ".join(parts)) if parts else
                                     tr("No hemos encontrado ningún programa de DJ en el PC: elígelo tú."))
 
     def _on_found(self, found) -> None:
@@ -243,7 +247,7 @@ class ProfileDialog(QDialog):
                     self.controller.insertItem(0, name)
             if not self.controller.currentText():
                 self.controller.setCurrentText(found[0])
-            self.detect_label.setText("✅ " + tr("Detectada en tu PC: {name}", name=", ".join(found)))
+            self.detect_label.setText("✓ " + tr("Detectada en tu PC: {name}", name=", ".join(found)))
         elif found is None:
             self.detect_label.setText(tr("No se pudo buscar en los dispositivos del PC: elígela de la lista."))
         else:

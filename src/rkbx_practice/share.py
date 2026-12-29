@@ -12,6 +12,7 @@ from urllib.parse import quote, urlencode
 
 from .branding import APP_NAME
 from .history.recorder import build_tracklist, tracklist_text
+from .ui.i18n import tr
 
 UPLOAD_PAGES = {
     "soundcloud": "https://soundcloud.com/upload",
@@ -30,14 +31,14 @@ def description(data: dict, site: str = SITE) -> str:
     parts = [session_name(data), ""]
     if tl:
         parts += ["Tracklist:", tl.rstrip(), ""]
-    parts.append(f"Grabada y revisada con {APP_NAME} · {site}")
+    parts.append(tr("Grabada y revisada con {app} · {site}", app=APP_NAME, site=site))
     return "\n".join(parts) + "\n"
 
 
 def post_text(data: dict) -> str:
     n = len(data.get("tracklist") or build_tracklist(data))
-    tracks = f" · {n} temas" if n else ""
-    return f"🎧 {session_name(data)}{tracks} — mi nueva mezcla"
+    tracks = " · " + (tr("1 tema") if n == 1 else tr("{n} temas", n=n)) if n else ""
+    return tr("Mi nueva mezcla: {name}", name=session_name(data)) + tracks
 
 
 def share_url(data: dict, site: str = SITE) -> str:
@@ -54,4 +55,4 @@ def facebook_url(data: dict, site: str = SITE) -> str:
 
 def instagram_text(data: dict, site: str = SITE) -> str:
     # Instagram no admite compartir desde la web: se copia el texto para pegarlo en la publicación.
-    return f"{post_text(data)}\n🔗 {share_url(data, site)}"
+    return f"{post_text(data)}\n{share_url(data, site)}"

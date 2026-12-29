@@ -129,7 +129,7 @@ $("redeemForm").onsubmit = async (ev) => {
   ev.preventDefault();
   try {
     const r = await api("POST", "/api/v1/founder/redeem", {code: $("redeemCode").value});
-    say($("redeemMsg"), `Tienes el plan ${r.plan === "pro" ? "Pro" : "Normal"} gratis hasta el ${fmtDate(r.until)}.`, "ok");
+    say($("redeemMsg"), "Código canjeado.", "ok");
     $("redeemCode").value = "";
     await loadMe();
   } catch (e) { say($("redeemMsg"), e.message, "err"); }
@@ -240,7 +240,7 @@ $("delAccount").onclick = async () => {
     await loadMe();
     await Promise.all([loadTokens(), loadFounder()]);
   } catch (e) {
-    if (e.status === 401) location.href = "/entrar";
+    if (e.status === 401) toLogin();
     else say($("planMsg"), e.message, "err");
   }
 })();

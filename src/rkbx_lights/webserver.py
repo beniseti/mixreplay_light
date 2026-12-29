@@ -46,6 +46,11 @@ MAX_BODY = 512 * 1024
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "[::1]")
 
 
+def in_language(page: bytes, lang: str) -> bytes:
+    """La página dice su idioma desde el principio: de ahí salen el menú y los textos."""
+    return page.replace(b'<html lang="es"', b'<html lang="en"', 1) if lang == "en" else page
+
+
 def static_file(rel: str) -> tuple[bytes, str] | None:
     """Archivo de `web/` (sin salir de la carpeta) y su tipo. None si no existe."""
     rel = rel.lstrip("/")
@@ -265,7 +270,7 @@ class LightsWebServer:
                             return
                         got = static_file(PAGES[name])
                         if got:
-                            self._send(200, got[0], got[1])
+                            self._send(200, in_language(got[0], srv.lang), got[1])
                             return
                     if path.startswith("/static/"):
                         got = static_file(path[len("/static/"):])

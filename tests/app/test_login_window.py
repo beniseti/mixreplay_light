@@ -94,6 +94,7 @@ def test_register_confirm_and_enter(app, server, tmp_path):
     lw.r_btn.click()
     assert wait(app, lambda: lw.pages.currentIndex() == PAGE_CONFIRM)
     assert "dj@example.com" in lw.confirm_text.text() and len(sent) == 1
+    assert not lw.reg_msg.text()                       # «Creando la cuenta…» ya no
 
     lw.c_btn.click()                                   # aún sin confirmar
     assert wait(app, lambda: "confirmada" in lw.confirm_msg.text())

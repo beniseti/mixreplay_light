@@ -106,7 +106,7 @@ const params = new URLSearchParams(location.search);
 const NEXT = (() => {
   const v = params.get("next");
   if (!v || !v.startsWith("/")) return "";
-  try { const u = new URL(v, location.origin); return u.origin === location.origin && !u.pathname.startsWith("//") ? u.pathname + u.search : ""; } catch (e) { return ""; }
+  try { const u = new URL(v, location.origin); return u.origin === location.origin && !u.pathname.startsWith("//") ? u.pathname + u.search + (u.hash || location.hash) : ""; } catch (e) { return ""; }
 })();
 function tab(which) {
   $("tabLogin").setAttribute("aria-pressed", which === "login" ? "true" : "false");

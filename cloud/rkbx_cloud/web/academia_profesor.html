@@ -282,7 +282,7 @@ function renderMembers() {
   $("members").innerHTML = rows.map((m) => `<tr>
     <td><b>${esc(m.name)}</b>${m.role === "teacher" ? ' <span class="tag">Profesor</span>' : ""}<span class="hint">${esc(m.email)}</span>${(m.courses || []).map((x) => `<span class="tag">${esc(courseName(x))}</span>`).join(" ")}</td>
     ${m.role === "teacher" ? "<td></td><td></td><td></td><td></td>" : `<td>${m.sessions} ${m.sessions === 1 ? "sesión" : "sesiones"}</td>
-    <td>${m.pending ? `<span class="warn">${m.pending} sin notas</span>` : m.sessions ? '<span class="muted">Al día</span>' : ""}</td><td>${m.assigned ? `${m.delivered} de ${m.assigned}<span class="narrow"> lecciones</span>` : ""}</td><td>${m.last_at ? esc(fmtDate(m.last_at)) : '<span class="muted">Nunca</span>'}</td>`}
+    <td>${m.pending ? `<span class="warn">${m.pending} sin notas</span>` : m.sessions ? '<span class="muted">Al día</span>' : ""}</td><td>${m.assigned ? `${m.delivered} de ${m.assigned}<span class="narrow"> lecciones</span>` : ""}</td><td><span class="narrow muted">Última subida: </span>${m.last_at ? esc(fmtDate(m.last_at)) : '<span class="muted">Nunca</span>'}</td>`}
     <td class="actions">${m.sessions ? `<a class="btn" href="${esc(m.url)}">Escuchar</a>` : ""}
       ${boss ? `<button data-role="${m.role === "teacher" ? "student" : "teacher"}" data-id="${m.id}">${m.role === "teacher" ? "Pasar a alumno" : "Hacer profesor"}</button>` : ""}
       ${boss || m.role === "student" ? `<button class="danger" data-out="${m.id}" data-was="${m.role}" data-name="${esc(m.name)}">Quitar</button>` : ""}</td></tr>`).join("") ||
@@ -458,7 +458,7 @@ async function load() {
   const q = new URLSearchParams(location.search).get("leccion");           // enlace de un correo
   if (q) history.replaceState(null, "", `${location.pathname}#leccion-${q}`);
   try { const d = await api("GET", API); OFFER = d.offer; show(d.academy); }
-  catch (e) { if (e.status === 401) location.href = "/entrar"; else say($("msg"), e.message, "err"); }
+  catch (e) { if (e.status === 401) toLogin(); else say($("msg"), e.message, "err"); }
 }
 load();
 addEventListener("pageshow", (e) => { if (e.persisted) load(); });          // al volver de escuchar una sesión

@@ -7,12 +7,11 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
-from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton, QVBoxLayout, QWidget
 
+from . import theme
 from .i18n import tr
-
-CYAN, MAGENTA, GREEN, RED = "#22E5FF", "#22E5FF", "#4CC38A", "#E5484D"   # «Cabina»: un acento, sin degradado de color
 
 
 class CloudIcon(QWidget):
@@ -39,7 +38,7 @@ class CloudIcon(QWidget):
     def paintEvent(self, _ev) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
-        w, h = self.width(), self.height()
+        w = self.width()
         cloud = QPainterPath()
         for r in (QRectF(6, 18, 22, 22), QRectF(18, 8, 28, 28), QRectF(36, 18, 22, 22)):
             part = QPainterPath()
@@ -48,17 +47,14 @@ class CloudIcon(QWidget):
         base = QPainterPath()
         base.addRect(QRectF(17, 26, 30, 14))
         cloud = cloud.united(base)
-        color = {"busy": CYAN, "done": GREEN, "error": RED}[self.state]
+        color = {"busy": theme.ACCENT, "done": theme.OK, "error": theme.BAD}[self.state]
         glow = 0.55 + 0.45 * math.sin(self.t * 4) if self.state == "busy" else 1.0
-        g = QLinearGradient(0, 0, w, h)
-        g.setColorAt(0, QColor(CYAN if self.state == "busy" else color))
-        g.setColorAt(1, QColor(MAGENTA if self.state == "busy" else color))
-        p.setPen(QPen(g, 2.2))
+        p.setPen(QPen(QColor(color), 2.2))
         c = QColor(color)
         c.setAlphaF(0.12 * glow)
         p.setBrush(c)
         p.drawPath(cloud)
-        p.setPen(QPen(QColor("#FFFFFF"), 2.4, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.setPen(QPen(self.palette().windowText().color(), 2.4, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
         cx = w / 2
         if self.state == "busy":
             # flecha que sube una y otra vez dentro de la nube
@@ -95,9 +91,6 @@ class UploadCard(QFrame):
         self.bar.setRange(0, 1000)
         self.bar.setTextVisible(False)
         self.bar.setFixedHeight(6)
-        self.bar.setStyleSheet(f"QProgressBar {{ background: #1a1726; border: none; border-radius: 3px; }}"
-                               f"QProgressBar::chunk {{ border-radius: 3px; background: qlineargradient("
-                               f"x1:0, y1:0, x2:1, y2:0, stop:0 {CYAN}, stop:1 {MAGENTA}); }}")
         col.addWidget(self.title)
         col.addWidget(self.bar)
         col.addWidget(self.detail)
@@ -126,8 +119,8 @@ class UploadCard(QFrame):
     def done(self, url: str) -> None:
         self.icon.finish(True)
         self.bar.setValue(1000)
-        self.title.setText(tr("✓ Sesión subida a la nube"))
-        self.detail.setText(f'<a href="{url}" style="color:{CYAN}">{tr("Abrir en la web")}</a>' if url else "")
+        self.title.setText(tr("Sesión subida a la nube"))
+        self.detail.setText(f'<a href="{url}" style="color:{theme.ACCENT}">{tr("Abrir en la web")}</a>' if url else "")
         self._hide_timer.start(12000)
 
     def failed(self, msg: str) -> None:

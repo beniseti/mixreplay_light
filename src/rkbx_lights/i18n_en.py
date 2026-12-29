@@ -3,7 +3,6 @@
 EN: dict[str, str] = {
     "&Luces": "&Lights",
     "&Activar luces": "&Enable lights",
-    "&Efectos por tema…": "Per-track &effects…",
     "&Mis tiras… (navegador)": "&My strips… (browser)",
     "&Simulador (navegador)": "&Simulator (browser)",
     "&Latencia…": "&Latency…",
@@ -15,7 +14,6 @@ EN: dict[str, str] = {
     "Las luces siguen la música que suena en tu programa de DJ.": "The lights follow the music playing in your DJ software.",
     "Ahora": "Now",
     "Último efecto": "Last effect",
-    "Destino": "Destination",
     "Efectos por tema": "Per-track effects",
     "Mira y cambia qué efecto sale en cada parte de una canción.":
         "See and change which effect plays in each part of a song.",
@@ -23,7 +21,7 @@ EN: dict[str, str] = {
     "Cuántas tiras tienes, sus luces y en cuántas partes se dividen.":
         "How many strips you have, their lights and how many parts they are split into.",
     "Simulador": "Simulator",
-    "Ver las luces en el navegador, sin el ESP32.": "See the lights in the browser, without the ESP32.",
+    "Ver las luces en el navegador, sin tener las tiras.": "See the lights in the browser, without having the strips.",
     "Latencia": "Latency",
     "Ajustar el retraso para que las luces vayan con el bombo.":
         "Adjust the delay so the lights hit with the kick.",
@@ -33,46 +31,16 @@ EN: dict[str, str] = {
     "Baja la intensidad en sitios oscuros: mucha luz deslumbra y apaga el ambiente.":
         "Lower the brightness in dark places: too much light dazzles and kills the vibe.",
     "Poner al {pct} %": "Set to {pct} %",
-    'Destello': 'Flash',
     'Estroboscopio': 'Strobe',
     'Color fijo': 'Solid colour',
     'Apagón': 'Blackout',
-    'Latido al ritmo': 'Pulse to the beat',
     'Respiración': 'Breathing',
-    'Pares / impares': 'Odd / even',
     'Persecución': 'Chase',
     'Ola': 'Wave',
-    'Destellos sueltos': 'Twinkle',
     'Arcoíris': 'Rainbow',
-    'Subida (tensión)': 'Build-up (tension)',
-    'Carga de las tiras': 'Strips filling up',
     'Subida suave': 'Gentle build-up',
     'a mano': 'by hand',
-    '93.2  o  2:31': '93.2  or  2:31',
-    'Compás.tiempo como en Rekordbox («93.2» = compás 93, tiempo 2; «93» = inicio del compás) o minuto:segundo («2:31.4»).': 'Bar.beat as in Rekordbox («93.2» = bar 93, beat 2; «93» = start of the bar) or minute:second («2:31.4»).',
-    'La posición del tema que está sonando (redondeada al tiempo más cercano).': 'The position of the track that is playing (rounded to the nearest beat).',
-    'Quita los efectos elegidos en la tabla (también los hechos a mano).': 'Removes the effects selected in the table (including hand-made ones).',
-    'Rehace lo generado. Los efectos hechos a mano ({mark}) se conservan.': 'Rebuilds the generated effects. Hand-made effects ({mark}) are kept.',
-    'Añadido {fx} en el compás {pos}. Pulsa «Guardar» para conservarlo.': 'Added {fx} at bar {pos}. Press «Save» to keep it.',
-    'Añadir un efecto': 'Add an effect',
-    'compás': 'bar',
     'tiempo': 'beat',
-    'Dónde:': 'Where:',
-    'Un compás antes': 'One bar earlier',
-    'Un tiempo antes': 'One beat earlier',
-    'Un tiempo después': 'One beat later',
-    'Un compás después': 'One bar later',
-    'Donde suena ahora': 'Where it is playing now',
-    'Efecto:': 'Effect:',
-    '= hecho a mano (no se borra al regenerar)': '= hand-made (not deleted when regenerating)',
-    'Este tema no está sonando ahora.': 'This track is not playing right now.',
-    'Se rehace lo generado desde el análisis. Los {n} efectos hechos a mano ({mark}) se conservan. ¿Regenerar?': 'The generated effects will be rebuilt from the analysis. The {n} hand-made effects ({mark}) are kept. Regenerate?',
-    'Hecho a mano: no se borra al regenerar': 'Hand-made: not deleted when regenerating',
-    'Doble clic: añadir un efecto aquí': 'Double-click: add an effect here',
-    'Escribe dónde («93.2» o «2:31»), pulsa 📍 o haz clic en la línea de tiempo.': 'Type where («93.2» or «2:31»), press 📍 or click on the timeline.',
-    'Esa posición no existe en el tema.': 'That position does not exist in the track.',
-    'Compás {bar}, tiempo {beat} · {mm}:{ss}': 'Bar {bar}, beat {beat} · {mm}:{ss}',
-    'ya hay un efecto ahí: se sustituye': 'there is already an effect there: it will be replaced',
     "Destellos (flash, strobe y golpe del drop)": "Flashes (flash, strobe and drop hit)",
     "Los destellos nunca quedan por debajo de la intensidad máxima.":
         "Flashes never go below the maximum brightness.",
@@ -90,48 +58,22 @@ EN: dict[str, str] = {
         "“Simulator” again)",
     "No se pudo abrir el simulador: {error}": "Could not open the simulator: {error}",
     "Luces: {label} → {fx}": "Lights: {label} → {fx}",
-    "Carga un tema en un deck o genera una sesión primero.": "Load a track on a deck or generate a session first.",
-    "enviados {n} a {dest}": "{n} sent to {dest}",
     "{n} errores de envío": "{n} send errors",
     "Deck {deck}: sin luces: {why}": "Deck {deck}: no lights: {why}",
-    "(ninguno)": "(none)",
-    "Sin análisis": "No analysis",
-    "Compás": "Bar",
-    "Tiempo": "Time",
-    "Sección": "Section",
-    "Efecto": "Effect",
-    "Parámetros": "Parameters",
-    "Efectos de luces": "Light effects",
-    "Tema:": "Track:",
-    "compás ": "bar ",
-    "Añadir": "Add",
-    "Quitar": "Remove",
-    "Regenerar desde el análisis": "Regenerate from analysis",
     "Guardar": "Save",
     "Probar": "Test",
-    "Sin análisis de Rekordbox para este tema (¿está analizado?).":
-        "No Rekordbox analysis for this track (is it analysed?).",
-    "Ese compás no existe en el tema.": "That bar does not exist in the track.",
-    "Se perderán los cambios hechos a mano en este tema. ¿Regenerar desde el análisis?":
-        "Manual changes to this track will be lost. Regenerate from the analysis?",
-    "Enviado: ": "Sent: ",
-    "NO enviado (¿conectado a la Wi-Fi del ESP32?): ": "NOT sent (connected to the ESP32 Wi-Fi?): ",
-    "Guardado en {path}": "Saved to {path}",
-    "archivo: {path}": "file: {path}",
     "Calibrar latencia de las luces": "Calibrate light latency",
     "1. Pon un tema con bombo claro a sonar (fader arriba) y marca «Metrónomo».\n"
-    "2. Las luces darán un destello en cada beat. Mira las luces reales (ESP32) mientras escuchas.\n"
+    "2. Las luces darán un destello en cada beat. Mira las luces de verdad, no el simulador, mientras escuchas.\n"
     "3. Si el destello llega DESPUÉS del bombo, sube la latencia; si llega ANTES, bájala.\n"
     "4. Guarda cuando coincidan.":
-        "1. Play a track with a clear kick (fader up) and tick «Metronome».\n"
-        "2. The lights will flash on every beat. Watch the real lights (ESP32) while you listen.\n"
+        "1. Play a track with a clear kick (fader up) and tick “Metronome”.\n"
+        "2. The lights will flash on every beat. Watch the real lights, not the simulator, while you listen.\n"
         "3. If the flash comes AFTER the kick, raise the latency; if it comes BEFORE, lower it.\n"
         "4. Save when they match.",
     "Metrónomo (destello en cada beat; silencia los efectos del tema)":
         "Metronome (flash on every beat; mutes the track effects)",
     "Adelanto:": "Advance:",
-    "Guardar en config.json": "Save to config.json",
-    "Guardado: {ms} ms en {path}": "Saved: {ms} ms to {path}",
     "Cancelar": "Cancel",
     "&Configurador… (navegador)": "&Configurator… (browser)",
     "Configurador": "Configurator",
@@ -139,7 +81,6 @@ EN: dict[str, str] = {
     "unida a la maestra": "joined to the master",
     "No se pudo abrir la página: {error}": "Couldn't open the page: {error}",
     "Abierto en el navegador: {url}": "Opened in the browser: {url}",
-    "Tira {n}": "Strip {n}",
     "Las luces siguen la sesión de ejemplo (otra vez para pararla).": "The lights are following the example session (again to stop it).",
     "Una sesión grabada con sus luces, en tu escenario 3D.": "A recorded session with its lights, on your 3D stage.",
     "Sesión de ejemplo parada.": "Example session stopped.",
@@ -152,4 +93,108 @@ EN: dict[str, str] = {
     "Ambiente": "Ambient",
     "Energía: strobe, apagones y golpes en los drops (techno). Ambiente: más tranquilo, sin saltos; los drops cambian de color suavemente.": "Energy: strobe, blackouts and hits on the drops (techno). Ambient: calmer, no jumps; drops change colour smoothly.",
     "Los temas se rehacen con el estilo nuevo al volver a sonar; lo que hayas puesto a mano se conserva.": "Tracks are remade in the new style when they play again; anything you added by hand is kept.",
+    # --- mensajes del motor, los requisitos y el envío
+    "Guardado: {ms} ms.":
+        "Saved: {ms} ms.",
+    "Esperando al programa de DJ…":
+        "Waiting for the DJ software…",
+    " Las placas con micrófono siguen la música que oyen.":
+        " Controllers with a microphone follow the music they hear.",
+    "Error en el motor de luces: {error}":
+        "Error in the lights engine: {error}",
+    "sin servidor (cloud.url)":
+        "no server (cloud.url)",
+    "el servidor no tiene sesión de demostración":
+        "the server has no demo session",
+    "La sesión de ejemplo no lleva el análisis de los temas para las luces (hay que grabarla con Mixlight instalado).":
+        "The example session doesn't carry the track analysis for the lights (it has to be recorded with Mixlight installed).",
+    "No se pudo bajar la sesión de ejemplo: {error}":
+        "Couldn't download the example session: {error}",
+    "Luces sin datos todavía.":
+        "No data for the lights yet.",
+    "Efecto básico":
+        "Basic effect",
+    "Reposo":
+        "Idle",
+    "próximo: {label} → {fx} en {s:.1f} s":
+        "next: {label} → {fx} in {s:.1f} s",
+    "no quedan eventos en el tema":
+        "no events left in this track",
+    "Deck {lead} sonando · {n} eventos · {next}":
+        "Deck {lead} playing · {n} events · {next}",
+    "Deck {lead} sincronizado · {next}":
+        "Deck {lead} in sync · {next}",
+    "Deck {lead} parado · {next}":
+        "Deck {lead} stopped · {next}",
+    "Luces apagadas.":
+        "Lights are off.",
+    "Manda el deck {lead}, pero no tiene tema cargado: efecto de reposo.":
+        "Deck {lead} leads but has no track loaded: idle effect.",
+    "Manda el deck {lead}, pero no se lee su posición: efecto básico.":
+        "Deck {lead} leads but its position can't be read: basic effect.",
+    "Calibración: destello en cada beat · latencia {ms} ms":
+        "Calibration: a flash on every beat · latency {ms} ms",
+    "No se leen los faders de tu programa de DJ.":
+        "The faders of your DJ software can't be read.",
+    "No suena ningún deck: luces de reposo.":
+        "No deck is playing: idle lights.",
+    "Deck {lead}: sin eventos · efecto básico":
+        "Deck {lead}: no events · basic effect",
+    "Deck {lead}: no se reconoce el tema (¿está en la biblioteca?) · efecto básico":
+        "Deck {lead}: track not recognised (is it in the library?) · basic effect",
+    "Deck {lead}: preparando el archivo de luces (o no hay análisis) · efecto básico":
+        "Deck {lead}: preparing the lights file (or there is no analysis) · basic effect",
+    "Deck {lead}: leyendo la rejilla de beats · efecto básico":
+        "Deck {lead}: reading the beat grid · basic effect",
+    "Deck {lead}: el tema no tiene eventos con efecto · efecto básico":
+        "Deck {lead}: the track has no events with an effect · basic effect",
+    "no se pudo analizar el audio ({error})":
+        "the audio couldn't be analysed ({error})",
+    "no se pudo leer el análisis de Rekordbox ({path})":
+        "the Rekordbox analysis couldn't be read ({path})",
+    "el tema no tiene ruta de análisis en la biblioteca de Rekordbox":
+        "the track has no analysis path in the Rekordbox library",
+    "el tema no tiene análisis ni se pudo analizar su audio":
+        "the track has no analysis and its audio couldn't be analysed",
+    "el programa de DJ":
+        "the DJ software",
+    "Mixlight necesita la posición y el fader de los decks (faltan: {missing}). Calibra esos datos (Opciones → Calibrar o probar el programa de DJ…); mientras, acceso limitado con la sesión de ejemplo.":
+        "Mixlight needs the position and the fader of the decks (missing: {missing}). Calibrate them (Options → Calibrate or test the DJ software…); meanwhile, limited access with the example session.",
+    "Con {software} Mixlight no recibe estos datos exactos de los decks: {lacking}. Calíbralos (Opciones → Calibrar o probar el programa de DJ…); mientras, acceso limitado con la sesión de ejemplo.":
+        "With {software}, Mixlight doesn't get these exact deck values: {lacking}. Calibrate them (Options → Calibrate or test the DJ software…); meanwhile, limited access with the example session.",
+    "Esta versión de Rekordbox ({version}) todavía no se puede leer. Calíbrala para usar Mixlight en directo (Opciones → Calibrar o probar el programa de DJ…). Mientras, puedes ver la sesión de ejemplo.":
+        "This version of Rekordbox ({version}) can't be read yet. Calibrate it to use Mixlight live (Options → Calibrate or test the DJ software…). Meanwhile, you can watch the example session.",
+    "no se encuentra el controlador: se envía a toda la red":
+        "controller not found: sending to the whole network",
+    "{host} (buscando…)":
+        "{host} (searching…)",
+    "posición":
+        "position",
+    "fader":
+        "fader",
+    "Controlador": "Controller",
+    "{n} mensajes enviados": "{n} messages sent",
+    "Controlador conectado: {ip}": "Controller connected: {ip}",
+    "{n} controladores conectados": "{n} controllers connected",
+    "{n} de {total} controladores conectados; se busca el resto": "{n} of {total} controllers connected; looking for the rest",
+    "Se envía a la dirección configurada": "Sending to the address you set",
+    "Buscando el controlador en la red…": "Looking for the controller on the network…",
+    "y al simulador": "and to the simulator",
+    "Subida": "Build-up",
+    "Apagón": "Blackout",
+    "Pre-drop": "Pre-drop",
+    "Drop suave": "Soft drop",
+    "Drop medio": "Medium drop",
+    "Drop fuerte": "Hard drop",
+    "Pico suave": "Soft peak",
+    "Pico medio": "Medium peak",
+    "Pico fuerte": "Hard peak",
+    "Minidrop": "Mini-drop",
+    "Breakdown": "Breakdown",
+    "Golpe": "Hit",
+    "Golpes": "Hits",
+    "Intro": "Intro",
+    "Groove": "Groove",
+    "Outro": "Outro",
+    "Volumen bajo": "Low volume",
 }

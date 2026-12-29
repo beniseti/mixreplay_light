@@ -20,6 +20,7 @@ from PySide6.QtCore import Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
+from ..branding import EDITION
 from ..state import ConnectionMode
 from .i18n import language, tr
 
@@ -190,8 +191,11 @@ class SetupCheckDialog(QDialog):
         right = QVBoxLayout()
         self.mixer = LiveMixer()
         right.addWidget(self.mixer, 1)
-        self.note = note = QLabel(tr("Lo que sale con «—» no se lee en tu versión. Las luces necesitan el tema, la posición y el "
-                         "fader; los EQ solo deciden cuando los dos faders están igual."))
+        self.note = note = QLabel(
+            tr("Lo que sale con «—» no se lee en tu versión. Sin los EQ no se marcan los bass swaps.")
+            if EDITION == "mixreplay" else              # sin las luces instaladas
+            tr("Lo que sale con «—» no se lee en tu versión. Las luces necesitan el tema, la posición y el "
+               "fader; los EQ solo deciden cuando los dos faders están igual."))
         note.setWordWrap(True)
         note.setProperty("role", "dim")
         right.addWidget(note)
@@ -336,7 +340,7 @@ class SetupCheckDialog(QDialog):
         QDesktopServices.openUrl(QUrl(base + ("/en" if language() == "en" else "") + path))
 
     def open_versions(self) -> None:
-        self._web("/mixlight/#requisitos")
+        self._web("/?web=1#compatibilidad" if EDITION == "mixreplay" else "/mixlight/#requisitos")
 
     def report(self) -> str:
         """Lo que hace falta para mirarlo: programa, versión y qué pasos no salen. Sin datos del usuario."""
@@ -349,9 +353,8 @@ class SetupCheckDialog(QDialog):
         subject = tr("Comprobar mi equipo") + f" · {self.program}"
         body = tr("Cuéntanos qué no se mueve bien:") + "\n\n\n" + self.report()
         QDesktopServices.openUrl(QUrl(f"mailto:{SUPPORT}?subject={quote(subject)}&body={quote(body)}"))
-        if self.standalone:                     # puede no haber programa de correo en ese PC
-            QGuiApplication.clipboard().setText(body)
-            self.bad_btn.setText(tr("Copiado: escribe a {mail}", mail=SUPPORT))
+        QGuiApplication.clipboard().setText(body)       # puede no haber programa de correo en ese PC
+        self.bad_btn.setText(tr("Copiado: escribe a {mail}", mail=SUPPORT))
 
     def _save(self, value: str) -> None:
         self.cfg.ui.setup_check = value

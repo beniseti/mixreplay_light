@@ -47,7 +47,11 @@ def test_page_is_private_and_not_in_the_account(web):
     app, c = web
     guest = TestClient(app, follow_redirects=False)
     assert guest.get("/sesiones").headers["location"] == "/entrar?next=/sesiones"
-    assert guest.get("/en/sessions").headers["location"] == "/en/login?next=/sesiones"
+    assert guest.get("/en/sessions").headers["location"] == "/en/login?next=/en/sessions"
+    # Los correos llevan a una sesión, una lección o un presupuesto: tras entrar se vuelve ahí
+    for page, back in {"/r/?s=ab12": "/r/%3Fs%3Dab12", "/en/r/?s=ab12": "/en/r/%3Fs%3Dab12", "/cuenta": "/cuenta", "/admin": "/admin",
+                       "/academia?leccion=9": "/academia%3Fleccion%3D9", "/academia/leccion/9/": "/academia/leccion/9/"}.items():
+        assert guest.get(page).headers["location"] == f"{'/en/login' if '/en/' in page else '/entrar'}?next={back}"
     page = c.get("/sesiones")
     assert page.headers["cache-control"] == "no-store" and "noindex" in page.headers["x-robots-tag"]
     assert '<a href="/sesiones" aria-current="page">Mis sesiones</a>' in page.text and "{{" not in page.text.split("<script")[0]

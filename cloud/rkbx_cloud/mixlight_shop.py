@@ -335,7 +335,7 @@ def register(app: FastAPI) -> None:
         with Session_() as db:
             user = user_of(request, db, required=False)
             if user is None:
-                return RedirectResponse(i18n.url("/entrar"), status_code=303)
+                return RedirectResponse(i18n.login_url(request), status_code=303)
             if not user.is_admin:
                 return RedirectResponse(i18n.prefix() + "/mixlight/tienda/", status_code=303)
         return page("mixlight_costs.html", request, noindex=True)
@@ -346,7 +346,7 @@ def register(app: FastAPI) -> None:
         with Session_() as db:
             user = user_of(request, db, required=False)
             if user is None:
-                return RedirectResponse(i18n.url("/entrar"), status_code=303)
+                return RedirectResponse(i18n.login_url(request), status_code=303)
             require_admin(request, db)
             q = db.get(ShopQuote, quote_id)
             if q is None:

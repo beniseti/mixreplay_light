@@ -31,6 +31,7 @@ from .. import compat_report
 from ..memory.rtti import find_class_vtable
 from ..memory.reader import MemoryReadError
 from ..state import DeckControls, FxSlot
+from ..ui.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -213,7 +214,7 @@ class SeratoControls:
     def discover(cls, mem, decks: int) -> "SeratoControls":
         names = find_names(mem)
         if not names:
-            raise SeratoNotReadable("no se encuentran los nombres de los controles de Serato")
+            raise SeratoNotReadable(tr("no se encuentran los nombres de los controles de Serato"))
         fast, slow = wanted_keys(decks)
         want = {(names[k[0]], *k[1:]): k for k in fast + slow if k[0] in names}
         vt = find_class_vtable(mem, _PAD_CLASS)
@@ -221,7 +222,7 @@ class SeratoControls:
         pads = out._scan(want, None if vt is None else mem.module_base + vt)
         missing = [n for n in _ESSENTIAL if (n, 0, 0, 0) not in out.records]
         if missing:
-            raise SeratoNotReadable("faltan controles de Serato: " + ", ".join(missing))
+            raise SeratoNotReadable(tr("faltan controles de Serato: {missing}", missing=", ".join(missing)))
         out._pad = next((p for p in pads if out._pad_agrees(p, decks)), None)
         return out
 
@@ -433,7 +434,7 @@ class SeratoMemory:
                 self._proc, self._controls = found
                 self.version = self._proc.version
                 self._pass = self._bad = 0
-                self.message = "leído de Serato"
+                self.message = tr("leído de Serato")
         self._next_try = self._clock() + RETRY_S
         return self.active
 
@@ -447,7 +448,7 @@ class SeratoMemory:
             except proc_mod.ProcessNotFound:
                 continue
         if proc is None:
-            self.message = "no se puede leer Serato: ¿está abierto?"
+            self.message = tr("no se puede leer Serato: ¿está abierto?")
             return None
         t0 = time.monotonic()
         try:

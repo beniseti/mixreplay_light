@@ -53,6 +53,21 @@ def _load(cfg: AppConfig, args) -> InMemoryLibrary:
         raise SystemExit(f"Error de biblioteca: {exc}") from exc
 
 
+def _load_for_window(cfg: AppConfig, args) -> InMemoryLibrary:
+    """Sin la biblioteca del programa de DJ (no está instalado, nunca se ha abierto, está dañada…) la ventana se
+    abre igual y lo dice: la cuenta, el histórico, las actualizaciones y la grabación no la necesitan."""
+    if args.library_json:
+        return _load(cfg, args)
+    try:
+        return load_library(cfg)
+    except Exception as exc:  # noqa: BLE001
+        logging.getLogger(__name__).exception("No se pudo leer la biblioteca")
+        from .dj import resolve_backend
+        lib = InMemoryLibrary([], [], {})
+        lib.dj_backend, lib.error = resolve_backend(cfg).id, str(exc) or type(exc).__name__
+        return lib
+
+
 def _find(lib: InMemoryLibrary, name: str):
     node = lib.node(name) or find_node_by_name(lib.tree(), name)
     if node is None:
@@ -129,14 +144,14 @@ def cmd_session(cfg, args) -> int:
             tr = e.from_previous
             rel = f"  ← {tr.key.label_es}" if tr.key else ""
             mult = {2.0: " ×2", 0.5: " ×½"}.get(tr.bpm.multiplier, "")
-            extra = f"{rel}{mult}  Δ{tr.bpm.diff_pct:.1f}%" + ("" if tr.compatible else "  ⚠ salto incompatible")
+            extra = f"{rel}{mult}  Δ{tr.bpm.diff_pct:.1f}%" + ("" if tr.compatible else "  ⚠ fuera de tus ajustes")
         _out(_fmt_track(i, e.track, extra))
     if gen.excluded:
         _out(f"\nExcluidos ({len(gen.excluded)}):")
         for t, reason in gen.excluded:
             _out(f"  - {t.display}: {reason}")
     if gen.incompatible_jumps:
-        _out(f"\nAviso: {gen.incompatible_jumps} salto(s) incompatibles; la playlist no permite una cadena perfecta.")
+        _out(f"\nSaltos fuera de tus ajustes: {gen.incompatible_jumps}. Con estos temas no se puede encadenar todo.")
     return 0
 
 
@@ -174,7 +189,7 @@ def cmd_live(cfg, args) -> int:
                 why = (f"{cfg.audio.auto_stop_silence_s / 60:g} min sin sonido" if reason == "silence"
                        else f"duración máxima de {cfg.audio.max_duration_s / 3600:g} h")
                 _out(f"\nGrabación parada sola ({why}): " + (f"sesión guardada en {path}" if path else "sin audio, no se guardó"))
-                if cfg.cloud.auto_upload:
+                if path and cfg.cloud.auto_upload:
                     _cloud_upload_paths(cfg, [path])
             evs, state["events"] = state["events"], []
             if evs:
@@ -241,7 +256,7 @@ def cmd_ui(cfg, args) -> int:
     from .ui.main_window import start_splash
     from .ui.splash import run_with_splash
     splash = start_splash(cfg)                                  # animación de arranque
-    lib = run_with_splash(lambda: _load(cfg, args), splash)     # la biblioteca carga mientras se mueve
+    lib = run_with_splash(lambda: _load_for_window(cfg, args), splash)     # la biblioteca carga mientras se mueve
     ctl = PracticeController(cfg, lib)
     if args.demo:
         ctl.use_demo_source()
@@ -279,7 +294,7 @@ def cmd_history_show(cfg, args) -> int:
     from .history import load_session, summarize
     path = Path(args.file)
     if not path.exists():
-        path = cfg.resolve_path(cfg.history.dir) / args.file
+        path = cfg.resolve_path(cfg.history.dir) / f"{path.stem}.json"        # también sin «.json»
     _out(summarize(load_session(path)))
     return 0
 
@@ -497,25 +512,25 @@ def cmd_cloud_open(cfg, args) -> int:
 
 
 def cmd_offsets(cfg, args) -> int:
-    from .memory.offsets import load_offsets_dir
+    from .memory.offset_store import find_table, search_dirs
+    from .memory.offsets import load_offsets_dir, normalize_version
     from .memory.process import ProcessNotFound, attach
-    directory = cfg.resolve_path(cfg.rekordbox.offsets_dir)
-    tables = load_offsets_dir(directory)
-    _out(f"Offsets disponibles en {directory}: {', '.join(sorted(tables)) or 'ninguno'}")
+    for directory in search_dirs(cfg):
+        if directory.is_dir():
+            _out(f"Offsets en {directory}: {', '.join(sorted(load_offsets_dir(directory))) or 'ninguno'}")
     try:
         proc = attach(cfg.rekordbox.process_name)
     except ProcessNotFound as exc:
         _out(f"Rekordbox: {exc}")
         return 0
-    from .memory.offsets import normalize_version
     v = normalize_version(proc.version)
     _out(f"Rekordbox en ejecución: versión {v} ({proc.exe_path})")
-    if v in tables:
-        missing = tables[v].missing_fields(cfg.rekordbox.decks)
-        _out("Modo completo." + (f" Faltan: {', '.join(missing)}" if missing else ""))
+    found = find_table(cfg, v, proc)                # lo mismo que hace la app al conectar
+    if found:
+        missing = found.table.missing_fields(cfg.rekordbox.decks)
+        _out(f"Se usan los {found.label}." + (f" Faltan: {', '.join(missing)}" if missing else ""))
     else:
-        _out("Sin offsets para esta versión → modo limitado. Genera los offsets con "
-             "`python -m tools.offset_detect`.")
+        _out("Sin offsets para esta versión → modo limitado. Calíbrala en la app: Opciones → «Calibrar programa de DJ…».")
     proc.close()
     return 0
 
@@ -733,7 +748,12 @@ def main(argv: list[str] | None = None) -> int:
     cfg = load_config(args.config)
     from . import addons
     addons.call_all("setup", cfg)
-    return args.func(cfg, args)
+    try:
+        return args.func(cfg, args)
+    except OSError as exc:
+        if args.cmd == "ui":
+            raise
+        raise SystemExit(str(exc)) from exc               # un archivo que no existe, sin permiso… no es un fallo del programa
 
 
 def mixreplay_main() -> int:

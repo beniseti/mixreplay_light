@@ -3,15 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Simulador de luces</title>
+<title data-i18n>Simulador de luces</title>
+<link rel="icon" type="image/svg+xml" href="./static/mixlight-icon.svg">
 <style>
-  :root {
-    --bg: #101010; --panel: #1b1b1b; --panel2: #242424; --border: #333;
-    --text: #e6e6e6; --dim: #8c8c8c; --accent: #2a8cff; --ok: #4caf50; --bad: #e53935;
+  @font-face { font-family: "Geist"; src: url("./static/fonts/Geist-Regular.woff2") format("woff2"); font-weight: 400; }
+  @font-face { font-family: "Geist"; src: url("./static/fonts/Geist-SemiBold.woff2") format("woff2"); font-weight: 600 900; }
+  @font-face { font-family: "Geist Mono"; src: url("./static/fonts/GeistMono-Regular.woff2") format("woff2"); }
+  :root {      /* los mismos colores que mixlight.css */
+    --bg: #0D0D0F; --panel: #141417; --panel2: #1B1B1F; --border: #26262B;
+    --text: #EDEDEF; --dim: #8A8A93; --accent: #F0632F; --ok: #4CC38A; --bad: #E5484D;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text);
-         font: 13px "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
+         font: 13px Geist, "Segoe UI", Arial, sans-serif; }
   header { display: flex; align-items: center; gap: 12px; padding: 10px 16px;
            background: var(--panel2); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
   header h1 { font-size: 15px; margin: 0; font-weight: 600; }
@@ -20,27 +24,27 @@
   .dim { color: var(--dim); }
   main { padding: 16px; display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) 320px; }
   @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
-  .stage { background: #000; border: 1px solid var(--border); border-radius: 4px; overflow: hidden;
+  .stage { background: #000; border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
            position: relative; }
   #room { position: absolute; inset: 0; transition: background 60ms linear; opacity: .35; }
   canvas { display: block; width: 100%; height: 380px; position: relative; }
   .now { display: flex; gap: 16px; padding: 8px 12px; border-top: 1px solid var(--border);
          background: var(--panel); position: relative; flex-wrap: wrap; }
   .now b { color: #fff; }
-  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 4px; padding: 10px; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
   .panel h2 { font-size: 13px; color: var(--dim);
               margin: 0 0 8px; font-weight: 600; }
   #log { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow-y: auto;
-         font-family: Consolas, "SF Mono", monospace; font-size: 12px; }
-  #log li { padding: 3px 4px; border-bottom: 1px solid #222; display: flex; gap: 8px; }
+         font-family: "Geist Mono", Consolas, monospace; font-size: 12px; }
+  #log li { padding: 3px 4px; border-bottom: 1px solid var(--border); display: flex; gap: 8px; }
   #log li .t { color: var(--dim); flex: none; }
-  #log li .fx { color: #ffe14d; flex: none; min-width: 58px; }
-  #log li.test .fx { color: #7fb0ff; }
+  #log li .fx { color: var(--text); flex: none; min-width: 58px; }
+  #log li.test .fx { color: var(--accent); }
   #log li.err .fx { color: var(--bad); }
   .tests { display: grid; gap: 6px; }
-  .tests .row { display: grid; grid-template-columns: 80px 1fr 56px; gap: 6px; align-items: center; }
+  .tests .row { display: grid; grid-template-columns: 90px 1fr auto; gap: 6px; align-items: center; }
   input, button { font: inherit; color: var(--text); background: var(--panel2);
-                  border: 1px solid var(--border); border-radius: 3px; padding: 4px 6px; min-width: 0; }
+                  border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; min-width: 0; }
   button { cursor: pointer; }
   button:hover { border-color: var(--accent); }
   .opts { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
@@ -55,8 +59,8 @@
 </head>
 <body>
 <header>
-  <h1>Simulador de luces</h1>
-  <span><span class="dot" id="dot"></span> <span id="status" class="dim">conectando…</span></span>
+  <h1 data-i18n>Simulador de luces</h1>
+  <span><span class="dot" id="dot"></span> <span id="status" class="dim" data-i18n>Conectando…</span></span>
   <span class="dim" id="udp"></span>
 </header>
 <main>
@@ -65,23 +69,23 @@
       <div id="room"></div>
       <canvas id="strip"></canvas>
       <div class="now">
-        <span>Efecto: <b id="nowFx">—</b></span>
-        <span>Base: <b id="nowBase">apagado</b></span>
-        <span class="dim" id="count">0 comandos</span>
-        <span class="dim" id="sync">sin sync</span>
+        <span><span data-i18n>Efecto</span>: <b id="nowFx">—</b></span>
+        <span><span data-i18n>De fondo</span>: <b id="nowBase" data-i18n>apagado</b></span>
+        <span class="dim" id="count"></span>
+        <span class="dim" id="sync"></span>
       </div>
     </div>
     <div class="panel" style="margin-top:16px">
-      <h2>Probar efectos <span class="dim" id="fwd" style="text-transform:none;font-weight:normal"></span></h2>
+      <h2><span data-i18n>Probar efectos</span> <span id="fwd" style="font-weight:normal"></span></h2>
       <div class="tests" id="tests"></div>
       <div class="opts">
         <span class="dim" id="layoutInfo"></span>
-        <label>Zonas <input id="zones" placeholder="all · odd · even · strip:2 · section:1 · 1,5,9" style="width:260px"></label>
+        <label><span data-i18n>Partes</span> <input id="zones" placeholder="all · odd · even · strip:2 · section:1 · 1,5,9" style="width:260px"></label>
       </div>
     </div>
   </section>
   <aside class="panel">
-    <h2>Comandos recibidos</h2>
+    <h2 data-i18n>Comandos recibidos</h2>
     <ul id="log"></ul>
   </aside>
 </main>
@@ -90,14 +94,15 @@
 // La lógica de los efectos (zonas, colores, formas) está en fx.js, compartida con la escena 3D de
 // Mixlight (stage3d.js): aquí solo se dibuja la sala desde arriba, el registro y las pruebas.
 import { LightFx } from "./static/fx.js";
+import { applyI18n, setLang, t } from "./static/i18n.js";
+setLang(document.documentElement.lang); applyI18n();
 if (new URLSearchParams(location.search).has("embed")) document.body.classList.add("embed");
 const FX = new LightFx();
 const L = FX;                                   // (montaje: FX.strips, FX.owner, FX.aspect, FX.objects)
 const S = { count: 0 };
 function showLayout() {
   document.getElementById("layoutInfo").textContent =
-    `${FX.strips.length} tiras · ${FX.zoneCount} zonas (` +
-    FX.strips.map((s, i) => `T${i + 1}: ${s.leds} píx/${s.segments} seg`).join(" · ") + ")";
+    `${FX.strips.length === 1 ? t("1 tira") : t("{n} tiras", { n: FX.strips.length })} · ${FX.zoneCount === 1 ? t("1 parte") : t("{n} partes", { n: FX.zoneCount })}`;
 }
 showLayout();
 const stagePoint = (si, t) => FX.stagePoint(si, t);
@@ -107,14 +112,14 @@ function apply(cmd) {
   const targets = FX.apply(cmd);
   if (fx === "sync") {
     document.getElementById("sync").textContent = `sync ${(Number(cmd.bpm) || 128).toFixed(1)} BPM (${FX.syncs})`;
-    if (cmd.set) document.getElementById("nowBase").textContent = FX.describeBases();
+    if (cmd.set) document.getElementById("nowBase").textContent = FX.describeBases(t);
     return;
   }
   if (fx === "layout") { showLayout(); return; }
   if (!targets) return;
   document.getElementById("nowFx").textContent =
-    `${fx}${cmd.zones && cmd.zones !== "all" ? ` → zonas ${targets.join(",")}` : ""}`;
-  document.getElementById("nowBase").textContent = FX.describeBases();
+    `${fx}${cmd.zones && cmd.zones !== "all" ? ` → ${targets.join(", ")}` : ""}`;
+  document.getElementById("nowBase").textContent = FX.describeBases(t);
 }
 
 // --- Dibujo: la sala vista desde arriba, cada luz donde está ------------------------
@@ -202,27 +207,27 @@ function logCmd(msg) {
   const cmd = msg.cmd || {};
   if (msg.origin === "prueba") li.className = "test";
   if (cmd.error) li.className = "err";
-  const t = new Date((msg.t || Date.now() / 1000) * 1000).toLocaleTimeString();
+  const at = new Date((msg.t || Date.now() / 1000) * 1000).toLocaleTimeString();
   const { fx, ...rest } = cmd;
   li.innerHTML = `<span class="t"></span><span class="fx"></span><span class="p"></span>`;
-  li.querySelector(".t").textContent = t;
+  li.querySelector(".t").textContent = at;
   li.querySelector(".fx").textContent = fx ?? "?";
   li.querySelector(".p").textContent = Object.entries(rest).map(([k, v]) => `${k}=${typeof v === "object" ? JSON.stringify(v) : v}`).join(" ")
-    + (msg.forwarded === true ? "  → luces" : msg.forwarded === false ? "  (no llegó a las luces)" : "");
+    + (msg.forwarded === true ? "  → " + t("luces") : msg.forwarded === false ? "  (" + t("no llegó a las luces") + ")" : "");
   const log = document.getElementById("log");
   log.prepend(li);
   while (log.children.length > 200) log.lastChild.remove();
   S.count++;
-  document.getElementById("count").textContent = `${S.count} comandos`;
+  document.getElementById("count").textContent = S.count === 1 ? t("1 comando") : t("{n} comandos", { n: S.count });
 }
 
 // --- Conexión con el servidor (Server-Sent Events) -----------------------------
 function connect() {
   const es = new EventSource("/events");
   es.onopen = () => { document.getElementById("dot").classList.add("on");
-                      document.getElementById("status").textContent = "conectado"; };
+                      document.getElementById("status").textContent = t("Conectado"); };
   es.onerror = () => { document.getElementById("dot").classList.remove("on");
-                       document.getElementById("status").textContent = "sin conexión (¿está el simulador en marcha?)"; };
+                       document.getElementById("status").textContent = t("Sin conexión: ¿está abierta la app?"); };
   es.onmessage = (e) => {
     const msg = JSON.parse(e.data);
     if (msg.cmd.fx !== "sync") logCmd(msg);            // los sync (cada compás) no llenan el registro
@@ -232,7 +237,9 @@ function connect() {
 connect();
 
 // --- Botones de prueba -----------------------------------------------------------
-function paramsText(obj) { return Object.entries(obj || {}).map(([k, v]) => `${k}=${v}`).join(" "); }
+const COLORS = { rojo: "red", verde: "green", azul: "blue", blanco: "white", amarillo: "yellow", naranja: "orange", morado: "purple", rosa: "pink", cian: "cyan", negro: "black" };
+const colorName = (v) => (document.documentElement.lang === "en" && COLORS[v]) || v;        // las luces entienden los dos idiomas
+function paramsText(obj) { return Object.entries(obj || {}).map(([k, v]) => `${k}=${colorName(v)}`).join(" "); }
 function parseParams(text) {
   const out = {};
   text.split(/\s+/).filter(Boolean).map(p => p.replace(/[,;]+$/, "")).forEach(part => {
@@ -247,8 +254,8 @@ fetch("/config").then(r => r.json()).then(cfg => {
   showLayout();
   document.getElementById("udp").textContent = `UDP ${cfg.udp}`;
   // ¿Las pruebas llegan también a las luces de verdad? (si no, este simulador se abrió aparte o es antiguo)
-  document.getElementById("fwd").textContent = cfg.forward
-    ? "· también se envían a las luces" : "· solo aquí (no llegan a las luces: abre el simulador desde la app)";
+  document.getElementById("fwd").textContent = "· " + t(cfg.forward
+    ? "también se envían a las luces" : "solo aquí: para que lleguen a las luces, abre el simulador desde la app");
   const effects = Object.keys(cfg.effects || {}).length ? cfg.effects
     : { color: { color: "azul" }, pulse: { color: "morado", bpm: 128 }, breathe: { color: "azul", period_ms: 4000 },
         alternate: { color: "morado", color2: "azul", bpm: 128 }, chase: { color: "naranja", bpm: 128, beats: 1 },
@@ -261,7 +268,7 @@ fetch("/config").then(r => r.json()).then(cfg => {
   const box = document.getElementById("tests");
   Object.entries(effects).forEach(([fx, params]) => {
     const row = document.createElement("div"); row.className = "row";
-    row.innerHTML = `<b></b><input><button>Enviar</button>`;
+    row.innerHTML = `<b></b><input><button>${t("Enviar")}</button>`;
     row.querySelector("b").textContent = fx;
     const input = row.querySelector("input"); input.value = paramsText(params).replace("bpm=live", "bpm=128");
     row.querySelector("button").onclick = () => {

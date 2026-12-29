@@ -17,6 +17,7 @@ import logging
 import sys
 import warnings
 from pathlib import Path
+from ..ui.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -39,9 +40,9 @@ def _soundcard():
     try:
         import soundcard  # noqa: F401
     except ImportError as exc:   # pragma: no cover - depende del sistema
-        raise AudioUnavailable("falta la librería «soundcard» (pip install -e .[audio])") from exc
+        raise AudioUnavailable(tr("falta la librería «soundcard» (pip install -e .[audio])")) from exc
     except Exception as exc:     # pragma: no cover  (p. ej. sin servicio de audio)
-        raise AudioUnavailable(f"no se pudo iniciar el audio de Windows: {exc}") from exc
+        raise AudioUnavailable(tr("no se pudo iniciar el audio de Windows: {error}", error=exc)) from exc
     warnings.filterwarnings("ignore", message=".*discontinuity.*")
     return soundcard
 
@@ -83,7 +84,7 @@ def _pick(devices, wanted: str | None, default):
         if w in d.name.lower():
             return d
     names = ", ".join(d.name for d in devices) or "ninguno"
-    raise AudioUnavailable(f"no hay ningún dispositivo que contenga «{wanted}» (hay: {names})")
+    raise AudioUnavailable(tr("no hay ningún dispositivo que contenga «{wanted}» (hay: {names})", wanted=wanted, names=names))
 
 
 class SoundcardSource:
@@ -97,7 +98,7 @@ class SoundcardSource:
             if loopback:
                 spk = _pick(sc.all_speakers(), device, sc.default_speaker)
                 mic = sc.get_microphone(id=str(spk.name), include_loopback=True)
-                self.name = f"{spk.name} (lo que suena)"
+                self.name = tr("{name} (lo que suena)", name=spk.name)
             else:
                 mic = _pick(sc.all_microphones(include_loopback=False), device, sc.default_microphone)
                 self.name = f"{mic.name} (entrada)"
@@ -107,7 +108,7 @@ class SoundcardSource:
         except AudioUnavailable:
             raise
         except Exception as exc:  # noqa: BLE001
-            raise AudioUnavailable(f"no se pudo abrir el dispositivo de audio: {exc}") from exc
+            raise AudioUnavailable(tr("no se pudo abrir el dispositivo de audio: {error}", error=exc)) from exc
 
     def read(self, frames: int):
         return self._rec.record(numframes=frames)
@@ -142,10 +143,10 @@ def open_writer(path: Path, sample_rate: int, channels: int, fmt: str):
     try:
         import soundfile as sf
     except ImportError as exc:   # pragma: no cover
-        raise AudioUnavailable("falta la librería «soundfile» (pip install -e .[audio])") from exc
+        raise AudioUnavailable(tr("falta la librería «soundfile» (pip install -e .[audio])")) from exc
     major, subtype, _ = FORMATS.get(fmt.lower(), FORMATS["flac"])
     try:
         return sf.SoundFile(str(path), "w", samplerate=sample_rate, channels=channels,
                             format=major, subtype=subtype)
     except Exception as exc:  # noqa: BLE001
-        raise AudioUnavailable(f"no se pudo crear {path.name}: {exc}") from exc
+        raise AudioUnavailable(tr("no se pudo crear {name}: {error}", name=path.name, error=exc)) from exc

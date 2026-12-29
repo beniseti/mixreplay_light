@@ -7,11 +7,14 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (QDockWidget, QFrame, QGridLayout, QHBoxLayout, QLabel, QMessageBox,
-                               QPushButton, QSlider, QVBoxLayout, QWidget)
+                               QPushButton, QScrollArea, QSlider, QVBoxLayout, QWidget)
 
 from rkbx_practice.state import LiveSnapshot
 from rkbx_practice.ui.i18n import tr
 from rkbx_practice.ui.main_window import _field_grid
+from rkbx_practice.ui.neon import Tile
+
+from ..catalog import effect_name, event_name
 
 
 class LightsPage(QWidget):
@@ -21,7 +24,17 @@ class LightsPage(QWidget):
         self.ui = ui
         self.win = win
         self.ctl = win.ctl
-        root = QVBoxLayout(self)
+        # Con barra de desplazamiento: así esta página no obliga a la ventana a ser grande
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setFrameShape(QFrame.NoFrame)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        body = QWidget()
+        self.scroll.setWidget(body)
+        outer.addWidget(self.scroll)
+        root = QVBoxLayout(body)
         root.setContentsMargins(10, 10, 10, 10)
         root.setSpacing(10)
 
@@ -41,7 +54,7 @@ class LightsPage(QWidget):
         bl = QVBoxLayout(bright)
         bl.setContentsMargins(14, 10, 14, 10)
         row = QHBoxLayout()
-        title = QLabel("🔆  " + tr("Intensidad máxima"))
+        title = QLabel(tr("Intensidad máxima"))
         f = title.font()
         f.setBold(True)
         title.setFont(f)
@@ -58,10 +71,10 @@ class LightsPage(QWidget):
         self.bright.setValue(max(5, int(win.cfg.lights.brightness)))
         self.bright.setToolTip(tr("Baja la intensidad en sitios oscuros: mucha luz deslumbra y apaga el ambiente."))
         srow.addWidget(self.bright, 1)
-        for pct, label in ((15, "🌙"), (50, "◐"), (100, "☀")):
-            b = QPushButton(label)
+        for pct in (15, 50, 100):
+            b = QPushButton(f"{pct} %")
+            b.setProperty("role", "chip")
             b.setToolTip(tr("Poner al {pct} %", pct=pct))
-            b.setFixedWidth(44)
             b.clicked.connect(lambda _c=False, pct=pct: self.bright.setValue(pct))
             srow.addWidget(b)
         bl.addLayout(srow)
@@ -71,12 +84,13 @@ class LightsPage(QWidget):
         bl.addWidget(hint2)
         # Destellos (flash, strobe, golpe del drop): pueden lucir más que la intensidad general.
         frow = QHBoxLayout()
-        ftitle = QLabel("⚡  " + tr("Destellos (flash, strobe y golpe del drop)"))
+        ftitle = QLabel(tr("Destellos (flash, strobe y golpe del drop)"))
         ftitle.setFont(f)
         self.flash_label = QLabel()
         frow.addWidget(ftitle)
         frow.addStretch(1)
         frow.addWidget(self.flash_label)
+        bl.addSpacing(8)
         bl.addLayout(frow)
         self.flash = QSlider(Qt.Horizontal)
         self.flash.setRange(5, 100)
@@ -104,6 +118,7 @@ class LightsPage(QWidget):
         self.mode.group.idClicked.connect(
             lambda i: self.ctl.lights.set_mode("ambiente" if i == 1 else "energia", save=True))
         mrow.addWidget(self.mode)
+        bl.addSpacing(8)
         bl.addLayout(mrow)
         hint4 = QLabel(tr("Los temas se rehacen con el estilo nuevo al volver a sonar; lo que hayas puesto "
                           "a mano se conserva."))
@@ -129,7 +144,7 @@ class LightsPage(QWidget):
         box = QFrame()
         box.setObjectName("deckPanel")
         grid = QGridLayout(box)
-        self.fields = _field_grid(grid, 0, ["Ahora", "Último efecto", "Destino"])
+        self.fields = _field_grid(grid, 0, ["Ahora", "Último efecto", "Controlador"])
         for v in self.fields.values():
             v.setWordWrap(True)
         root.addWidget(box)
@@ -137,28 +152,31 @@ class LightsPage(QWidget):
         tiles = QGridLayout()
         tiles.setSpacing(8)
         items = [
-            ("🎚  " + tr("Efectos por tema"), tr("Mira y cambia qué efecto sale en cada parte de una canción."),
+            (tr("Efectos por tema"), tr("Mira y cambia qué efecto sale en cada parte de una canción."),
              ui.show_lights_editor),
-            ("💡  " + tr("Mis tiras"), tr("Cuántas tiras tienes, sus luces y en cuántas partes se dividen."),
+            (tr("Mis tiras"), tr("Cuántas tiras tienes, sus luces y en cuántas partes se dividen."),
              ui.show_layout),
-            ("🗺  " + tr("Configurador"), tr("Dónde está cada tira en la sala, en 3D o desde arriba."),
+            (tr("Configurador"), tr("Dónde está cada tira en la sala, en 3D o desde arriba."),
              ui.show_stage),
-            ("🖥  " + tr("Simulador"), tr("Ver las luces en el navegador, sin el ESP32."), ui.open_simulator),
-            ("🎬  " + tr("Vista previa"), tr("Una sesión grabada con sus luces, en tu escenario 3D."), ui.show_preview),
-            ("⏱  " + tr("Latencia"), tr("Ajustar el retraso para que las luces vayan con el bombo."),
+            (tr("Simulador"), tr("Ver las luces en el navegador, sin tener las tiras."), ui.open_simulator),
+            (tr("Vista previa"), tr("Una sesión grabada con sus luces, en tu escenario 3D."), ui.show_preview),
+            (tr("Latencia"), tr("Ajustar el retraso para que las luces vayan con el bombo."),
              ui.show_latency),
-            ("👁  " + tr("Ver luces aquí"), tr("Las luces en un lateral de esta ventana, sin abrir el navegador."),
+            (tr("Ver luces aquí"), tr("Las luces en un lateral de esta ventana, sin abrir el navegador."),
              lambda: ui.set_light_view(True)),
         ]
+        self._tiles: list[QWidget] = []
         for i, (title, desc, fn) in enumerate(items):
-            b = QPushButton(f"{title}\n{desc}")
-            b.setProperty("role", "tile")
-            b.setMinimumHeight(58)
+            b = Tile(title, desc)
             b.clicked.connect(fn)
             tiles.addWidget(b, i // 2, i % 2)
+            self._tiles.append(b)
         root.addLayout(tiles)
         root.addStretch(1)
+        self._extra = [hint, bright, *self._tiles]
         self.set_enabled_state(win.cfg.lights.enabled)
+        # Sin barra horizontal: el ancho mínimo es el del contenido
+        self.setMinimumWidth(body.minimumSizeHint().width() + 14)
 
     def _show_brightness(self, v: int) -> None:
         self.bright_label.setText(f"{v} %")
@@ -181,8 +199,13 @@ class LightsPage(QWidget):
         self.toggle.blockSignals(True)
         self.toggle.setChecked(on)
         self.toggle.blockSignals(False)
-        self.toggle.setText(("💡  " + tr("Luces encendidas") + "  ·  " + tr("Apagar luces")) if on
-                            else ("○  " + tr("Luces apagadas") + "  ·  " + tr("Encender luces")))
+        self.toggle.setText(tr("Luces encendidas") + "  ·  " + tr("Apagar luces") if on
+                            else tr("Luces apagadas") + "  ·  " + tr("Encender luces"))
+
+    def set_compact(self, compact: bool) -> None:
+        """Compactada, solo el botón de encender y qué están haciendo las luces."""
+        for w in self._extra:
+            w.setVisible(not compact)
 
     def refresh(self, snap: LiveSnapshot | None) -> None:
         lights = self.ctl._lights
@@ -202,12 +225,16 @@ class LightsPage(QWidget):
         self.fields["Ahora"].setText(status if eng.enabled else "—")
         if eng.last_sent is not None:
             ev, _t = eng.last_sent
-            self.fields["Último efecto"].setText(f"{ev.label} → {ev.fx}")
-        describe = getattr(lights.sender, "describe", None)
-        dest = tr("enviados {n} a {dest}", n=lights.sender.sent, dest=describe() if describe else "")
+            self.fields["Último efecto"].setText(f"{event_name(ev.label)} → {effect_name(ev.fx)}")
+        if not eng.enabled:
+            self.fields["Controlador"].setText("—")
+            return
+        summary, describe = (getattr(lights.sender, x, None) for x in ("summary", "describe"))
+        dest = (summary() + " · " if summary else "") + tr("{n} mensajes enviados", n=lights.sender.sent)
         if lights.sender.errors:
             dest += " · " + tr("{n} errores de envío", n=lights.sender.errors)
-        self.fields["Destino"].setText(dest)
+        self.fields["Controlador"].setText(dest)
+        self.fields["Controlador"].setToolTip(describe() if describe else "")       # las direcciones, para mirar a fondo
 
 
 class LightsUi:
@@ -260,6 +287,9 @@ class LightsUi:
         if self.win.ctl._lights is not None:
             self.win.ctl._lights.stop_simulator()
             self.win.ctl._lights.stop_web()
+
+    def set_compact(self, compact: bool) -> None:
+        self.page.set_compact(compact)
 
     # --- acciones ---------------------------------------------------------------
     def set_lights(self, on: bool) -> None:

@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .reader import MemoryReadError
+from ..ui.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -157,20 +158,20 @@ class RekordboxProcess:
 def attach(process_name: str = "rekordbox.exe", module_name: str | None = None) -> RekordboxProcess:
     """Se engancha al proceso para LEER su memoria."""
     if not is_windows():
-        raise ProcessNotFound("La lectura de memoria solo funciona en Windows")
+        raise ProcessNotFound(tr("La lectura de memoria solo funciona en Windows"))
     try:
         import pymem
         import pymem.process
     except ImportError as exc:  # pragma: no cover
-        raise ProcessNotFound("Falta pymem. Instálalo con: pip install pymem") from exc
+        raise ProcessNotFound(tr("Falta pymem. Instálalo con: pip install pymem")) from exc
     try:
         pm = pymem.Pymem(process_name)
     except Exception as exc:  # noqa: BLE001
-        raise ProcessNotFound(f"No se encuentra {process_name} en ejecución") from exc
+        raise ProcessNotFound(tr("No se encuentra {process_name} en ejecución", process_name=process_name)) from exc
     module = pymem.process.module_from_name(pm.process_handle, module_name or process_name)
     if module is None:
         pm.close_process()
-        raise ProcessNotFound(f"No se encuentra el módulo {module_name or process_name}")
+        raise ProcessNotFound(tr("No se encuentra el módulo {process_name}", process_name=module_name or process_name))
     exe_path = _process_image_path(pm.process_handle)
     version = get_file_version(exe_path) if exe_path else None
     pointer_size = 8 if getattr(pm, "is_64_bit", True) else 4

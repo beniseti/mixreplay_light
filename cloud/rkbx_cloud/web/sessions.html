@@ -243,7 +243,7 @@ $("shareDlg").onclose = () => loadSessions().catch(() => {});
 (async () => {
   try { await loadMe(); await loadSessions(); }
   catch (e) {
-    if (e.status === 401) location.href = "/entrar";
+    if (e.status === 401) toLogin();
     else { $("sessions").textContent = ""; say($("sessMsg"), e.message, "err"); }
   }
 })();

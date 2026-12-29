@@ -16,15 +16,15 @@ import logging
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Qt, QTimer, Signal
+from PySide6.QtCore import QDateTime, QLocale, QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QActionGroup, QBrush, QColor, QFont, QKeySequence
 from PySide6.QtWidgets import (QInputDialog, QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog,
                                QDoubleSpinBox, QFrame, QGridLayout, QHBoxLayout, QHeaderView,
                                QLabel, QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
-                               QPlainTextEdit, QProgressBar, QPushButton, QSplitter, QTabWidget,
+                               QPlainTextEdit, QProgressBar, QPushButton, QSizePolicy, QSplitter, QTabWidget,
                                QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
-from . import neon, theme
+from . import collector, neon, theme
 from .i18n import LANGUAGES, language, set_language, tr
 from ..branding import APP_NAME, APP_VERSION, ICON_FILE, is_mixlight
 from ..app import PracticeController
@@ -35,6 +35,8 @@ from ..library.models import NodeKind
 from ..state import ConnectionMode, ConnectionStatus, LiveSnapshot
 
 log = logging.getLogger(__name__)
+
+LOST_AFTER_S = 60             # una grabación más larga que no se guarda se avisa en una ventana, no solo abajo
 
 STRICTNESS_LABELS = {"strict": "Estricto", "moderate": "Moderado", "relaxed": "Relajado"}
 MODE_COLORS = {ConnectionMode.FULL: "#4caf50", ConnectionMode.LIMITED: "#ff9800",
@@ -134,9 +136,9 @@ class SuggestionPanel(QFrame):
                                f" QLabel {{ color: {theme.TEXT}; }}"
                                f" QLabel#sugHeader {{ color: {fg}; }}")
             return
-        self.setStyleSheet(f"#suggestionPanel {{ background: {theme.PANEL}; border: 1px solid {theme.BORDER};"
+        # Estilo de Windows: con los colores de la ventana, sea clara u oscura
+        self.setStyleSheet(f"#suggestionPanel {{ background: palette(base); border: 1px solid palette(mid);"
                            f" border-left: 6px solid {fg}; border-radius: 3px; }}"
-                           f" QLabel {{ color: {theme.TEXT}; }}"
                            f" QLabel#sugHeader {{ color: {fg}; }}")
 
     def show_message(self, text: str) -> None:
@@ -196,6 +198,10 @@ class DeckWidget(QFrame):
         self.master.setVisible(bool(master))
 
 
+def _locale() -> QLocale:
+    return QLocale(QLocale.English, QLocale.UnitedKingdom) if language() == "en" else QLocale(QLocale.Spanish)
+
+
 class HistoryDialog(QDialog):
     """Sesiones grabadas: lista a la izquierda, resumen a la derecha."""
 
@@ -228,7 +234,7 @@ class HistoryDialog(QDialog):
         self.list.setTextElideMode(Qt.ElideRight)
         split.setSizes([320, 540])
         lay.addWidget(split, 1)
-        listen = QPushButton(tr("🎧 Escuchar en el navegador"))
+        listen = QPushButton(tr("Escuchar en el navegador"))
         listen.setProperty("role", "primary")
         neon.glow(listen)
         listen.setToolTip(tr("Abre la página de revisión: forma de onda de la sesión con transiciones, "
@@ -237,24 +243,24 @@ class HistoryDialog(QDialog):
         row = QHBoxLayout()
         row.addWidget(listen)
         self.cfg = cfg
-        self.upload_btn = QPushButton(tr("☁ Subir a la nube"))
+        self.upload_btn = QPushButton(tr("Subir a la nube"))
         self.upload_btn.setToolTip(tr("Sube la sesión elegida (audio sin pérdida y marcas) a tu cuenta para "
                                       "revisarla en cualquier navegador o compartirla con un enlace"))
         self.upload_btn.clicked.connect(self._upload)
         row.addWidget(self.upload_btn)
-        self.tracklist_btn = QPushButton(tr("📋 Copiar tracklist"))
+        self.tracklist_btn = QPushButton(tr("Copiar tracklist"))
         self.tracklist_btn.setToolTip(tr("Copia la lista de temas con sus tiempos, lista para pegar en "
                                          "Mixcloud o SoundCloud junto con el archivo de audio"))
         self.tracklist_btn.clicked.connect(self._copy_tracklist)
         row.addWidget(self.tracklist_btn)
-        share_btn = QPushButton(tr("📤 Compartir…"))
+        share_btn = QPushButton(tr("Compartir…"))
         share_btn.setToolTip(tr("Resumen en vídeo para redes, publicar en SoundCloud o Mixcloud y compartir en Instagram, Facebook o X"))
         share_btn.clicked.connect(self._share)
         row.addWidget(share_btn)
-        rename_btn = QPushButton(tr("✏ Renombrar"))
+        rename_btn = QPushButton(tr("Renombrar"))
         rename_btn.clicked.connect(self._rename)
         row.addWidget(rename_btn)
-        self.delete_btn = QPushButton(tr("🗑 Borrar"))
+        self.delete_btn = QPushButton(tr("Borrar"))
         self.delete_btn.setToolTip(tr("Borra de este PC las sesiones elegidas (datos y audio). "
                                       "Ctrl o Mayús + clic para elegir varias"))
         self.delete_btn.clicked.connect(self._delete)
@@ -279,29 +285,65 @@ class HistoryDialog(QDialog):
         self.uploader.done.connect(self._up_done)
         self.uploader.failed.connect(self._up_failed)
         from ..cloud.client import credentials_for
-        uploaded = credentials_for(cfg).uploaded
+        creds = credentials_for(cfg)
+        uploaded = creds.uploaded
         for path in list_sessions(cfg.resolve_path(cfg.history.dir)):
             try:
-                data = load_session(path)
-                label = (f"{data.get('started_at', '')[:16].replace('T', ' ')}  ·  "
-                         f"{data.get('name') or data.get('source') or '—'}  ·  "
-                         f"{len(data.get('transitions', []))} trans.")
+                label = self._row_text(load_session(path))
             except Exception:  # noqa: BLE001
                 label = tr("{path} (ilegible)", path=path.name)
-            if path.stem in uploaded:
-                label = "☁ " + label
-            item = QListWidgetItem(label)
-            item.setToolTip(label)
+            item = QListWidgetItem()
             item.setData(Qt.UserRole, str(path))
+            item.setData(Qt.UserRole + 1, path.stem in uploaded)
+            self._set_row(item, label)
             self.list.addItem(item)
         self.list.currentItemChanged.connect(self._select)
+        # Sin sesiones no hay nada que escuchar, subir, compartir ni borrar
+        self._need_session = [listen, self.upload_btn, self.tracklist_btn, share_btn, rename_btn, self.delete_btn]
         if self.list.count():
             self.list.setCurrentRow(0)
         else:
-            self.text.setPlainText(tr("Todavía no hay sesiones grabadas.\n\n"
-                                      "Pulsa «Iniciar grabación» para grabar una."))
-            listen.setEnabled(False)           # sin sesiones no hay nada que escuchar ni subir
-            self.upload_btn.setEnabled(False)
+            self._nothing_left()
+        if creds.token and self.list.count():
+            from ..cloud.client import refresh_uploaded
+            from .cloud_dialog import _Worker
+            self._cloud_list = _Worker(self)        # sin red se queda lo que ya se sabía
+            self._cloud_list.finished.connect(self._mark_uploaded)
+            self._cloud_list.run(refresh_uploaded, cfg)
+
+    def _mark_uploaded(self, uploaded: dict) -> None:
+        for i in range(self.list.count()):
+            item = self.list.item(i)
+            on = Path(item.data(Qt.UserRole)).stem in uploaded
+            if on != bool(item.data(Qt.UserRole + 1)):
+                item.setData(Qt.UserRole + 1, on)
+                self._set_row(item)
+
+    def _nothing_left(self) -> None:
+        self.text.setPlainText(tr("Todavía no hay sesiones grabadas.\n\n"
+                                  "Pulsa «Iniciar grabación» para grabar una."))
+        for b in self._need_session:
+            b.setEnabled(False)
+
+    @staticmethod
+    def _row_text(data: dict) -> str:
+        """Dos líneas: el nombre y, debajo, cuándo y qué tiene (en una sola, lo último no se veía)."""
+        n = len(data.get("transitions", []))
+        when = QDateTime.fromString(str(data.get("started_at", ""))[:19], Qt.ISODate)
+        return (f"{data.get('name') or data.get('source') or '—'}\n"
+                + (_locale().toString(when, "d MMM yyyy, HH:mm") + "  ·  " if when.isValid() else "")
+                + (tr("1 transición") if n == 1 else tr("{n} transiciones", n=n)))
+
+    @staticmethod
+    def _set_row(item: QListWidgetItem, text: str | None = None) -> None:
+        """Pone el texto de la fila (sin texto: el que tenía) y si la sesión está en la nube."""
+        if text is None:
+            text = item.data(Qt.UserRole + 2)
+        item.setData(Qt.UserRole + 2, text)
+        if item.data(Qt.UserRole + 1):
+            text += "  ·  " + tr("en la nube")
+        item.setText(text)
+        item.setToolTip(text)
 
     def _share(self) -> None:
         item = self.list.currentItem()
@@ -325,8 +367,7 @@ class HistoryDialog(QDialog):
         if not ok or not name.strip():
             return
         rename_session(path, name)
-        item.setText(f"{cur.get('started_at', '')[:16].replace('T', ' ')}  ·  {name.strip()}  ·  "
-                     f"{len(cur.get('transitions', []))} trans.")
+        self._set_row(item, self._row_text({**cur, "name": name.strip()}))
         self._select(item, None)
 
     def _copy_tracklist(self) -> None:
@@ -358,12 +399,15 @@ class HistoryDialog(QDialog):
         if QMessageBox.question(self, tr("Borrar sesión"), msg) != QMessageBox.Yes:
             return
         from ..history.recorder import delete_session
+        from .cloud_dialog import uploading
         for item in items:
+            if uploading(item.data(Qt.UserRole)):
+                self.cloud_label.setText(tr("Esa sesión se está subiendo a la nube: bórrala cuando acabe."))
+                continue
             delete_session(item.data(Qt.UserRole))
             self.list.takeItem(self.list.row(item))
         if not self.list.count():
-            self.text.setPlainText(tr("Todavía no hay sesiones grabadas.\n\n"
-                                      "Pulsa «Iniciar grabación» para grabar una."))
+            self._nothing_left()
 
     def _listen(self) -> None:
         import webbrowser
@@ -377,14 +421,16 @@ class HistoryDialog(QDialog):
             return
         item = self.list.currentItem()
         if item is not None:
-            from pathlib import Path as _P
-            url += f"?s={_P(item.data(Qt.UserRole)).stem}"
+            url += f"?s={Path(item.data(Qt.UserRole)).stem}"
         webbrowser.open(url)
 
     def _upload(self) -> None:
-        from .cloud_dialog import CloudDialog, logged_in
+        from .cloud_dialog import CloudDialog, logged_in, uploading
         item = self.list.currentItem()
-        if item is None or self.uploader.busy:
+        if item is None:
+            return
+        if uploading():
+            self.cloud_label.setText(tr("Ya se está subiendo una sesión; espera a que acabe."))
             return
         if not logged_in(self.cfg):
             CloudDialog(self.cfg, self).exec()
@@ -401,20 +447,36 @@ class HistoryDialog(QDialog):
         self.cloud_bar.setValue(int(frac * 1000))
         self.cloud_label.setText(text)
 
+    def done(self, result: int) -> None:
+        """Al cerrar la ventana a media subida, sigue; el aviso de que ha acabado sale en la principal."""
+        if self.uploader.busy:
+            self._tell(tr("La sesión se sigue subiendo a la nube."), 0)
+        super().done(result)
+
+    def _tell(self, text: str, ms: int = 20000) -> None:
+        win = getattr(QApplication.instance(), "_main_window", None)
+        if win is not None:
+            win.statusBar().showMessage(text, ms)
+
     def _up_done(self, out: dict) -> None:
-        self.upload_btn.setEnabled(True)
+        self.upload_btn.setEnabled(bool(self.list.count()))
         self.cloud_bar.hide()
+        if not self.isVisible():
+            self._tell(tr("Sesión subida a la nube: {url}", url=out.get("review_url", "")))
         url = out.get("review_url", "")
         msg = tr("Ya estaba en la nube.") if out.get("already") else tr("Subida.")
         self.cloud_label.setText(f'{msg} <a href="{url}">{tr("Revisar en la web")}</a>')
         item = getattr(self, "_uploading", None)
-        if item is not None and not item.text().startswith("☁"):
-            item.setText("☁ " + item.text())
+        if item is not None and not item.data(Qt.UserRole + 1):
+            item.setData(Qt.UserRole + 1, True)
+            self._set_row(item)
 
     def _up_failed(self, msg: str) -> None:
-        self.upload_btn.setEnabled(True)
+        self.upload_btn.setEnabled(bool(self.list.count()))
         self.cloud_bar.hide()
         self.cloud_label.setText(tr("No se pudo subir: {error}", error=msg))
+        if not self.isVisible():
+            self._tell(tr("No se pudo subir a la nube: {error}", error=msg), 30000)
 
     def _select(self, item, _prev=None) -> None:
         if item is None:
@@ -438,6 +500,8 @@ class PracticePage(QWidget):
         self._mute_since: float | None = None          # desde cuándo suenan los decks sin que llegue audio
         self._mute_warned = False
         self._auto_stop_msg: str | None = None
+        self._uploader = None
+        self._compact, self._settings_open = False, True
         root = QVBoxLayout(self)
         neon_on = theme.is_neon()
         root.setContentsMargins(2, 4, 2, 4) if neon_on else root.setContentsMargins(6, 6, 6, 6)
@@ -467,9 +531,12 @@ class PracticePage(QWidget):
                 self.source_combo.addItem(prefix + node.name, node.id)
         self.generate_button = QPushButton(tr("Generar sesión"))
         self.generate_button.setProperty("role", "primary")
+        self.generate_button.setEnabled(self.source_combo.count() > 0)
         self.generate_button.clicked.connect(self.generate)
         neon.glow(self.generate_button)
         self.tolerance = QDoubleSpinBox()
+        self.tolerance.setLocale(_locale())                 # «4,0» en español y «4.0» en inglés
+        self.tolerance.setDecimals(1)
         self.tolerance.setRange(0.5, 20.0)
         self.tolerance.setSingleStep(0.5)
         self.tolerance.setSuffix(tr(" % BPM"))
@@ -487,6 +554,7 @@ class PracticePage(QWidget):
         sl.addWidget(self.tolerance, 1, 0)
         sl.addWidget(self.camelot_check, 1, 1)
         sl.addWidget(self.strictness, 1, 2)
+        self.settings_box.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)      # con poco alto se cortaba
         root.addWidget(self.settings_box)
 
         rec_row = QHBoxLayout()
@@ -498,7 +566,7 @@ class PracticePage(QWidget):
         self.rec_button.clicked.connect(win.set_recording)
         rec_row.addWidget(self.rec_button, 1)
         # Tras generar se ocultan los ajustes (pedido del usuario); este botón los vuelve a mostrar.
-        self.show_settings_button = QPushButton(tr("⚙ Cambiar sesión"))
+        self.show_settings_button = QPushButton(tr("Cambiar sesión"))
         self.show_settings_button.clicked.connect(lambda: self._set_settings_visible(True))
         self.show_settings_button.setVisible(False)
         rec_row.addWidget(self.show_settings_button)
@@ -508,12 +576,13 @@ class PracticePage(QWidget):
         self.suggestion = SuggestionPanel()
         sug_row = QHBoxLayout()
         sug_row.addWidget(self.suggestion, 1)
-        self.skip_button = QPushButton(tr("⏭ Saltar"))
+        self.skip_button = QPushButton(tr("Saltar"))
         self.skip_button.setToolTip(tr("Salta la canción sugerida (queda en rojo) y sugiere la siguiente"))
         self.skip_button.clicked.connect(self._skip)
         sug_row.addWidget(self.skip_button)
         root.addLayout(sug_row)
         self.table = QTableWidget(0, 4)
+        self.table.setMinimumHeight(40)            # con poco alto cede la lista, no los ajustes ni los decks
         self.table.setHorizontalHeaderLabels(["#", tr("Tema"), tr("BPM"), tr("Camelot")])
         self.table.verticalHeader().setVisible(False)
         self.table.setAlternatingRowColors(True)
@@ -557,7 +626,7 @@ class PracticePage(QWidget):
         if neon_on:
             self.info_label.setProperty("role", "warn")
         else:
-            self.info_label.setStyleSheet("color: #ff9800;")
+            self.info_label.setStyleSheet(f"color: {theme.ROW_STYLES['wildcard'][1]};")
         root.addWidget(self.info_label)
         from .upload_card import UploadCard
         self.upload_card = UploadCard()
@@ -574,7 +643,10 @@ class PracticePage(QWidget):
             w = DeckWidget(n)
             self.deck_widgets[n] = w
             dl.addWidget(w, (n - 1) // 2, (n - 1) % 2)
+        decks_box.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)     # el sitio que sobra, a la lista
         root.addWidget(decks_box)
+        root.addStretch(0)
+        self._show_info("")
 
     def status(self, msg: str, ms: int = 4000) -> None:
         self.win.statusBar().showMessage(msg, ms)
@@ -603,13 +675,7 @@ class PracticePage(QWidget):
                                         loaded=loaded, loaded_deck=loaded_deck)
         finally:
             QApplication.restoreOverrideCursor()
-        if session.excluded:
-            names = ", ".join(t.display for t, _ in session.excluded[:5])
-            more = "…" if len(session.excluded) > 5 else ""
-            self.info_label.setText(tr("{n} tema(s) sin analizar (sin BPM o tonalidad) excluidos: {names}",
-                                       n=len(session.excluded), names=names + more))
-        else:
-            self.info_label.setText("")
+        self._show_info(self._left_out(session.excluded))
         self.win.statusBar().clearMessage()   # el aviso anterior («… no está en la sesión») ya no vale
         self.refresh_session()
         # Pedido del usuario: con la sesión generada, ocultar los ajustes y empezar a grabar.
@@ -617,9 +683,37 @@ class PracticePage(QWidget):
         if not self.ctl.recorder.recording:
             self.win.set_recording(True)
 
+    def _left_out(self, excluded) -> str:
+        """Qué temas de la playlist no entran en la sesión y por qué: sin analizar o lejos de BPM."""
+        raw = [t for t, _why in excluded if not t.bpm or t.camelot is None]
+        far = len(excluded) - len(raw)
+        parts = []
+        if raw:
+            names = ", ".join(t.display for t in raw[:5]) + ("…" if len(raw) > 5 else "")
+            parts.append(tr("Sin BPM o tonalidad, falta analizarlos en tu programa de DJ ({n}): {names}.",
+                            n=len(raw), names=names))
+        if far:
+            pct = f"{self.tolerance.value():g}"
+            parts.append(tr("1 tema se queda fuera: su BPM se aleja más de un {pct} %.", pct=pct) if far == 1 else
+                         tr("{n} temas se quedan fuera: su BPM se aleja más de un {pct} %.", n=far, pct=pct))
+        return " ".join(parts)
+
+    def _show_info(self, text: str) -> None:
+        self.info_label.setText(text)
+        self.info_label.setVisible(bool(text) and not self._compact)
+
     def _set_settings_visible(self, visible: bool) -> None:
-        self.settings_box.setVisible(visible)
-        self.show_settings_button.setVisible(not visible)
+        self._settings_open = visible
+        self._arrange()
+
+    def _arrange(self) -> None:
+        """Qué se ve: los ajustes se ocultan con la sesión hecha, y en compacto solo quedan la grabación,
+        la sugerencia y los decks."""
+        full = not self._compact
+        self.settings_box.setVisible(full and self._settings_open)
+        self.show_settings_button.setVisible(full and not self._settings_open)
+        self.list_box.setVisible(full)
+        self.info_label.setVisible(full and bool(self.info_label.text()))
 
     def refresh_session(self) -> None:
         s = self.ctl.session
@@ -689,10 +783,10 @@ class PracticePage(QWidget):
             self.suggestion.show_message(tr("¡Sesión completada!"))
             return
         t = sug.track
-        header = tr("🃏 COMODÍN (fuera de orden, compatible)") if sug.is_wildcard else tr("Siguiente")
+        header = tr("Comodín (fuera de orden, compatible)") if sug.is_wildcard else tr("Siguiente")
         key = t.camelot_str
         if sug.from_anchor is not None and sug.from_anchor.key is not None:
-            key += f"  ({tr(sug.from_anchor.key.label_es)})"
+            key += f"  ·  {tr(sug.from_anchor.key.label_es)}"
         self.suggestion.set_color("wildcard" if sug.is_wildcard else "next")
         self.suggestion.show_track(header, t.display, f"{t.bpm:.1f}" if t.bpm else "—", key)
 
@@ -851,7 +945,7 @@ class PracticePage(QWidget):
             except OSError:
                 pass
 
-    def saved(self, path) -> None:
+    def saved(self, path, lasted_s: float = 0.0) -> None:
         msg, self._auto_stop_msg = self._auto_stop_msg, None
         if path:
             self._ask_name(path)
@@ -862,8 +956,10 @@ class PracticePage(QWidget):
             else:
                 self._offer_upload(path)
         elif self.cfg.history.require_audio:
-            self.status((msg + " · " if msg else "")
-                        + tr("No se ha guardado la sesión: no se grabó audio"), 15000)
+            text = tr("No se ha guardado la sesión: {error}", error=self.ctl.not_saved or tr("no se grabó audio"))
+            self.status((msg + " · " if msg else "") + text, 15000)
+            if lasted_s >= LOST_AFTER_S:            # una práctica entera: que no pase desapercibido
+                QMessageBox.warning(self, APP_NAME, text)
 
     def _offer_upload(self, path) -> None:
         """Al acabar de grabar (sin subida automática): ventana para subirla a la nube o, si el
@@ -911,26 +1007,35 @@ class PracticePage(QWidget):
 
     def _auto_upload(self, path) -> None:
         """Subida automática a la nube al parar la grabación (`cloud.auto_upload`)."""
-        from .cloud_dialog import CloudUploader, logged_in
+        from .cloud_dialog import CloudUploader, logged_in, uploading
         if not logged_in(self.cfg):
             self.status(tr("No se subió a la nube: no has iniciado sesión (Archivo → Cuenta en la nube…)"), 15000)
             return
-        if getattr(self, "_uploader", None) is None:
-            self._uploader = CloudUploader(self.cfg, self)
-            self._uploader.progress.connect(self.upload_card.progress)
-            self._uploader.done.connect(lambda out: (self.upload_card.done(out.get("review_url", "")), self.status(
-                tr("Sesión subida a la nube: {url}", url=out.get("review_url", "")), 20000)))
-            self._uploader.failed.connect(lambda m: (self.upload_card.failed(m), self.status(
-                tr("No se pudo subir a la nube: {error}", error=m), 30000)))
-        if self._uploader.busy:
+        if uploading():
             self.status(tr("Ya se está subiendo otra sesión; sube esta desde el Histórico."), 15000)
             return
-        self.upload_card.start()
+        self.follow_upload(CloudUploader(self.cfg, QApplication.instance()))
         self._uploader.start(path)
 
+    def follow_upload(self, uploader) -> None:
+        """Enseña en la tarjeta una subida: la que empieza o la que ya iba cuando se rehace la ventana."""
+        self._uploader = uploader
+        self.upload_card.start()
+        uploader.progress.connect(self.upload_card.progress)
+        uploader.done.connect(self._uploaded)
+        uploader.failed.connect(self._upload_failed)
+
+    def _uploaded(self, out: dict) -> None:
+        self.upload_card.done(out.get("review_url", ""))
+        self.status(tr("Sesión subida a la nube: {url}", url=out.get("review_url", "")), 20000)
+
+    def _upload_failed(self, msg: str) -> None:
+        self.upload_card.failed(msg)
+        self.status(tr("No se pudo subir a la nube: {error}", error=msg), 30000)
+
     def set_compact(self, compact: bool) -> None:
-        for w in (self.settings_box, self.list_box, self.info_label):
-            w.setVisible(not compact)
+        self._compact = compact
+        self._arrange()
 
 
 # ---------------------------------------------------------------------------
@@ -990,11 +1095,19 @@ class MainWindow(QMainWindow):
         self.account_btn.hide()
         hl.addWidget(self.account_btn)
         root.addWidget(self.header)
+        if library.error:
+            name = self.ctl.backend.name
+            note = QLabel(tr("No se pudo leer la biblioteca de {software}: sin ella no hay listas ni nombres de temas. "
+                             "Abre {software} una vez en este PC y vuelve a abrir {app}.", software=name, app=APP_NAME))
+            note.setProperty("role", "warn")
+            note.setWordWrap(True)
+            note.setToolTip(library.error)
+            root.addWidget(note)
 
         self.practice = PracticePage(self) if self.module in ("all", "practice") else None
         self.tabs = QTabWidget()
         if self.practice is not None:
-            self.tabs.addTab(self.practice, "🎧  " + tr("Práctica"))
+            self.tabs.addTab(self.practice, tr("Práctica"))
         # Complementos: cada uno con su pestaña y su menú
         self.addon_uis: dict[str, object] = {}
         for ad in addons.loaded():
@@ -1005,7 +1118,7 @@ class MainWindow(QMainWindow):
                     log.exception("No se pudo abrir el módulo %s", ad.ID)
                     continue
                 self.addon_uis[ad.ID] = ui
-                self.tabs.addTab(ui.page, f"{getattr(ad, 'ICON', '')}  {tr(ad.NAME)}")
+                self.tabs.addTab(ui.page, tr(ad.NAME))
         self.tabs.tabBar().setVisible(self.tabs.count() > 1)
         root.addWidget(self.tabs, 1)
 
@@ -1064,7 +1177,7 @@ class MainWindow(QMainWindow):
         m = mb.addMenu(tr("&Ver"))
         if self.tabs.count() > 1:
             for i in range(self.tabs.count()):
-                act = QAction(tr("Módulo {name}", name=self.tabs.tabText(i).strip()), self)
+                act = QAction(tr("Módulo {name}", name=self.tabs.tabText(i)), self)
                 act.setShortcut(QKeySequence(f"Ctrl+{i + 1}"))
                 act.triggered.connect(lambda _c=False, i=i: self.tabs.setCurrentIndex(i))
                 m.addAction(act)
@@ -1116,12 +1229,27 @@ class MainWindow(QMainWindow):
             self._sync_record(self.ctl.recorder.recording)
             return
         if on:
-            self.ctl.start_recording()
+            try:
+                self.ctl.start_recording()
+            except OSError as exc:                  # carpeta protegida, disco desconectado…
+                log.exception("No se pudo empezar a grabar")
+                self.ctl.recorder.discard()
+                self._sync_record(False)
+                QMessageBox.warning(self, APP_NAME, tr("No se pudo empezar a grabar: {error}", error=exc))
+                return
             self._sync_record(True)
         else:
-            path = self.ctl.stop_recording()
+            lasted_s, folder = self.ctl.recorder.elapsed_s, self.cfg.resolve_path(self.cfg.history.dir)
+            try:
+                path = self.ctl.stop_recording()
+            except OSError as exc:                  # disco lleno
+                log.exception("No se pudo guardar la sesión")
+                self._sync_record(False)
+                QMessageBox.warning(self, APP_NAME, tr("No se pudo guardar la sesión: {error}\n\nEl audio, si se "
+                                                       "grabó, está en {path}", error=exc, path=folder))
+                return
             self._sync_record(False)
-            self.practice.saved(path)
+            self.practice.saved(path, lasted_s)
 
     def _sync_record(self, on: bool) -> None:
         if self.act_record is not None:
@@ -1160,16 +1288,18 @@ class MainWindow(QMainWindow):
         offline = state.status == OFFLINE
         email = (state.account or {}).get("email") or creds.email or ""
         if offline:
-            self.account_btn.setText(tr("⚠ Sin conexión"))
+            self.account_btn.setText(tr("Sin conexión"))
             self.account_btn.setToolTip(tr("No se pudo comprobar la cuenta ({error}). Puedes seguir usando la app "
                                            "sin conexión {days} días más.", error=state.error,
                                            days=offline_days_left(creds)))
             self.statusBar().showMessage(tr("Sin conexión: la cuenta no se pudo comprobar; la app funciona igual."),
                                          10000)
         else:
-            self.account_btn.setText("● " + email if email else tr("Cuenta"))
-            self.account_btn.setToolTip(tr("Salir de la cuenta") if is_mixlight() else
-                                        tr("Cuenta en la nube: plan, subida automática y salir de la cuenta"))
+            short = email if len(email) <= 22 else email[:20] + "…"       # entero, al pasar el ratón
+            self.account_btn.setText(short or tr("Cuenta"))
+            self.account_btn.setToolTip((email + "\n" if email else "") + (
+                tr("Salir de la cuenta") if is_mixlight() else
+                tr("Cuenta en la nube: plan, subida automática y salir de la cuenta")))
         self.account_btn.setProperty("offline", "true" if offline else "false")
         self.account_btn.style().unpolish(self.account_btn)
         self.account_btn.style().polish(self.account_btn)
@@ -1184,6 +1314,9 @@ class MainWindow(QMainWindow):
         text = tr("Saldrás de la cuenta en este PC y volverás a la pantalla de inicio.")
         if rec:
             text += "\n\n" + tr("La grabación en curso se parará y se guardará.")
+        from .cloud_dialog import uploading
+        if uploading():
+            text += "\n\n" + tr("La subida a la nube en curso se cortará; la sesión sigue guardada en este PC.")
         if QMessageBox.question(self, tr("Salir de la cuenta"), text) != QMessageBox.Yes:
             return
         from ..cloud.account import forget_login
@@ -1198,6 +1331,7 @@ class MainWindow(QMainWindow):
             pass
         forget_login(creds)
         show_login(self.cfg, self.library, self.ctl, self.module, check_first=False)
+        self._closing = True                       # ya se ha preguntado por la subida
         self.close()
 
     def show_calibrate(self) -> None:
@@ -1259,16 +1393,34 @@ class MainWindow(QMainWindow):
 
     def toggle_compact(self) -> None:
         self._compact = not self._compact
+        if self._compact:
+            self._full_height = self.height()
+            if self.practice is not None:                 # en compacto no se ven las pestañas
+                self.tabs.setCurrentWidget(self.practice)
         self.act_compact.blockSignals(True)
         self.act_compact.setChecked(self._compact)
         self.act_compact.blockSignals(False)
         if self.practice is not None:
             self.practice.set_compact(self._compact)
+        for ui in self.addon_uis.values():
+            if hasattr(ui, "set_compact"):
+                ui.set_compact(self._compact)
         self.tabs.tabBar().setVisible(self.tabs.count() > 1 and not self._compact)
-        if self._compact:
-            self.resize(self.width(), self.minimumSizeHint().height())
+        # Cuando la ventana ya ha recolocado lo que queda (antes se medía con todo aún puesto y no encogía);
+        # la segunda vez, con las alturas de los textos que se parten ya calculadas
+        for ms in (0, 60):
+            QTimer.singleShot(ms, self._fit_compact)
+
+    def _fit_compact(self) -> None:
+        height = self.minimumSizeHint().height() if self._compact else getattr(self, "_full_height", 0)
+        if height:
+            self.resize(self.width(), height)
 
     def set_always_on_top(self, on: bool) -> None:
+        self.cfg.ui.always_on_top = on
+        if self.cfg.source_path is not None:
+            from ..config import save_value
+            save_value(self.cfg.source_path, ["ui", "always_on_top"], on)
         self.setWindowFlag(Qt.WindowStaysOnTopHint, on)
         self.show()
 
@@ -1310,8 +1462,11 @@ class MainWindow(QMainWindow):
         if new.practice is not None:
             if self.practice is not None:
                 new.practice.source_combo.setCurrentIndex(self.practice.source_combo.currentIndex())
-                new.practice.info_label.setText(self.practice.info_label.text())
+                new.practice._show_info(self.practice.info_label.text())
+                new.practice._set_settings_visible(self.practice._settings_open)
                 new.practice._record_started = self.practice._record_started
+                if self.practice._uploader is not None and self.practice._uploader.busy:
+                    new.practice.follow_upload(self.practice._uploader)
             new.practice.refresh_session()
             if self.ctl.recorder.recording:
                 started = new.practice._record_started
@@ -1320,6 +1475,9 @@ class MainWindow(QMainWindow):
         if self.tabs.currentIndex() < new.tabs.count():
             new.tabs.setCurrentIndex(self.tabs.currentIndex())
         new.setGeometry(self.geometry())
+        if new._compact != self._compact:
+            new.toggle_compact()
+        new._full_height = getattr(self, "_full_height", self.height())
         QApplication.instance()._main_window = new     # mantener viva la ventana nueva
         new.show()
         self._handover = True
@@ -1343,11 +1501,14 @@ class MainWindow(QMainWindow):
 
     def change_decks(self, n: int) -> None:
         """Número de decks (rekordbox.decks, 2-4). La lectura en vivo se monta al arrancar: hace falta reabrir."""
-        if n == self.cfg.rekordbox.decks:
+        if n == getattr(self, "_decks_saved", self.cfg.rekordbox.decks):
             return
+        self._decks_saved = n                      # volver al de antes también se guarda
         if self.cfg.source_path is not None:
             from ..config import save_value
             save_value(self.cfg.source_path, ["rekordbox", "decks"], n)
+        if n == self.cfg.rekordbox.decks:
+            return
         QMessageBox.information(self, tr("Decks"),
                                 tr("Guardado: {n} decks. Cierra y vuelve a abrir la app para usarlos.").format(n=n))
 
@@ -1409,14 +1570,22 @@ class MainWindow(QMainWindow):
             ui.refresh(snap)
 
     def closeEvent(self, event) -> None:  # noqa: N802 (Qt)
-        self._closing = True
         if getattr(self, "_handover", False):      # relevo por otra ventana: no parar nada
             self._timer.stop()
             super().closeEvent(event)
             return
+        from .cloud_dialog import uploading
+        if not getattr(self, "_closing", False) and uploading() and QMessageBox.question(
+                self, APP_NAME, tr("Se está subiendo una sesión a la nube. Si cierras ahora se corta; la sesión sigue "
+                                   "guardada en este PC.\n\n¿Cerrar de todas formas?")) != QMessageBox.Yes:
+            event.ignore()
+            return
+        self._closing = True
         if self.ctl.recorder.recording:
-            path = self.ctl.stop_recording()
-            log.info("Grabación guardada al cerrar: %s", path)
+            try:
+                log.info("Grabación guardada al cerrar: %s", self.ctl.stop_recording())
+            except OSError:                        # disco lleno: que al menos se cierre
+                log.exception("No se pudo guardar la sesión al cerrar")
         self.ctl.stop_live()
         for ui in self.addon_uis.values():
             try:
@@ -1496,6 +1665,7 @@ def ensure_app(cfg: AppConfig) -> QApplication:
             from PySide6.QtGui import QIcon
             app.setWindowIcon(QIcon(str(icon)))
         app._rkbx_ready = True
+        collector.install(app)
     return app
 
 

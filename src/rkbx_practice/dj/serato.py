@@ -37,6 +37,7 @@ from .base import (Capabilities, DjBackend, DjLibraryError, close_sqlite, column
 from .controllers import ControllerState, profile
 from .midi import MidiInput, MidiUnavailable
 from .serato_memory import CHANNEL_FX, SeratoMemory, fx_slots
+from ..ui.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -78,11 +79,12 @@ def open_serato4_library(path: Path, copy: bool = True) -> InMemoryLibrary:
         have = tables(conn)
         table = next((t for t in ("asset", "track", "tracks", "media") if t in have), None)
         if table is None:
-            raise DjLibraryError(f"{path}: no se reconoce la tabla de temas (hay: {', '.join(sorted(have))})")
+            raise DjLibraryError(tr("{path}: no se reconoce la tabla de temas (hay: {have})", path=path,
+                                    have=", ".join(sorted(have))))
         cols = columns(conn, table)
         c_file = _pick(cols, "file_name", "path", "location")
         if c_file is None:
-            raise DjLibraryError(f"{path}: la tabla {table} no tiene ruta de archivo")
+            raise DjLibraryError(tr("{path}: la tabla {table} no tiene ruta de archivo", path=path, table=table))
         c_title = _pick(cols, "name", "title")
         c_artist = _pick(cols, "artist")
         c_bpm = _pick(cols, "bpm")
@@ -223,8 +225,8 @@ class SeratoSource:
         if self._history is None:
             path = default_db_path(self.cfg)
             if path is None or not path.exists():
-                raise SourceError("No se encuentra el historial de Serato (master.sqlite de Serato DJ 4). "
-                                  "Indícalo en dj.serato.db_path.")
+                raise SourceError(tr("No se encuentra el historial de Serato (master.sqlite de Serato DJ 4). "
+                                     "Indícalo en dj.serato.db_path."))
             self._history = SeratoHistory(path)
         if self.scfg.memory_position and self._memory.connect():
             return self._connected_by_name()
@@ -236,7 +238,7 @@ class SeratoSource:
                 self._midi.open()
             except MidiUnavailable as exc:
                 self._midi = None
-                notes.append(f"Sin mandos de la controladora: {exc}")
+                notes.append(tr("Sin mandos de la controladora: {error}", error=exc))
         self._connected = True
         exact = False
         if self.scfg.memory_position:
@@ -244,12 +246,13 @@ class SeratoSource:
             if self._mempos is None:
                 self._mempos = MemoryPosition("serato", SeratoBackend.process_names, self.decks)
             exact = self._mempos.connect()
-            notes.append(f"Controles de Serato: {self._memory.message}. Posición: {self._mempos.message}.")
+            notes.append(tr("Controles de Serato: {controls}. Posición: {position}.", controls=self._memory.message,
+                            position=self._mempos.message))
         mem_fields = {f for fs in self._mempos.fields.values() for f in fs} if exact else set()
-        mixer = ("por la memoria" if "fader" in mem_fields else "por la controladora" if self._midi is not None
-                 else "sin leer")
-        msg = (f"Serato: tema por el historial; fader y EQ {mixer}; posición " +
-               ("leída de la memoria." if "position" in mem_fields else "estimada (sin loops ni hot cues)."))
+        mixer = (tr("por la memoria") if "fader" in mem_fields else tr("por la controladora") if self._midi is not None
+                 else tr("sin leer"))
+        msg = tr("Serato: tema por el historial; fader y EQ {mixer}; posición {position}.", mixer=mixer,
+                 position=tr("leída de la memoria") if "position" in mem_fields else tr("estimada (sin loops ni hot cues)"))
         # Qué da cada deck (Mixlight necesita posición exacta y fader, sección 19)
         deck_fields = tuple(
             (n, tuple(sorted({"track_path", "bpm"} | ({"fader", "eq_low", "eq_mid", "eq_high", "gain"}
@@ -266,7 +269,8 @@ class SeratoSource:
         fields = tuple(sorted({"track_path", "bpm", "position", "fader", "eq_low", "eq_mid", "eq_high"}
                               | ({"gain", "color_fx"} if self._memory.pads() else set())))
         return ConnectionStatus(ConnectionMode.FULL, self._memory.version,
-                                "Serato: tema por el historial; posición, mandos, efectos y botones leídos de Serato.",
+                                tr("Serato: tema por el historial; posición, mandos, efectos y botones leídos "
+                                   "de Serato."),
                                 software="Serato DJ",
                                 deck_fields=tuple((n, fields) for n in range(1, self.decks + 1)))
 
@@ -302,7 +306,7 @@ class SeratoSource:
         try:
             self._loaded = self._history.loaded()
         except sqlite3.Error as exc:
-            errors.append(f"Historial de Serato: {exc}")
+            errors.append(tr("Historial de Serato: {error}", error=exc))
             self._history.close()
 
     def _track(self, entry: dict) -> Track | None:
@@ -319,12 +323,12 @@ class SeratoSource:
     def read(self) -> ReadResult:
         from ..live.sources import SourceError
         if not self._connected:
-            raise SourceError("No conectado")
+            raise SourceError(tr("No conectado"))
         now = self._clock()
         errors: list[str] = []
         self._poll_history(now, errors)
         if self._memory.found_late:              # Serato se abrió después: al reconectar ya se usan
-            raise SourceError("Ya se pueden leer los controles de Serato")
+            raise SourceError(tr("Ya se pueden leer los controles de Serato"))
         values = self._memory.read() if self.scfg.memory_position else None
         if values is not None:
             self._last_named = self._read_by_name(values, errors)
@@ -332,7 +336,7 @@ class SeratoSource:
         if self._last_named is not None:         # una lectura suelta que falla no pasa a la posición estimada
             if self._memory.active:
                 return replace(self._last_named, errors=["Serato: lectura incompleta"])
-            raise SourceError("Serato se ha cerrado")
+            raise SourceError(tr("Serato se ha cerrado"))
         mem = self._mempos.read() if self._mempos is not None and self.scfg.memory_position else {}
         decks = []
         range_pct = self.scfg.pitch_range_pct
@@ -420,7 +424,7 @@ class SeratoBackend(DjBackend):
             return open_serato_v2(v2)
         except (OSError, ValueError) as exc:
             errors.append(str(exc))
-        raise DjLibraryError("No se pudo abrir la biblioteca de Serato: " + "; ".join(errors))
+        raise DjLibraryError(tr("No se pudo abrir la biblioteca de Serato: {error}", error="; ".join(errors)))
 
     def make_source(self, cfg: AppConfig, library: InMemoryLibrary | None):
         return SeratoSource(cfg, library)

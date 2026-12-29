@@ -311,7 +311,7 @@ def test_simple_mode_rekordbox_closed(env):
     dlg = CalibrateDialog(cfg, memory_factory=closed, access_factory=lambda: rb.m, simple=True,
                           controller_detector=lambda: ["DDJ-400"])
     _wait(lambda: dlg._ctl_checked)
-    assert "❌" in dlg.rb_check.text() and not dlg.start_btn.isEnabled()
+    assert "✗" in dlg.rb_check.text() and not dlg.start_btn.isEnabled()
     dlg.close()
 
 
@@ -322,12 +322,12 @@ def test_simple_mode_for_calibrators(env):
     assert dlg.simple and dlg.simple_intro.isVisibleTo(dlg) and not dlg._grid_box.isVisibleTo(dlg)
     assert not dlg.log_view.isVisibleTo(dlg) and not dlg.recheck_btn.isVisibleTo(dlg)
     _wait(lambda: dlg._ctl_checked)
-    assert not dlg.start_btn.isEnabled() and "❌" in dlg.ctl_check.text()     # sin controladora no se empieza
+    assert not dlg.start_btn.isEnabled() and "✗" in dlg.ctl_check.text()     # sin controladora no se empieza
     found.append("DDJ-FLX4")
     dlg._ctl_checked = False
     dlg._check_controllers()
     _wait(lambda: dlg._ctl_checked)
-    assert "DDJ-FLX4" in dlg.ctl_check.text() and "✅" in dlg.rb_check.text()
+    assert "DDJ-FLX4" in dlg.ctl_check.text() and "✓" in dlg.rb_check.text()
     assert dlg.start_btn.isEnabled() and len(dlg.selected_plan()) > 5          # todo lo que falta
     dlg.details_btn.setChecked(True)
     assert dlg.log_view.isVisibleTo(dlg)

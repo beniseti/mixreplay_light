@@ -89,7 +89,8 @@ def check_account(cfg, creds: Credentials | None = None, *, now: float | None = 
 def remember_login(creds: Credentials, url: str, email: str, token: str, now: float | None = None,
                    account: dict | None = None) -> None:
     """Guarda el token tras entrar con éxito (cuenta comprobada ahora)."""
-    creds.url, creds.email, creds.token = url.rstrip("/"), email, token
+    creds.use(email)
+    creds.url, creds.token = url.rstrip("/"), token
     creds.last_check = time.time() if now is None else now
     creds.is_admin = (account or {}).get("is_admin") is True
     creds.is_calibrator = (account or {}).get("is_calibrator") is True

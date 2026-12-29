@@ -388,8 +388,8 @@ def test_pages_and_languages(env):
     assert c.get("/mixlight/tienda").status_code == 308
     assert c.get("/mixlight/tienda/shop.css").headers["content-type"].startswith("text/css")
     assert "export function chainPoints" in c.get("/en/mixlight/tienda/figures.js").text
-    assert c.get("/mixlight/admin/costes").headers["location"] == "/entrar"
-    assert c.get("/en/mixlight/admin/costes").headers["location"] == "/en/login"
+    assert c.get("/mixlight/admin/costes").headers["location"] == "/entrar?next=/mixlight/admin/costes"
+    assert c.get("/en/mixlight/admin/costes").headers["location"] == "/en/login?next=/en/mixlight/admin/costes"
     login(app, c)
     assert c.get("/mixlight/admin/costes").headers["location"] == "/mixlight/tienda/"
 

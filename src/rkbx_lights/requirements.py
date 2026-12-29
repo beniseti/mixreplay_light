@@ -16,6 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from rkbx_practice.state import ConnectionMode, ConnectionStatus
+from rkbx_practice.ui.i18n import tr
 
 REQUIRED_FIELDS = ("position", "fader")
 MIN_DECKS = 2
@@ -24,6 +25,10 @@ OK, CALIBRATE, LIMITED, WAITING = "ok", "calibrate", "limited", "waiting"
 
 # Nombre en la tabla de offsets → nombre para el usuario
 FIELD_NAMES = {"position": "posición", "fader": "fader"}
+
+
+def _names(fields) -> list[str]:
+    return [tr(FIELD_NAMES[f]) for f in fields]
 
 
 @dataclass(frozen=True)
@@ -53,24 +58,24 @@ def check(status: ConnectionStatus | None, disabled=(), capabilities=None) -> Re
     if status is None or status.mode == ConnectionMode.DISCONNECTED:
         # Si se sabe el motivo (cerrado, OSC de VirtualDJ apagado…) se dice ese
         return RequirementCheck(WAITING, message=(status.message if status is not None else "")
-                                or "Esperando al programa de DJ…")
-    software = getattr(status, "software", None) or "el programa de DJ"
+                                or tr("Esperando al programa de DJ…"))
+    software = getattr(status, "software", None) or tr("el programa de DJ")
     # Lo que declara la fuente en esta conexión (p. ej. Serato con la posición calibrada por memoria)
     # manda sobre lo que el programa da en general (`capabilities`).
     if capabilities is not None and status.deck_fields is None:
-        lacking = [FIELD_NAMES[f] for f in REQUIRED_FIELDS if not getattr(capabilities, f, True)]
+        lacking = _names(f for f in REQUIRED_FIELDS if not getattr(capabilities, f, True))
         if lacking:
             return RequirementCheck(
                 LIMITED, tuple(f"{software}: {x}" for x in lacking),
-                f"Con {software} Mixlight no recibe estos datos exactos de los decks: {', '.join(lacking)}. "
-                "Calíbralos (Opciones → Calibrar o probar el programa de DJ…); mientras, "
-                "acceso limitado con la sesión de ejemplo.")
+                tr("Con {software} Mixlight no recibe estos datos exactos de los decks: {lacking}. Calíbralos "
+                   "(Opciones → Calibrar o probar el programa de DJ…); mientras, acceso limitado con la sesión "
+                   "de ejemplo.", software=software, lacking=', '.join(lacking)))
     if status.mode == ConnectionMode.LIMITED:
         return RequirementCheck(
             CALIBRATE,
-            message=f"No hay offsets para Rekordbox {status.version or ''}".rstrip() +
-                    ": calibra Rekordbox para usar Mixlight en directo (Opciones → Calibrar o probar el programa de DJ…). "
-                    "Mientras, puedes ver la sesión de ejemplo.")
+            message=tr("Esta versión de Rekordbox ({version}) todavía no se puede leer. Calíbrala para usar Mixlight en "
+                       "directo (Opciones → Calibrar o probar el programa de DJ…). Mientras, puedes ver la sesión "
+                       "de ejemplo.", version=status.version or "?"))
     if status.deck_fields is None:          # fuente que no lo declara: se supone completa
         return RequirementCheck(OK)
     off = _disabled_fields(disabled)
@@ -79,12 +84,13 @@ def check(status: ConnectionStatus | None, disabled=(), capabilities=None) -> Re
     for deck, fields in status.deck_fields:
         lacking = [f for f in REQUIRED_FIELDS if f not in fields or (deck, f) in off]
         if lacking:
-            missing.extend(f"deck {deck}: {FIELD_NAMES[f]}" for f in lacking)
+            missing.extend(f"deck {deck}: {name}" for name in _names(lacking))
         else:
             good_decks += 1
     if good_decks >= MIN_DECKS:
         return RequirementCheck(OK, tuple(missing))
     return RequirementCheck(
         LIMITED, tuple(missing),
-        "Mixlight necesita la posición y el fader de los decks (faltan: " + ", ".join(missing) +
-        "). Calibra esos datos (Opciones → Calibrar o probar el programa de DJ…); mientras, acceso limitado con la sesión de ejemplo.")
+        tr("Mixlight necesita la posición y el fader de los decks (faltan: {missing}). Calibra esos datos (Opciones → "
+           "Calibrar o probar el programa de DJ…); mientras, acceso limitado con la sesión de ejemplo.",
+           missing=", ".join(missing)))

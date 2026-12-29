@@ -309,14 +309,14 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
         """Mis sesiones: la lista, con escuchar, compartir, resumen, descargar y borrar."""
         with Session_() as db:
             if auth(request, db, required=False) is None:
-                return RedirectResponse(i18n.url("/entrar?next=/sesiones"), status_code=303)
+                return RedirectResponse(i18n.login_url(request), status_code=303)
         return page("sessions.html", request)
 
     @app.get("/cuenta", response_class=HTMLResponse)
     def account_page(request: Request):
         with Session_() as db:
             if auth(request, db, required=False) is None:
-                return RedirectResponse(i18n.url("/entrar"), status_code=303)
+                return RedirectResponse(i18n.login_url(request), status_code=303)
         return page("account.html", request)
 
     @app.get("/admin", response_class=HTMLResponse)
@@ -325,7 +325,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
         with Session_() as db:
             user = auth(request, db, required=False)
             if user is None:
-                return RedirectResponse(i18n.url("/entrar"), status_code=303)
+                return RedirectResponse(i18n.login_url(request), status_code=303)
             if not user.is_admin:
                 return RedirectResponse(i18n.url("/cuenta"), status_code=303)
         return page("admin.html", request, noindex=True)
@@ -1228,10 +1228,13 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
         with Session_() as db:
             user = auth(request, db, required=False)
             if user is None:
-                return RedirectResponse(i18n.url("/entrar"), status_code=303)
-            back, label = ("/admin", tr("Administración")) if user.is_admin else ("/cuenta", tr("Mi cuenta"))
-        return review_page(request, f'<a href="{i18n.url("/sesiones")}" style="color:#A6A6AE;text-decoration:none">{tr("Mis sesiones")}</a>'
-                                    f'<a href="{i18n.url(back)}" style="color:#A6A6AE;text-decoration:none">{label}</a>')
+                return RedirectResponse(i18n.login_url(request), status_code=303)
+            links = [("/sesiones", tr("Mis sesiones"))]
+            if academies.membership(db, user):
+                links.append(("/academia", tr("Academia")))
+            links.append(("/admin", tr("Administración")) if user.is_admin else ("/cuenta", tr("Mi cuenta")))
+        return review_page(request, "".join(f'<a href="{i18n.url(path)}" style="color:#A6A6AE;text-decoration:none">{label}</a>'
+                                            for path, label in links))
 
     @app.get("/r/api/sessions")
     def review_list(request: Request):

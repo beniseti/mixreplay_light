@@ -54,7 +54,7 @@ def metrics(s: Settings, db: Session, now=None) -> dict:
                 best = sub.plan
         return price.get(best, 0)
     mrr = sum(paying(u) for u in users) + academies.monthly_income(s, db)
-    devices = db.scalar(select(func.count(func.distinct(AuthToken.device_id)))
+    devices = db.scalar(select(func.count(func.distinct(func.coalesce(AuthToken.device_id, AuthToken.name))))
                         .where(AuthToken.kind == "app")) or 0
     active_links = sum(1 for link in db.scalars(select(ShareLink).where(ShareLink.revoked_at.is_(None))).all()
                        if service.share_state(link) == "ok")
@@ -165,7 +165,7 @@ def _user_row(s: Settings, db: Session, u: User) -> dict:
         "light_demos": db.scalar(select(func.count()).select_from(LightDemo)
                                  .where(LightDemo.user_id == u.id, LightDemo.generated.is_(True))) or 0,
         "storage_bytes": sum(cs.total_bytes or 0 for cs in u.sessions if cs.status == "ready"),
-        "devices": len({t.device_id for t in u.tokens if t.kind == "app"}),
+        "devices": len({t.device_id or t.name for t in u.tokens if t.kind == "app"}),
         "last_seen": max((aware(t.last_used_at) for t in u.tokens if t.last_used_at), default=None),
         "over_limit": u.over_limit_since is not None,
         "profile": u.profile if isinstance(u.profile, dict) else None,

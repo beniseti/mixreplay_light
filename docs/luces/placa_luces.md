@@ -1,6 +1,6 @@
 # Placa de puntos para el ESP32 de las luces (5 × 7 cm, ESP32 de 38 pines, 74AHCT125)
 
-> ¿Prefieres una PCB fabricada en vez de placa de puntos? Ver [pcb_luces.md](pcb_luces.md).
+> ¿Prefieres una PCB fabricada en vez de placa de puntos? Ver la [PCB para encargar](pcb_luces.md).
 
 Placa sencilla de **5 × 7 cm** con el **ESP32 DevKit de 38 pines** y el chip **74AHCT125** como conversor
 de nivel (3,3 V → 5 V). Las tiras van fuera: **de esta placa solo salen los datos**. Nada va debajo del
@@ -8,13 +8,12 @@ ESP32.
 
 - Esquema eléctrico: [`esquema_luces.png`](esquema_luces.png) (y `.svg`)
 - Placa vista por arriba y por debajo: [`placa_luces.png`](placa_luces.png) (y `.svg`)
-- Las imágenes se generan con `python docs/luces/src/placa_luces.py`.
 
 ![Esquema eléctrico](esquema_luces.png)
 
 ![Placa de puntos](placa_luces.png)
 
-**Para probar primero con una sola tira** (la 2, pin 33): [`placa_luces_t2.png`](placa_luces_t2.png) (se genera con `PLACA_SOLO=T2 python docs/luces/src/placa_luces.py`).
+**Para probar primero con una sola tira** (la 2, pin 33): [`placa_luces_t2.png`](placa_luces_t2.png).
 
 **Por qué el 74AHCT125 y no el módulo IIC (visto en real):** el módulo IIC (BSS138) está pensado para
 buses lentos. A los 800 kHz de las tiras su salida no llegaba a subir a 5 V (se medían ~2,5 V) y las tiras

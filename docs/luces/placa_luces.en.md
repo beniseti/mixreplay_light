@@ -1,6 +1,6 @@
 # Stripboard for the lights' ESP32 (5 × 7 cm, 38-pin ESP32, 74AHCT125)
 
-> Would you rather have a manufactured PCB instead of a stripboard? See [pcb_luces.md](pcb_luces.md).
+> Would you rather have a manufactured PCB instead of a stripboard? See the [PCB to order](pcb_luces.md).
 
 A simple **5 × 7 cm** board with the **38-pin ESP32 DevKit** and a **74AHCT125** chip as the level shifter
 (3.3 V → 5 V). The strips stay off the board: **only the data lines leave this board**. Nothing goes under the
@@ -8,13 +8,12 @@ ESP32.
 
 - Wiring diagram: [`esquema_luces.png`](esquema_luces.png) (and `.svg`)
 - Board seen from above and from below: [`placa_luces.png`](placa_luces.png) (and `.svg`)
-- The images are generated with `python docs/luces/src/placa_luces.py`.
 
 ![Wiring diagram](esquema_luces.png)
 
 ![Stripboard](placa_luces.png)
 
-**To try it first with a single strip** (strip 2, pin 33): [`placa_luces_t2.png`](placa_luces_t2.png) (generated with `PLACA_SOLO=T2 python docs/luces/src/placa_luces.py`).
+**To try it first with a single strip** (strip 2, pin 33): [`placa_luces_t2.png`](placa_luces_t2.png).
 
 **Why the 74AHCT125 and not the I2C module (seen in practice):** the I2C module (BSS138) is meant for
 slow buses. At the strips' 800 kHz its output never got up to 5 V (about 2.5 V was measured) and the strips

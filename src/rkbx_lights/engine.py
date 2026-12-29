@@ -28,6 +28,7 @@ from rkbx_practice.library.anlz import BeatGrid
 from rkbx_practice.state import LiveSnapshot
 from .commands import LightCommand, resolve_live
 from .show import LightEvent, LightShow
+from rkbx_practice.ui.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -153,7 +154,7 @@ class LightsEngine:
         self.lead_deck: int | None = None
         self.last_sent: tuple[LightEvent, float] | None = None
         self.enabled = cfg.enabled
-        self.status = "Luces sin datos todavía."
+        self.status = tr("Luces sin datos todavía.")
         self._mode: tuple | None = None         # situación del último efecto automático enviado
         from .show import BaseTracker
         self._base = BaseTracker()              # fondo puesto: no se reenvía uno igual (pedido del usuario)
@@ -266,7 +267,7 @@ class LightsEngine:
                     self._dispatch(cmd)
                     self.last_sent = (ev, t)
                 return
-        self._send_rule(("fallback", key), self.cfg.fallback, "Efecto básico", t, bpm, ahead, track_id)
+        self._send_rule(("fallback", key), self.cfg.fallback, tr("Efecto básico"), t, bpm, ahead, track_id)
 
     def update(self, snap: LiveSnapshot) -> list[LightEvent]:
         self._now = snap.t
@@ -280,7 +281,7 @@ class LightsEngine:
 
     def _update(self, snap: LiveSnapshot) -> list[LightEvent]:
         if not self.enabled:
-            self._set_status("Luces desactivadas (marca «Luces»).")
+            self._set_status(tr("Luces apagadas."))
             self._mode = None
             return []
         # Solo cuenta lo que suena: un deck parado con el fader arriba no manda (visto en real).
@@ -295,21 +296,20 @@ class LightsEngine:
         if lead is None:
             self._key, self._last_pos = None, None
             if all(v is None for v in volumes.values()):
-                self._set_status("No se leen los faders (¿falta el offset del fader?).")
+                self._set_status(tr("No se leen los faders de tu programa de DJ."))
             else:
-                self._set_status("Ningún deck suena: efecto de reposo "
-                                 "(los faders se leen de la controladora).")
-            self._send_rule(("idle",), self.cfg.idle, "Reposo", snap.t, None)
+                self._set_status(tr("No suena ningún deck: luces de reposo."))
+            self._send_rule(("idle",), self.cfg.idle, tr("Reposo"), snap.t, None)
             return []
         d = snap.deck(lead)
         if d is None or not (d.track_id or d.track_path):
-            self._set_status(f"Manda el deck {lead}, pero no tiene tema cargado: efecto de reposo.")
-            self._send_rule(("idle",), self.cfg.idle, "Reposo", snap.t, None)
+            self._set_status(tr("Manda el deck {lead}, pero no tiene tema cargado: efecto de reposo.", lead=lead))
+            self._send_rule(("idle",), self.cfg.idle, tr("Reposo"), snap.t, None)
             return []
         key = (lead, d.track_id or d.track_path)
         if d.position_s is None:
-            self._set_status(f"Manda el deck {lead}, pero no se lee su posición: efecto básico.")
-            self._send_rule(("fallback", key), self.cfg.fallback, "Efecto básico", snap.t, d.bpm,
+            self._set_status(tr("Manda el deck {lead}, pero no se lee su posición: efecto básico.", lead=lead))
+            self._send_rule(("fallback", key), self.cfg.fallback, tr("Efecto básico"), snap.t, d.bpm,
                             None, d.track_id)
             return []
         reason = None
@@ -325,12 +325,14 @@ class LightsEngine:
             if d.track_id is None:
                 reason = "unknown"
             self._set_status({
-                "unknown": f"Deck {lead}: no se reconoce el tema (¿está en la biblioteca?) · efecto básico",
-                "no_show": f"Deck {lead}: preparando el archivo de luces (o no hay análisis) · efecto básico",
-                "no_grid": f"Deck {lead}: leyendo la rejilla de beats · efecto básico",
-                "no_fx": f"Deck {lead}: el tema no tiene eventos con efecto · efecto básico",
-            }.get(reason or "no_show", f"Deck {lead}: sin eventos · efecto básico"))
-            self._send_rule(("fallback", key), self.cfg.fallback, "Efecto básico", snap.t, d.bpm,
+                "unknown": tr("Deck {lead}: no se reconoce el tema (¿está en la biblioteca?) · efecto básico",
+                              lead=lead),
+                "no_show": tr("Deck {lead}: preparando el archivo de luces (o no hay análisis) · efecto básico",
+                              lead=lead),
+                "no_grid": tr("Deck {lead}: leyendo la rejilla de beats · efecto básico", lead=lead),
+                "no_fx": tr("Deck {lead}: el tema no tiene eventos con efecto · efecto básico", lead=lead),
+            }.get(reason or "no_show", tr("Deck {lead}: sin eventos · efecto básico", lead=lead)))
+            self._send_rule(("fallback", key), self.cfg.fallback, tr("Efecto básico"), snap.t, d.bpm,
                             d.position_s, d.track_id)
             return []
         # Adelanto por latencia, en tiempo del tema (el pitch acelera o frena el tema).
@@ -343,8 +345,10 @@ class LightsEngine:
         self._last_pos = ahead
         j_next = bisect.bisect_right(self._times, ahead)
         nxt = self._events[j_next] if j_next < len(self._events) else None
-        nxt_txt = (f"próximo: {nxt.label} → {nxt.fx} en {self._times[j_next] - ahead:.1f} s"
-                   if nxt else "no quedan eventos en el tema")
+        from .catalog import effect_name, event_name        # aquí: el catálogo usa este módulo
+        nxt_txt = (tr("próximo: {label} → {fx} en {s:.1f} s", label=event_name(nxt.label), fx=effect_name(nxt.fx),
+                      s=self._times[j_next] - ahead)
+                   if nxt else tr("no quedan eventos en el tema"))
         grid_times = self._grid.times if self._grid is not None else []
         if last is None or d.jumped or ahead < last:
             # Enganche (tema nuevo, cambio de deck, salto): efecto de la sección actual, sin
@@ -352,10 +356,10 @@ class LightsEngine:
             self._next = j_next
             self._next_beat = bisect.bisect_right(grid_times, ahead)
             self._catch_up(ahead, key, snap.t, d.bpm, d.track_id)
-            self._set_status(f"Deck {lead} sincronizado · {nxt_txt}")
+            self._set_status(tr("Deck {lead} sincronizado · {next}", lead=lead, next=nxt_txt))
             return []
         if d.playing is False:
-            self._set_status(f"Deck {lead} parado · {nxt_txt}")
+            self._set_status(tr("Deck {lead} parado · {next}", lead=lead, next=nxt_txt))
             return []
         # Con planificador, se mira un poco más allá del sondeo actual y cada evento sale en su
         # milisegundo exacto (si no, hasta `poll_s` tarde).
@@ -385,8 +389,8 @@ class LightsEngine:
                 for cmd in self._held.syncs(snap.t + delay, float(d.bpm)):
                     self._send_now(cmd, delay)
         if self.metronome:
-            self._set_status(f"Calibración: destello en cada beat · latencia "
-                             f"{self.cfg.latency_compensation_ms} ms")
+            self._set_status(tr("Calibración: destello en cada beat · latencia {ms} ms",
+                                ms=self.cfg.latency_compensation_ms))
             return fired
-        self._set_status(f"Deck {lead} sonando · {len(self._events)} eventos · {nxt_txt}")
+        self._set_status(tr("Deck {lead} sonando · {n} eventos · {next}", lead=lead, n=len(self._events), next=nxt_txt))
         return fired

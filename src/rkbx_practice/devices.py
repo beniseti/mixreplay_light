@@ -25,7 +25,8 @@ COMMON_CONTROLLERS = [
     "Pioneer DJ DJM-A9", "Pioneer DJ DJM-V10", "Allen & Heath Xone:96", "Allen & Heath Xone:92", "Numark", "Hercules", "Otra",
 ]
 
-_PS = ("Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | "
+# UTF-8 a propósito: con la página de códigos de la consola, un nombre con «ü» cortaba la lectura entera
+_PS = ("[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | "
        "Where-Object { $_.Class -in 'MEDIA','AudioEndpoint','USB','HIDClass','SoftwareDevice' } | "
        "Select-Object -ExpandProperty FriendlyName")
 
@@ -33,6 +34,7 @@ _PS = ("Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | "
 def _clean(name: str) -> str:
     name = re.sub(r"\s*\((?:\d+-\s*)?[^)]*(?:audio|midi|asio|usb)[^)]*\)\s*$", "", name, flags=re.I)
     name = re.sub(r"^(?:Altavoces|Speakers|Micrófono|Microphone|Line|Línea)\s*\((.+)\)$", r"\1", name, flags=re.I)
+    name = re.sub(r"^\d+\s*-\s*|\s*\[\d+\]$", "", name)      # «2 - DDJ-FLX6 [0]»: el mismo aparato, otra vez
     return re.sub(r"\s+", " ", name).strip(" -")
 
 
@@ -57,7 +59,8 @@ def detect_controllers(timeout: float = 6.0, runner=None) -> list[str] | None:
         def runner():
             flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
             res = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", _PS],
-                                 capture_output=True, text=True, timeout=timeout, creationflags=flags)
+                                 capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
+                                 creationflags=flags)
             if res.returncode != 0 and not res.stdout:
                 raise OSError(res.stderr.strip() or "PowerShell")
             return res.stdout.splitlines()

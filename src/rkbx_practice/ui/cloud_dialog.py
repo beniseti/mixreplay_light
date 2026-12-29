@@ -1,7 +1,7 @@
 """Cuenta en la nube desde la ventana: ver el plan, salir de la cuenta y subir sesiones.
 
 Menú Archivo → «Cuenta en la nube…» (o el chip de la cuenta en la cabecera). En el Histórico,
-«☁ Subir a la nube». Con `cloud.auto_upload` cada sesión se sube al parar la grabación.
+«Subir a la nube». Con `cloud.auto_upload` cada sesión se sube al parar la grabación.
 
 La cuenta es obligatoria (pantalla de inicio, ``login_window.py``): aquí ya se ha entrado, así que
 «Salir de la cuenta» vuelve a la pantalla de inicio (`on_logout`). El formulario de entrar solo
@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QFormLayout, QFrame, QHBoxLay
                                QPushButton, QVBoxLayout, QWidget)
 
 from . import neon, theme
-from .i18n import tr
+from .i18n import language, tr
 from ..config import AppConfig
 
 
@@ -37,6 +37,14 @@ class _Worker(QObject):
         threading.Thread(target=target, name="cloud", daemon=True).start()
 
 
+_uploads: set = set()          # subidas en marcha, sean de la ventana o del Histórico
+
+
+def uploading(json_path=None) -> bool:
+    """¿Se está subiendo algo (o esa sesión)? Cerrar la app, salir de la cuenta o borrarla lo cortaría."""
+    return any(json_path is None or u.path == str(json_path) for u in _uploads)
+
+
 class CloudUploader(QObject):
     """Sube una sesión sin bloquear la ventana. Señales: progress(texto, 0..1), done(dict), failed(texto)."""
     progress = Signal(str, float)
@@ -47,10 +55,12 @@ class CloudUploader(QObject):
         super().__init__(parent)
         self.cfg = cfg
         self.busy = False
+        self.path = ""
 
     def start(self, json_path) -> None:
         from ..cloud import upload_session
-        self.busy = True
+        self.busy, self.path = True, str(json_path)
+        _uploads.add(self)
         w = _Worker(self)
         w.finished.connect(self._ok)
         w.failed.connect(self._err)
@@ -58,10 +68,12 @@ class CloudUploader(QObject):
 
     def _ok(self, out) -> None:
         self.busy = False
+        _uploads.discard(self)
         self.done.emit(out)
 
     def _err(self, msg: str) -> None:
         self.busy = False
+        _uploads.discard(self)
         self.failed.emit(msg)
 
 
@@ -92,6 +104,8 @@ class CloudDialog(QDialog):
                           "compartirlas con un enlace."))
         intro.setWordWrap(True)
         intro.setProperty("role", "soft")
+        margins = lay.contentsMargins()         # si no, la última línea se quedaba cortada
+        intro.setMinimumHeight(intro.heightForWidth(self.width() - margins.left() - margins.right()))
         lay.addWidget(intro)
         self.form_box = QWidget()
         form = QFormLayout(self.form_box)
@@ -127,7 +141,7 @@ class CloudDialog(QDialog):
         neon.glow(self.login_btn)
         self.logout_btn = QPushButton(tr("Salir de la cuenta"))
         self.logout_btn.clicked.connect(self._logout)
-        self.web_btn = QPushButton(tr("🌐 Abrir mi cuenta"))
+        self.web_btn = QPushButton(tr("Abrir mi cuenta"))
         self.web_btn.setToolTip(tr("Plan, sesiones en la nube, enlaces para compartir y pagos"))
         self.web_btn.clicked.connect(self._open_web)
         close = QPushButton(tr("Cerrar"))
@@ -237,4 +251,4 @@ class CloudDialog(QDialog):
 
     def _open_web(self) -> None:
         if self.server:
-            webbrowser.open(self.server + "/cuenta")
+            webbrowser.open(self.server + ("/en/account" if language() == "en" else "/cuenta"))

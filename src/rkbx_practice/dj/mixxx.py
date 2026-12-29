@@ -30,6 +30,7 @@ from .base import (Capabilities, DjBackend, DjLibraryError, close_sqlite, column
                    open_sqlite_readonly, tables)
 from .midi import MidiInput, MidiUnavailable
 from .mixxx_protocol import MixxxDeckData, parse
+from ..ui.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -141,7 +142,7 @@ def open_mixxx_library(path: Path, copy: bool = True) -> MixxxLibrary:
     try:
         have = tables(conn)
         if "library" not in have:
-            raise DjLibraryError(f"{path} no parece una biblioteca de Mixxx (falta la tabla library)")
+            raise DjLibraryError(tr("{path} no parece una biblioteca de Mixxx (falta la tabla library)", path=path))
         lib_cols = columns(conn, "library")
         deleted = "AND (l.mixxx_deleted IS NULL OR l.mixxx_deleted = 0)" if "mixxx_deleted" in lib_cols else ""
         key_id = "l.key_id" if "key_id" in lib_cols else "NULL"
@@ -308,8 +309,8 @@ class MixxxSource:
         self._opened_at = self._clock()
         return ConnectionStatus(
             ConnectionMode.FULL, None,
-            f"Escuchando el mapeo de MixReplay en «{port}». Si no llegan datos: en Mixxx, Preferencias → "
-            "Controladores → ese puerto → mapeo «MixReplay» activado.", software="Mixxx")
+            tr("Escuchando el mapeo de MixReplay en «{port}». Si no llegan datos: en Mixxx, Preferencias → "
+               "Controladores → ese puerto → mapeo «MixReplay» activado.", port=port), software="Mixxx")
 
     def _deck_state(self, n: int) -> DeckState:
         d = self._data.get(n)
@@ -333,14 +334,14 @@ class MixxxSource:
     def read(self) -> ReadResult:
         from ..live.sources import SourceError
         if self._midi is None:
-            raise SourceError("No conectado")
+            raise SourceError(tr("No conectado"))
         with self._lock:
             now = self._clock()
             errors = []
             # Mientras no llega nada (mapeo sin activar) no es un error: el estado ya lo explica.
             if self._last_msg is not None and now - self._last_msg > self.STALE_S:
                 self._data.clear()
-                errors.append("Mixxx ha dejado de enviar datos (¿se ha cerrado?)")
+                errors.append(tr("Mixxx ha dejado de enviar datos (¿se ha cerrado?)"))
             decks = tuple(self._deck_state(n) for n in range(1, self.decks + 1))
             xf = next((d.crossfader for d in self._data.values()), None)
             mixer = MixerState(crossfader=xf if self.cfg.mixer.crossfader_enabled else None)
@@ -367,8 +368,7 @@ class MixxxBackend(DjBackend):
     def open_library(self, cfg: AppConfig) -> InMemoryLibrary:
         path = self.default_library_path(cfg)
         if path is None or not path.exists():
-            raise DjLibraryError(f"No se encuentra la biblioteca de Mixxx ({path or 'mixxxdb.sqlite'}). "
-                                 "Indícala en dj.mixxx.db_path.")
+            raise DjLibraryError(tr("No se encuentra la biblioteca de Mixxx ({path}). Indícala en dj.mixxx.db_path.", path=path or 'mixxxdb.sqlite'))
         return open_mixxx_library(path, cfg.dj.mixxx.copy_before_open)
 
     def make_source(self, cfg: AppConfig, library: InMemoryLibrary | None):
@@ -401,7 +401,7 @@ def install_mapping(target: Path | None = None) -> list[Path]:
     import shutil
     target = target or env_path("LOCALAPPDATA", "Mixxx", "controllers")
     if target is None:
-        raise DjLibraryError("No se sabe dónde está la carpeta de mapeos de Mixxx")
+        raise DjLibraryError(tr("No se sabe dónde está la carpeta de mapeos de Mixxx"))
     target.mkdir(parents=True, exist_ok=True)
     out = []
     for f in sorted(mapping_dir().iterdir()):

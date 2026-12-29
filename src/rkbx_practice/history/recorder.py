@@ -20,6 +20,7 @@ from ..events import (BassSwap, BeatFxEvent, ButtonEvent, ColorFxEvent, CutBurst
 from ..library.camelot import Camelot, parse_key
 from ..library.memory_library import InMemoryLibrary
 from ..session.compatibility import transition
+from ..ui.i18n import tr
 from .mixer_log import MixerLog
 
 log = logging.getLogger(__name__)
@@ -493,79 +494,78 @@ def load_session(path: str | Path) -> dict:
 
 
 def summarize(data: dict) -> str:
-    """Resumen legible (en español) de una sesión grabada."""
+    """Resumen legible de una sesión grabada, en el idioma de la ventana."""
+    start, end = (str(data.get(k) or "") for k in ("started_at", "ended_at"))
     lines = [
-        *( [f"Nombre: {data['name']}"] if data.get("name") else [] ),
-        f"Sesión: {data.get('started_at')} → {data.get('ended_at')}",
-        f"Origen: {data.get('source') or '—'}",
-        f"Temas cargados: {len(data.get('tracks', []))}",
+        *([tr("Nombre: {name}", name=data["name"])] if data.get("name") else []),
+        tr("Sesión: {start} → {end}", start=start[:16].replace("T", " ") or "?", end=end[11:16] or "?"),
     ]
     audio = data.get("audio")
-    if audio:
-        if audio.get("file"):
-            m, sec = divmod(int(audio.get("duration_s") or 0), 60)
-            lines.insert(2, f"Audio: {audio['file']} ({m}:{sec:02d}, {audio.get('device') or '?'})"
-                         + (" · parada automática por silencio" if audio.get("auto_stopped") else "")
-                         + (f" · aviso: {audio['error']}" if audio.get("error") else ""))
-        else:
-            lines.insert(2, f"Audio: no se grabó ({audio.get('error') or 'sin datos'})")
+    if audio and audio.get("file"):
+        m, sec = divmod(int(audio.get("duration_s") or 0), 60)
+        lines.append(tr("Audio: {file} ({length}, {device})", file=audio["file"], length=f"{m}:{sec:02d}",
+                        device=audio.get("device") or "?")
+                     + (" · " + tr("parada automática por silencio") if audio.get("auto_stopped") else "")
+                     + (" · " + tr("aviso: {error}", error=audio["error"]) if audio.get("error") else ""))
+    elif audio:
+        lines.append(tr("Audio: no se grabó ({error})", error=audio.get("error") or tr("sin datos")))
+    lines.append(tr("Origen: {source}", source=data.get("source") or "—"))
     tl = data.get("tracklist")
     if tl:
-        lines.append("Tracklist (para Mixcloud/SoundCloud):")
+        lines.append("Tracklist:")
         lines.extend("  " + line for line in tracklist_text(tl).splitlines())
+    lines.append(tr("Temas cargados: {n}", n=len(data.get("tracks", []))))
     for t in data.get("tracks", []):
-        name = f"{t.get('artist') or ''} - {t.get('title') or t.get('id') or t.get('anlz_path')}"
+        name = " - ".join(x for x in (t.get("artist"), t.get("title") or t.get("id") or t.get("anlz_path")) if x)
         lines.append(f"  {t['at'][11:19]}  deck {t['deck']}  {name}  "
                      f"({t.get('bpm') or '?'} BPM, {t.get('camelot') or '?'})")
     trs = data.get("transitions", [])
-    lines.append(f"Transiciones: {len(trs)}")
-    for tr in trs:
-        c = tr.get("compatibility") or {}
-        ok = {True: "compatible", False: "NO compatible", None: "?"}[
-            (c.get("live") or c).get("compatible")]
-        k0, k1 = (tr[s].get("camelot_live") or tr[s].get("camelot") or "?" for s in ("out", "in"))
-        lines.append(f"  {tr['start'][11:19]}  {tr['out']['deck']}→{tr['in']['deck']}  "
-                     f"{tr['duration_s']:.1f} s  {k0}→{k1}  {ok}" + ("  con SYNC" if tr.get("sync") else "")
-                     + ("  sin preescucha" if tr.get("phones_s") == 0 else ""))
+    lines.append(tr("Transiciones: {n}", n=len(trs)))
+    for x in trs:
+        c = x.get("compatibility") or {}
+        ok = {True: tr("compatible"), False: tr("NO compatible"), None: "?"}[(c.get("live") or c).get("compatible")]
+        k0, k1 = (x[s].get("camelot_live") or x[s].get("camelot") or "?" for s in ("out", "in"))
+        lines.append(f"  {x['start'][11:19]}  {x['out']['deck']}→{x['in']['deck']}  "
+                     f"{x['duration_s']:.1f} s  {k0}→{k1}  {ok}" + ("  " + tr("con SYNC") if x.get("sync") else "")
+                     + ("  " + tr("sin preescucha") if x.get("phones_s") == 0 else ""))
     cuts = data.get("fader_cuts", [])
     total = sum(c["count"] for c in cuts)
     on_beat = sum(1 for b in cuts for c in b["cuts"] if c.get("on_beat"))
     rated = sum(1 for b in cuts for c in b["cuts"] if c.get("on_beat") is not None)
-    lines.append(f"Fader cuts: {len(cuts)} ráfagas, {total} cortes"
-                 + (f", {on_beat}/{rated} a tiempo" if rated else ""))
+    lines.append(tr("Fader cuts: {total} en {n} ráfagas", total=total, n=len(cuts))
+                 + (", " + tr("{ok} de {n} a tiempo", ok=on_beat, n=rated) if rated else ""))
     for b in cuts:
         marks = "".join({True: "✓", False: "✗", None: "·"}[c.get("on_beat")] for c in b["cuts"])
         offs = [c["beat_offset_ms"] for c in b["cuts"] if c.get("beat_offset_ms") is not None]
-        avg = f"  desfase medio {sum(abs(o) for o in offs) / len(offs):.0f} ms" if offs else ""
-        lines.append(f"  {b['at'][11:19]}  deck {b['deck']}  {b['count']} cortes  {marks}{avg}")
+        avg = "  " + tr("desfase medio {ms:.0f} ms", ms=sum(abs(o) for o in offs) / len(offs)) if offs else ""
+        lines.append(f"  {b['at'][11:19]}  deck {b['deck']}  " + tr("cortes: {n}", n=b["count"]) + f"  {marks}{avg}")
     swaps = data.get("bass_swaps", [])
-    on_bar = sum(1 for s in swaps if s.get("on_bar"))
-    on_phrase = sum(1 for s in swaps if s.get("on_phrase"))
-    lines.append(f"Bass swaps: {len(swaps)} ({on_bar} en compás, {on_phrase} en frase)")
-    yn = {True: "sí", False: "no", None: "?"}
+    lines.append(tr("Bass swaps: {n} ({bar} en compás, {phrase} en frase)", n=len(swaps),
+                    bar=sum(1 for s in swaps if s.get("on_bar")), phrase=sum(1 for s in swaps if s.get("on_phrase"))))
+    yn = {True: tr("sí"), False: tr("no"), None: "?"}
     for sw in swaps:
         lines.append(f"  {sw['at'][11:19]}  {sw['from_deck']}→{sw['to_deck']}  "
-                     f"separación {sw['gap_beats']:.1f} beats  compás: {yn[sw.get('on_bar')]}  "
-                     f"frase: {yn[sw.get('on_phrase')]}")
+                     + tr("separación {beats:.1f} beats  compás: {bar}  frase: {phrase}", beats=sw["gap_beats"],
+                          bar=yn[sw.get("on_bar")], phrase=yn[sw.get("on_phrase")]))
     loops = data.get("loops", [])
     if loops:
         lines.append(f"Loops: {len(loops)}")
         for lp in loops:
             lens = " → ".join(_fmt_beats(b) for b in lp.get("lengths") or [lp.get("beats")])
             lines.append(f"  {lp['start'][11:19]}  deck {lp['deck']}  {lens} beats  "
-                         f"{lp.get('repeats', '?')} vueltas  {lp['duration_s']:.1f} s")
+                         + tr("{n} vueltas", n=lp.get("repeats", "?")) + f"  {lp['duration_s']:.1f} s")
     bfx = data.get("beat_fx", [])
     if bfx:
         lines.append(f"Beat FX: {len(bfx)}")
         for fx in bfx:
             beats = ", ".join(fx.get("beats") or []) or "?"
-            lvl = f"  nivel máx. {round(fx['level_max'] * 100)} %" if fx.get("level_max") is not None else ""
-            lines.append(f"  {fx['start'][11:19]}  {fx.get('slot') + '  ' if fx.get('slot') else ''}{fx.get('fx') or '?'}  beat {beats}  "
-                         f"canal {fx.get('channel') or '?'}  {fx['duration_s']:.1f} s{lvl}")
+            lvl = "  " + tr("nivel máx. {pct} %", pct=round(fx["level_max"] * 100)) if fx.get("level_max") is not None else ""
+            lines.append(f"  {fx['start'][11:19]}  {fx.get('slot') + '  ' if fx.get('slot') else ''}{fx.get('fx') or '?'}  "
+                         f"beat {beats}  " + tr("canal {n}", n=fx.get("channel") or "?") + f"  {fx['duration_s']:.1f} s{lvl}")
     cfx = data.get("color_fx", [])
     if cfx:
         lines.append(f"Color FX: {len(cfx)}")
-        side = {"low": "izquierda", "high": "derecha"}
+        side = {"low": tr("izquierda"), "high": tr("derecha")}
         for fx in cfx:
             lines.append(f"  {fx['start'][11:19]}  deck {fx['deck']}  {fx.get('fx') or '?'}  "
                          f"{side.get(fx.get('side'), '?')} {round(fx.get('depth_max', 0) * 100)} %  "
@@ -576,16 +576,17 @@ def summarize(data: dict) -> str:
         lines += [f"  {p['start'][11:19]}  deck {p['deck']}  pad {p['pad']}  {p['duration_s']:.1f} s" for p in pads]
     jumps = data.get("jumps", [])
     if jumps:
-        names = {"hot_cue": "hot cue", "beat_jump": "beat jump", "cue": "botón CUE", "manual": "a mano"}
-        lines.append(f"Saltos: {len(jumps)}")
+        names = {"hot_cue": "hot cue", "beat_jump": "beat jump", "cue": tr("botón CUE"), "manual": tr("a mano")}
+        lines.append(tr("Saltos: {n}", n=len(jumps)))
         lines += [f"  {j['at'][11:19]}  deck {j['deck']}  {names.get(j['kind'], j['kind'])}"
                   + (f" {j['pad']}" if j["kind"] == "hot_cue" and j.get("pad") else "") + f"  {j['beats']:+g} beats"
                   for j in jumps]
     buttons = data.get("buttons", [])
     if buttons:
-        lines.append(f"Botones: {len(buttons)}")
-        lines += [f"  {b['at'][11:19]}  deck {b['deck']}  {BUTTON_NAMES.get(b['button'], b['button'])}"
-                  + ("" if b["button"] == "master" else "  encendido" if b["on"] else "  apagado") for b in buttons]
+        lines.append(tr("Botones: {n}", n=len(buttons)))
+        lines += [f"  {b['at'][11:19]}  deck {b['deck']}  {tr(BUTTON_NAMES.get(b['button'], b['button']))}"
+                  + ("" if b["button"] == "master" else "  " + (tr("encendido") if b["on"] else tr("apagado")))
+                  for b in buttons]
     return "\n".join(lines)
 
 

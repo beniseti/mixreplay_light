@@ -560,14 +560,12 @@ def register(app: FastAPI, auth: Callable, require_confirmed: Callable, limit: C
         return RedirectResponse(i18n.url("/academias") + (f"?{q}" if q else ""), status_code=301)
 
     @app.get("/academia")
-    def academy_page(request: Request, plazas: str | None = None, leccion: str | None = None):
+    def academy_page(request: Request, plazas: str | None = None):
         with Session_() as db:
             user = auth(request, db, required=False)
             if user is None:
-                q = f"?plazas={quote(plazas)}" if plazas else f"?leccion={quote(leccion)}" if leccion else ""
-                back = i18n.url("/academia" + q)
                 new = "&registro=1" if plazas else ""                         # para crear una: casi nunca tiene cuenta
-                return RedirectResponse(i18n.url(f"/entrar?next={quote(back, safe='/')}{new}"), status_code=303)
+                return RedirectResponse(i18n.login_url(request, new), status_code=303)
             found = membership(db, user)
             teaches = found is not None and found[0].role in TEACHERS and is_live(found[1])
         return page("academia_profesor.html" if teaches else "academia.html", request)
@@ -578,7 +576,7 @@ def register(app: FastAPI, auth: Callable, require_confirmed: Callable, limit: C
         with Session_() as db:
             user = auth(request, db, required=False)
             if user is None:
-                return RedirectResponse(i18n.url("/entrar"), status_code=303)
+                return RedirectResponse(i18n.login_url(request), status_code=303)
             m = student(db, user, member_id)
             name = m.name or db.get(User, m.user_id).email
         return review_page(request, f'<b>{escape(t("Sesiones de {name}", name=name))}</b>'

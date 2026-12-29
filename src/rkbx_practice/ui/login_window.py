@@ -199,7 +199,7 @@ class LoginWindow(QWidget):
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(14)
         self.l_email = QLineEdit(self.creds.email or "")
-        self.l_email.setPlaceholderText("dj@ejemplo.com")
+        self.l_email.setPlaceholderText(tr("dj@ejemplo.com"))
         self.l_pass = QLineEdit()
         self.l_pass.setEchoMode(QLineEdit.Password)
         lay.addWidget(_field(tr("Correo"), self.l_email))
@@ -233,7 +233,7 @@ class LoginWindow(QWidget):
         note.setProperty("role", "soft")
         lay.addWidget(note)
         self.r_email = QLineEdit()
-        self.r_email.setPlaceholderText("dj@ejemplo.com")
+        self.r_email.setPlaceholderText(tr("dj@ejemplo.com"))
         self.r_pass = QLineEdit()
         self.r_pass.setEchoMode(QLineEdit.Password)
         lay.addWidget(_field(tr("Correo"), self.r_email))
@@ -331,6 +331,8 @@ class LoginWindow(QWidget):
         self.title.setText({PAGE_CHECK: tr("Hola de nuevo"), PAGE_LOGIN: tr("Entra en tu cuenta"),
                             PAGE_REGISTER: tr("Crea tu cuenta"), PAGE_CONFIRM: tr("Confirma tu correo")}[page])
         if page == PAGE_CONFIRM:
+            for label in (self.login_msg, self.reg_msg, self.confirm_msg):      # «Entrando…» se quedaba puesto
+                label.setText("")
             email = self._pending[0]
             self.confirm_text.setText(tr("Te hemos enviado un correo a <b>{email}</b>. Abre el enlace que contiene "
                                          "para activar la cuenta (mira también en «Spam») y después pulsa "

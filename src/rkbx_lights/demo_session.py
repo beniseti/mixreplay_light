@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Callable
 
 from .replay import SessionReplay
+from rkbx_practice.ui.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -38,13 +39,13 @@ def _get_json(url: str, opener: Callable = urllib.request.urlopen, timeout: floa
 def download(cfg, opener: Callable = urllib.request.urlopen) -> tuple[dict, dict]:
     base = (getattr(cfg.cloud, "url", None) or "").rstrip("/")
     if not base:
-        raise RuntimeError("sin servidor (cloud.url)")
+        raise RuntimeError(tr("sin servidor (cloud.url)"))
     info = _get_json(f"{base}/api/v1/demo", opener)
     if not info.get("available"):
-        raise RuntimeError("el servidor no tiene sesión de demostración")
+        raise RuntimeError(tr("el servidor no tiene sesión de demostración"))
     items = _get_json(f"{base}/demo/api/sessions", opener)
     if not items:
-        raise RuntimeError("el servidor no tiene sesión de demostración")
+        raise RuntimeError(tr("el servidor no tiene sesión de demostración"))
     sid = items[0]["id"]
     session = _get_json(f"{base}/demo/api/session/{sid}", opener)
     mix = _get_json(f"{base}/demo/mixer/{sid}", opener)
@@ -62,12 +63,12 @@ def load_demo(cfg, opener: Callable = urllib.request.urlopen) -> SessionReplay:
         m_path.write_text(json.dumps(mix), encoding="utf-8")
     except Exception as exc:  # noqa: BLE001
         if not (s_path.exists() and m_path.exists()):
-            raise RuntimeError(f"No se pudo bajar la sesión de ejemplo: {exc}") from exc
+            raise RuntimeError(tr("No se pudo bajar la sesión de ejemplo: {error}", error=exc)) from exc
         log.info("Mixlight: sin red (%s); se usa la sesión de ejemplo guardada", exc)
         session = json.loads(s_path.read_text(encoding="utf-8"))
         mix = json.loads(m_path.read_text(encoding="utf-8"))
     replay = SessionReplay(session, mix, cfg.lights.rules)
     if not replay.playable:
-        raise RuntimeError("La sesión de ejemplo no lleva el análisis de los temas para las luces "
-                           "(hay que grabarla con Mixlight instalado).")
+        raise RuntimeError(tr("La sesión de ejemplo no lleva el análisis de los temas para las luces (hay que "
+                              "grabarla con Mixlight instalado)."))
     return replay

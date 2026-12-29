@@ -93,8 +93,8 @@
     "en": "Charge"
    },
    "description": {
-    "es": "Las luces se van encendiendo una a una al azar hasta llenarlo todo. Para varias subidas seguidas.",
-    "en": "Lights switch on one by one at random until everything is lit. For several build-ups in a row."
+    "es": "Las luces se van encendiendo una a una al azar hasta llenarlo todo. Para subidas largas que montes a mano.",
+    "en": "Lights switch on one by one at random until everything is lit. For long build-ups you set up by hand."
    },
    "params": {
     "color": "azul",
@@ -259,8 +259,8 @@
     "en": "Melody"
    },
    "description": {
-    "es": "El brillo sube y baja con la melodía del tema. Para los breakdowns.",
-    "en": "Brightness rises and falls with the track's melody. For breakdowns."
+    "es": "El brillo sube y baja con la melodía del tema. Para los breakdowns y los drops con melodía.",
+    "en": "Brightness rises and falls with the track's melody. For breakdowns and melodic drops."
    },
    "params": {
     "color": "$secondary",
@@ -278,8 +278,8 @@
     "en": "Track's hits"
    },
    "description": {
-    "es": "La luz salta en los golpes que se oyen, no en cada beat. Para ritmos rotos.",
-    "en": "Light jumps on the hits you hear rather than on every beat. For broken rhythms."
+    "es": "La luz salta en los golpes que se oyen, no en cada beat. Para ritmos rotos y drops con riff.",
+    "en": "Light jumps on the hits you hear rather than on every beat. For broken rhythms and riff drops."
    },
    "params": {
     "color": "$accent",

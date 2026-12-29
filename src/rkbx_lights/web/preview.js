@@ -8,6 +8,7 @@ import { createStage } from "./stage3d.js";
 import { LIT_STAGES, fillDefaults, loadStage, pickedStage } from "./layout.js";
 import { setupVideo } from "./preview-video.js";
 import { setupLink } from "./preview-share.js";
+import { ask, setLang } from "./i18n.js";
 
 const $ = (s) => document.querySelector(s);
 const EN = {
@@ -70,10 +71,7 @@ const FALLBACK = { fx: "wave", params: { color: "azul", color2: "morado", beats:
 const BG = new Set(["color", "off", "pulse", "breathe", "alternate", "chase", "wave", "twinkle", "melody", "kicks"]);
 
 async function api(path) {
-  const r = await fetch("../api/" + path, { credentials: "same-origin" });
-  const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(d.error || d.detail || r.statusText), { status: r.status });
-  return d;
+  return (await ask("../api/" + path, { credentials: "same-origin" })).json();
 }
 
 // --- datos de la sesión ----------------------------------------------------------------------
@@ -154,8 +152,7 @@ function command(e, bpm, at) {
   return cmd;
 }
 function name(e, cmd, label) {
-  if (WEB) P.lastFx = NAMES[e.fx] || e.fx;                  // en la web, solo el nombre del efecto
-  else P.lastFx = `${e.fx}${cmd.color ? " · " + cmd.color : ""}${cmd.zones && cmd.zones !== "all" ? " · " + cmd.zones : ""}`;
+  P.lastFx = NAMES[e.fx] || e.fx;
   if (label) P.lastFx += ` — ${label}`;
 }
 // Manda el deck que suena con el fader más alto; con los faders iguales, el que tiene más graves,
@@ -316,7 +313,12 @@ $("#scrub").addEventListener("pointerleave", () => { tip.hidden = true; });
 async function openSession(id) {
   pause();
   $("#empty").hidden = false; $("#empty").textContent = t("Cargando…");
-  const payload = await api(SHARED ? `../../s/${encodeURIComponent(SHARED)}/api/lights` : "session/" + encodeURIComponent(id));
+  let payload;
+  try { payload = await api(SHARED ? `../../s/${encodeURIComponent(SHARED)}/api/lights` : "session/" + encodeURIComponent(id)); }
+  catch (e) {
+    $("#play").disabled = true; $("#empty").textContent = SHARED && (e.status === 410 || e.status === 404) ? t("Este enlace ya no está disponible") : e.message;
+    return;
+  }
   P.id = id;
   P.data = prepare(payload);
   P.data.plan = effectPlan();
@@ -354,7 +356,7 @@ function invite(own, mine) {
 async function init() {
   let info = {};
   try { info = await api("info"); } catch { /* sin API: modo nube */ }
-  LANG = info.lang === "en" ? "en" : "es"; document.documentElement.lang = LANG;
+  LANG = (info.lang || document.documentElement.lang) === "en" ? "en" : "es"; document.documentElement.lang = LANG; setLang(LANG);
   for (const n of document.querySelectorAll("[data-t]")) n.textContent = t(n.textContent.trim());
   for (const n of document.querySelectorAll("[data-tl]")) n.setAttribute("aria-label", t(n.dataset.tl));
   const demo = info.mode !== "local";
@@ -394,7 +396,8 @@ async function init() {
     reset: () => { P.leadKey = undefined; P.lastBeat = null; } });
   $("#doVideo").addEventListener("click", video);
   $("#doShare").addEventListener("click", () => { pause(); link.open(); });
-  const list = SHARED ? [{ id: "shared" }] : await api("sessions").catch(() => []);
+  let failed = "";
+  const list = SHARED ? [{ id: "shared" }] : await api("sessions").catch((e) => { failed = e.message; return []; });
   const sel = $("#sessions");
   for (const s of list) {
     const o = document.createElement("option"); o.value = s.id;
@@ -406,17 +409,13 @@ async function init() {
   window.addEventListener("keydown", (ev) => { if (ev.code === "Space" && P.data && !document.querySelector("dialog[open]")) { ev.preventDefault(); P.playing ? pause() : play(); } });
   if (!list.length) {
     $("#empty").hidden = false;
-    $("#empty").textContent = info.mode === "local" ? t("No hay sesiones con luces todavía. Graba una sesión con Mixlight instalado y aparecerá aquí.")
-      : t("Todavía no hay sesión de ejemplo.");
+    $("#empty").textContent = failed || (info.mode === "local" ? t("No hay sesiones con luces todavía. Graba una sesión con Mixlight instalado y aparecerá aquí.")
+      : t("Todavía no hay sesión de ejemplo."));
     sel.hidden = true;
   } else {
     const want = new URLSearchParams(location.search).get("session");
     if (SHARED) sel.hidden = true;
-    try { await openSession(list.some((s) => s.id === want) ? want : list[0].id); }
-    catch (e) {
-      if (!SHARED) throw e;
-      $("#empty").textContent = e.status === 410 || e.status === 404 ? t("Este enlace ya no está disponible") : e.message;
-    }
+    await openSession(list.some((s) => s.id === want) ? want : list[0].id);
   }
   requestAnimationFrame(loop);
 }

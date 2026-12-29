@@ -25,7 +25,9 @@ from urllib.parse import urlsplit
 
 from . import paths
 from .branding import APP_VERSION, EDITION
+from .cloud.client import net_reason
 from .config import AppConfig
+from .ui.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -61,15 +63,18 @@ def check(cfg: AppConfig, current: str = APP_VERSION, opener=urllib.request.urlo
     if host.scheme != "https" and host.hostname not in ("127.0.0.1", "localhost"):
         return None                                                         # nunca un programa por http
     req = urllib.request.Request(f"{base}/api/v1/app/latest?edition={EDITION}", headers=_HEADERS)
-    with opener(req, timeout=10) as r:
-        d = json.loads(r.read(100_000)).get("latest")
+    try:
+        with opener(req, timeout=10) as r:
+            d = json.loads(r.read(100_000)).get("latest")
+    except OSError as exc:
+        raise UpdateError(net_reason(exc)) from exc
     if not d:
         return None
     up = Update(str(d["version"]), str(d["url"]), str(d["name"]), int(d["size"]), str(d["sha256"]).lower())
     u = urlsplit(up.url)
     if (u.scheme, u.netloc) != (host.scheme, host.netloc) or not _NAME.match(up.name) or \
             not re.fullmatch(r"[0-9a-f]{64}", up.sha256) or not 0 < up.size <= MAX_BYTES:
-        raise UpdateError("respuesta no válida del servidor")
+        raise UpdateError(tr("respuesta no válida del servidor"))
     return up if version_key(up.version) > version_key(current) else None
 
 
@@ -119,8 +124,10 @@ def download(up: Update, progress: Callable[[float], None] | None = None, cancel
                 if progress:
                     progress(got / up.size)
         if got != up.size or h.hexdigest() != up.sha256:
-            raise UpdateError("el archivo no llegó entero")
+            raise UpdateError(tr("el archivo no llegó entero"))
         part.replace(dest)
+    except OSError as exc:                                                   # sin red o sin sitio en el disco
+        raise UpdateError(net_reason(exc)) from exc
     finally:
         part.unlink(missing_ok=True)
     return dest
@@ -151,9 +158,9 @@ def launch(installer: Path, up: Update, popen=subprocess.Popen):
     """Lanza el instalador en silencio. Devuelve el proceso y el archivo que crea cuando ya puede instalar."""
     scope = install_scope()
     if scope is None:
-        raise UpdateError("esta copia no está instalada")
+        raise UpdateError(tr("esta copia no está instalada"))
     if _sha256(installer) != up.sha256:                                      # justo antes de ejecutarlo
-        raise UpdateError("el archivo no llegó entero")
+        raise UpdateError(tr("el archivo no llegó entero"))
     ready = folder() / "ready"
     ready.unlink(missing_ok=True)
     # PyInstaller pone sus carpetas en el entorno; el programa nuevo no debe heredarlas

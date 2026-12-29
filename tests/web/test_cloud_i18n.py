@@ -50,7 +50,7 @@ def test_english_pages(client):
     for path in ("/en/login", "/en/terms", "/en/privacy"):
         r = client.get(path)
         assert r.status_code == 200 and '<html lang="en">' in r.text, path
-    assert client.get("/en/account").headers["location"] == "/en/login"
+    assert client.get("/en/account").headers["location"] == "/en/login?next=/en/account"
     assert client.get("/en/entrar").headers["location"] == "/en/login"       # una sola dirección
     assert client.get("/en").headers["location"] == "/en/"
     es = client.get("/", headers={"accept-language": "es-ES"})

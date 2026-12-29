@@ -88,6 +88,13 @@ def url(path: str, lang: str | None = None) -> str:
     return "/en/" + SLUGS.get(head, head) + slash + tail + sep + rest
 
 
+def login_url(request, extra: str = "") -> str:
+    """Entrar y volver después a la página pedida: los correos llevan a una sesión, a un presupuesto…"""
+    from urllib.parse import quote
+    q = request.url.query
+    return url(f"/entrar?next={quote(url(request.scope['path'] + (f'?{q}' if q else '')), safe='/')}{extra}")
+
+
 def es_url(path_en: str) -> str:
     """Dirección en español de una dirección ``/en/…`` (para el selector)."""
     rest = path_en[3:] if (path_en + "/").startswith("/en/") else path_en

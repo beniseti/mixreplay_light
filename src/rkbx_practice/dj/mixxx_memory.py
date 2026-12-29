@@ -41,6 +41,7 @@ from ..memory.controls import apply_slots
 from ..memory.deck_reader import ReadResult
 from ..state import ConnectionMode, ConnectionStatus, DeckControls, DeckState, FxSlot, MixerState
 from .mixxx_protocol import MixxxDeckData
+from ..ui.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -162,7 +163,7 @@ def find_vtables(acc: Access) -> list[int]:
                 strings.add(base + p)
             p = data.find(pat, p + 2)
     if not strings:
-        raise ControlsNotFound("no aparecen los controles de Mixxx en memoria")
+        raise ControlsNotFound(tr("no aparecen los controles de Mixxx en memoria"))
     lo, hi = acc.module_base, acc.module_base + acc.module_size
     votes: dict[int, int] = {}
     for slot, _ in _find_qwords(acc, strings):
@@ -175,7 +176,7 @@ def find_vtables(acc: Access) -> list[int]:
                 (_qstring(acc, key) or "").startswith("["):
             votes[vt] = votes.get(vt, 0) + 1
     if not votes:
-        raise ControlsNotFound("no se reconoce el formato de los controles de esta versión de Mixxx")
+        raise ControlsNotFound(tr("no se reconoce el formato de los controles de esta versión de Mixxx"))
     log.debug("Mixxx: vtables candidatas %s",
               {hex(k - acc.module_base): v for k, v in votes.items()})
     return sorted(votes, key=votes.get, reverse=True)
@@ -222,7 +223,7 @@ def find_value_offset(acc: Access, controls: dict[tuple[str, str], int]) -> int:
             good += _plausible(vals)
         if good == 2:
             return off
-    raise ControlsNotFound("no se encuentra el valor de los controles de Mixxx")
+    raise ControlsNotFound(tr("no se encuentra el valor de los controles de Mixxx"))
 
 
 @dataclass
@@ -243,7 +244,7 @@ class ControlMap:
             except ControlsNotFound:
                 continue
         else:
-            raise ControlsNotFound("no se encuentra el valor de los controles de Mixxx")
+            raise ControlsNotFound(tr("no se encuentra el valor de los controles de Mixxx"))
         log.info("Mixxx: %d controles (vtable módulo+0x%X, valor en +0x%X) en %.1f s", len(controls),
                  vt - acc.module_base, off, time.monotonic() - t0)
         return cls({k: v + off for k, v in controls.items()})
@@ -426,13 +427,13 @@ class MixxxMemorySource:
             except proc_mod.ProcessNotFound:
                 continue
         if proc is None:
-            raise SourceError("Mixxx no está abierto")
+            raise SourceError(tr("Mixxx no está abierto"))
         try:
             self._cmap = ControlMap.discover(proc.access, self.decks)
         except ControlsNotFound as exc:
             compat_report.missing("Mixxx", proc.version, [str(exc)])
             proc.close()
-            raise SourceError(f"No se pueden leer los datos de Mixxx: {exc}") from exc
+            raise SourceError(tr("No se pueden leer los datos de Mixxx: {error}", error=exc)) from exc
         compat_report.ok("Mixxx")
         self._proc = proc
         self._track.clear()
@@ -441,7 +442,7 @@ class MixxxMemorySource:
         self._names = self._effect_names()
         self.version = proc.version or "Mixxx"
         fields = ("track_path", "bpm", "position", "fader", "eq_low", "eq_mid", "eq_high", "gain", "color_fx")
-        return ConnectionStatus(ConnectionMode.FULL, proc.version, "Leyendo Mixxx directamente.",
+        return ConnectionStatus(ConnectionMode.FULL, proc.version, tr("Leyendo Mixxx directamente."),
                                 software="Mixxx",
                                 deck_fields=tuple((n, fields) for n in range(1, self.decks + 1)))
 
@@ -526,9 +527,9 @@ class MixxxMemorySource:
     def read(self) -> ReadResult:
         from ..live.sources import SourceError
         if self._proc is None or self._cmap is None:
-            raise SourceError("No conectado")
+            raise SourceError(tr("No conectado"))
         if not self._proc.is_alive():
-            raise SourceError("Mixxx se ha cerrado")
+            raise SourceError(tr("Mixxx se ha cerrado"))
         data = [deck_data(self._acc, self._cmap, n) for n in range(1, self.decks + 1)]
         buttons, values = self._controls()
         quick: set[str] = set()

@@ -422,7 +422,7 @@ export class LightFx {
     return z;
   }
 
-  describeBases() {
+  describeBases(t = (s) => s) {
     const modes = {};
     this.zones.forEach(z => {
       const b = z.base, k = b.color.every(v => v === 0) && b.mode === "solid" ? "apagado" : b.mode;
@@ -430,7 +430,7 @@ export class LightFx {
     });
     const names = { solid: "color", pulse: "pulso", breathe: "respiración", alternate: "alterno", chase: "persecución",
                     wave: "ola", twinkle: "destellos", melody: "melodía", kicks: "golpes" };
-    return Object.entries(modes).map(([k, n]) => `${names[k] || k} ×${n}`).join(" · ");
+    return Object.entries(modes).map(([k, n]) => `${t(names[k] || k)} ×${n}`).join(" · ");
   }
 
   // x: posición del LED en la sala (0..1); s: tira; k: LED global.

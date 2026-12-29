@@ -13,6 +13,7 @@
 
 import { createStage } from "./stage3d.js";
 import { fillDefaults } from "./layout.js";
+import { ask, setLang } from "./i18n.js";
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, attrs = {}, ...kids) => {
@@ -57,10 +58,15 @@ const EN = {
     "Rebuilt from the analysis and rules (not saved)", "¿Descartar los cambios sin guardar?": "Discard unsaved changes?",
   "Sin audio: la vista previa sigue el BPM del tema": "No audio: the preview follows the track's BPM",
   "Intro": "Intro", "Groove": "Groove", "Pico": "Peak", "Breakdown": "Breakdown", "Subida": "Build-up", "Drop": "Drop", "Outro": "Outro",
+  // partes de un tema (PART_NAMES de catalog.py)
+  "Drop suave": "Soft drop", "Drop medio": "Medium drop", "Drop fuerte": "Hard drop", "Pico suave": "Soft peak", "Pico medio": "Medium peak",
+  "Pico fuerte": "Hard peak", "Apagón": "Blackout", "Pre-drop": "Pre-drop", "Minidrop": "Mini-drop", "Golpe": "Hit", "Golpes": "Hits",
+  "Volumen bajo": "Low volume", "Reposo": "Idle", "Efecto básico": "Basic effect",
   "Editar": "Edit", "Subescena nueva": "New sub-scene",
 };
 let LANG = "es";
 const t = (s) => (LANG === "en" && EN[s]) || s;
+const partName = (s) => (s || "").replace(/^.+?(?= \(| · |$)/, t);      // «Pico fuerte (Chorus)» → «Hard peak (Chorus)»
 
 // --- estado -------------------------------------------------------------------------------
 const S = {
@@ -82,12 +88,8 @@ function token() {
 async function api(path, opts = {}) {
   const headers = { "Content-Type": "application/json", "X-Requested-With": "rkbx", ...(opts.headers || {}) };
   const tk = token(); if (tk) headers["X-Mixlight-Token"] = tk;
-  const r = await fetch("../api/" + path, { credentials: "same-origin", ...opts, headers });
-  const txt = await r.text();
-  let data = null;
-  try { data = txt ? JSON.parse(txt) : null; } catch { data = { error: txt }; }
-  if (!r.ok) throw new Error((data && (data.error || data.detail)) || r.statusText);
-  return data;
+  const r = await ask("../api/" + path, { credentials: "same-origin", ...opts, headers });
+  return r.json().catch(() => null);
 }
 function status(msg, err = false) { const s = $("#status"); s.textContent = msg || ""; s.classList.toggle("err", err); }
 function setDirty(d = true) { S.dirty = d; $("#btnSave").disabled = !S.show || !d; status(d ? t("Cambios sin guardar") : ""); }
@@ -433,7 +435,7 @@ function renderEvent() {
   const e = S.show.events[S.sel.i]; if (!e) { S.sel = null; return renderEvent(); }
   const beat = el("input", { type: "number", min: 1, max: nBeats(), value: e.beat });
   beat.addEventListener("change", () => { e.beat = Math.max(1, Math.min(nBeats(), parseInt(beat.value) || 1)); delete e.params.levels; e.source = "manual"; changed(); renderEvent(); });
-  const label = el("input", { value: e.label || "" });
+  const label = el("input", { value: partName(e.label) });
   label.addEventListener("change", () => { e.label = label.value; changed(); });
   const fxSel = fxOptions(e.fx);
   fxSel.addEventListener("change", () => { e.fx = fxSel.value || null; delete e.params.levels; e.source = "manual"; changed(); renderEvent(); });
@@ -668,8 +670,8 @@ async function regenerate() {
 // --- arranque ------------------------------------------------------------------------------
 async function init() {
   try { S.info = await api("info"); } catch { S.info = { mode: "cloud" }; }
-  LANG = S.info.lang === "en" ? "en" : "es";
-  document.documentElement.lang = LANG;
+  LANG = (S.info.lang || document.documentElement.lang) === "en" ? "en" : "es";
+  document.documentElement.lang = LANG; setLang(LANG);
   for (const n of document.querySelectorAll("[data-t]")) n.textContent = t(n.textContent.trim());
   for (const n of document.querySelectorAll("[data-tp]")) n.placeholder = t(n.placeholder);
   document.title = "Mixlight · " + t("Editor de efectos");

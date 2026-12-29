@@ -472,6 +472,11 @@ def _is_chorus(sec) -> bool:
     return (getattr(sec, "label", "") or "").strip().lower().startswith("chorus")
 
 
+def _goes_on(label: str) -> str:
+    """Nombre del efecto que vuelve tras un golpe o un tramo flojo (una vez, por muchas que vuelva)."""
+    return label if label.endswith(" (sigue)") else label + " (sigue)"
+
+
 def generate_show(track_id: str, title: str, analysis: TrackAnalysis,
                   rules: dict | None = None, palette: dict | None = None,
                   chorus_min_beats: int | None = None, mode: str = "energia") -> LightShow:
@@ -992,7 +997,7 @@ def _add_quiet(analysis, events: dict, keys: dict, r: dict, palette, ms_between)
         if rise is not None and back not in events:
             left = _rise_end(rise, analysis.grid.times) - back
             resume = None if left < QUIET_MIN_BEATS else LightEvent(
-                back, f"{rise.label} (sigue)", rise.source, rise.fx, {**rise.params, "dur_ms": int(round(ms_between(back, back + left)))})
+                back, _goes_on(rise.label), rise.source, rise.fx, {**rise.params, "dur_ms": int(round(ms_between(back, back + left)))})
         for b in inside:
             if events[b].source != "manual":
                 if b > start and events[b].fx in BACKGROUND and back not in events and rise is None:
@@ -1070,7 +1075,7 @@ def _add_hits(analysis, events: dict, keys: dict, r: dict, palette, ms_between) 
             if left <= 0:
                 continue
             params["dur_ms"] = int(round(left))
-        events[back] = LightEvent(back, f"{old.label} (sigue)", "structure", old.fx, params)
+        events[back] = LightEvent(back, _goes_on(old.label), "structure", old.fx, params)
         keys[back] = keys.get(prev, "")
 
 

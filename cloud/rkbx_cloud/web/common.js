@@ -7,12 +7,16 @@ const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<
 async function api(method, path, body) {
   const opt = {method, headers: {"X-Requested-With": "rkbx", "X-Lang": LANG}, credentials: "same-origin"};
   if (body !== undefined) { opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body); }
-  const r = await fetch(path, opt);
-  let data = null;
+  let r, data = null;
+  try { r = await fetch(path, opt); }
+  catch (e) { throw new Error(LANG === "en" ? "Can't reach the server. Check your connection and try again." : "No hay conexión con el servidor. Comprueba tu internet y prueba otra vez."); }
   try { data = await r.json(); } catch (e) { data = null; }
-  if (!r.ok) { const e = new Error((data && data.error) || `Error ${r.status}`); e.status = r.status; e.data = data; throw e; }
+  if (!r.ok) { const e = new Error((data && data.error) || (LANG === "en" ? `The server isn't responding (error ${r.status}). Try again in a moment.` : `El servidor no contesta (error ${r.status}). Prueba dentro de un momento.`)); e.status = r.status; e.data = data; throw e; }
   return data;
 }
+
+// Entrar y volver a esta misma página
+function toLogin() { location.replace(`${LANG === "en" ? "/en/login" : "/entrar"}?next=${encodeURIComponent(location.pathname + location.search + location.hash)}`); }
 
 function say(el, text, kind) { el.textContent = text || ""; el.className = "msg" + (kind ? " " + kind : ""); }
 

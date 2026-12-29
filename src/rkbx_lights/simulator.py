@@ -54,11 +54,13 @@ class _QuietServer(ThreadingHTTPServer):
 class LightSimulator:
     def __init__(self, udp_host: str = "127.0.0.1", udp_port: int = 4211,
                  http_host: str = "127.0.0.1", http_port: int = 8765, leds: int = 60,
-                 effects: dict | None = None, layout: dict | None = None):
+                 effects: dict | None = None, layout: dict | None = None,
+                 language=lambda: "es"):
         self.udp_addr = (udp_host, udp_port)
         self.http_addr = (http_host, http_port)
         self.leds = leds
         self.effects = effects or {}
+        self.language = language       # función: el idioma de la app puede cambiar con el simulador abierto
         from .layout import layout_to_config, normalize_layout, stage_objects, stage_size
         self.layout = layout_to_config(normalize_layout(layout or {}), stage_size(layout or {}),
                                        objects=stage_objects(layout or {}))
@@ -129,7 +131,8 @@ class LightSimulator:
             def do_GET(self):  # noqa: N802
                 path = self.path.split("?", 1)[0]       # ?embed=1 (vista lateral de la app)
                 if path in ("/", "/index.html"):
-                    self._send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+                    from .webserver import in_language
+                    self._send(200, in_language(PAGE.read_bytes(), sim.language()), "text/html; charset=utf-8")
                 elif path.startswith("/static/"):         # fx.js (efectos, común con Mixlight)
                     from .webserver import static_file
                     got = static_file(path[len("/static/"):])

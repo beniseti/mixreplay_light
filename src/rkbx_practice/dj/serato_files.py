@@ -16,6 +16,7 @@ from pathlib import Path
 
 from ..library.memory_library import InMemoryLibrary, file_key
 from ..library.models import NodeKind, PlaylistNode, Track
+from ..ui.i18n import tr
 
 
 def iter_blocks(buf: bytes):
@@ -92,7 +93,7 @@ def read_crate(path: Path) -> list[str]:
 def open_serato_v2(serato_dir: Path) -> InMemoryLibrary:
     db = serato_dir / "database V2"
     if not db.exists():
-        raise FileNotFoundError(f"No existe {db}")
+        raise FileNotFoundError(tr("No existe {db}", db=db))
     tracks = read_database_v2(db)
     by_key = {file_key(t.path): t.id for t in tracks}
     nodes: list[PlaylistNode] = []

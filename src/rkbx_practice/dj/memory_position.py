@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Callable
 
 from ..memory.offsets import OffsetTable, load_offsets_dir, normalize_version
+from ..ui.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -100,22 +101,23 @@ class MemoryPosition:
             except proc_mod.ProcessNotFound:
                 continue
         if proc is None:
-            self.message = "no se puede leer la memoria del programa"
+            self.message = tr("no se puede leer la memoria del programa")
             return False
         self.version = normalize_version(proc.version)
         found = find_table(self.directory, self.version)
         if found is None:
             proc.close()
-            self.message = (f"sin calibrar la posición para la versión {self.version or '?'} "
-                            f"(python -m rkbx_practice dj calibrate --software {self.software_id})")
+            self.message = tr("sin calibrar la posición para la versión {version} (python -m rkbx_practice dj calibrate "
+                              "--software {software_id})", version=self.version or "?", software_id=self.software_id)
             return False
         table, from_version = found
         self._proc = proc
         self.from_version = from_version if from_version != self.version else None
         self._reader = DeckReader(proc.access, table, self.decks)
         self.fields = {d: tuple(f for f in FIELDS if f in table.deck_fields(d)) for d in range(1, self.decks + 1)}
-        self.message = ("por memoria: " + ", ".join(sorted({f for fs in self.fields.values() for f in fs})) +
-                        (f" (offsets de {from_version}, de prueba)" if self.from_version else ""))
+        self.message = tr("por memoria: {fields}", fields=", ".join(sorted({f for fs in self.fields.values() for f in fs})))
+        if self.from_version:
+            self.message += tr(" (offsets de {from_version}, de prueba)", from_version=from_version)
         return True
 
     def read(self) -> dict[int, dict]:

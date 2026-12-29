@@ -81,7 +81,8 @@ def resolve_backend(cfg: AppConfig, lister: Callable[[], set[str]] | None = None
         return running[0]
     if cfg.dj.last_used and cfg.dj.last_used in all_backends():
         return get_backend(cfg.dj.last_used)
-    return get_backend("rekordbox")
+    installed = [b.id for b in detect_installed(cfg)]       # la primera vez y sin ninguno abierto
+    return get_backend(installed[0] if installed and "rekordbox" not in installed else "rekordbox")
 
 
 def remember(cfg: AppConfig, backend: DjBackend) -> None:

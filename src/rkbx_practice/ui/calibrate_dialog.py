@@ -709,10 +709,9 @@ class CalibrateDialog(QDialog):
         for i, (f, _l) in enumerate(CAL_GLOBAL_ROWS):
             self.grid.setRowHidden(len(CAL_DECK_ROWS) + i, allowed is not None and f not in allowed)
         controller = allowed is not None        # sin mezclador en pantalla: con la controladora
-        self._intro.setText(tr("Si tu versión de {program} no tiene offsets, la app no puede ver qué pasa en los "
-                               "decks. Este asistente los busca: te pedirá acciones (cargar un tema, mover un "
-                               "fader…) y leerá la memoria de {program} para encontrarlos. Solo lee: nunca "
-                               "cambia nada de {program}.", program=p))
+        self._intro.setText(tr("La app suele leer {program} sin calibrar: pulsa «Probar» para ver qué recibe. Si falta algo, "
+                               "este asistente lo busca: te pedirá acciones (cargar un tema, mover un fader…) y leerá la "
+                               "memoria de {program}. Solo lee: nunca cambia nada de {program}.", program=p))
         self.simple_intro.setText(tr(
             "<b>Ayúdanos a que la app funcione con tu versión de {program}.</b> Tardarás unos 20 minutos y "
             "no se cambia nada de {program} ni de tu biblioteca.<br><br>"
@@ -762,7 +761,7 @@ class CalibrateDialog(QDialog):
         self.start_btn.setText(tr("Empezar") if simple else tr("Empezar calibración"))
         self.set_simple_texts()
         if getattr(self, "_title", None) is not None:
-            self._kicker.setText((tr("Calibrador") if simple else tr("Opciones")).upper())
+            self._kicker.setText(tr("Calibrador") if simple else tr("Opciones"))
         if self._mode == "idle":
             self.step_label.setText(tr("Pulsa «Empezar». Ten {program} abierto y la controladora conectada.",
                                        program=self.program)
@@ -816,7 +815,7 @@ class CalibrateDialog(QDialog):
         self._refresh_precheck()
 
     def _refresh_precheck(self) -> None:
-        ok, bad = "✅ ", "❌ "
+        ok, bad = "✓ ", "✗ "
         self.rb_check.setText((ok + tr("{program} {version} está abierto.", program=self.program,
                                        version=self.version))
                               if self.unavailable is None else
@@ -825,7 +824,7 @@ class CalibrateDialog(QDialog):
         if not self._ctl_checked:
             self.ctl_check.setText("… " + tr("Buscando la controladora en los dispositivos del PC…"))
         elif self.controllers is None:
-            self.ctl_check.setText("ℹ️ " + tr("No se puede comprobar la controladora en este PC: asegúrate de que "
+            self.ctl_check.setText(tr("No se puede comprobar la controladora en este PC: asegúrate de que "
                                              "está conectada por USB y encendida."))
         elif self.controllers:
             self.ctl_check.setText(ok + tr("Controladora conectada: {name}.", name=", ".join(self.controllers)))
@@ -897,18 +896,18 @@ class CalibrateDialog(QDialog):
                       "todo lo que lee.", program=" ".join(x for x in (self.program, self.version) if x))
             if self.calibratable:
                 text += " " + tr("Calíbralo solo si ahí falta algo.")
-            self.version_label.setText("ℹ️ " + text)
+            self.version_label.setText(text)
         elif self.unavailable and not self.open_programs and self.other_programs:
             others = ", ".join(_program_name(s) for s in self.other_programs)
-            self.version_label.setText("ℹ️ " + tr("No hace falta calibrar {program}: ya da a la app todo lo que "
+            self.version_label.setText(tr("No hace falta calibrar {program}: ya da a la app todo lo que "
                                                  "necesita.", program=others))
         elif self.unavailable:
             if self.simple:
-                self.version_label.setText("⚠ " + tr("No encuentro {program}. Ábrelo (y espera a que cargue) y "
-                                                     "vuelve a abrir esta ventana.", program=self.program)
+                self.version_label.setText(tr("No encuentro {program}. Ábrelo (y espera a que cargue) y "
+                                              "vuelve a abrir esta ventana.", program=self.program)
                                            + "\n" + self.unavailable)
             else:
-                self.version_label.setText("⚠ " + self.unavailable)
+                self.version_label.setText(self.unavailable)
         elif self.simple:
             self.version_label.setText(
                 tr("✓ Tu versión, {program} {version}, ya funciona con la app: no hace falta calibrarla. ¡Gracias!",
@@ -1086,7 +1085,7 @@ class CalibrateDialog(QDialog):
             mem = self.memory_factory()
         except Exception as exc:  # noqa: BLE001
             self.unavailable = str(exc)
-            self.version_label.setText("⚠ " + self.unavailable)
+            self.version_label.setText(self.unavailable)
             self._update_buttons()
             return
         version = _version_of(mem)

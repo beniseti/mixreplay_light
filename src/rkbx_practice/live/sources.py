@@ -22,6 +22,7 @@ from ..memory.deck_reader import DeckReader, ReadResult
 from ..memory.offset_store import add_named_fields, find_controls, find_table
 from ..memory.offsets import normalize_version
 from ..state import ConnectionMode, ConnectionStatus, DeckState, MixerState
+from ..ui.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -67,15 +68,15 @@ class MemorySource:
                 compat_report.missing("Rekordbox", self.version, ["todos los controles"])
             return ConnectionStatus(
                 ConnectionMode.LIMITED, self.version,
-                f"No hay offsets para Rekordbox {self.version or '(versión desconocida)'} (ni descargados "
-                "ni con firmas). Biblioteca y sesiones disponibles; sin detección en vivo. Puedes "
-                "calibrarlo en Opciones → Calibrar o probar el programa de DJ…")
+                tr("Esta versión de Rekordbox ({version}) todavía no se puede leer. La biblioteca y las sesiones "
+                   "funcionan, pero la app no ve lo que pasa en los decks. Puedes calibrarla en Opciones → Calibrar o "
+                   "probar el programa de DJ…", version=self.version or "?"))
         other_version = found.source == "nearby"
         table = add_named_fields(self.cfg, found.table.by_class() if other_version else found.table, self.version)
         if table.pointer_size != self._proc.access.pointer_size:
             self._reader = None
             return ConnectionStatus(ConnectionMode.LIMITED, self.version,
-                                    "El tamaño de puntero de los offsets no coincide con el proceso.")
+                                    tr("El tamaño de puntero de los offsets no coincide con el proceso."))
         self._reader = DeckReader(self._proc.access, table, self.cfg.rekordbox.decks,
                                   self.cfg.mixer.crossfader_enabled,
                                   disable_after=self.cfg.rekordbox.disable_field_after)
@@ -84,22 +85,23 @@ class MemorySource:
         layout = ControlsLayout.from_dict(find_controls(self.cfg, table, self.version))
         self._controls = ControlReader(self._proc.access, layout) if layout else None
         self._named = NamedDeckData(trust_table=found.source in ("local", "download"))
-        msg = "Lectura en vivo activa." if found.source == "local" else f"Lectura en vivo activa ({found.label})."
+        msg = (tr("Lectura en vivo activa.") if found.source == "local" else
+               tr("Lectura en vivo activa ({label}).", label=found.label))
         if found.source == "nearby":
-            msg += (f" Rekordbox {self.version} aún no tiene offsets propios: se prueban los de "
-                    f"{found.from_version} y puede que algún dato no funcione.")
+            msg += (tr(" Rekordbox {version} aún no tiene offsets propios: se prueban los de {from_version} y "
+                       "puede que algún dato no funcione.", version=self.version, from_version=found.from_version))
         if found.source != "local":
             # Offsets que no se han probado en este PC: lo imposible se desactiva desde el principio.
             bad = self._reader.check_now()
             if bad:
-                msg += " Desactivado por valores imposibles: " + ", ".join(sorted(bad)) + "."
+                msg += tr(" Desactivado por valores imposibles: {disabled}.", disabled=", ".join(sorted(bad)))
         listed = {"bpm", "position"} if layout else set()       # estos salen también de la lista de controles
         missing = [m for m in table.missing_fields(self.cfg.rekordbox.decks) if m.split(": ")[-1] not in listed]
         self._lacking = tuple(missing)
         self._from = f"{found.source} {found.from_version or ''}".strip()
         self._next_look = 0.0
         if missing:
-            msg += " Faltan offsets: " + ", ".join(missing)
+            msg += tr(" No se lee: {missing}.", missing=", ".join(missing))
         if found.notes:
             log.info("Firmas: %s", "; ".join(found.notes))
         deck_fields = tuple((d, tuple(sorted(listed | set(table.deck_fields(d)))))
@@ -110,9 +112,9 @@ class MemorySource:
 
     def read(self) -> ReadResult:
         if self._proc is None:
-            raise SourceError("No conectado")
+            raise SourceError(tr("No conectado"))
         if self._reader is None:
-            raise SourceError("Modo limitado: sin lectura en vivo")
+            raise SourceError(tr("Modo limitado: sin lectura en vivo"))
         res = self._reader.read()
         if self._controls is not None:
             try:
@@ -161,7 +163,7 @@ class ScriptedSource:
 
     def read(self) -> ReadResult:
         if not self.connected:
-            raise SourceError("No conectado")
+            raise SourceError(tr("No conectado"))
         decks, mixer = self._frames[min(self._i, len(self._frames) - 1)]
         self._i += 1
         return ReadResult(decks, mixer, [], 1)

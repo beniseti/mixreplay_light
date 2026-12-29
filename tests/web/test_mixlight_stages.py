@@ -210,6 +210,7 @@ def test_buttons_in_the_browser(client, chromium):
         # teclas: Shift + arrastrar sube y baja sin mover; R gira; + y − cambian el tamaño
         page.click('[data-shape="line"]')
         s0 = lay()["strips"][0]
+        frames(page)
         box = page.locator("#view canvas").bounding_box()
         x, y = page.evaluate("""() => { const s = window.mixlightStage, L = s.getLayout().strips[0]; return s.screenOf(L.x, L.y, 0); }""")
         x, y = x + box["x"], y + box["y"]

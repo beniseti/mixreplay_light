@@ -49,6 +49,12 @@ ROW_STYLES_BY_THEME = {
         "wildcard": ("#4d2c00", "#ffb04d"),  # naranja: comodín
         "skipped": ("#4a1717", "#ff8a80"),   # rojo: sugerencia saltada
     },
+    "system_light": {                        # Windows en modo claro: los mismos colores, sobre fondo claro
+        "loaded": ("#dcf1e1", "#1b6b33"),
+        "next": ("#fff2c2", "#765000"),
+        "wildcard": ("#ffe4cf", "#994300"),
+        "skipped": ("#fbdcdc", "#a12020"),
+    },
     "neon": {
         "loaded": ("#13261C", "#4CC38A"),
         "next": ("#2E2612", "#E2A336"),
@@ -82,6 +88,7 @@ def _mixlight_only() -> bool:
 THEMES = ("neon", "system")
 DEFAULT_THEME = "neon"
 current = DEFAULT_THEME
+light = False            # estilo del sistema con Windows en modo claro (lo mira install())
 
 # Colores en uso (los cambia apply()).
 BG = PANEL = PANEL_2 = BORDER = TEXT = TEXT_DIM = ACCENT = ON_ACCENT = TONAL = ON_TONAL = ""
@@ -101,9 +108,9 @@ def normalize(name: str | None) -> str:
 
 def apply(name: str | None) -> str:
     """Activa un tema: actualiza los colores del módulo y devuelve la hoja de estilos ("" = sistema)."""
-    global current, ROW_STYLES
+    global current, light, ROW_STYLES
     name = normalize(name)
-    current = name
+    current, light = name, False
     pal = dict(_EXTRA_DEFAULTS)
     pal.update(PALETTES[name])
     if name == "neon" and _mixlight_only():
@@ -125,9 +132,13 @@ def install(app, name: str | None) -> None:
     dibuja sin pasar por ella) toman de ahí el fondo y el texto."""
     from PySide6.QtGui import QColor, QFont, QPalette
     load_fonts()
+    global light, ROW_STYLES
     qss = apply(name)
     if current == "system":
         app.setPalette(app.style().standardPalette())
+        light = app.palette().color(QPalette.Window).lightness() > 128
+        if light:
+            ROW_STYLES = ROW_STYLES_BY_THEME["system_light"]
         app.setFont(QFont())
         app.setStyleSheet("")
         return
@@ -406,7 +417,10 @@ def camelot_color(code: str) -> str | None:
     except (ValueError, IndexError):
         return None
     hue = ((n - 1) / 12.0 + 0.95) % 1.0
-    r, g, b = colorsys.hsv_to_rgb(hue, 0.55 if minor else 0.40, 0.95)
+    if light:                            # sobre blanco, tonos oscuros (los claros no se leían)
+        r, g, b = colorsys.hsv_to_rgb(hue, 1.0 if minor else 0.75, 0.50 if minor else 0.62)
+    else:
+        r, g, b = colorsys.hsv_to_rgb(hue, 0.55 if minor else 0.40, 0.95)
     return "#{:02x}{:02x}{:02x}".format(int(r * 255), int(g * 255), int(b * 255))
 
 

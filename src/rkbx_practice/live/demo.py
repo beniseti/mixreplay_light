@@ -17,6 +17,7 @@ from ..library.memory_library import InMemoryLibrary
 from ..library.models import Track
 from ..memory.deck_reader import ReadResult
 from ..state import ConnectionMode, ConnectionStatus, DeckState, MixerState
+from ..ui.i18n import tr
 
 
 class DemoSource:
@@ -38,7 +39,7 @@ class DemoSource:
         self._t0 = self.clock()
         self._decks = {1: self._empty(), 2: self._empty()}
         self._cycle = -1
-        return ConnectionStatus(ConnectionMode.FULL, "demo", "Modo demostración (datos simulados)")
+        return ConnectionStatus(ConnectionMode.FULL, "demo", tr("Modo demostración (datos simulados)"))
 
     @staticmethod
     def _empty() -> dict:

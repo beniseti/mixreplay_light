@@ -3,45 +3,9 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QTimer
-from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (QDialog, QHBoxLayout, QLabel, QPushButton, QSpinBox, QVBoxLayout)
 
-
 from rkbx_practice.ui.i18n import tr
-
-NO_FX = tr("(ninguno)")
-
-# Nombres para el usuario (pedido: «más amigable»); el nombre técnico va entre paréntesis.
-FX_NAMES = {
-    "flash": tr("Destello"), "strobe": tr("Estroboscopio"), "color": tr("Color fijo"), "off": tr("Apagón"),
-    "pulse": tr("Latido al ritmo"), "breathe": tr("Respiración"), "alternate": tr("Pares / impares"),
-    "chase": tr("Persecución"), "wave": tr("Ola"), "twinkle": tr("Destellos sueltos"),
-    "rainbow": tr("Arcoíris"), "build": tr("Subida (tensión)"), "build_light": tr("Subida suave"),
-    "prebuild": tr("Carga de las tiras"),
-}
-MANUAL_MARK = "✋"
-
-
-
-
-
-
-
-# Colores de las frases (inspirados en los de Rekordbox).
-PHRASE_COLORS = {
-    "intro": "#2f6fd6", "up": "#e0a020", "down": "#7b52d9", "chorus": "#e04545",
-    "outro": "#2fa88a", "verse": "#3a9fb0", "bridge": "#c062c0",
-}
-ENERGY_CHANGE_COLORS = {"drop": "#ffffff", "break": "#7fb0ff"}
-ROLE_COLORS = {"intro": "#2f6fd6", "groove": "#7b52d9", "peak": "#e08a20", "breakdown": "#2a4f80",
-               "buildup": "#d8c020", "drop": "#e03030", "outro": "#2fa88a"}
-# Colores de las 3 bandas como en la forma de onda de 3 bandas de Rekordbox.
-BAND_COLORS = {"low": QColor(30, 110, 255, 150), "mid": QColor(255, 160, 40, 120),
-               "high": QColor(240, 240, 240, 110)}
-
-
-
-
 
 
 class LatencyDialog(QDialog):
@@ -57,7 +21,7 @@ class LatencyDialog(QDialog):
         lay = QVBoxLayout(self)
         help_ = QLabel(tr(
             "1. Pon un tema con bombo claro a sonar (fader arriba) y marca «Metrónomo».\n"
-            "2. Las luces darán un destello en cada beat. Mira las luces reales (ESP32) mientras escuchas.\n"
+            "2. Las luces darán un destello en cada beat. Mira las luces de verdad, no el simulador, mientras escuchas.\n"
             "3. Si el destello llega DESPUÉS del bombo, sube la latencia; si llega ANTES, bájala.\n"
             "4. Guarda cuando coincidan."))
         help_.setWordWrap(True)
@@ -89,7 +53,7 @@ class LatencyDialog(QDialog):
         self.status.setWordWrap(True)
         lay.addWidget(self.status)
         buttons = QHBoxLayout()
-        save = QPushButton(tr("Guardar en config.json"))
+        save = QPushButton(tr("Guardar"))
         save.clicked.connect(self._save)
         close = QPushButton(tr("Cerrar"))
         close.clicked.connect(self.accept)
@@ -113,7 +77,9 @@ class LatencyDialog(QDialog):
         from rkbx_practice.config import DEFAULT_CONFIG_PATH, save_value
         path = self.cfg.source_path or DEFAULT_CONFIG_PATH
         save_value(path, ["lights", "latency_compensation_ms"], int(self.spin.value()))
-        self.status.setText(tr("Guardado: {ms} ms en {path}", ms=self.spin.value(), path=path))
+        self._timer.stop()                              # que el aviso no lo tape el estado de las luces
+        QTimer.singleShot(4000, lambda: self._timer.start(200))
+        self.status.setText(tr("Guardado: {ms} ms.", ms=self.spin.value()))
 
     def done(self, r: int) -> None:  # noqa: D401  (al cerrar, apagar el metrónomo)
         self.engine.metronome = False

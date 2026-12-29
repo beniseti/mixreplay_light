@@ -19,6 +19,7 @@ from .analysis import TrackAnalysis, read_track_analysis
 from .engine import LightsEngine
 from .show import LightShow, ShowStore, generate_show
 from .udp import UdpSender
+from rkbx_practice.ui.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -174,7 +175,7 @@ class LightsManager:
             a = analyze_audio(track.path, track.bpm, grid, base.phrases if base is not None else None)
         except Exception as exc:  # noqa: BLE001  (formato no admitido, sin ffmpeg…)
             log.warning("Luces: no se pudo analizar el audio de %s: %s", track.display, exc)
-            self.problems[track.id] = f"no se pudo analizar el audio ({exc})"
+            self.problems[track.id] = tr("no se pudo analizar el audio ({error})", error=exc)
             return None
         if a is None:
             return None
@@ -323,10 +324,10 @@ class LightsManager:
                 path = self.anlz_path(track)
                 rekordbox = (getattr(self.library, "dj_backend", None) or "rekordbox") == "rekordbox"
                 if path:
-                    self.problems[track.id] = f"no se pudo leer el análisis de Rekordbox ({path})"
+                    self.problems[track.id] = tr("no se pudo leer el análisis de Rekordbox ({path})", path=path)
                 elif track.id not in self.problems:   # el análisis del audio ya dice su motivo
-                    self.problems[track.id] = ("el tema no tiene ruta de análisis en la biblioteca de Rekordbox" if rekordbox
-                                               else "el tema no tiene análisis ni se pudo analizar su audio")
+                    self.problems[track.id] = (tr("el tema no tiene ruta de análisis en la biblioteca de Rekordbox") if rekordbox
+                                               else tr("el tema no tiene análisis ni se pudo analizar su audio"))
                 log.warning("Luces: %s: %s", track.display, self.problems[track.id])
         else:
             self._restore_audio_grid(track)
@@ -471,7 +472,8 @@ class LightsManager:
         lc = self.cfg.lights
         if self.simulator is None:
             sim = LightSimulator(udp_port=lc.simulator_port, http_port=lc.simulator_http_port,
-                                 leds=lc.simulator_leds, effects=lc.effects, layout=lc.layout)
+                                 leds=lc.simulator_leds, effects=lc.effects, layout=lc.layout,
+                                 language=lambda: self.cfg.ui.language)
             try:
                 sim.start()
             except OSError:

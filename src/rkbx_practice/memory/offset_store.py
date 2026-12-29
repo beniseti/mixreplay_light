@@ -42,6 +42,7 @@ from pathlib import Path
 
 from .offsets import OffsetsError, OffsetTable, normalize_version
 from .rtti import class_of, find_class_vtable
+from ..ui.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -60,9 +61,9 @@ class FoundTable:
     @property
     def label(self) -> str:
         if self.source == "nearby":
-            return f"offsets de Rekordbox {self.from_version}, de prueba"
-        return {"local": "offsets propios", "download": "offsets descargados",
-                "signatures": "offsets hallados con firmas"}.get(self.source, self.source)
+            return tr("offsets de Rekordbox {from_version}, de prueba", from_version=self.from_version)
+        return {"local": tr("offsets propios"), "download": tr("offsets descargados"),
+                "signatures": tr("offsets hallados con firmas")}.get(self.source, self.source)
 
 
 def _bundled(path: Path) -> bool:

@@ -7,10 +7,10 @@ nombres (`NeonBackground`, `glow`…) se conservan para no tocar todas las venta
 
 from __future__ import annotations
 
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QFont, QPainter, QPolygonF
 from PySide6.QtWidgets import (QButtonGroup, QFrame, QHBoxLayout, QLabel,
-                               QPushButton, QSizePolicy, QWidget)
+                               QPushButton, QSizePolicy, QVBoxLayout, QWidget)
 
 from . import theme
 from ..branding import APP_NAME, is_mixlight
@@ -121,7 +121,7 @@ def brand(height: int = 24, text: str = APP_NAME) -> QWidget:
 
 def kicker(text: str, role: str = "kicker") -> QLabel:
     """Etiqueta pequeña y apagada encima de un título, en tipo normal (sin mayúsculas ni espaciado)."""
-    lab = QLabel(text[:1].upper() + text[1:].lower() if text.isupper() else text)
+    lab = QLabel(text)
     lab.setProperty("role", role)
     f = QFont(theme.ui_family())
     f.setPointSizeF(9)
@@ -145,6 +145,44 @@ def glow(widget: QWidget, color: str | None = None, radius: int = 26) -> None:
     """Antes, brillo de color alrededor de los botones principales. El diseño «Cabina» no lleva brillos:
     solo quita un efecto que hubiera."""
     widget.setGraphicsEffect(None)
+
+
+class Tile(QPushButton):
+    """Botón con título y una línea que dice qué hace, que se parte si no cabe. Un QPushButton normal no
+    parte el texto: con frases largas obligaba a toda la ventana a medir más de 900 px de ancho."""
+
+    def __init__(self, title: str, text: str, parent=None):
+        super().__init__(parent)
+        self.setProperty("role", "tile")
+        self.setAccessibleName(title)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(16, 12, 16, 12)
+        lay.setSpacing(3)
+        name, what = QLabel(title), QLabel(text)
+        f = name.font()
+        f.setWeight(QFont.DemiBold)
+        name.setFont(f)
+        what.setProperty("role", "dim")
+        for lab in (name, what):
+            lab.setWordWrap(True)
+            lab.setAttribute(Qt.WA_TransparentForMouseEvents)     # el clic es del botón
+            lay.addWidget(lab)
+        lay.addStretch(1)
+        policy = QSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        policy.setHeightForWidth(True)
+        self.setSizePolicy(policy)
+
+    def hasHeightForWidth(self) -> bool:  # noqa: N802 (Qt)
+        return True
+
+    def heightForWidth(self, width: int) -> int:  # noqa: N802 (Qt)
+        return self.layout().heightForWidth(width)
+
+    def sizeHint(self) -> QSize:  # noqa: N802 (Qt)
+        return QSize(210, self.heightForWidth(210))
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802 (Qt)
+        return QSize(180, self.heightForWidth(210))
 
 
 class Segmented(QFrame):

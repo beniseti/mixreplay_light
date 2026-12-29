@@ -470,7 +470,7 @@ def register(app: FastAPI, auth: Callable, limit: Callable, body_json: Callable,
         with Session_() as db:
             user = auth(request, db, required=False)
             if user is None:
-                return RedirectResponse(i18n.url("/entrar"), status_code=303)
+                return RedirectResponse(i18n.login_url(request), status_code=303)
             title = access(db, user, lesson_id)[2].title
         return review_page(request, f'<b>{escape(t("Lección: {title}", title=title))}</b>'
                                     f'<a href="{i18n.url("/academia")}#leccion-{escape(lesson_id)}" style="color:#A6A6AE;text-decoration:none">{t("Academia")}</a>')

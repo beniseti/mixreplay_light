@@ -136,5 +136,9 @@
  "Copiado. Pégalo en el chat.": "Copied. Paste it in the chat.",
  "Copia este texto": "Copy this text",
  "encodeURIComponent(\"Perfiles para tira LED\")": "encodeURIComponent(\"LED strip profiles\")",
- ">Cerrar<": ">Close<"
+ ">Cerrar<": ">Close<",
+ ">Guías</a>": ">Guides</a>",
+ ">Privacidad</a>": ">Privacy</a>",
+ ">Términos</a>": ">Terms</a>",
+ ">Soporte</a>": ">Support</a>"
 }

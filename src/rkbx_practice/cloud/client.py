@@ -20,12 +20,14 @@ import json
 import logging
 import os
 import platform
+import socket
 import tempfile
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
+from ..ui.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -37,6 +39,18 @@ class CloudError(Exception):
     def __init__(self, message: str, status: int | None = None, data: dict | None = None):
         super().__init__(message)
         self.status, self.data = status, data or {}
+
+
+def net_reason(exc) -> str:
+    """Por qué no se llegó al servidor, sin códigos de Windows («[Errno 11001] getaddrinfo failed»)."""
+    reason = getattr(exc, "reason", exc)
+    if isinstance(reason, socket.gaierror):
+        return tr("no hay conexión a internet")
+    if isinstance(reason, TimeoutError):
+        return tr("tarda demasiado en contestar")
+    if isinstance(reason, ConnectionError):
+        return tr("el servidor no contesta")
+    return str(reason)
 
 
 def machine_device_id() -> str:
@@ -69,7 +83,8 @@ class Credentials:
     url: str | None = None
     email: str | None = None
     token: str | None = None
-    uploaded: dict[str, str] = field(default_factory=dict)   # nombre de la sesión → id en la nube
+    uploaded: dict[str, str] = field(default_factory=dict)   # nombre de la sesión → id en la nube (de esta cuenta)
+    others: dict[str, dict] = field(default_factory=dict)    # lo mismo de las otras cuentas usadas en este PC
     device_id: str | None = None     # identificador de este PC (se conserva al salir de la cuenta)
     last_check: float | None = None  # última comprobación correcta de la cuenta (epoch); sin red vale 30 días
     is_admin: bool = False           # cuenta de administrador (ve «Calibrar Rekordbox»); se recuerda sin red
@@ -83,6 +98,7 @@ class Credentials:
             data = json.loads(path.read_text(encoding="utf-8"))
             c.url, c.email, c.token = data.get("url"), data.get("email"), data.get("token")
             c.uploaded = dict(data.get("uploaded") or {})
+            c.others = dict(data.get("others") or {})
             c.device_id = data.get("device_id")
             lc = data.get("last_check")
             c.last_check = float(lc) if isinstance(lc, (int, float)) else None
@@ -100,7 +116,7 @@ class Credentials:
         tmp.write_text(json.dumps({"url": self.url, "email": self.email, "token": self.token,
                                    "device_id": self.device_id, "last_check": self.last_check,
                                    "is_admin": self.is_admin, "is_calibrator": self.is_calibrator,
-                                   "uploaded": self.uploaded},
+                                   "uploaded": self.uploaded, "others": self.others},
                                   indent=2, ensure_ascii=False),
                        encoding="utf-8")
         try:
@@ -108,6 +124,14 @@ class Credentials:
         except OSError:
             pass
         tmp.replace(self.path)
+
+    def use(self, email: str) -> None:
+        """Cambia de cuenta: lo que subió la anterior no está en la nube de esta."""
+        old, new = (self.email or "").strip().lower(), email.strip().lower()
+        if old and old != new:
+            self.others[old] = self.uploaded
+            self.uploaded = self.others.pop(new, {})
+        self.email = email
 
     @property
     def logged_in(self) -> bool:
@@ -135,7 +159,7 @@ class CloudClient:
     def __init__(self, url: str, token: str | None = None, opener=None, language: str = "es",
                  timeout: float = TIMEOUT_S):
         if not url:
-            raise CloudError("Falta la dirección del servidor (cloud.url en config.json)")
+            raise CloudError(tr("Falta la dirección del servidor (cloud.url en config.json)"))
         self.url = url.rstrip("/")
         self.token = token
         self.timeout = timeout
@@ -160,9 +184,10 @@ class CloudClient:
                 payload = json.loads(exc.read().decode() or "{}")
             except ValueError:
                 payload = {}
-            raise CloudError(payload.get("error") or f"Error {exc.code} del servidor", exc.code, payload) from None
+            raise CloudError(payload.get("error") or tr("Error {code} del servidor", code=exc.code),
+                             exc.code, payload) from None
         except (urllib.error.URLError, OSError) as exc:
-            raise CloudError(f"No se pudo conectar con {self.url}: {getattr(exc, 'reason', exc)}") from None
+            raise CloudError(tr("No se pudo conectar con {url}: {error}", url=self.url, error=net_reason(exc))) from None
         return json.loads(raw.decode() or "{}")
 
     def login(self, email: str, password: str, name: str | None = None,
@@ -225,10 +250,12 @@ class CloudClient:
                 res.read()
         except urllib.error.HTTPError as exc:
             reason = _upload_error_reason(exc)
-            raise CloudError(f"La subida de {path.name} falló (error {exc.code}"
-                             + (f": {reason}" if reason else "") + ")", exc.code) from None
+            text = (tr("La subida de {name} falló (error {code}: {reason})", name=path.name, code=exc.code, reason=reason)
+                    if reason else tr("La subida de {name} falló (error {code})", name=path.name, code=exc.code))
+            raise CloudError(text, exc.code) from None
         except (urllib.error.URLError, OSError) as exc:
-            raise CloudError(f"La subida de {path.name} se cortó: {getattr(exc, 'reason', exc)}") from None
+            raise CloudError(tr("La subida de {name} se cortó: {error}", name=path.name,
+                                error=net_reason(exc))) from None
         finally:
             reader.close()
 
@@ -241,7 +268,7 @@ class CloudClient:
         data = json.loads(json_path.read_text(encoding="utf-8"))
         stem = json_path.stem
         say = progress or (lambda _t, _f: None)
-        say("Preparando…", 0.0)
+        say(tr("Preparando…"), 0.0)
         files, temp = local_files(json_path, data)
         try:
             meta = {k: {"size": p.stat().st_size} for k, p in files.items()}
@@ -260,13 +287,14 @@ class CloudClient:
             def on_bytes(n):
                 nonlocal done
                 done += n
-                say(f"Subiendo… {done / 1e6:.0f} de {total / 1e6:.0f} MB", min(0.99, done / total))
+                say(tr("Subiendo… {done:.0f} de {total:.0f} MB", done=done / 1e6, total=total / 1e6),
+                    min(0.99, done / total))
 
             for kind, target in res["uploads"].items():
                 self._put(target, files[kind], on_bytes)
-            say("Comprobando…", 0.99)
+            say(tr("Comprobando…"), 0.99)
             out = self._request("POST", f"/api/v1/sessions/{res['id']}/complete", {})
-            say("Subida", 1.0)
+            say(tr("Subida."), 1.0)
             return out
         finally:
             if temp is not None:
@@ -313,8 +341,8 @@ def local_files(json_path: Path, data: dict) -> tuple[dict[str, Path], Path | No
             temp = _wav_to_flac(a)
             files["audio"] = temp
         else:
-            raise CloudError(f"El audio está en {ext}, con pérdida: la nube solo admite FLAC o WAV "
-                             "(sin pérdida). Cambia audio.format a \"flac\" para las próximas sesiones.")
+            raise CloudError(tr("El audio está en {ext}, con pérdida: la nube solo admite FLAC o WAV (sin "
+                                "pérdida). Cambia audio.format a \"flac\" para las próximas sesiones.", ext=ext))
     p = safe(audio.get("peaks_file"))
     if p is not None:
         files["peaks"] = p
@@ -328,7 +356,7 @@ def _wav_to_flac(path: Path) -> Path:
     try:
         import soundfile as sf
     except ImportError as exc:
-        raise CloudError("Para subir audio WAV hace falta «soundfile» (pip install -e .[audio])") from exc
+        raise CloudError(tr("Para subir audio WAV hace falta «soundfile» (pip install -e .[audio])")) from exc
     fd, tmp = tempfile.mkstemp(suffix=".flac")
     os.close(fd)
     with sf.SoundFile(str(path)) as src, sf.SoundFile(tmp, "w", samplerate=src.samplerate,
@@ -347,16 +375,25 @@ def client_for(cfg, creds: Credentials | None = None) -> CloudClient:
     creds = creds or credentials_for(cfg)
     url = creds.url or cfg.cloud.url
     if not url:
-        raise CloudError("Configura la dirección del servidor (cloud.url) o entra con «cloud login --url …»")
+        raise CloudError(tr("Configura la dirección del servidor (cloud.url) o entra con «cloud login --url …»"))
     if not creds.token:
-        raise CloudError("No has iniciado sesión en la nube")
+        raise CloudError(tr("No has iniciado sesión en la nube"))
     return CloudClient(url, creds.token, language=getattr(cfg.ui, "language", "es"))
 
 
 def upload_session(cfg, json_path: str | Path, progress=None) -> dict:
     """Sube una sesión con las credenciales guardadas y recuerda que ya está en la nube."""
-    creds = credentials_for(cfg)
-    out = client_for(cfg, creds).upload(json_path, progress)
+    out = client_for(cfg).upload(json_path, progress)
+    creds = credentials_for(cfg)            # se vuelven a leer: la subida puede durar minutos
     creds.uploaded[Path(json_path).stem] = out["id"]
     creds.save()
     return out
+
+
+def refresh_uploaded(cfg) -> dict[str, str]:
+    """Pregunta a la nube qué sesiones hay: las que se borraron en la web se pueden volver a subir."""
+    rows = client_for(cfg).sessions()
+    creds = credentials_for(cfg)
+    creds.uploaded = {str(r["stem"]): str(r["id"]) for r in rows}
+    creds.save()
+    return creds.uploaded

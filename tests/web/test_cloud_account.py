@@ -107,6 +107,18 @@ def test_remember_and_forget(tmp_path):
     assert c3.token is None and c3.last_check is None and c3.device_id == c.device_id
 
 
+def test_uploads_belong_to_the_account_that_made_them(tmp_path):
+    c = creds(tmp_path)
+    c.email, c.uploaded = "ana@example.com", {"session-1": "a1"}
+    account.remember_login(c, "https://mixreplay.example", "leo@example.com", "t")
+    assert Credentials.load(c.path).uploaded == {}                    # la de Ana no está en la nube de Leo
+    c.uploaded["session-2"] = "l2"
+    account.remember_login(c, "https://mixreplay.example", "Ana@example.com", "t")
+    assert Credentials.load(c.path).uploaded == {"session-1": "a1"}
+    account.remember_login(c, "https://mixreplay.example", "ana@example.com", "t")     # la misma cuenta
+    assert Credentials.load(c.path).uploaded == {"session-1": "a1"}
+
+
 # --- Calibrar Rekordbox: cualquier usuario con sesión ---------------------------------
 
 def test_can_calibrate_rules(tmp_path):

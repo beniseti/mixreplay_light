@@ -417,14 +417,14 @@ def test_engine_status_explains_why_nothing_is_sent():
     eng, sent = make_engine()
     eng.enabled = False
     eng.update(snap(0, [deck(1, fader=1.0, track="A", pos=0)]))
-    assert "desactivadas" in eng.status
+    assert "apagadas" in eng.status
     eng.enabled = True
     eng.update(snap(0, [deck(1, fader=0.0, track="A", pos=0), deck(2, fader=0.0, track="B")]))
-    assert "faders" in eng.status
+    assert "No suena" in eng.status
     eng.update(snap(0.1, [deck(1, fader=0.0, track="A", pos=0), deck(2, fader=1.0, track="B", pos=0)]))
     assert "preparando" in eng.status                      # el tema B no tiene archivo
     play(eng, 1.0, 2.0, pos0=0.0)
-    assert "próximo: Chorus → strobe" in eng.status
+    assert "próximo: Chorus → Estroboscopio" in eng.status
 
 
 def test_old_show_files_are_regenerated_keeping_manual(library, tmp_path):
@@ -730,7 +730,7 @@ def test_udp_sender_broadcasts_when_board_not_found():
     tx = UdpSender(["auto", "rkbx-luces.local", "192.168.4.1"], 4210, resolver=lambda h, p: None,
                    background=False, discoverer=lambda p: [], broadcasts=lambda: ["127.255.255.255"])
     assert ("127.255.255.255", 4210) in tx.targets and ("192.168.4.1", 4210) in tx.targets
-    assert tx.missing_boards() == [0] and "difusión" in tx.describe()
+    assert tx.missing_boards() == [0] and "a toda la red" in tx.describe() and "Buscando" in tx.summary()
     assert tx.send(LightCommand("flash", {})) is True
     # encontrada: ya sin difusión
     from rkbx_lights.discovery import BoardInfo
@@ -1457,3 +1457,19 @@ def test_effects_leave_on_time():
         run_at(delay, lambda: (late.append(time.perf_counter() - t0 - delay), done.set()))
         assert done.wait(1)
     assert min(late) > -0.002 and statistics.median(late) < 0.004
+
+
+def test_effect_and_part_names_are_readable_in_both_languages():
+    from rkbx_lights.catalog import effect_name, event_name
+    from rkbx_lights.i18n_en import EN as LIGHTS_EN
+    from rkbx_practice.ui.i18n import EN, set_language
+    for k, v in LIGHTS_EN.items():
+        EN.setdefault(k, v)
+    assert (event_name("Subida (Up) · carga (sigue)"), effect_name("rise")) == ("Subida", "Cierre")
+    assert event_name("Minidrop (Drop medio (Chorus))") == "Minidrop"
+    assert event_name("Mi golpe (final)") == "Mi golpe (final)"             # lo escrito a mano no se toca
+    try:
+        set_language("en")
+        assert (event_name("Drop fuerte (Chorus) · riff"), effect_name("rise")) == ("Hard drop", "Closing in")
+    finally:
+        set_language("es")

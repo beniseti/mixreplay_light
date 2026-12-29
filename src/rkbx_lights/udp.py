@@ -26,6 +26,7 @@ import threading
 import time
 
 from .commands import LightCommand
+from rkbx_practice.ui.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -214,13 +215,31 @@ class UdpSender:
                     if _is_ip(h):
                         parts.append(f"{h}:{self.port}")
                     else:
-                        parts.append(f"{h}={ip}:{self.port}" if ip else f"{h} (buscando…)")
+                        parts.append(f"{h}={ip}:{self.port}" if ip else tr("{host} (buscando…)", host=h))
                 groups.append(", ".join(parts))
             extra = ", ".join(f"{h}:{p}" for h, p in self._extra)
         text = " | ".join(g for g in groups if g)
         if self.broadcast_fallback and self.missing_boards():
-            text += (" | " if text else "") + "placa no encontrada: difusión a toda la red"
+            text += (" | " if text else "") + tr("no se encuentra el controlador: se envía a toda la red")
         return f"{text}, {extra}" if text and extra else (text or extra)
+
+    def summary(self) -> str:
+        """Lo mismo que `describe`, para quien solo quiere saber si las luces reciben algo."""
+        missing = self.missing_boards()
+        with self._lock:
+            total = len(self.groups)
+            found = sorted({ip for g in self.groups if self._group_found(g) for h in g if (ip := self._resolved.get(h))})
+            simulator = bool(self._extra)
+        if found and not missing:
+            text = (tr("Controlador conectado: {ip}", ip=found[0]) if len(found) == 1 else
+                    tr("{n} controladores conectados", n=len(found)))
+        elif found:
+            text = tr("{n} de {total} controladores conectados; se busca el resto", n=total - len(missing), total=total)
+        elif total and not missing:                     # direcciones puestas a mano: no se sabe si contestan
+            text = tr("Se envía a la dirección configurada")
+        else:
+            text = tr("Buscando el controlador en la red…")
+        return text + (" · " + tr("y al simulador") if simulator else "")
 
     def add_target(self, host: str, port: int) -> None:
         with self._lock:

@@ -172,6 +172,8 @@ class PracticeController:
             self.audio = AudioRecorder(self.cfg.audio, program=self.audio_program)
             self.audio.start(directory / f"{stem}{extension(self.cfg.audio.format)}")
 
+    not_saved = ""                 # por qué no se guardó la última grabación
+
     def stop_recording(self):
         pending = self.poller.flush_pipeline() if self.poller else []
         audio_info, ended_at = None, None
@@ -183,6 +185,7 @@ class PracticeController:
         self.audio = None
         if self.cfg.history.require_audio and not (audio_info or {}).get("file"):
             # Pedido del usuario: sin audio no se guarda la sesión.
+            self.not_saved = (audio_info or {}).get("error") or ""      # la ventana dice por qué
             self.recorder.discard()
             return None
         return self.recorder.stop(pending, audio=audio_info, ended_at=ended_at)

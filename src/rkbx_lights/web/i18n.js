@@ -7,6 +7,35 @@
 let LANG = "es";
 
 export const EN = {
+  // simulador (simulator.html)
+  "Simulador de luces": "Lights simulator",
+  "Conectando…": "Connecting…",
+  "Conectado": "Connected",
+  "Sin conexión: ¿está abierta la app?": "No connection: is the app open?",
+  "Efecto": "Effect",
+  "De fondo": "Background",
+  "Probar efectos": "Try effects",
+  "Comandos recibidos": "Commands received",
+  "Enviar": "Send",
+  "1 comando": "1 command",
+  "{n} comandos": "{n} commands",
+  "1 tira": "1 strip",
+  "1 parte": "1 part",
+  "{n} partes": "{n} parts",
+  "luces": "lights",
+  "no llegó a las luces": "didn't reach the lights",
+  "también se envían a las luces": "they are sent to the lights too",
+  "solo aquí: para que lleguen a las luces, abre el simulador desde la app": "only here: to send them to the lights, open the simulator from the app",
+  "apagado": "off",
+  "color": "colour",
+  "pulso": "pulse",
+  "respiración": "breathe",
+  "alterno": "alternate",
+  "persecución": "chase",
+  "ola": "wave",
+  "destellos": "twinkle",
+  "melodía": "melody",
+  "golpes": "kicks",
   // común
   "Escenario": "Stage",
   "Mis tiras": "My strips",
@@ -14,6 +43,9 @@ export const EN = {
   "Cancelar": "Cancel",
   "Cerrar": "Close",
   "Guardado": "Saved",
+  "La app está cerrada: ábrela y vuelve a abrir esta página desde ella.": "The app is closed: open it and open this page from it again.",
+  "No hay conexión con el servidor. Comprueba tu internet y prueba otra vez.": "Can't reach the server. Check your connection and try again.",
+  "El servidor no contesta (error {n}). Prueba dentro de un momento.": "The server isn't responding (error {n}). Try again in a moment.",
   "Guardado. Las luces no han respondido (¿están encendidas y en la misma Wi-Fi?); se les enviará al activar «Luces».":
     "Saved. The lights didn't respond (are they on and on the same Wi-Fi?); it will be sent when you switch “Lights” on.",
   "Guardado. Como has cambiado pines o el número de tiras, las luces se reinician un momento para usarlos.":
@@ -367,6 +399,21 @@ export function t(key, params = {}) {
 export function boardName(name) {
   const [, base, n] = /^(.*?)( \d+)?$/.exec(name || "");
   return t(base) + (n || "");
+}
+
+/** Petición al servidor (en el PC, a la app). Si no llega o contesta con un error, el motivo en palabras y `status`. */
+export async function ask(url, opts) {
+  let r;
+  try { r = await fetch(url, opts); }
+  catch (e) {
+    if (e.name === "AbortError") throw e;
+    throw new Error(["127.0.0.1", "localhost"].includes(location.hostname) ? t("La app está cerrada: ábrela y vuelve a abrir esta página desde ella.")
+      : t("No hay conexión con el servidor. Comprueba tu internet y prueba otra vez."));
+  }
+  if (r.ok) return r;
+  const d = await r.json().catch(() => null);
+  throw Object.assign(new Error((d && (d.error || d.detail)) || t("El servidor no contesta (error {n}). Prueba dentro de un momento.", { n: r.status })),
+    { status: r.status });
 }
 
 export function applyI18n(root = document) {

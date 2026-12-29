@@ -86,7 +86,7 @@ def caption(v: StepVisual | None) -> str:
                 "PRIMER tema": tr("el PRIMER tema")}.get(v.label, v.label)
         return tr("Deck {n} ← {what}", n=n, what=what)
     if v.kind == "play":
-        return tr("Deck {n}: ▶ unos segundos y luego ⏸", n=n)
+        return tr("Deck {n}: play unos segundos y luego pausa", n=n)
     if v.kind == "master":
         return tr("Deck {n}: MASTER", n=n)
     if v.kind == "button":
@@ -101,7 +101,7 @@ def caption(v: StepVisual | None) -> str:
 
 def badges(v: StepVisual) -> list[str]:
     texts = {"zero_pitch": tr("tempo a 0 %"), "move_pitch": tr("mueve el tempo"),
-             "keep_pitch": tr("no toques el tempo"), "play": tr("▶ play y ⏸"),
+             "keep_pitch": tr("no toques el tempo"), "play": tr("play y pausa"),
              "type_bpm": tr("escribe el BPM"), "type_time": tr("escribe el tiempo"),
              "hands_off": tr("no toques el otro deck"), "mouse": tr("con el ratón"),
              "controller": tr("con la controladora")}
@@ -408,14 +408,23 @@ class StepPicture(QWidget):
         c = self._deck_box(p, QRectF(area.left(), area.top(), area.width() * 0.62, area.height()),
                            v.deck or 1, True, spin=(t * 200.0) if playing else CYCLE_S * 0.62 * 200.0)
         bx = area.right() - area.width() * 0.17
-        for k, (sym, lit) in enumerate((("CUE", False), ("▶" if playing else "⏸", True))):
+        for k, (sym, lit) in enumerate((("CUE", False), ("play" if playing else "pause", True))):
             bc = QPointF(bx, c.y() - 26 + 52 * k)
             p.setPen(QPen(_c("MASTER") if lit else _c("LINE3"), 1.5))
             p.setBrush(_c("MASTER", 70) if lit else _c("PANEL"))
             p.drawEllipse(bc, 20, 20)
-            p.setPen(_c("TEXT"))
-            p.setFont(self._font(8 if sym == "CUE" else 12, bold=True))
-            p.drawText(QRectF(bc.x() - 20, bc.y() - 20, 40, 40), Qt.AlignCenter, sym)
+            if sym == "CUE":
+                p.setPen(_c("TEXT"))
+                p.setFont(self._font(8, bold=True))
+                p.drawText(QRectF(bc.x() - 20, bc.y() - 20, 40, 40), Qt.AlignCenter, sym)
+                continue
+            p.setPen(Qt.NoPen)                       # dibujados: como texto, Windows los pinta de emoji
+            p.setBrush(_c("TEXT"))
+            if sym == "play":
+                p.drawPolygon(QPolygonF([bc + QPointF(-5, -8), bc + QPointF(9, 0), bc + QPointF(-5, 8)]))
+            else:
+                for dx in (-7, 2):
+                    p.drawRect(QRectF(bc.x() + dx, bc.y() - 7, 5, 14))
 
     def _draw_master(self, p: QPainter, area: QRectF, v: StepVisual) -> None:
         deck = QRectF(area.left() + area.width() * 0.2, area.top(), area.width() * 0.6, area.height())

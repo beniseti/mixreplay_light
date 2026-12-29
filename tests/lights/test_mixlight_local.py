@@ -278,7 +278,13 @@ def _js_dict_keys(src: str) -> set[str]:
 def test_every_page_text_has_english_translation():
     en = _js_dict_keys((WEB / "i18n.js").read_text(encoding="utf-8"))
     missing = []
-    for page in ("escenario.html", "tiras.html", "common.js", "share-stage.js"):
+    names = re.search(r"const names = \{([^}]*)\}", (WEB / "fx.js").read_text(encoding="utf-8")).group(1)      # efecto de fondo
+    assert set(re.findall(r': "([^"]+)"', names)) | {"apagado"} <= en
+    assert {k for k in re.findall(r'\bt\("((?:[^"\\]|\\.)*)"', (WEB / "i18n.js").read_text(encoding="utf-8"))} - {"Texto en español"} <= en
+    from rkbx_lights.catalog import PART_NAMES
+    editor = (WEB / "editor.js").read_text(encoding="utf-8")
+    assert not [n for n in PART_NAMES if f'"{n}": "' not in editor]
+    for page in ("escenario.html", "tiras.html", "common.js", "share-stage.js", "../simulator.html"):
         src = (WEB / page).read_text(encoding="utf-8")
         for m in re.finditer(r"<(\w+)[^>]*\sdata-i18n(?=[\s>=])(?:=\"([^\"]*)\")?[^>]*>([^<]*)<", src):
             key = (m.group(2) or m.group(3)).strip()
@@ -392,7 +398,7 @@ def test_simulator_page_in_browser(browser):
     sim.start()
     try:
         page, errors = _open(browser, sim.url)
-        page.wait_for_function("document.getElementById('layoutInfo').textContent.includes('1 tiras')")
+        page.wait_for_function("document.getElementById('layoutInfo').textContent === '1 tira · 3 partes'")
         page.locator("#tests button").first.click()
         page.wait_for_timeout(500)
         assert not errors, errors

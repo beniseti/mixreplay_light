@@ -4,7 +4,7 @@
 // ../static/ (CLAUDE.md, sección 19). En el PC la app abre la página con ?t=<token>; se guarda en
 // sessionStorage y se envía en X-Mixlight-Token en cada PUT/POST.
 
-import { setLang, t, applyI18n } from "./i18n.js";
+import { ask, setLang, t, applyI18n } from "./i18n.js";
 
 const TOKEN_KEY = "mixlight-token";
 function token() {
@@ -22,15 +22,8 @@ export async function api(path, { method = "GET", body, query } = {}) {
   const tk = token();
   if (tk) headers["X-Mixlight-Token"] = tk;
   if (body !== undefined) headers["Content-Type"] = "application/json";
-  const r = await fetch(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body),
-                               credentials: "same-origin" });
-  let data = null;
-  try { data = await r.json(); } catch (_) { data = null; }
-  if (!r.ok) {
-    const err = new Error((data && (data.error || data.detail)) || `HTTP ${r.status}`);
-    err.status = r.status;
-    throw err;
-  }
+  const r = await ask(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), credentials: "same-origin" });
+  const data = await r.json().catch(() => null);
   // la nube responde {layout, saved}; el PC, el montaje directamente
   if (path === "layout" && method === "GET" && data && data.layout) return data.layout;
   return data;

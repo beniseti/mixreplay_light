@@ -166,7 +166,7 @@ class LiveMixer(QWidget):
                        Qt.AlignRight | Qt.AlignVCenter)
         fxon = self._val(n, "fx_on")
         if fxon is True:
-            self._text(p, QRectF(r.left() + 60, r.top() + 4, 70, 16), "FX ON", 7, "#FF2BD6", True, True)
+            self._text(p, QRectF(r.left() + 60, r.top() + 4, 70, 16), "FX ON", 7, "MASTER", True, True)
         tv = self._val(n, "track_path")
         name = "✗" if tv is ERROR else ("—" if tv is MISSING else (self.deck_vals[n - 1].get("title") or track_name(tv) or tr("(vacío)")))
         self._text(p, QRectF(r.left() + pad, r.top() + 20, r.width() - 2 * pad, 16), name, 8,
@@ -258,8 +258,8 @@ class LiveMixer(QWidget):
             for k in range(1, per_unit + 1):
                 s, box = slots.get((unit, k)), QRectF(r.left() + 36 + (k - 1) * w, y, w - gap, h)
                 on = s is not None and s.on
-                p.setPen(QPen(_c("#FF2BD6" if on else "BORDER"), 1))
-                p.setBrush(_c("#FF2BD6", 70) if on else _c("BG"))
+                p.setPen(QPen(_c("MASTER" if on else "BORDER"), 1))
+                p.setBrush(_c("MASTER", 70) if on else _c("BG"))
                 p.drawRoundedRect(box, 5, 5)
                 if s is None:
                     continue
@@ -285,7 +285,7 @@ class LiveMixer(QWidget):
         else:
             p.setPen(QPen(_c("BORDER"), 1))
             on = g.get("beat_fx_on", MISSING) is True or any(self._val(n, "fx_on") is True for n in order)
-            p.setBrush(_c("#FF2BD6", 50) if on else _c("BG"))
+            p.setBrush(_c("MASTER", 50) if on else _c("BG"))
             p.drawRoundedRect(fx, 6, 6)
             parts = []
             for f in ("beat_fx_type", "beat_fx_beat"):
@@ -296,7 +296,7 @@ class LiveMixer(QWidget):
             if lv is not None:
                 parts.append(f"{lv * 100:.0f} %")
             self._text(p, fx, ("BEAT FX " + ("ON" if on else "OFF") + ("  ·  " + "  ·  ".join(parts) if parts else "")),
-                       7.5, "#FF2BD6" if on else "TEXT_DIM", True, True)
+                       7.5, "MASTER" if on else "TEXT_DIM", True, True)
         # canales
         top = fx.bottom() + 6
         xf_h = 34

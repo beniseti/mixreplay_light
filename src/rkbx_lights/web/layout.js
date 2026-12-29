@@ -6,6 +6,7 @@
 
 import { shapeLocal, shapeHeight, stageSize, CM_PER_LED, SHAPES, ledT as ledTg, segBounds } from "./fx.js";
 import { LETTERS } from "./letters.js";
+import { ask } from "./i18n.js";
 
 // Cada controlador tiene 4 salidas: una tira en cada una, que se puede dividir en partes. Los topes de todo el
 // montaje son solo lo que cabe en la memoria del ESP32 (como layout.py).
@@ -51,8 +52,7 @@ export function pickedStage(stages = EXAMPLE_STAGES) {
 }
 export async function loadStage(id) {
   const ex = EXAMPLE_STAGES.find(([k]) => k === id) || EXAMPLE_STAGES[0];
-  const r = await fetch("../static/" + ex[2]);
-  if (!r.ok) throw new Error(r.statusText);
+  const r = await ask("../static/" + ex[2]);
   const layout = fillDefaults(await r.json());
   try { sessionStorage.setItem("mixlight.stage", ex[0]); } catch (_) {}
   return layout;

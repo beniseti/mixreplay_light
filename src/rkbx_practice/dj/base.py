@@ -28,6 +28,7 @@ from ..config import AppConfig
 from ..library.anlz import BeatGrid
 from ..library.memory_library import InMemoryLibrary
 from ..library.rekordbox_db import LibraryError
+from ..ui.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -104,7 +105,7 @@ def open_sqlite_readonly(path: Path, copy: bool = True) -> tuple[sqlite3.Connect
     checkpoint puede tocar el original. Devuelve la conexión y la carpeta temporal (o None).
     """
     if not path.exists():
-        raise DjLibraryError(f"No existe {path}")
+        raise DjLibraryError(tr("No existe {path}", path=path))
     tmp: Path | None = None
     target = path
     if copy:

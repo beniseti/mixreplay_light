@@ -55,7 +55,8 @@ def main() -> int:
         raise
     except Exception as exc:  # noqa: BLE001
         logging.getLogger(__name__).exception("Error al arrancar")
-        _message_box(APP_NAME, f"No se pudo arrancar: {exc}")
+        from rkbx_practice.ui.i18n import language
+        _message_box(APP_NAME, f"{'Could not start' if language() == 'en' else 'No se pudo arrancar'}: {exc}")
         return 1
 
 

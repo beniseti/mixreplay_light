@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QApplication, QDialog, QHBoxLayout, QLabel, QMessa
 
 from .. import updates
 from ..branding import APP_NAME, APP_VERSION
-from .cloud_dialog import _Worker
+from .cloud_dialog import _Worker, uploading
 from .i18n import tr
 
 log = logging.getLogger(__name__)
@@ -95,6 +95,9 @@ class Updater(QObject):
         ctl = getattr(self.win, "ctl", None)                               # al entrar en la cuenta aún no hay
         if ctl is not None and ctl.recorder.recording:
             QMessageBox.information(self.win, APP_NAME, tr("Estás grabando. Para la grabación y actualiza después."))
+            return
+        if uploading():
+            QMessageBox.information(self.win, APP_NAME, tr("Se está subiendo una sesión a la nube. Actualiza cuando acabe."))
             return
         UpdateDialog(self.win, self.found).exec()
 

@@ -5,11 +5,13 @@ Si falta una traducción se muestra el texto en español. Con parámetros:
 `tr("Deck {deck}: tachado «{title}»", deck=1, title="…")`.
 
 El idioma se elige en el menú Idioma (`ui.language` en config.json) y se aplica al reiniciar la
-ventana. Los mensajes de diagnóstico que vienen del motor (p. ej. por qué no salen luces) siguen
-en español.
+ventana. Los mensajes que no escribe la ventana (conexión, audio, nube, resumen de una sesión) también
+pasan por `tr()`; su traducción está en i18n_messages.py y la de las luces en `rkbx_lights/i18n_en.py`.
 """
 
 from __future__ import annotations
+
+from .i18n_messages import MESSAGES
 
 LANGUAGES = {"es": "Español", "en": "English"}
 
@@ -36,8 +38,6 @@ EN: dict[str, str] = {
     "Te enviaremos un correo para confirmar la cuenta.": "We'll send you an email to confirm your account.",
     "Luces automáticas para tu programa de DJ.": "Automatic lights for your DJ software.",
     "Antes de empezar": "Before you start",
-    "Rekordbox {version} está abierto.": "Rekordbox {version} is open.",
-    "Rekordbox está cerrado. Ábrelo y espera a que cargue; esto se actualiza solo.": "Rekordbox is closed. Open it and wait for it to load; this updates by itself.",
     "Buscando la controladora en los dispositivos del PC…": "Looking for your controller in the PC's devices…",
     "No se puede comprobar la controladora en este PC: asegúrate de que está conectada por USB y encendida.": "The controller can't be checked on this PC: make sure it's connected by USB and switched on.",
     "Controladora conectada: {name}.": "Controller connected: {name}.",
@@ -78,18 +78,11 @@ EN: dict[str, str] = {
     "Detectada en tu PC: {name}": "Detected on your PC: {name}",
     "No se pudo buscar en los dispositivos del PC: elígela de la lista.": "Couldn't search the PC's devices: choose it from the list.",
     "No hay ninguna controladora conectada ahora: elígela de la lista.": "No controller is connected right now: choose it from the list.",
-    "<b>Ayúdanos a que la app funcione con tu versión de Rekordbox.</b> Tardarás unos 20 minutos y no se cambia nada de Rekordbox ni de tu biblioteca.<br><br><b>1.</b> Abre Rekordbox y conecta la controladora.<br><b>2.</b> Pulsa <b>«Empezar»</b> y haz lo que te enseña el dibujo: cargar un tema, mover un fader, girar un knob… Cuando lo hayas hecho, pulsa <b>«Hecho»</b>.<br><b>3.</b> Al terminar, pulsa <b>«Probar»</b>, mueve la controladora y mira que los valores se mueven. Al cerrar la ventana podrás enviárnoslo.":
-        "<b>Help us make the app work with your Rekordbox version.</b> It takes about 20 minutes and nothing in Rekordbox or your library is changed.<br><br><b>1.</b> Open Rekordbox and connect your controller.<br><b>2.</b> Press <b>“Start”</b> and do what the picture shows: load a track, move a fader, turn a knob… Once done, press <b>“Done”</b>.<br><b>3.</b> When it finishes, press <b>“Test”</b>, move the controller and check the values move. When you close the window you can send it to us.",
     "Modo avanzado (elegir qué calibrar y ver los detalles técnicos)": "Advanced mode (choose what to calibrate and see technical details)",
     "Ver detalles técnicos": "Show technical details",
     "Ocultar detalles técnicos": "Hide technical details",
     "Empezar": "Start",
     "Calibrador": "Calibrator",
-    "Pulsa «Empezar». Ten Rekordbox abierto y la controladora conectada.": "Press “Start”. Keep Rekordbox open and your controller connected.",
-    "Ayudar a calibrar Rekordbox": "Help calibrate Rekordbox",
-    "No encuentro Rekordbox. Ábrelo (y espera a que cargue) y vuelve a abrir esta ventana.": "I can't find Rekordbox. Open it (and wait for it to load), then reopen this window.",
-    "✓ Tu versión, Rekordbox {version}, ya funciona con la app: no hace falta calibrarla. ¡Gracias!": "✓ Your version, Rekordbox {version}, already works with the app: no need to calibrate it. Thank you!",
-    "Rekordbox {version} detectado. Esta versión todavía no está soportada: con tu ayuda lo estará para todos.": "Rekordbox {version} detected. This version isn't supported yet: with your help it will be, for everyone.",
     "%v de %m datos": "%v of %m items",
     "Enviar la calibración": "Submit calibration",
     "¿Enviar los offsets de Rekordbox {version} para revisarlos? Si están bien, se publicarán para todos los "
@@ -115,7 +108,6 @@ EN: dict[str, str] = {
         "Saved: {n} decks. Close and reopen the app to use them.",
     "Aquí se dibuja cada paso al calibrar": "Each step is drawn here while calibrating",
     # --- ventana principal y menús ---
-    "Práctica Rekordbox": "Rekordbox Practice",
     "&Archivo": "&File",
     "&Salir": "E&xit",
     "&Práctica": "&Practice",
@@ -124,8 +116,6 @@ EN: dict[str, str] = {
     "&Histórico…": "&History…",
     "&Escuchar grabaciones (navegador)": "&Listen to recordings (browser)",
     "&Ver": "&View",
-    "Módulo &Práctica": "&Practice module",
-    "Módulo &Luces": "&Lights module",
     "&Compactar": "&Compact",
     "Siempre &visible": "Always on &top",
     "&Idioma": "&Language",
@@ -170,10 +160,7 @@ EN: dict[str, str] = {
     "Cuéntanos qué no se mueve bien:": "Tell us what doesn't move correctly:",
     "Práctica": "Practice",
     "Listo": "Ready",
-    "Idioma": "Language",
     "Acerca de": "About",
-    "Asistente de práctica para Rekordbox: sesiones, grabación de mezclas y luces.":
-        "Practice assistant for Rekordbox: sessions, mix recording and lights.",
     "● Buscando {software}…": "● Looking for {software}…",
     "{software}{version} — {mode}": "{software}{version} — {mode}",
     " · offsets de {other}, de prueba": " · trial offsets from {other}",
@@ -186,13 +173,13 @@ EN: dict[str, str] = {
     "subida de semitono (+7)": "semitone up (+7)",
     # --- módulo práctica ---
     "Generar sesión": "Generate session",
-    " % BPM": " % BPM",
+    " % BPM": "% BPM",
     "Estricto": "Strict",
     "Moderado": "Moderate",
     "Relajado": "Relaxed",
     "Genera una sesión para empezar": "Generate a session to start",
     "¡Sesión completada!": "Session completed!",
-    "🃏 COMODÍN (fuera de orden, compatible)": "🃏 WILDCARD (out of order, compatible)",
+    "Comodín (fuera de orden, compatible)": "Wildcard (out of order, compatible)",
     "Siguiente": "Next",
     "Tema": "Track",
     "BPM": "BPM",
@@ -202,14 +189,18 @@ EN: dict[str, str] = {
         "Green: loaded (click to un-strike) · Yellow: next · Orange: wildcard · Red: you skipped it",
     "Fader de canal": "Channel fader",
     "Nueva sesión": "New session",
-    "⚙ Cambiar sesión": "⚙ Change session",
-    "No se ha guardado la sesión: no se grabó audio": "The session was not saved: no audio was recorded",
-    "🗑 Borrar": "🗑 Delete",
-    "⏭ Saltar": "⏭ Skip",
+    "Cambiar sesión": "Change session",
+    "No se ha guardado la sesión: {error}": "The session was not saved: {error}",
+    "no se grabó audio": "no audio was recorded",
+    "No se pudo empezar a grabar: {error}": "Couldn't start recording: {error}",
+    "No se pudo guardar la sesión: {error}\n\nEl audio, si se grabó, está en {path}":
+        "Couldn't save the session: {error}\n\nThe audio, if it was recorded, is in {path}",
+    "Borrar": "Delete",
+    "Saltar": "Skip",
     "Nombre de la sesión": "Session name",
     "¿Cómo quieres llamar a esta sesión?": "What do you want to call this session?",
-    "✏ Renombrar": "✏ Rename",
-    "📤 Compartir…": "📤 Share…",
+    "Renombrar": "Rename",
+    "Compartir…": "Share…",
     "Resumen en vídeo para redes, publicar en SoundCloud o Mixcloud y compartir en Instagram, Facebook o X": "Highlights video for social media, publish on SoundCloud or Mixcloud and share on Instagram, Facebook or X",
     "<b>Resumen en vídeo</b> de 30 o 60 segundos con lo más intenso de tus temas, para historias y redes. Sale montado solo y lo puedes retocar en el navegador.": "<b>Highlights video</b>: 30 or 60 seconds with the most intense parts of your tracks, for stories and social media. It is put together automatically and you can adjust it in the browser.",
     "Crear resumen": "Create highlights",
@@ -223,11 +214,11 @@ EN: dict[str, str] = {
     "Descripción copiada. Arrastra el archivo de audio a la página y pega la descripción (Ctrl+V).": "Description copied. Drag the audio file onto the page and paste the description (Ctrl+V).",
     "Instagram no deja compartir desde fuera de su app: el texto con el enlace está copiado, pégalo en tu publicación o historia.": "Instagram does not allow sharing from outside its app: the text with the link is copied, paste it into your post or story.",
     "Subiendo la sesión a la nube…": "Uploading the session to the cloud…",
-    "✓ Sesión subida a la nube": "✓ Session uploaded to the cloud",
+    "Sesión subida a la nube": "Session uploaded to the cloud",
     "Abrir en la web": "Open on the web",
     "No se pudo subir a la nube": "Could not upload to the cloud",
     "Salta la canción sugerida (queda en rojo) y sugiere la siguiente": "Skips the suggested track (it turns red) and suggests the next one",
-    "📋 Copiar tracklist": "📋 Copy tracklist",
+    "Copiar tracklist": "Copy tracklist",
     "Copia la lista de temas con sus tiempos, lista para pegar en Mixcloud o SoundCloud junto con el archivo de audio": "Copies the track list with timestamps, ready to paste into Mixcloud or SoundCloud along with the audio file",
     "Borra de este PC las sesiones elegidas (datos y audio). Ctrl o Mayús + clic para elegir varias": "Deletes the selected sessions from this PC (data and audio). Ctrl or Shift + click to select several",
     "Esta sesión no tiene temas identificados.": "This session has no identified tracks.",
@@ -237,12 +228,11 @@ EN: dict[str, str] = {
     "¿Borrar esta sesión y su audio de este PC? No se puede deshacer.\n\n{name}": "Delete this session and its audio from this PC? This cannot be undone.\n\n{name}",
     "Se perderá el tachado de la sesión actual. ¿Continuar?":
         "The struck tracks of the current session will be lost. Continue?",
-    "{n} tema(s) sin analizar (sin BPM o tonalidad) excluidos: {names}":
-        "{n} unanalysed track(s) (no BPM or key) excluded: {names}",
+    "Sin BPM o tonalidad, falta analizarlos en tu programa de DJ ({n}): {names}.": "No BPM or key, they still need analysing in your DJ software ({n}): {names}.",
     "Destachado: {title}": "Un-struck: {title}",
-    "Deck {deck}: tachado «{title}»": "Deck {deck}: struck «{title}»",
+    "Deck {deck}: tachado «{title}»": "Deck {deck}: struck “{title}”",
     "Deck {deck}: «{title}» no está en la sesión (no se tacha)":
-        "Deck {deck}: «{title}» is not in the session (not struck)",
+        "Deck {deck}: “{title}” is not in the session (not struck)",
     "Deck {deck}: tema no encontrado en la biblioteca ({path})": "Deck {deck}: track not found in the library ({path})",
     "Transición {a}→{b} ({s:.1f} s)": "Transition {a}→{b} ({s:.1f} s)",
     "Fader cuts en deck {deck}: {n}": "Fader cuts on deck {deck}: {n}",
@@ -272,16 +262,14 @@ EN: dict[str, str] = {
     " (silencio)": " (silence)",
     "Temas {tracks} · transiciones {tr} · cuts {cuts} · bass swaps {swaps} · {audio}":
         "Tracks {tracks} · transitions {tr} · cuts {cuts} · bass swaps {swaps} · {audio}",
-    "Compactar": "Compact",
-    "Ampliar": "Expand",
     # --- histórico ---
     "Histórico de sesiones": "Session history",
-    "🎧 Escuchar en el navegador": "🎧 Listen in the browser",
+    "Escuchar en el navegador": "Listen in the browser",
     "Abre la página de revisión: forma de onda de la sesión con transiciones, fader cuts y bass swaps; clic para escuchar desde ese punto":
         "Opens the review page: session waveform with transitions, fader cuts and bass swaps; click to listen from that point",
     "{path} (ilegible)": "{path} (unreadable)",
     "Todavía no hay sesiones grabadas.\n\nPulsa «Iniciar grabación» para grabar una.":
-        "No recorded sessions yet.\n\nPress «Start recording» to record one.",
+        "No recorded sessions yet.\n\nPress “Start recording” to record one.",
     "Revisión": "Review",
     "No se pudo abrir la página de revisión: {error}": "Could not open the review page: {error}",
     "No se pudo leer la sesión: {error}": "Could not read the session: {error}",
@@ -289,39 +277,28 @@ EN: dict[str, str] = {
     # --- editor de efectos ---
     "Cerrar": "Close",
     # --- mis tiras ---
-    "Añade tus tiras (hasta 8) y dile cuántas luces tiene cada una y en cuántas partes la quieres dividir. Cada parte de color puede tener su propio efecto. Toca una parte para verla encenderse.":
-        "Add your strips (up to 8) and set how many lights each one has and how many parts you want to split it into. Each coloured part can have its own effect. Tap a part to see it light up.",
-    "Máximo {n} tiras": "Maximum {n} strips",
     # Diseñador de escenario
-    "Mayús al arrastrar = encajar cada 10 cm.": "Shift while dragging = snap every 10 cm.",
-    "También con la rueda del ratón (Mayús = de 5 en 5)": "Also with the mouse wheel (Shift = 5° steps)",
     # Formas y varias placas
-    "Dónde está en la red": "Where it is on the network",
-    "Forma": "Shape",
     "Recta": "Straight",
     "Arco": "Arc",
     "Círculo": "Circle",
-    "Esquina en L": "L corner",
-    "Rectángulo": "Rectangle",
-    "Mayús al arrastrar = encajar cada 10 cm. Ctrl+clic = elegir varias (tiras y placas) para moverlas o alinearlas juntas.":
-        "Shift while dragging = snap every 10 cm. Ctrl+click = select several (strips and boards) "
-        "to move or align them together.",
     # --- duración máxima y nube ---
     "Grabación parada sola: duración máxima de {h:g} h": "Recording stopped automatically: maximum length of {h:g} h",
     " · se para en {m} min": " · stops in {m} min",
 
     "Cuenta en la &nube…": "&Cloud account…",
-    "☁ Subir a la nube": "☁ Upload to the cloud",
     "Sube la sesión elegida (audio sin pérdida y marcas) a tu cuenta para revisarla en cualquier navegador o compartirla con un enlace":
         "Uploads the selected session (lossless audio and markers) to your account to review it in any browser or share it with a link",
     "Preparando…": "Preparing…",
     "Ya estaba en la nube.": "It was already in the cloud.",
     "Subida.": "Uploaded.",
+    "dj@ejemplo.com": "dj@example.com",
+    "Lo que sale con «—» no se lee en tu versión. Sin los EQ no se marcan los bass swaps.":
+        "Anything showing “—” isn't read in your version. Without the EQs, bass swaps aren't marked.",
     "Revisar en la web": "Review on the web",
     "No se pudo subir: {error}": "Could not upload: {error}",
     "No se subió a la nube: no has iniciado sesión (Archivo → Cuenta en la nube…)":
         "Not uploaded to the cloud: you are not signed in (File → Cloud account…)",
-    "Nube: {text}": "Cloud: {text}",
     "Sesión subida a la nube: {url}": "Session uploaded to the cloud: {url}",
     "No se pudo subir a la nube: {error}": "Could not upload to the cloud: {error}",
     "Ya se está subiendo otra sesión; sube esta desde el Histórico.":
@@ -332,9 +309,8 @@ EN: dict[str, str] = {
     "Subir cada sesión al parar la grabación": "Upload each session when recording stops",
     "Entrar": "Sign in",
     "Salir de la cuenta": "Sign out",
-    "🌐 Abrir mi cuenta": "🌐 Open my account",
+    "Abrir mi cuenta": "Open my account",
     "Plan, sesiones en la nube, enlaces para compartir y pagos": "Plan, cloud sessions, share links and payments",
-    "Entrar con otra cuenta": "Sign in with another account",
     "Conectado como {email} · plan {plan} · {used} de {max} sesiones · hasta {h:g} h cada una":
         "Signed in as {email} · {plan} plan · {used} of {max} sessions · up to {h:g} h each",
     "Tienes más sesiones de las que permite tu plan: no puedes subir más.":
@@ -352,7 +328,6 @@ EN: dict[str, str] = {
     "Cabina (como la web)": "Booth (like the website)",
     # --- menú Opciones: calibrar Rekordbox (los mensajes del asistente siguen en español) ---
     "&Opciones": "&Options",
-    "&Calibrar Rekordbox…": "&Calibrate Rekordbox…",
     "&Calibrar o probar el programa de DJ…": "&Calibrate or test the DJ software…",
     "No hace falta calibrar {program}: la app lee sus controles por su nombre. Pulsa «Probar» para ver todo lo que lee.":
         "{program} doesn't need calibrating: the app reads its controls by name. Press “Test” to see everything it reads.",
@@ -375,7 +350,11 @@ EN: dict[str, str] = {
     'Programa de DJ que se calibra': 'DJ program being calibrated',
     'Pulsa «Empezar calibración». Ten {program} abierto y la controladora conectada.': 'Press “Start calibration”. Keep {program} open and the controller connected.',
     'Pulsa «Empezar». Ten {program} abierto y la controladora conectada.': 'Press “Start”. Keep {program} open and your controller connected.',
-    'Si tu versión de {program} no tiene offsets, la app no puede ver qué pasa en los decks. Este asistente los busca: te pedirá acciones (cargar un tema, mover un fader…) y leerá la memoria de {program} para encontrarlos. Solo lee: nunca cambia nada de {program}.': "If your {program} version has no offsets, the app cannot see what is happening on the decks. This wizard finds them: it will ask you to do things (load a track, move a fader…) and read {program}'s memory to locate them. It only reads: it never changes anything in {program}.",
+    "La app suele leer {program} sin calibrar: pulsa «Probar» para ver qué recibe. Si falta algo, este asistente lo busca: te "
+    "pedirá acciones (cargar un tema, mover un fader…) y leerá la memoria de {program}. Solo lee: nunca cambia nada de {program}.":
+        "The app usually reads {program} without calibrating: press “Test” to see what it gets. If something is missing, this "
+        "wizard looks for it: it will ask you to do things (load a track, move a fader…) and read {program}'s memory. It only "
+        "reads: it never changes anything in {program}.",
     'Una dirección encontrada puede dejar de valer cuando {program} se cierra y se vuelve a abrir. Tras guardar, cierra y abre {program} y pulsa aquí: repetirás unas pocas acciones y solo se conservarán las direcciones que siguen funcionando. Repítelo tras otro reinicio para más seguridad.': 'An address that was found may stop working once {program} is closed and opened again. After saving, close and reopen {program} and press here: you will repeat a few actions and only the addresses that still work will be kept. Repeat it after another restart to be safer.',
     '{program} está cerrado. Ábrelo y espera a que cargue; esto se actualiza solo.': '{program} is closed. Open it and wait for it to load; this updates by itself.',
     '{program} no está abierto (o no se puede leer su memoria). Ábrelo y pulsa «Buscar de nuevo».': '{program} is not open (or its memory cannot be read). Open it and press “Search again”.',
@@ -385,24 +364,11 @@ EN: dict[str, str] = {
     '✓ Tu versión, {program} {version}, ya funciona con la app: no hace falta calibrarla. ¡Gracias!': '✓ Your version, {program} {version}, already works with the app: no need to calibrate it. Thank you!',
     "Mira qué lee la app de tu programa de DJ y calibra lo que falte en tu versión":
         "See what the app reads from your DJ software and calibrate what's missing in your version",
-    "Calibrar Rekordbox": "Calibrate Rekordbox",
-    "La calibración solo funciona en Windows, con Rekordbox abierto.":
-        "Calibration only works on Windows, with Rekordbox open.",
     "sí": "yes",
     "no": "no",
-    "Si tu versión de Rekordbox no tiene offsets, la app no puede ver qué pasa en los decks. Este "
-    "asistente los busca: te pedirá acciones (cargar un tema, mover un fader…) y leerá la memoria de "
-    "Rekordbox para encontrarlos. Solo lee: nunca cambia nada de Rekordbox.":
-        "If your Rekordbox version has no offsets, the app cannot see what is happening on the decks. "
-        "This wizard finds them: it will ask you to do things (load a track, move a fader…) and read "
-        "Rekordbox's memory to locate them. It only reads: it never changes anything in Rekordbox.",
     "Buscar de nuevo": "Search again",
     "Qué calibrar": "What to calibrate",
-    "Lo básico (tema cargado, BPM, posición, faders, EQ)":
-        "The basics (loaded track, BPM, position, faders, EQ)",
-    "TRIM y efectos (Beat FX, Color FX)": "TRIM and effects (Beat FX, Colour FX)",
     "Crossfader": "Crossfader",
-    "Decks:": "Decks:",
     "Deck {n}": "Deck {n}",
     "Pulsa «Empezar calibración». Ten Rekordbox abierto y la controladora conectada.":
         "Press “Start calibration”. Keep Rekordbox open and the controller connected.",
@@ -410,13 +376,6 @@ EN: dict[str, str] = {
     "Aceptar": "OK",
     "Hecho": "Done",
     "Empezar calibración": "Start calibration",
-    "Comprobar tras reiniciar Rekordbox": "Check after restarting Rekordbox",
-    "Una dirección encontrada puede dejar de valer cuando Rekordbox se cierra y se vuelve a abrir. "
-    "Tras guardar, cierra y abre Rekordbox y pulsa aquí: repetirás unas pocas acciones y solo se "
-    "conservarán las direcciones que siguen funcionando. Repítelo tras otro reinicio para más seguridad.":
-        "An address that was found may stop working once Rekordbox is closed and opened again. After "
-        "saving, close and reopen Rekordbox and press here: you will repeat a few actions and only the "
-        "addresses that still work will be kept. Repeat it after another restart to be safer.",
     "Probar": "Test",
     "Mesa": "Mixer",
     "Tabla": "Table",
@@ -437,27 +396,12 @@ EN: dict[str, str] = {
     "Prueba terminada.": "Test finished.",
     "Guardado en {path}. La detección en vivo se reconecta para usarlo.":
         "Saved to {path}. Live detection reconnects to use it.",
-    "Guardado. Para más seguridad: cierra y abre Rekordbox y pulsa «Comprobar tras reiniciar Rekordbox».":
-        "Saved. To be safer: close and reopen Rekordbox and press “Check after restarting Rekordbox”.",
     "Falta una dependencia para calibrar ({name}). Instálala con: pip install numpy pymem":
         "A dependency needed for calibration is missing ({name}). Install it with: pip install numpy pymem",
-    "Rekordbox no está abierto (o no se puede leer su memoria). Ábrelo y pulsa «Buscar de nuevo».":
-        "Rekordbox is not open (or its memory cannot be read). Open it and press “Search again”.",
-    "No se pudo leer la versión de Rekordbox.": "Could not read the Rekordbox version.",
-    "No se pudo abrir Rekordbox: {error}": "Could not open Rekordbox: {error}",
-    "Elige qué calibrar y al menos un deck.": "Choose what to calibrate and at least one deck.",
     "La calibración está en curso. ¿Cancelarla y cerrar?": "Calibration is in progress. Cancel it and close?",
-    "Hay una calibración sin guardar. ¿Cerrar y descartarla?":
-        "There is an unsaved calibration. Close and discard it?",
-    "Terminado. Pulsa «Probar» para ver si los valores se mueven y «Guardar» para usarlo.":
-        "Finished. Press “Test” to see whether the values move and “Save” to use it.",
-    "Terminado, pero no hay nada que guardar.": "Finished, but there is nothing to save.",
-    "Cancelado. No se ha guardado nada.": "Cancelled. Nothing has been saved.",
     "Error en la calibración: {error}": "Calibration error: {error}",
     "Archivo de offsets no válido: {error}": "Invalid offsets file: {error}",
     "Error leyendo: {error}": "Read error: {error}",
-    "No se pudo guardar: {error}": "Could not save: {error}",
-    "Rekordbox {version} detectado.": "Rekordbox {version} detected.",
     "Ya hay offsets para esta versión: lo que calibres se añadirá o sustituirá.":
         "There are already offsets for this version: whatever you calibrate will be added or replaced.",
     "Esta versión no tiene tabla propia: la app busca los datos por su nombre. Pulsa «Probar» para verlos y calibra solo "
@@ -550,7 +494,7 @@ EN: dict[str, str] = {
         "You will sign out on this PC and go back to the sign-in screen.",
     "La grabación en curso se parará y se guardará.": "The current recording will be stopped and saved.",
     "Salir de la &cuenta…": "Sign &out…",
-    "⚠ Sin conexión": "⚠ Offline",
+    "Sin conexión": "Offline",
     "No se pudo comprobar la cuenta ({error}). Puedes seguir usando la app sin conexión {days} días más.":
         "The account could not be checked ({error}). You can keep using the app offline for {days} more days.",
     "Sin conexión: la cuenta no se pudo comprobar; la app funciona igual.":
@@ -594,44 +538,15 @@ EN: dict[str, str] = {
     "EQ medios (MID)": "EQ mid (MID)",
     "EQ graves (LOW)": "EQ low (LOW)",
     # Calibración: temas fijos y dibujo de cada paso
-    "Los temas deben tener BPM distintos (al menos 1 BPM de diferencia).":
-        "The tracks must have different BPMs (at least 1 BPM apart).",
-    "Elige entre 2 y 3 temas.": "Choose 2 or 3 tracks.",
-    "{name} no tiene BPM (analízalo en Rekordbox).": "{name} has no BPM (analyse it in Rekordbox).",
-    "Temas de calibración": "Calibration tracks",
-    "Elige 2 o 3 temas ya analizados, con BPM fijo y distintos entre sí (al menos 1 BPM de diferencia). "
-    "Tenlos a mano, por ejemplo en una playlist: el asistente te dirá cuál cargar en cada paso y no "
-    "tendrás que escribir el BPM.":
-        "Choose 2 or 3 analysed tracks with a fixed BPM, each with a different BPM (at least 1 BPM apart). "
-        "Keep them handy, for example in a playlist: the assistant will tell you which one to load at each "
-        "step and you won't need to type the BPM.",
-    "Buscar por título o artista…": "Search by title or artist…",
-    "Algún tema no tiene ruta de análisis: la ruta del tema se calibrará como siempre.":
-        "A track has no analysis path: the track path will be calibrated the usual way.",
-    "Título": "Title",
-    "Artista": "Artist",
-    "Elegidos: {list}": "Chosen: {list}",
-    "Aún no has elegido ningún tema.": "You haven't chosen any tracks yet.",
-    "Como mucho {n} temas: quita uno antes.": "{n} tracks at most: remove one first.",
-    "Elegir temas…": "Choose tracks…",
-    "Se usan {list}. El asistente te dirá cuál cargar en cada paso y no tendrás que escribir el BPM.":
-        "Using {list}. The assistant will tell you which one to load at each step and you won't need to "
-        "type the BPM.",
-    "Sin temas fijos: el asistente te pedirá cargar temas cualesquiera y escribir su BPM. Elige 2 o 3 "
-    "temas con BPM distintos para no tener que escribirlo.":
-        "No fixed tracks: the assistant will ask you to load any tracks and type their BPM. Choose 2 or 3 "
-        "tracks with different BPMs so you don't have to type it.",
-    "Abre la calibración desde la ventana principal, con la biblioteca cargada, para elegir los temas.":
-        "Open calibration from the main window, with the library loaded, to choose the tracks.",
     "{knob} del deck {n}: {pos}": "{knob} deck {n}: {pos}",
     "Tempo del deck {n}: 0 %": "Deck {n} tempo: 0 %",
     "Deck {n} ← {what}": "Deck {n} ← {what}",
-    "Deck {n}: ▶ unos segundos y luego ⏸": "Deck {n}: ▶ for a few seconds, then ⏸",
+    "Deck {n}: play unos segundos y luego pausa": "Deck {n}: play for a few seconds, then pause",
     "Deck {n}: MASTER": "Deck {n}: MASTER",
     "tempo a 0 %": "tempo at 0 %",
     "mueve el tempo": "move the tempo",
     "no toques el tempo": "don't touch the tempo",
-    "▶ play y ⏸": "▶ play and ⏸",
+    "play y pausa": "play and pause",
     "escribe el BPM": "type the BPM",
     "escribe el tiempo": "type the time",
     "no toques el otro deck": "don't touch the other deck",
@@ -660,7 +575,13 @@ EN: dict[str, str] = {
     "en el centro": "in the centre",
     "a la derecha (B)": "to the right (B)",
     "a la izquierda (A)": "to the left (A)",
+    "en la nube": "in the cloud",
+    "1 transición": "1 transition",
+    "{n} transiciones": "{n} transitions",
+    "1 tema se queda fuera: su BPM se aleja más de un {pct} %.": "1 track is left out: its BPM is more than {pct}% away.",
+    "{n} temas se quedan fuera: su BPM se aleja más de un {pct} %.": "{n} tracks are left out: their BPM is more than {pct}% away.",
 }
+EN.update(MESSAGES)
 
 
 def set_language(lang: str | None) -> None:

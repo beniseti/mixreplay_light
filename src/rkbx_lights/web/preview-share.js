@@ -2,16 +2,16 @@
 // Es el mismo enlace público de «Mi cuenta»: lo abre cualquiera, sin cuenta ni contraseña, hasta que su dueño
 // deje de compartir. Con ?luces=1 se llega directamente a la sesión con sus luces, en el escenario elegido.
 
+import { ask } from "./i18n.js";
+
 const $ = (id) => document.getElementById(id);
 
 export function setupLink({ t, session, stage, title }) {
   const dlg = $("linkDlg"), known = new Map();          // sesión → enlace que tiene, o null
   async function api(method) {
     const id = session();
-    const r = await fetch(`/api/v1/sessions/${id}/share`, { method, credentials: "same-origin", headers: { "X-Requested-With": "rkbx" } });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.error || r.statusText);
-    known.set(id, d.share);
+    const r = await ask(`/api/v1/sessions/${id}/share`, { method, credentials: "same-origin", headers: { "X-Requested-With": "rkbx" } });
+    known.set(id, (await r.json()).share);
   }
   const load = () => api("GET"), create = () => api("POST");
   function url() {

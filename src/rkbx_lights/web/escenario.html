@@ -74,6 +74,13 @@
     #view { height: 60vh; height: 60dvh; }
     aside { border-left: 0; }
     .bar .sep, .bar .grow { display: none; }
+    /* filas que se desplazan de lado: apiladas tapaban la sala entera */
+    .bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 6px 16px; }
+    .bar::-webkit-scrollbar { display: none; }
+    .bar > *, .bar .row > * { flex: none; }
+    .bar .row { flex-wrap: nowrap; }
+    #share { order: -1; }                                     /* lo principal, a la vista */
+    .ml-head p.only-cloud { display: none; }
     .ml-foot { position: static; }
   }
 </style>

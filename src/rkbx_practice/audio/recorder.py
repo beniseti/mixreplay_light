@@ -29,6 +29,7 @@ from pathlib import Path
 
 from ..config import AudioConfig
 from .capture import AudioUnavailable, open_source, open_writer
+from ..ui.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -112,7 +113,7 @@ class AudioRecorder:
         if self._thread is not None:
             self._thread.join(timeout_s)
             if self._thread.is_alive():
-                self.error = self.error or "la captura no respondió al parar"
+                self.error = self.error or tr("la captura no respondió al parar")
         return self.info()
 
     def _open_source(self):
@@ -145,7 +146,7 @@ class AudioRecorder:
             "skipped_leading_s": round(self.skipped_frames / self.cfg.sample_rate, 3),
             "peaks_file": peaks_file,
             "peaks_per_s": self.cfg.peaks_per_s,
-            "error": self.error or (None if self.frames else "no sonó nada mientras se grababa"),
+            "error": self.error or (None if self.frames else tr("no sonó nada mientras se grababa")),
         }
 
     # ------------------------------------------------------------------
@@ -162,7 +163,7 @@ class AudioRecorder:
                 log.warning("Sesión sin audio: %s", exc)
                 return
             except Exception as exc:  # noqa: BLE001
-                self.error = f"no se pudo empezar a grabar audio: {exc}"
+                self.error = tr("no se pudo empezar a grabar audio: {error}", error=exc)
                 log.exception("Sesión sin audio")
                 return
             finally:
@@ -174,7 +175,7 @@ class AudioRecorder:
                 self._flush_pending(writer)        # parada a mano: se conserva el final
             self._pending, self._pending_frames = [], 0
         except Exception as exc:  # noqa: BLE001
-            self.error = f"la grabación de audio se cortó: {exc}"
+            self.error = tr("la grabación de audio se cortó: {error}", error=exc)
             log.exception("Grabación de audio cortada")
         finally:
             for obj in (writer, source):

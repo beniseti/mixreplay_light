@@ -5,12 +5,12 @@ from __future__ import annotations
 import logging
 
 from .config import ensure_config
+from rkbx_practice.ui.i18n import tr
 
 log = logging.getLogger(__name__)
 
 ID = "lights"
 NAME = "Luces"
-ICON = "💡"
 
 
 def setup(cfg) -> None:
@@ -83,15 +83,15 @@ class LightsExtension:
             return
         if not req.live_allowed:
             # Sin posición o fader (o sin offsets) no se sigue el directo: acceso limitado.
-            lights.engine.status = req.message or "Esperando al programa de DJ…"
+            lights.engine.status = req.message or tr("Esperando al programa de DJ…")
             if mic:
-                lights.engine.status += " Las placas con micrófono siguen la música que oyen."
+                lights.engine.status += tr(" Las placas con micrófono siguen la música que oyen.")
             return
         try:
             lights.engine.update(snap)
         except Exception as exc:  # noqa: BLE001  (las luces nunca deben parar el bucle)
             log.exception("Error en el motor de luces")
-            lights.engine.status = f"Error en el motor de luces: {exc!r} (ver consola)"
+            lights.engine.status = tr("Error en el motor de luces: {error}", error=repr(exc))
 
     def on_live_start(self) -> None:
         if self.ctl.cfg.lights.enabled:

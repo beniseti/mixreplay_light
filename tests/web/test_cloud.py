@@ -141,7 +141,7 @@ def test_pages_render(env):
     assert c.get("/static/../app.py").status_code == 404
     assert "Términos de uso" in c.get("/terminos").text and "BORRADOR" not in c.get("/terminos").text
     r = c.get("/r/")
-    assert r.status_code == 200 and 'fetch("api/sessions")' in r.text and "noindex" in r.text
+    assert r.status_code == 200 and 'ask("api/sessions")' in r.text and "noindex" in r.text
 
 
 def test_web_icon(env):
@@ -313,7 +313,7 @@ def test_shared_session_is_public(share_env):
     assert share_link(c, sid)["url"] == link["url"]                      # un solo enlace por sesión
     anyone = TestClient(app)                                              # sin cuenta, contraseña ni cookies
     r = anyone.get(url)
-    assert r.status_code == 200 and 'fetch("api/sessions")' in r.text
+    assert r.status_code == 200 and 'ask("api/sessions")' in r.text
     assert 'property="og:title"' in r.text and f'content="{link["url"]}"' in r.text       # al pegarlo en una red
     assert r.headers["x-robots-tag"].startswith("noindex")
     assert "Disallow: /s/" not in anyone.get("/robots.txt").text           # si no, las redes no leen el título
@@ -631,7 +631,7 @@ def test_public_demo(env):
     assert c.get("/api/v1/sessions").json()["sessions"][0]["is_demo"]
     guest = TestClient(app)
     page = guest.get("/demo/")
-    assert page.status_code == 200 and "noindex" in page.text and 'fetch("api/sessions")' in page.text
+    assert page.status_code == 200 and "noindex" in page.text and 'ask("api/sessions")' in page.text
     assert guest.get("/api/v1/demo").json()["available"]
     assert guest.get("/demo/api/sessions").json()[0]["id"] == sid
     assert guest.get(f"/demo/api/session/{sid}").json()["mixer_file"] == "mixer"

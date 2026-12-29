@@ -1,11 +1,10 @@
 # PCB de las luces (para encargar)
 
-La misma electrónica que la placa de puntos que ya funciona ([placa_luces.md](placa_luces.md)), pero en una PCB de verdad
+La misma electrónica que la placa de puntos que ya funciona ([sus planos](placa_luces.md)), pero en una PCB de verdad
 de **90 × 70 mm**, 2 caras, para encargarla a JLCPCB, PCBWay o similar. Solo hay que soldar los componentes en su sitio.
 
 - **Archivo para el fabricante:** [`pcb/mixreplay_luces_gerbers.zip`](pcb/mixreplay_luces_gerbers.zip)
 - Vista de la cara de arriba: [`pcb/pcb_luces_top.png`](pcb/pcb_luces_top.png) · cara de abajo: [`pcb/pcb_luces_bottom.png`](pcb/pcb_luces_bottom.png)
-- Se genera con `python docs/luces/src/pcb_luces.py` (comprueba separaciones y que todo el GND quede unido antes de escribir los archivos).
 
 ![Cara de arriba](pcb/pcb_luces_top.png)
 

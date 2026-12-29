@@ -33,7 +33,7 @@
   button.primary { background: var(--text); color: var(--bg); border-color: var(--text); font-weight: 500;
                    min-width: 92px; }
   button.primary:hover { background: #FFFFFF; }
-  #sessions:empty { display: none; }
+  #sessions:empty, #sessions[hidden] { display: none; }
   #info { color: var(--muted); }
   main { padding: 12px 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 12px; }
@@ -57,7 +57,7 @@
   td.t { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
   .tag { font-size: 11px; padding: 1px 6px; border-radius: 10px; white-space: nowrap; }
   .ok { color: var(--cut-ok); } .bad { color: var(--cut-bad); }
-  #empty, #noaudio { color: var(--muted); padding: 24px; text-align: center; }
+  #empty, #noaudio { color: var(--muted); padding: 14px 24px; text-align: center; }
   .hint { color: var(--muted); font-size: 12px; }
   .warn { color: #E2A336; }
   /* Reproductores y mesa (booth.js): lo que está activo ahora, en una línea de alto fijo, y debajo el equipo */
@@ -146,6 +146,7 @@
     #player { overflow-y: auto; height: 100%; padding: 10px; display: flex; flex-direction: column; } #player > * { flex: none; }
     #listCard { position: static; max-height: none; height: 100%; grid-row: 1; }
     main > #empty { grid-row: 1; grid-column: 1 / -1; }
+    main:has(> #empty:not([hidden])) { grid-template-rows: auto minmax(0, 1fr); } #empty:not([hidden]) ~ * { grid-row: 2; }
     #overview { height: max(clamp(36px, 6vh, 84px), var(--lanes, 1) * 14px); }
     #detail { height: max(clamp(64px, 13vh, 190px), var(--lanes, 1) * 30px + 15px); }
     #mixer { margin-top: 8px; flex: 1 1 0; min-height: 300px; padding: 4px 10px 8px; display: flex; flex-direction: column; }
@@ -216,7 +217,7 @@
 </head>
 <body>
 <header>
-  <h1>Sesiones grabadas</h1>
+  <h1 id="heading">Sesiones grabadas</h1>
   <select id="sessions" aria-label="Sesión"></select>
   <button id="sumOpen" hidden title="Vídeo de 30 o 60 segundos con lo más intenso de cada tema">Crear resumen</button>
   <a id="lights" hidden style="color:var(--accent)">Ver con luces</a>
@@ -319,6 +320,7 @@
 // URLs relativas: la misma página sirve en el PC (/) y en la nube (/r/ y /s/<enlace>/).
 const $ = (id) => document.getElementById(id);
 const audio = $("audio");
+const LOCAL = ["127.0.0.1", "localhost"].includes(location.hostname);      // la página del PC, que la sirve la app
 const PUBLIC = /\/(s|demo)\//.test(location.pathname);      // enlace compartido o demo: quien mira no es el DJ
 const WANT_SUMMARY = new URLSearchParams(location.search).has("resumen");
 const PREROLL = {transition: 6, cut: 3, swap: 4, load: 1, loop: 3, beatfx: 3, colorfx: 3, padfx: 3, jump: 3, button: 3, note: 3};
@@ -369,6 +371,7 @@ const name = (o) => o ? ([o.artist, o.title].filter(Boolean).join(" – ") || o.
 const hasAudio = () => !!(S && S.audio && S.audio.file && !audio.error && audio.src);
 const now = () => hasAudio() ? audio.currentTime : fakeTime;
 // Números con coma decimal en español («7,5 s») y punto en inglés
+const LOCALE = () => document.documentElement.lang === "en" ? "en-GB" : "es-ES";
 const DEC = () => document.documentElement.lang === "en" ? "." : ",";
 const PC = () => document.documentElement.lang === "en" ? "%" : " %";
 const num1 = (v) => v == null || !isFinite(v) ? "–" : Number(v).toFixed(1).replace(".", DEC());
@@ -416,33 +419,50 @@ const spansAt = (kind, t) => events.filter((e) => e.kind === kind && e.t <= t &&
 const SUMS = new Set();  // sesiones propias con audio: se les puede hacer el resumen
 let LOADED = null;       // id de la sesión que ya está cargada del todo
 const LIGHTS = {};      // en la web, las sesiones propias que se pueden ver con luces en Mixlight
+// Petición al servidor o, en el PC, a la app; si no llega, el motivo en palabras
+async function ask(path, opt) {
+  let r;
+  try { r = await fetch(path, opt); }
+  catch (e) {
+    if (e.name === "AbortError") throw e;
+    throw new Error(LOCAL ? "La app está cerrada: ábrela y vuelve a abrir esta página desde ella." : "No hay conexión con el servidor. Comprueba tu internet y prueba otra vez.");
+  }
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `El servidor no contesta (error ${r.status}). Prueba dentro de un momento.`);
+  return r;
+}
 async function loadList() {
-  const res = await fetch("api/sessions");
-  if (!res.ok) throw new Error(((await res.json().catch(() => ({}))).error) || res.status);
+  const res = await ask("api/sessions");
   const list = await res.json();
   const sel = $("sessions");
   sel.innerHTML = "";
   for (const s of list) { if (s.lights_url) LIGHTS[s.id] = s.lights_url; if (s.can_summary) SUMS.add(s.id); if (s.notes) NOTED.add(s.id); }
-  if (!list.length) { $("empty").hidden = false; return; }
+  if (!list.length) {
+    $("empty").hidden = false;
+    if (!LOCAL) $("empty").textContent = "Todavía no hay ninguna sesión en la nube. Graba una con la app y súbela al parar.";
+    return;
+  }
   for (const s of list) {
-    const o = document.createElement("option");
+    const o = document.createElement("option"), d = new Date(s.started_at || NaN);
     o.value = s.id;
-    const d = (s.started_at || "").slice(0, 16).replace("T", " ");
-    o.textContent = `${d} · ${s.name || s.source || "—"} · ${s.transitions} trans.` +
-      (s.has_audio ? ` · ${fmt(s.duration_s)}` : " · sin audio");
+    const when = isNaN(d) ? "" : " · " + d.toLocaleString(LOCALE(),
+      {day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"});
+    o.textContent = (s.name || s.source || "—") + when + (s.has_audio ? ` · ${fmt(s.duration_s)}` : " · sin audio");
     sel.appendChild(o);
   }
   const want = new URLSearchParams(location.search).get("s");
   if (want && list.some((s) => s.id === want)) sel.value = want;
+  if (list.length === 1) {                 // un enlace, la demo o una entrega: no hay nada que elegir
+    $("heading").textContent = sel.options[0].textContent; sel.hidden = true;
+  }
   await loadSession(sel.value);
+  if (want && want !== sel.value) { $("empty").hidden = false; $("empty").textContent = "La sesión de ese enlace ya no existe. Aquí tienes otra."; }
 }
 
 async function loadSession(id) {
   LOADED = null; $("sumOpen").hidden = true;
   NOTES = []; noteAt = null; $("noteBox").hidden = true; $("noteText").value = $("noteMsg").textContent = "";
-  const res = await fetch(`api/session/${encodeURIComponent(id)}`);
-  if (!res.ok) throw new Error(((await res.json().catch(() => ({}))).error) || res.status);
-  S = await res.json();
+  const res = await ask(`api/session/${encodeURIComponent(id)}`);
+  S = await res.json(); $("empty").hidden = true;
   history.replaceState(null, "", `?s=${encodeURIComponent(id)}`);
   $("lights").hidden = !LIGHTS[id]; if (LIGHTS[id]) $("lights").href = LIGHTS[id];
   const a = S.audio || {};
@@ -470,8 +490,9 @@ async function loadSession(id) {
   buildEvents();
   const count = (kind) => events.filter((e) => e.kind === kind).length;      // de los efectos, los que se oyeron
   OPENING = openingTrack();
-  $("info").textContent = `${many(songCount(), "tema", "temas")} · ${many(S.transitions.length, "transición", "transiciones")} · ` +
-    `${many(S.fader_cuts.length, "ráfaga de cortes", "ráfagas de cortes")} · ${many(S.bass_swaps.length, "bass swap", "bass swaps")}` +
+  $("info").textContent = `${many(songCount(), "tema", "temas")} · ${many(S.transitions.length, "transición", "transiciones")}` +
+    (S.fader_cuts.length ? ` · ${many(S.fader_cuts.length, "ráfaga de cortes", "ráfagas de cortes")}` : "") +
+    (S.bass_swaps.length ? ` · ${many(S.bass_swaps.length, "bass swap", "bass swaps")}` : "") +
     ((S.loops || []).length ? ` · ${many(S.loops.length, "loop", "loops")}` : "") +
     (count("beatfx") ? ` · ${count("beatfx")} Beat FX` : "") +
     (count("colorfx") ? ` · ${count("colorfx")} Color FX` : "") +
@@ -683,10 +704,8 @@ function buildEvents() {
 let NOTES = [], noteAt = null;
 const NOTED = new Set();      // sesiones en las que se pueden escribir
 async function notesApi(method, path, body) {
-  const r = await fetch(`api/notes/${path}`, {method, headers: {"X-Requested-With": "rkbx", "Content-Type": "application/json"}, body: body && JSON.stringify(body)});
-  const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d.error || r.status);
-  return d;
+  const r = await ask(`api/notes/${path}`, {method, headers: {"X-Requested-With": "rkbx", "Content-Type": "application/json"}, body: body && JSON.stringify(body)});
+  return r.json();
 }
 function showNotes(list) { NOTES = list; $("lg-note").hidden = !NOTES.length; buildEvents(); renderList(); draw(); }
 async function saveNotes(method, path, body) {
@@ -1361,7 +1380,8 @@ $("nextMix").onclick = () => mixJump(1);
 $("back").onclick = () => seek(now() - 10, false);
 $("fwd").onclick = () => seek(now() + 10, false);
 $("play").onclick = () => { if (!hasAudio()) return; audio.paused ? audio.play() : audio.pause(); };
-$("sessions").onchange = (e) => loadSession(e.target.value);
+const notLoaded = (e) => { $("empty").hidden = false; $("empty").textContent = "No se pudo cargar: " + dataText(e.message || String(e)); };
+$("sessions").onchange = (e) => loadSession(e.target.value).catch(notLoaded);
 for (const cb of document.querySelectorAll(".legend input")) cb.onchange = () => {
   show[cb.dataset.kind] = cb.checked; renderList(); draw();
 };
@@ -1380,7 +1400,7 @@ audio.addEventListener("loadedmetadata", () => { if (isFinite(audio.duration) &&
 for (const ev of ["play", "pause", "seeked"]) audio.addEventListener(ev, draw);
 window.addEventListener("resize", draw);
 (function tick() { if (S && hasAudio() && !audio.paused) draw(); requestAnimationFrame(tick); })();
-loadList().catch((e) => { $("empty").hidden = false; $("empty").textContent = "No se pudo cargar: " + dataText(e.message || String(e)); });
+loadList().catch(notLoaded);
 </script>
 <script type="module">
 // Resumen de la sesión en vídeo: sale montado solo y aquí se retoca, se crea y se comparte.
@@ -1406,15 +1426,14 @@ function readSession() {
   map = songsOf({duration, mix: MIX, peaks, peaksPerS, at: mixInterp, track: trackOnDeck, pos: deckPosAt, audible, marks});
   mapOf = LOADED; parts.clear();
   const d = new Date(S.started_at);
-  INFO.name = S.name || S.source || (isNaN(d) ? "" : d.toLocaleDateString(document.documentElement.lang, {day: "numeric", month: "long", year: "numeric"}));
+  INFO.name = S.name || S.source || (isNaN(d) ? "" : d.toLocaleDateString(LOCALE(), {day: "numeric", month: "long", year: "numeric"}));
 }
 
 function load(from, len) {                            // audio de un trozo, a 48 kHz
   const key = `${from.toFixed(2)}+${len.toFixed(2)}`;
   if (!parts.has(key)) {
     const p = (async () => {
-      const r = await fetch(`clip/${encodeURIComponent(LOADED)}?start=${from.toFixed(3)}&length=${len.toFixed(3)}`);
-      if (!r.ok) throw new Error(dataText((await r.json().catch(() => ({}))).error) || r.status);
+      const r = await ask(`clip/${encodeURIComponent(LOADED)}?start=${from.toFixed(3)}&length=${len.toFixed(3)}`);
       return new OfflineAudioContext(2, 1, RATE).decodeAudioData(await r.arrayBuffer());
     })();
     parts.set(key, p); p.catch(() => parts.delete(key));

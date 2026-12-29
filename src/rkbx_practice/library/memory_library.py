@@ -36,6 +36,7 @@ class InMemoryLibrary:
         self.share_dir: Path | None = None
         # Programa de DJ del que sale (dj/: "rekordbox", "mixxx"…; None = JSON / demo)
         self.dj_backend: str | None = None
+        self.error = ""                # por qué está vacía: no se pudo leer la del programa de DJ
         self._roots: list[PlaylistNode] = []
         for n in nodes:
             n.children = []

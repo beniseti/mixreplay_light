@@ -35,6 +35,7 @@ from ..memory.deck_reader import ReadResult
 from ..state import ConnectionMode, ConnectionStatus, DeckState, MixerState
 from . import osc
 from .base import Capabilities, DjBackend, DjLibraryError, documents_dir, env_path
+from ..ui.i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -171,7 +172,7 @@ def vdj_databases(home: Path, roots: list[Path] | None = None, wait_s: float = 2
 def open_vdj_library(db: Path, home: Path | None = None, others: list[Path] | None = None) -> VdjLibrary:
     """Biblioteca de `db` y de los demás discos (`others`). Las listas salen de `home`."""
     if not db.exists():
-        raise DjLibraryError(f"No existe {db}")
+        raise DjLibraryError(tr("No existe {db}", db=db))
     return _build_library([db, *(others or [])], home or db.parent)
 
 
@@ -302,7 +303,7 @@ class VirtualDjSource:
                 s.bind(("127.0.0.1", self.vcfg.reply_port))
                 s.settimeout(0.5)
             except OSError as exc:
-                raise SourceError(f"No se puede escuchar el puerto {self.vcfg.reply_port} para VirtualDJ: {exc}") from exc
+                raise SourceError(tr("No se puede escuchar el puerto {reply_port} para VirtualDJ: {error}", reply_port=self.vcfg.reply_port, error=exc)) from exc
             self._sock = s
             self._stop.clear()
             self._thread = threading.Thread(target=self._listen, name="vdj-osc", daemon=True)
@@ -313,12 +314,12 @@ class VirtualDjSource:
         if self._thread is not None and not self._answers():
             self.close()
             raise SourceError(
-                f"VirtualDJ no envía datos. En VirtualDJ, Ajustes → Opciones: oscPort = {self.vcfg.osc_port} y "
-                f"oscPortBack = {self.vcfg.reply_port} (VirtualDJ pide su licencia Pro para esto: con una LE no contesta)")
+                tr("VirtualDJ no envía datos. En VirtualDJ, Ajustes → Opciones: oscPort = {osc_port} y "
+                   "oscPortBack = {reply_port} (VirtualDJ pide su licencia Pro para esto: con una LE no "
+                   "contesta)", osc_port=self.vcfg.osc_port, reply_port=self.vcfg.reply_port))
         return ConnectionStatus(
             ConnectionMode.FULL, None,
-            f"OSC con VirtualDJ ({self.vcfg.osc_host}:{self.vcfg.osc_port}, respuestas en el "
-            f"{self.vcfg.reply_port}).", software="VirtualDJ")
+            tr("OSC con VirtualDJ ({osc_host}:{osc_port}, respuestas en el {reply_port}).", osc_host=self.vcfg.osc_host, osc_port=self.vcfg.osc_port, reply_port=self.vcfg.reply_port), software="VirtualDJ")
 
     def _answers(self) -> bool:
         end = time.monotonic() + self.ANSWER_S
@@ -356,7 +357,7 @@ class VirtualDjSource:
     def read(self) -> ReadResult:
         from ..live.sources import SourceError
         if self._sock is None:
-            raise SourceError("No conectado")
+            raise SourceError(tr("No conectado"))
         now = self._clock()
         errors: list[str] = []
         # Lo que no llega por suscripción se pregunta (10 veces por segundo)
@@ -371,7 +372,7 @@ class VirtualDjSource:
                     self._send(f"/vdj/query/{script}")
         with self._lock:
             if self._last_msg is not None and now - self._last_msg > self.STALE_S:
-                errors.append("VirtualDJ ha dejado de responder por OSC (¿se ha cerrado?)")
+                errors.append(tr("VirtualDJ ha dejado de responder por OSC (¿se ha cerrado?)"))
             decks = []
             for n in range(1, self.decks + 1):
                 path = self._values.get((n, "path"))

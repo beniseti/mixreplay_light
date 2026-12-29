@@ -14,5 +14,8 @@
  "[activa JavaScript para ver el correo]": "[enable JavaScript to see the address]",
  "Los datos de esta solicitud solo se usan\n  para tramitarla (ver la <a href=\"/privacidad\">política de privacidad</a>).": "The details in this request are only used\n  to process it (see the <a href=\"/privacidad\">privacy policy</a>).",
  "\"Solicitud recibida y contenido bloqueado mientras la revisamos. Referencia: \"": "\"Request received and content blocked while we review it. Reference: \"",
- "\"Solicitud recibida; la revisaremos a mano. Referencia: \"": "\"Request received; we will review it manually. Reference: \""
+ "\"Solicitud recibida; la revisaremos a mano. Referencia: \"": "\"Request received; we will review it manually. Reference: \"",
+ ">Términos de uso</a>": ">Terms of use</a>",
+ ">Privacidad</a>": ">Privacy</a>",
+ ">Retirada de contenido</a>": ">Content removal</a>"
 }

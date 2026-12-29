@@ -42,7 +42,6 @@
  "<summary>Versiones compatibles</summary>": "<summary>Supported versions</summary>",
  "Gratis, con cuenta. Se instala por separado.": "Free, with an account. Installed separately.",
  "Mixlight lee de tu programa de DJ el tema de cada deck, su posición y el fader. Manda el deck con el fader más alto; si están iguales, el que tenga más graves, luego más agudos y luego más medios.": "Mixlight reads each deck's track, position and fader from your DJ software. The deck with the highest fader leads; if they are level, the one with more bass, then more treble, then more mids.",
- "Cuatro escenarios de ejemplo para toquetear: una discoteca, un club grande de dos plantas, una rave al aire libre y una habitación. Mueve las tiras, ponte en la cabina o en mitad de la pista. Guarda el tuyo y compártelo con un enlace.": "Four example stages to play with: a club, a big two-floor club, an outdoor rave and a bedroom. Move the strips, stand in the booth or in the middle of the floor. Save yours and share it with a link.",
  ">Ver las luces en 3D</a>": ">See the lights in 3D</a>",
  ">Probar con tu sesión</a>": ">Try it with your set</a>",
  "<h3>Con tu propia sesión</h3>": "<h3>With your own set</h3>",
@@ -83,5 +82,6 @@
  "Pista de un club con barras LED en el techo, las paredes y la cabina, en una simulación 3D": "Club dance floor with LED bars on the ceiling, the walls and the booth, in a 3D simulation",
  "<h2>¿Tienes un club? Lo instalamos en tu sala</h2>": "<h2>Got a club? We install it in your venue</h2>",
  "Medimos el local, diseñamos las luces, las montamos, las probamos y enseñamos a tu equipo a usarlas. El equipo lo compras o lo alquilas.": "We measure the venue, design the lights, install them, test them and show your staff how to use them. You can buy the equipment or rent it.",
- "Ver cómo lo hacemos": "See how we do it"
+ "Ver cómo lo hacemos": "See how we do it",
+ "Escenarios de ejemplo para toquetear: una discoteca, un club grande de dos plantas, una rave al aire libre y una habitación. Mueve las tiras, ponte en la cabina o en mitad de la pista. Guarda el tuyo y compártelo con un enlace.": "Example stages to play with: a club, a big two-floor club, an outdoor rave and a bedroom. Move the strips, stand in the booth or in the middle of the floor. Save yours and share it with a link."
 }
