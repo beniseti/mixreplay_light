@@ -21,10 +21,11 @@ from PySide6.QtGui import QAction, QActionGroup, QBrush, QColor, QFont, QKeySequ
 from PySide6.QtWidgets import (QInputDialog, QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog,
                                QDoubleSpinBox, QFrame, QGridLayout, QHBoxLayout, QHeaderView,
                                QLabel, QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
-                               QPlainTextEdit, QProgressBar, QPushButton, QSizePolicy, QSplitter, QTabWidget,
+                               QProgressBar, QPushButton, QSizePolicy, QSplitter, QTabWidget, QTextBrowser,
                                QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from . import collector, neon, pending_lessons, theme
+from .session_report import report_html
 from .i18n import LANGUAGES, language, set_language, tr
 from ..branding import APP_NAME, APP_VERSION, ICON_FILE, is_mixlight
 from ..app import PracticeController
@@ -203,15 +204,15 @@ def _locale() -> QLocale:
 
 
 class HistoryDialog(QDialog):
-    """Sesiones grabadas: lista a la izquierda, resumen a la derecha."""
+    """Sesiones grabadas: lista a la izquierda, informe a la derecha."""
 
     def __init__(self, cfg: AppConfig, parent=None, open_review=None):
         super().__init__(parent)
         self._open_review = open_review
-        from ..history import list_sessions, load_session, summarize
-        self._load, self._summarize = load_session, summarize
+        from ..history import list_sessions, load_session
+        self._load = load_session
         self.setWindowTitle(tr("Histórico de sesiones"))
-        self.resize(900, 580)
+        self.resize(1100, 720)
         lay = QVBoxLayout(self)
         if theme.is_neon():
             lay.setContentsMargins(20, 18, 20, 16)
@@ -222,17 +223,14 @@ class HistoryDialog(QDialog):
         split.setHandleWidth(12)
         self.list = QListWidget()
         self.list.setSelectionMode(QAbstractItemView.ExtendedSelection)   # borrar varias (Ctrl/Mayús)
-        self.text = QPlainTextEdit()
-        self.text.setReadOnly(True)
-        mono = QFont(theme.mono_family() if theme.is_neon() else "Consolas")
-        mono.setStyleHint(QFont.Monospace)
-        mono.setPointSizeF(9)
-        self.text.setFont(mono)
+        self.text = QTextBrowser()
+        self.text.setStyleSheet(f"QTextBrowser {{ background: {theme.BG}; color: {theme.TEXT}; padding: 14px; }}")
+        self.text.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         split.addWidget(self.list)
         split.addWidget(self.text)
         self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.list.setTextElideMode(Qt.ElideRight)
-        split.setSizes([320, 540])
+        split.setSizes([300, 780])
         lay.addWidget(split, 1)
         listen = QPushButton(tr("Escuchar en el navegador"))
         listen.setProperty("role", "primary")
@@ -482,7 +480,7 @@ class HistoryDialog(QDialog):
         if item is None:
             return
         try:
-            self.text.setPlainText(self._summarize(self._load(item.data(Qt.UserRole))))
+            self.text.setHtml(report_html(self._load(item.data(Qt.UserRole))))
         except Exception as exc:  # noqa: BLE001
             self.text.setPlainText(tr("No se pudo leer la sesión: {error}", error=exc))
 
@@ -953,8 +951,11 @@ class PracticePage(QWidget):
                         20000 if msg else 10000)
             if self.cfg.cloud.auto_upload:
                 self._auto_upload(path)
-            else:
-                self._offer_upload(path)
+            self.show_history()                 # el informe de lo que se acaba de grabar, ya en la app
+            if not self.cfg.cloud.auto_upload:
+                from ..cloud.client import credentials_for
+                if Path(path).is_file() and Path(path).stem not in credentials_for(self.cfg).uploaded:
+                    self._offer_upload(path)
         elif self.cfg.history.require_audio:
             text = tr("No se ha guardado la sesión: {error}", error=self.ctl.not_saved or tr("no se grabó audio"))
             self.status((msg + " · " if msg else "") + text, 15000)

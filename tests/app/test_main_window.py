@@ -232,3 +232,13 @@ def test_an_upload_in_progress_is_not_cut_without_asking(window, monkeypatch):
     assert new._compact and new.practice._uploader is up and new.practice.upload_card.isVisibleTo(new.practice)
     up._ok({"review_url": "https://example.com/r"})
     assert not cloud_dialog.uploading() and new.close()
+
+
+def test_history_shows_the_report(cfg):
+    mw.ensure_app(cfg)
+    deck = lambda n, title: {"deck": n, "title": title, "artist": "<X>", "camelot": "8A", "bpm": 124}  # noqa: E731
+    saved(cfg, name="Mi mezcla", transitions=[{"start": "2026-12-09T13:08:30", "duration_s": 12, "out": deck(1, "Uno"),
+                                               "in": deck(2, "Dos"), "compatibility": {"compatible": True}}])
+    dlg = mw.HistoryDialog(cfg)
+    text = dlg.text.toPlainText()
+    assert all(x in text for x in ("Mi mezcla", "Uno <X>", "Dos <X>", "compatible", "1/1"))
