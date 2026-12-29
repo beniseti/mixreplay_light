@@ -60,6 +60,8 @@ class User(Base):
     # Tiene más sesiones de las que permite su plan desde esta fecha (solo lectura; tras el
     # periodo de gracia se borran las más antiguas).
     over_limit_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Última vez que tuvo un plan de pago: desde ahí cuenta el periodo de gracia antes de caducar sus sesiones
+    paid_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     sessions: Mapped[list["CloudSession"]] = relationship(back_populates="user",
                                                           cascade="all, delete-orphan")
@@ -406,6 +408,8 @@ def _migrate(engine) -> None:
         if "marketing_at" not in cols("users"):    # las cuentas que ya existían: sin consentimiento
             conn.execute(text(f"ALTER TABLE users ADD COLUMN marketing_at {ts}"))
             conn.execute(text("ALTER TABLE users ADD COLUMN marketing_source VARCHAR(16)"))
+        if "paid_seen_at" not in cols("users"):
+            conn.execute(text(f"ALTER TABLE users ADD COLUMN paid_seen_at {ts}"))
         if "discount_id" not in cols("subscriptions"):
             conn.execute(text("ALTER TABLE subscriptions ADD COLUMN discount_id VARCHAR(64)"))
             conn.execute(text(f"ALTER TABLE subscriptions ADD COLUMN discount_until {ts}"))

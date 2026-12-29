@@ -66,5 +66,6 @@
  "Si tu profesor te ha añadido a su academia, aquí aceptas la invitación. También puedes crear una.": "If your teacher has added you to their academy, accept the invitation here. You can also create one.",
  "id=\"academyLink\">Academias<": "id=\"academyLink\">Academies<",
  ">Entras con <b id=\"email\">": ">You sign in with <b id=\"email\">",
- ">El plan que tienes gratis ya incluye más<": ">The plan you have for free already includes more<"
+ ">El plan que tienes gratis ya incluye más<": ">The plan you have for free already includes more<",
+ "Cada sesión se borra a los ${p.expires_days} días de subirla": "Each session is deleted ${p.expires_days} days after you upload it"
 }

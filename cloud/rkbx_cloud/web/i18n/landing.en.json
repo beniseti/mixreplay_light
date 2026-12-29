@@ -42,7 +42,8 @@
  "`${w} aviso${w === 1 ? \"\" : \"s\"} en toda la sesión` : \"todos los cambios suaves\"": "`${w} warning${w === 1 ? \"\" : \"s\"} across the session` : \"all changes smooth\"",
  "\"No se pudo cargar la demo\"": "\"Could not load the demo\"",
  ": \"0 €\"}<small> / mes</small>": ": \"€0\"}<small> / month</small>",
- "<li>Hasta ${hours} h por sesión</li><li>Audio sin pérdida (FLAC)</li>": "<li>Up to ${hours} h per session</li><li>Lossless audio (FLAC)</li>",
+ "<li>Hasta ${hours} h por sesión</li>": "<li>Up to ${hours} h per session</li>",
+ "<li>Audio sin pérdida (FLAC)</li>": "<li>Lossless audio (FLAC)</li>",
  "<li>Enlace público para compartir</li>": "<li>Public link for sharing</li>",
  "\"Crear cuenta gratis\" : p.available ? \"Empezar\" : \"Próximamente\"": "\"Create a free account\" : p.available ? \"Get started\" : \"Coming soon\"",
  "`Precios al mes con IVA incluido. Pago mensual, cancela cuando quieras. `": "`Monthly prices, VAT included. Billed monthly, cancel anytime. `",
@@ -157,5 +158,6 @@
  "\"Preescucha en cascos\"": "\"Headphone cueing\"",
  "`±${t} %`": "`±${t}%`",
  "Δ ${t.diff} % BPM": "Δ ${t.diff}% BPM",
- "`±${state.tol} % BPM · ": "`±${state.tol}% BPM · "
+ "`±${state.tol} % BPM · ": "`±${state.tol}% BPM · ",
+ "<li>Cada sesión se guarda ${p.expires_days} días</li>": "<li>Each session is kept for ${p.expires_days} days</li>"
 }

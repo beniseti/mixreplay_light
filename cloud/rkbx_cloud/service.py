@@ -80,12 +80,35 @@ def session_count(db: Session, user: User, now: datetime | None = None,
 def refresh_limit_state(s: Settings, db: Session, user: User, now: datetime | None = None) -> None:
     """Marca desde cuándo el usuario tiene más sesiones de las que permite su plan."""
     now = now or utcnow()
-    limit = plans(s)[effective_plan(s, user)].max_sessions
+    plan = effective_plan(s, user)
+    if plan != FREE:
+        user.paid_seen_at = now                    # al dejar de pagar, sus sesiones no caducan de golpe
+    limit = plans(s)[plan].max_sessions
     over = session_count(db, user, include_uploading=False) > limit
     if over and user.over_limit_since is None:
         user.over_limit_since = now
     elif not over:
         user.over_limit_since = None
+
+
+def expires_at(s: Settings, user: User, cs: CloudSession) -> datetime | None:
+    """En el plan gratis, cada sesión se borra ``free_expiry_days`` después de subirla (decisión del usuario,
+    29 diciembre 2026). Las que ya estaban cuentan desde ``free_expiry_since``, y quien deja un plan de pago
+    conserva las suyas al menos el periodo de gracia."""
+    if s.free_expiry_days <= 0 or effective_plan(s, user) != FREE:
+        return None
+    since = datetime.fromisoformat(s.free_expiry_since).replace(tzinfo=timezone.utc)
+    out = max(aware(cs.created_at), since) + timedelta(days=s.free_expiry_days)
+    if user.paid_seen_at is not None:
+        out = max(out, aware(user.paid_seen_at) + timedelta(days=s.grace_days))
+    return out
+
+
+def delete_account(db: Session, storage: Storage, user: User) -> None:
+    """La cuenta con todo lo suyo: sesiones, audio, enlaces, escenarios y pruebas de luces."""
+    storage.delete_prefix(f"u/{user.id}/")
+    db.delete(user)
+    db.commit()
 
 
 def account_info(s: Settings, db: Session, user: User) -> dict:
@@ -163,6 +186,7 @@ def set_profile(db: Session, user: User, data: dict) -> dict:
 
 def plans_public(s: Settings) -> list[dict]:
     return [{"key": p.key, "label": t(p.label), "max_sessions": p.max_sessions,
+             "expires_days": s.free_expiry_days if p.key == FREE else 0,
              "max_session_s": p.max_session_s, "price_eur": p.price_eur, "available": p.key == FREE or bool(p.paddle_price_id and s.paddle_env == "production")}
             for p in plans(s).values()]
 
@@ -266,14 +290,19 @@ def _session_summary(cs: CloudSession) -> dict:
             "has_lights": bool(cs.has_lights)}
 
 
-def list_sessions(db: Session, user: User) -> list[dict]:
+def list_sessions(s: Settings, db: Session, user: User) -> list[dict]:
     rows = db.scalars(select(CloudSession).where(CloudSession.user_id == user.id,
                                                  CloudSession.status == "ready")
                       .order_by(CloudSession.started_at.desc(), CloudSession.created_at.desc())).all()
     demo = set(demo_ids(db))
     shared = set(db.scalars(select(ShareLink.session_id).join(CloudSession).where(
         CloudSession.user_id == user.id, ShareLink.revoked_at.is_(None))))
-    return [_session_summary(r) | {"is_demo": r.id in demo, "shared": r.id in shared} for r in rows]
+    out = []
+    for r in rows:
+        end = None if r.id in demo or r.blocked_at is not None else expires_at(s, user, r)
+        out.append(_session_summary(r) | {"is_demo": r.id in demo, "shared": r.id in shared,
+                                          "expires_at": end.isoformat() if end else None})
+    return out
 
 
 def _find_lights(storage: Storage, cs: CloudSession) -> bool | None:
@@ -616,7 +645,7 @@ def _apply_subscription(s: Settings, db: Session, data: dict, occurred: datetime
 def cleanup(s: Settings, db: Session, storage: Storage, now: datetime | None = None) -> dict:
     """Subidas abandonadas, sesiones que sobran tras el periodo de gracia, enlaces y sesiones caducadas."""
     now = now or utcnow()
-    out = {"stale_uploads": 0, "deleted_over_limit": 0, "expired_tokens": 0, "old_links": 0}
+    out = {"stale_uploads": 0, "deleted_over_limit": 0, "deleted_expired": 0, "expired_tokens": 0, "old_links": 0}
     stale = db.scalars(select(CloudSession).where(CloudSession.status == "uploading")).all()
     for cs in stale:
         if aware(cs.created_at) < now - timedelta(hours=s.stale_upload_hours):
@@ -634,6 +663,17 @@ def cleanup(s: Settings, db: Session, storage: Storage, now: datetime | None = N
     db.flush()
     for user in db.scalars(select(User)).all():
         refresh_limit_state(s, db, user, now)
+        demo = set(demo_ids(db))
+        gone = [cs for cs in user.sessions if cs.status == "ready" and cs.id not in demo and cs.blocked_at is None
+                and (end := expires_at(s, user, cs)) is not None and end <= now]
+        for cs in gone:
+            storage.delete_prefix(f"u/{user.id}/{cs.id}/")
+            db.delete(cs)
+            out["deleted_expired"] += 1
+        if gone:
+            db.flush()
+            db.expire(user, ["sessions"])
+            refresh_limit_state(s, db, user, now)
         since = aware(user.over_limit_since)
         if since is None or since + timedelta(days=s.grace_days) > now:
             continue
@@ -641,7 +681,6 @@ def cleanup(s: Settings, db: Session, storage: Storage, now: datetime | None = N
         ready = db.scalars(select(CloudSession).where(CloudSession.user_id == user.id,
                                                       CloudSession.status == "ready")
                            .order_by(CloudSession.started_at.desc(), CloudSession.created_at.desc())).all()
-        demo = set(demo_ids(db))
         for cs in [x for x in ready if x.id not in demo][limit:]:   # se conservan las más recientes
             storage.delete_prefix(f"u/{user.id}/{cs.id}/")
             db.delete(cs)

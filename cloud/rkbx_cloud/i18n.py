@@ -440,6 +440,11 @@ EN: dict[str, str] = {
         "Thank you for calibrating Rekordbox {version}. We couldn't use it this time; write to {support} if you'd "
         "like to try again with our help.",
     "No puedes quitarte a ti mismo el permiso de administrador": "You can't remove your own administrator access",
+    "No puedes borrar tu propia cuenta desde el panel": "You can't delete your own account from the panel",
+    "El correo escrito no es el de la cuenta: no se ha borrado nada": "The email typed isn't the account's: nothing has been deleted",
+    "Tiene una suscripción activa: cancélala en Paddle antes de borrar la cuenta":
+        "It has an active subscription: cancel it in Paddle before deleting the account",
+    "Gestiona una academia activa: párala antes en Academias": "It manages an active academy: stop it under Academies first",
     "Hemos retirado una de tus sesiones": "We have removed one of your sessions",
     "Tras revisar la solicitud de retirada {ref}, hemos borrado tu sesión del {date}.\n\nDudas: {support}":
         "After reviewing removal request {ref}, we have deleted your session from {date}.\n\nQuestions: {support}",

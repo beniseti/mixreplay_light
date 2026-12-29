@@ -104,6 +104,10 @@ class Settings:
 
     # Al bajar de plan (o dejar de pagar): días en solo lectura antes de borrar lo que sobra
     grace_days: int = 60
+    # Plan gratis: las sesiones se borran a estos días de subirlas (0 = no caducan). Las subidas antes de
+    # `free_expiry_since` cuentan desde esa fecha.
+    free_expiry_days: int = 30
+    free_expiry_since: str = "2026-12-29"
 
     # Equipos con la app conectados a la vez por cuenta (decisión del usuario: 2; el navegador no cuenta)
     max_app_devices: int = 2
@@ -216,6 +220,8 @@ class Settings:
             free_max_session_s=_int("FREE_MAX_SESSION_S", d.free_max_session_s),
             max_audio_bytes=_int("MAX_AUDIO_BYTES", d.max_audio_bytes),
             grace_days=_int("GRACE_DAYS", d.grace_days),
+            free_expiry_days=_int("FREE_EXPIRY_DAYS", d.free_expiry_days),
+            free_expiry_since=os.environ.get("FREE_EXPIRY_SINCE") or d.free_expiry_since,
             audio_url_ttl_s=_int("AUDIO_URL_TTL_S", d.audio_url_ttl_s),
             max_app_devices=_int("MAX_APP_DEVICES", d.max_app_devices),
             cleanup_interval_h=_float("CLEANUP_INTERVAL_H", d.cleanup_interval_h),

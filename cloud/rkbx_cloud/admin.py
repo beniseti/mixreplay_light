@@ -13,11 +13,12 @@ from pathlib import Path
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from . import academies, compat, mixlight_clubs, service
+from . import academies, compat, mixlight_clubs, paddle, service
 from .db import AuthToken, CloudSession, DownloadClick, LightDemo, SharedStage, ShareLink, Subscription, TakedownRequest, User, aware, utcnow
 from .plans import plans as plan_table
 from .service import ServiceError
 from .settings import Settings
+from .storage import Storage
 
 PAGE_SIZE = 50
 SUBMISSION_ID = re.compile(r"^\d{8}-\d{6}-[0-9a-f]{1,8}$")
@@ -222,6 +223,27 @@ def update_user(s: Settings, db: Session, admin: User, user_id: str, data: dict)
     row = _user_row(s, db, user)
     row["last_seen"] = row["last_seen"].isoformat() if row["last_seen"] else None
     return row
+
+
+def delete_user(db: Session, storage: Storage, admin: User, user_id: str, email: str) -> dict:
+    """Borra la cuenta y todas sus sesiones. ``email``: el de la cuenta, escrito por el administrador."""
+    user = db.get(User, user_id)
+    if user is None:
+        raise ServiceError(404, "No existe")
+    if user.id == admin.id:
+        raise ServiceError(400, "No puedes borrar tu propia cuenta desde el panel")
+    if email.strip().lower() != user.email:
+        raise ServiceError(400, "El correo escrito no es el de la cuenta: no se ha borrado nada")
+    if any(x.status in paddle.ACTIVE_STATUSES and x.scheduled_change != "cancel" for x in user.subscriptions):
+        raise ServiceError(409, "Tiene una suscripción activa: cancélala en Paddle antes de borrar la cuenta")
+    found = academies.membership(db, user)
+    if found is not None and found[0].role == "owner" and academies.is_live(found[1]):
+        raise ServiceError(409, "Gestiona una academia activa: párala antes en Academias")
+    academies.close_own(db, user)
+    sessions = service.session_count(db, user)
+    address = user.email
+    service.delete_account(db, storage, user)
+    return {"ok": True, "email": address, "sessions": sessions}
 
 
 # ------------------------------------------------------------------ offsets enviados

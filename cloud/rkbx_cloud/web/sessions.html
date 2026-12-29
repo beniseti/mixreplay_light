@@ -56,6 +56,7 @@
     <button class="primary" id="record"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></svg>Grabar una nueva sesión</button>
   </div>
   <div class="use" id="use" hidden><span id="usage"></span><span class="bar"><i id="usageBar" style="width:0"></i></span><span class="warn" id="full" hidden>Tu plan está lleno.</span><a href="/cuenta" id="upgrade" hidden>Mejorar el plan</a></div>
+  <p class="hint" id="expiry" hidden>En el plan Gratis cada sesión se borra a los 30 días de subirla. Descarga antes lo que quieras conservar.</p>
   <p class="warn" id="unconfirmed" hidden>Confirma tu correo para poder subir y compartir sesiones. <a href="/cuenta">Ir a mi cuenta</a></p>
   <div class="msg" id="sessMsg" role="status"></div>
   <div id="sessions"><p class="muted">Cargando…</p></div>
@@ -128,7 +129,8 @@ function row(x) {
     x.shared ? '<span class="tag on">Compartida</span>' : "", x.is_demo ? '<span class="tag" title="Se ve en /demo">Demo pública</span>' : ""].join("");
   const meta = [ok ? d.toLocaleTimeString(LOCALE, {hour: "2-digit", minute: "2-digit"}) : "", fmtDur(x.duration_s),
     x.tracks ? `${x.tracks} ${x.tracks === 1 ? "tema" : "temas"}` : "", `${x.transitions} ${x.transitions === 1 ? "transición" : "transiciones"}`,
-    x.notes ? `${x.notes} ${x.notes === 1 ? "nota" : "notas"}` : "", x.has_audio ? "" : "sin audio"].filter(Boolean);
+    x.notes ? `${x.notes} ${x.notes === 1 ? "nota" : "notas"}` : "", x.has_audio ? "" : "sin audio",
+    x.expires_at ? `se borra el ${new Date(x.expires_at).toLocaleDateString(LOCALE, {dateStyle: "medium"})}` : ""].filter(Boolean);
   const cannot = x.blocked ? "En revisión por una solicitud de retirada" : ME.email_confirmed === false ? "Confirma tu correo para compartir" : "";
   return `<li class="ses">
     <time class="day" datetime="${esc(x.started_at || "")}"><b>${ok ? d.getDate() : "–"}</b>${ok ? esc(d.toLocaleDateString(LOCALE, {weekday: "short"})) : ""}</time>
@@ -153,6 +155,7 @@ function row(x) {
 async function loadSessions() {
   const list = (await api("GET", "/api/v1/sessions")).sessions, box = $("sessions");
   $("tip").hidden = !list.length;
+  $("expiry").hidden = !list.some((x) => x.expires_at);
   if (!list.length) {
     box.innerHTML = '<div class="card empty" style="margin-top:16px"><h2>Todavía no has subido ninguna sesión</h2><p>Graba una con la app mientras pinchas. Al parar te ofrece subirla y la tendrás aquí para escucharla y compartirla.</p><a class="btn" href="/?web=1#como-funciona">Cómo se graba y se sube</a></div>';
     return;

@@ -271,10 +271,22 @@ async function loadUsers() {
       <button data-flag="is_calibrator" data-id="${u.id}" data-val="${u.is_calibrator ? 0 : 1}" class="${u.is_calibrator ? "primary" : ""}">Calibrador</button>
       <button data-flag="is_admin" data-id="${u.id}" data-val="${u.is_admin ? 0 : 1}" class="${u.is_admin ? "primary" : ""}"${u.email === ME.email ? " disabled" : ""}>Admin</button>
       ${u.confirmed ? "" : `<button data-confirm="${u.id}">Confirmar correo</button>`}
+      <button class="danger" data-delete="${u.id}" data-email="${esc(u.email)}" data-sessions="${u.sessions}"${u.email === ME.email ? " disabled" : ""}>Borrar</button>
     </td></tr>`).join("");
+  for (const b of $("userRows").querySelectorAll("[data-delete]")) b.onclick = () => deleteUser(b.dataset.delete, b.dataset.email, b.dataset.sessions);
   for (const sel of $("userRows").querySelectorAll("[data-plan]")) sel.onchange = () => updateUser(sel.dataset.plan, {plan: sel.value});
   for (const b of $("userRows").querySelectorAll("[data-flag]")) b.onclick = () => updateUser(b.dataset.id, {[b.dataset.flag]: b.dataset.val === "1"});
   for (const b of $("userRows").querySelectorAll("[data-confirm]")) b.onclick = () => updateUser(b.dataset.confirm, {confirm: true});
+}
+
+// Dos confirmaciones: aceptar el aviso y escribir el correo de la cuenta
+async function deleteUser(id, email, sessions) {
+  if (!confirm(`¿Borrar la cuenta ${email}? Se borran también todas sus sesiones (${sessions}), su audio y sus enlaces. No se puede deshacer.`)) return;
+  const typed = prompt(`Para confirmar, escribe el correo de la cuenta: ${email}`);
+  if (typed === null) return;
+  try { await api("DELETE", `/api/v1/admin/users/${id}`, {email: typed}); say($("userMsg"), `Cuenta borrada: ${email}`, "ok"); }
+  catch (e) { say($("userMsg"), e.message, "err"); }
+  await loadUsers(); loadMetrics();
 }
 
 async function updateUser(id, body) {

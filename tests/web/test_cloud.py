@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -468,6 +468,7 @@ def test_paddle_signature():
 
 
 def test_paddle_plans_downgrade_and_grace(env):
+    env[0].free_expiry_days = 0      # aquí, solo lo que sobra del plan; la caducidad del gratis va aparte
     s, app, c = env
     register(c)
     auth = app_token(c)
@@ -1107,3 +1108,51 @@ def test_real_passwords_keep_their_cost():
     stored = real.hash_password("secreto123")
     assert stored.startswith(f"scrypt${real.SCRYPT_N}$") and security.verify_password("secreto123", stored)
     assert not security.verify_password("secreto124", stored)
+
+
+def test_free_sessions_expire_after_30_days(env):
+    """Plan gratis: la sesión se borra a los 30 días de subirla; quien deja de pagar tiene el periodo de gracia."""
+    s, app, c = env
+    s.free_expiry_since = "2000-01-01"
+    register(c)
+    auth = app_token(c)
+    assert upload(c, auth).status_code == 200
+    Session_, store = app.state.sessionmaker, app.state.storage
+    assert c.get("/api/v1/sessions", headers=auth).json()["sessions"][0]["expires_at"]
+    now = datetime.now(timezone.utc)
+    with Session_() as db:
+        assert service.cleanup(s, db, store, now + timedelta(days=29))["deleted_expired"] == 0
+        user = db.query(User).one()
+        user.plan_override = "pro"
+        db.commit()
+        assert service.cleanup(s, db, store, now + timedelta(days=31))["deleted_expired"] == 0
+        db.query(User).one().plan_override = None          # deja de pagar: 60 días más
+        db.commit()
+        assert service.cleanup(s, db, store, now + timedelta(days=80))["deleted_expired"] == 0
+        assert service.cleanup(s, db, store, now + timedelta(days=92))["deleted_expired"] == 1
+    assert c.get("/api/v1/sessions", headers=auth).json()["sessions"] == []
+
+
+def test_admin_deletes_user_with_both_confirmations(env):
+    s, app, c = env
+    register(c, "otro@example.com")
+    auth = app_token(c, "otro@example.com")
+    assert upload(c, auth).status_code == 200
+    register(c)
+    admin_auth = app_token(c)
+    with app.state.sessionmaker() as db:
+        db.query(User).filter(User.email == "dj@example.com").one().is_admin = True
+        db.commit()
+    ids = {u["email"]: u["id"] for u in c.get("/api/v1/admin/users", headers=admin_auth).json()["users"]}
+
+    def delete(uid, email, headers=admin_auth):
+        return c.request("DELETE", f"/api/v1/admin/users/{uid}", headers=headers, json={"email": email})
+
+    assert delete(ids["otro@example.com"], "mal@example.com").status_code == 400
+    assert delete(ids["dj@example.com"], "dj@example.com").status_code == 400       # la propia, no
+    assert delete(ids["dj@example.com"], "dj@example.com", auth).status_code == 403
+    res = delete(ids["otro@example.com"], "otro@example.com")
+    assert res.status_code == 200 and res.json()["sessions"] == 1
+    assert c.get("/api/v1/me", headers=auth).status_code == 401
+    with app.state.sessionmaker() as db:
+        assert db.query(CloudSession).count() == 0 and db.query(User).count() == 1

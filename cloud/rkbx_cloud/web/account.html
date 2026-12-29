@@ -150,7 +150,7 @@ function renderPlans() {
     if (BILLING && BILLING.test && !cur && p.key !== "free") action += '<div class="hint">Pago de prueba (sandbox, solo administradores)</div>';
     return `<div class="plan${cur ? " current" : ""}"><b>${esc(p.label)}</b>
       <div class="price">${fmtEur(p.price_eur)}<span class="hint"> / mes</span></div>
-      <div>${p.max_sessions} ${p.max_sessions === 1 ? "sesión" : "sesiones"} de hasta ${Math.round((p.max_session_s || PLANS.max_session_s) / 3600)} h</div>
+      <div>${p.max_sessions} ${p.max_sessions === 1 ? "sesión" : "sesiones"} de hasta ${Math.round((p.max_session_s || PLANS.max_session_s) / 3600)} h</div>${p.expires_days ? `<div class="hint">Cada sesión se borra a los ${p.expires_days} días de subirla</div>` : ""}
       <div style="margin-top:8px">${action}</div></div>`;
   }).join("");
   for (const b of document.querySelectorAll("[data-buy]")) b.onclick = () => buy(b.dataset.buy);

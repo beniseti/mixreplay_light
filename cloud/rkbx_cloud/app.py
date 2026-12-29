@@ -349,6 +349,13 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
             me = require_admin(request, db)
             return admin.update_user(s, db, me, user_id, data)
 
+    @app.delete("/api/v1/admin/users/{user_id}")
+    async def admin_user_delete(request: Request, user_id: str):
+        data = await body_json(request)
+        with Session_() as db:
+            me = require_admin(request, db)
+            return admin.delete_user(db, store, me, user_id, str(data.get("email") or ""))
+
     @app.get("/api/v1/admin/offsets")
     def admin_offsets(request: Request):
         with Session_() as db:
@@ -1018,9 +1025,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
             if active:
                 raise ServiceError(409, "Cancela antes la suscripción (Gestionar suscripción) y vuelve a intentarlo")
             academies.close_own(db, user)
-            store.delete_prefix(f"u/{user.id}/")
-            db.delete(user)
-            db.commit()
+            service.delete_account(db, store, user)
         resp = JSONResponse({"ok": True})
         resp.delete_cookie(COOKIE, path="/")
         return resp
@@ -1031,7 +1036,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
         with Session_() as db:
             user = auth(request, db)
             notes = academies.note_counts(db, user)
-            return {"sessions": [x | {"notes": notes.get(x["id"], 0)} for x in service.list_sessions(db, user)]}
+            return {"sessions": [x | {"notes": notes.get(x["id"], 0)} for x in service.list_sessions(s, db, user)]}
 
     @app.post("/api/v1/sessions")
     async def begin_upload(request: Request):

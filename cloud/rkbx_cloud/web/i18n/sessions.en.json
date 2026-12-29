@@ -61,5 +61,7 @@
  "<h2>Todavía no has subido ninguna sesión</h2><p>Graba una con la app mientras pinchas. Al parar te ofrece subirla y la tendrás aquí para escucharla y compartirla.</p>": "<h2>You have not uploaded any sessions yet</h2><p>Record one with the app while you mix. When you stop, it offers to upload it, and you will have it here to listen to and share.</p>",
  ">Cómo se graba y se sube<": ">How to record and upload one<",
  "\"Sin fecha\"": "\"No date\"",
- "`${ME.used_sessions} de ${ME.max_sessions} ${ME.max_sessions === 1 ? \"sesión\" : \"sesiones\"}`": "`${ME.used_sessions} of ${ME.max_sessions} ${ME.max_sessions === 1 ? \"session\" : \"sessions\"}`"
+ "`${ME.used_sessions} de ${ME.max_sessions} ${ME.max_sessions === 1 ? \"sesión\" : \"sesiones\"}`": "`${ME.used_sessions} of ${ME.max_sessions} ${ME.max_sessions === 1 ? \"session\" : \"sessions\"}`",
+ "`se borra el ${new Date(x.expires_at).toLocaleDateString(LOCALE, {dateStyle: \"medium\"})}`": "`deleted on ${new Date(x.expires_at).toLocaleDateString(LOCALE, {dateStyle: \"medium\"})}`",
+ "En el plan Gratis cada sesión se borra a los 30 días de subirla. Descarga antes lo que quieras conservar.": "On the free plan each session is deleted 30 days after you upload it. Download whatever you want to keep before then."
 }
