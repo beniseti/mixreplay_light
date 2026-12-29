@@ -25,26 +25,23 @@
 <main>
   <!--full-->
   <section class="hero">
-    <span class="kicker">Tienda · controladores a medida</span>
     <h1>Tu escenario, listo para encender</h1>
     <p>Cada controlador lleva su propia fuente y tiene 4 salidas, una tira en cada una. Las tiras rectas se pueden dividir en partes, cada una con su efecto. Añade los controladores que necesites; calculamos la potencia de cada fuente y el precio.</p>
   </section>
   <!--/full-->
   <!--only-->
   <section class="hero">
-    <span class="kicker">Solo los perfiles · impresos en 3D</span>
     <h1>Perfiles para tu tira LED, a medida</h1>
     <p>Elige la forma y las medidas y mira el precio. Cada perfil lleva su difusor y vale para tiras LED de hasta 12 mm de ancho. La tira, la fuente y el controlador los pones tú. ¿Lo quieres todo preparado? <a href="../tienda/">Mira las luces completas</a>.</p>
   </section>
   <!--/only-->
   <section class="print3d">
-    <span class="tag on">Impreso en 3D</span>
-    <div><b>Cada forma se imprime en 3D para tu montaje.</b>
+    <div><b>Cada forma se imprime en 3D para tu montaje</b>
       <p>Piezas de 15 cm que encajan entre sí, sin pegamento ni tornillos: rectas, curvas, esquinas y marcos. Por eso los largos van de 15 en 15 cm. Las barras de 60 cm o más llevan embellecedores en una de cada dos uniones, que tapan por detrás la junta y el cable. <a href="/mixlight/guias/montar-barras-led/">Ver cómo se montan y se cuelgan</a></p></div>
   </section>
 
   <div class="layout2">
-    <div style="display:grid;gap:18px;min-width:0">
+    <div style="display:grid;gap:16px;min-width:0">
       <section class="panel full" id="what" hidden>
         <h2>Qué quieres comprar</h2>
         <div class="choices two">
@@ -55,19 +52,19 @@
         </div>
       </section>
       <section class="panel">
-        <div class="row" style="justify-content:space-between;margin-bottom:10px">
+        <div class="row" style="justify-content:space-between;margin-bottom:12px">
           <h2>Tu montaje</h2>
           <span class="tag" id="srcTag">…</span>
         </div>
         <svg class="stage" id="stage" viewBox="0 0 400 300" role="img" aria-label="Vista desde arriba del montaje"></svg>
         <p class="muted small" id="srcHint" style="margin:8px 0"></p>
-        <p id="backRow" style="margin:0 0 10px" hidden><a class="btn" id="backLink" href="../escenario/">Seguir en el Configurador</a></p>
+        <p id="backRow" style="margin:0 0 12px" hidden><a class="btn" id="backLink" href="../escenario/">Seguir en el Configurador</a></p>
         <div id="builder" class="builder"></div>
         <div class="row">
-          <button id="addCtrl" type="button">＋ Añadir controlador</button>
+          <button id="addCtrl" type="button" data-icon="plus">Añadir controlador</button>
           <button id="exampleBtn" type="button">Usar el ejemplo</button>
         </div>
-        <details class="full" style="margin-top:10px"><summary class="small muted">Traer un montaje de Mixlight (JSON)</summary>
+        <details class="full" style="margin-top:12px"><summary class="small muted">Traer un montaje de Mixlight (JSON)</summary>
           <div class="row" style="margin-top:8px">
             <button id="pasteBtn" type="button">Pegar JSON…</button>
             <label class="btn" style="cursor:pointer">Subir archivo<input type="file" id="fileIn" accept="application/json,.json" hidden></label>
@@ -77,7 +74,7 @@
 
       <section class="panel" id="densityPanel">
         <h2>Distancia entre LEDs</h2>
-        <p class="muted small" style="margin:-4px 0 10px">Más LEDs por metro = luz más continua y más consumo.</p>
+        <p class="muted small" style="margin:-4px 0 12px">Con más LEDs por metro la luz es más continua y el consumo, mayor.</p>
         <div class="choices" id="densities"></div>
       </section>
 
@@ -106,8 +103,8 @@
       <div style="display:grid;gap:8px;margin-top:12px">
         <button class="primary only" id="copyBtn" type="button">Copiar presupuesto</button>
         <a class="btn only" id="mailBtn" href="mailto:soporte@mixreplay.com">Enviarlo por correo</a>
-        <button class="primary full" id="payBtn" type="button" disabled title="Pago próximamente">Pago próximamente</button>
         <button id="saveBtn" type="button">Guardar presupuesto</button>
+        <button class="full" id="payBtn" type="button" disabled title="Pago próximamente">Pago próximamente</button>
         <a class="btn" id="loginSave" href="/entrar" hidden>Entra con tu cuenta para guardar el presupuesto</a>
       </div>
       <p class="msg bad" id="blockMsg" hidden>No se puede guardar: un controlador pasa de lo que admite. Corrige los avisos en rojo.</p>
@@ -203,7 +200,7 @@ function stripRow(s, i) {
           : only ? "" : `<span class="tag on">Impresa en 3D</span>`}
         ${["vline", "text"].includes(s.shape) || !OPTS.mounts ? "" : `<label class="f" ${isPrinted(s) ? "" : "hidden"}>Cómo se sujeta<select data-f="mount" style="width:200px"><option value="">Sin soportes</option>${
           OPTS.mounts.map((m) => `<option value="${m.id}" ${m.id === s.mount ? "selected" : ""}>${esc(m.label)}</option>`).join("")}</select></label>`}
-        <button type="button" class="danger" data-f="del" title="Quitar" aria-label="Quitar">✕</button></div>
+        <button type="button" class="danger" data-f="del" data-icon="bin" title="Quitar" aria-label="Quitar"></button></div>
         ${partsLine(s)}${s.shape === "chain" ? `<div data-chain></div>` : ""}</div>`;
 }
 function renderBuilder() {
@@ -211,7 +208,7 @@ function renderBuilder() {
   // Solo perfiles: una lista, sin repartirlos entre controladores
   $("addCtrl").hidden = $("densityPanel").hidden = state.only_profiles;
   $("builder").innerHTML = state.only_profiles ? `<div class="ctrl">${LAYOUT.strips.map(stripRow).join("")}
-      <div class="row"><button type="button" data-addstrip="">＋ Añadir perfil</button></div></div>` : LAYOUT.controllers.map((_, c) => {
+      <div class="row"><button type="button" data-addstrip="" data-icon="plus">Añadir perfil</button></div></div>` : LAYOUT.controllers.map((_, c) => {
     const own = LAYOUT.strips.map((s, i) => [s, i]).filter(([s]) => s.controller === c);
     return `<div class="ctrl"><div class="row" style="justify-content:space-between">
         <h3>Controlador ${c + 1}</h3><span class="small muted">${own.length} de ${max} salidas ocupadas</span></div>
@@ -219,7 +216,7 @@ function renderBuilder() {
       ${OPTS.mic ? `<label class="micopt"><input type="checkbox" data-mic="${c}" ${LAYOUT.controllers[c].mic === true ? "checked" : ""}>
         <span><b>Con micrófono</b> <span class="muted">Se encaja en la placa. Las luces siguen lo que suena en la sala, sin conectarse a tu programa de DJ. <a href="${PFX}/mixlight/#microfono">Cómo funciona</a></span></span></label>` : ""}
       ${own.map(([s, i]) => stripRow(s, i)).join("")}
-      <div class="row">${own.length < max ? `<button type="button" data-addstrip="${c}">＋ Añadir tira</button>` : ""}
+      <div class="row">${own.length < max ? `<button type="button" data-addstrip="${c}" data-icon="plus">Añadir tira</button>` : ""}
         ${LAYOUT.controllers.length > 1 ? `<button type="button" class="danger" data-delctrl="${c}">Quitar controlador</button>` : ""}</div></div>`;
   }).join("");
   const redo = () => { renderBuilder(); recalc(); };
@@ -554,8 +551,8 @@ $("loginSave").onclick = () => { try { sessionStorage.setItem(KEEP, JSON.stringi
     ({PIECE_CM: P, MAX_PARTS, snap, partsOf, lengthOf, pieceOf, rectSides, cleanText, fitStrip} = FIG);
   } catch (e) { say($("layoutMsg"), e.message, "bad"); return; }
   document.querySelectorAll("a[data-pfx]").forEach((a) => { const h = a.getAttribute("href"); if (!h.startsWith("/en/")) a.href = PFX + h; });
-  $("saveBtn").hidden = !OPTS.logged_in;
-  $("loginSave").hidden = OPTS.logged_in;
+  $("saveBtn").hidden = !OPTS.logged_in; $("saveBtn").classList.toggle("primary", !ONLY);
+  $("loginSave").hidden = OPTS.logged_in; $("loginSave").classList.toggle("primary", !ONLY);
   renderOptions();
   // Lo que llega del Configurador se abre con las luces completas, que es el precio que se ve allí
   let only = ONLY || new URLSearchParams(location.search).get("solo") === "perfiles";

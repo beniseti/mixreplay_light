@@ -96,7 +96,6 @@ EN = {
     "Tu profesor ha dejado notas en «{name}». Ábrela para escucharla con ellas:\n\n{url}":
         "Your teacher has left notes on “{name}”. Open it to listen with them:\n\n{url}",
     "Sesiones de {name}": "Sessions by {name}",
-    "← Academia": "← Academy",
 }
 i18n.EN.update(EN)
 t = i18n.t
@@ -583,7 +582,7 @@ def register(app: FastAPI, auth: Callable, require_confirmed: Callable, limit: C
             m = student(db, user, member_id)
             name = m.name or db.get(User, m.user_id).email
         return review_page(request, f'<b>{escape(t("Sesiones de {name}", name=name))}</b>'
-                                    f'<a href="{i18n.url("/academia")}" style="color:#22E5FF">{t("← Academia")}</a>')
+                                    f'<a href="{i18n.url("/academia")}" style="color:#A6A6AE;text-decoration:none">{t("Academia")}</a>')
 
     # -------------------------------------------------------- revisión de un alumno (rutas relativas de review.html)
     @app.get("/academia/alumno/{member_id}/api/sessions")

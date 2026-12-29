@@ -111,7 +111,7 @@
   .whole.stack .w0 { grid-area: l; } .whole.stack .w1 { grid-area: r; } .whole.stack .desk { grid-area: m; }
   #tlBox { margin: 10px 0 8px; }
   .tlhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
-  .tlhead b { font: 700 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--cyan, #22E5FF); }
+  .tlhead b { font-size: 14px; font-weight: 600; }
   #tracklist { list-style: none; margin: 0; padding: 0; font-size: 13px; }
   #tracklist li { display: flex; gap: 10px; padding: 3px 6px; border-radius: 6px; cursor: pointer; }
   #tracklist li:hover { background: rgba(255,255,255,.06); }
@@ -270,7 +270,7 @@
       <div class="acts"><button type="submit" id="noteAdd">Anotar</button><span id="noteMsg" role="alert"></span></div>
     </form>
     <div id="tlBox" hidden>
-      <div class="tlhead"><b>Tracklist</b><button id="tlCopy" title="Copia la lista con sus tiempos para pegarla en Mixcloud o SoundCloud junto con el audio">📋 Copiar</button></div>
+      <div class="tlhead"><b>Tracklist</b><button id="tlCopy" title="Copia la lista con sus tiempos para pegarla en Mixcloud o SoundCloud junto con el audio">Copiar</button></div>
       <ol id="tracklist"></ol>
     </div>
     <table>
@@ -807,7 +807,7 @@ $("tlCopy").onclick = async () => {
   const text = TL.map((e) => `${tlTime(e.t)} ${e.name}`).join("\n") + "\n";
   try { await navigator.clipboard.writeText(text); }
   catch (_) { const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
-  const b = $("tlCopy"), old = b.textContent; b.textContent = "✓ Copiada"; setTimeout(() => b.textContent = old, 1500);
+  const b = $("tlCopy"), old = b.textContent; b.textContent = "Copiada"; setTimeout(() => b.textContent = old, 1500);
 };
 
 function currentTrack(t) {

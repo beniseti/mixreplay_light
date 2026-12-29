@@ -473,7 +473,7 @@ def register(app: FastAPI, auth: Callable, limit: Callable, body_json: Callable,
                 return RedirectResponse(i18n.url("/entrar"), status_code=303)
             title = access(db, user, lesson_id)[2].title
         return review_page(request, f'<b>{escape(t("Lección: {title}", title=title))}</b>'
-                                    f'<a href="{i18n.url("/academia")}#leccion-{escape(lesson_id)}" style="color:#22E5FF">{t("← Academia")}</a>')
+                                    f'<a href="{i18n.url("/academia")}#leccion-{escape(lesson_id)}" style="color:#A6A6AE;text-decoration:none">{t("Academia")}</a>')
 
     @app.get(page + "/api/sessions")
     def lesson_list(request: Request, lesson_id: str):

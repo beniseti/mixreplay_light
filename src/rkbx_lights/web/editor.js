@@ -424,10 +424,10 @@ function renderEvent() {
   const at = Math.max(1, Math.round(curBeat() || 1));
   if (!S.sel || S.sel.type !== "event") {
     pane.append(el("p", { class: "muted" }, t("Haz clic en un evento de la línea de tiempo para editarlo, o añade uno donde está el cursor.")),
-      el("button", { onclick: () => {
+      el("button", { "data-icon": "plus", onclick: () => {
         S.show.events.push({ beat: at, label: "", source: "manual", fx: S.brush.fx, params: { ...S.brush.params } });
         S.sel = { type: "event", i: S.show.events.length - 1 }; changed(); renderEvent();
-      } }, "＋ " + t("Añadir evento aquí") + ` (${t("Compás")} ${barOf(at)})`));
+      } }, t("Añadir evento aquí") + ` (${t("Compás")} ${barOf(at)})`));
     return;
   }
   const e = S.show.events[S.sel.i]; if (!e) { S.sel = null; return renderEvent(); }
@@ -475,13 +475,13 @@ function renderScenes() {
     for (const sc of S.show.scenes) useSel.append(el("option", { value: sc.id }, sc.name));
     pane.append(el("p", {}, el("span", { class: "pill" }, `${t("Selección")}: ${t("Compás")} ${barOf(a)} → ${barOf(b)} · ${bars % 1 ? (b - a) + " beats" : bars + " " + t("compases")}`)),
       el("div", { class: "row" },
-        el("button", { class: "primary", onclick: () => {
+        el("button", { class: "primary", "data-icon": "plus", onclick: () => {
           const len = Math.min(16, Math.max(1, b - a));
           const sc = { id: newSceneId(), name: `${t("Subescena")} ${S.show.scenes.length + 1}`, length_beats: len,
             layers: [{ name: `${t("Capa")} 1`, zones: "odd", steps: [{ at: 0, fx: "chase", params: { color: "$primary", bpm: "live" } }] },
                      { name: `${t("Capa")} 2`, zones: "even", steps: Array.from({ length: Math.ceil(len) }, (_, i) => ({ at: i, fx: "flash", params: { color: "blanco", dur_ms: 120 } })) }] };
           S.show.scenes.push(sc); addClipFor(sc.id); S.sceneEdit = sc.id; changed(); renderScenes();
-        } }, "＋ " + t("Nueva subescena con la selección")),
+        } }, t("Nueva subescena con la selección")),
         S.show.scenes.length ? el("span", { class: "row", style: "margin:0" }, useSel, el("button", { onclick: () => { addClipFor(useSel.value); S.sceneEdit = useSel.value; changed(); renderScenes(); } }, t("Usar en la selección"))) : null));
   } else pane.append(el("p", { class: "muted" }, t("Arrastra en la línea de tiempo para elegir un trozo.")));
   // trozos
@@ -494,10 +494,10 @@ function renderScenes() {
     const to = el("input", { type: "number", value: c.end, min: 2, title: t("Hasta") });
     from.addEventListener("change", () => { c.start = Math.max(1, parseInt(from.value) || 1); if (c.end <= c.start) c.end = c.start + 4; changed(); renderScenes(); });
     to.addEventListener("change", () => { c.end = Math.max(c.start + 1, parseInt(to.value) || c.start + 4); changed(); renderScenes(); });
-    ul.append(el("li", { style: S.sel && S.sel.type === "clip" && S.sel.i === i ? "background:#2a1f15" : "" },
+    ul.append(el("li", { style: S.sel && S.sel.type === "clip" && S.sel.i === i ? "background:var(--ml-amber-soft)" : "" },
       el("span", { class: "n" }, `${sc ? sc.name : c.scene} · ${t("Compás")} ${barOf(c.start)}`), from, "→", to,
       el("button", { class: "ghost", onclick: () => { seekBeat(c.start); S.sceneEdit = c.scene; S.sel = { type: "clip", i }; renderScenes(); } }, t("Editar")),
-      el("button", { class: "ghost danger", title: t("Quitar"), onclick: () => { S.show.clips.splice(i, 1); S.sel = null; changed(); renderScenes(); } }, "✕")));
+      el("button", { class: "ghost danger", "data-icon": "bin", title: t("Quitar"), "aria-label": t("Quitar"), onclick: () => { S.show.clips.splice(i, 1); S.sel = null; changed(); renderScenes(); } })));
   });
   pane.append(ul);
   // editor de la subescena elegida
@@ -546,11 +546,11 @@ function sceneEditor(sc) {
     box.append(el("div", { class: "layer" },
       el("div", { class: "row", style: "margin:0" }, lname,
         zonesInput(ly.zones, (z) => { ly.zones = z; changed(); }),
-        el("button", { class: "ghost danger", title: t("Quitar capa"), onclick: () => { sc.layers.splice(li, 1); changed(); renderScenes(); } }, "✕")),
+        el("button", { class: "ghost danger", "data-icon": "bin", title: t("Quitar capa"), "aria-label": t("Quitar capa"), onclick: () => { sc.layers.splice(li, 1); changed(); renderScenes(); } })),
       grid));
   });
   box.append(el("div", { class: "row" },
-    el("button", { onclick: () => { sc.layers.push({ name: `${t("Capa")} ${sc.layers.length + 1}`, zones: "all", steps: [] }); changed(); renderScenes(); } }, "＋ " + t("Añadir capa")),
+    el("button", { "data-icon": "plus", onclick: () => { sc.layers.push({ name: `${t("Capa")} ${sc.layers.length + 1}`, zones: "all", steps: [] }); changed(); renderScenes(); } }, t("Añadir capa")),
     el("button", { onclick: () => (S.loop ? stopLoop() : startLoop(sc)) }, S.loop ? t("Parar") : "▶ " + t("Probar en bucle")),
     el("button", { onclick: async () => {
       const others = S.library.filter((s) => s.id !== sc.id);

@@ -12,7 +12,6 @@
   [hidden] { display: none !important; }
   .wrap { max-width: calc(1600px + 2 * var(--ml-gutter)); margin: 0 auto; padding: 0 var(--ml-gutter); }
 
-  .kicker { font: 500 13px/1.4 var(--ml-font-mono); letter-spacing: 0; color: var(--ml-amber); margin: 0 0 14px; }
   h1, h2, h3 { font-family: var(--ml-font-display); letter-spacing: -.02em; margin: 0; text-wrap: balance; }
   h1 { font-size: clamp(42px, 5.2vw, 96px); line-height: 1; font-weight: 600; }
   h2 { font-size: clamp(32px, 3.4vw, 56px); line-height: 1.08; font-weight: 600; }
@@ -22,13 +21,15 @@
   .muted { color: var(--ml-muted); }
   section { padding: clamp(64px, 6vw, 112px) 0; border-top: 1px solid var(--ml-line-2); }
   section > .wrap > header { display: grid; grid-template-columns: 1fr 1.2fr; gap: 32px; align-items: end; margin-bottom: 40px; }
-  section > .wrap > header p:not(.kicker) { margin: 0; color: var(--ml-muted); font-size: 17px; max-width: 44em; }
+  section > .wrap > header p { margin: 0; color: var(--ml-muted); font-size: 17px; max-width: 44em; }
 
   /* Portada: el escenario en vivo */
   .hero { padding: clamp(40px, 4.4vw, 84px) 0; border-top: 0; }
   .hero .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: clamp(32px, 4vw, 72px); align-items: center; }
   .hero h1 em { font-style: normal; color: var(--ml-amber); }
   .cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 28px 0 14px; }
+  .hero .cta .btn-primary ~ .btn-primary { background: transparent; border-color: var(--ml-line); color: var(--ml-text); }    /* uno principal por vista */
+  .hero .cta .btn-primary ~ .btn-primary:hover { border-color: var(--ml-amber); }
   .needs { font-size: 14px; color: var(--ml-muted); }
   .rig { background: #050302; border: 1px solid var(--ml-line); border-radius: var(--ml-radius); padding: 18px; }
   .rig canvas { display: block; width: 100%; height: clamp(240px, 23vw, 440px); }
@@ -64,14 +65,13 @@
   .fx canvas { display: block; width: 100%; height: 48px; background: #050302; border-radius: 3px; }
   .fx h3 { margin: 16px 0 4px; font-size: 20px; }
   .fx p { margin: 8px 0 10px; font-size: 14px; color: var(--ml-muted); }
-  .tags { display: flex; flex-wrap: wrap; gap: 6px 12px; font: 500 11px/1 var(--ml-font-mono); letter-spacing: 0; }
-  .tags span { color: var(--ml-amber); }
-  .tags span.t2 { color: var(--ml-warm-white); }
+  .tags { display: flex; flex-wrap: wrap; gap: 8px 12px; font-size: 13px; line-height: 1; color: var(--ml-muted); }
+  .tags span.t2 { color: var(--ml-text); }
 
   /* Montaje */
   .limits { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px 16px; }
   .limits + .note { margin-bottom: 48px; }
-  .limits div b { display: block; font: 600 clamp(44px, 3.6vw, 64px)/1.1 var(--ml-font-display); letter-spacing: -.02em; color: var(--ml-amber); }
+  .limits div b { display: block; font: 600 clamp(44px, 3.6vw, 64px)/1.1 var(--ml-font-display); letter-spacing: -.02em; }
   .limits div span { font-size: 14px; color: var(--ml-muted); }
   .shapes { display: grid; grid-template-columns: repeat(var(--n, 8), minmax(0, 1fr)); gap: 16px; }    /* --n: cuántas hay, siempre en una fila */
   .shapes figure { margin: 0; text-align: center; }
@@ -96,7 +96,7 @@
 
   .clubs { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 72px); align-items: center; }
   .clubs img { display: block; width: 100%; height: auto; border-radius: 12px; }
-  .clubs p:not(.kicker) { margin: 16px 0 0; color: var(--ml-muted); font-size: 17px; max-width: 34em; }
+  .clubs p { margin: 16px 0 0; color: var(--ml-muted); font-size: 17px; max-width: 34em; }
 
   #dmx header { margin-bottom: 0; }
 
@@ -142,7 +142,6 @@
 <section class="hero">
   <div class="wrap">
     <div>
-      <p class="kicker">Luces automáticas para DJs</p>
       <h1>Las luces siguen <em>el tema</em> que pinchas</h1>
       <p class="lead">Mixlight sabe qué deck suena, en qué beat va y en qué parte del tema está según su análisis. Con eso cambia las tiras LED: una ola en la intro, tensión en la subida, apagón y golpe en el drop.</p>
       <div class="cta"><a class="btn btn-primary" href="/mixlight/vista-previa/">Ver las luces en 3D</a> <a class="btn" href="/mixlight/prueba/">Probar con tu sesión</a> {{ML_DOWNLOAD}}</div>
@@ -159,7 +158,7 @@
 <section id="como">
   <div class="wrap">
     <header>
-      <div><p class="kicker">Cómo funciona</p><h2>Del deck a la tira</h2></div>
+      <div><h2>Cómo funciona, del deck a la tira</h2></div>
       <p>No hay que programar cada tema. Las luces salen solas de lo que tu programa de DJ ya sabe del tema; si quieres, cambias las de un tema concreto en el editor.</p>
     </header>
     <div class="steps">
@@ -177,7 +176,7 @@
 <section id="efectos">
   <div class="wrap">
     <header>
-      <div><p class="kicker">Efectos</p><h2>Lo que hace cada uno</h2></div>
+      <div><h2>Qué hace cada efecto</h2></div>
       <p>Los efectos de fondo se quedan hasta el siguiente cambio; los temporales duran un momento y vuelven al fondo. Los colores de la vista previa son de ejemplo.</p>
     </header>
     <div class="fx" id="fx"></div>
@@ -187,7 +186,7 @@
 <section id="montaje">
   <div class="wrap">
     <header>
-      <div><p class="kicker">Montaje</p><h2>Tus tiras, donde estén</h2></div>
+      <div><h2>Tus tiras, donde estén</h2></div>
       <p>Cada tira se puede dividir en partes (zonas) y se coloca en un plano de la sala visto desde arriba. La ola y la persecución cruzan la sala de izquierda a derecha según esa posición.</p>
     </header>
     <div class="limits" id="limits"></div>
@@ -199,17 +198,17 @@
 <section id="editores">
   <div class="wrap">
     <header>
-      <div><p class="kicker">En el navegador</p><h2>Pruébalo</h2></div>
+      <div><h2>Pruébalo en el navegador</h2></div>
       <p>Cuatro escenarios de ejemplo para toquetear: una discoteca, un club grande de dos plantas, una rave al aire libre y una habitación. Mueve las tiras, ponte en la cabina o en mitad de la pista. Guarda el tuyo y compártelo con un enlace.</p>
     </header>
-    <div class="mods"><div id="mods"></div><a href="/mixlight/prueba/"><h3>Con tu propia sesión</h3><p>Sube la grabación de una sesión y te generamos sus luces: las ves en el escenario con tu música y te llevas el archivo. Gratis, con cuenta.</p><span class="st">Subir mi sesión →</span></a></div>
+    <div class="mods"><div id="mods"></div><a href="/mixlight/prueba/"><h3>Con tu propia sesión</h3><p>Sube la grabación de una sesión y te generamos sus luces: las ves en el escenario con tu música y te llevas el archivo. Gratis, con cuenta.</p><span class="st">Subir mi sesión</span></a></div>
   </div>
 </section>
 
 <section id="requisitos">
   <div class="wrap">
     <header>
-      <div><p class="kicker">Qué necesitas</p><h2>Antes de empezar</h2></div>
+      <div><h2>Qué necesitas</h2></div>
       <p>Mixlight es un programa independiente: no necesita nada más que tu programa de DJ y una cuenta gratis.</p>
     </header>
     <div class="need">
@@ -227,7 +226,7 @@
 <section id="dmx">
   <div class="wrap">
     <header>
-      <div><p class="kicker">Más adelante</p><h2>También con tus focos DMX</h2></div>
+      <div><h2>Más adelante, también con tus focos DMX</h2></div>
       <p>Queremos que tus focos PAR y barras de color hagan el mismo efecto que las tiras LED, en el mismo beat y sin programar nada. Está en estudio: todavía no se puede usar ni comprar, y no tiene fecha.</p>
     </header>
   </div>
@@ -237,7 +236,7 @@
   <div class="wrap clubs">
     <a href="/mixlight/clubs/" aria-label="Instalación para clubs"><img src="/static/guides/clubs-noche.jpg?v=1" width="1280" height="720" loading="lazy" alt="Pista de un club con barras LED en el techo, las paredes y la cabina, en una simulación 3D"></a>
     <div>
-      <p class="kicker">Para clubs</p><h2>Lo instalamos en tu sala</h2>
+      <h2>¿Tienes un club? Lo instalamos en tu sala</h2>
       <p>Medimos el local, diseñamos las luces, las montamos, las probamos y enseñamos a tu equipo a usarlas. El equipo lo compras o lo alquilas.</p>
       <div class="cta"><a class="btn btn-primary" href="/mixlight/clubs/">Ver cómo lo hacemos</a></div>
     </div>
@@ -247,7 +246,7 @@
 <section id="preguntas">
   <div class="wrap">
     <header>
-      <div><p class="kicker">Dudas</p><h2>Preguntas frecuentes</h2></div>
+      <div><h2>Preguntas frecuentes</h2></div>
       <p>Para elegir entre las opciones que hay y calcular metros y potencia, mira las <a href="/mixlight/guias/">guías de luces para DJs</a>.</p>
     </header>
     <div class="faq">
@@ -264,7 +263,7 @@
 
 <section class="download" id="descargar">
   <div class="wrap">
-    <div><p class="kicker">Para Windows</p><h2>Descargar Mixlight</h2><p class="muted">Gratis, con cuenta. Se instala por separado.</p></div>
+    <div><h2>Descargar Mixlight para Windows</h2><p class="muted">Gratis, con cuenta. Se instala por separado.</p></div>
     <div class="cta">{{ML_DOWNLOAD}}</div>
   </div>
 </section>
@@ -476,7 +475,7 @@
       const have = new Set(info.pages || []);
       $("mods").innerHTML = cat.modules.filter((m) => have.has(m.id)).map((m) => {
         const name = LANG === "en" ? m.name_en : m.name_es, desc = LANG === "en" ? m.en : m.es;
-        const inner = `<h3>${esc(name)}</h3><p>${esc(desc)}</p><span class="st">${T.open} →</span>`;
+        const inner = `<h3>${esc(name)}</h3><p>${esc(desc)}</p><span class="st">${T.open}</span>`;
         return `<a href="${esc(m.path)}">${inner}</a>`;
       }).join("");
     });

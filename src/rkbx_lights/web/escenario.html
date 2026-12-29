@@ -10,45 +10,45 @@
 <script type="importmap">{"imports": {"three": "../static/vendor/three/three.module.min.js"}}</script>
 <style>
   body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; }
-  .bar { display: flex; gap: 6px; align-items: center; padding: 8px 20px; flex-wrap: wrap; }
-  .bar .sep { width: 1px; height: 26px; background: var(--ml-line); margin: 0 6px; }
+  .bar { display: flex; gap: 8px; align-items: center; padding: 8px 20px; flex-wrap: wrap; }
+  .bar .sep { width: 1px; height: 24px; background: var(--ml-line); margin: 0 4px; }
   .bar .grow { flex: 1; }
   #zoomLabel { min-width: 48px; text-align: center; font-family: var(--ml-font-mono); font-size: 12px; color: var(--ml-muted); }
   .work { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 0; min-height: 0; }
   #view { position: relative; min-height: 320px; border-top: 1px solid var(--ml-line); }
   #view canvas { position: absolute; inset: 0; }
-  #roomInfo { position: absolute; left: 12px; bottom: 10px; font-family: var(--ml-font-mono); font-size: 12px;
+  #roomInfo { position: absolute; left: 12px; bottom: 12px; font-family: var(--ml-font-mono); font-size: 12px;
               color: var(--ml-muted); pointer-events: none; }
   #keys { position: absolute; right: 12px; bottom: 12px; z-index: 3; font-size: 12px; color: var(--ml-muted); }
   #keys button { font: inherit; color: inherit; background: rgba(13,13,15,.86); border: 1px solid var(--ml-line); border-radius: 8px;
-                 padding: 5px 10px; cursor: pointer; display: block; margin-left: auto; }
+                 padding: 4px 12px; cursor: pointer; display: block; margin-left: auto; }
   #keys button:hover { color: var(--ml-text); border-color: var(--ml-amber); }
-  #keys dl { display: grid; grid-template-columns: auto auto; gap: 5px 12px; align-items: center; margin: 0 0 6px; padding: 10px 12px;
+  #keys dl { display: grid; grid-template-columns: auto auto; gap: 4px 12px; align-items: center; margin: 0 0 8px; padding: 12px;
              background: rgba(13,13,15,.86); border: 1px solid var(--ml-line); border-radius: 8px; pointer-events: none; }
   #keys dt, #keys dd { margin: 0; white-space: nowrap; }
   #keys dd { color: var(--ml-text); }
   #keys kbd { font: 11px/1 var(--ml-font-mono); color: var(--ml-text); border: 1px solid var(--ml-line); border-bottom-width: 2px;
-              border-radius: 4px; padding: 2px 5px; display: inline-block; background: var(--ml-bg-2); }
-  #readout { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 3; padding: 6px 12px; border-radius: 8px;
+              border-radius: 4px; padding: 2px 4px; display: inline-block; background: var(--ml-bg-2); }
+  #readout { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 3; padding: 8px 12px; border-radius: 8px;
              background: rgba(13,13,15,.9); border: 1px solid var(--ml-amber); color: var(--ml-text); font-size: 13px;
              pointer-events: none; opacity: 0; transition: opacity .2s; white-space: nowrap; }
   #readout.on { opacity: 1; }
   #view.pov #keys, #view.pov #readout { display: none; }
   @media (hover: none) { #keys { display: none; } }              /* sin ratón ni teclado */
   aside { border-left: 1px solid var(--ml-line); border-top: 1px solid var(--ml-line); background: var(--ml-bg-2);
-          overflow-y: auto; padding: 12px 14px 16px; }
-  aside h2 { font-family: var(--ml-font-display); font-size: 22px; margin: 0; letter-spacing: .04em; }
-  aside h3 { font-size: 12px; letter-spacing: 0; color: var(--ml-muted); margin: 18px 0 6px; }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .grid3 .btn { font-size: 16px; }
-  .bar .btn.primary { margin-left: 2px; }
+          overflow-y: auto; padding: 16px; }
+  :is(#stripBox, #objBox) > .btn { margin: 0 8px 8px 0; }
+  aside h2 { font-family: var(--ml-font-display); font-weight: 600; font-size: 20px; line-height: 1.2; margin: 0; }
+  aside h3 { font-size: 13px; font-weight: 500; color: var(--ml-muted); margin: 20px 0 8px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .grid3 .btn { min-height: 36px; }
   #sharedInfo { padding: 0 20px 4px; margin: 0; }
-  :is(#shareDlg, #mineDlg) .body { display: grid; gap: 14px; }
+  :is(#shareDlg, #mineDlg) .body { display: grid; gap: 16px; }
   :is(#shareDlg, #mineDlg) .body > * { margin: 0; min-width: 0; }
   :is(#shareDlg, #mineDlg) p { margin: 0; line-height: 1.5; }
   #shareDlg section, #shareDlg form { display: grid; gap: 12px; }
-  #shareDlg textarea { font: inherit; color: inherit; width: 100%; min-height: 76px; resize: vertical; padding: 8px 10px;
+  #shareDlg textarea { font: inherit; color: inherit; width: 100%; min-height: 76px; resize: vertical; padding: 8px 12px;
                        background: var(--ml-bg); border: 1px solid var(--ml-line); border-radius: var(--ml-radius); }
   #shareDlg input[type=text] { width: 100%; }
   :is(#shareDlg, #mineDlg) .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -56,23 +56,25 @@
   #shareDlg a.btn { text-decoration: none; display: inline-block; }
   #shareDlg .check { display: flex; gap: 8px; align-items: flex-start; }
   #mineList { list-style: none; margin: 0; padding: 0; }
-  #mineList li { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--ml-line); }
+  #mineList li { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--ml-line); }
   #mineList li:first-child { border-top: 0; padding-top: 0; }
   #mineList .pic { width: 112px; height: 59px; object-fit: cover; border-radius: 6px; background: var(--ml-bg); flex: none; }
-  #mineList .what { flex: 1 1 180px; min-width: 0; display: grid; gap: 2px; }
+  #mineList .what { flex: 1 1 180px; min-width: 0; display: grid; gap: 4px; }
   #mineList b { font-weight: 600; overflow-wrap: anywhere; }
-  #priceBox { display: grid; gap: 4px; padding: 0 0 12px; margin: 0 0 14px; border-bottom: 1px solid var(--ml-line); }
+  #priceBox { display: grid; gap: 4px; padding: 0 0 16px; margin: 0 0 16px; border-bottom: 1px solid var(--ml-line); }
   #priceBox h3 { margin: 0; }
   #priceBox b { font-size: 24px; font-variant-numeric: tabular-nums; }
   #priceBox.old b { opacity: .5; }                            /* calculando el nuevo */
   #priceBox p { margin: 0; }
   #priceBox .bad, #cableInfo.bad { color: var(--ml-red); }
-  #priceBox .btn { margin-top: 6px; justify-self: start; }
+  #priceBox .btn { margin-top: 8px; justify-self: start; }
   @media (max-width: 860px) {
     body { height: auto; overflow: auto; }
     .work { grid-template-columns: 1fr; }
     #view { height: 60vh; height: 60dvh; }
     aside { border-left: 0; }
+    .bar .sep, .bar .grow { display: none; }
+    .ml-foot { position: static; }
   }
 </style>
 <script type="module" src="../static/nav.js"></script>
@@ -105,15 +107,15 @@
   <span class="dim small" data-i18n>Forma</span>
   <span id="shapes" class="row"></span>
   <span class="sep"></span>
-  <button class="btn only-cloud" id="addStrip" data-i18n-title="Añadir una tira LED" data-i18n>＋ Tira</button>
-  <button class="btn" id="addBooth" data-i18n-title="Añadir la cabina del DJ (solo de referencia)" data-i18n>＋ Cabina DJ</button>
-  <button class="btn" id="addSpeaker" data-i18n-title="Añadir un altavoz (solo de referencia)" data-i18n>＋ Altavoz</button>
-  <button class="btn icon danger" id="delObj" data-i18n-title="Quitar la cabina o los altavoces elegidos (Supr)" data-i18n-aria="Quitar la cabina o los altavoces elegidos (Supr)">🗑</button>
+  <button class="btn only-cloud" id="addStrip" data-icon="plus" data-i18n-title="Añadir una tira LED" data-i18n>Tira</button>
+  <button class="btn" id="addBooth" data-i18n-title="Añadir la cabina del DJ (solo de referencia)" data-icon="plus" data-i18n>Cabina DJ</button>
+  <button class="btn" id="addSpeaker" data-i18n-title="Añadir un altavoz (solo de referencia)" data-icon="plus" data-i18n>Altavoz</button>
+  <button class="btn icon danger" id="delObj" data-icon="bin" data-i18n-title="Quitar la cabina o los altavoces elegidos (Supr)" data-i18n-aria="Quitar la cabina o los altavoces elegidos (Supr)"></button>
   <span class="grow"></span>
-  <button class="btn icon" id="zoomOut" data-i18n-title="Alejar" data-i18n-aria="Alejar">−</button>
+  <button class="btn icon" id="zoomOut" data-icon="minus" data-i18n-title="Alejar" data-i18n-aria="Alejar"></button>
   <span id="zoomLabel">100 %</span>
-  <button class="btn icon" id="zoomIn" data-i18n-title="Acercar" data-i18n-aria="Acercar">+</button>
-  <button class="btn icon" id="zoomFit" data-i18n-title="Ver la sala entera (Ctrl+0)" data-i18n-aria="Ver la sala entera (Ctrl+0)">⤢</button>
+  <button class="btn icon" id="zoomIn" data-icon="plus" data-i18n-title="Acercar" data-i18n-aria="Acercar"></button>
+  <button class="btn icon" id="zoomFit" data-icon="fit" data-i18n-title="Ver la sala entera (Ctrl+0)" data-i18n-aria="Ver la sala entera (Ctrl+0)"></button>
 </div>
 <div class="work">
   <div id="view"><span id="roomInfo"></span>
@@ -143,25 +145,25 @@
     <p class="dim small" id="selHint"></p>
     <div id="rotBox">
       <div class="grid2">
-        <button class="btn" data-rot="-15" data-i18n-title="Girar a la izquierda">⟲ 15°</button>
-        <button class="btn" data-rot="15" data-i18n-title="Girar a la derecha">⟳ 15°</button>
-        <button class="btn" data-rot="-90" data-i18n-title="Girar a la izquierda">⟲ 90°</button>
-        <button class="btn" data-rot="90" data-i18n-title="Girar a la derecha">⟳ 90°</button>
+        <button class="btn" data-rot="-15" data-icon="ccw" data-i18n-title="Girar a la izquierda">15°</button>
+        <button class="btn" data-rot="15" data-icon="cw" data-i18n-title="Girar a la derecha">15°</button>
+        <button class="btn" data-rot="-90" data-icon="ccw" data-i18n-title="Girar a la izquierda">90°</button>
+        <button class="btn" data-rot="90" data-icon="cw" data-i18n-title="Girar a la derecha">90°</button>
       </div>
       <p class="dim small" id="angleInfo"></p>
     </div>
     <div id="stripBox">
       <p class="dim small" id="boardInfo" data-i18n-title="Se cambia en «Mis tiras»"></p>
       <p class="small only-cloud" id="cableInfo"></p>
-      <button class="btn danger only-cloud" id="stripDel" data-i18n>Quitar la tira</button>
-      <button class="btn" id="flip" data-i18n-title="El cable de datos entra por el otro extremo (la flecha cambia de lado)" data-i18n>⇄ Cambiar el sentido</button>
+      <button class="btn danger only-cloud" id="stripDel" data-icon="bin" data-i18n>Quitar la tira</button>
+      <button class="btn" id="flip" data-icon="swap" data-i18n-title="El cable de datos entra por el otro extremo (la flecha cambia de lado)" data-i18n>Cambiar el sentido</button>
       <label class="field" id="bendField"><span id="bendLabel"></span>
         <span class="row"><input type="number" id="bend" min="10" max="350" step="5"><span class="unit">°</span></span></label>
       <label class="field" id="splitField"><span data-i18n>Dónde dobla</span>
         <span class="row"><input type="number" id="split" min="5" max="95" step="5" data-i18n-title="En qué punto del largo de la tira está la esquina (desde la entrada del cable)"><span class="unit">%</span></span></label>
       <label class="field" id="ratioField"><span data-i18n>Proporción (ancho ÷ alto)</span>
         <input type="number" id="ratio" min="0.2" max="5" step="0.1"></label>
-      <button class="btn" id="sideFlip" data-i18n-title="La curva o la esquina se dobla hacia el lado contrario" data-i18n>⇅ Hacia el otro lado</button>
+      <button class="btn" id="sideFlip" data-icon="flip" data-i18n-title="La curva o la esquina se dobla hacia el lado contrario" data-i18n>Hacia el otro lado</button>
       <label class="field" id="textField"><span data-i18n>Texto</span>
         <input type="text" id="text" maxlength="16">
         <small class="dim" data-i18n>Letras de 10 cm, una pieza impresa por letra.</small></label>
@@ -189,7 +191,7 @@
       <div class="field"><span data-i18n>Tamaño (ancho × fondo)</span>
         <span class="row"><input type="number" id="objW" min="0.1" max="10" step="0.1"><span class="unit">×</span>
           <input type="number" id="objD" min="0.1" max="10" step="0.1"><span class="unit">m</span></span></div>
-      <button class="btn danger" id="objDel" data-i18n>🗑 Quitar</button>
+      <button class="btn danger" id="objDel" data-icon="bin" data-i18n>Quitar</button>
     </div>
     <h3 data-i18n>Tamaño de la sala</h3>
     <div class="row">
@@ -199,12 +201,12 @@
     <p class="dim small" data-i18n>La sala crece sola si algo se sale.</p>
     <h3 data-i18n>Alinear</h3>
     <div class="grid3" id="aligns">
-      <button class="btn" data-align="top" data-i18n-title="Alinear arriba">⤒</button>
-      <button class="btn" data-align="bottom" data-i18n-title="Alinear abajo">⤓</button>
-      <button class="btn" data-align="vcenter" data-i18n-title="Centrar en horizontal (misma altura)">⇹</button>
-      <button class="btn" data-align="left" data-i18n-title="Alinear a la izquierda">⇤</button>
-      <button class="btn" data-align="right" data-i18n-title="Alinear a la derecha">⇥</button>
-      <button class="btn" data-align="hcenter" data-i18n-title="Centrar en vertical (misma columna)">⇳</button>
+      <button class="btn" data-align="top" data-icon="al-top" data-i18n-title="Alinear arriba" data-i18n-aria="Alinear arriba"></button>
+      <button class="btn" data-align="bottom" data-icon="al-bottom" data-i18n-title="Alinear abajo" data-i18n-aria="Alinear abajo"></button>
+      <button class="btn" data-align="vcenter" data-icon="al-middle" data-i18n-title="Centrar en horizontal (misma altura)" data-i18n-aria="Centrar en horizontal (misma altura)"></button>
+      <button class="btn" data-align="left" data-icon="al-left" data-i18n-title="Alinear a la izquierda" data-i18n-aria="Alinear a la izquierda"></button>
+      <button class="btn" data-align="right" data-icon="al-right" data-i18n-title="Alinear a la derecha" data-i18n-aria="Alinear a la derecha"></button>
+      <button class="btn" data-align="hcenter" data-icon="al-center" data-i18n-title="Centrar en vertical (misma columna)" data-i18n-aria="Centrar en vertical (misma columna)"></button>
     </div>
     <p class="dim small" data-i18n>Con varias elegidas (Ctrl+clic), entre ellas; con una sola, contra la pared.</p>
     <button class="btn" id="selAll" title="Ctrl+A" data-i18n>Elegir todo</button>
@@ -212,8 +214,8 @@
   </aside>
 </div>
 <footer class="ml-foot">
-  <button class="btn" id="testWave" data-i18n-title="Una ola recorre la sala de izquierda a derecha" data-i18n>🌊 Probar la ola</button>
-  <button class="btn" id="testChase" data-i18n>➜ Probar la persecución</button>
+  <button class="btn" id="testWave" data-icon="wave" data-i18n-title="Una ola recorre la sala de izquierda a derecha" data-i18n>Probar la ola</button>
+  <button class="btn" id="testChase" data-icon="chase" data-i18n>Probar la persecución</button>
   <button class="btn" id="showParts" data-i18n>Ver las partes</button>
   <span class="grow dim small" id="dirty"></span>
   <button class="btn only-local" id="cancel" data-i18n>Cancelar</button>
@@ -311,11 +313,11 @@ let changed = !!draft;                   // en la web: hay algo hecho que se per
 const newBoardName = (n) => local ? t("Placa {n}", { n }) : t("Controlador {n}", { n });
 const percent = (v) => v.toLocaleString(document.documentElement.lang || "es", { style: "percent" });
 const degrees = (v) => (Math.round((v || 0) * 10) / 10).toLocaleString(document.documentElement.lang || "es");
-const SHAPES = [["line", "━", "Recta"], ["arc", "◠", "Arco"], ["circle", "◯", "Círculo"], ["corner", "┗", "Esquina en L"],
-                ["rect", "▭", "Rectángulo"], ["vline", "┃", "Vertical"], ["zigzag", "∿", "Zigzag"], ["text", "A", "Texto"]];
-SHAPES.forEach(([k, icon, name]) => {
+const SHAPES = [["line", "Recta"], ["arc", "Arco"], ["circle", "Círculo"], ["corner", "Esquina en L"],
+                ["rect", "Rectángulo"], ["vline", "Vertical"], ["zigzag", "Zigzag"], ["text", "Texto"]];
+SHAPES.forEach(([k, name]) => {
   const b = document.createElement("button");
-  b.className = "btn"; b.dataset.shape = k; b.textContent = `${icon} ${t(name)}`;
+  b.className = "btn"; b.dataset.shape = k; b.dataset.icon = `s-${k}`; b.textContent = t(name);
   b.title = t("Cambiar la forma de las tiras elegidas");
   b.onclick = () => setShape(k);
   $("shapes").appendChild(b);
@@ -532,7 +534,7 @@ function showPanel() {
   });
   if (!L.strips.length && !sel.length) {
     $("selTitle").textContent = t("Sala sin luces");
-    $("selHint").textContent = t("Pulsa «＋ Tira» o una forma para poner tu primera tira. Luego arrástrala a su sitio.");
+    $("selHint").textContent = t("Pulsa «Tira» o una forma para poner tu primera tira. Luego arrástrala a su sitio.");
   } else if (!sel.length && !isStrip) {
     $("selTitle").textContent = t("Nada elegido");
     $("selHint").textContent = local ? t("Toca una tira, una placa, la cabina o un altavoz.") : t("Toca una tira, un controlador, la cabina o un altavoz.");

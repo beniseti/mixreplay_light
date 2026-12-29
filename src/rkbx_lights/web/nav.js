@@ -50,7 +50,7 @@ function mount() {
     const css = document.createElement("style");
     css.textContent = `.ml-nav-inline{display:flex;gap:4px;margin:0 8px;flex-wrap:wrap}
 .ml-nav-inline a{color:var(--ml-muted,#8A8A93);text-decoration:none;padding:5px 10px;border-radius:var(--ml-radius,8px);font-size:14px}
-.ml-nav-inline a[aria-current="page"]{color:var(--ml-bg,#0D0D0F);background:var(--ml-amber,#F0632F)}
+.ml-nav-inline a[aria-current="page"]{color:var(--ml-text,#EDEDEF);background:var(--ml-line,#26262B)}
 .ml-nav-inline a:hover:not([aria-current]){color:var(--ml-text,#EDEDEF);background:var(--ml-panel,#141417)}`;
     document.head.appendChild(css);
   }

@@ -11,7 +11,6 @@
 {{TOP}}
 <main>
   <section class="hero">
-    <span class="kicker">Administración · tienda</span>
     <h1>Costes y precios</h1>
     <p>Opciones, costes y márgenes de la tienda de controladores. Cada vez que guardas se crea una versión nueva; los presupuestos guardados conservan la versión con la que se calcularon.</p>
   </section>
@@ -40,13 +39,13 @@
   </div>
 
   <!-- ajustes -->
-  <div id="settings" class="pane" style="display:grid;gap:18px">
+  <div id="settings" class="pane" style="display:grid;gap:16px">
     <section class="panel">
       <h2>General</h2>
       <div class="grid4" id="general"></div>
     </section>
     <section class="panel"><h2>Tipos de tira (densidad)</h2><div class="tablewrap" id="tStrip"></div>
-      <button type="button" data-add="strip_types">＋ Añadir tipo de tira</button></section>
+      <button type="button" data-add="strip_types" data-icon="plus">Añadir tipo de tira</button></section>
     <section class="panel"><h2>Perfil impreso en 3D</h2>
       <p class="muted small">Se calcula por metro: gramos de una pieza ÷ su largo × precio por kilo. Solo cuenta el filamento: ni luz ni horas de impresora. La base es la de las tiras verticales. Las letras van por unidad: gramos de la letra y su difusor × precio por kilo, o el «PVP fijo por letra» (con IVA) si lo pones; la tira LED de dentro se cobra aparte, por metro. Los ganchos y soportes, también por unidad: uno cerca de cada extremo y uno cada tantos centímetros. Sus gramos están estimados, sin pesar. Los embellecedores, desde 4 módulos, una unión sí y otra no, y todos al mismo precio (con IVA).</p>
       <p class="muted small">Quien compra solo los perfiles paga ese margen extra, que se suma al de siempre: con un 60 % y 20 puntos más, un 80 %. También se suma a los precios fijos, menos al de las letras, que tiene el suyo.</p>
@@ -55,18 +54,18 @@
     <section class="panel"><h2>Perfiles</h2>
       <p class="muted small">El primero es el básico y lo llevan todas las formas. «Solo rectas» = rectas y verticales (el aluminio).</p>
       <div class="tablewrap" id="tFinish"></div>
-      <button type="button" data-add="finishes">＋ Añadir perfil</button></section>
+      <button type="button" data-add="finishes" data-icon="plus">Añadir perfil</button></section>
     <section class="panel"><h2>Fuentes de alimentación</h2>
       <p class="muted small">Cada controlador lleva la suya: la más pequeña que da para sus tiras.</p>
       <div class="tablewrap" id="tPsu"></div>
-      <button type="button" data-add="psus">＋ Añadir fuente</button></section>
+      <button type="button" data-add="psus" data-icon="plus">Añadir fuente</button></section>
     <section class="panel"><h2>Artículos</h2>
       <p class="muted small">Coste por unidad, metro o pedido. «Margen %» vacío = el general; «PVP fijo» (con IVA) tiene prioridad sobre el margen. «Trabajo tuyo» = lo haces tú: su coste solo sirve para poner el precio y todo cuenta como beneficio. «Dónde se compra» es el enlace a la tienda del artículo: solo lo ves tú.</p>
       <div class="tablewrap" id="tParts"></div>
-      <button type="button" data-add="parts">＋ Añadir artículo</button></section>
+      <button type="button" data-add="parts" data-icon="plus">Añadir artículo</button></section>
     <section class="panel"><h2>Gastos por pedido</h2><div class="row" id="orderParts"></div></section>
     <section class="panel">
-      <details><summary class="kicker" style="cursor:pointer">JSON avanzado</summary>
+      <details><summary class="muted" style="cursor:pointer">JSON avanzado</summary>
         <textarea id="json" rows="18" spellcheck="false" style="margin-top:10px"></textarea>
         <div class="row" style="margin-top:8px"><button type="button" id="jsonApply">Aplicar el JSON</button></div>
       </details>
@@ -74,11 +73,11 @@
   </div>
 
   <!-- simulador -->
-  <div id="sim" class="pane" hidden style="display:grid;gap:18px">
+  <div id="sim" class="pane" hidden style="display:grid;gap:16px">
     <section class="panel">
       <h2>¿Cuánto cuesta este montaje?</h2>
       <div class="layout2" style="grid-template-columns:minmax(0,1fr) 320px">
-        <div style="display:grid;gap:10px;min-width:0">
+        <div style="display:grid;gap:12px;min-width:0">
           <div class="row" id="drawTools">
             <button type="button" data-tool="line">Recta</button>
             <button type="button" data-tool="arc">Arco</button>
@@ -103,7 +102,7 @@
           <details><summary class="small muted">Montaje (JSON de lights.layout)</summary>
             <textarea id="simLayout" rows="12" spellcheck="false" aria-label="JSON"></textarea></details>
         </div>
-        <div style="display:grid;gap:10px;align-content:start">
+        <div style="display:grid;gap:12px;align-content:start">
           <label class="f">Densidad<select id="simStrip"></select></label>
           <label class="f">Perfil de las rectas y verticales<select id="simFinish"></select></label>
           <label class="row small"><input type="checkbox" id="simDraft" checked style="width:auto"> Con los cambios sin guardar</label>
@@ -221,7 +220,7 @@ const COLS = {
 };
 // Enlace de compra: el campo y un botón para abrirlo
 const urlCell = (v, attr = "") => `<input type="url" placeholder="https://…" ${attr} value="${esc(v || "")}" style="min-width:150px">` +
-  (/^https?:\/\//i.test(v || "") ? ` <a class="small" href="${esc(v)}" target="_blank" rel="noopener noreferrer">Abrir ↗</a>` : "");
+  (/^https?:\/\//i.test(v || "") ? ` <a class="small" href="${esc(v)}" target="_blank" rel="noopener noreferrer">Abrir</a>` : "");
 function showPerMetre() {
   const p = DRAFT.printing, m = p.piece_grams / p.piece_cm * 100;
   $("printPerM").textContent = isFinite(m) ? `${num(Math.round(m * 10) / 10)} g por metro · ${money(m / 1000 * p.cost_per_kg)} de filamento por metro` : "";
@@ -252,7 +251,7 @@ function table(name, host) {
   const rows = name === "parts" ? partsList() : DRAFT[name];
   host.innerHTML = `<table class="edit"><thead><tr>${cols.map((c) => `<th>${esc(c[1])}</th>`).join("")}<th></th></tr></thead><tbody>` +
     rows.map((r, i) => `<tr data-i="${i}">${cols.map((c) => `<td data-k="${c[0]}">${cell(c[2], r[c[0]])}</td>`).join("")}
-      <td><button type="button" class="danger" data-del="${i}" title="Quitar">✕</button></td></tr>`).join("") + `</tbody></table>`;
+      <td><button type="button" class="danger" data-del="${i}" data-icon="bin" title="Quitar" aria-label="Quitar"></button></td></tr>`).join("") + `</tbody></table>`;
   host.querySelectorAll("tbody tr").forEach((tr) => {
     tr.querySelectorAll("td[data-k]").forEach((td) => {
       const col = cols.find((c) => c[0] === td.dataset.k), el = td.firstElementChild;
@@ -334,7 +333,7 @@ function fillSimSelects() {
 $("simRun").onclick = runSim;
 const pct = (v) => v === null || v === undefined ? "–" : v.toLocaleString(LOCALE) + " %";
 const lineRow = (l, b) => `<tr class="${l.margin_total < 0 ? "neg" : ""}">${b ? "<td><b>Total</b></td><td></td><td></td>" :
-  `<td>${/^https?:/i.test(l.url || "") ? `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)} ↗</a>` : esc(l.label)}</td><td class="num">${l.qty.toLocaleString(LOCALE)} ${esc(l.unit)}</td><td class="num">${l.own_work ? "trabajo tuyo" : money(l.unit_cost)}</td>`}
+  `<td>${/^https?:/i.test(l.url || "") ? `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)}</a>` : esc(l.label)}</td><td class="num">${l.qty.toLocaleString(LOCALE)} ${esc(l.unit)}</td><td class="num">${l.own_work ? "trabajo tuyo" : money(l.unit_cost)}</td>`}
   <td class="num">${money(l.cost_total)}</td><td class="num">${money(l.total)}</td><td class="num">${money(l.net_total)}</td>
   <td class="num ${l.margin_total < 0 ? "neg" : "pos"}">${money(l.margin_total)}</td><td class="num">${pct(l.margin_pct)}</td></tr>`;
 async function runSim() {
@@ -371,7 +370,7 @@ function showStrips(r) {
   $("stripRows").innerHTML = r.strips.map((s) => `<tr><td>${s.index} · ${esc(SHAPE_NAMES[s.shape] || s.shape)}${s.text ? ` «${esc(s.text)}»` : ""}</td><td class="num">${s.controller ?? "–"}</td>
     <td class="small">${s.modules ? `${s.modules} × 15 cm` : s.tramos.length > 1 ? s.tramos.map(num).join(" + ") + " cm" : "–"}</td><td class="num">${num(s.length_cm)} cm</td><td>${esc(s.finish_label)}</td>
     <td class="num">${s.grams ? num(s.grams) + " g" : "–"}</td><td class="num">${s.grams ? money(s.print_cost) : "–"}</td>
-    <td><button type="button" class="danger" data-del="${s.index - 1}" title="Quitar">✕</button></td></tr>`).join("")
+    <td><button type="button" class="danger" data-del="${s.index - 1}" data-icon="bin" title="Quitar" aria-label="Quitar"></button></td></tr>`).join("")
     + `<tr><td><b>Total</b></td><td></td><td></td><td class="num"><b>${num(r.meters)} m</b></td><td></td><td class="num"><b>${num(r.printing.grams)} g</b></td><td class="num"><b>${money(r.printing.cost)}</b></td><td></td></tr>`;
   $("stripRows").querySelectorAll("[data-del]").forEach((b) => b.onclick = () => editStrips((l) => l.splice(+b.dataset.del, 1)));
   $("stripsOut").hidden = $("printOut").hidden = false;

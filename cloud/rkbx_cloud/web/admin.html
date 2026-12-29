@@ -101,7 +101,7 @@
         <tbody id="userRows"><tr><td colspan="8" class="muted">Cargando…</td></tr></tbody>
       </table>
     </div>
-    <div class="row" style="margin-top:8px"><button id="prev">←</button><span class="hint" id="pageInfo"></span><button id="next">→</button></div>
+    <div class="row" style="margin-top:8px"><button id="prev">Anterior</button><span class="hint" id="pageInfo"></span><button id="next">Siguiente</button></div>
     <p class="hint">Plan «Automático» = el que corresponde por su suscripción de Paddle. Un plan puesto a mano no se cobra.</p>
     <div class="msg" id="userMsg"></div>
   </section>
@@ -144,7 +144,7 @@
   </section>
 
   <dialog id="cmpDlg">
-    <div class="row" style="justify-content:space-between"><h2 id="cmpTitle"></h2><button id="cmpClose">✕</button></div>
+    <div class="row" style="justify-content:space-between"><h2 id="cmpTitle"></h2><button id="cmpClose">Cerrar</button></div>
     <p class="hint">Direcciones de memoria de cada calibración, dato a dato. <span class="ok-t">Verde</span>: todas
       coinciden. <span class="warn">Amarillo</span>: hay diferencias (revisa cuál funciona antes de aprobar).</p>
     <div class="table-wrap"><table id="cmpTable"></table></div>
@@ -290,7 +290,7 @@ async function loadOffsets() {
     <div class="row" style="margin:6px 0">${x.fields.map((f) => `<span class="pill on">${esc(f)}</span>`).join("")}</div>
     ${x.note ? `<div style="white-space:pre-wrap">${esc(x.note)}</div>` : ""}
     <div class="row" style="margin-top:6px">
-      <a class="btn" href="/api/v1/admin/offsets/${esc(x.version)}/${esc(x.id)}">⬇ Descargar</a>
+      <a class="btn" href="/api/v1/admin/offsets/${esc(x.version)}/${esc(x.id)}">Descargar</a>
       <button class="primary" data-off="${esc(x.version)}/${esc(x.id)}" data-act="approve">Aprobar y publicar</button>
       <button class="danger" data-off="${esc(x.version)}/${esc(x.id)}" data-act="reject">Rechazar</button></div>
   </div>`).join("");

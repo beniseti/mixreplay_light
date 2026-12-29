@@ -10,21 +10,21 @@
 <style>
   * { box-sizing: border-box; }
   body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; }
-  header { display: flex; align-items: center; gap: 14px; padding: 12px 20px; border-bottom: 1px solid var(--ml-line); flex-wrap: wrap; }
-  .brand { font-family: var(--ml-font-display); font-size: 22px; letter-spacing: 0; color: var(--ml-warm-white); text-decoration: none; }
+  header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--ml-line); flex-wrap: wrap; }
+  .brand { font-family: var(--ml-font-display); font-weight: 600; font-size: 20px; color: var(--ml-warm-white); text-decoration: none; }
   .brand b { color: var(--ml-amber); }
-  .kicker { margin: 0; font: 400 11px/1.4 var(--ml-font-mono); letter-spacing: 0; color: var(--ml-muted); }
+  .kicker { margin: 0; font: 400 14px/1.4 var(--ml-font-text); color: var(--ml-muted); }
   .grow { flex: 1; }
-  select, button { font: inherit; color: var(--ml-text); background: var(--ml-bg-2); border: 1px solid var(--ml-line); border-radius: var(--ml-radius); padding: 6px 10px; }
+  select, button { font: inherit; color: var(--ml-text); background: var(--ml-bg-2); border: 1px solid var(--ml-line); border-radius: var(--ml-radius); padding: 8px 12px; font-size: 15px; font-weight: 500; }
   button { cursor: pointer; } button:hover { border-color: var(--ml-amber); }
   #stage { flex: 1; position: relative; min-height: 260px; background: #050302; }
-  #now { position: absolute; left: 16px; top: 14px; display: grid; gap: 4px; pointer-events: none; text-shadow: 0 1px 6px #000; }
-  #now .t { font-family: var(--ml-font-display); font-size: clamp(20px, 3vw, 34px); letter-spacing: .04em; color: var(--ml-warm-white); }
+  #now { position: absolute; left: 16px; top: 16px; display: grid; gap: 4px; pointer-events: none; text-shadow: 0 1px 6px #000; }
+  #now .t { font-family: var(--ml-font-display); font-weight: 600; font-size: clamp(20px, 2.4vw, 32px); line-height: 1.2; color: var(--ml-warm-white); }
   #now .s { font-family: var(--ml-font-mono); font-size: 12px; color: var(--ml-amber); letter-spacing: 0; }
   #now .fx { font-size: 13px; color: var(--ml-muted); }
   #empty[hidden] { display: none; }
   #empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ml-muted); text-align: center; padding: 20px; }
-  footer { padding: 10px 20px 14px; border-top: 1px solid var(--ml-line); display: grid; gap: 8px; }
+  footer { padding: 12px 20px 16px; border-top: 1px solid var(--ml-line); display: grid; gap: 8px; }
   #scrubTip[hidden] { display: none; }
   #scrubTip { position: absolute; bottom: calc(100% + 6px); transform: translateX(-50%); padding: 6px 10px; border: 1px solid var(--ml-line); border-radius: var(--ml-radius);
     background: #1C1C21; color: var(--ml-text); font-size: 13px; line-height: 1.2; white-space: nowrap; pointer-events: none; z-index: 5; }
@@ -36,14 +36,14 @@
   .decks b { color: var(--ml-text); font-weight: 600; }
   .decks .lead { color: var(--ml-amber); }
   #invite[hidden], #invite [hidden] { display: none; }
-  #invite { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; padding: 10px 20px; border-top: 1px solid var(--ml-line); background: var(--ml-panel); font-size: 15px; line-height: 1.4; }
+  #invite { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; padding: 12px 20px; border-top: 1px solid var(--ml-line); background: var(--ml-panel); font-size: 15px; line-height: 1.4; }
   #invite p { flex: 1 1 260px; margin: 0; }
   #invite .go { display: flex; gap: 8px; flex-wrap: wrap; }
   #invite b { color: var(--ml-warm-white); font-weight: 600; }
   #invite .txt { color: var(--ml-muted); }
-  #invite .btn { padding: 8px 14px; font-size: 14px; }
+  #invite .btn { padding: 8px 16px; font-size: 14px; }
   footer { flex: none; }
-  #acts { position: absolute; right: 16px; top: 14px; z-index: 3; display: flex; gap: 8px; }
+  #acts { position: absolute; right: 16px; top: 16px; z-index: 3; display: flex; gap: 8px; }
   [hidden] { display: none !important; }
   /* Ventanas de vídeo y de enlace */
   dialog { color: var(--ml-text); background: var(--ml-panel); border: 1px solid var(--ml-line); border-radius: 12px; padding: 20px; max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow: auto; }

@@ -8,33 +8,33 @@
 <link rel="stylesheet" href="../static/mixlight.css">
 <link rel="stylesheet" href="../static/mixlight-ui.css">
 <style>
-  main { padding: 6px 20px 90px; max-width: 1100px; }
-  .boards { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 12px 0 16px; }
-  .chip { display: inline-flex; gap: 6px; align-items: center; }
+  main { padding: 8px 20px 88px; max-width: 1100px; }
+  .boards { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 12px 0 16px; }
+  .chip::before { order: 3; opacity: .6; }                      /* el lápiz, detrás del nombre */
   .chip b { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
-  .card { background: var(--ml-bg-2); border: 1px solid var(--ml-line); border-radius: var(--ml-radius); padding: 12px 14px; margin-bottom: 12px; }
-  .card .top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-  .card h2 { margin: 0; font-family: var(--ml-font-display); font-size: 22px; letter-spacing: .04em; }
-  .card h2 small { font-family: var(--ml-font-text); text-transform: none; letter-spacing: 0; color: var(--ml-muted); font-size: 13px; font-weight: 500; }
+  .card { background: var(--ml-bg-2); border: 1px solid var(--ml-line); border-radius: var(--ml-radius); padding: 16px; margin-bottom: 12px; }
+  .card .top { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .card h2 { margin: 0; font-family: var(--ml-font-display); font-weight: 600; font-size: 20px; }
+  .card h2 small { font-family: var(--ml-font-text); color: var(--ml-muted); font-size: 13px; font-weight: 400; }
   .card .grow { flex: 1; }
   .stepper { display: inline-flex; align-items: center; gap: 4px; }
-  .stepper > span { color: var(--ml-muted); font-size: 12px; letter-spacing: 0; font-weight: 600; margin-right: 4px; }
-  .stepper input { width: 70px; text-align: center; font-weight: 700; font-size: 16px; }
-  .stepper .btn { font-size: 16px; font-weight: 700; padding: 4px 10px; }
-  canvas.strip { width: 100%; height: 62px; display: block; margin: 10px 0 6px; cursor: pointer; }
-  .card .bottom { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
-  .card .bottom label { display: inline-flex; gap: 6px; align-items: center; color: var(--ml-muted); font-size: 13px; }
+  .stepper > span { color: var(--ml-muted); font-size: 13px; margin-right: 4px; }
+  .stepper input { width: 70px; text-align: center; font-weight: 600; font-size: 16px; }
+  .stepper .btn { font-size: 16px; font-weight: 500; padding: 4px 12px; }
+  canvas.strip { width: 100%; height: 62px; display: block; margin: 12px 0 8px; cursor: pointer; }
+  .card .bottom { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  .card .bottom label { display: inline-flex; gap: 8px; align-items: center; color: var(--ml-muted); font-size: 13px; }
   .linkish { background: none; border: 0; color: var(--ml-amber); cursor: pointer; padding: 0; text-decoration: underline; font-size: 13px; }
-  #add { width: 100%; padding: 14px; border: 2px dashed var(--ml-line); background: transparent; color: var(--ml-muted);
+  #add { width: 100%; padding: 16px; border: 1px dashed var(--ml-line); background: transparent; color: var(--ml-muted);
          border-radius: var(--ml-radius); cursor: pointer; font-size: 15px; }
   #add:hover:not(:disabled) { border-color: var(--ml-amber); color: var(--ml-amber); }
   #add:disabled { opacity: .5; cursor: default; }
   #summary { white-space: pre-line; }
-  .found { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--ml-line); }
+  .found { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--ml-line); }
   .calc { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
-  .result { font-family: var(--ml-font-display); font-size: 26px; color: var(--ml-amber); margin: 8px 0; }
-  fieldset { border: 1px solid var(--ml-line); border-radius: var(--ml-radius); margin: 10px 0; padding: 8px 12px 12px; }
-  legend { font-weight: 700; padding: 0 6px; color: var(--ml-warm-white); }
+  .result { font-family: var(--ml-font-display); font-weight: 600; font-size: 24px; color: var(--ml-amber); margin: 8px 0; }
+  fieldset { border: 1px solid var(--ml-line); border-radius: var(--ml-radius); margin: 12px 0; padding: 8px 12px 12px; }
+  legend { font-weight: 600; padding: 0 8px; color: var(--ml-warm-white); }
   .radio { display: flex; gap: 8px; align-items: flex-start; margin: 4px 0; }
 </style>
 <script type="module" src="../static/nav.js"></script>
@@ -53,11 +53,11 @@
 <main>
   <div class="boards" id="boards"></div>
   <div id="cards"></div>
-  <button id="add" data-i18n>＋ Añadir tira</button>
+  <button id="add" data-icon="plus" data-i18n>Añadir tira</button>
   <p class="dim" id="summary"></p>
 </main>
 <footer class="ml-foot">
-  <button class="btn only-local" id="identify" data-i18n-title="Cada parte se enciende de su color en las luces de verdad" data-i18n>✨ Probar en las luces</button>
+  <button class="btn only-local" id="identify" data-i18n-title="Cada parte se enciende de su color en las luces de verdad" data-icon="light" data-i18n>Probar en las luces</button>
   <span class="grow dim small" id="dirty"></span>
   <button class="btn" id="cancel" data-i18n>Cancelar</button>
   <button class="btn primary" id="save" data-i18n>Guardar</button>
@@ -84,11 +84,11 @@
 <dialog id="findDlg">
   <header data-i18n>Buscar placas</header>
   <div class="body">
-    <p class="dim small" data-i18n>Placas de luces encendidas en tu red. Elige a qué placa de la app va cada una; «💡 Parpadear» la hace destellar para saber cuál es.</p>
+    <p class="dim small" data-i18n>Placas de luces encendidas en tu red. Elige a qué placa de la app va cada una; «Parpadear» la hace destellar para saber cuál es.</p>
     <div id="foundList"></div>
   </div>
   <footer>
-    <button class="btn" id="fAgain" data-i18n>🔍 Buscar otra vez</button>
+    <button class="btn" id="fAgain" data-icon="search" data-i18n>Buscar otra vez</button>
     <span style="flex:1"></span>
     <button class="btn" id="fCancel" data-i18n>Cancelar</button>
     <button class="btn primary" id="fOk" data-i18n>Vale</button>
@@ -171,23 +171,23 @@ function renderBoards() {
   box.appendChild(title);
   L.controllers.forEach((c, i) => {
     const b = document.createElement("button");
-    b.className = "btn chip";
+    b.className = "btn chip"; b.dataset.icon = "pen";
     b.innerHTML = `<b></b><span></span>`;
     b.querySelector("b").style.background = LY.BOARD_COLORS[i % LY.BOARD_COLORS.length];
-    b.querySelector("span").textContent = `${boardName(i)}${c.id ? " · " + c.id : ""}  ✎`;
+    b.querySelector("span").textContent = `${boardName(i)}${c.id ? " · " + c.id : ""}`;
     b.title = `${boardName(i)}: ${c.id || (c.address || []).join(", ") || "—"}. ${t("Clic para cambiar el nombre o la dirección.")}`;
     b.onclick = () => editBoard(i);
     box.appendChild(b);
   });
   const add = document.createElement("button");
-  add.className = "btn"; add.textContent = t("＋ Añadir placa");
+  add.className = "btn"; add.dataset.icon = "plus"; add.textContent = t("Añadir placa");
   add.title = t("Otra placa ESP32, con sus 4 salidas para tiras. Puedes poner las que necesites.");
   add.disabled = L.controllers.length >= LY.MAX_BOARDS;
   add.onclick = () => { L.controllers.push({ name: t("Placa {n}", { n: L.controllers.length + 1 }) }); changed(false); };
   box.appendChild(add);
   if (local) {
     const find = document.createElement("button");
-    find.className = "btn"; find.textContent = t("🔍 Buscar placas");
+    find.className = "btn"; find.dataset.icon = "search"; find.textContent = t("Buscar placas");
     find.title = t("Encuentra las placas encendidas en la red y las enlaza con las de la app");
     find.onclick = findBoards;
     box.appendChild(find);
@@ -246,7 +246,7 @@ async function findBoards() {
   found.forEach((b, k) => {
     const row = document.createElement("div");
     row.className = "found";
-    let text = `🔌 ${b.id} · ${b.ip} · ${t("{n} tiras", { n: b.strips })}`;
+    let text = `${b.id} · ${b.ip} · ${t("{n} tiras", { n: b.strips })}`;
     if (b.net === "master" || (b.ap && !b.net)) text += " · " + t("maestra (crea la Wi-Fi)");
     else if (b.net === "client") text += " · " + t("unida a la maestra");
     const span = document.createElement("span"); span.textContent = text;
@@ -257,7 +257,7 @@ async function findBoards() {
     if (L.controllers.length < LY.MAX_BOARDS) sel.add(new Option(t("Placa nueva"), "new"));
     sel.value = sug[k] === null ? "" : String(sug[k]);
     const blink = document.createElement("button");
-    blink.className = "btn"; blink.textContent = t("💡 Parpadear"); blink.title = t("Esta placa destella en blanco unos segundos");
+    blink.className = "btn"; blink.dataset.icon = "light"; blink.textContent = t("Parpadear"); blink.title = t("Esta placa destella en blanco unos segundos");
     blink.onclick = () => api("boards/blink", { method: "POST", body: { ip: b.ip } }).catch(e => toast(e.message, "bad"));
     row.append(span, sel, blink);
     list.appendChild(row);
@@ -367,7 +367,7 @@ function render() {
       t("En cuántos trozos iguales se divide la tira. Cada trozo puede tener su propio efecto."),
       (v) => { s.segments = v; changed(); });
     const del = document.createElement("button");
-    del.className = "btn icon danger"; del.textContent = "✕"; del.title = t("Quitar esta tira"); del.setAttribute("aria-label", t("Quitar esta tira"));
+    del.className = "btn icon danger"; del.dataset.icon = "bin"; del.title = t("Quitar esta tira"); del.setAttribute("aria-label", t("Quitar esta tira"));
     del.hidden = L.strips.length <= 1;
     del.onclick = () => { L.strips.splice(i, 1); changed(); };
     top.append(h, grow, leds, parts, del);
@@ -414,11 +414,11 @@ function render() {
   const n = L.strips.length;
   const full = L.controllers.every((_, b) => LY.stripsOnBoard(L, b) >= LY.MAX_STRIPS);
   $("add").disabled = n >= LY.MAX_TOTAL_STRIPS;
-  $("add").textContent = full ? t("＋ Añadir tira (en otra placa)") : t("＋ Añadir tira");
+  $("add").textContent = full ? t("Añadir tira (en otra placa)") : t("Añadir tira");
   $("add").title = full ? t("Cada placa tiene {n} salidas y están todas ocupadas: la tira nueva va en una placa más.", { n: LY.MAX_STRIPS }) : "";
   let text = t(n === 1 ? "{n} tira · {parts} partes con efecto propio" : "{n} tiras · {parts} partes con efecto propio", { n, parts: used });
   if (L.controllers.length > 1) text += " · " + t("{n} placas", { n: L.controllers.length });
-  if (LY.needsRestart(original, L)) text += "\n" + t("⚠ Pulsa «Guardar» para que las luces usen las tiras o pines nuevos (se reinician un momento). Hasta entonces, probar no las enciende.");
+  if (LY.needsRestart(original, L)) text += "\n" + t("Pulsa «Guardar» para que las luces usen las tiras o pines nuevos (se reinician un momento). Hasta entonces, probar no las enciende.");
   $("summary").textContent = text;
 }
 

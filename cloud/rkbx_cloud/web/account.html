@@ -129,7 +129,7 @@ $("redeemForm").onsubmit = async (ev) => {
   ev.preventDefault();
   try {
     const r = await api("POST", "/api/v1/founder/redeem", {code: $("redeemCode").value});
-    say($("redeemMsg"), `¡Hecho! Plan ${r.plan === "pro" ? "Pro" : "Normal"} gratis hasta el ${fmtDate(r.until)}.`, "ok");
+    say($("redeemMsg"), `Tienes el plan ${r.plan === "pro" ? "Pro" : "Normal"} gratis hasta el ${fmtDate(r.until)}.`, "ok");
     $("redeemCode").value = "";
     await loadMe();
   } catch (e) { say($("redeemMsg"), e.message, "err"); }

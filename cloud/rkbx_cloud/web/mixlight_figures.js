@@ -113,8 +113,8 @@ export function chainEditor(host, pieces, T, onChange) {
           .filter((d) => d).map((d) => `<option value="${d}" ${d === p.deg ? "selected" : ""}>${fmtDeg(d)}°</option>`).join("")}</select>
         <span class="small">${p.cm} cm</span>`
       : `<label><input type="number" data-cm="${i}" min="${P}" max="1000" step="${P}" value="${p.cm}" aria-label="${T.length}"> cm</label>`}
-      <button type="button" data-rm="${i}" title="${T.remove}" aria-label="${T.remove}">✕</button></li>`).join("")}</ol>
-      <div class="row">${ADD.map(([kind, deg], i) => `<button type="button" data-add="${i}">＋ ${pieceName({kind, deg}, T)}</button>`).join("")}</div>`;
+      <button type="button" data-rm="${i}" data-icon="close" title="${T.remove}" aria-label="${T.remove}"></button></li>`).join("")}</ol>
+      <div class="row">${ADD.map(([kind, deg], i) => `<button type="button" data-add="${i}" data-icon="plus">${pieceName({kind, deg}, T)}</button>`).join("")}</div>`;
     host.querySelectorAll("[data-cm]").forEach((el) => el.onchange = () => { pieces[+el.dataset.cm].cm = Number(el.value) || P; change(); });
     host.querySelectorAll("[data-piece]").forEach((el) => el.onchange = () => { pieces[+el.dataset.piece].piece = Number(el.value); change(); });
     host.querySelectorAll("[data-deg]").forEach((el) => el.onchange = () => { pieces[+el.dataset.deg].deg = Number(el.value); change(); });

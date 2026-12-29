@@ -9,46 +9,46 @@
 <style>
   * { box-sizing: border-box; }
   .wrap { max-width: calc(1600px + 2 * var(--ml-gutter)); margin: 0 auto; padding: 0 var(--ml-gutter); }
-  .kicker { font: 500 12px/1.4 var(--ml-font-mono); letter-spacing: 0; color: var(--ml-amber); }
   .intro { padding: 56px 0 32px; display: grid; grid-template-columns: 1.3fr 1fr; gap: 40px; align-items: end; }
-  .intro h1 { font: 800 clamp(40px, 6vw, 76px)/.95 var(--ml-font-display); margin: 8px 0 0; }
+  .intro h1 { font: 600 clamp(32px, 4vw, 56px)/1.08 var(--ml-font-display); letter-spacing: -.02em; margin: 0; text-wrap: balance; }
   .intro p { color: var(--ml-muted); line-height: 1.6; margin: 0; }
   .pick { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 48px; }
-  .pick a { display: block; padding: 22px; border: 1px solid var(--ml-line); border-radius: var(--ml-radius);
+  .pick a { display: block; padding: 24px; border: 1px solid var(--ml-line); border-radius: var(--ml-radius);
             text-decoration: none; color: var(--ml-text); }
   .pick a:hover { border-color: var(--ml-amber); background: var(--ml-amber-soft); }
-  .pick b { display: block; font: 700 26px/1.05 var(--ml-font-display); margin-bottom: 8px; }
+  .pick b { display: block; font: 600 24px/1.2 var(--ml-font-display); margin-bottom: 8px; }
   .pick span { color: var(--ml-muted); font-size: 14px; line-height: 1.5; }
   .layout { display: grid; grid-template-columns: 220px 1fr; gap: 48px; align-items: start; }
   .toc { position: sticky; top: 84px; font-size: 14px; }
   .toc p { margin: 0 0 8px; }
+  .toc .head { font-weight: 600; }
   .toc a { display: block; padding: 4px 0; color: var(--ml-muted); text-decoration: none; }
   .toc a:hover { color: var(--ml-text); }
   .toc .zip { margin-top: 20px; }
-  .toc a.btn { display: inline-flex; padding: 10px 14px; color: var(--ml-bg); }
+  .toc a.btn { display: inline-flex; padding: 8px 16px; color: var(--ml-bg); }
   article.doc { padding-bottom: 72px; border-bottom: 1px solid var(--ml-line-2); margin-bottom: 64px; min-width: 0; }
-  article.doc > h2 { font: 800 clamp(32px, 4vw, 48px)/1 var(--ml-font-display); margin: 0 0 24px; }
-  .doc h3 { font: 700 28px/1.1 var(--ml-font-display); letter-spacing: .02em; margin: 48px 0 14px;
-            padding-top: 14px; border-top: 1px solid var(--ml-line); }
-  .doc h4 { font: 700 20px/1.2 var(--ml-font-display); margin: 28px 0 10px; }
+  article.doc > h2 { font: 600 clamp(28px, 3vw, 40px)/1.1 var(--ml-font-display); letter-spacing: -.02em; margin: 0 0 24px; }
+  .doc h3 { font: 600 24px/1.2 var(--ml-font-display); letter-spacing: -.01em; margin: 48px 0 16px;
+            padding-top: 16px; border-top: 1px solid var(--ml-line); }
+  .doc h4 { font: 600 18px/1.3 var(--ml-font-display); margin: 28px 0 12px; }
   .doc p, .doc li { line-height: 1.65; max-width: 48em; }
   .doc strong { color: var(--ml-warm-white); }
   .doc code { font: 400 .88em/1 var(--ml-font-mono); background: var(--ml-panel); border: 1px solid var(--ml-line-2);
-              padding: 1px 5px; border-radius: 3px; overflow-wrap: anywhere; }
+              padding: 2px 4px; border-radius: 4px; overflow-wrap: anywhere; }
   .doc pre { background: #050302; border: 1px solid var(--ml-line); border-radius: var(--ml-radius); padding: 16px;
              overflow-x: auto; }
   .doc pre code { overflow-wrap: normal; background: none; border: 0; padding: 0; font-size: 13px; line-height: 1.5; color: var(--ml-warm-white); }
-  .doc blockquote { margin: 0 0 20px; padding: 12px 16px; border-left: 3px solid var(--ml-amber); background: var(--ml-amber-soft); }
+  .doc blockquote { margin: 0 0 20px; padding: 12px 16px; border: 1px solid var(--ml-line); border-radius: var(--ml-radius); background: var(--ml-panel); }
   .doc blockquote p { margin: 0; }
   .doc figure { margin: 24px 0; }
   .doc figure img { display: block; max-width: 100%; height: auto; border: 1px solid var(--ml-line); border-radius: var(--ml-radius);
                     background: #fff; }
-  .doc figcaption { margin-top: 8px; font: 500 12px/1.4 var(--ml-font-mono); color: var(--ml-muted); letter-spacing: 0; }
+  .doc figcaption { margin-top: 8px; font-size: 14px; line-height: 1.4; color: var(--ml-muted); }
   .doc .table { overflow-x: auto; margin: 16px 0 24px; }
   .doc table { border-collapse: collapse; min-width: 100%; font-size: 14px; }
-  .doc th { text-align: left; font: 500 11px/1.4 var(--ml-font-mono); letter-spacing: 0;
-            color: var(--ml-muted); border-bottom: 1px solid var(--ml-line); padding: 8px 14px 8px 0; }
-  .doc td { border-bottom: 1px solid var(--ml-line-2); padding: 9px 14px 9px 0; vertical-align: top; line-height: 1.5; }
+  .doc th { text-align: left; font: 500 13px/1.4 var(--ml-font-text);
+            color: var(--ml-muted); border-bottom: 1px solid var(--ml-line); padding: 8px 16px 8px 0; }
+  .doc td { border-bottom: 1px solid var(--ml-line-2); padding: 8px 16px 8px 0; vertical-align: top; line-height: 1.5; }
   footer { border-top: 1px solid var(--ml-line-2); padding: 32px 0 48px; font-size: 13px; color: var(--ml-muted); }
   footer a { color: var(--ml-muted); margin-right: 18px; }
   @media (max-width: 900px) {
@@ -62,7 +62,7 @@
 
 <main class="wrap">
   <div class="intro">
-    <div><p class="kicker">Planos para expertos</p><h1>Montar el controlador por tu cuenta</h1></div>
+    <h1>Planos para expertos: montar el controlador por tu cuenta</h1>
     <p>Lo normal es usar el <a href="/mixlight/tienda/">controlador Mixlight</a>: llega montado, probado y con el programa cargado. Estos planos son para quien tenga experiencia en electrónica y quiera montarlo él: hay que soldar, trabajar con 12 V, compilar y cargar el programa del ESP32 y medir con el polímetro. Un error de montaje puede estropear la placa, las tiras o la fuente, y lo que montes tú no tiene garantía ni soporte. Es la documentación del montaje que se ha probado, con sus notas.</p>
   </div>
   <div class="pick">
@@ -72,7 +72,7 @@
 
   <div class="layout">
     <aside class="toc" aria-label="Índice">
-      <p class="kicker">Índice</p>
+      <p class="head">Índice</p>
       <a href="#placa">Placa de puntos</a>
       <a href="#pcb">PCB para encargar</a>
       <p class="zip"><a class="btn btn-primary" href="files/pcb/mixreplay_luces_gerbers.zip" download>Descargar Gerbers (.zip)</a></p>

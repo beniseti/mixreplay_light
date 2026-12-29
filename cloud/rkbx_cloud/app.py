@@ -1229,7 +1229,7 @@ def create_app(settings: Settings | None = None, storage: Storage | None = None,
             if user is None:
                 return RedirectResponse(i18n.url("/entrar"), status_code=303)
             back, label = ("/admin", tr("Administración")) if user.is_admin else ("/cuenta", tr("Mi cuenta"))
-        return review_page(request, f'<a href="{i18n.url("/sesiones")}" style="color:#22E5FF">← {tr("Mis sesiones")}</a>'
+        return review_page(request, f'<a href="{i18n.url("/sesiones")}" style="color:#A6A6AE;text-decoration:none">{tr("Mis sesiones")}</a>'
                                     f'<a href="{i18n.url(back)}" style="color:#A6A6AE;text-decoration:none">{label}</a>')
 
     @app.get("/r/api/sessions")

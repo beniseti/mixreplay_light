@@ -108,8 +108,18 @@ def test_fonts_are_included():
     fonts = ROOT / "src" / "rkbx_lights" / "web" / "fonts"
     assert (fonts / "OFL.txt").is_file()
     css = (ROOT / "src" / "rkbx_lights" / "web" / "mixlight.css").read_text(encoding="utf-8")
-    for url in re.findall(r'url\("([^"]+)"\)', css):
+    for url in re.findall(r'url\("((?!data:)[^"]+)"\)', css):
         assert (fonts.parent / url).is_file(), url
+
+
+def test_every_icon_is_drawn():
+    """Los iconos van por CSS (data-icon): uno sin dibujo dejaría el botón vacío."""
+    web = ROOT / "src" / "rkbx_lights" / "web"
+    drawn = set(re.findall(r'\[data-icon="([\w-]+)"\]', (web / "mixlight.css").read_text(encoding="utf-8")))
+    used = {"s-" + s for s in ("line", "arc", "circle", "corner", "rect", "vline", "zigzag", "text")}
+    for f in [*web.glob("*.html"), *web.glob("*.js"), *WEB.glob("*.html"), *WEB.glob("*.js")]:
+        used |= set(re.findall(r'(?:data-icon=|"data-icon": |dataset\.icon = )"([\w-]+)"', f.read_text(encoding="utf-8")))
+    assert len(used) > 20 and used <= drawn, used - drawn
 
 
 # ------------------------------------------------------------ servidor
