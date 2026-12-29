@@ -366,7 +366,7 @@ def test_the_pages_work_in_a_browser(school):
             marta = visit(school.people["Marta"], "/academia", 390)
             marta.click(".lesson form button")
             marta.wait_for_selector(".lesson .good")
-            assert "Suenan 1 de 2 canciones" in marta.inner_text(".lesson")
+            assert "Canciones de la lista que suenan: 1 de 2" in marta.inner_text(".lesson")
             fits(marta)
             boss.reload()
             boss.uncheck("#lRows [data-peers]")
