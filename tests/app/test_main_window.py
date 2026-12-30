@@ -202,6 +202,24 @@ def test_the_app_opens_without_the_dj_library(cfg, monkeypatch, tmp_path):
     win.deleteLater()
 
 
+@pytest.mark.parametrize("found", [False, True])
+def test_the_warning_only_names_a_dj_program_that_is_there(cfg, monkeypatch, found):
+    """Sin ningún programa de DJ no se habla de Rekordbox: puede que use Serato, Mixxx o VirtualDJ."""
+    from rkbx_practice import dj
+    from rkbx_practice.library import InMemoryLibrary
+    cfg.dj.software = "auto"
+    monkeypatch.setattr(dj, "detect_running", lambda lister=None: [])
+    monkeypatch.setattr(dj, "detect_installed", lambda cfg: [dj.get_backend("rekordbox")] if found else [])
+    lib = InMemoryLibrary([], [], {})
+    lib.dj_backend, lib.error = "rekordbox", "No se encuentra master.db"
+    mw.ensure_app(cfg)
+    win = mw.MainWindow(cfg, lib, PracticeController(cfg, lib))
+    texts = [w.text() for w in win.findChildren(QLabel)]
+    assert any("No se pudo leer la biblioteca de Rekordbox" in t for t in texts) == found
+    assert any("No se ha encontrado ningún programa de DJ" in t for t in texts) != found
+    win.deleteLater()
+
+
 def test_decks_back_to_the_previous_number_is_saved(cfg, window, tmp_path, monkeypatch):
     """Elegir 4 y volver a 2 sin reabrir dejaba guardado el 4."""
     from rkbx_practice import config

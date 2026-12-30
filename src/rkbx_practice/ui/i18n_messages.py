@@ -191,6 +191,10 @@ MESSAGES: dict[str, str] = {
     "apagado": "off",
     "CUE de cascos": "Headphone CUE",
     # --- biblioteca
+    "No se ha encontrado ningún programa de DJ: sin él no hay listas ni nombres de temas. "
+    "Abre Rekordbox, Serato DJ, Mixxx o VirtualDJ y vuelve a abrir {app}.":
+        "No DJ software was found: without it there are no playlists or track names. "
+        "Open Rekordbox, Serato DJ, Mixxx or VirtualDJ, then open {app} again.",
     "No se pudo leer la biblioteca de {software}: sin ella no hay listas ni nombres de temas. "
     "Abre {software} una vez en este PC y vuelve a abrir {app}.":
         "Couldn't read the {software} library: without it there are no playlists or track names. "

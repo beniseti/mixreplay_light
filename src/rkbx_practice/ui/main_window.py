@@ -1104,8 +1104,13 @@ class MainWindow(QMainWindow):
         root.addWidget(self.header)
         if library.error:
             name = self.ctl.backend.name
-            note = QLabel(tr("No se pudo leer la biblioteca de {software}: sin ella no hay listas ni nombres de temas. "
-                             "Abre {software} una vez en este PC y vuelve a abrir {app}.", software=name, app=APP_NAME))
+            text = tr("No se pudo leer la biblioteca de {software}: sin ella no hay listas ni nombres de temas. "
+                      "Abre {software} una vez en este PC y vuelve a abrir {app}.", software=name, app=APP_NAME)
+            from ..dj import no_dj_program
+            if no_dj_program(self.cfg):     # sin ninguno, «Rekordbox» es solo el de reserva: puede que use otro
+                text = tr("No se ha encontrado ningún programa de DJ: sin él no hay listas ni nombres de temas. "
+                          "Abre Rekordbox, Serato DJ, Mixxx o VirtualDJ y vuelve a abrir {app}.", app=APP_NAME)
+            note = QLabel(text)
             note.setProperty("role", "warn")
             note.setWordWrap(True)
             note.setToolTip(library.error)

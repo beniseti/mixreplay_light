@@ -61,6 +61,11 @@ def detect_installed(cfg: AppConfig) -> list[DjBackend]:
     return found
 
 
+def no_dj_program(cfg: AppConfig, lister: Callable[[], set[str]] | None = None) -> bool:
+    """En «auto», no hay ningún programa de DJ abierto ni instalado: no se sabe cuál usa."""
+    return cfg.dj.software == "auto" and not detect_running(lister) and not detect_installed(cfg)
+
+
 def detect_for_profile(cfg: AppConfig, lister: Callable[[], set[str]] | None = None) -> tuple[list[str], list[str]]:
     """(abiertos, instalados) por id, para proponer el programa en el perfil del usuario."""
     running = [b.id for b in detect_running(lister)]
@@ -100,4 +105,4 @@ def remember(cfg: AppConfig, backend: DjBackend) -> None:
 
 
 __all__ = ["Capabilities", "DjBackend", "DjLibraryError", "all_backends", "get_backend",
-           "detect_running", "resolve_backend", "remember"]
+           "detect_running", "no_dj_program", "resolve_backend", "remember"]
