@@ -34,25 +34,25 @@ Hora de España. Todo va a Instagram y a Facebook, menos los reels del 6 al 13, 
 | Jue 31 dic | 19:00 | Historia · ¿A o B? | `historias/booth` | programado |
 | Jue 31 dic | 22:00 | Historia · Nochevieja, cuenta atrás | `historias/nye` | programado |
 | Vie 1 ene | 13:00 | Historia · Año Nuevo, elige 1, 2 o 3 | `historias/newyear` | programado |
-| **Vie 1 ene** | noche | **Reel 11 · MixReplay made this video** | `reels/11_set_to_video` | por publicar |
+| **Vie 1 ene** | 21:48 | **Reel 11 · MixReplay made this video** | `reels/11_set_to_video` | publicado, solo con el texto en inglés: el español se añade desde la app de Instagram |
 | **Sáb 2 ene** | 19:00 | **Reel 1 · Why does this mix sound muddy?** | `reels/01_muddy_mix` | programado |
 | Lun 4 ene | 19:00 | Historia · Tres pasos | `reels/03_three_steps` | programado |
-| **Mar 5 ene** | 19:00 | **Reel 12 · Nobody hears the sets on your hard drive** | `reels/12_send_your_set` | por programar |
+| **Mar 5 ene** | 19:00 | **Reel 12 · Nobody hears the sets on your hard drive** | `reels/12_send_your_set` | programado |
 | Mié 6 ene | 11:00 | Historia · Reyes, el regalo | `historias/kings` | programado |
 | Mié 6 ene | 19:00 | Historia · Encuentra el fallo | `historias/muddy` | programado |
 | **Jue 7 ene** | 19:00 | **Carrusel · 4 things to check** | `meta/check_1` a `_6` | programado |
-| **Vie 8 ene** | 19:00 | **Reel 6 · One of these bass swaps is late** | `reels/06_which_is_late` | por programar |
+| **Vie 8 ene** | 19:00 | **Reel 6 · One of these bass swaps is late** | `reels/06_which_is_late` | programado |
 | Sáb 9 ene | 19:00 | Historia · Bass swap | `historias/swap` | programado |
 | **Lun 11 ene** | 19:00 | **Reel 2 · Your hands, played back** | `reels/02_your_hands` | programado |
 | Mar 12 ene | 19:00 | Historia · ¿Está tu controladora? | `historias/controllers` | programado |
-| **Mié 13 ene** | 19:00 | **Reel 13 · You mixed it on this** | `reels/13_bedroom_to_booth` | por programar |
+| **Mié 13 ene** | 19:00 | **Reel 13 · You mixed it on this** | `reels/13_bedroom_to_booth` | programado |
 | **Vie 15 ene** | 19:00 | **Reel 4 · Pick your booth** | `reels/04_pick_your_booth` | programado |
 | Dom 17 ene | 19:00 | Historia · Resumen en 30 segundos | `historias/highlights` | programado |
-| **Lun 18 ene** | 19:00 | **Reel 10 · POV: you watch back the mix you were proud of** | `reels/10_forgotten_fader` | por programar |
+| **Lun 18 ene** | 19:00 | **Reel 10 · POV: you watch back the mix you were proud of** | `reels/10_forgotten_fader` | programado |
 | **Mar 19 ene** | 19:00 | **Reel 5 · Is yours here?** | `reels/05_your_controller` | programado |
-| **Jue 21 ene** | 19:00 | **Reel 7 · 3 ways to mix the same two tracks** | `reels/07_three_ways` | por programar |
-| **Mar 26 ene** | 19:00 | **Reel 8 · It's on beat. Why does it sound wrong?** | `reels/08_wrong_key` | por programar |
-| **Vie 29 ene** | 19:00 | **Reel 9 · Why do these fader cuts feel off?** | `reels/09_fader_cuts` | por programar |
+| **Jue 21 ene** | 19:00 | **Reel 7 · 3 ways to mix the same two tracks** | `reels/07_three_ways` | programado |
+| **Mar 26 ene** | 19:00 | **Reel 8 · It's on beat. Why does it sound wrong?** | `reels/08_wrong_key` | programado |
+| **Vie 29 ene** | 19:00 | **Reel 9 · Why do these fader cuts feel off?** | `reels/09_fader_cuts` | programado |
 
 La cuadrícula va de tres en tres: reel 1, carrusel y reel 2 son una fila. Las cuatro de profesores se adelantaron al 29 de diciembre (decisión del usuario) y, como son cuatro, los trípticos anteriores (La página y Logo) quedan corridos un hueco. El reel 3 va como historia por lo mismo.
 
@@ -140,7 +140,7 @@ mixreplay.com (link in bio)
 #djcontroller #ddjflx4 #djsetup #djpractice #bedroomdj
 ```
 
-Del 6 al 10 son un fallo o una duda que se oye, para quien no nos conoce; del 11 al 13 enseñan qué se puede hacer con MixReplay. Como portada, la imagen `_portada.jpg` de cada uno.
+Del 6 al 10 son un fallo o una duda que se oye, para quien no nos conoce; del 11 al 13 enseñan qué se puede hacer con MixReplay. Su texto va en los dos idiomas, primero en inglés, como los rótulos del vídeo (decisión del usuario, 1 de enero). Como portada, la primera imagen que propone Meta, la del titular.
 
 ### Reel 6
 
@@ -152,6 +152,16 @@ One lands on the first beat of the bar. The other comes two beats after the drop
 Say your answer before the reveal, then tell us if you got it.
 
 MixReplay marks every bass swap in your own sets, and whether it landed on the bar. Free app for Windows, link in bio.
+
+En español:
+
+¿A o B? ¿Qué cambio de graves llega tarde?
+
+Uno cae en el primer tiempo del compás. El otro llega dos tiempos después del drop.
+
+Di tu respuesta antes de que salga y cuéntanos si has acertado.
+
+MixReplay marca cada cambio de graves de tus sesiones y si cayó en el compás. App gratis para Windows, enlace en la bio.
 
 #bassswap #djtips #learntodj #djpractice #beatmatching
 ```
@@ -169,6 +179,18 @@ Save it and try all three with the next two tracks you practise.
 
 Which one do you use most?
 
+En español:
+
+Los mismos dos temas, tres formas de pasar de uno a otro.
+
+1. Mezcla larga: cambia los graves poco a poco
+2. Cambio de graves: los dos LOW a la vez, en el primer tiempo
+3. Corte seco: un fader abajo y el otro arriba, en el drop
+
+Guárdalo y prueba las tres con los próximos dos temas que practiques.
+
+¿Cuál usas más?
+
 #djtips #djtransitions #learntodj #djpractice #bedroomdj
 ```
 
@@ -183,6 +205,16 @@ MixReplay writes down the keys of every transition you record. Free app for Wind
 
 Do you check the key, or go by ear?
 
+En español:
+
+Los dos temas van a tiempo y aun así suena mal. Es la tonalidad.
+
+Mi menor con fa menor es 9A con 4A: lejos en la rueda Camelot. Cambia el segundo tema por uno en la menor (8A) y encajan.
+
+MixReplay apunta la tonalidad de cada transición que grabas. App gratis para Windows, enlace en la bio.
+
+¿Miras la tonalidad o vas de oído?
+
 #harmonicmixing #camelotwheel #djtips #learntodj #djpractice
 ```
 
@@ -195,6 +227,14 @@ MixReplay checks each cut in your set and marks it: on the beat or not.
 
 Record your next practice and see how many land. Free app for Windows, link in bio.
 
+En español:
+
+Nueve cortes de fader, todos alrededor de una décima de segundo tarde. Después, los mismos nueve a tiempo.
+
+MixReplay comprueba cada corte de tu sesión y lo marca: a tiempo o no.
+
+Graba tu próxima práctica y mira cuántos clavas. App gratis para Windows, enlace en la bio.
+
 #djtips #fadercuts #djpractice #learntodj #djskills
 ```
 
@@ -206,6 +246,14 @@ You loved that mix. Then you watched it back, and deck 1 was still up.
 Tag the friend who always forgets the other fader.
 
 MixReplay records your set and plays your faders back while you listen. Free app for Windows, link in bio.
+
+En español:
+
+Te encantó esa mezcla. Luego la volviste a ver y el deck 1 seguía arriba.
+
+Etiqueta a quien siempre se olvida del otro fader.
+
+MixReplay graba tu sesión y mueve tus faders mientras la escuchas. App gratis para Windows, enlace en la bio.
 
 #djlife #djproblems #bedroomdj #djpractice #learntodj
 ```
@@ -220,6 +268,16 @@ Record your set with the free Windows app, open it and tap Create highlights. 30
 If the music isn't yours, the social network may mute it.
 
 Link in bio. Show us yours and tag @mixreplay.app
+
+En español:
+
+Este vídeo ha salido de una sesión de DJ. MixReplay eligió las partes, dibujó la cabina e hizo el archivo.
+
+Graba tu sesión con la app gratis para Windows, ábrela y pulsa Crear resumen. 30 o 60 segundos, en vertical, cuadrado u horizontal. Luego publícalo donde quieras.
+
+Si la música no es tuya, la red social puede silenciarla.
+
+Enlace en la bio. Enséñanos el tuyo y etiquétanos.
 
 #djset #djlife #djcontent #bedroomdj #djpromo
 ```
@@ -237,6 +295,18 @@ They hear the set and watch your faders and EQ move. Your first session online i
 
 Check your version on the website first. Link in bio.
 
+En español:
+
+¿Cuántas de tus sesiones ha escuchado alguien más?
+
+1. Graba con la app gratis para Windows, junto a Rekordbox, Serato DJ o Mixxx
+2. Súbela al terminar
+3. Manda el enlace. Se abre en cualquier navegador, sin cuenta
+
+Escuchan la sesión y ven moverse tus faders y tu EQ. Tu primera sesión en la web es gratis: hasta una hora, durante 30 días.
+
+Mira antes en la web si tu versión es compatible. Enlace en la bio.
+
 #djset #bedroomdj #djlife #rekordbox #seratodj
 ```
 
@@ -250,6 +320,16 @@ Pick the players and the mixer, and your faders and knobs move on them the way y
 The booths are our own drawings of each layout. Free app for Windows, link in bio.
 
 What's in your dream booth?
+
+En español:
+
+La pinchaste en casa con una controladora pequeña. Vuelve a verla en una cabina de club.
+
+Elige los reproductores y la mesa, y tus faders y knobs se mueven en ellos como los moviste tú. También puedes usar esa cabina en el vídeo del resumen.
+
+Las cabinas son dibujos nuestros de cada modelo. App gratis para Windows, enlace en la bio.
+
+¿Cómo es la cabina de tus sueños?
 
 #djbooth #djsetup #ddjflx4 #bedroomdj #djlife
 ```
