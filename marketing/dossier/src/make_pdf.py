@@ -8,7 +8,6 @@ import html
 import sys
 from pathlib import Path
 
-import cv2
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -147,6 +146,7 @@ def crop(name, lang, x, y, w, h, width, style=""):
     if name in ("app", "panel"):          # las del dossier para academias
         f = ROOT / "marketing/academias/capturas" / f"{'resumen' if name == 'panel' else name}_{lang}.png"
     if f not in _sizes:
+        import cv2
         _sizes[f] = cv2.imread(str(f)).shape[1]
     k = width / w
     return (f'<div class="shot" style="width:{width}px;height:{h * k:.1f}px;{style}"><img src="{f.as_uri()}" '
@@ -154,6 +154,7 @@ def crop(name, lang, x, y, w, h, width, style=""):
 
 
 def qr(url):
+    import cv2
     m = cv2.QRCodeEncoder.create().encode(url)
     n = m.shape[0]
     d = "".join(f"M{x} {y}h1v1h-1z" for y in range(n) for x in range(n) if m[y, x] == 0)

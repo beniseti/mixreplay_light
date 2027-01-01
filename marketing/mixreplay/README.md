@@ -5,7 +5,7 @@ Dos líneas, en `@mixreplay.app` y en la página de Facebook «Mixreplay», con 
 1. **Primera impresión.** Quien llega al perfil entiende en cinco segundos qué es MixReplay, y el primer vídeo le enseña un problema suyo: una mezcla que suena embarrada.
 2. **Academias y profesores.** Cuatro publicaciones para profesores de DJ (pedido del usuario, 29 de diciembre; antes no salía en la cuadrícula), cuatro historias que se quedan en una destacada y mensajes directos que piden permiso para mandar el dossier.
 
-Lo principal son los **reels**, con la página de verdad, y una **historia cada dos o tres días** (decisión del usuario, 28 de diciembre). Los foros no funcionaron y no se usan.
+Lo principal son los **reels** (decisión del usuario, 1 de enero): los ve gente que no sigue la cuenta; las historias y las publicaciones, casi solo quien ya la sigue. Las historias programadas salen, pero no se hacen más, y los reels nuevos buscan gente nueva: grabar, subir, compartir y cambiar de mesa. Los foros no funcionaron y no se usan.
 
 ## Pendiente en el perfil (a mano, en el móvil)
 
@@ -17,7 +17,7 @@ La cuenta tiene 12 publicaciones con el diseño antiguo, que hablan de ordenar p
 
 ## Calendario
 
-Hora de España. Todo va a Instagram y a Facebook. Los trípticos se suben al revés (`_3`, `_2`, `_1`) y seguidos.
+Hora de España. Todo va a Instagram y a Facebook, menos los reels del 6 al 13, solo a Instagram (decisión del usuario, 1 de enero). Los trípticos se suben al revés (`_3`, `_2`, `_1`) y seguidos.
 
 | Fecha | Hora | Qué | Archivos | Estado |
 |---|---|---|---|---|
@@ -34,17 +34,25 @@ Hora de España. Todo va a Instagram y a Facebook. Los trípticos se suben al re
 | Jue 31 dic | 19:00 | Historia · ¿A o B? | `historias/booth` | programado |
 | Jue 31 dic | 22:00 | Historia · Nochevieja, cuenta atrás | `historias/nye` | programado |
 | Vie 1 ene | 13:00 | Historia · Año Nuevo, elige 1, 2 o 3 | `historias/newyear` | programado |
+| **Vie 1 ene** | noche | **Reel 11 · MixReplay made this video** | `reels/11_set_to_video` | por publicar |
 | **Sáb 2 ene** | 19:00 | **Reel 1 · Why does this mix sound muddy?** | `reels/01_muddy_mix` | programado |
 | Lun 4 ene | 19:00 | Historia · Tres pasos | `reels/03_three_steps` | programado |
+| **Mar 5 ene** | 19:00 | **Reel 12 · Nobody hears the sets on your hard drive** | `reels/12_send_your_set` | por programar |
 | Mié 6 ene | 11:00 | Historia · Reyes, el regalo | `historias/kings` | programado |
 | Mié 6 ene | 19:00 | Historia · Encuentra el fallo | `historias/muddy` | programado |
 | **Jue 7 ene** | 19:00 | **Carrusel · 4 things to check** | `meta/check_1` a `_6` | programado |
+| **Vie 8 ene** | 19:00 | **Reel 6 · One of these bass swaps is late** | `reels/06_which_is_late` | por programar |
 | Sáb 9 ene | 19:00 | Historia · Bass swap | `historias/swap` | programado |
 | **Lun 11 ene** | 19:00 | **Reel 2 · Your hands, played back** | `reels/02_your_hands` | programado |
 | Mar 12 ene | 19:00 | Historia · ¿Está tu controladora? | `historias/controllers` | programado |
+| **Mié 13 ene** | 19:00 | **Reel 13 · You mixed it on this** | `reels/13_bedroom_to_booth` | por programar |
 | **Vie 15 ene** | 19:00 | **Reel 4 · Pick your booth** | `reels/04_pick_your_booth` | programado |
 | Dom 17 ene | 19:00 | Historia · Resumen en 30 segundos | `historias/highlights` | programado |
+| **Lun 18 ene** | 19:00 | **Reel 10 · POV: you watch back the mix you were proud of** | `reels/10_forgotten_fader` | por programar |
 | **Mar 19 ene** | 19:00 | **Reel 5 · Is yours here?** | `reels/05_your_controller` | programado |
+| **Jue 21 ene** | 19:00 | **Reel 7 · 3 ways to mix the same two tracks** | `reels/07_three_ways` | por programar |
+| **Mar 26 ene** | 19:00 | **Reel 8 · It's on beat. Why does it sound wrong?** | `reels/08_wrong_key` | por programar |
+| **Vie 29 ene** | 19:00 | **Reel 9 · Why do these fader cuts feel off?** | `reels/09_fader_cuts` | por programar |
 
 La cuadrícula va de tres en tres: reel 1, carrusel y reel 2 son una fila. Las cuatro de profesores se adelantaron al 29 de diciembre (decisión del usuario) y, como son cuatro, los trípticos anteriores (La página y Logo) quedan corridos un hueco. El reel 3 va como historia por lo mismo.
 
@@ -130,6 +138,120 @@ If it's missing, tell us which one you play on.
 mixreplay.com (link in bio)
 
 #djcontroller #ddjflx4 #djsetup #djpractice #bedroomdj
+```
+
+Del 6 al 10 son un fallo o una duda que se oye, para quien no nos conoce; del 11 al 13 enseñan qué se puede hacer con MixReplay. Como portada, la imagen `_portada.jpg` de cada uno.
+
+### Reel 6
+
+```
+A or B: which bass swap is late?
+
+One lands on the first beat of the bar. The other comes two beats after the drop.
+
+Say your answer before the reveal, then tell us if you got it.
+
+MixReplay marks every bass swap in your own sets, and whether it landed on the bar. Free app for Windows, link in bio.
+
+#bassswap #djtips #learntodj #djpractice #beatmatching
+```
+
+### Reel 7
+
+```
+Same two tracks, three ways out.
+
+1. Long blend: trade the lows little by little
+2. Bass swap: both LOW knobs on the first beat
+3. Hard cut: one fader down, the other up, on the drop
+
+Save it and try all three with the next two tracks you practise.
+
+Which one do you use most?
+
+#djtips #djtransitions #learntodj #djpractice #bedroomdj
+```
+
+### Reel 8
+
+```
+Both tracks are on beat and it still sounds wrong. It's the key.
+
+E minor against F minor is 9A to 4A: far apart on the Camelot wheel. Change the second track for one in A minor (8A) and they fit.
+
+MixReplay writes down the keys of every transition you record. Free app for Windows, link in bio.
+
+Do you check the key, or go by ear?
+
+#harmonicmixing #camelotwheel #djtips #learntodj #djpractice
+```
+
+### Reel 9
+
+```
+Nine fader cuts, all of them about a tenth of a second late. Then the same nine on the beat.
+
+MixReplay checks each cut in your set and marks it: on the beat or not.
+
+Record your next practice and see how many land. Free app for Windows, link in bio.
+
+#djtips #fadercuts #djpractice #learntodj #djskills
+```
+
+### Reel 10
+
+```
+You loved that mix. Then you watched it back, and deck 1 was still up.
+
+Tag the friend who always forgets the other fader.
+
+MixReplay records your set and plays your faders back while you listen. Free app for Windows, link in bio.
+
+#djlife #djproblems #bedroomdj #djpractice #learntodj
+```
+
+### Reel 11
+
+```
+This video came out of a DJ set. MixReplay picked the parts, drew the booth and made the file.
+
+Record your set with the free Windows app, open it and tap Create highlights. 30 or 60 seconds, vertical, square or horizontal. Then post it wherever you like.
+
+If the music isn't yours, the social network may mute it.
+
+Link in bio. Show us yours and tag @mixreplay.app
+
+#djset #djlife #djcontent #bedroomdj #djpromo
+```
+
+### Reel 12
+
+```
+How many of your sets has anyone else heard?
+
+1. Record with the free Windows app, next to Rekordbox, Serato DJ or Mixxx
+2. Upload it when you stop
+3. Send the link. It opens in any browser, with no account
+
+They hear the set and watch your faders and EQ move. Your first session online is free: up to an hour, for 30 days.
+
+Check your version on the website first. Link in bio.
+
+#djset #bedroomdj #djlife #rekordbox #seratodj
+```
+
+### Reel 13
+
+```
+You played it on a small controller at home. Watch it back on a club booth.
+
+Pick the players and the mixer, and your faders and knobs move on them the way you moved them. You can use the same booth in your highlights video.
+
+The booths are our own drawings of each layout. Free app for Windows, link in bio.
+
+What's in your dream booth?
+
+#djbooth #djsetup #ddjflx4 #bedroomdj #djlife
 ```
 
 ### Para profesores
@@ -274,6 +396,8 @@ Si un reel va claramente mejor que el otro, el siguiente vídeo sale de ese tema
 ## De dónde sale cada cosa
 
 - **La mezcla de los reels y del carrusel** es música propia, hecha con código, y los movimientos de los mandos están escritos en `src/demo_mix.py`. Las marcas, los avisos y las medidas no: salen de los detectores de la app. No es la mezcla de ningún usuario y no hay que presentarla así.
+- **El vídeo del reel 11** lo hace la propia web con «Crear resumen» (`src/highlights.py`), sobre una sesión de seis temas de `demo_mix.py`. La tarjeta de subida del 12 es la de la app (`src/upload_frames.py`).
+- **Las marcas de los reels 6, 8 y 9** («on bar no», «not compatible», ✗ y ✓) se comprueban con lo que dice la página: si no lo dijera, `reels.py` se para.
 - **La demo pública no se usa** porque lleva remezclas de temas comerciales e Instagram podría silenciarlas.
 - **Las academias, los alumnos y las notas** de las historias y de las publicaciones para profesores son de ejemplo, y las imágenes con alumnos lo dicen.
 - Los precios salen de `cloud/rkbx_cloud/settings.py`.  La promoción de lanzamiento para academias pequeñas no se nombra: cuando esté activa en la web, se puede contar en los mensajes directos.
@@ -282,6 +406,12 @@ Para rehacerlo, desde la raíz del proyecto (con ffmpeg, Chrome, playwright y sc
 
 ```powershell
 python marketing/mixreplay/src/demo_mix.py
+```
+```powershell
+python marketing/mixreplay/src/highlights.py
+```
+```powershell
+.venv\Scripts\python.exe marketing/mixreplay/src/upload_frames.py
 ```
 ```powershell
 python marketing/mixreplay/src/reels.py
