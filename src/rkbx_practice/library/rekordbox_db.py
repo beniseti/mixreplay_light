@@ -15,9 +15,11 @@ import logging
 import os
 import shutil
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 from ..config import LibraryConfig
+from .anlz_path import normalize_anlz_key
 from .memory_library import InMemoryLibrary
 from .models import NodeKind, PlaylistNode, Track
 from ..ui.i18n import tr
@@ -120,8 +122,9 @@ def _playlist_content_ids(db, playlist) -> list[str]:
     return [str(s.ContentID) for s in songs if _safe(s, "ContentID") is not None]
 
 
-def open_rekordbox_library(cfg: LibraryConfig) -> InMemoryLibrary:
-    """Lee master.db (solo lectura) y devuelve un snapshot en memoria."""
+@contextmanager
+def _database(cfg: LibraryConfig):
+    """master.db abierta en solo lectura (una copia temporal): da la base de datos y la ruta del original."""
     Rekordbox6Database = _import_pyrekordbox()
 
     original = Path(cfg.master_db_path) if cfg.master_db_path else None
@@ -156,18 +159,7 @@ def open_rekordbox_library(cfg: LibraryConfig) -> InMemoryLibrary:
         raise LibraryError(tr("No se pudo abrir master.db: {error}", error=exc)) from exc
 
     try:
-        tracks = [_content_to_track(c) for c in db.get_content()]
-        nodes: list[PlaylistNode] = []
-        contents: dict[str, list[str]] = {}
-        for pl in sorted(db.get_playlist(), key=lambda p: (_safe(p, "Seq", 0), _safe(p, "Name", ""))):
-            attr = _safe(pl, "Attribute", _ATTR_PLAYLIST)
-            kind = {_ATTR_FOLDER: NodeKind.FOLDER, _ATTR_SMART: NodeKind.SMART}.get(attr, NodeKind.PLAYLIST)
-            parent = _safe(pl, "ParentID")
-            parent = None if parent in (None, "", "root", 0, "0") else str(parent)
-            nodes.append(PlaylistNode(id=str(pl.ID), name=_safe(pl, "Name", ""), kind=kind,
-                                      parent_id=parent))
-            if kind != NodeKind.FOLDER:
-                contents[str(pl.ID)] = _playlist_content_ids(db, pl)
+        yield db, original
     finally:
         engine = getattr(db, "engine", None)
         try:
@@ -180,6 +172,37 @@ def open_rekordbox_library(cfg: LibraryConfig) -> InMemoryLibrary:
             # close() deja la conexión en el pool: con el archivo abierto, Windows no deja borrar la copia.
             engine.dispose()
         _remove_copy(tmp_copy)
+
+
+def read_track(cfg: LibraryConfig, anlz_path: str) -> Track | None:
+    """El tema de esta ruta de análisis, tal como está ahora en master.db (None si todavía no está)."""
+    key = normalize_anlz_key(anlz_path)
+    p = anlz_path.replace("\\", "/")
+    at = p.lower().find("pioneer/usbanlz/")
+    if at < 0:
+        return None
+    wanted = "/" + p[at:].rsplit(".", 1)[0] + ".DAT"           # en memoria puede ser el .EXT o el .2EX
+    with _database(cfg) as (db, _):
+        found = [t for t in map(_content_to_track, db.get_content(AnalysisDataPath=wanted))
+                 if normalize_anlz_key(t.analysis_path) == key]
+    return found[0] if found else None
+
+
+def open_rekordbox_library(cfg: LibraryConfig) -> InMemoryLibrary:
+    """Lee master.db (solo lectura) y devuelve un snapshot en memoria."""
+    with _database(cfg) as (db, original):
+        tracks = [_content_to_track(c) for c in db.get_content()]
+        nodes: list[PlaylistNode] = []
+        contents: dict[str, list[str]] = {}
+        for pl in sorted(db.get_playlist(), key=lambda p: (_safe(p, "Seq", 0), _safe(p, "Name", ""))):
+            attr = _safe(pl, "Attribute", _ATTR_PLAYLIST)
+            kind = {_ATTR_FOLDER: NodeKind.FOLDER, _ATTR_SMART: NodeKind.SMART}.get(attr, NodeKind.PLAYLIST)
+            parent = _safe(pl, "ParentID")
+            parent = None if parent in (None, "", "root", 0, "0") else str(parent)
+            nodes.append(PlaylistNode(id=str(pl.ID), name=_safe(pl, "Name", ""), kind=kind,
+                                      parent_id=parent))
+            if kind != NodeKind.FOLDER:
+                contents[str(pl.ID)] = _playlist_content_ids(db, pl)
 
     lib = InMemoryLibrary(tracks, nodes, contents)
     lib.share_dir = original.parent / "share" if original is not None else None

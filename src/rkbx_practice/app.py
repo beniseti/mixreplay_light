@@ -18,6 +18,7 @@ from .devices import detect_controllers
 from .events import LiveEvent, TrackLoaded
 from .history import SessionRecorder
 from .library.anlz import BeatGridCache
+from .library.late import LateTracks
 from .library.memory_library import InMemoryLibrary
 from .library.models import NodeKind, Track
 from .live import LivePipeline, LivePoller, SnapshotEnricher
@@ -62,6 +63,8 @@ class PracticeController:
         self.snapshot_hooks: list[Callable] = []     # se llaman con cada lectura en vivo
         self.live_start_hooks: list[Callable] = []   # al empezar la lectura en vivo
         self.status_hooks: list[Callable] = []       # con cada cambio de estado de la conexión
+        self.track_hooks: list[Callable] = []        # con cada tema añadido o analizado con la app abierta
+        self.late: LateTracks | None = None
         from . import addons
         addons.call_all("attach", self)
 
@@ -260,8 +263,11 @@ class PracticeController:
                 controller.recorder.handle(ev)
                 listener.on_events(ev)
 
+        self._stop_late()
+        if not self._demo and self.library.dj_backend == "rekordbox":
+            self.late = LateTracks(self.library, lambda path: self.backend.read_track(self.cfg, path), self._track_found)
         enricher = SnapshotEnricher(self.library, self.cfg.live.position_jump_tolerance_s,
-                                    empty_without_bpm=self.cfg.live.empty_deck_without_bpm)
+                                    empty_without_bpm=self.cfg.live.empty_deck_without_bpm, late=self.late)
         pipeline = LivePipeline(self.cfg, grids=self.grids.get_nowait, prefetch=self.grids.prefetch)
         for hook in self.live_start_hooks:
             try:
@@ -274,12 +280,28 @@ class PracticeController:
         self.poller.start()
         return self.poller
 
+    def _track_found(self, track: Track, path: str) -> None:
+        """Un tema que faltaba en la biblioteca, o que estaba sin analizar (llega desde otro hilo)."""
+        self.grids.forget_missing(path)
+        self.grids.prefetch(path)
+        for hook in self.track_hooks:
+            try:
+                hook(track)
+            except Exception:  # noqa: BLE001
+                log.exception("Error en un complemento")
+
+    def _stop_late(self) -> None:
+        if self.late is not None:
+            self.late.close()
+            self.late = None
+
     def reconnect_live(self) -> None:
         """Vuelve a conectar con Rekordbox (recarga los offsets) sin parar el bucle en vivo."""
         if self.poller is not None:
             self.poller.reconnect()
 
     def stop_live(self) -> None:
+        self._stop_late()
         if self.poller is not None:
             self.poller.stop()
             self.poller = None

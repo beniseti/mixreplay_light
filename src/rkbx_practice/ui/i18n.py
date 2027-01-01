@@ -257,6 +257,8 @@ EN: dict[str, str] = {
     "Transición {a}→{b} ({s:.1f} s)": "Transition {a}→{b} ({s:.1f} s)",
     "Fader cuts en deck {deck}: {n}": "Fader cuts on deck {deck}: {n}",
     "Bass swap {a}→{b}": "Bass swap {a}→{b}",
+    "(tema nuevo: buscándolo…)": "(new track: looking it up…)",
+    "(sin analizar todavía)": "(not analysed yet)",
     "(no está en la biblioteca)": "(not in the library)",
     "● Iniciar grabación": "● Start recording",
     "■ Parar grabación {t}": "■ Stop recording {t}",

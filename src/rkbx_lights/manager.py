@@ -567,6 +567,13 @@ class LightsManager:
             self.simulator = None
 
     # --- para el bucle en vivo (sin bloquear) -------------------------
+    def track_updated(self, track: Track) -> None:
+        """El tema se acaba de añadir o analizar: si no se le pudo hacer el archivo de luces, se intenta otra vez."""
+        with self._lock:
+            if self._shows.get(track.id, True) is None:
+                del self._shows[track.id]
+                self.problems.pop(track.id, None)
+
     def cached_show(self, track_id: str | None) -> LightShow | None:
         if not track_id:
             return None

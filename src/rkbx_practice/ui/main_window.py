@@ -824,6 +824,8 @@ class PracticePage(QWidget):
                              deck=ev.deck, title=t.display)
                 self.status(msg, 6000)
         for ev in unknown:
+            if self.ctl.late is not None and self.ctl.late.searching(ev.track_path):
+                continue                    # recién añadido: se está buscando, y el deck ya lo dice
             self.status(tr("Deck {deck}: tema no encontrado en la biblioteca ({path})",
                            deck=ev.deck, path=ev.track_path), 8000)
         for ev in events:
@@ -835,6 +837,14 @@ class PracticePage(QWidget):
             elif isinstance(ev, BassSwap):
                 self.status(tr("Bass swap {a}→{b}", a=ev.from_deck, b=ev.to_deck))
 
+    def _untitled(self, d) -> str:
+        """Qué decir de un deck cuyo tema no se conoce."""
+        if d.track_path:
+            late = self.ctl.late
+            return (tr("(tema nuevo: buscándolo…)") if late is not None and late.searching(d.track_path)
+                    else tr("(no está en la biblioteca)"))
+        return tr("(sin analizar todavía)") if d.bpm is None and d.controls is not None and d.controls.status else "—"
+
     def refresh(self, snap: LiveSnapshot | None) -> None:
         if snap is not None:
             for d in snap.decks:
@@ -842,7 +852,7 @@ class PracticePage(QWidget):
                 if w is None:
                     continue
                 t = self.library.track(d.track_id) if d.track_id else None
-                title = t.display if t else (tr("(no está en la biblioteca)") if d.track_path else "—")
+                title = t.display if t else self._untitled(d)
                 key = t.camelot_str if t else "—"
                 if d.key_live and d.key_live != key:
                     key += f" → {d.key_live}"          # con el pitch de ahora suena en otra clave

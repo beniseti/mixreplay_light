@@ -69,6 +69,11 @@ class DjBackend:
         """Lector de rejillas para BeatGridCache (None = el de Rekordbox por ruta ANLZ)."""
         return None
 
+    def read_track(self, cfg: AppConfig, key: str):
+        """El tema con esta clave leído ahora de la base de datos del programa: el que se añade o se analiza con la
+        app abierta. None si no está, o si el programa no lo necesita."""
+        return None
+
     def grid_key(self, track) -> str | None:
         """Clave del tema en BeatGridCache (la misma que `DeckState.track_path` de este programa).
         Por defecto, la ruta del audio (Serato, VirtualDJ)."""

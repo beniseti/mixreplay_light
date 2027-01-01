@@ -27,6 +27,10 @@ class RekordboxBackend(DjBackend):
         from ..library.rekordbox_db import open_rekordbox_library
         return open_rekordbox_library(cfg.library)
 
+    def read_track(self, cfg: AppConfig, key: str):
+        from ..library.rekordbox_db import read_track
+        return read_track(cfg.library, key)
+
     def make_source(self, cfg: AppConfig, library: InMemoryLibrary | None):
         from ..live.sources import MemorySource
         return MemorySource(cfg)

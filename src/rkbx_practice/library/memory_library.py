@@ -46,6 +46,7 @@ class InMemoryLibrary:
             (parent.children if parent else self._roots).append(n)
         self._by_anlz: dict[str, str] = {}
         self._by_file: dict[str, str] = {}
+        self.changes = 0               # sube cada vez que se corrige un tema (update_track)
         for t in tracks:
             key = normalize_anlz_key(t.analysis_path)
             if key:
@@ -60,6 +61,15 @@ class InMemoryLibrary:
         fkey = file_key(track.path)
         if fkey:
             self._by_file.setdefault(fkey, track.id)
+
+    def update_track(self, track: Track) -> None:
+        """Pone un tema nuevo, o los datos nuevos de uno que ya estaba (analizado con la app abierta)."""
+        self._tracks[track.id] = track
+        for index, key in ((self._by_anlz, normalize_anlz_key(track.analysis_path)),
+                           (self._by_file, file_key(track.path))):
+            if key:
+                index[key] = track.id
+        self.changes += 1
 
     # --- LibrarySource -------------------------------------------------
     def tree(self) -> list[PlaylistNode]:

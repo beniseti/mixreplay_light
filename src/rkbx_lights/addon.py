@@ -93,6 +93,10 @@ class LightsExtension:
             log.exception("Error en el motor de luces")
             lights.engine.status = tr("Error en el motor de luces: {error}", error=repr(exc))
 
+    def on_track(self, track) -> None:
+        if self._lights is not None:
+            self._lights.track_updated(track)
+
     def on_live_start(self) -> None:
         if self.ctl.cfg.lights.enabled:
             self.set_lights_enabled(True)
@@ -105,6 +109,7 @@ def attach(ctl) -> None:
     ctl.snapshot_hooks.append(ext.on_snapshot)
     ctl.live_start_hooks.append(ext.on_live_start)
     ctl.status_hooks.append(ext.on_status)
+    ctl.track_hooks.append(ext.on_track)
     # Cada sesión grabada lleva el análisis de sus temas (para la sesión de ejemplo y la vista previa).
     recorder = getattr(ctl, "recorder", None)
     if recorder is not None and hasattr(recorder, "mix_extras"):

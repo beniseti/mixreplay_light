@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Callable
 
 from ..config import AppConfig
@@ -27,6 +28,7 @@ class LivePipeline:
         """Al (re)conectar: el estado inicial de los decks no genera eventos de carga."""
         self._loaded: dict[int, str | None] | None = None
         self._pending: dict[int, tuple] = {}
+        self._unknown: dict[int, TrackLoaded] = {}      # cargas de temas que aún no se encuentran
         self.transitions = TransitionDetector(self.cfg.detection)
         self.cuts = FaderCutDetector(self.cfg.detection, self.grids)
         self.swaps = BassSwapDetector(self.cfg.detection, self.grids,
@@ -49,6 +51,14 @@ class LivePipeline:
             # Rekordbox carga un tema la memoria puede pasar por estados intermedios.
             for d in snap.decks:
                 key = current[d.deck]
+                if d.track_id and d.track_path and self._loaded.get(d.deck) == d.track_path:
+                    # El mismo tema, que ya se ha encontrado en la biblioteca: la carga de antes, con su ID
+                    self._loaded[d.deck] = key
+                    self._pending.pop(d.deck, None)
+                    ev = self._unknown.pop(d.deck, None)
+                    if ev is not None and ev.track_path == d.track_path:
+                        events.append(replace(ev, track_id=d.track_id, found_later=True))
+                    continue
                 if not key or key == self._loaded.get(d.deck):
                     self._pending.pop(d.deck, None)
                     continue
@@ -57,8 +67,11 @@ class LivePipeline:
                     self._pending[d.deck] = (key, snap.t, snap.wall)
                     pend = self._pending[d.deck]
                 if snap.t - pend[1] >= debounce:
-                    events.append(TrackLoaded(deck=d.deck, track_id=d.track_id,
-                                              track_path=d.track_path, at=pend[2], t=pend[1]))
+                    ev = TrackLoaded(deck=d.deck, track_id=d.track_id, track_path=d.track_path, at=pend[2], t=pend[1])
+                    events.append(ev)
+                    self._unknown.pop(d.deck, None)
+                    if ev.track_id is None:
+                        self._unknown[d.deck] = ev
                     if self.prefetch is not None:
                         self.prefetch(d.track_path)
                     self._loaded[d.deck] = key

@@ -13,6 +13,7 @@ class TrackLoaded:
     track_path: str | None
     at: datetime
     t: float
+    found_later: bool = False   # carga ya contada sin ID: el tema se ha encontrado después
 
 
 @dataclass(frozen=True)

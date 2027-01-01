@@ -123,6 +123,10 @@ class SessionRecorder:
             data["audio"] = audio
         if stem is None:
             stem = self._reserve_stem(datetime.fromisoformat(data["started_at"]))
+        try:
+            self._identify(data, mixer)
+        except Exception:  # noqa: BLE001
+            log.exception("No se pudieron completar los temas encontrados más tarde")
         if mixer is not None:
             try:
                 self._live_transitions(data, mixer)
@@ -217,24 +221,14 @@ class SessionRecorder:
     def _handle_one(self, ev: LiveEvent) -> None:
         d = self._data
         assert d is not None
+        if isinstance(ev, TrackLoaded) and ev.found_later:
+            return                      # ya está apuntada: al guardar se le ponen sus datos (_identify)
         if isinstance(ev, TrackLoaded):
             self._seen_decks.add(ev.deck)
             info = self._track_info(ev.track_id)
             d["tracks"].append({"at": _iso(ev.at), "deck": ev.deck, **info,
                                 "anlz_path": ev.track_path})
         elif isinstance(ev, TransitionEvent):
-            out_t = self.library.track(ev.out_track_id) if (self.library and ev.out_track_id) else None
-            in_t = self.library.track(ev.in_track_id) if (self.library and ev.in_track_id) else None
-            compat = None
-            if out_t is not None and in_t is not None:
-                tr_info = transition(out_t, in_t, self.settings)
-                compat = {
-                    "compatible": tr_info.compatible,
-                    "bpm_compatible": tr_info.bpm.compatible,
-                    "bpm_diff_pct": round(tr_info.bpm.diff_pct, 2),
-                    "tempo_multiplier": tr_info.bpm.multiplier,
-                    "key_relation": tr_info.key.value if tr_info.key else None,
-                }
             d["transitions"].append({
                 "start": _iso(ev.start), "end": _iso(ev.end),
                 "duration_s": round(ev.duration_s, 3),
@@ -242,7 +236,7 @@ class SessionRecorder:
                         "bpm_live": ev.out_bpm},
                 "in": {"deck": ev.in_deck, **self._track_info(ev.in_track_id),
                        "bpm_live": ev.in_bpm},
-                "compatibility": compat,
+                "compatibility": self._compatibility(ev.out_track_id, ev.in_track_id),
             })
         elif isinstance(ev, CutBurst):
             d["fader_cuts"].append({
@@ -291,6 +285,54 @@ class SessionRecorder:
         elif isinstance(ev, PadFxEvent):
             d["pad_fx"].append({"start": _iso(ev.start), "end": _iso(ev.end), "duration_s": round(ev.duration_s, 3),
                                 "deck": ev.deck, "track_id": ev.track_id, "pad": ev.pad})
+
+    def _identify(self, data: dict, mixer: MixerLog | None) -> None:
+        """Completa los temas que al cargarlos no estaban en la biblioteca o estaban sin analizar, y lo que se
+        apuntó de ellos mientras tanto (transiciones, cortes, efectos…)."""
+        find = getattr(self.library, "track_by_analysis_path", None)
+        if find is None:
+            return
+        opening = mixer.initial if mixer is not None else []
+        for load in [*opening, *data["tracks"]]:
+            if load.get("id") is None or load.get("bpm") is None or load.get("camelot") is None:
+                t = self.library.track(load["id"]) if load.get("id") else find(load.get("anlz_path"))
+                if t is not None:
+                    load.update(self._track_info(t.id))
+
+        def on_deck(deck: int, at: str) -> dict | None:
+            loads = [t for t in data["tracks"] if t["deck"] == deck and t["at"] <= at]
+            return max(loads, key=lambda t: t["at"]) if loads else next((t for t in opening if t["deck"] == deck), None)
+
+        for tr_ in data["transitions"]:
+            changed = False
+            for side in (tr_["out"], tr_["in"]):
+                if side.get("id") is None or side.get("bpm") is None or side.get("camelot") is None:
+                    load = on_deck(side["deck"], tr_["start"])
+                    if load is not None and load.get("id") and side.get("id") in (None, load["id"]):
+                        side.update(self._track_info(load["id"]))
+                        changed = True
+            if changed:
+                tr_["compatibility"] = self._compatibility(tr_["out"]["id"], tr_["in"]["id"])
+        for kind in ("fader_cuts", "loops", "beat_fx", "color_fx", "pad_fx", "jumps", "buttons", "bass_swaps"):
+            for ev in data.get(kind) or []:
+                for deck, field in (("deck", "track_id"), ("from_deck", "from_track_id"), ("to_deck", "to_track_id")):
+                    if field in ev and ev[field] is None and ev.get(deck) is not None:
+                        load = on_deck(ev[deck], ev.get("at") or ev["start"])
+                        ev[field] = load.get("id") if load is not None else None
+
+    def _compatibility(self, out_id: str | None, in_id: str | None) -> dict | None:
+        out_t = self.library.track(out_id) if (self.library and out_id) else None
+        in_t = self.library.track(in_id) if (self.library and in_id) else None
+        if out_t is None or in_t is None:
+            return None
+        info = transition(out_t, in_t, self.settings)
+        return {
+            "compatible": info.compatible,
+            "bpm_compatible": info.bpm.compatible,
+            "bpm_diff_pct": round(info.bpm.diff_pct, 2),
+            "tempo_multiplier": info.bpm.multiplier,
+            "key_relation": info.key.value if info.key else None,
+        }
 
     def _live_transitions(self, data: dict, mixer: MixerLog) -> None:
         """Lo que dicen los botones de Rekordbox en cada transición: la clave que sonaba en cada deck (con

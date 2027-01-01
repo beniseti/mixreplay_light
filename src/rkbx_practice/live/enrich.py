@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 
+from ..library.late import LateTracks, incomplete
 from ..library.memory_library import InMemoryLibrary
 from ..memory.deck_reader import ReadResult
 from ..state import DeckState, LiveSnapshot
@@ -29,7 +30,8 @@ class SnapshotEnricher:
     """
 
     def __init__(self, library: InMemoryLibrary | None, jump_tolerance_s: float = 0.25,
-                 stop_after_s: float = 0.3, empty_without_bpm: bool = True):
+                 stop_after_s: float = 0.3, empty_without_bpm: bool = True,
+                 late: LateTracks | None = None):
         self.library = library
         self.jump_tolerance_s = jump_tolerance_s
         # La posición en memoria puede no refrescarse en cada sondeo: un deck se
@@ -38,6 +40,9 @@ class SnapshotEnricher:
         self.empty_without_bpm = empty_without_bpm
         self._prev: dict[int, _Prev] = {}
         self._resolve_cache: dict[str, str | None] = {}
+        self._changes = 0
+        self.late = late                     # busca los temas añadidos o analizados con la app abierta
+        self._asked: dict[int, tuple] = {}
 
     def reset(self) -> None:
         self._prev.clear()
@@ -45,10 +50,33 @@ class SnapshotEnricher:
     def _resolve(self, path: str | None) -> str | None:
         if not path or self.library is None:
             return None
+        changes = getattr(self.library, "changes", 0)
+        if changes != self._changes:
+            self._resolve_cache, self._changes = {}, changes
         if path not in self._resolve_cache:
             t = self.library.track_by_analysis_path(path)
             self._resolve_cache[path] = t.id if t else None
         return self._resolve_cache[path]
+
+    def _not_analysed(self, d: DeckState) -> bool:
+        """Sin BPM, pero Rekordbox dice que hay tema: aún no está analizado. Si el de la ruta ya tiene BPM en la
+        biblioteca, la ruta es la del tema anterior."""
+        if d.controls is None or not d.controls.status:
+            return False
+        track_id = d.track_id or self._resolve(d.track_path)
+        known = self.library.track(track_id) if track_id and self.library is not None else None
+        return known is None or known.bpm is None
+
+    def _look_for(self, d: DeckState, track_id: str | None) -> None:
+        """Pide buscar el tema si falta en la biblioteca o está sin analizar: al cargarlo y al llegar su BPM."""
+        if self.late is None:
+            return
+        ask = (d.track_path, d.bpm is not None)
+        if ask == self._asked.get(d.deck):
+            return
+        self._asked[d.deck] = ask
+        if d.track_path and incomplete(self.library.track(track_id) if track_id else None):
+            self.late.request(d.track_path)
 
     def _key_live(self, track_id: str | None, d: DeckState) -> str | None:
         """Clave que suena: la del tema subida o bajada los semitonos que dice Rekordbox."""
@@ -59,12 +87,14 @@ class SnapshotEnricher:
     def enrich(self, res: ReadResult, t: float, wall: datetime | None = None) -> LiveSnapshot:
         decks = []
         for d in res.decks:
-            if self.empty_without_bpm and d.bpm is None and (d.track_path or d.track_id):
+            if self.empty_without_bpm and d.bpm is None and (d.track_path or d.track_id) \
+                    and not self._not_analysed(d):
                 # Visto en 7.2.3: con el deck vacío la ruta conserva un valor antiguo, pero el
                 # BPM sí sale vacío. Sin BPM = deck vacío.
                 d = d.with_(track_path=None, track_id=None)
             track_id = d.track_id or self._resolve(d.track_path)
-            key = track_id or d.track_path
+            self._look_for(d, track_id)
+            key = d.track_path or track_id       # la ruta no cambia cuando se encuentra el tema
             prev = self._prev.get(d.deck)
             # Vacío = parado (sus efectos no se oyen). Sin posición y con tema, no se sabe
             playing, jumped = False if d.controls is not None and d.controls.status == 0 else None, False

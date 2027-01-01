@@ -148,6 +148,11 @@ class BeatGridCache:
         self.prefetch(anlz_path)
         return None
 
+    def forget_missing(self, anlz_path: str | None) -> None:
+        """Olvida que este tema no tenía rejilla: se acaba de analizar."""
+        if anlz_path and self._cache.get(anlz_path, True) is None:
+            self._cache.pop(anlz_path, None)
+
     def prefetch(self, anlz_path: str | None) -> None:
         """Lee la rejilla en un hilo aparte (se llama al cargar un tema)."""
         if not anlz_path or anlz_path in self._cache or anlz_path in self._loading:
