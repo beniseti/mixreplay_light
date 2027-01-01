@@ -71,6 +71,13 @@ class InMemoryLibrary:
                 index[key] = track.id
         self.changes += 1
 
+    def live_path(self, track: Track) -> str | None:
+        """Ruta de análisis entera, como la da la memoria de Rekordbox (en master.db va sin la carpeta `share`)."""
+        p = track.analysis_path
+        if not p or self.share_dir is None or ":" in p:
+            return p or None
+        return f"{self.share_dir.as_posix()}/{p.lstrip('/')}"
+
     # --- LibrarySource -------------------------------------------------
     def tree(self) -> list[PlaylistNode]:
         return self._roots

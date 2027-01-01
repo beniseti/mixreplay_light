@@ -57,6 +57,29 @@
           "max_len": 512
         }
       },
+      "file_path": {
+        "chain": [
+          "0x61870f8",
+          "0x8",
+          "0x68"
+        ],
+        "type": "ptr_utf8",
+        "max_len": 512,
+        "by_class": {
+          "vtable": "0x3A88E40",
+          "class": {
+            "name": "LoadedContentsManager@browse",
+            "base": "0x0"
+          },
+          "chain": [
+            "0x8",
+            "0x68"
+          ],
+          "type": "ptr_utf8",
+          "max_len": 512
+        },
+        "_note": "Archivo de audio del tema, para los cargados sin analizar (visto en 7.2.6)"
+      },
       "bpm": {
         "chain": [
           "0x6035020",
@@ -218,6 +241,29 @@
           "type": "ptr_utf8",
           "max_len": 512
         }
+      },
+      "file_path": {
+        "chain": [
+          "0x61870f8",
+          "0x10",
+          "0x68"
+        ],
+        "type": "ptr_utf8",
+        "max_len": 512,
+        "by_class": {
+          "vtable": "0x3A88E40",
+          "class": {
+            "name": "LoadedContentsManager@browse",
+            "base": "0x0"
+          },
+          "chain": [
+            "0x10",
+            "0x68"
+          ],
+          "type": "ptr_utf8",
+          "max_len": 512
+        },
+        "_note": "Archivo de audio del tema, para los cargados sin analizar (visto en 7.2.6)"
       },
       "bpm": {
         "chain": [
@@ -401,6 +447,29 @@
           "max_len": 512
         }
       },
+      "file_path": {
+        "chain": [
+          "0x61870f8",
+          "0x18",
+          "0x68"
+        ],
+        "type": "ptr_utf8",
+        "max_len": 512,
+        "by_class": {
+          "vtable": "0x3A88E40",
+          "class": {
+            "name": "LoadedContentsManager@browse",
+            "base": "0x0"
+          },
+          "chain": [
+            "0x18",
+            "0x68"
+          ],
+          "type": "ptr_utf8",
+          "max_len": 512
+        },
+        "_note": "Archivo de audio del tema, para los cargados sin analizar (visto en 7.2.6)"
+      },
       "bpm": {
         "chain": [
           "0x6035020",
@@ -574,6 +643,29 @@
           "type": "ptr_utf8",
           "max_len": 512
         }
+      },
+      "file_path": {
+        "chain": [
+          "0x61870f8",
+          "0x20",
+          "0x68"
+        ],
+        "type": "ptr_utf8",
+        "max_len": 512,
+        "by_class": {
+          "vtable": "0x3A88E40",
+          "class": {
+            "name": "LoadedContentsManager@browse",
+            "base": "0x0"
+          },
+          "chain": [
+            "0x20",
+            "0x68"
+          ],
+          "type": "ptr_utf8",
+          "max_len": 512
+        },
+        "_note": "Archivo de audio del tema, para los cargados sin analizar (visto en 7.2.6)"
       },
       "bpm": {
         "chain": [

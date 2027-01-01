@@ -51,13 +51,14 @@ class LivePipeline:
             # Rekordbox carga un tema la memoria puede pasar por estados intermedios.
             for d in snap.decks:
                 key = current[d.deck]
-                if d.track_id and d.track_path and self._loaded.get(d.deck) == d.track_path:
+                paths = [p for p in (d.track_path, d.file_path) if p]
+                if d.track_id and self._loaded.get(d.deck) in paths:
                     # El mismo tema, que ya se ha encontrado en la biblioteca: la carga de antes, con su ID
                     self._loaded[d.deck] = key
                     self._pending.pop(d.deck, None)
                     ev = self._unknown.pop(d.deck, None)
-                    if ev is not None and ev.track_path == d.track_path:
-                        events.append(replace(ev, track_id=d.track_id, found_later=True))
+                    if ev is not None and ev.track_path in paths:
+                        events.append(replace(ev, track_id=d.track_id, track_path=d.track_path, found_later=True))
                     continue
                 if not key or key == self._loaded.get(d.deck):
                     self._pending.pop(d.deck, None)

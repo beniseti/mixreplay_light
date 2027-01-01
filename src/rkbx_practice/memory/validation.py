@@ -48,6 +48,8 @@ def plausible(name: str, spec: FieldSpec, raw) -> bool:
         if name == "track_path":
             low = raw.lower()
             return "anlz" in low and len(raw) < 1024 and raw.isprintable()
+        if name == "file_path":
+            return len(raw) < 1024 and raw.isprintable() and ("/" in raw or "\\" in raw)
         return raw.isprintable()
     if isinstance(raw, bool):
         return True

@@ -16,7 +16,7 @@ from .validation import FieldGuard
 log = logging.getLogger(__name__)
 
 _DECK_ATTR = {
-    "track_path": "track_path", "track_id": "track_id", "bpm": "bpm",
+    "track_path": "track_path", "file_path": "file_path", "track_id": "track_id", "bpm": "bpm",
     "position": "position_s", "is_master": "is_master", "fader": "fader", "eq_low": "eq_low",
     "eq_mid": "eq_mid", "eq_high": "eq_high", "gain": "gain", "color_fx": "color_fx",
     "fx_on": "beat_fx_on",

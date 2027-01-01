@@ -3,6 +3,7 @@
 import time
 from dataclasses import replace
 from datetime import datetime, timedelta
+from pathlib import Path
 
 from rkbx_practice.config import AppConfig, LibraryConfig, SessionConfig
 from rkbx_practice.events import TrackLoaded, TransitionEvent
@@ -139,7 +140,7 @@ def test_reads_one_track_from_a_copy(tmp_path, monkeypatch):
 
         def get_content(self, **kw):
             asked.append(kw)
-            return [NS(ID=9, Title="T", FolderPath="C:/t.mp3", BPM=14500, KeyName="Dbm", Length=1, **kw)]
+            return [NS(**{"ID": 9, "Title": "T", "FolderPath": "C:/t.mp3", "BPM": 14500, "KeyName": "Dbm", "Length": 1, **kw})]
 
         def close(self):
             pass
@@ -149,4 +150,42 @@ def test_reads_one_track_from_a_copy(tmp_path, monkeypatch):
     t = rekordbox_db.read_track(cfg, NEW.replace("/", "\\").replace(".DAT", ".EXT"))
     assert t.id == "9" and t.bpm == 145.0
     assert asked == [{"AnalysisDataPath": "/PIONEER/USBANLZ/2e9/new/ANLZ0000.DAT"}]
-    assert rekordbox_db.read_track(cfg, "mixxx:1") is None
+    asked.clear()
+    assert rekordbox_db.read_track(cfg, "C:\\t.mp3").id == "9" and asked == [{"FolderPath": "C:/t.mp3"}]
+
+
+def test_a_track_loaded_without_analysis_is_known_by_its_file(library):
+    """Rekordbox deja vacía su ruta de análisis en el deck, también después de analizarlo."""
+    asked = []
+
+    class Late:
+        request = staticmethod(asked.append)
+    e, p = SnapshotEnricher(library, late=Late()), LivePipeline(AppConfig())
+    empty = DeckState(1, file_path=TRACK.path, controls=DeckControls(status=0))
+    p.process(e.enrich(rr(empty), 0))
+    assert e.enrich(rr(empty), 0.1).decks[0].track_path is None             # lo que queda al vaciar el deck
+    raw = empty.with_(controls=DeckControls(status=3))
+    done = raw.with_(bpm=145.0)
+    got = []
+    for i, d in enumerate([raw, raw, done, done]):
+        s = e.enrich(rr(d), 1.0 + i)
+        assert s.decks[0].track_path == TRACK.path
+        got += loads(p.process(s))
+    assert [x.track_id for x in got] == [None] and asked == [TRACK.path] * 2
+    library.share_dir = Path("C:/x/share")
+    library.update_track(TRACK)
+    s = e.enrich(rr(done), 6)
+    assert (s.decks[0].track_id, s.decks[0].track_path) == ("new", NEW)
+    found = loads(p.process(s) + p.process(e.enrich(rr(done), 7)))
+    assert [(x.track_id, x.track_path, x.found_later) for x in found] == [("new", NEW, True)]
+    assert e.enrich(rr(raw), 8).decks[0].track_id == "new"                  # su BPM llega antes a la biblioteca
+
+
+def test_the_recording_gets_the_analysis_path_too(library, tmp_path):
+    rec = SessionRecorder(tmp_path, library, SessionConfig(), decks=2)
+    rec.start(None)
+    rec.handle([TrackLoaded(1, None, TRACK.path, datetime.now(), 0.0)])
+    library.share_dir = Path("C:/x/share")
+    library.update_track(TRACK)
+    load = load_session(rec.stop())["tracks"][0]
+    assert (load["title"], load["anlz_path"]) == ("Be My Lover", NEW)

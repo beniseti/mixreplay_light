@@ -157,6 +157,8 @@ class BeatGridCache:
         """Lee la rejilla en un hilo aparte (se llama al cargar un tema)."""
         if not anlz_path or anlz_path in self._cache or anlz_path in self._loading:
             return
+        if not self._raw_keys and "anlz" not in anlz_path.lower():
+            return                           # el archivo de audio de un tema aún sin analizar
         self._loading.add(anlz_path)
 
         def work() -> None:

@@ -282,6 +282,8 @@ class PracticeController:
 
     def _track_found(self, track: Track, path: str) -> None:
         """Un tema que faltaba en la biblioteca, o que estaba sin analizar (llega desde otro hilo)."""
+        if track.analysis_path and not self.library.track_by_analysis_path(path):
+            path = self.library.live_path(track)         # se buscó por el archivo de audio
         self.grids.forget_missing(path)
         self.grids.prefetch(path)
         for hook in self.track_hooks:

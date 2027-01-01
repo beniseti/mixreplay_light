@@ -175,12 +175,15 @@ def _database(cfg: LibraryConfig):
 
 
 def read_track(cfg: LibraryConfig, anlz_path: str) -> Track | None:
-    """El tema de esta ruta de análisis, tal como está ahora en master.db (None si todavía no está)."""
+    """El tema de esta ruta (la de análisis o la del archivo de audio), tal como está ahora en master.db (None si
+    todavía no está)."""
+    if "pioneer/usbanlz/" not in anlz_path.replace("\\", "/").lower():
+        with _database(cfg) as (db, _):
+            found = [_content_to_track(c) for c in db.get_content(FolderPath=anlz_path.replace("\\", "/"))]
+        return max(found, key=lambda t: t.bpm is not None, default=None)
     key = normalize_anlz_key(anlz_path)
     p = anlz_path.replace("\\", "/")
     at = p.lower().find("pioneer/usbanlz/")
-    if at < 0:
-        return None
     wanted = "/" + p[at:].rsplit(".", 1)[0] + ".DAT"           # en memoria puede ser el .EXT o el .2EX
     with _database(cfg) as (db, _):
         found = [t for t in map(_content_to_track, db.get_content(AnalysisDataPath=wanted))

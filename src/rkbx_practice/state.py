@@ -37,6 +37,7 @@ class DeckControls:
 class DeckState:
     deck: int                          # 1..4
     track_path: str | None = None      # ruta ANLZ leída de memoria
+    file_path: str | None = None       # archivo de audio (Rekordbox): lo único que hay si se cargó sin analizar
     track_id: str | None = None        # ID en master.db (resuelto o leído directamente)
     bpm: float | None = None           # BPM actual (con pitch)
     position_s: float | None = None    # posición de reproducción

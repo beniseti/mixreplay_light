@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from ..library.late import LateTracks, incomplete
-from ..library.memory_library import InMemoryLibrary
+from ..library.memory_library import InMemoryLibrary, file_key
 from ..memory.deck_reader import ReadResult
 from ..state import DeckState, LiveSnapshot
 
@@ -47,16 +47,28 @@ class SnapshotEnricher:
     def reset(self) -> None:
         self._prev.clear()
 
-    def _resolve(self, path: str | None) -> str | None:
+    def _resolve(self, path: str | None, by_file: bool = False) -> str | None:
         if not path or self.library is None:
             return None
         changes = getattr(self.library, "changes", 0)
         if changes != self._changes:
             self._resolve_cache, self._changes = {}, changes
         if path not in self._resolve_cache:
-            t = self.library.track_by_analysis_path(path)
+            t = self.library.track_by_file_path(path) if by_file else self.library.track_by_analysis_path(path)
             self._resolve_cache[path] = t.id if t else None
         return self._resolve_cache[path]
+
+    def _by_file(self, d: DeckState) -> DeckState:
+        """Un tema cargado sin analizar se queda sin ruta de análisis en la memoria, aunque Rekordbox lo analice
+        después (visto en real, 7.2.6): se reconoce por su archivo de audio."""
+        if d.track_path or d.track_id or not d.file_path:
+            return d
+        if not (d.controls.status if d.controls is not None else d.bpm):
+            return d                         # deck vacío
+        track_id = self._resolve(d.file_path, by_file=True)
+        track = self.library.track(track_id) if track_id else None
+        path = self.library.live_path(track) if track is not None else None
+        return d.with_(track_path=path or d.file_path, track_id=track_id)
 
     def _not_analysed(self, d: DeckState) -> bool:
         """Sin BPM, pero Rekordbox dice que hay tema: aún no está analizado. Si el de la ruta ya tiene BPM en la
@@ -65,6 +77,8 @@ class SnapshotEnricher:
             return False
         track_id = d.track_id or self._resolve(d.track_path)
         known = self.library.track(track_id) if track_id and self.library is not None else None
+        if known is not None and d.file_path and file_key(known.path) == file_key(d.file_path):
+            return True                      # es el suyo: el BPM llega a la biblioteca antes que al deck
         return known is None or known.bpm is None
 
     def _look_for(self, d: DeckState, track_id: str | None) -> None:
@@ -86,7 +100,7 @@ class SnapshotEnricher:
 
     def enrich(self, res: ReadResult, t: float, wall: datetime | None = None) -> LiveSnapshot:
         decks = []
-        for d in res.decks:
+        for d in map(self._by_file, res.decks):
             if self.empty_without_bpm and d.bpm is None and (d.track_path or d.track_id) \
                     and not self._not_analysed(d):
                 # Visto en 7.2.3: con el deck vacío la ruta conserva un valor antiguo, pero el
@@ -94,7 +108,7 @@ class SnapshotEnricher:
                 d = d.with_(track_path=None, track_id=None)
             track_id = d.track_id or self._resolve(d.track_path)
             self._look_for(d, track_id)
-            key = d.track_path or track_id       # la ruta no cambia cuando se encuentra el tema
+            key = d.file_path or d.track_path or track_id       # la ruta no cambia cuando se encuentra el tema
             prev = self._prev.get(d.deck)
             # Vacío = parado (sus efectos no se oyen). Sin posición y con tema, no se sabe
             playing, jumped = False if d.controls is not None and d.controls.status == 0 else None, False

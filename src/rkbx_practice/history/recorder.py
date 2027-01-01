@@ -295,9 +295,12 @@ class SessionRecorder:
         opening = mixer.initial if mixer is not None else []
         for load in [*opening, *data["tracks"]]:
             if load.get("id") is None or load.get("bpm") is None or load.get("camelot") is None:
-                t = self.library.track(load["id"]) if load.get("id") else find(load.get("anlz_path"))
+                path = load.get("anlz_path")
+                t = self.library.track(load["id"]) if load.get("id") else find(path) or self.library.track_by_file_path(path)
                 if t is not None:
                     load.update(self._track_info(t.id))
+                    if path and "anlz" not in path.lower():          # se cargó sin analizar: iba la del audio
+                        load["anlz_path"] = self.library.live_path(t) or path
 
         def on_deck(deck: int, at: str) -> dict | None:
             loads = [t for t in data["tracks"] if t["deck"] == deck and t["at"] <= at]
