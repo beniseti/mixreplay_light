@@ -17,7 +17,7 @@ La cuenta tiene 12 publicaciones con el diseño antiguo, que hablan de ordenar p
 
 ## Calendario
 
-Hora de España. Todo va a Instagram y a Facebook, menos los reels del 6 al 13, solo a Instagram (decisión del usuario, 1 de enero). Los trípticos se suben al revés (`_3`, `_2`, `_1`) y seguidos.
+Hora de España. Todo va a Instagram y a Facebook, menos los reels del 6 al 14, solo a Instagram (decisión del usuario, 1 de enero). Los trípticos se suben al revés (`_3`, `_2`, `_1`) y seguidos.
 
 | Fecha | Hora | Qué | Archivos | Estado |
 |---|---|---|---|---|
@@ -39,6 +39,7 @@ Hora de España. Todo va a Instagram y a Facebook, menos los reels del 6 al 13, 
 | Lun 4 ene | 19:00 | Historia · Tres pasos | `reels/03_three_steps` | programado |
 | **Mar 5 ene** | 19:00 | **Reel 12 · Nobody hears the sets on your hard drive** | `reels/12_send_your_set` | programado |
 | Mié 6 ene | 11:00 | Historia · Reyes, el regalo | `historias/kings` | programado |
+| **Mié 6 ene** | 13:00 | **Reel 14 · ¿Qué te han traído los Reyes?** | `reels/14_reyes` | programado |
 | Mié 6 ene | 19:00 | Historia · Encuentra el fallo | `historias/muddy` | programado |
 | **Jue 7 ene** | 19:00 | **Carrusel · 4 things to check** | `meta/check_1` a `_6` | programado |
 | **Vie 8 ene** | 19:00 | **Reel 6 · One of these bass swaps is late** | `reels/06_which_is_late` | programado |
@@ -334,6 +335,32 @@ Las cabinas son dibujos nuestros de cada modelo. App gratis para Windows, enlace
 #djbooth #djsetup #ddjflx4 #bedroomdj #djlife
 ```
 
+### Reel 14
+
+El de Reyes (pedido del usuario, 1 de enero). Los rótulos van en español, con el inglés debajo, porque la fiesta es sobre todo de España y Latinoamérica; el texto, también primero en español.
+
+```
+¿Los Reyes te han dejado una mesa nueva? Estrénala grabando tu primera práctica.
+
+MixReplay guarda el sonido y cada movimiento de tus faders y tu EQ. Dale al play y mira qué cayó a tiempo y qué llegó tarde. Mañana, otra vez.
+
+App gratis para Windows, junto a Rekordbox, Serato DJ o Mixxx. Mira antes en la web si tu versión es compatible. Enlace en la bio.
+
+¿Qué mesa te ha tocado?
+
+In English:
+
+In Spain, the Three Kings bring the presents on 6 January. If yours was a controller, record your first practice with it.
+
+MixReplay saves the sound and every move of your faders and EQ. Press play and see what landed on time and what came in late.
+
+Free app for Windows, next to Rekordbox, Serato DJ or Mixxx. Check your version on the website first. Link in bio.
+
+Which controller did you get?
+
+#reyesmagos #aprenderdj #djcontroller #learntodj #bedroomdj
+```
+
 ### Para profesores
 
 Cada publicación va en los dos idiomas (decisión del usuario, 29 de diciembre): primero las imágenes en castellano y luego las de inglés, con el texto doble. Meta admite diez imágenes por publicación, así que los carruseles son de cinco por idioma. En Facebook, la 2 y la 4 son una sola imagen con los dos idiomas (`…_facebook.png`), porque pone juntas las dos verticales y les corta el texto; allí van como publicación aparte de la de Instagram.
@@ -440,7 +467,7 @@ https://mixreplay.com/academias?utm_source=instagram&utm_campaign=academias&utm_
 | Academias 1 | See how it works | `https://mixreplay.com/en/academies?utm_source=instagram&utm_campaign=academias&utm_content=story1` |
 | Academias 4 | See the price | `https://mixreplay.com/en/academies?utm_source=instagram&utm_campaign=academias&utm_content=story4` |
 
-Las historias de Nochevieja, Año Nuevo y Reyes son vídeos de `src/festive.py` y `src/festive.html`.
+Las historias de Nochevieja, Año Nuevo y Reyes son vídeos de `src/festive.py` y `src/festive.html`. El regalo del reel 14 es el de la historia de Reyes.
 
 En Instagram, Meta solo admite el enlace en las historias de imagen, no en las de vídeo, y lo pone en el centro sin dejar moverlo: por eso las historias 1 y 4 llevan ahí un hueco.
 
@@ -477,7 +504,7 @@ Si un reel va claramente mejor que el otro, el siguiente vídeo sale de ese tema
 
 - **La mezcla de los reels y del carrusel** es música propia, hecha con código, y los movimientos de los mandos están escritos en `src/demo_mix.py`. Las marcas, los avisos y las medidas no: salen de los detectores de la app. No es la mezcla de ningún usuario y no hay que presentarla así.
 - **El vídeo del reel 11** lo hace la propia web con «Crear resumen» (`src/highlights.py`), sobre una sesión de seis temas de `demo_mix.py`. La tarjeta de subida del 12 es la de la app (`src/upload_frames.py`).
-- **Las marcas de los reels 6, 8 y 9** («on bar no», «not compatible», ✗ y ✓) se comprueban con lo que dice la página: si no lo dijera, `reels.py` se para.
+- **Las marcas de los reels 6, 8, 9 y 14** («on bar no», «not compatible», ✗ y ✓) se comprueban con lo que dice la página: si no lo dijera, `reels.py` se para.
 - **La demo pública no se usa** porque lleva remezclas de temas comerciales e Instagram podría silenciarlas.
 - **Las academias, los alumnos y las notas** de las historias y de las publicaciones para profesores son de ejemplo, y las imágenes con alumnos lo dicen.
 - Los precios salen de `cloud/rkbx_cloud/settings.py`.  La promoción de lanzamiento para academias pequeñas no se nombra: cuando esté activa en la web, se puede contar en los mensajes directos.

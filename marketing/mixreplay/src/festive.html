@@ -35,6 +35,9 @@ function burst(c, t, x, y, size, seed, cols, life = 1.9) {
 function confetti(c, t, seed) { if (t < 0) return; for (let i = 0; i < 90; i++) { const x = rnd(seed + i) * 1080 + Math.sin(t * 2 + i) * 26, y = -120 - rnd(i * 7 + 1) * 900 + t * (330 + 260 * rnd(i * 5)), h = 18 + 34 * rnd(i * 3), r = Math.sin(t * 1.6 + i) * .7;
   c.save(); c.translate(x, y); c.rotate(r); c.fillStyle = [C, M, C, M, W][i % 5]; c.globalAlpha = .9; c.beginPath(); c.roundRect(-5, -h / 2, 10, h, 5); c.fill(); c.restore(); } }
 
+const KINGS = [[0, 'The Three Kings left you something', ''], [2, 'A controller!', 'Now you can practise every day.'], [4, 'Record your practice', 'The free app saves the sound and every move you make.'], [5.5, 'Upload it to MixReplay', 'Press play and see where it went well and where it didn’t.'], [7.5, 'Your first session online is free', 'mixreplay.com']];
+const REGALO = [[0, '¿Qué te han traído los Reyes?', 'What did the Three Kings bring you?'], [1, '¡Mesa nueva!', 'New controller! Time to practise.']];
+
 const SCENES = {
   async nye(k, t) {
     const zero = 5 * BAR;
@@ -65,15 +68,14 @@ const SCENES = {
     ['Bass swaps on the bar', 'Cleaner transitions', 'Keys that match'].forEach((s, i) => { const e = out((t - (2 + i * .5) * BAR) / .35), yy = 1296 + i * 104; fg.globalAlpha = e; fg.fillStyle = '#2B2B30'; fg.fillRect(70, yy - 66, 940, 2);
       fg.textAlign = 'left'; fg.font = '500 52px Geist'; fg.fillStyle = [C, M, C][i]; fg.fillText(i + 1, 70 + 30 * (1 - e), yy + 4); fg.fillStyle = W; fg.fillText(s, 136 + 30 * (1 - e), yy + 4); }); fg.globalAlpha = 1;
   },
-  async kings(k, t) {
-    const open = 2 * BAR, u = t - open;
+  async kings(k, t, open = 2 * BAR, steps = KINGS, tag = '') {
+    const u = t - open;
     const sky = bg.createLinearGradient(0, 0, 0, 1920); sky.addColorStop(0, '#0B1030'); sky.addColorStop(.6, '#0D0D16'); sky.addColorStop(1, '#0D0D0F'); bg.fillStyle = sky; bg.fillRect(0, 0, 1080, 1920);
     for (let i = 0; i < 150; i++) { const px = rnd(i) * 1080, py = rnd(i + 200) * 1150; if (py > 130 && py < 660 && px < 1020) continue; bg.globalAlpha = .25 + .45 * (.5 + .5 * Math.sin(t * 1.4 + i * 2)); bg.fillStyle = W; bg.beginPath(); bg.arc(px, py, 1.5 + 2.4 * rnd(i + 90), 0, TAU); bg.fill(); } bg.globalAlpha = 1;
     // la estrella con su cola
     const sx = 850, sy = 200, tail = bg.createLinearGradient(sx, sy, sx + 260, sy - 170); tail.addColorStop(0, G + 'AA'); tail.addColorStop(1, G + '00'); bg.fillStyle = tail; bg.beginPath(); bg.moveTo(sx - 12, sy - 26); bg.lineTo(sx + 300, sy - 210); bg.lineTo(sx + 24, sy + 22); bg.fill();
     const r = 46 + 4 * Math.sin(t * TAU / BAR); bg.fillStyle = '#FFE2A3'; bg.beginPath(); for (let i = 0; i < 16; i++) { const a = i / 16 * TAU - Math.PI / 2, q = i % 2 ? r * .3 : i % 4 ? r * .62 : r; bg.lineTo(sx + Math.cos(a) * q, sy + Math.sin(a) * q); } bg.fill();
-    const steps = [[0, 'The Three Kings left you something', ''], [2, 'A controller!', 'Now you can practise every day.'], [4, 'Record your practice', 'The free app saves the sound and every move you make.'], [5.5, 'Upload it to MixReplay', 'Press play and see where it went well and where it didn’t.'], [7.5, 'Your first session online is free', 'mixreplay.com']];
-    let s = steps[0]; for (const x of steps) if (t >= x[0] * BAR - 1e-6) s = x; const lines = { 'A controller!': 1 }[s[1]] || 2, a = cl((t - s[0] * BAR) / .1 + (s[0] ? .4 : 1)); say(s[1], s[2], 270 + lines * 116 + 24, a);
+    let s = steps[0]; for (const x of steps) if (t >= x[0] * BAR - 1e-6) s = x; const lines = { 'A controller!': 1, '¡Mesa nueva!': 1 }[s[1]] || 2, a = cl((t - s[0] * BAR) / .1 + (s[0] ? .4 : 1)); say(s[1], s[2], 270 + lines * 116 + 24, a);
     // el regalo
     const cx = 540, by = 1480, bw = 640, bh = 380, jig = u < 0 ? Math.sin(t * 34) * 5 * Math.max(0, 1 - ((t % (2 * BEAT)) / .35)) * (t / open + .4) : 0;
     const e = out(u / .6), gone = io((u - .25) / .55);
@@ -87,9 +89,11 @@ const SCENES = {
       c.beginPath(); c.moveTo(-120, -96); c.lineTo(-146, -250); c.lineTo(-68, -176); c.lineTo(0, -286); c.lineTo(68, -176); c.lineTo(146, -250); c.lineTo(120, -96); c.closePath(); c.lineJoin = 'round'; c.lineWidth = 12; c.strokeStyle = G; c.stroke(); c.fill();
       [[-146, -262, C], [0, -300, W], [146, -262, M]].forEach(([x, y, q]) => { c.fillStyle = q; c.beginPath(); c.arc(x, y, 20, 0, TAU); c.fill(); }); c.restore(); }
     const wave = t >= 5.5 * BAR && t < 7.5 * BAR;
-    await rig(k, wave ? 'w' : 'c', wave ? 860 : 900 + 260 * (1 - e), u > 0 ? e : 0); $('rig').style.transform = `scale(${wave ? 1 : .5 + .5 * e})`;
+    await rig(k, tag || (wave ? 'w' : 'c'), wave ? 860 : 900 + 260 * (1 - e), u > 0 ? e : 0); $('rig').style.transform = `scale(${wave ? 1 : .5 + .5 * e})`;
     if (t >= 4 * BAR && t < 5.5 * BAR) { fg.fillStyle = '#E5484D'; fg.beginPath(); fg.arc(88, 1480, 16, 0, TAU); fg.fill(); fg.fillStyle = W; fg.font = '46px Mono'; fg.textAlign = 'left'; fg.fillText('0:' + String(Math.floor(t - 4 * BAR)).padStart(2, '0') + ' recording', 124, 1496); }
-  }
+  },
+  // el reel de Reyes: se abre antes
+  async regalo(k, t) { await SCENES.kings(k, t, BAR, REGALO, '../regalo/'); }
 };
 async function draw(k, t) { bg.clearRect(0, 0, 1080, 1920); fg.clearRect(0, 0, 1080, 1920); await SCENES[KEY](k, t); }
 </script>

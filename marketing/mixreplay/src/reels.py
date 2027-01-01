@@ -1,6 +1,6 @@
 """Los reels de MixReplay, 2/2 (1080 × 1920, 30 fotogramas/s, con sonido propio).
 
-  python marketing/mixreplay/src/reels.py [01 … 13]      → ../reels/*.mp4 y su portada
+  python marketing/mixreplay/src/reels.py [01 … 14]      → ../reels/*.mp4 y su portada
   python marketing/mixreplay/src/reels.py --look          → build/look_*.png, un fotograma de cada escena
 
 Cada fotograma es la página de revisión de verdad con la mezcla de demo_mix.py, y suena lo que se está viendo.
@@ -104,6 +104,13 @@ REELS |= {
                             ("clean", "players", 12, 2, "Same mix. Same moves", "CDJ-3000", "Xone:92"),
                             ("clean", "end", 14, 1.5, "Put your set<br>on a club booth")],
 }
+# Reyes (6 de enero): en español, con el inglés debajo. «gift» = el regalo de festive.html
+SPANISH = {"14_reyes"}
+REELS["14_reyes"] = [("clean", "gift", 7, 2, ""),
+                     ("clean", "app", 9, 1.5, "Estrénala grabando tu práctica<small style='display:block;margin-top:6px;color:#A6A6AE'>Record your first practice</small>"),
+                     ("late", "ddjmix", 10.5, 3.25, "MixReplay te dice qué llegó tarde<small>See what came in late</small>", (12.5, "Bass swap|compás no", "Bass swap", "en compás <i class=no>no</i>")),
+                     ("clean", "ddjmix", 10.5, 2.5, "Repítelo hasta que caiga a tiempo<small>Repeat it until it lands</small>", (12, "Bass swap|compás sí", "Bass swap", "en compás <i>sí</i>")),
+                     ("clean", "end", 13, 1.5, "Estrena tu mesa<br>con MixReplay")]
 RESUMEN = BUILD / "resumen"
 SMALL = "#cap{flex-direction:column;align-items:flex-start!important;justify-content:flex-end} #cap small{display:block;font:500 27px Geist;letter-spacing:0;color:#A6A6AE;margin-bottom:6px}"
 END = """<!doctype html><meta charset=utf-8><style>@font-face{font-family:Geist;font-weight:500;src:url(%s/Geist-Medium.ttf)}.logo{display:inline-flex;align-items:center}.logo i{display:block}
@@ -117,6 +124,7 @@ def scene(reel, i, url, out, look=False):
     take, view, start, bars, text, *gear = REELS[reel][i]
     mark = gear.pop() if gear and isinstance(gear[-1], tuple) else None
     n = round(bars * BAR * FPS)
+    es = reel in SPANISH
     fonts = (ROOT / "src/rkbx_practice/ui/fonts").as_uri()
     name = lambda f: f"{out}/{reel}_{i:02d}_{f:04d}.jpg"  # noqa: E731
     with sync_playwright() as p:
@@ -152,11 +160,28 @@ def scene(reel, i, url, out, look=False):
                         pg.evaluate("o => { document.querySelector('#up').style.opacity = o; }", min(1, max(0, (k - 66) / 8)))
                     pg.evaluate("async u => { const m = document.querySelector('#m'); m.src = u; await m.decode(); }", src.as_uri())
                 pg.screenshot(path=name(0 if look else k), type="jpeg", quality=95)
+        elif view == "gift":                        # la controladora que sale es la página de verdad; se abre en el segundo compás
+            rig = BUILD / "regalo"
+            rig.mkdir(exist_ok=True)
+            pg = open_page(b, url, f"session-{STEMS[take][0]}", "DDJ-FLX4", VIEW["rig"])
+            seek(pg, start * BAR)
+            h = pg.evaluate(FIT)
+            x, y = pg.evaluate("(() => { const r = document.querySelector('.w0').getBoundingClientRect(); return [r.x, r.y]; })()")
+            pick = [round(n * q) for q in (0, .3, .55, .7, .95)] if look else range(n)
+            for k in pick:
+                seek(pg, start * BAR + k / FPS)
+                pg.screenshot(path=str(rig / f"{k:04d}.jpg"), type="jpeg", quality=93, clip={"x": x, "y": y, "width": 508, "height": h})
+            pg = b.new_page(viewport={"width": 1080, "height": 1920})
+            pg.goto((HERE / "festive.html").as_uri() + "#regalo")
+            pg.evaluate("l => ready(l)", logo(40))
+            for k in pick:
+                pg.evaluate("([k, t]) => draw(k, t)", [k, k / FPS])
+                pg.screenshot(path=name(k), type="jpeg", quality=95)
         elif view in ("end", "app"):
             if view == "end":
-                doc = END % (fonts, "display:flex;flex-direction:column;align-items:center;justify-content:center;gap:36px;text-align:center", f"{logo(150)}<div>{text}</div><small style='line-height:1.5'>{'Free app for Windows<br>' if reel[:2] > '05' else ''}mixreplay.com</small>")
+                doc = END % (fonts, "display:flex;flex-direction:column;align-items:center;justify-content:center;gap:36px;text-align:center", f"{logo(150)}<div>{text}</div><small style='line-height:1.5'>{'App gratis para Windows<br>' if es else 'Free app for Windows<br>' if reel[:2] > '05' else ''}mixreplay.com</small>")
             else:
-                img = (ROOT / "marketing/academias/capturas/app_en.png").as_uri()
+                img = (ROOT / f"marketing/academias/capturas/app_{'es' if es else 'en'}.png").as_uri()
                 doc = END % (fonts, "", f'<div style="position:absolute;left:24px;right:24px;top:104px;height:146px;display:flex;align-items:flex-end;font-size:43px;line-height:1.06;text-wrap:balance"><div>{text}</div></div>'
                              f'<div style="position:absolute;left:16px;top:300px;width:506px;height:364px;border:1px solid #2B2B30;border-radius:12px;overflow:hidden"><img src="{img}" style="position:absolute;width:506px;top:-39px"></div>')
             f = Path(out) / f"{reel}_{i}.html"
@@ -219,6 +244,11 @@ def sound(reel):
         a = round(start * BAR * SR)
         y = x[a:a + round(round(bars * BAR * FPS) / FPS * SR)].copy()
         y /= np.sqrt((y ** 2).mean()) / 5200                    # las dos tomas, igual de fuertes: que no gane una por volumen
+        if REELS[reel][0][1] == "gift" and not out:             # dentro de la caja suena apagado
+            f = np.fft.rfftfreq(len(y), 1 / SR)
+            dull = np.fft.irfft(np.fft.rfft(y, axis=0) / np.sqrt(1 + (f / 260) ** 6)[:, None], len(y), axis=0)
+            k = np.clip((np.arange(len(y)) / SR - BAR) / .02 + 1, 0, 1)[:, None]
+            y = (dull * .8 * (1 - k) + y * k).astype(np.float32)
         y[:220] *= np.linspace(0, 1, 220)[:, None]
         y[-220:] *= np.linspace(1, 0, 220)[:, None]
         out.append(y)
@@ -242,12 +272,14 @@ def main():
         (RESUMEN / "f").mkdir(exist_ok=True)
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(RESUMEN / "resumen.mp4"), "-t", "18", "-vf", "scale=736:-1", "-q:v", "2", str(RESUMEN / "f/%04d.jpg"),
                         "-vn", "-ar", str(SR), "-ac", "2", str(BUILD / "resumen.wav")], check=True)
-    srv = ReviewServer(OUT, port=0, language="en")
-    srv.start()
+    srv = {lang: ReviewServer(OUT, port=0, language=lang) for lang in ("en", "es")}
+    for s in srv.values():
+        s.start()
     with ProcessPoolExecutor(8) as ex:
-        for j in [ex.submit(scene, r, i, srv.url, str(out), look) for r in pick for i in range(len(REELS[r]))]:
+        for j in [ex.submit(scene, r, i, srv["es" if r in SPANISH else "en"].url, str(out), look) for r in pick for i in range(len(REELS[r]))]:
             j.result()
-    srv.stop()
+    for s in srv.values():
+        s.stop()
     for r in pick:
         fs = sorted(out.glob(f"{r}_*.jpg"))
         if look:
