@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import copy
 import logging
+import threading
 import time
 from pathlib import Path
 
@@ -29,6 +30,7 @@ from .session_report import report_html
 from .i18n import LANGUAGES, language, set_language, tr
 from ..branding import APP_NAME, APP_VERSION, ICON_FILE, is_mixlight
 from ..app import PracticeController
+from ..audio.output_mode import EXCLUSIVE
 from ..config import STRICTNESS_LEVELS, AppConfig
 from ..events import BassSwap, CutBurst, TrackLoaded, TransitionEvent
 from ..library.memory_library import InMemoryLibrary
@@ -497,6 +499,7 @@ class PracticePage(QWidget):
         self._record_started: float | None = None
         self._mute_since: float | None = None          # desde cuándo suenan los decks sin que llegue audio
         self._mute_warned = False
+        self._output: list = []                        # lo que dice Windows al empezar a grabar (_look_at_output)
         self._auto_stop_msg: str | None = None
         self._uploader = None
         self._compact, self._settings_open = False, True
@@ -849,19 +852,33 @@ class PracticePage(QWidget):
 
     # --- grabación -----------------------------------------------------------
     def _warn_no_sound(self, snap: LiveSnapshot | None) -> None:
-        """Avisa (una vez por grabación) si los decks suenan y no llega sonido: esa sesión no se guardaría."""
+        """Avisa (una vez por grabación) si la sesión se va a quedar sin audio, que no se guardaría: al empezar, si
+        el programa tiene la controladora en modo exclusivo, y si no, cuando los decks suenan y no llega sonido."""
+        if self._output and self.ctl.recorder.recording and not self._mute_warned:
+            if self._output.pop() == EXCLUSIVE:
+                self._warn_no_audio()
         if not self.ctl.no_sound_from_program(snap):
             self._mute_since = None
         elif self._mute_since is None:
             self._mute_since = time.monotonic()
         elif not self._mute_warned and time.monotonic() - self._mute_since > 8:
-            self._mute_warned = True
-            name = self.ctl.backend.name
-            text = tr("No llega el sonido de {software}: sale solo por la controladora y Windows no deja grabarlo ahí.",
-                      software=name)
-            if self.ctl.backend.id == "rekordbox":
-                text += " " + tr("En Rekordbox, activa PC MASTER OUT en Preferencias → Audio.")
+            self._warn_no_audio()
+
+    def _warn_no_audio(self, text: str = "") -> None:
+        from .audio_guide import show_audio_guide
+        self._mute_warned = True
+        if not text:
+            text = tr("No llega el sonido de {software}: esta sesión se quedará sin audio y no se guardará.",
+                      software=self.ctl.backend.name)
             self.status(text, 60000)
+        show_audio_guide(self.win, text)
+
+    def _look_at_output(self) -> None:
+        """Pregunta a Windows, sin parar la ventana, si se puede grabar lo que saca el programa de DJ."""
+        self._output = answer = []              # una lista por grabación: la respuesta de otra anterior no cuenta
+        if self.ctl.audio is not None and self.cfg.audio.loopback:
+            look = self.ctl.output_mode
+            threading.Thread(target=lambda: answer.append(look()), name="audio-output", daemon=True).start()
 
     def _refresh_recording(self) -> None:
         reason = self.ctl.auto_stop_reason
@@ -912,9 +929,12 @@ class PracticePage(QWidget):
         if on:
             self._record_started = time.monotonic()
             self._mute_since, self._mute_warned = None, False
+            self._look_at_output()
             audio = self.ctl.audio
             if audio is not None and audio.error:
-                self.status(tr("Grabando sesión SIN AUDIO: {error}", error=audio.error), 15000)
+                text = tr("Grabando sesión SIN AUDIO: {error}", error=audio.error)
+                self.status(text, 15000)
+                self._warn_no_audio(text)
             elif audio is not None and audio.whole_output:
                 self.status(tr("Grabando todo lo que suena en el PC, también los avisos: Windows no deja grabar "
                                "solo {software}", software=self.ctl.backend.name), 15000)
@@ -1062,6 +1082,7 @@ class MainWindow(QMainWindow):
             self.setWindowFlag(Qt.WindowStaysOnTopHint, True)
         self.resize(500, 800)
         self.account_state = None          # cloud.account.AccountCheck (si hay cuenta obligatoria)
+        self.audio_guide = None            # ui.audio_guide, si se ha abierto
 
         neon_on = theme.is_neon()
         central = neon.NeonBackground(glows=[(0.0, 0.0, 0.55, theme.PINK, 0.10),
@@ -1232,6 +1253,8 @@ class MainWindow(QMainWindow):
 
         m = mb.addMenu(tr("Ay&uda"))
         self._action(m, "&Comprobar mi equipo…", self.show_setup_check)
+        if self.practice is not None:          # Mixlight no graba
+            self._action(m, "Configurar el &audio para grabar…", self.show_audio_guide)
         self._action(m, "&Buscar actualizaciones…", self.updater.ask)
         self._action(m, "&Acerca de…", self.about)
 
@@ -1555,6 +1578,10 @@ class MainWindow(QMainWindow):
         from .setup_check import SetupCheckDialog
         SetupCheckDialog(self).exec()
 
+    def show_audio_guide(self) -> None:
+        from .audio_guide import show_audio_guide
+        show_audio_guide(self)
+
     def on_status(self, status: ConnectionStatus) -> None:
         self._last_status = status
         color = (NEON_MODE_COLORS if theme.is_neon() else MODE_COLORS)[status.mode]
@@ -1586,6 +1613,8 @@ class MainWindow(QMainWindow):
             ui.refresh(snap)
 
     def closeEvent(self, event) -> None:  # noqa: N802 (Qt)
+        if self.audio_guide is not None:           # va suelta: sin esto la app seguiría abierta con ella
+            self.audio_guide.close()
         if getattr(self, "_handover", False):      # relevo por otra ventana: no parar nada
             self._timer.stop()
             super().closeEvent(event)

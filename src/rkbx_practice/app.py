@@ -150,6 +150,18 @@ class PracticeController:
         """El programa cuyo sonido se graba (None con la simulación: no hay ninguno abierto)."""
         return None if self._demo else (self.backend.name, self.backend.process_names)
 
+    def output_mode(self) -> str | None:
+        """Cómo saca el sonido el programa de DJ: "shared", "exclusive" (no se puede grabar) o None si no se sabe.
+        Tarda unas décimas: no llamarlo desde la ventana."""
+        from .audio.output_mode import output_mode
+        program = self.audio_program
+        return output_mode(program[1]) if program else None
+
+    def test_audio(self, seconds: float) -> dict:
+        """Graba unos segundos sin guardar nada y dice si llega sonido (tarda lo que dura la prueba)."""
+        from .audio import measure
+        return measure(self.cfg.audio, seconds, program=self.audio_program)
+
     def no_sound_from_program(self, snap) -> bool:
         """Hay un deck en marcha con el fader arriba y del programa de DJ no llega nada: suena solo por la
         controladora (modo exclusivo o ASIO), donde Windows no deja grabarlo."""

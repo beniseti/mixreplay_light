@@ -365,6 +365,8 @@ def cmd_audio_test(cfg, args) -> int:
     if r["silent"]:
         _out(f"⚠ Silencio: no llega audio. ¿Sonaba algo? Si {dj.name} usa la controladora con ASIO o en modo "
              "exclusivo, Windows no ve ese audio: mira las opciones en el README (Audio).")
+        if dj.id == "rekordbox":
+            _out("  En Rekordbox, activa PC MASTER OUT (arriba a la derecha, o en Preferencias → Audio) y repite la prueba.")
         return 2
     _out("✓ Llega audio: las sesiones se grabarán con sonido.")
     return 0

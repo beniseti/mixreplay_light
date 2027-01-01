@@ -30,12 +30,41 @@ Diseño y decisiones: ver [CLAUDE.md](CLAUDE.md).
 
 ## Instalación (Windows 10/11, Python 3.11+)
 
+Hace falta [Git](https://git-scm.com/download/win), [Python 3.11 o posterior](https://www.python.org/downloads/windows/)
+(probado con 3.12) y, para usarlo con tu música, uno de los programas de DJ de arriba (para probar sin ninguno, ver
+«Probar sin programa de DJ ni cuenta»).
+
 ```powershell
-# en la carpeta del proyecto
-python -m venv .venv
+git clone https://github.com/beniseti/mixreplay_light.git
+cd mixreplay_light
+py -3.12 -m venv .venv          # si tienes varios Python, así eliges uno 3.11 o posterior
 .venv\Scripts\activate
-pip install -e .[tools,dev,audio]
+python -m pip install --upgrade pip
+pip install -e ".[tools,dev,audio,midi]"
 ```
+
+Si PowerShell no deja ejecutar `activate` («la ejecución de scripts está deshabilitada»), permítelo una vez para tu
+usuario con `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+
+### Probar sin programa de DJ ni cuenta
+
+```powershell
+$env:RKBX_NO_LOGIN = "1"
+python -m rkbx_practice --library-json data/demo_library.json --demo ui
+```
+
+### Servidor web en local (opcional)
+
+Solo para trabajar en `cloud/` (ver [cloud/README.md](cloud/README.md)):
+
+```powershell
+pip install -e "./cloud[dev]"
+cd cloud
+$env:OFFSETS_DIR = "data\offsets"   # si no, al arrancar reescribe data\offsets con los de GitHub
+python -m rkbx_cloud serve --port 8000
+```
+
+Se abre en <http://127.0.0.1:8000>.
 
 Dependencias: `pyrekordbox` (master.db y ANLZ), `pymem` (lectura de memoria,
 solo Windows), `PySide6` (ventana). `numpy` solo para la herramienta de
@@ -196,12 +225,23 @@ de Windows, el navegador y los demás programas no entran (hace falta Windows 10
   sola y se corta donde dejó de sonar (0 = nunca). `silence_threshold_db`: nivel por debajo del
   cual se considera silencio (−50 dBFS).
 
-**Comprueba antes de la primera sesión** con `audio test` mientras suena algo. Si sale
-«Silencio», Rekordbox saca el sonido solo por la controladora, con **ASIO** o en modo exclusivo, y Windows
-no lo ve. Opciones: activar **PC MASTER OUT** en Rekordbox → Preferencias → Audio (el máster sale también
-por el PC, que es lo que se graba); en Rekordbox → Preferencias → Audio, elegir el driver WASAPI/Windows de la
-controladora si lo ofrece; o un cable de la salida de la controladora a la entrada de línea del
-PC (`loopback: false`, `device: "Línea"`).
+### Configurar el audio para que se grabe
+
+Con algunas controladoras (la DDJ-FLX4, por ejemplo) Rekordbox se queda la tarjeta de sonido para él solo (**modo
+exclusivo**). La música suena en la mesa, pero Windows no deja que otro programa la grabe; con **ASIO** pasa lo mismo.
+
+1. Conecta la controladora y abre Rekordbox.
+2. Activa **PC MASTER OUT**: botón arriba a la derecha, o Preferencias → Audio. El máster sale también por el PC,
+   que es lo que se graba. La mesa sigue sonando igual.
+3. Si Rekordbox pide cambiar el tamaño del búfer, súbelo en Preferencias → Audio.
+4. Pon un tema y pulsa **Comprobar ahora** en **Ayuda → Configurar el audio para grabar…** (o usa `audio test`).
+
+Si al empezar a grabar el sonido no se puede captar, se abre esta misma guía encima de todo y dice cuándo empieza a
+llegar. Una sesión sin audio no se guarda.
+
+En los demás programas, elige en sus ajustes de audio una salida que no sea ASIO ni de modo exclusivo. Si no hay
+manera, queda un cable de la salida de la controladora a la entrada de línea del PC (`loopback: false`,
+`device: "Línea"`).
 
 **Revisión** (`history review` o el botón de escuchar en el navegador del **Histórico**, `http://127.0.0.1:8766/`):
 

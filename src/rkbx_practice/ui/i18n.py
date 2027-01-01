@@ -265,10 +265,40 @@ EN: dict[str, str] = {
     "Grabando sesión y audio ({device})…": "Recording session and audio ({device})…",
     "Grabando todo lo que suena en el PC, también los avisos: Windows no deja grabar solo {software}":
         "Recording everything the PC plays, alerts included: Windows won't let the app record only {software}",
-    "No llega el sonido de {software}: sale solo por la controladora y Windows no deja grabarlo ahí.":
-        "No sound from {software}: it only goes to the controller, where Windows won't let the app record it.",
-    "En Rekordbox, activa PC MASTER OUT en Preferencias → Audio.":
-        "In Rekordbox, turn on PC MASTER OUT in Preferences → Audio.",
+    # Configurar el audio para grabar (audio_guide.py)
+    "No llega el sonido de {software}: esta sesión se quedará sin audio y no se guardará.":
+        "No sound from {software}: this session will have no audio and won't be saved.",
+    "Configurar el &audio para grabar…": "Set up &audio for recording…",
+    "Configurar el audio para grabar": "Set up audio for recording",
+    "Cómo configurar el audio para grabar": "How to set up audio for recording",
+    "La app graba lo que {program} saca por Windows. Si {program} se queda la controladora para él solo (modo exclusivo o ASIO), la música suena en la mesa pero Windows no deja grabarla.":
+        "The app records what {program} plays through Windows. If {program} keeps the controller to itself (exclusive mode or ASIO), the music plays on your decks but Windows won't let the app record it.",
+    "Conecta la controladora y abre Rekordbox.": "Connect the controller and open Rekordbox.",
+    "Activa <b>PC MASTER OUT</b>: es un botón arriba a la derecha de Rekordbox, y también está en Preferencias → Audio. El máster saldrá además por el PC, que es de donde se graba.":
+        "Turn on <b>PC MASTER OUT</b>: it's a button at the top right of Rekordbox, and it's also in Preferences → Audio. The master will also play through the PC, which is where the app records it.",
+    "Si Rekordbox pide cambiar el tamaño del búfer, súbelo en Preferencias → Audio.":
+        "If Rekordbox asks you to change the buffer size, raise it in Preferences → Audio.",
+    "Pon un tema y mira aquí abajo si llega el sonido.": "Play a track and check below that the sound arrives.",
+    "Conecta la controladora y abre los ajustes de audio de {program}.":
+        "Connect the controller and open the audio settings in {program}.",
+    "Elige una salida que no sea <b>ASIO</b> ni de <b>modo exclusivo</b>: con ellas el sonido va directo a la controladora.":
+        "Choose an output that isn't <b>ASIO</b> or <b>exclusive mode</b>: with those, the sound goes straight to the controller.",
+    "La mesa sigue sonando igual. También sonarán los altavoces del PC: si los bajas o los silencias, vuelve a comprobar aquí que el sonido llega.":
+        "Your controller keeps playing as before. The PC speakers will play too: if you turn them down or mute them, check here again that the sound arrives.",
+    "Comprobar ahora": "Check now",
+    "Llega el sonido: la sesión se está grabando con audio.": "Sound is arriving: the session is being recorded with audio.",
+    "Esta grabación no tiene audio. Sigue los pasos, párala y empieza otra.":
+        "This recording has no audio. Follow the steps, stop it and start another one.",
+    "Escuchando {s:g} segundos… Pon un tema en {program}.": "Listening for {s:g} seconds… Play a track in {program}.",
+    "No se pudo comprobar: {error}": "Couldn't check: {error}",
+    "Llega el sonido: las sesiones se grabarán con audio.": "Sound is arriving: sessions will be recorded with audio.",
+    "No ha llegado nada. ¿Sonaba un tema? Repasa los pasos y vuelve a comprobarlo.":
+        "Nothing arrived. Was a track playing? Go over the steps and check again.",
+    "Ahora mismo no se puede grabar: {program} saca el sonido solo por la controladora.":
+        "It can't be recorded right now: {program} only plays through the controller.",
+    "{program} ya saca el sonido por Windows. Pon un tema para confirmarlo.":
+        "{program} now plays through Windows. Play a track to confirm it.",
+    "Aún no llega sonido. Abre {program} y pon un tema.": "No sound yet. Open {program} and play a track.",
     "Grabando sesión SIN AUDIO: {error}": "Recording session WITHOUT AUDIO: {error}",
     "Sesión guardada en {path}": "Session saved to {path}",
     "Grabación parada sola: {mins:g} min sin sonido (cortada donde dejó de sonar)":
